@@ -2,7 +2,7 @@
 //!
 //! Must not depend on: `app` or winit; these drive the default dispatcher.
 
-use oso_core::editor::Editor;
+use oso_core::editor::{Editor, Status};
 
 use crate::dispatch::Dispatcher;
 use crate::dispatch::composer_tests::{actions, composer, text};
@@ -13,6 +13,12 @@ use crate::sessions::send::shell::SIGN;
 fn runs_at_once(editor: &Editor) -> bool {
     let id = editor.current().0.buffer();
     text(editor).starts_with('!') && editor.is_chosen(id, &SIGN)
+}
+
+fn echo(editor: &Editor) -> String {
+    let mut status = Status::default();
+    editor.status_into(editor.tiled().0.id(), &mut status);
+    status.echo
 }
 
 /// Yanks the newest kill, as `C-y` does once the clipboard answered.
@@ -40,6 +46,32 @@ fn a_sign_the_person_types_first_is_marked_and_stays_so_as_the_command_changes()
     send(&mut d, &mut editor, "C-a !");
     assert_eq!(text(&editor), "!ls");
     assert!(runs_at_once(&editor));
+}
+
+/// oso puts nothing of its own into a command, so no list of what it could put in opens there.
+#[test]
+fn no_list_of_references_opens_in_a_command() {
+    for (keys, opens) in [
+        ("! g i t SPC @", false),
+        ("! SPC C-c .", false),
+        ("SPC ! SPC @", true),
+        ("g i t SPC @", true),
+        ("C-c .", true),
+    ] {
+        let (mut d, mut editor) = (Dispatcher::new(), Editor::default());
+        composer(&mut editor, "");
+        send(&mut d, &mut editor, keys);
+        assert_eq!(editor.lists_references(), opens, "{keys}");
+    }
+    // The `@` is typed as any character, with nothing said.
+    let (mut d, mut editor) = (Dispatcher::new(), Editor::default());
+    composer(&mut editor, "");
+    send(&mut d, &mut editor, "! a SPC @");
+    assert_eq!((&*text(&editor), &*echo(&editor)), ("!a @", ""));
+    send(&mut d, &mut editor, "{ u }");
+    assert_eq!(text(&editor), "!a @{u}");
+    send(&mut d, &mut editor, "C-c .");
+    assert_eq!(echo(&editor), "A shell command takes no reference");
 }
 
 #[test]

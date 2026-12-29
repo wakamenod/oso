@@ -84,10 +84,37 @@ name as written. The code goes with the message as it is sent (the author).
 - **No `RET` takes a row that was not drawn as the selected one.** The list then stays, and shows the row.
 - A name with nothing behind it is listed faint, with its reason, and is not taken.
 
-### 6. The project's files, a later step
+### 6. The project's files
 
-- The same list will offer the project's files as `@PATH`. What it does for names with a space, and for files that may hold secrets, is
-  decided there.
+- **The same list offers the files of the session's project,** after the three names, as `project-find-file` walks them ([ADR
+  0114](0114-projects-trust-finding-files-and-searching-a-project.md)): ignored files are left out, and the walk stops when the list closes.
+- **A file goes in as `@PATH` and a space,** written from where the session runs, or whole if it is outside. Claude Code reads the file as
+  it reads the message; oso sends the path. Of a file too large for it, it reads the first part only: the first 2,000 lines of one with 40,000
+  tokens (measured with version 2.1.358; from how many tokens on is not known). The list shows the file at its right first, read as the other lists' previews are.
+- **Only the path goes in, with no `@`,** and the echo area says so:
+  - for a file that may hold secrets by its name, as the `@` would send its text; the list shows nothing of it either
+  - for a file open in a buffer that withholds its text, as one a secret was yanked into: once saved, the disk holds the secret too. This is
+    judged as the file is chosen and at the send. In a buffer closed before, it does not hold the `@` back
+  - for a file named as one of oso's own names, such as `cursor`: the send would put the cursor's lines in its place
+  - for a name with a sign other than letters, digits, a space and `_-./+[]`, as nobody measured how Claude Code reads one, such as
+    `a#b.md`, or a Windows path with `\`. A name with a space goes in as `@"a b.md"`
+  - in a session on opencode, which reads no `@PATH` ([ADR 0341](0341-agent-drivers-per-session.md))
+- **A path alone attaches nothing and runs nothing.** One that starts with `@`, `!` or `#` is written `./PATH`, and one that starts with `/`,
+  `file /PATH`.
+- **Links are not listed,** as a link's name does not say whether it leads to a file that may hold secrets.
+- **A name with a control or an invisible character, an `@` after a space, or a name of oso's own inside it,** is listed faint and never goes in.
+- **The row says what is read** (the author, 2026-12-29): `Claude Code reads src/walk.rs, 14 KB`, for each file the list put in, after
+  what the names stand for. It says no more, as oso cannot know how much of a long file is read. In a slash command and in `/btw` it
+  says `may read`, as that is not measured. The rule of section 4 holds: where the row names each file, the message goes with one
+  press; narrower, the first press stops and says it whole.
+- **In a shell command,** a draft that begins with `!` ([ADR 0374](0374-a-shell-command-from-the-composer.md)), the list does not open.
+  A file put in before the `!` was typed has no row there and stops nothing, as the command's `@` is its own.
+- **The size is as last looked at,** at most about a second ago, by the thread that watches open files. Before the first look there is none.
+  A size that changes stops no send.
+- **A file that is gone, or is no file now, stops every press,** with its reason, and so does one whose open buffer has come to withhold its
+  text. Its `@` taken away, the path goes as text.
+- What the person types by hand after an `@` goes as typed, as before, with no row. So does a file's `@PATH` after an undo, or in a message
+  brought back.
 
 ## Changes to accepted ADRs
 
@@ -96,6 +123,8 @@ name as written. The code goes with the message as it is sent (the author).
 - **[ADR 0308](0308-the-composer-floats-over-the-transcript.md),** "One row under its text, as amended": a second row stands above that one
   while something goes with the draft. A window with room for one keeps the first, which then says it in place of the send key.
 - **[ADR 0121](0121-agent-sessions-and-spaces.md),** Q17: a native session has a second way to be given a place, from its composer.
+
+- **[ADR 0114](0114-projects-trust-finding-files-and-searching-a-project.md):** a second list takes the walk's files, without its links.
 
 ## Consequences
 

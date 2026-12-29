@@ -2493,7 +2493,17 @@ its right:
 - `@diagnostics`: the file's errors and warnings
 
 They mean the file you used last in this space's windows. `RET` puts the name in your message, and `C-g` leaves what you
-typed. `C-c .` opens the list too. The name stays in your message as you wrote it: a row under the text says what goes with
+typed. `C-c .` opens the list too. In a shell command, a message that begins with `!`, neither does.
+
+After the three names the list has your project's files. Type part of a path, and `RET` puts the file in as `@src/walk.rs`.
+The row under the text then says `Claude Code reads src/walk.rs, 14 KB`. Of a very large file Claude Code reads only the
+first part. If the file is gone when you send, the message stays and oso says so.
+
+Only the path goes in, without the `@`, and nothing in the file is sent, for a file that may hold secrets, for one you
+yanked a secret into and have open, for a name with a sign such as `#`, and in a session on opencode. Links and ignored
+files are not listed.
+
+The name `@cursor` or another of the three stays in your message as you wrote it: a row under the text says what goes with
 it, such as `src/walk.rs:13-19 goes with it`, and follows your cursor until you send. The conversation then shows the whole
 message, code included.
 

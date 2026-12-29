@@ -11,11 +11,17 @@
 //!   A keyboard macro draws no frames, so its answer goes in, and is not marked.
 //! - A row that stands for nothing says why, and is never taken.
 
+mod files;
+
 use std::sync::Arc;
+
+pub use files::{FilePut, PutFile, ReferenceFiles};
 
 use super::Editor;
 use super::completion::CompletionStyle;
 use super::messages::row_text;
+use std::path::PathBuf;
+
 use crate::buffer::{BufferId, Replacement};
 use crate::complete::Candidate;
 use crate::minibuffer::{Prompt, PromptError, PromptId};
@@ -55,22 +61,28 @@ pub(super) struct ReferenceList {
     rows: Vec<ReferenceRow>,
     /// The `@` is in the composer already.
     typed: bool,
+    /// The project's files, listed after the names.
+    files: Option<ReferenceFiles>,
     drawn: Option<usize>,
     chosen: Option<Choice>,
 }
 
-/// How the list was answered: with which name, how many bytes typed stand for it, and whether its
-/// row was drawn.
-#[derive(Clone, Copy, Debug)]
-struct Choice {
-    name: &'static str,
-    typed: usize,
-    drawn: bool,
+/// How the list was answered.
+#[derive(Clone, Debug)]
+enum Choice {
+    /// With a name: how many bytes typed stand for it, and whether its row was drawn.
+    Name {
+        name: &'static str,
+        typed: usize,
+        drawn: bool,
+    },
+    /// With the file at this whole path, which puts this in, whatever was typed.
+    File(PathBuf, FilePut),
 }
 
 impl Editor {
-    /// Opens the list of `rows` over the selected buffer, a composer, after the `@` typed there if
-    /// `typed`.
+    /// Opens the list of `rows`, and of `files` after them as they are found, over the selected buffer,
+    /// a composer, after the `@` typed there if `typed`.
     ///
     /// # Errors
     ///
@@ -79,22 +91,28 @@ impl Editor {
         &mut self,
         rows: Vec<ReferenceRow>,
         typed: bool,
+        files: Option<ReferenceFiles>,
     ) -> Result<PromptId, PromptError> {
         let items: Arc<[Candidate]> = (rows.iter())
             .map(|row| Candidate::new(row.name, "", row.said.clone()))
             .collect();
         let buffer = self.current().0.buffer();
         let style = CompletionStyle {
-            given_order: true,
+            // A walk puts what it finds in an order of its own.
+            given_order: files.is_none(),
             preview: true,
             ..CompletionStyle::default()
         };
         let prompt = self.open_completion_as("Reference:", "", items, style)?;
+        if let Some(files) = &files {
+            self.walk_references(prompt, &rows, files);
+        }
         self.reference_list = Some(ReferenceList {
             prompt,
             buffer,
             rows,
             typed,
+            files,
             drawn: None,
             chosen: None,
         });
@@ -144,7 +162,8 @@ impl Editor {
     pub fn reference_refused(&self, place: usize) -> Option<bool> {
         let list = self.listed_references()?;
         let item = self.prompt()?.candidates()?.item_at(place)?;
-        list.rows.get(item).map(|row| row.refused)
+        let file = || self.put_of(item).map(|put| put.is_none());
+        (list.rows.get(item).map(|row| row.refused)).or_else(file)
     }
 
     /// A frame is about to draw the list as it is: its selected row is one the person may take.
@@ -157,12 +176,14 @@ impl Editor {
         }
     }
 
-    /// What is typed in the list, while it is the innermost prompt, and whether a row matches it.
+    /// What is typed in the list, while it is the innermost prompt, and whether a row matches it, or
+    /// still may, as files are being found.
     pub fn typed_reference(&self) -> Option<(String, bool)> {
         self.listed_references()?;
         let prompt = self.prompt()?;
         let typed = self.buffer(prompt.buffer)?.text().to_string();
-        Some((typed, prompt.candidates()?.selected_item().is_some()))
+        let matches = prompt.candidates()?.selected_item().is_some();
+        Some((typed, matches || self.project_files_pending()))
     }
 
     /// The person ended `name` by typing on past it: it goes in, the text typed after it with it,
@@ -171,7 +192,7 @@ impl Editor {
         let drawn = (self.listed_references())
             .and_then(|list| list.rows.get(list.drawn?))
             .is_some_and(|row| row.name == name && !row.refused);
-        self.close_references(Some(Choice {
+        self.close_references(Some(Choice::Name {
             name,
             typed: name.len(),
             drawn,
@@ -191,11 +212,20 @@ impl Editor {
             self.leave_references();
             return Some(Ok(()));
         };
-        let row = list.rows.get(at)?;
         let drawn = list.drawn == Some(at);
         if !drawn && !self.macro_replaying() {
             return Some(Ok(()));
         }
+        if let Some(put) = self.put_of(at) {
+            let Some(put) = put else {
+                self.prompt_says("This file's name cannot go in a message");
+                return Some(Err(PromptError::Invalid));
+            };
+            let path = self.reference_path(at)?;
+            self.close_references(Some(Choice::File(path, put)));
+            return Some(Ok(()));
+        }
+        let row = list.rows.get(at)?;
         if row.refused {
             let why = row.said.clone();
             self.prompt_says(why);
@@ -203,7 +233,7 @@ impl Editor {
         }
         let name = row.name;
         let typed = (self.typed_reference()).map_or(0, |(typed, _)| typed.len());
-        self.close_references(Some(Choice { name, typed, drawn }));
+        self.close_references(Some(Choice::Name { name, typed, drawn }));
         Some(Ok(()))
     }
 
@@ -226,9 +256,17 @@ impl Editor {
         if self.current().0.buffer() != list.buffer || self.current().1.read_only().is_some() {
             return;
         }
-        let (name, rest) = match list.chosen {
-            Some(choice) => (choice.name, typed.get(choice.typed..).unwrap_or_default()),
-            None => ("", typed),
+        self.reference_preview.reset();
+        let (name, rest, drawn) = match list.chosen {
+            Some(Choice::File(path, put)) => {
+                return self.put_file(list.buffer, list.typed, path, &put);
+            }
+            Some(Choice::Name {
+                name,
+                typed: of,
+                drawn,
+            }) => (name, typed.get(of..).unwrap_or_default(), drawn),
+            None => ("", typed, false),
         };
         let sign = if list.typed || name.len() + rest.len() == 0 {
             ""
@@ -247,19 +285,66 @@ impl Editor {
         if self.apply_edits(list.buffer, &[edit]).is_err() {
             return;
         }
-        if list.chosen.is_some_and(|choice| choice.drawn) {
-            // The sign typed before it is of the name, `@` or the wider `＠`.
-            let start = match list.typed {
-                true => (self.current().1.text()).clip_offset(at.saturating_sub(1), Bias::Left),
-                false => at,
-            };
+        if drawn {
+            // The sign typed before it is of the name.
+            let start = self.sign_start(at, list.typed);
             let end = at + sign.len() + name.len();
             self.mark_chosen(list.buffer, start..end);
         }
+        self.after_put(at + text.len());
+    }
+
+    /// Where the sign before `at` in the selected buffer starts, `@` or the wider `＠`, if it was
+    /// `typed`; else `at`.
+    fn sign_start(&self, at: usize, typed: bool) -> usize {
+        let text = self.current().1.text();
+        match typed {
+            true => text.clip_offset(at.saturating_sub(1), Bias::Left),
+            false => at,
+        }
+    }
+
+    /// Puts `put` in composer `buffer` at point, in place of the sign if it was `typed`, for the file at
+    /// `path`.
+    fn put_file(&mut self, buffer: BufferId, typed: bool, path: PathBuf, put: &FilePut) {
+        let at = self.current().0.selections.primary().cursor;
+        let start = self.sign_start(at, typed);
+        let edit = Replacement {
+            range: start..at,
+            text: &put.text,
+        };
+        if self.apply_edits(buffer, &[edit]).is_err() {
+            return;
+        }
+        self.after_put(start + put.text.len());
+        if put.attaches {
+            let word = start + put.text.len() - put.text.trim_start().len();
+            self.mark_file(buffer, word..word + put.text.trim().len(), path);
+        } else {
+            self.message("Only the path goes: nothing in the file is sent");
+        }
+    }
+
+    /// One cursor, at `at`, in the composer something was put in.
+    fn after_put(&mut self, at: usize) {
         let selections = &mut self.current_mut().0.selections;
         selections.keep_primary();
-        selections.move_primary(at + text.len());
+        selections.move_primary(at);
         self.follow_cursor();
+    }
+
+    /// The character before the composer's `@`, or before point if none was typed.
+    fn before_reference(&self) -> Option<char> {
+        let list = self.listed_references()?;
+        let window = self.window_by_id(self.prompt()?.beneath)?;
+        let text = self.buffer(list.buffer)?.text();
+        let at = window.selections.primary().cursor;
+        let before = |at: usize| text.clip_offset(at.saturating_sub(1), Bias::Left);
+        let start = if list.typed { before(at) } else { at };
+        text.slice(before(start)..start)
+            .to_string()
+            .chars()
+            .next_back()
     }
 }
 
@@ -333,7 +418,7 @@ mod tests {
             row("region", true),
             row("diagnostics", false),
         ];
-        editor.open_reference_list(rows, typed).unwrap();
+        editor.open_reference_list(rows, typed, None).unwrap();
         (editor, id)
     }
 

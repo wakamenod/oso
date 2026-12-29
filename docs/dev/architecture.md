@@ -1420,7 +1420,10 @@ The UI thread never blocks on I/O or parsing:
   `@cursor`, `@region` and `@diagnostics` in a composer's draft are found by `sessions/send/names.rs`
   and put in by `sessions/send/expanded.rs`, both pure, as the message is sent, from what
   `commands/agent_sessions/references.rs` reads of the editor. `composer/references.rs` stops a send
-  whose names the person was not told of (ADR 0373);
+  whose names the person was not told of (ADR 0373). The project's files in the same list are the walk's
+  (`oso-core`'s `editor/reference_list/files.rs`), and `commands/agent_sessions/references/file.rs`, pure,
+  says what each puts in the draft. The thread that watches open files looks at those a draft names,
+  and the row says their sizes;
   a draft that begins with `!` is no message but a shell command
   ([ADR 0374](adr/0374-a-shell-command-from-the-composer.md)): `dispatch/slash/sign.rs` marks a typed `!`, `sessions/send/shell.rs`, pure, says
   what a press does, and `composer/shell.rs` runs it by `app/shell_command.rs` and keeps its row;

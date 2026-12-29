@@ -51,6 +51,8 @@ pub use pick::{COMMANDS as PICK_COMMANDS, KEYS as PICK_KEYS, PICK};
 pub use plan::{COMMANDS as PLAN_COMMANDS, PLAN_CONFIRMED, REQUEST_NOTE};
 pub(crate) use pulls::prompt_label as pull_prompt_label;
 pub use pulls::{COMMANDS as PULL_COMMANDS, KEYS as PULL_KEYS, PULL_REPOSITORIES};
+#[cfg(test)]
+pub(crate) use references::put_file;
 pub use references::{
     NO_SOURCE, Reference, Referred, Standing, counted, open_list, referred, standing,
 };

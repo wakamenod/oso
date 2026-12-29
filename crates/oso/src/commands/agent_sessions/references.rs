@@ -7,6 +7,11 @@
 //! - Bytes are counted from bounds before any text is copied, against the room the draft has.
 //! - A buffer that may hold secrets gives its place only, and none of its diagnostics (ADR 0121).
 
+mod file;
+
+#[cfg(test)]
+pub(crate) use file::put_file;
+
 use std::ops::Range;
 
 use oso_core::buffer::{Buffer, BufferId, Mode};
@@ -47,6 +52,25 @@ impl Reference {
             Self::Diagnostics => "diagnostics",
         }
     }
+
+    /// The one whose name `after`, the text after an `@`, starts with, whole.
+    pub fn at_start(after: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|reference| {
+            let rest = after.strip_prefix(reference.name());
+            rest.is_some_and(Self::ends_before)
+        })
+    }
+
+    /// Whether a name ends before `rest`: where a path would.
+    pub fn ends_before(rest: &str) -> bool {
+        let mut rest = rest.chars();
+        match rest.next() {
+            Some('_' | '-' | '/' | '\\' | '@' | '＠') => false,
+            Some('.' | ':') => !rest.next().is_some_and(|c| c.is_ascii_alphanumeric()),
+            Some(c) => !c.is_ascii_alphanumeric(),
+            None => true,
+        }
+    }
 }
 
 /// What a reference stands for.
@@ -85,9 +109,15 @@ pub(super) fn list(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 
 /// Opens the list over the selected composer, after the `@` just `typed` there if so.
 pub fn open_list(editor: &mut Editor, typed: bool) -> Result<(), CommandError> {
+    // oso puts nothing into a shell command (ADR 0374).
+    let first = editor.current().1.text().chunks().next();
+    if first.is_some_and(|text| text.starts_with('!')) {
+        return Err(CommandError::new("A shell command takes no reference"));
+    }
     let source = editor.reference_source();
     let rows = Reference::ALL.map(|reference| row(source.as_ref(), reference));
-    let opened = editor.open_reference_list(rows.into(), typed);
+    let files = editor.composers_files(file::put_file);
+    let opened = editor.open_reference_list(rows.into(), typed, files);
     opened
         .map(drop)
         .map_err(|why| CommandError::new(why.to_string()))

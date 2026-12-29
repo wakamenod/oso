@@ -6,8 +6,13 @@
 //! - A reason why a send would stop is said alone, and warns.
 //! - Narrow, the directories before a file's name go first, then several are counted. A single
 //!   one's line numbers are never cut.
+//! - A file the session's program reads itself, as `@PATH`, is said with its size and no more: how much
+//!   of a long one it reads is its own affair. In a command it only may be read, as that is not
+//!   measured.
 //! - A form that leaves out the file's name or a place does not tell what goes
 //!   ([`Attaches::tells`]): a send then stops, and says it whole.
+
+use std::path::PathBuf;
 
 use oso_core::editor::SendExcerpt;
 use oso_core::minibuffer::cells_of;
@@ -30,6 +35,40 @@ pub struct Draft<'a> {
     pub command: bool,
     /// Why nothing can go after it, whatever the names stand for.
     pub refuses: Option<&'static str>,
+    /// The files the session's program is to read, each once, in the draft's order.
+    pub files: &'a [FileNamed],
+    /// It is known to read them: not in a command or a side question.
+    pub reads: bool,
+}
+
+/// A file a draft names as `@PATH`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FileNamed {
+    /// Its whole path.
+    pub path: PathBuf,
+    /// Its bytes, `None` while nobody looked, or why it cannot be read.
+    pub size: Result<Option<u64>, Unread>,
+}
+
+/// Why a file a draft names must not go as `@PATH` now.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unread {
+    /// There is no file at its path any more.
+    Gone,
+    /// A directory or something else is there.
+    NotAFile,
+    /// Its open buffer withholds its text.
+    Withheld,
+}
+
+impl Unread {
+    const fn why(self) -> &'static str {
+        match self {
+            Self::Gone => "is gone",
+            Self::NotAFile => "is no file now",
+            Self::Withheld => "may hold a secret now",
+        }
+    }
 }
 
 /// What is said, the longest first.
@@ -56,6 +95,23 @@ impl Attaches {
         !self.warns && telling.any(|form| cells_of(form) <= columns)
     }
 
+    /// What is said of names and of files, `read`, in one row: both in full, both short, or counted.
+    fn and(self, read: &Self) -> Self {
+        let last = |forms: &[String]| forms.last().cloned().unwrap_or_default();
+        // The last form of files has no verb, for a row with nothing else.
+        let read_last = last(&read.forms[..read.forms.len() - 1]);
+        let both = |at: usize| format!("{} · {}", self.forms[at], read.forms[at]);
+        Self {
+            forms: vec![
+                both(0),
+                both(1),
+                format!("{} · {read_last}", last(&self.forms)),
+            ],
+            telling: 2,
+            warns: false,
+        }
+    }
+
     /// All of it.
     pub fn whole(&self) -> &str {
         self.forms.first().map_or("", String::as_str)
@@ -78,10 +134,20 @@ pub fn attaches(stands: &Stands, draft: &Draft<'_>) -> Option<Attaches> {
             Err(why) => return warns(why),
         }
     }
-    let first = *goes.first()?;
+    for file in draft.files {
+        if let Err(why) = file.size {
+            let path = file_label(file, draft.to, false);
+            return warns(&format!("{path} {}: take its @ away", why.why()));
+        }
+    }
+    let read = (!draft.files.is_empty()).then(|| files_read(draft));
+    if goes.is_empty() {
+        return read;
+    }
     if let Some(why) = draft.refuses {
         return warns(why);
     }
+    let first = goes[0];
     let whole = labels(&goes, draft.to, false);
     let bytes = goes.iter().map(|standing| standing.bytes).sum::<usize>();
     if !draft.command && draft.bytes.saturating_add(bytes) > MAX_MESSAGE {
@@ -116,11 +182,75 @@ pub fn attaches(stands: &Stands, draft: &Draft<'_>) -> Option<Attaches> {
         telling += 1;
         forms.extend(lines);
     }
-    Some(Attaches {
+    let names = Attaches {
         forms,
         telling,
         warns: false,
+    };
+    Some(match read {
+        Some(read) => names.and(&read),
+        None => names,
     })
+}
+
+/// What is said of the files of `draft`, which has some.
+fn files_read(draft: &Draft<'_>) -> Attaches {
+    let verb = if draft.reads { "reads" } else { "may read" };
+    let sized = |file: &FileNamed, short| match file.size {
+        Ok(Some(bytes)) => format!("{}, {}", file_label(file, draft.to, short), size(bytes)),
+        _ => file_label(file, draft.to, short),
+    };
+    let all = |short| {
+        let files: Vec<String> = (draft.files.iter())
+            .map(|file| sized(file, short))
+            .collect();
+        files.join(" · ")
+    };
+    let mut forms: Vec<String> = [false, true]
+        .map(|short| format!("Claude Code {verb} {}", all(short)))
+        .into();
+    let count = draft.files.len();
+    if count > 1 {
+        forms.push(format!("Claude Code {verb} {count} files"));
+        forms.push(format!("{count} files"));
+    } else {
+        forms.extend(
+            draft
+                .files
+                .iter()
+                .map(|file| file_label(file, draft.to, true)),
+        );
+    }
+    Attaches {
+        forms,
+        telling: 2,
+        warns: false,
+    }
+}
+
+/// Where the file of a draft `to` a session is, with the directories before its name cut if `short`.
+fn file_label(file: &FileNamed, to: To<'_>, short: bool) -> String {
+    let inside = file.path.strip_prefix(to.directory).unwrap_or(&file.path);
+    match file.path.file_name().filter(|_| short) {
+        Some(name) if inside.components().count() > 1 => format!("…/{}", name.to_string_lossy()),
+        _ => inside.to_string_lossy().into_owned(),
+    }
+}
+
+/// `bytes` in the largest unit that leaves at least one of it: kilobytes are thousands.
+fn size(bytes: u64) -> String {
+    let tenths = |unit: u64| (bytes + unit / 20) / (unit / 10);
+    match bytes {
+        1 => "1 byte".to_owned(),
+        0..1_000 => format!("{bytes} bytes"),
+        1_000..999_500 => format!("{} KB", (bytes + 500) / 1_000),
+        999_500..999_950_000 => format!("{}.{} MB", tenths(1_000_000) / 10, tenths(1_000_000) % 10),
+        _ => format!(
+            "{}.{} GB",
+            tenths(1_000_000_000) / 10,
+            tenths(1_000_000_000) % 10
+        ),
+    }
 }
 
 /// What each of `goes` is, with the directories before a file's name cut if `short`.
@@ -173,6 +303,112 @@ mod tests {
             bytes: 20,
             command: false,
             refuses: None,
+            files: &[],
+            reads: true,
+        }
+    }
+
+    fn named(path: &str, size: Result<Option<u64>, Unread>) -> FileNamed {
+        let path = path.into();
+        FileNamed { path, size }
+    }
+
+    #[test]
+    fn a_file_the_session_reads_is_said_with_its_size() {
+        let files = [named("/work/src/walk.rs", Ok(Some(14_210)))];
+        let draft = Draft {
+            files: &files,
+            ..plain()
+        };
+        let one = attaches(&vec![], &draft).unwrap();
+        assert_eq!(
+            one.forms,
+            [
+                "Claude Code reads src/walk.rs, 14 KB",
+                "Claude Code reads …/walk.rs, 14 KB",
+                "…/walk.rs"
+            ]
+        );
+        assert_eq!(
+            [36, 34, 33].map(|room| one.tells(room)),
+            [true, true, false]
+        );
+        let command = Draft {
+            reads: false,
+            ..draft
+        };
+        let may = attaches(&vec![], &command).unwrap();
+        assert_eq!(may.whole(), "Claude Code may read src/walk.rs, 14 KB");
+        let files = [named("/work/a.rs", Ok(None)), named("/x/b.rs", Ok(Some(1)))];
+        let several = attaches(
+            &vec![],
+            &Draft {
+                files: &files,
+                ..plain()
+            },
+        )
+        .unwrap();
+        assert_eq!(
+            several.forms,
+            [
+                "Claude Code reads a.rs · /x/b.rs, 1 byte",
+                "Claude Code reads a.rs · …/b.rs, 1 byte",
+                "Claude Code reads 2 files",
+                "2 files"
+            ]
+        );
+        assert!(!several.tells(30), "a count names no file");
+        let both = vec![lines("/work/src/walk.rs", &[(13, 19)])];
+        let both = attaches(&both, &draft).unwrap();
+        assert_eq!(
+            both.whole(),
+            "src/walk.rs:13-19 goes with it · Claude Code reads src/walk.rs, 14 KB"
+        );
+        assert!(both.tells(cells_of(&both.forms[1])) && !both.tells(40));
+    }
+
+    #[test]
+    fn a_file_that_cannot_be_read_now_stops_a_send_and_says_why() {
+        for (size, why) in [
+            (Unread::Gone, "src/walk.rs is gone: take its @ away"),
+            (
+                Unread::NotAFile,
+                "src/walk.rs is no file now: take its @ away",
+            ),
+            (
+                Unread::Withheld,
+                "src/walk.rs may hold a secret now: take its @ away",
+            ),
+        ] {
+            let files = [
+                named("/work/a.rs", Ok(None)),
+                named("/work/src/walk.rs", Err(size)),
+            ];
+            let draft = Draft {
+                files: &files,
+                ..plain()
+            };
+            for stands in [vec![], vec![lines("/work/a.rs", &[(3, 3)])]] {
+                let said = attaches(&stands, &draft).unwrap();
+                assert_eq!((said.whole(), said.warns), (why, true));
+            }
+        }
+    }
+
+    #[test]
+    fn a_size_is_short_and_rounded() {
+        for (bytes, said) in [
+            (0, "0 bytes"),
+            (999, "999 bytes"),
+            (1_000, "1 KB"),
+            (14_499, "14 KB"),
+            (999_499, "999 KB"),
+            (999_500, "1.0 MB"),
+            (1_449_999, "1.4 MB"),
+            (999_949_999, "999.9 MB"),
+            (999_950_000, "1.0 GB"),
+        ] {
+            assert_eq!(size(bytes), said);
         }
     }
 

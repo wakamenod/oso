@@ -37,6 +37,8 @@ pub struct WalkRequest {
     pub generation: u64,
     /// The project's root, which the walk starts from and the paths are relative to.
     pub root: PathBuf,
+    /// Whether links are listed too.
+    pub links: bool,
     /// The live listing's generation: the walker stops at its next entry once this has
     /// moved past [`WalkRequest::generation`].
     pub live: Arc<AtomicU64>,
@@ -181,11 +183,25 @@ impl Editor {
             }
             prompt.history_key = Some(key);
         }
+        self.walk_into(id, root, history, true);
+        Ok(id)
+    }
+
+    /// Asks the host to walk `root` for the prompt `id`, just opened, whose list takes in what is
+    /// found, ordered by `history`, with its links if `links`.
+    pub(super) fn walk_into(
+        &mut self,
+        id: PromptId,
+        root: PathBuf,
+        history: Arc<[String]>,
+        links: bool,
+    ) {
         let live = Arc::clone(&self.project_files.live);
         let generation = live.fetch_add(1, Ordering::Relaxed) + 1;
         let request = WalkRequest {
             generation,
             root: root.clone(),
+            links,
             live: Arc::clone(&live),
         };
         let before = std::mem::replace(
@@ -204,7 +220,6 @@ impl Editor {
             },
         );
         self.free_unmerged(before.unmerged);
-        Ok(id)
     }
 
     /// The walk the host should start, once.
@@ -234,6 +249,11 @@ impl Editor {
         }
         self.merge_batches(quiet);
         self.relayout_prompt();
+    }
+
+    /// The generation of the newest listing's walk.
+    pub(super) fn walk_generation(&self) -> u64 {
+        self.project_files.generation
     }
 
     /// Whether the innermost prompt lists a project's files.

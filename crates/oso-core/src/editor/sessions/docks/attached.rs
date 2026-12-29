@@ -23,4 +23,22 @@ impl Editor {
         self.sessions.docks.attached = hosts;
         self.lay_out(self.frame.size());
     }
+
+    /// Whether `host`'s session reads the file an `@PATH` in a message names: until the host says so,
+    /// the list over its composer puts in paths alone.
+    pub fn set_reads_mentions(&mut self, host: BufferId, reads: bool) {
+        if self.reads_mentions(host) == reads {
+            return;
+        }
+        let mut hosts = std::mem::take(&mut self.sessions.docks.mentions);
+        hosts.retain(|&other| other != host && self.buffer(other).is_some());
+        if reads {
+            hosts.push(host);
+        }
+        self.sessions.docks.mentions = hosts;
+    }
+
+    pub(in crate::editor) fn reads_mentions(&self, host: BufferId) -> bool {
+        self.sessions.docks.mentions.contains(&host)
+    }
 }

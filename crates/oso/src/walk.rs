@@ -269,6 +269,7 @@ fn serve(
                 &request.root,
                 home.as_deref(),
                 Limits::PROJECT,
+                request.links,
                 &|| !live(),
                 &mut |paths, end| {
                     gone |= !send(Walked {
@@ -332,10 +333,12 @@ pub fn walk(
     root: &Path,
     home: Option<&Path>,
     limits: Limits,
+    links: bool,
     stop: &dyn Fn() -> bool,
     batch: &mut dyn FnMut(Vec<Box<str>>, Option<WalkEnd>),
 ) {
     struct Batches<'a> {
+        links: bool,
         found: Vec<Box<str>>,
         sent: Instant,
         batch: &'a mut dyn FnMut(Vec<Box<str>>, Option<WalkEnd>),
@@ -343,6 +346,10 @@ pub fn walk(
     impl Visit for Batches<'_> {
         fn file(&mut self, file: File<'_>) {
             self.found.push(file.path);
+        }
+
+        fn lists_links(&self) -> bool {
+            self.links
         }
 
         fn entry(&mut self) {
@@ -353,6 +360,7 @@ pub fn walk(
         }
     }
     let mut batches = Batches {
+        links,
         found: Vec::new(),
         sent: Instant::now(),
         batch,

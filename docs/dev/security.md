@@ -3119,6 +3119,14 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     a send that stopped, that stands for what the row last said. A buffer that may hold secrets gives
     its place alone, and none of its diagnostics. Places, code and messages are escaped as above, and
     what is sent holds no name that a second pass would read.
+  - The same list puts a project's file in as `@PATH`, and Claude Code reads that file into the
+    message: never one whose name says that it may hold secrets, nor one open in a buffer that
+    withholds its text: these go in as their paths alone, unread and unshown, and one that comes to
+    withhold it stops the send. No link is listed, as it could lead to one. A path alone is written
+    so that it attaches no file and runs no command. The row says which files are read, with their
+    sizes. Claude Code reads a file as it is then: a secret saved in it by another program goes too,
+    as does one saved in it before its buffer was closed, which oso no longer knows of. An `@PATH`
+    typed by hand, or brought back in a message, goes as typed.
 - A draft in a native session's composer that begins with `!` is a shell command
   ([ADR 0374](adr/0374-a-shell-command-from-the-composer.md)), run as `M-!`'s are, by the person's shell and with none of the
   agent's permissions.

@@ -76,7 +76,7 @@ pub fn may_start(before: &str) -> bool {
 pub fn ended(typed: &str) -> Option<Reference> {
     Reference::ALL.into_iter().find(|reference| {
         let rest = typed.strip_prefix(reference.name());
-        rest.is_some_and(|rest| !rest.is_empty() && ends_before(rest))
+        rest.is_some_and(|rest| !rest.is_empty() && Reference::ends_before(rest))
     })
 }
 
@@ -112,12 +112,7 @@ fn in_line(line: &str, start: usize, named: &mut Vec<Named>) {
         let quoted = code.peek().is_some_and(|span| span.contains(&at));
         if !quoted && matches!(c, '@' | '＠') && starts_after(before) {
             let after = &line[at + c.len_utf8()..];
-            let reference = Reference::ALL.into_iter().find(|reference| {
-                after
-                    .strip_prefix(reference.name())
-                    .is_some_and(ends_before)
-            });
-            if let Some(reference) = reference {
+            if let Some(reference) = Reference::at_start(after) {
                 let end = at + c.len_utf8() + reference.name().len();
                 named.push(Named {
                     reference,
@@ -169,22 +164,13 @@ fn starts_after(before: Option<char>) -> bool {
     })
 }
 
-/// Whether a name ends before `rest`.
-fn ends_before(rest: &str) -> bool {
-    let mut rest = rest.chars();
-    match rest.next() {
-        Some('_' | '-' | '/' | '\\' | '@' | '＠') => false,
-        Some('.' | ':') => !rest.next().is_some_and(|c| c.is_ascii_alphanumeric()),
-        Some(c) => !c.is_ascii_alphanumeric(),
-        None => true,
-    }
-}
-
 #[cfg(test)]
 mod tests {
+    use oso_core::editor::ReferenceFiles;
     use proptest::prelude::*;
 
     use super::*;
+    use crate::commands::agent_sessions::put_file;
 
     /// The words found, as written.
     fn found(draft: &str) -> Vec<&str> {
@@ -284,6 +270,45 @@ mod tests {
         prop::collection::vec(word, 0..24).prop_map(|words| words.concat())
     }
 
+    /// Whatever its path, a file put in from the list is never read as a name of oso's own.
+    #[test]
+    fn no_file_put_in_holds_a_name() {
+        let files = ReferenceFiles {
+            root: "".into(),
+            directory: "".into(),
+            mentions: true,
+            put: put_file,
+        };
+        let parts = [
+            "cursor",
+            "region",
+            "diagnostics",
+            "@",
+            "＠",
+            "/",
+            ".",
+            "+",
+            "-",
+            " ",
+            "(",
+            "日",
+            "a",
+            "`",
+        ];
+        for n in 0..parts.len().pow(4) {
+            let path: String = (0..4)
+                .map(|i| parts[n / parts.len().pow(i) % parts.len()])
+                .collect();
+            for (withheld, before) in [(false, ""), (true, ""), (false, "日"), (true, "x")] {
+                let last = before.chars().next_back();
+                if let Some(put) = put_file(&files, &path, withheld, last) {
+                    let draft = format!("{before}{}", put.text);
+                    assert!(names(&draft).named.is_empty(), "{draft:?}");
+                }
+            }
+        }
+    }
+
     proptest! {
         #[test]
         fn every_name_found_is_one_and_they_are_in_order(draft in drafts()) {
@@ -294,7 +319,7 @@ mod tests {
                 let word = draft[range.clone()].trim_start_matches(['@', '＠']);
                 prop_assert_eq!(word, reference.name());
                 prop_assert!(starts_after(draft[..range.start].chars().next_back()));
-                prop_assert!(ends_before(&draft[range.end..]));
+                prop_assert!(Reference::ends_before(&draft[range.end..]));
             }
         }
 
@@ -307,7 +332,7 @@ mod tests {
                     && Reference::ALL.iter().any(|reference| {
                         draft[at + c.len_utf8()..]
                             .strip_prefix(reference.name())
-                            .is_some_and(ends_before)
+                            .is_some_and(Reference::ends_before)
                     })
             });
             prop_assert_eq!(names(&draft).named.len(), expected.count());

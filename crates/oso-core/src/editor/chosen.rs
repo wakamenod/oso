@@ -1,5 +1,5 @@
-//! The names in a session's composer that the person chose from their list (ADR 0373), as ranges
-//! that follow each edit, as the composer keeps no log of edits the host could read later.
+//! The names and the files in a session's composer that the person chose from their list (ADR 0373), as
+//! ranges that follow each edit, as the composer keeps no log of edits the host could read later.
 //!
 //! Must not depend on: `command` or `keymap`, or what the names mean, which is the host's.
 //!
@@ -8,19 +8,21 @@
 //! - An undo or a redo drops every range in its buffer, as the steps are not kept.
 
 use std::ops::Range;
+use std::path::{Path, PathBuf};
 
 use super::Editor;
-use crate::buffer::BufferId;
+use crate::buffer::{Buffer, BufferId};
 use crate::selection::OffsetEdit;
+use crate::sum_tree::Bias;
 
-/// The chosen ranges, each in its buffer.
+/// The chosen ranges, each in its buffer, with the file's whole path for one that names a file.
 #[derive(Debug, Default)]
-pub(super) struct Chosen(Vec<(BufferId, Range<usize>)>);
+pub(super) struct Chosen(Vec<(BufferId, Range<usize>, Option<PathBuf>)>);
 
 impl Chosen {
     /// Moves the ranges in `buffer` through an edit's `steps`, each ascending in the text before it.
     pub(super) fn follow(&mut self, buffer: BufferId, steps: &[Vec<OffsetEdit>]) {
-        self.0.retain_mut(|(of, range)| {
+        self.0.retain_mut(|(of, range, _)| {
             *of != buffer
                 || steps.iter().all(|edits| {
                     let moved = through(range, edits);
@@ -32,7 +34,7 @@ impl Chosen {
 
     /// Drops the ranges in `buffer`.
     pub(super) fn forget(&mut self, buffer: BufferId) {
-        self.0.retain(|(of, _)| *of != buffer);
+        self.0.retain(|(of, ..)| *of != buffer);
     }
 }
 
@@ -40,13 +42,58 @@ impl Editor {
     /// Notes that the person chose the name at `range` of `buffer`.
     pub fn mark_chosen(&mut self, buffer: BufferId, range: Range<usize>) {
         if !range.is_empty() && !self.is_chosen(buffer, &range) {
-            self.chosen.0.push((buffer, range));
+            self.chosen.0.push((buffer, range, None));
         }
     }
 
     /// Whether what is at `range` of `buffer`, exactly, was chosen and not changed since.
     pub fn is_chosen(&self, buffer: BufferId, range: &Range<usize>) -> bool {
-        (self.chosen.0.iter()).any(|(of, chosen)| *of == buffer && chosen == range)
+        (self.chosen.0.iter()).any(|(of, chosen, _)| *of == buffer && chosen == range)
+    }
+
+    /// Notes that the `@PATH` at `range` of `buffer` was put in for the file at `path`, whole.
+    pub(super) fn mark_file(&mut self, buffer: BufferId, range: Range<usize>, path: PathBuf) {
+        self.chosen.0.push((buffer, range, Some(path)));
+    }
+
+    /// The files whose `@PATH` the list put in `buffer`, each once, in its text's order: those that
+    /// still are words of their own there, as they were put in.
+    pub fn chosen_files(&self, buffer: BufferId) -> Vec<&Path> {
+        let Some(text) = self.buffer(buffer).map(Buffer::text) else {
+            return Vec::new();
+        };
+        let blank = |range: Range<usize>| text.slice(range).to_string().trim().is_empty();
+        let word = |range: &Range<usize>| {
+            let before = text.clip_offset(range.start.saturating_sub(1), Bias::Left);
+            let after = text.clip_offset((range.end + 1).min(text.len()), Bias::Right);
+            blank(before..range.start) && blank(range.end..after)
+        };
+        let mut found: Vec<(usize, &Path)> = (self.chosen.0.iter())
+            .filter(|(of, range, _)| *of == buffer && word(range))
+            .filter_map(|(_, range, path)| Some((range.start, path.as_deref()?)))
+            .collect();
+        found.sort_unstable();
+        let mut files: Vec<&Path> = Vec::with_capacity(found.len());
+        for (_, path) in found {
+            if !files.contains(&path) {
+                files.push(path);
+            }
+        }
+        files
+    }
+
+    /// Every file the list put in a composer, for the host to look at.
+    pub fn all_chosen_files(&self) -> impl Iterator<Item = &Path> {
+        self.chosen
+            .0
+            .iter()
+            .filter_map(|(.., path)| path.as_deref())
+    }
+
+    /// Whether an open buffer of the file at `path` withholds its text, as one a secret was yanked
+    /// into: the disk may hold the secret too.
+    pub fn withholds_file(&self, path: &Path) -> bool {
+        (self.buffers()).any(|(_, buffer)| buffer.is_secret() && buffer.path() == Some(path))
     }
 
     /// Forgets every name chosen in `buffer`, whose text the host replaces.
@@ -134,6 +181,31 @@ mod tests {
         assert!(!editor.is_chosen(id, &(0..7)));
     }
 
+    /// A file's `@PATH` follows edits, and counts while it is a word of its own, once however often.
+    #[test]
+    fn a_file_put_in_counts_while_it_is_a_word_of_its_own() {
+        let (mut editor, id) = composer("@b.rs @a.rs @b.rs ");
+        for (range, path) in [(12..17, "/w/b.rs"), (6..11, "/w/a.rs"), (0..5, "/w/b.rs")] {
+            editor.mark_file(id, range, path.into());
+        }
+        let paths = |names: &[&'static str]| -> Vec<&Path> {
+            names.iter().map(|&name| Path::new(name)).collect()
+        };
+        assert_eq!(editor.chosen_files(id), paths(&["/w/b.rs", "/w/a.rs"]));
+        edit(&mut editor, id, 0..0, "see ");
+        assert_eq!(editor.chosen_files(id), paths(&["/w/b.rs", "/w/a.rs"]));
+        edit(&mut editor, id, 0..4, "x");
+        assert_eq!(
+            editor.chosen_files(id),
+            paths(&["/w/a.rs", "/w/b.rs"]),
+            "x@b.rs"
+        );
+        edit(&mut editor, id, 12..12, "x");
+        assert_eq!(editor.chosen_files(id), paths(&["/w/b.rs"]), "@a.rsx");
+        edit(&mut editor, id, 15..16, "");
+        assert_eq!(editor.chosen_files(id), paths(&[]), "one goes into it");
+    }
+
     proptest! {
         /// A range kept still holds the text it was chosen with.
         #[test]
@@ -148,7 +220,7 @@ mod tests {
                 let start = start.min(max);
                 edit(&mut editor, id, start..(start + len).min(max), &text);
                 let whole = editor.buffer(id).unwrap().text().to_string();
-                for (_, range) in &editor.chosen.0 {
+                for (_, range, _) in &editor.chosen.0 {
                     prop_assert_eq!(&whole[range.clone()], NAME);
                 }
             }

@@ -61,6 +61,8 @@ pub(in crate::editor) struct Docks {
     hidden: Vec<WindowId>,
     /// The hosts whose composer's draft takes something with it (ADR 0373).
     attached: Vec<BufferId>,
+    /// The hosts whose session reads the file an `@PATH` in a message names (ADR 0373).
+    mentions: Vec<BufferId>,
     /// The blank rows each window that carries a floating dock keeps under its transcript's last
     /// row while it follows the end, at the last layout: the float's height, or the pill's row.
     room: Vec<(WindowId, usize)>,

@@ -41,7 +41,7 @@ impl Scratch {
     fn walked(&self, limits: Limits) -> (Vec<String>, bool) {
         let mut all = Vec::new();
         let mut cut = None;
-        walk(&self.0, None, limits, &|| false, &mut |paths, end| {
+        walk(&self.0, None, limits, true, &|| false, &mut |paths, end| {
             all.extend(paths.into_iter().map(String::from));
             if let Some(end) = end {
                 cut = Some(end.cut);
@@ -169,6 +169,29 @@ fn links_are_not_followed_and_one_is_looked_at_only_while_it_stays_under_the_roo
             "up-through-a-link"
         ]
     );
+}
+
+/// The list over a session's composer offers none, wherever one leads (ADR 0373).
+#[cfg(unix)]
+#[test]
+fn a_walk_that_wants_no_links_lists_none() {
+    use std::os::unix::fs::symlink;
+    let scratch = Scratch::new("no-links");
+    scratch.file(".env", "");
+    scratch.file("a.rs", "");
+    symlink(".env", scratch.0.join("plain.txt")).unwrap();
+    symlink("../outside", scratch.0.join("up")).unwrap();
+    let mut all = Vec::new();
+    walk(
+        &scratch.0,
+        None,
+        Limits::PROJECT,
+        false,
+        &|| false,
+        &mut |paths, _| all.extend(paths),
+    );
+    all.sort();
+    assert_eq!(all, [".env", "a.rs"].map(Box::from));
 }
 
 #[cfg(unix)]
@@ -353,9 +376,14 @@ fn a_stopped_walk_ends_at_its_next_entry_with_no_last_batch() {
         looked.get() > 3
     };
     let mut batches = 0;
-    walk(&scratch.0, None, Limits::PROJECT, &stop, &mut |_, _| {
-        batches += 1
-    });
+    walk(
+        &scratch.0,
+        None,
+        Limits::PROJECT,
+        true,
+        &stop,
+        &mut |_, _| batches += 1,
+    );
     assert_eq!(batches, 0);
     assert_eq!(looked.get(), 4, "stopped as soon as it looked");
 }
@@ -371,11 +399,13 @@ fn the_walker_thread_sends_batches_of_the_live_request_only() {
     walker.walk(WalkRequest {
         generation: 1,
         root: scratch.0.clone(),
+        links: true,
         live: Arc::clone(&live),
     });
     walker.walk(WalkRequest {
         generation: 2,
         root: scratch.0.clone(),
+        links: true,
         live,
     });
     let walked = received.recv_timeout(Duration::from_secs(10)).unwrap();
@@ -400,9 +430,14 @@ fn a_walk_of_a_large_tree_takes_about_as_long_as_rg() {
         .map(|_| {
             let started = std::time::Instant::now();
             let mut count = 0;
-            walk(&tree, None, Limits::PROJECT, &|| false, &mut |paths, _| {
-                count += paths.len()
-            });
+            walk(
+                &tree,
+                None,
+                Limits::PROJECT,
+                true,
+                &|| false,
+                &mut |paths, _| count += paths.len(),
+            );
             (started.elapsed(), count)
         })
         .min();
@@ -456,6 +491,7 @@ fn the_walker_lists_nothing_of_a_root_that_holds_home_by_its_real_place() {
     walker.walk(WalkRequest {
         generation: 1,
         root: scratch.0.clone(),
+        links: true,
         live: Arc::new(AtomicU64::new(1)),
     });
     let walked = received.recv_timeout(Duration::from_secs(10)).unwrap();
@@ -541,6 +577,7 @@ fn a_root_that_is_home_by_its_device_and_inode_lists_nothing_however_it_is_spell
             &root,
             Some(&home),
             Limits::PROJECT,
+            true,
             &|| false,
             &mut |paths, _| {
                 listed.extend(paths);
@@ -553,6 +590,7 @@ fn a_root_that_is_home_by_its_device_and_inode_lists_nothing_however_it_is_spell
         &home,
         Some(&scratch.0.join("elsewhere")),
         Limits::PROJECT,
+        true,
         &|| false,
         &mut |paths, _| {
             listed.extend(paths);
