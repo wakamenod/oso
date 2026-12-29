@@ -42,10 +42,20 @@ bytes (`.gitattributes`), never with its line breaks converted.
     as many instructions. Upstream has the line since its commit
     `ac9e2f9890fd06a75339b43dd2335ed64be5c120` (2026-12-02), with a larger change to how it compares
     repetitions, which oso did not take.
+
+  And one in `src/parser.c`:
+  - a parse that the progress callback stopped goes on from the step it was in, so that a text
+    parses to the same tree however often it is paused. The release drops three things at a pause:
+    the token in hand and the loop's place, so that the token was read again in another state and
+    the readings of a text went on in another order; the ranges that changed since the old tree, so
+    that nodes were used again where the ranges no longer are the same; and how far the balancing of
+    the finished tree had come, so that it went a step too far and some nodes ended in the wrong
+    place. It pauses at the same places as before.
 - **At a bump:** as for tree-sitter-yaml below, after reading the new release's `stack.c` for
-  other recursion over the parse stack, and for these four changes. Upstream had not made the
-  first as of 2026-12-14, 0.27.1 has none of them, and a release with the commit named above has
-  the fourth.
+  other recursion over the parse stack, and for these five changes. Upstream had not made the
+  first as of 2026-12-14, nor the fifth as of 2026-12-29; 0.27.1 has none of them, and a release
+  with the commit named above has the fourth. For the fifth, read what `ts_parser_parse` and
+  `ts_parser__balance_subtree` keep between two calls; `pause_tests.rs` in `oso-syntax` tests it.
 - `cargo audit` does not look this crate up either: check RustSec for `tree-sitter` by hand, as
   for tree-sitter-yaml.
 

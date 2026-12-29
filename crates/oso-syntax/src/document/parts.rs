@@ -48,6 +48,9 @@ struct Part {
     /// Its text, as of the newest split, mapped through the edits since.
     ranges: Pending,
     too_slow: bool,
+    /// The document's own, in tests.
+    #[cfg(test)]
+    pause_every: Option<u32>,
 }
 
 /// The trees of the parts.
@@ -140,6 +143,8 @@ impl Trees {
                         tree: None,
                         ranges: Pending::apart(),
                         too_slow: !fits,
+                        #[cfg(test)]
+                        pause_every: None,
                     });
                     let last = self.parts.len() - 1;
                     &mut self.parts[last]
@@ -225,7 +230,10 @@ impl Part {
     /// Parses `text` in its ranges until `deadline`, going on from where the last call stopped.
     fn parse(&mut self, text: &Rope, deadline: Instant) -> Option<Tree> {
         let stopped = Cell::new(false);
-        let mut progress = until::<ParseState>(deadline, &stopped);
+        let progress = until::<ParseState>(deadline, &stopped);
+        #[cfg(test)]
+        let progress = super::pause_tests::or_every(self.pause_every, progress);
+        let mut progress = progress;
         let mut read = reader(text, self.language.tail());
         let options = ParseOptions::new().progress_callback(&mut progress);
         self.parser
@@ -250,6 +258,10 @@ impl Document {
                     None => self.limits.0,
                     Some(_) => self.limits.1,
                 } / MOST_TREES;
+                #[cfg(test)]
+                {
+                    part.pause_every = self.pause_every;
+                }
                 match part.parse(&self.text, deadline) {
                     Some(tree) => {
                         match &part.tree {
