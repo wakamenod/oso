@@ -2557,7 +2557,13 @@ scroll the conversation even then. With a file beside the session, `C-x o` goes 
 back to where you last were in the session, the conversation or the composer. With no other window, it goes
 from the conversation to the composer and back, past a to-do line or a request's line if there is one.
 
-While the composer is empty it says in grey what it is and its keys. `i` goes there and `C-c C-o` back, `C-c C-c` sends (`RET` too with `ret_sends = true` in
+`a` or `i` in the conversation shows the composer and goes there. `C-g` in the composer hides it and goes back to the
+conversation, so that you have the whole window to read in. What you wrote is kept: a small pill at the lower right says how it
+begins, and `a` or a click on the pill brings it back. `C-g` first ends what else is open, such as a list or a region, and it
+never stops Claude; `C-c C-k` does that. Other letters are commands in the conversation, so typing one does not bring the
+composer. `C-c C-o` goes back to the conversation and leaves the composer in sight.
+
+While the composer is empty it says in grey whom you write to. `C-c C-c` sends (`RET` too with `ret_sends = true` in
 [Session settings](#session-settings)), and `M-p` and `M-n` bring back what you
 sent, from any native session, also before a restart; past the newest, what you were writing comes
 back. `C-c C-r` lists it all (`Past prompt:`), with the whole message beside, and `RET` puts the one
@@ -2568,7 +2574,7 @@ oso knows of. `M-x native-prompt-history-clear` takes them all out, and `prompt_
 [Session settings](#session-settings) keeps them in no file. A message shows at once at the end of the conversation, grey after `…`, until Claude says it has
 it. If Claude's turn ends without that, it stays grey after `✗`; if `claude` itself ends first, the
 conversation says so and the message is back in your composer if that is empty. After a turn, Claude's guess at your next message shows there in grey instead, with
-`(C-c C-s takes it)` after it. `C-c C-s`, in the composer or the conversation, puts it at the
+`(C-c C-s takes it)` after it. `C-c C-s`, in the composer or the conversation, also with the composer hidden, puts it at the
 end of what you have written there, for you to edit or send, with a leading `/` or an `@`
 escaped as below; after a command (`/`, `!` or `#` first), or an `@"` not closed, it puts nothing. `M-n` in an empty
 composer puts it in too. When you come back to a session that finished
@@ -2615,8 +2621,8 @@ command, the last lines it wrote and how it ended. On it, `RET` shows all it wro
 permissions are not asked.
 
 The output goes to Claude with your next message, once, and the row under your text says so before you send. `C-c C-c` in an empty composer
-sends the output alone. Once the command has ended, `d` on it takes the output out and `a` puts it in. An output that may hold a secret waits
-for that `a`; some secrets do not look like one, so read before you send. Of a long output the first 4 KiB and the last 20 KiB go, and the
+sends the output alone. Once the command has ended, `d` on it takes the output out and `+` puts it in. An output that may hold a secret waits
+for that `+`; some secrets do not look like one, so read before you send. Of a long output the first 4 KiB and the last 20 KiB go, and the
 message says what was left out. In the conversation the sent output is one line under your message, which `TAB` opens. The output of a command
 that still runs goes with a later message, once it has ended.
 
@@ -2789,7 +2795,7 @@ oso dictates through [TypeWhisper](https://github.com/TypeWhisper/typewhisper-ma
 records and recognises your speech on your Mac. Turn on its API server in TypeWhisper's settings.
 
 - `s-d` (Option-D) starts a dictation where you are: a buffer, the minibuffer or a session's
-  composer. The header says `● REC` while it records. `s-d` again stops it; the header says
+  composer, which it shows and selects if you are in the conversation. The header says `● REC` while it records. `s-d` again stops it; the header says
   `…` until the text comes, and the text goes in where you started, at each cursor, in one
   undo step.
 - Then Claude fixes what TypeWhisper misheard, such as a technical term written in kana. The

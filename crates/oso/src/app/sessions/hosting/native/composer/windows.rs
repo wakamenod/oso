@@ -45,7 +45,7 @@ impl App {
         })
     }
 
-    /// `i` and `C-c C-o`: to the composer, or back to the window that carries it.
+    /// `a`, `i` and `C-c C-o`: to the composer, or back to the window that carries it.
     pub(in crate::app::sessions::hosting::native) fn composer_go(
         &mut self,
         key: SessionKey,

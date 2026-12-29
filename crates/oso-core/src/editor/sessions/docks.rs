@@ -148,7 +148,7 @@ impl Editor {
         } else {
             hidden_now.retain(|other| *other != id);
         }
-        self.lay_out(self.frame.size());
+        self.lay_out_under_float(self.carrier(host).filter(|_| !hidden));
     }
 
     /// The window that carries `host`'s docks, if one shows it: where its composer's float or,

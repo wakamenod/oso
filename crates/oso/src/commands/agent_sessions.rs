@@ -34,6 +34,7 @@ mod sound;
 mod spaces;
 mod wake;
 
+pub(super) use composer::hide as hide_composer;
 pub use composer::{
     COMMANDS as COMPOSER_COMMANDS, EFFORT_LIST, MODEL_LIST, SLASH_LIST, composer_argument,
 };

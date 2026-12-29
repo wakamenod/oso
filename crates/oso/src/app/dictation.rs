@@ -187,6 +187,9 @@ impl App {
         if self.is_leaving_now() {
             return;
         }
+        if !self.dictates_into_composer() {
+            return self.request_redraw();
+        }
         let target = match self.editor.dictation_target() {
             Ok(target) => target,
             Err(why) => return self.editor.message(why),

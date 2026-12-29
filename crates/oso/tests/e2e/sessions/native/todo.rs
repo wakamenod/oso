@@ -170,9 +170,22 @@ fn the_to_do_strip_shows_opens_folds_and_goes_at_the_turns_end() {
         strip(state).is_some_and(|strip| strip["area"]["rows"] == 1)
     });
 
-    // All done and the turn ended: it goes.
+    // All done and the turn ended: it goes. Point in it goes to the conversation, as the person hid
+    // the composer, which Claude's doing does not show again.
+    app.send_keys("a");
+    app.wait_for("the composer", in_composer);
+    app.send_keys("C-g");
+    app.wait_for("the composer hidden", |state| {
+        state["composer"]["hidden"] == true
+    });
+    app.send_keys("C-x o");
+    app.wait_for("the strip selected again", |state| {
+        state["buffer"]["name"] == "*todo: proj*"
+    });
     flow.scratch.write("done", b"");
-    app.wait_for("the strip gone", |state| strip(state).is_none());
+    let state = app.wait_for("the strip gone", |state| strip(state).is_none());
+    assert_eq!(state["buffer"]["name"], "*claude: proj*", "{state}");
+    assert_eq!(state["composer"]["hidden"], true, "{state}");
 
     flow.scratch.write("go", b"0");
     let _ = app.exchange("exit", None);

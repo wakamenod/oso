@@ -3250,7 +3250,7 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     buffer is named after the session, as a refused restart tells an agent that name. A command that looks like it holds a secret is not
     written to the history's file. While it runs, any program of the person's can read it among the processes.
   - Its output goes to the session once it ended, with the person's next message, once the composer's row or a send that stopped
-    named it (`composer/outputs.rs`). One that may hold a secret, by the command or by what would go, waits for the person's `a`. The
+    named it (`composer/outputs.rs`). One that may hold a secret, by the command or by what would go, waits for the person's `+`. The
     check misses secrets under a plain name, and is no boundary.
   - A program may write words meant to steer the model. Its output stands in a fence longer than any run of backticks in it, after a line
     of oso's that says whose words they are, with the characters that do not show spelled out and each `@` escaped as above. oso's

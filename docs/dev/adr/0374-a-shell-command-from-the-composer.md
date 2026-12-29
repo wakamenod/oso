@@ -70,7 +70,7 @@ sends its output with the person's next message** (the author). It is the same f
 ### 4. What goes to the model
 
 - **The output goes with the next message, once** (the author). The composer's row says so before the press, as for a reference. `d` on the
-  command's row takes it out, and `a` puts it in. An empty composer's send sends the output alone, unless a paused queue goes on with it.
+  command's row takes it out, and `+` puts it in ([ADR 0308](0308-the-composer-floats-over-the-transcript.md), "Called and put away, as amended", 2026-12-29; it was `a`). An empty composer's send sends the output alone, unless a paused queue goes on with it.
 - **A send goes only with what the person was told,** as for a reference ([ADR 0373](0373-references-in-a-composers-message.md)). If the
   row has not shown what goes, or it changed since, the first press sends nothing and says it.
 - **An output comes back with a message that did not go:** one taken out of the queue, dropped, or never read by the agent. It goes with the next.
@@ -79,7 +79,7 @@ sends its output with the person's next message** (the author). It is the same f
 - **What a command that still runs wrote so far does not go, in this build.** The message leaves without it and the row says so. It goes with a later
   message, once the command has ended or was stopped.
 - A slash command, `/btw` and another shell command take no output.
-- **Output that may hold a secret is held whole until `a` allows it** (the author). It is held when a line of it or the command looks like one, or
+- **Output that may hold a secret is held whole until `+` allows it** (the author). It is held when a line of it or the command looks like one, or
   the command names a file that may hold them. A file's name in the output is no secret. Some secrets have no such look, and pass.
 - What is judged is what would go, and 4 KiB beside each cut, so that a cut parts no secret from its name.
 - **Of a long output the first and last parts go, and the message says what was left out** (the author). At most 24 KiB go for a command, 4 of

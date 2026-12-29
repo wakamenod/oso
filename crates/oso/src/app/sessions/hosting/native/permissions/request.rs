@@ -363,7 +363,7 @@ impl App {
             // Gone otherwise, point goes to the composer, so that no key meant for this one is
             // the next one's.
             if !by_person && (in_answer || on_line) {
-                self.composer_go(key, true);
+                self.composer_back(key);
                 self.point_moved_by_oso();
             }
             return;
@@ -383,7 +383,7 @@ impl App {
             self.editor.set_internal_text(line, "");
         }
         if was_in || in_answer {
-            self.composer_go(key, true);
+            self.composer_back(key);
             self.point_moved_by_oso();
         }
         self.request_redraw();

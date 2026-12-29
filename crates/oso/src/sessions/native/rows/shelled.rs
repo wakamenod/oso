@@ -170,8 +170,8 @@ mod tests {
         assert!(!said(&rows).contains("sen"));
         for (goes, words) in [
             (Goes::Next, "goes next · d takes it out\n"),
-            (Goes::Held, "may hold a secret · a sends it\n"),
-            (Goes::Out, "not sent · a sends it\n"),
+            (Goes::Held, "may hold a secret · + sends it\n"),
+            (Goes::Out, "not sent · + sends it\n"),
         ] {
             assert_eq!(rows.shelled_goes(3, goes), Some(RowChange::Changed(0)));
             assert_eq!(rows.shelled_goes(3, goes), None, "the same");

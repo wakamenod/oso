@@ -133,8 +133,8 @@ pub(super) fn put_at_end(
 
 impl App {
     /// Puts `text` at the end of native session `key`'s composer, escaped, not sent, as
-    /// [`put_at_end`] does; or why nothing was put in: into a composer not shown, nothing is, as
-    /// the person could not read it.
+    /// [`put_at_end`] does; or why nothing was put in: into a composer with no room to show,
+    /// nothing is, as the person could not read it. One they hid shows again.
     pub(in crate::app::sessions::hosting::native) fn compose_after(
         &mut self,
         key: SessionKey,
@@ -149,6 +149,10 @@ impl App {
             return Err(format!("{why}: nothing was put in"));
         }
         let text = at_end(buffer, text)?;
+        // The person's key asks for it: one they hid shows again, so that they read it there.
+        if self.editor.prompt().is_none() {
+            (self.editor).set_dock_hidden(transcript, DockSlot::Composer, false);
+        }
         put_at_end(&mut self.editor, (transcript, id), &text)
     }
 
