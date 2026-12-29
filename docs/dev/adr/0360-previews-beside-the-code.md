@@ -90,6 +90,7 @@ selection stays in the code. The chosen preview is the one the cursor is in, els
 | `preview-next`, `preview-previous` | `n`, `p` | Another preview |
 | `preview-visit` | `RET` | Go to it in the code |
 | `preview-refresh` | `g` | Draw it again |
+| `preview-whole-screen` | `z` | The whole screen a small view stands on, or the view alone |
 | `preview-save-picture` | `s` | Save the PNG |
 | `quit-window` | `q` | Close the window |
 
@@ -101,7 +102,8 @@ All are `Person`.
 - **After a failed build** the first error takes the picture's place. The old picture is not shown beside it as if it
   were new. A SwiftUI picture made from the edited file alone is the exception: see "After an edit".
 - **A small view is cut to its own size** (the author, 2026-12-26). A key shows the whole screen, and the same key goes
-  back.
+  back. On the Mac that is the page of 800 × 600 points that a view is offered. The drawing program writes both pictures in
+  one start. The key holds for the whole list. `android` draws a Compose preview at its own size, and nothing larger.
 - **The chosen preview does not change while its row is missing for a moment,** as while a bracket is open. It gives way
   once the file is saved without it.
 

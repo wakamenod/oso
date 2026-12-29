@@ -256,6 +256,10 @@ fn a_project_that_is_not_trusted_draws_nothing_and_asks_nothing() {
     assert!(app.state()["prompts"].as_array().is_none_or(Vec::is_empty));
     app.send_keys("C-x o");
     list_says(&mut app, "Not drawn: the project is not trusted");
+    app.send_keys("z");
+    app.wait_for("the refusal", |state| {
+        (state["echo"].as_str()).is_some_and(|echo| echo.contains("at its own size"))
+    });
     app.send_keys("g");
     let state = app.state();
     assert!(state["prompts"].as_array().is_none_or(Vec::is_empty));

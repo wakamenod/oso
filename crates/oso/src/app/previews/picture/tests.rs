@@ -301,3 +301,27 @@ fn a_folder_goes_once_no_picture_of_it_is_held() {
     }
     assert!(!path.exists());
 }
+
+/// The whole screen has a file of its own beside the view alone, until it cannot be read.
+#[test]
+fn a_picture_turns_to_the_whole_screen_and_back() {
+    let mut all = Drawings::default();
+    all.drew(key(), Drawn::Picture("a/picture.png".into()), None);
+    let drawing = all.get_mut(&key()).unwrap();
+    let ends = |path: std::path::PathBuf, name: &str| path.ends_with(name);
+    let coming = drawing.turned().unwrap();
+    assert!(ends(coming.file(false), "picture.png") && ends(coming.seen(), "picture.png"));
+    coming.is_whole = true;
+    assert!(ends(coming.seen(), "picture.whole.png"));
+    drawing.arrived();
+    let shown = drawing.turned().unwrap();
+    assert!(
+        ends(shown.seen(), "picture.whole.png"),
+        "it comes as it was turned"
+    );
+    shown.no_whole = true;
+    assert!(
+        ends(shown.file(true), "picture.png"),
+        "the view alone is still there"
+    );
+}

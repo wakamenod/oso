@@ -17,18 +17,21 @@ use super::starts::{project, record_line};
 
 const RED: [u8; 3] = [255, 0, 0];
 const BLUE: [u8; 3] = [0, 0, 255];
+const GREEN: [u8; 3] = [0, 255, 0];
 const CODE: &str = "import SwiftUI\n\n#Preview(\"Card\") {\n  Text(\"a\")\n}\n";
 
 /// `xcrun`: `xcodebuild` notes its scheme in `log`, then does what `mode` says. The scheme `Tool`
 /// has no app. The drawing program it "compiles" copies a picture: a blue one from code that the
-/// compiler and the linker made of one file alone, by the commands in the build's log.
+/// compiler and the linker made of one file alone, by the commands in the build's log. Its whole screen is
+/// `whole.bmp`, which a flow may give it.
 const XCRUN: &str = r#"#!/bin/sh
 here=$(dirname "$0")
 case "$*" in *-driver-print-jobs*) cat "$here/jobs"; exit ;; esac
 case "$1 $2" in
 "swiftc --version") echo "Swift 1 of a test" ;;
 swiftc*) while [ $# -gt 0 ]; do [ "$1" = -o ] && out=$2; shift; done
-    printf '#!/bin/sh\ncp "%s/$(cat "$1").bmp" "$3"\n' "$here" > "$out"; chmod 700 "$out" ;;
+    printf '#!/bin/sh\ncp "%s/$(cat "$1").bmp" "$3"; cp "%s/whole.bmp" "$5"; exit 0\n' "$here" "$here" > "$out"
+    chmod 700 "$out" ;;
 "swift-frontend "*|"clang "*) while [ $# -gt 0 ]; do [ "$1" = -o ] && out=$2; shift; done
     echo blue > "$out" ;;
 xcodebuild*)
@@ -250,4 +253,46 @@ fn after_a_save_the_file_alone_is_drawn_and_marked_until_the_whole_build_ends() 
     let state = list_says(&mut app, "a word too many");
     assert!(!marked(&state));
     app.wait_for("the picture", |state| !PICTURES || has_picture(state));
+}
+
+/// `z` shows the page that the view stands on, for each picture of the list, and the view alone again.
+#[test]
+#[ignore = "opens a window; run with `just e2e`"]
+fn z_shows_the_whole_screen_and_goes_back() {
+    let flow = Flow::new("previews-whole", &["Shop"]);
+    flow.scratch.write("tool/whole.bmp", &bmp(SIZE, GREEN));
+    let echoes = |app: &mut App, words: &str| {
+        app.wait_for(words, |state| {
+            (state["echo"].as_str()).is_some_and(|echo| echo.contains(words))
+        });
+    };
+    let mut app = flow.start();
+    app.run_command("preview-open", None).unwrap();
+    asks(&mut app, "oso builds its scheme Shop");
+    app.send_keys("n C-x o");
+    list_says(&mut app, "Not drawn yet · g draws it");
+    app.send_keys("z");
+    echoes(&mut app, "The whole screen shows once it is drawn");
+    app.send_keys("g");
+    asks(&mut app, "oso builds its scheme Shop");
+    app.send_keys("y");
+    wait_for_colour(&mut app, GREEN);
+    list_says(&mut app, "whole screen · z goes back");
+
+    let is_whole = |state: &serde_json::Value| state["text"].to_string().contains("whole screen");
+    app.send_keys("z");
+    wait_for_colour(&mut app, RED);
+    app.wait_for("no words", |state| !is_whole(state));
+    app.send_keys("z");
+    wait_for_colour(&mut app, GREEN);
+    list_says(&mut app, "whole screen · z goes back");
+
+    // The next drawing gives no whole screen: the view alone shows, and says nothing else.
+    fs::remove_file(flow.scratch.path().join("tool/whole.bmp")).unwrap();
+    app.send_keys("g");
+    flow.wait_for_builds(2);
+    wait_for_colour(&mut app, RED);
+    app.wait_for("no words", |state| !is_whole(state));
+    app.send_keys("z z");
+    echoes(&mut app, "There is no picture of the whole screen");
 }

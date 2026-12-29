@@ -2,11 +2,12 @@
 // of the built app, and starts it once for each picture. It loads the app's code, draws one preview to a PNG and ends.
 // It shows no window.
 //
-//     draw LIBRARY FUNCTION PICTURE SCALE [-OsoFirst FRAMEWORK]… -AppleLanguages (LANGUAGE)
+//     draw LIBRARY FUNCTION PICTURE SCALE WHOLE [-OsoFirst FRAMEWORK]… -AppleLanguages (LANGUAGE)
 //
 // AppKit reads the last two itself. A FRAMEWORK is loaded before the LIBRARY, which then gets it by its name.
 //
-// It ends with 0 once the picture is written. Else it says why on its error output, and ends with 3, with 4 if the
+// PICTURE gets the view at its own size, and WHOLE then the page with the view in its middle. It ends with 0 once
+// PICTURE is written, also if there is no WHOLE. Else it says why on its error output, and ends with 3, with 4 if the
 // app has no such function, as one inside `#if os(iOS)`, or with 5 if the preview crashed.
 import AppKit
 import Metal
@@ -117,7 +118,7 @@ func isAlone(_ path: String) -> Bool {
 
 @MainActor func draw() {
     let words = CommandLine.arguments
-    guard words.count >= 5, words[2].hasPrefix("oso_preview_"), let scale = Double(words[4]), (1...4).contains(scale) else {
+    guard words.count >= 6, words[2].hasPrefix("oso_preview_"), let scale = Double(words[4]), (1...4).contains(scale) else {
         fail("it was started wrongly")
     }
     // A framework that oso built again: loaded first, it is the one that the app's library gets by its name.
@@ -154,17 +155,21 @@ func isAlone(_ path: String) -> Bool {
     let wanted = controller.sizeThatFits(in: page)
     let side = { (length: CGFloat, most: CGFloat) in length.isFinite && length >= 1 ? min(length, most) : most }
     let size = CGSize(width: side(wanted.width, page.width), height: side(wanted.height, page.height))
-    room.size = size
-    window.setContentSize(size)
-    host.layoutSubtreeIfNeeded()
-    turn(0.05)
-    host.layoutSubtreeIfNeeded()
-    CATransaction.flush()
-    guard let layer = host.layer, let image = picture(of: layer, size, scale) else { fail("the view could not be drawn") }
-    guard let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else {
-        fail("the picture could not be made")
+    func drawn(_ size: CGSize) -> Data? {
+        room.size = size
+        window.setContentSize(size)
+        host.layoutSubtreeIfNeeded()
+        turn(0.05)
+        host.layoutSubtreeIfNeeded()
+        CATransaction.flush()
+        guard let layer = host.layer, let image = picture(of: layer, size, scale) else { return nil }
+        return NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
     }
+    guard let png = drawn(size) else { fail("the view could not be drawn") }
     do { try png.write(to: URL(fileURLWithPath: words[3])) } catch { fail("the picture could not be written") }
+    // One that fills the page is its own whole.
+    let whole = size == page ? png : drawn(page)
+    try? whole?.write(to: URL(fileURLWithPath: words[5]))
     fflush(stdout)
     // The app's code may have started threads and handlers of its own.
     _exit(0)

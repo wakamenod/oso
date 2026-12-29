@@ -3721,6 +3721,7 @@ pub oso_core::editor::PreviewRequest::Step
 pub oso_core::editor::PreviewRequest::Step::forward: bool
 pub oso_core::editor::PreviewRequest::Stop
 pub oso_core::editor::PreviewRequest::Visit
+pub oso_core::editor::PreviewRequest::WholeScreen
 impl core::clone::Clone for oso_core::editor::PreviewRequest
 pub fn oso_core::editor::PreviewRequest::clone(&self) -> oso_core::editor::PreviewRequest
 impl core::cmp::Eq for oso_core::editor::PreviewRequest

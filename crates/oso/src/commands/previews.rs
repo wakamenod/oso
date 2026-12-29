@@ -61,6 +61,11 @@ pub(super) const COMMANDS: &[Command] = &[
         |ctx, _| in_list(ctx, PreviewRequest::Refresh),
     ),
     command(
+        "preview-whole-screen",
+        "Show the whole screen that a small SwiftUI preview stands on, or the view alone again.\n\nIt holds for every preview of the list. `preview-save-picture` saves the one that is shown. A Compose preview has its own size only.",
+        |ctx, _| in_list(ctx, PreviewRequest::WholeScreen),
+    ),
+    command(
         DRAW_COMMAND,
         "Agree that this project's previews are drawn, as the question before its first drawing asks.\n\nThe question runs it with `y`; it does nothing when nothing waits.",
         |ctx, _| ask(ctx, PreviewRequest::Draw),
