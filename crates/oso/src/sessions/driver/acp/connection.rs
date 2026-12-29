@@ -82,10 +82,14 @@ pub enum Said {
     Update(Box<Notice>),
     /// A request to put to the person, which [`Connection::request`] gives.
     Asked(Id),
-    /// The open request of this id is no more: it was answered for the person.
+    /// An open request that the agent withdrew, answered as cancelled.
+    Withdrawn(Id),
+    /// An open request whose id came again: both were refused.
     Closed(Id),
     /// A request that was refused, and never open.
     Refused,
+    /// A request answered as cancelled, and never open: its turn is being stopped.
+    Cancelled,
     Other {
         method: String,
         params: Map<String, Value>,
@@ -345,7 +349,7 @@ impl Connection {
             Line::Withdrawn(id) => {
                 if let Some(request) = self.close(&id) {
                     return Read {
-                        said: Said::Closed(id),
+                        said: Said::Withdrawn(id),
                         reply: vec![request.cancelled()],
                     };
                 }
@@ -376,7 +380,10 @@ impl Connection {
         }
         let cancelling = self.cancelling.as_deref();
         if cancelling.is_some_and(|session| request.of(session)) {
-            return self.turned_down(&id, request.cancelled());
+            return Read {
+                said: Said::Cancelled,
+                reply: vec![request.cancelled()],
+            };
         }
         self.open.push(request);
         Read {

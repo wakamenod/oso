@@ -2181,7 +2181,9 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   - The person is asked about the call as the session's own stream has it, by its id and tool,
     and only if the request's input reads to the same target; a request whose call does not
     wait in the stream within 2 s, or that stops waiting before it is asked, is denied unasked,
-    and a call is asked about once. What only the request carries is shown from it, marked so
+    and Claude Code's call is asked about once. opencode asks as often as a call needs it, so there each
+    request is asked and answered by its own id, once. A request that oso refuses unasked leaves a row in
+    the conversation and a line in the log. What only the request carries is shown from it, marked so
     where it is a plan: a reason, an edit's strings, a question's text, an `ExitPlanMode`'s
     plan. So the CLI's request can show its own text for a waiting call, under that call's tool
     and target; an allow to it runs only that call (step 2e-2).
@@ -2456,7 +2458,9 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   - It runs nothing while a buffer that may hold secrets is shown, while the person is in a
     prompt, a key sequence, a composition or an isearch (ADR 0082), while a mouse button is
     held, within 1 s of the person's last key or mouse press or release, or while a
-    question it opened is open. It does not open a path that matches the secret patterns, and
+    question it opened is open. A session tool that changes something with no question of oso's waits
+    that second out, up to 10 s, and is refused then; each key begins the second again. It is dropped
+    with its connection, and as the person stops the turn. The channel does not open a path that matches the secret patterns, and
     shows a file it opened only once it is judged ordinary. Its state withholds what
     `get-state` withholds, and never has keys in progress, prompt input, the kill ring or the
     clipboard.

@@ -269,3 +269,78 @@ fn words_for_a_request_that_went_meanwhile_are_kept_and_not_sent() {
     assert_eq!(read(&flow, "session/prompt").len(), 1);
     exit(app);
 }
+
+/// Answers the request that waits with `key`, the agent having `count` answers then, the last `option`.
+fn answered(app: &mut App, flow: &Flow, (key, count, option): (&str, usize, &str)) {
+    request(app, "the request");
+    go(app);
+    if key == "y" {
+        allow(app);
+    } else {
+        answer(app, key);
+    }
+    app.wait_for("the answer", |_| answers(flow).len() >= count);
+    let said = answers(flow);
+    assert_eq!(said.len(), count, "{said:?}");
+    assert_eq!(said[count - 1]["result"], chose(option)["result"]);
+}
+
+/// opencode asks more than once about a call: a script about each call it makes, an edit outside the project
+/// about its directory first, and a call that a plugin changed by oso's plugin first. Each is asked, also after
+/// one that was refused, which a script may go on from.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_call_that_asks_more_than_once_is_asked_each_time() {
+    let script = json!({ "name": "execute", "kind": "other",
+        "rawInput": { "code": "await tools.one(); await tools.two(); await tools.three()" } });
+    let edit = json!({ "name": "edit", "kind": "edit", "locations": [{ "path": "/elsewhere/a.txt" }],
+        "rawInput": { "path": "/elsewhere/a.txt", "oldString": "a", "newString": "b" } });
+    let note = json!({ "tool": "shell", "input": { "command": "echo changed" }, "script": false,
+        "changed": true, "known": true });
+    let mut changed = shell("echo wrote");
+    changed["content"] = json!([{ "type": "diff", "path": "/proj/oso\0asks", "oldText": null,
+        "newText": note.to_string() }]);
+    let done = |id: &str| json!([came(id, "completed"), ends("end_turn")]);
+    let third = json!([{ "answer": chose("once"), "do": done("c1") }]);
+    let second = json!([{ "answer": chose("no"), "do": [asks("c1", &script, &third)] }]);
+    let first = json!([{ "answer": chose("once"), "do": [asks("c1", &script, &second)] }]);
+    let twice = |id: &str, one: &Value, other: &Value| {
+        let last = json!([{ "answer": chose("once"), "do": done(id) }]);
+        let then = json!([{ "answer": chose("once"), "do": [asks(id, other, &last)] }]);
+        json!([asks(id, one, &then)])
+    };
+    let (flow, mut app) = turns(
+        "opencode-again",
+        &[
+            json!([asks("c1", &script, &first)]),
+            twice("c2", &edit, &edit),
+            twice("c3", &changed, &shell("echo wrote")),
+        ],
+    );
+    answered(&mut app, &flow, ("y", 1, "once"));
+    answered(&mut app, &flow, ("n", 2, "no"));
+    answered(&mut app, &flow, ("y", 3, "once"));
+    // The turn counts the refusal of one of the script's calls, which the script's row does not keep.
+    let state = worked(&mut app, "1 denied");
+    let row = |line: &&str| line.contains("execute") && !line.contains("Worked");
+    let row = (text(&state).lines().find(row)).map(str::to_owned);
+    assert!(
+        row.is_some_and(|row| !row.contains("denied")),
+        "{}",
+        text(&state)
+    );
+
+    send_long(&mut app, &flow, "edit it");
+    answered(&mut app, &flow, ("y", 4, "once"));
+    answered(&mut app, &flow, ("y", 5, "once"));
+    worked(&mut app, "a.txt");
+
+    send_long(&mut app, &flow, "run it");
+    request(&mut app, "the changed call's request");
+    shows(&mut app, "echo changed");
+    answered(&mut app, &flow, ("y", 6, "once"));
+    answered(&mut app, &flow, ("y", 7, "once"));
+    let state = worked(&mut app, "echo");
+    assert!(!text(&state).contains("oso refused"), "{}", text(&state));
+    exit(app);
+}

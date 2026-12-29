@@ -8,8 +8,9 @@
 //!
 //! - At most [`MAX_PER_SESSION`] requests wait for each session, as a turn's calls are asked
 //!   together; one more is refused, so the queue stays as long as the sessions are many.
-//! - A call is asked about once: a request for a call that waits already, or that was answered
-//!   lately, is refused.
+//! - Claude Code asks about a call once: a request for a call that waits already, or that was
+//!   answered lately, is refused ([`Ask::once`]). opencode asks as often as a call needs it, a
+//!   script about each call it makes: there a request is known by its own id alone (ADR 0341).
 //! - The CLI's id of a request is answered once, by the process that gave it: given twice, the
 //!   request it named closes and the id is denied once; given again after, it is not answered
 //!   (ADR 0195). The ids given are kept within [`MAX_GIVEN`]. A cancel of an id takes its
@@ -166,6 +167,8 @@ pub struct Ask {
     /// The CLI marks it as needing the person (`requires_user_interaction`): no stand-in
     /// answers it (ADR 0195, Q5 (a)).
     pub person_only: bool,
+    /// Its agent asks about a call once, so that another request for the same call is refused.
+    pub once: bool,
     pub came: Instant,
     /// Its block or blocks, until it is asked.
     pub made: Made,
@@ -344,16 +347,22 @@ impl Asks {
         self.waiting.is_empty()
     }
 
-    /// Why a request of session `key` about the call `id` is refused, if it is: its call was
-    /// asked about, or [`MAX_PER_SESSION`] of its session's wait.
-    pub fn refuses(&self, key: SessionKey, id: &str) -> Option<Refused> {
-        let again = (self.waiting.iter())
-            .any(|waiting| waiting.key == key && waiting.call.tool_use_id == id)
-            || self.answered_lately(key, id);
-        if again {
+    /// Why `ask` is refused, if it is: its call was asked about, where that is done once, or
+    /// [`MAX_PER_SESSION`] of its session's wait.
+    pub fn refuses(&self, ask: &Ask) -> Option<Refused> {
+        let (key, id) = (ask.key, &ask.call.tool_use_id);
+        if ask.once
+            && (self.of(key).any(|a| a.call.tool_use_id == *id) || self.answered_lately(key, id))
+        {
             return Some(Refused::Again);
         }
         (self.count_waiting(key) >= MAX_PER_SESSION).then_some(Refused::Many)
+    }
+
+    /// Whether the person is or will be asked about session `key`'s call `id`: a request for it was
+    /// found, and waits.
+    pub fn asks_about(&self, key: SessionKey, id: &str) -> bool {
+        (self.of(key)).any(|ask| ask.asked.is_some() && ask.call.tool_use_id == id)
     }
 
     /// How many of session `key`'s requests wait, found or not.
@@ -389,7 +398,7 @@ impl Asks {
                 None => Given::Seen,
             };
         }
-        if let Some(why) = self.refuses(ask.key, &ask.call.tool_use_id) {
+        if let Some(why) = self.refuses(&ask) {
             return Given::Refused(why, Box::new(ask));
         }
         self.push(ask);
@@ -406,7 +415,7 @@ impl Asks {
 
     /// Takes `ask`, which [`Asks::refuses`] does not refuse, with an id of its own.
     pub fn push(&mut self, mut ask: Ask) {
-        debug_assert!(self.refuses(ask.key, &ask.call.tool_use_id).is_none());
+        debug_assert!(self.refuses(&ask).is_none());
         self.last_id += 1;
         ask.id = RequestId(self.last_id);
         self.waiting.push_back(ask);

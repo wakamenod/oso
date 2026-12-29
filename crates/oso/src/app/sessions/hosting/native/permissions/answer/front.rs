@@ -143,6 +143,7 @@ mod tests {
             input: serde_json::json!({}),
             kind: Kind::Run,
             person_only: false,
+            once: true,
             task: None,
             came: Instant::now(),
             made: Made::Nothing,

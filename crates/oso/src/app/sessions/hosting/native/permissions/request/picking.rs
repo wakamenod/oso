@@ -300,7 +300,7 @@ impl App {
         let label = format!("Your answer to \"{}\": ", named(asked));
         let own = picks.own(question).map(str::to_owned);
         let shown = self.hosting.natives.permissions.asks.shown(key);
-        let Some(of) = shown.map(|ask| ask.call.tool_use_id.clone()) else {
+        let Some(of) = shown.map(|ask| ask.id) else {
             return;
         };
         let kind = Kind::Text {

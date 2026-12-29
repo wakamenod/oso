@@ -35,7 +35,7 @@ use crate::sessions::hosted::Hosted;
 use crate::sessions::identity::Origin;
 use crate::sessions::identity::SessionId;
 use crate::sessions::spaces::SpaceId;
-use crate::sessions::tools::{self as rules, Asks, Guard, Tool};
+use crate::sessions::tools::{Asks, Guard, Tool};
 use crate::sessions::worker::SessionKey;
 use crate::sessions::worktree::jobs::Report;
 
@@ -61,6 +61,7 @@ mod space;
 pub(in crate::app) mod space_new;
 mod starting;
 mod trust;
+mod typing;
 mod wake;
 use wake::wake_of;
 
@@ -109,6 +110,8 @@ pub(in crate::app) struct Tools {
     /// The look of an agent's restart that runs, and the last look's token (ADR 0230).
     restart_look: Option<restart::Looking>,
     restart_token: u64,
+    /// The calls that wait for the person to stop typing.
+    typing: typing::Held,
     /// The reports shown to the person (ADR 0352).
     reports: report::Pages,
 }
@@ -241,25 +244,13 @@ impl Caller {
 }
 
 impl App {
-    /// A session tool's call from `connection`, whose reply goes to `reply` now or once what
-    /// it waits for has happened.
-    pub(in crate::app) fn session_tool(
+    /// Carries out a call as [`App::session_tool`] does, once nothing is waited for.
+    fn session_tool_now(
         &mut self,
-        connection: Connection,
-        call: Call,
-        reply: Sender<Reply>,
+        (connection, call, reply): (Connection, Call, Sender<Reply>),
+        tool: Tool,
+        caller: Option<Caller>,
     ) {
-        let Some(&tool) = rules::tool(call.name()) else {
-            let _ = reply.send(Err("no such session tool".into()));
-            return;
-        };
-        // A call that changes something waits for the configuration's first look, so that
-        // `[sessions]` and `agent_starts` are the person's (ADR 0173); a read is answered now.
-        if !tool.read_only() && self.starts_wait() {
-            let run = move |app: &mut App| app.session_tool(connection, call, reply);
-            return self.hold_call(connection, run);
-        }
-        let caller = (self.hosting.table.by_connection(connection)).map(|s| self.caller_of(s));
         let pending = Pending {
             connection,
             reply,

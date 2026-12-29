@@ -1648,8 +1648,27 @@ oso read them back.
 - **It has no `messaging_name`,** in `session_list` and in `session_rename`'s reply: `SendMessage` does not reach it. The
   reply of `space_new` names the tool that does.
 
+## A request is known by its own id (2026-12-29)
+
+A trial with a real model showed that opencode asks more than once about one call, each time under the call's id: a script in
+`execute` about each call it makes, and an `edit` or `write` outside the project about its directory first, then about itself.
+oso's plugin does so too, for a call that was changed. oso took the second for a repeat and refused it without a word, as it does
+with Claude Code, whose call asks once. The agent then said that the person had refused.
+
+- **On opencode a request is known by its own id alone.** Each is asked, also one after another was answered or refused. A
+  script may go on after a call of its that was refused.
+- **An answer goes only to the request it was given for:** the reason written after `N`, and the `y` to the question about unread
+  rows, are kept with the request and not with its call.
+- **What stays:** at most 16 requests wait for a session, an id is answered once, and for Claude Code a call is asked about once.
+- **A request that oso refuses unasked says so,** on both drivers: a row in the conversation with the reason, and a line in the log
+  without what the call would do.
+
+Read in opencode 2.6.7's source: it sends the requests of a session one at a time, the next once the last is answered.
+
 ## Changes to accepted ADRs
 
+- **ADR 0085:** a session tool that changes something with no question of oso's waits for the person's typing to be over ("A session
+  tool waits the typing out, as amended" there), as the key that allows it in opencode is typing.
 - **ADR 0121, "An agent's brief, as amended":** the escape is for Claude Code alone; and the report-back line is step 9.2's where
   one of the two sessions is on opencode.
 - **ADR 0165:** "a native session is `claude -p`" becomes "is its driver's process". Q5 holds for

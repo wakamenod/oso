@@ -26,6 +26,7 @@ use std::time::Instant;
 use super::NativeState;
 use super::permissions::QUESTION_DECLINED;
 use crate::app::App;
+use crate::sessions::driver::acp::connection::Said;
 use crate::sessions::driver::event::Event;
 use crate::sessions::driver::event::ask::{Reply, Unasked};
 use crate::sessions::driver::opencode::begin::{Clock, Due, SLOW, Why};
@@ -278,7 +279,16 @@ impl App {
                     self.read_earlier(key);
                     continue;
                 }
-                Own::Said(_) | Own::Loaded(_) => continue,
+                Own::Said(said) => {
+                    let why = match **said {
+                        Said::Refused => "oso does not serve it, or too many wait",
+                        Said::Closed(_) => "its id is another waiting request's, refused too",
+                        _ => continue,
+                    };
+                    self.refused_unasked(key, why);
+                    continue;
+                }
+                Own::Loaded(_) => continue,
             };
             let native = self.hosting.natives.map.get_mut(&key);
             let Some(watch) = native.and_then(|native| native.opencode.as_mut()) else {

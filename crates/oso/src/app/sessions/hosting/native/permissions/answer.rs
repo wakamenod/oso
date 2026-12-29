@@ -27,7 +27,7 @@ use crate::channel::protocol::permission;
 use crate::commands::agent_sessions::REQUEST_NOTE;
 use crate::git::printable;
 use crate::sessions::driver::event::ask::{QuestionAnswer, Reply, With};
-use crate::sessions::native::asks::{Answerer, Form};
+use crate::sessions::native::asks::{Answerer, Form, RequestId};
 use crate::sessions::native::rows::Answered;
 use crate::sessions::state::Target;
 use crate::sessions::worker::SessionKey;
@@ -142,7 +142,7 @@ impl App {
             .permissions
             .asks
             .shown(writing.session());
-        let Some(of) = shown.map(|ask| ask.call.tool_use_id.clone()) else {
+        let Some(of) = shown.map(|ask| ask.id) else {
             return;
         };
         if self.open_host_prompt(command).is_some() {
@@ -156,7 +156,7 @@ impl App {
         let writing = permissions.writing.take();
         let shown = (writing.as_ref())
             .and_then(|(writing, _)| permissions.asks.shown(writing.session()))
-            .map(|ask| ask.call.tool_use_id.as_str());
+            .map(|ask| ask.id);
         let Some(writing) = still_waits(writing, shown) else {
             return self.keep_words("What this was written for no longer waits", text);
         };
@@ -211,6 +211,7 @@ impl App {
             };
             super::super::draw(&mut self.editor, native, change);
         }
+        self.call_waits_again(key, id);
         self.tell_tracker(key, Target::Working);
         let sent = self.write_answer(key, ask.from, &ask.request_id, reply);
         if let (true, Some(mode), Some(native)) =
@@ -235,11 +236,11 @@ fn fits(form: &Form, answer: &Answer) -> bool {
     }
 }
 
-/// What was written, if the call it was written for is the one its session shows, `shown`: one that
-/// went meanwhile took its `writing` with it, or another is in front.
-fn still_waits(writing: Option<(Writing, String)>, shown: Option<&str>) -> Option<Writing> {
+/// What was written, if the request it was written for is the one its session shows, `shown`: one that
+/// went meanwhile took its `writing` with it, or another is in front, of the same call or not.
+fn still_waits(writing: Option<(Writing, RequestId)>, shown: Option<RequestId>) -> Option<Writing> {
     let (writing, of) = writing?;
-    (shown == Some(of.as_str())).then_some(writing)
+    (shown == Some(of)).then_some(writing)
 }
 
 /// Who gave `answer`, as the queue keeps it.
@@ -282,7 +283,7 @@ fn replied(
 mod tests {
     use super::{Answer, Approval, By, Mark, Writing, answerer, fits, replied, still_waits};
     use crate::sessions::driver::event::ask::{self, QuestionAnswer, Reply, With};
-    use crate::sessions::native::asks::{Answerer, Form};
+    use crate::sessions::native::asks::{Answerer, Form, RequestId};
     use crate::sessions::native::plan::Approving;
     use crate::sessions::native::request::picks::Picks;
     use crate::sessions::native::request::questions::{Asking, tests::asked};
@@ -293,13 +294,14 @@ mod tests {
 
     /// What is written for a request answers that one alone.
     #[test]
-    fn a_note_goes_only_with_the_call_it_was_written_for() {
+    fn a_note_goes_only_with_the_request_it_was_written_for() {
         let key: SessionKey = 1;
-        let note = || Some((Writing::Note(key), "c1".to_owned()));
-        assert_eq!(still_waits(note(), Some("c1")), Some(Writing::Note(key)));
-        assert_eq!(still_waits(note(), Some("c2")), None, "the next in front");
+        let [first, next] = ["r1", "r2"].map(RequestId::parse);
+        let note = || Some((Writing::Note(key), first.unwrap()));
+        assert_eq!(still_waits(note(), first), Some(Writing::Note(key)));
+        assert_eq!(still_waits(note(), next), None, "the next in front");
         assert_eq!(still_waits(note(), None), None, "none left");
-        assert_eq!(still_waits(None, Some("c1")), None, "it went meanwhile");
+        assert_eq!(still_waits(None, first), None, "it went meanwhile");
     }
 
     /// A call, its tool and its input.

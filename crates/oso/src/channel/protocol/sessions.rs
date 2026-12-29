@@ -131,6 +131,16 @@ pub const JOB_ANSWER_WITHIN: Duration = Duration::from_secs(60);
 /// How long the server waits for that reply: the app's limit and a margin.
 pub const JOB_REPLY_WITHIN: Duration = Duration::from_secs(JOB_ANSWER_WITHIN.as_secs() + 5);
 
+/// How long a call that changes something with no question waits for the person to stop typing, and is
+/// refused then (ADR 0085, as amended): the key that allowed it in opencode or in a native session counts
+/// as typing.
+pub const TYPING_WITHIN: Duration = Duration::from_secs(10);
+/// How long the server waits for the reply of a call that may wait so and has no job.
+const TYPING_REPLY_WITHIN: Duration = Duration::from_secs(TYPING_WITHIN.as_secs() + 10);
+/// As [`JOB_REPLY_WITHIN`], for a job's call that may wait so.
+const TYPING_JOB_REPLY_WITHIN: Duration =
+    Duration::from_secs(TYPING_WITHIN.as_secs() + JOB_REPLY_WITHIN.as_secs());
+
 /// A session method's call.
 #[derive(Clone, PartialEq, Eq)]
 pub enum Call {
@@ -333,23 +343,21 @@ impl Call {
     /// How long the server holds its reply.
     pub fn hold(&self) -> Hold {
         match self {
-            // `space_close` waits at most for a short look at Claude Code's registry (ADR 0219).
-            Self::List { .. }
-            | Self::State { .. }
-            | Self::SpaceStatus
-            | Self::DraftSet { .. }
+            Self::List { .. } | Self::State { .. } | Self::SpaceStatus => Hold::Usual,
+            // Each may wait for the person to stop typing, and is dropped if its client goes meanwhile.
+            // `space_close` waits at most for a short look at Claude Code's registry too (ADR 0219).
+            Self::DraftSet { .. }
             | Self::Rename { .. }
             | Self::Wake { .. }
             | Self::Message { .. }
             | Self::Answer { .. }
-            | Self::SpaceClose { .. } => Hold::Usual,
+            | Self::SpaceClose { .. } => Hold::Job(TYPING_REPLY_WITHIN),
             // An add waits for one `gh pr view` on the worktree jobs (ADR 0275).
             // A report waits for git on them (ADR 0352).
-            Self::WorktreeList { .. }
-            | Self::WorktreeRemove { .. }
-            | Self::SpacePullAdd { .. }
-            | Self::Report { .. }
-            | Self::ReportRead { .. } => Hold::Job(JOB_REPLY_WITHIN),
+            Self::WorktreeList { .. } | Self::ReportRead { .. } => Hold::Job(JOB_REPLY_WITHIN),
+            Self::WorktreeRemove { .. } | Self::SpacePullAdd { .. } | Self::Report { .. } => {
+                Hold::Job(TYPING_JOB_REPLY_WITHIN)
+            }
             // An archive that stops a session may ask (ADR 0179), and so may a restart (ADR
             // 0230); a finish waits for the person's answer, then for what it does (ADR 0275).
             Self::StartWorktree { .. }
@@ -578,7 +586,7 @@ fn path(params: &Map<String, Value>, method: &str, name: &str) -> Result<Option<
 mod tests {
     use serde_json::{Map, Value, json};
 
-    use super::{Call, Hold, MAX_BRIEF, MAX_NAME, METHODS, RunMode, parse};
+    use super::{Call, Hold, MAX_BRIEF, MAX_NAME, METHODS, RunMode, TYPING_REPLY_WITHIN, parse};
 
     fn params(value: Value) -> Map<String, Value> {
         match value {
@@ -691,7 +699,7 @@ mod tests {
                 reason: Some("secret plans".into()),
             }
         );
-        assert_eq!(deny.hold(), Hold::Usual);
+        assert_eq!(deny.hold(), Hold::Job(TYPING_REPLY_WITHIN));
         // Its reason is the agent's text, never logged.
         assert!(!format!("{deny:?}").contains("secret plans"));
         let whole = json!({ "session": "api", "request": "r7", "tool": "Bash", "answer": "allow" });
@@ -725,7 +733,7 @@ mod tests {
                 text: "Fix it".into()
             }
         );
-        assert_eq!(set.hold(), Hold::Usual);
+        assert_eq!(set.hold(), Hold::Job(TYPING_REPLY_WITHIN));
         // Its text is never logged.
         assert!(!format!("{set:?}").contains("Fix it"));
         assert!(draft(json!({ "kind": "pr", "id": "ab", "text": "x" })).is_err());
@@ -1051,7 +1059,11 @@ mod tests {
         assert_eq!(resume.hold(), Hold::Person);
         assert_eq!(call("session_list", json!({})).unwrap().hold(), Hold::Usual);
         let rename = call("session_rename", json!({ "session": "a", "name": "b" })).unwrap();
-        assert_eq!(rename.hold(), Hold::Usual, "it asks nothing");
+        assert_eq!(
+            rename.hold(),
+            Hold::Job(TYPING_REPLY_WITHIN),
+            "it asks nothing"
+        );
         let archive = call("session_archive", json!({ "session": "a" })).unwrap();
         assert_eq!(archive.hold(), Hold::Person, "it may ask");
         let moving = call("move_to_space", json!({ "space": "x" })).unwrap();
@@ -1060,7 +1072,11 @@ mod tests {
         let adding = call("space_add_repo", json!({ "path": abs })).unwrap();
         assert_eq!(adding.hold(), Hold::Person, "it may ask");
         let close = call("space_close", json!({ "space": "fix-login" })).unwrap();
-        assert_eq!(close.hold(), Hold::Usual, "it asks nothing");
+        assert_eq!(
+            close.hold(),
+            Hold::Job(TYPING_REPLY_WITHIN),
+            "it asks nothing"
+        );
         let restart = call("restart", json!({})).unwrap();
         assert_eq!(restart.hold(), Hold::Person, "it may ask");
         assert_eq!(format!("{restart:?}"), "restart");

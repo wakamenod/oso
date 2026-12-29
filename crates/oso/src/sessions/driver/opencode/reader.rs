@@ -275,7 +275,8 @@ impl Reader {
             }
             Said::Asked(id) => return self.asked(id),
             // Whichever it was, an event's or an `Own`'s.
-            Said::Closed(id) => return (vec![Event::Cancel(Some(id.name()))], None),
+            Said::Withdrawn(id) => return (vec![Event::Cancel(Some(id.name()))], None),
+            Said::Closed(id) => vec![Event::Cancel(Some(id.name()))],
             Said::Other { method, params } if method == lines::CHILD_UPDATE => {
                 match lines::child_update(params) {
                     Some(child) if self.session.as_ref() == Some(&child.root) => {
@@ -293,6 +294,7 @@ impl Reader {
             | Said::Other { .. }
             | Said::Answered(..)
             | Said::Refused
+            | Said::Cancelled
             | Said::Stray => Vec::new(),
         };
         (events, Some(Own::Said(Box::new(said))))

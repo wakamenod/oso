@@ -208,7 +208,7 @@ fn a_withdrawn_request_is_still_answered() {
     said(&mut connection, &whole(7, "s"));
     let withdraw = json!({ "method": "$/cancel_request", "params": { "requestId": 7 } });
     let read = read(&mut connection, &withdraw);
-    assert_eq!(read.said, Said::Closed(Id::Number(7)));
+    assert_eq!(read.said, Said::Withdrawn(Id::Number(7)));
     assert_eq!(replies(&read.reply), [(json!(7), "cancelled".to_owned())]);
     assert_eq!(connection.allow(&Id::Number(7)), None);
     assert_eq!(said(&mut connection, &withdraw), Said::Stray);
@@ -233,7 +233,7 @@ fn a_cancel_answers_what_is_open_and_what_still_comes() {
 
     // The agent asked before it read the cancel.
     let late = read(&mut connection, &whole(4, "s"));
-    assert_eq!(late.said, Said::Refused);
+    assert_eq!(late.said, Said::Cancelled);
     assert_eq!(replies(&late.reply), [(json!(4), "cancelled".to_owned())]);
     let update = changed("s", &json!({ "toolCallId": "c", "status": "failed" }));
     assert!(matches!(said(&mut connection, &update), Said::Update(_)));

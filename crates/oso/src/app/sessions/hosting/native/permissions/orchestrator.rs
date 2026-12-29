@@ -192,6 +192,7 @@ mod tests {
             input: json!({}),
             kind: kind(tool),
             person_only: false,
+            once: true,
             task: None,
             came: Instant::now(),
             made: Made::Nothing,

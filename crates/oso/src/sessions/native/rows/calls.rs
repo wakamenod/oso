@@ -268,6 +268,14 @@ impl Rows {
         self.update_call(id, |tool| tool.state = ToolState::Denied(note))
     }
 
+    /// Call `id`, one request for which was refused, runs on: opencode asks about each call that a
+    /// script makes, under the script's own (ADR 0341). None where nothing was refused, or it ended.
+    pub fn goes_on(&mut self, id: &str) -> Option<RowChange> {
+        (self.call(id))
+            .filter(|tool| matches!(tool.state, ToolState::Denied(_)) && tool.result.is_none())?;
+        self.update_call(id, |tool| tool.state = ToolState::Running)
+    }
+
     /// The space's orchestrator allowed call `id` (ADR 0186): its row says `row`, who did.
     pub fn allowed(&mut self, id: &str, row: &str) -> Option<RowChange> {
         let row = row.to_owned();

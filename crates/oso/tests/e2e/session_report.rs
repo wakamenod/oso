@@ -131,7 +131,10 @@ fn a_workers_report_is_checked_by_oso_and_outlives_a_restart() {
             { "command": "just e2e", "outcome": "passed" },
         ],
     });
-    let filed = called(&mut worker, "session_report", report.clone());
+    // The key before the call, as one that allows it, holds it for a second and does not refuse it.
+    app.send_keys("C-g");
+    let (filed, error) = worker.tool("session_report", report.clone());
+    assert!(!error, "{filed}");
     assert_eq!(filed["number"], 1, "{filed}");
     let marks = |said: &Value| {
         let marks = said["oso"]["commands"].as_array().expect("the marks");
