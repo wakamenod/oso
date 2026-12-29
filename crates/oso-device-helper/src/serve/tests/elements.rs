@@ -189,8 +189,8 @@ fn the_helper_ends_with_its_channel_while_a_search_hangs() {
     oso.did(0);
 }
 
-/// Panics when it is asked.
-struct Falls;
+/// Says that it is asked, and panics once it gets word.
+struct Falls(Sender<()>, Receiver<()>);
 
 impl Service for Falls {
     fn size(&self) -> (f64, f64) {
@@ -198,6 +198,8 @@ impl Service for Falls {
     }
 
     fn front(&mut self, _: Wait<'_>) -> Result<Option<Id>, Fault> {
+        self.0.send(()).unwrap();
+        let _ = self.1.recv();
         panic!("a fault of this test's");
     }
 
@@ -211,10 +213,18 @@ impl Service for Falls {
 }
 
 #[test]
-fn a_fault_in_the_search_ends_the_channel_with_its_reason() {
+fn a_fault_in_the_search_ends_the_channel_with_its_reason_whatever_the_others_do() {
     let oso = Oso::new(Now::Nothing);
-    oso.has(Falls);
+    let ((asks, asked), (falls, waits)) = (channel(), channel());
+    oso.has(Falls(asks, waits));
     oso.asks(Asked::Elements { search: 1 });
+    asked.recv_timeout(Duration::from_secs(20)).unwrap();
+    // As a thread that is at work on the screen, or hangs in a call of it.
+    let serving = oso.news.0.upgrade().unwrap();
+    let held = serving.lock().unwrap();
+    falls.send(()).unwrap();
     assert!(matches!(oso.told(), Told::Failed(_)));
+    drop(held);
+    drop(serving);
     oso.ended.recv_timeout(Duration::from_secs(20)).unwrap();
 }

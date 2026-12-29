@@ -24,14 +24,15 @@
 //!   begun. The thread that reads sees that, so it holds also while a call of the screen's hangs.
 //!   oso is told of each key once this is done with it, pressed or dropped. No key is written
 //!   anywhere.
-//! - A thread that cannot start, or panics, ends the channel, with its reason.
+//! - A thread that cannot start, or panics, ends the channel, with its reason. The channel has a lock
+//!   of its own for that, held for a write alone: the screen's may be held by a call that hangs.
 //! - The helper goes when its channel ends, whatever hangs, within [`LEAVE`]. After it said that the
 //!   device is off, or why there is no picture, it waits for that.
 
 use std::io;
 use std::os::fd::OwnedFd;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError, TryLockError, Weak, mpsc};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak, mpsc};
 use std::time::Duration;
 
 use oso_device::channel::Channel;
@@ -39,7 +40,6 @@ use oso_device::limits::{Layout, PLACES};
 use oso_device::message::{
     Asked, Button, Finger, NoElements, PROTOCOL_VERSION, Point, Told, Typed, Words,
 };
-use oso_platform::control::ControlStream;
 use oso_platform::shared_map::SharedMapWriter;
 
 use crate::elements::{self, Current, Job};
@@ -140,8 +140,14 @@ pub fn serve(
     channel.tell(&Told::Hello {
         version: PROTOCOL_VERSION,
     })?;
-    let serving = Arc::new(Mutex::new(Serving {
+    let says = Arc::new(Mutex::new(Says {
         channel,
+        over: false,
+    }));
+    let falls = || Falls(Arc::clone(&says));
+    let (its_fall, starts_fall, searches_fall) = (falls(), falls(), falls());
+    let serving = Arc::new(Mutex::new(Serving {
+        says,
         screen: None,
         layout: None,
         memory: None,
@@ -149,13 +155,6 @@ pub fn serve(
         finger: None,
         over: false,
     }));
-    let falls = || {
-        Ok::<_, io::Error>(Falls(
-            Arc::downgrade(&serving),
-            reader.stream().try_clone()?,
-        ))
-    };
-    let (its_fall, starts_fall, searches_fall) = (falls()?, falls()?, falls()?);
     let starts = Arc::downgrade(&serving);
     let ((ask, asks), (say_gone, gone)) = (mpsc::channel(), mpsc::channel());
     let oso_left = Arc::new(AtomicBool::new(false));
@@ -249,35 +248,53 @@ fn does_what_is_asked(
     }
 }
 
-/// Held by a thread of [`serve`]'s: if that panics, oso is told, if nothing else is being said, and
+/// Held by a thread of [`serve`]'s: if that panics, oso is told, unless the last word was said, and
 /// the channel ends, and with it the helper.
-struct Falls(Weak<Mutex<Serving>>, ControlStream);
+struct Falls(Arc<Mutex<Says>>);
 
 impl Drop for Falls {
     fn drop(&mut self) {
-        if !std::thread::panicking() {
-            return;
+        if std::thread::panicking() {
+            // It waits for a write at most, which has its time: never for a call of the screen's.
+            let mut says = lock(&self.0);
+            says.last(&Told::Failed(Words::new("a fault in the helper")));
+            says.channel.stream().shutdown();
         }
-        if let Some(serving) = self.0.upgrade() {
-            let free = match serving.try_lock() {
-                Ok(free) => Some(free),
-                Err(TryLockError::Poisoned(free)) => Some(free.into_inner()),
-                Err(TryLockError::WouldBlock) => None,
-            };
-            if let Some(mut serving) = free.filter(|serving| !serving.over) {
-                serving.ends(&Told::Failed(Words::new("a fault in the helper")));
-            }
-        }
-        self.1.shutdown();
     }
 }
 
-fn lock(serving: &Mutex<Serving>) -> MutexGuard<'_, Serving> {
-    serving.lock().unwrap_or_else(PoisonError::into_inner)
+fn lock<T>(shared: &Mutex<T>) -> MutexGuard<'_, T> {
+    shared.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// The channel's writing end. It is locked for a write alone, also with [`Serving`] locked, and never
+/// the other way round.
+struct Says {
+    channel: Channel,
+    /// The last word was said.
+    over: bool,
+}
+
+impl Says {
+    /// Tells it, unless the last word was said. Gives whether more can be said.
+    fn tell(&mut self, told: &Told) -> bool {
+        if !self.over && self.channel.tell(told).is_err() {
+            // oso is gone, or reads nothing: the reader is to see the end too.
+            self.over = true;
+            self.channel.stream().shutdown();
+        }
+        !self.over
+    }
+
+    /// Says `told`, after which nothing more is said.
+    fn last(&mut self, told: &Told) {
+        self.tell(told);
+        self.over = true;
+    }
 }
 
 struct Serving {
-    channel: Channel,
+    says: Arc<Mutex<Says>>,
     /// None before it is there, and at the end.
     screen: Option<Box<dyn Screen>>,
     /// The size last told.
@@ -288,7 +305,7 @@ struct Serving {
     hands: Option<bool>,
     /// Where the finger is, while it is down.
     finger: Option<Point>,
-    /// The last word was said.
+    /// The last word was said, or the channel ended: nothing more is done.
     over: bool,
 }
 
@@ -493,7 +510,7 @@ impl Serving {
 
     /// Says `last`, after which nothing more is said.
     fn ends(&mut self, last: &Told) {
-        self.tell(last);
+        lock(&self.says).last(last);
         self.over = true;
     }
 
@@ -505,10 +522,8 @@ impl Serving {
     }
 
     fn tell(&mut self, told: &Told) {
-        if self.channel.tell(told).is_err() {
-            // oso is gone, or reads nothing: the reader is to see the end too.
+        if !lock(&self.says).tell(told) {
             self.over = true;
-            self.channel.stream().shutdown();
         }
     }
 }
