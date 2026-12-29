@@ -5,7 +5,10 @@
 
 use proptest::prelude::*;
 
-use super::{Asked, Button, Error, Finger, MAX_MESSAGE, Point, Told, Typed, Words, body_len};
+use super::{
+    Asked, Button, Error, Finger, MAX_MESSAGE, NoElements, PART_PLACES, Part, Place, Point, Told,
+    Typed, Words, body_len,
+};
 use crate::limits::{Layout, MAX_WORDS, PLACES};
 
 fn layout() -> impl Strategy<Value = Layout> {
@@ -13,6 +16,27 @@ fn layout() -> impl Strategy<Value = Layout> {
         .prop_filter_map("within the bounds", |(width, height, more)| {
             Layout::new(width, height, width * 4 + more)
         })
+}
+
+fn place() -> impl Strategy<Value = Place> {
+    any::<([u16; 4], bool)>()
+        .prop_filter_map("a width and a height", |([x, y, to_x, to_y], field)| {
+            Place::new(Point { x, y }, Point { x: to_x, y: to_y }, field)
+        })
+}
+
+fn part() -> impl Strategy<Value = Part> {
+    let places = || prop::collection::vec(place(), 0..=PART_PLACES);
+    let why = vec![NoElements::Missing, NoElements::Silent, NoElements::Busy];
+    prop_oneof![
+        places().prop_map(Part::More),
+        (places(), any::<(bool, bool)>()).prop_map(|(places, (whole, moved))| Part::Last {
+            places,
+            whole,
+            moved,
+        }),
+        prop::sample::select(why).prop_map(Part::None),
+    ]
 }
 
 fn told() -> impl Strategy<Value = Told> {
@@ -26,6 +50,12 @@ fn told() -> impl Strategy<Value = Told> {
         any::<String>().prop_map(|text| Told::Failed(Words::new(&text))),
         any::<bool>().prop_map(Told::Hands),
         Just(Told::Typed),
+        (any::<u32>(), part()).prop_map(|(search, part)| Told::Elements { search, part }),
+        any::<(u32, u16, Option<bool>)>().prop_map(|(search, at, there)| Told::Still {
+            search,
+            at,
+            there
+        }),
     ]
 }
 
@@ -46,6 +76,9 @@ fn asked() -> impl Strategy<Value = Asked> {
             .prop_filter_map("a key", |(code, held)| Typed::new(code, held % 16))
             .prop_map(Asked::Key),
         Just(Asked::Forget),
+        any::<u32>().prop_map(|search| Asked::Elements { search }),
+        any::<(u32, u16)>().prop_map(|(search, at)| Asked::Still { search, at }),
+        any::<u32>().prop_map(|search| Asked::Leave { search }),
     ]
 }
 
@@ -110,6 +143,36 @@ fn sizes_and_places_past_the_limits_are_errors() {
 }
 
 #[test]
+fn the_most_places_fit_a_message_and_more_or_empty_ones_are_errors() {
+    let place = |to: u16| Place::new(Point { x: 1, y: 1 }, Point { x: to, y: 9 }, true);
+    assert_eq!(place(1), None);
+    let search = u32::MAX;
+    let full = |count| Told::Elements {
+        search,
+        part: Part::Last {
+            places: vec![place(9).unwrap(); count],
+            whole: true,
+            moved: true,
+        },
+    };
+    let bytes = full(PART_PLACES).encode();
+    assert!(bytes.len() <= 4 + MAX_MESSAGE);
+    assert_eq!(Told::decode(&bytes[4..]), Ok(full(PART_PLACES)));
+    // More are never written, and never read.
+    let cut = full(PART_PLACES + 1).encode();
+    assert_eq!(Told::decode(&cut[4..]), Ok(full(PART_PLACES)));
+    let one = &bytes[bytes.len() - 9..];
+    let more = [&bytes[4..], one].concat();
+    assert_eq!(Told::decode(&more), Err(Error::Long));
+    assert_eq!(Told::decode(&bytes[4..bytes.len() - 1]), Err(Error::Short));
+    let head = [10, 0, 0, 0, 0, 0];
+    let empty = [&head[..], &[5, 0, 5, 0, 5, 0, 9, 0, 0]].concat();
+    assert_eq!(Told::decode(&empty), Err(Error::Bounds));
+    let other = [&head[..], &[5, 0, 5, 0, 6, 0, 9, 0, 2]].concat();
+    assert_eq!(Told::decode(&other), Err(Error::Bounds), "a third kind");
+}
+
+#[test]
 fn only_the_keys_oso_knows_with_the_modifiers_it_knows_are_read() {
     let key = |code, held| Asked::decode(&[5, code, held]);
     for code in [4, 30, 49, 51, 56, 58, 69, 73, 82, 104, 115] {
@@ -163,7 +226,7 @@ fn a_reason_is_cut_at_a_characters_edge_and_its_escapes_go() {
 #[ignore = "long"]
 fn fuzz_the_protocol() {
     let mut runner = proptest::test_runner::TestRunner::new(ProptestConfig::with_cases(5_000_000));
-    let bytes = (0u8..9, prop::collection::vec(any::<u8>(), 0..64));
+    let bytes = (0u8..13, prop::collection::vec(any::<u8>(), 0..64));
     runner
         .run(&bytes, |(tag, mut bytes)| {
             bytes.insert(0, tag);

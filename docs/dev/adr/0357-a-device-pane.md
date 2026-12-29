@@ -603,6 +603,144 @@ choosing that opens Device Hub.
 
 **Not tried with a real simulator or SDK yet:** that waits for the author.
 
+### Step 5: hint letters on the device's elements
+
+Not built yet. The author chose, on 2026-12-29, through the orchestrator:
+
+- Letters are only on what can be pressed.
+- A text field chosen by its letters gets the keys too, and `C-g` takes them back.
+- oso searches the whole screen first and then shows all letters at once. About a second of waiting each time is
+  accepted.
+
+**What the person does.** `f` in the buffer of a live device that takes touches asks for the letters. After the search,
+each thing that can be pressed has one, two or three letters at its corner, in the letters and the look of a web page's
+([ADR 0206](0206-a-browser-in-a-pane-through-cef.md), B4b). Typing them taps its middle. Elsewhere `f` says why not, as
+a click does. While a keyboard macro is recorded or replayed, `f` is refused, as the letters differ from screen to
+screen.
+
+**What gets a letter:** buttons, links, text fields, switches, tabs, menu items, and icons and rows that the app marks
+as one of these. Not: what the app marks as disabled, a slider, the keys of the device's own keyboard, what is off the
+screen or covered, and what is under 4 points wide or high. Of two with the same place, one gets a letter. An app that
+does not say that a thing can be pressed gets none there; the mouse still reaches it.
+
+**The search**
+
+The helper does it, on a thread of its own, so that the picture goes on. It asks the simulator's service for
+accessibility, one question at a time, in this order:
+
+1. **Which app is in front,** on the device's own display.
+2. **Down from that app,** each element: its place, its kind, whether it is enabled, whether another process draws it,
+   and what is in it. At most 500 elements, 80 deep.
+3. **Point by point,** what is there, for what the way down does not find, such as a part another process draws. The
+   points are 32 points of the screen apart, so that nothing of 32 by 32 or more is missed. A point inside something
+   that has a letter already is left out. Every second row and column comes first and those between them after, so that
+   a search cut short is coarse everywhere and not blind at the bottom.
+4. **A second look** at each thing found: whether it is where it was, and whether the point in its middle gives it, or
+   something in it. What is covered goes here.
+
+- **The time.** Steps 1 to 3 end after 1 s at most, and the whole after 1.5 s at most, with what is found by then. If
+  the points were not all asked, or not everything found got its second look, the echo area says `Not the whole screen
+  was searched`; what got no second look has no letter. oso itself waits 2 s, and then says that the device did not
+  answer.
+- **How long it takes is not known yet.** Others measured about 640 ms for some 700 points. An iPhone's screen has about
+  360 of ours, an iPad mini's about 860.
+- **A question the service does not answer** cannot be taken back, and the service answers it before any later one. So
+  the helper starts no other search until that answer came, and `f` says so meanwhile.
+
+**During the wait**
+
+- **The header says `live · looking`,** in the place of `live · keys: oso`, from `f` until the letters are there.
+- **From `f` on, every key is the hints',** as for a web page. None runs a command of the buffer, such as `h` or `k`.
+- **Letters typed early count** (the author, 2026-12-29). When the search ends, those typed first are taken as a thing's
+  letters. If they name one, it is tapped at once, after the look that comes before every tap, and no letters show. If
+  they are only a beginning, the letters show and those that do not begin so are hidden. If they begin none, the hints
+  end and nothing is tapped. **What this gives up:** an early letter can press what the person has not seen. How many
+  letters a thing has, and which, is known only after the search.
+- **What is typed after an early letter is kept too,** as it may be text for a field: every key that step 4 sends to a
+  device, at most 64 with the letters. `DEL` takes the last one back. If the early letters name a field, the rest goes
+  to the device after the tap, in order. If they name anything else, or nothing is tapped, the rest is dropped and runs
+  nothing, and the echo area says so without a number.
+- **From `f` until the search ends, the device's buffer counts as if the device had the keys** (step 4), since oso
+  learns only then whether they were for a field. So secure input is on, the log is held, the recent keys show one
+  `<hidden>`, and the dev socket gives no picture and no timing. The echo area shows neither what was typed nor how
+  much. If the letters named a field, it goes on so without a gap.
+- **Once the letters show,** the echo area shows what was typed of them, as `Hint: S`. Those letters are in no log and
+  not in `*Messages*`, and the recent keys show them as `<hidden>`, as any letter typed in this buffer (step 4).
+- **A key that is no hint letter ends the search and runs nothing,** if no hint letter came before it. So does, at any
+  time, a key that oso keeps for itself in step 4, such as `C-x`. The echo area says `The search ended, and that key did
+  nothing`. It does not name the key. What was typed before it is dropped.
+- **`C-g` and `ESC` end it at once.** oso forgets the search and has its keys back. The helper stops after the question
+  under way, and what it still says is dropped by the search's number. No letter shows later.
+- **A click, a drag or the wheel on the device ends it too,** and does what it always does.
+- **So do** another window or buffer, a prompt, a menu, oso losing the focus, a device that is hidden, turned, goes off,
+  stops being live or gets another helper, a restart, and the buffer's end. The same things end the letters once they
+  show.
+
+**When the screen moves**
+
+- **During the search:** the second look finds it, as a thing is more than 4 points from where it was, or gone. Then the
+  helper searches once more, in what is left of the 1.5 s. What moved again gets no letter, and the echo area says `The
+  screen moves: some letters may be missing`. A picture that only changes, such as a clock or a video, is no movement.
+- **While the letters show,** they stay where they were put. Following the screen would change them under the fingers.
+- **Before the tap** the helper takes the second look at that one thing, for at most 0.5 s. If it moved, went, is
+  covered or gives no answer, nothing is tapped, and the echo area says `It moved: nothing was tapped`, or that the
+  device did not answer. Between that look and the tap a screen can still change, as between a look and a click by hand.
+
+**A text field**
+
+- **Choosing one hands the keys over,** a third way beside `i` and `RET`. A tap by mouse still hands nothing over.
+- **From its last letter on,** or from `f` on if that was typed early, **the device's buffer counts as if the device had
+  the keys** (step 4), secure input and hidden recent keys included, as the next key may be the first of a password. The
+  keys typed until the tap wait, within step 4's 64. After the tap they go to the device in order, and the header says
+  `keys: device`.
+- **If nothing is tapped,** oso has the keys, those that waited are dropped, and the echo area says so without a number.
+- **`C-g` before the tap** drops them too, and nothing is tapped. After it, `C-g` takes the keys back as ever.
+- **For anything else that is tapped,** a key before the tap ends the hints and runs nothing, as during the search.
+
+**What reaches oso is places and kinds, never words.** The helper asks for no label, value, name or description. oso
+gets rectangles, as parts of the picture, each with one of two kinds: a field or not. So a password in a field, or a
+message on the screen, is not read in this step. Agents get words in step 7, by its own section.
+
+**How it is reached**
+
+- **The service is found through the device,** as the input service is (step 3), and spoken to over XPC by the same
+  calls. It is inside the simulator and tells only of that. The Mac's Accessibility permission is not needed for it, by
+  all that was read.
+- **Questions and answers are archived objects** of a second private framework, `AccessibilityPlatformTranslation`,
+  which is part of macOS. The helper loads it from the system's own folder, looks its classes and calls up by name and
+  type first, as with CoreSimulator, and does so only at the first `f`. If one is not there, or the service cannot be
+  reached, `f` says that this Xcode or macOS gives no elements. The picture, touch and keys go on.
+- **An answer is not trusted.** One over 1 MiB is refused unread. It is unarchived in Apple's secure way, for its one
+  class, and any exception ends the search alone. A place that is no finite number is left out.
+- **The protocol becomes version 4,** with three questions of oso's and two answers. oso asks for the elements, for a
+  look at one before its tap, and to end; each names the search's number. The helper tells up to 27 places a message,
+  the last one marked, with whether the search was whole and whether the screen moved; and whether the one looked at is
+  still there. It also says when there is no service. At most 500 places, and no message is over 256 bytes. The tap
+  itself is step 3's touch.
+- **`unsafe`** is in the helper alone, for these calls.
+
+**Commands,** all `Person`: `device-hints` (`f`), and those of the letters' own keys. An agent cannot ask for a search,
+and the letters are painted over with the device's window in the picture agents may get.
+
+**Tests** use a made-up service and a made-up helper: a search that is cut short, one that never answers, one whose
+screen moves once and then again, a covered thing, a broken answer; every way a search ends, with a late answer after
+each; letters typed early that name one thing, a field, only a beginning, or nothing; keys typed after them during the
+search, and between a field's last letter and its tap, which arrive in order at a field and else nowhere, run no
+command, and are in no log, echo area, recent keys or dev socket.
+
+**Not known, and to be tried on a real simulator with the author's word:**
+
+- **Whether asking turns the simulator's own accessibility on, and leaves it on.** That could change how its apps act.
+  oso itself writes no setting in the device. If asking does it, the author decides whether the step stays as it is.
+- Whether the service answers the helper, and an app that was running before the first question.
+- How long a search takes, and what the service does while an app is busy or stopped in a debugger.
+- In which way round places come from a device on its side.
+- Which kinds real apps give, Flutter's among them. Its engine always tells its elements on a simulator, as its source
+  says (read on 2026-12-29).
+- Whether keys sent right after the tap arrive, or the field needs a moment first.
+
+**Not in this step:** a long press or a scroll by letters, and choosing by an element's name.
+
 ### Steps 3 to 8, in outline
 
 Each gets its section here, approved by the author, before its code.

@@ -1,5 +1,5 @@
-//! A simulator's screen through CoreSimulator (ADR 0357, steps 2 and 3): the only file in oso that
-//! calls a private framework of Apple's. Everything in it that is `unsafe` stays behind [`open`].
+//! A simulator's screen through CoreSimulator (ADR 0357, steps 2 to 5). This file and those under it are the
+//! only ones in oso that call private frameworks of Apple's. Everything in it that is `unsafe` stays behind [`open`].
 //!
 //! Must not depend on: what is said to oso, and when; it only gives a [`Screen`].
 //!
@@ -15,7 +15,8 @@
 //!   class does not have, so theirs go through [`gives`] and the types beside it in [`calls`].
 //! - A turned device's picture stays upright, and what is on it lies on its side. The display says
 //!   how it is turned, and `turn` sets it right.
-//! - Its input service is found through the device too, and [`hands`] speaks to it.
+//! - Its input service and the one for accessibility are found through the device too. [`hands`] and
+//!   [`elements`] speak to them.
 //! - Apple's news comes on one queue of ours, and says only that something changed.
 
 use std::panic::AssertUnwindSafe;
@@ -34,17 +35,20 @@ use objc2_core_foundation::{CFRetained, CGSize};
 use objc2_foundation::{NSError, NSString, NSUUID};
 use objc2_io_surface::{IOSurfaceLockOptions, IOSurfaceRef};
 use oso_device::limits::Layout;
-use oso_device::message::{Button, Finger, Point, Typed};
+use oso_device::message::{Button, Finger, NoElements, Point, Typed};
 use oso_platform::library::Library;
 
 use calls::{Counts, Nothing, Register, Unregister, Untyped, class_object, gives, items, knows};
-use hands::{Hands, SERVICE};
+use elements::{Lies, Reach};
+use hands::Hands;
 use xpc::Xpc;
 
+use crate::search::Service;
 use crate::serve::{News, NoScreen, Now, Screen};
 use crate::turn::{Shape, Turn};
 
 mod calls;
+mod elements;
 mod hands;
 mod xpc;
 
@@ -152,6 +156,8 @@ struct Simulator {
     listening: Option<Listening>,
     /// None before the news is asked for.
     hands: Option<Hands>,
+    /// None before the first search.
+    reach: Option<Reach>,
 }
 
 // SAFETY: the objects are not bound to a thread: Apple's classes here guard what they hold with
@@ -217,6 +223,7 @@ impl Simulator {
             changed: Arc::new(AtomicBool::new(true)),
             listening: None,
             hands: None,
+            reach: None,
         })
     }
 
@@ -352,7 +359,7 @@ impl Screen for Simulator {
         let device = &self.device;
         let hands = self.hands.as_mut()?;
         hands.look(Instant::now(), |xpc| {
-            autoreleasepool(|_| service(device, xpc))
+            autoreleasepool(|_| service(device, xpc, hands::SERVICE))
         })
     }
 
@@ -375,6 +382,16 @@ impl Screen for Simulator {
         if let Some(hands) = &mut self.hands {
             hands.key(key);
         }
+    }
+
+    fn elements(&mut self) -> Result<Box<dyn Service>, NoElements> {
+        autoreleasepool(|_| {
+            let (lies, device) = (Lies::of(&self.device, self.size, self.turn)?, &self.device);
+            let reach = self.reach.take().or_else(Reach::new)?;
+            let connect = |xpc: &Xpc| service(device, xpc, elements::SERVICE);
+            self.reach.insert(reach).service(lies, connect)
+        })
+        .ok_or(NoElements::Missing)
     }
 }
 
@@ -462,11 +479,11 @@ fn state(device: &AnyObject) -> u64 {
     unsafe { msg_send![device, state] }
 }
 
-/// A connection to the device's input service, not opened yet. That there is one does not say that
+/// A connection to the device's service `name`, not opened yet. That there is one does not say that
 /// the service runs.
-fn service(device: &AnyObject, xpc: &Xpc) -> Option<Retained<AnyObject>> {
+fn service(device: &AnyObject, xpc: &Xpc, name: &str) -> Option<Retained<AnyObject>> {
     knows(device, "SimDevice", sel!(lookup:error:), "I@:@^@").ok()?;
-    let name = NSString::from_str(SERVICE);
+    let name = NSString::from_str(name);
     // SAFETY: the device has this call with this type, as just seen: a string, and where to put an
     // error, which may be null.
     let port: u32 =

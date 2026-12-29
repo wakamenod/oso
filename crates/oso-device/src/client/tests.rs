@@ -19,6 +19,7 @@ use crate::channel::Channel;
 use crate::limits::{EARLY_ENDS, Layout};
 use crate::message::{Asked, Button, Finger, PROTOCOL_VERSION, Point, Told, Words};
 
+mod elements;
 mod keys;
 
 const UDID: &str = "11111111-2222-3333-4444-555555555555";

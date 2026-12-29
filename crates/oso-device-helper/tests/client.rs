@@ -23,12 +23,13 @@ mod unix {
     use oso_device::channel::Channel;
     use oso_device::client::{End, Live, Lives, State};
     use oso_device::limits::Layout;
-    use oso_device::message::{Asked, Button, Finger, Point, Told, Typed, Words};
+    use oso_device::message::{Asked, Button, Finger, NoElements, Point, Told, Typed, Words};
     use oso_platform::control::ControlStream;
     use oso_platform::process::{
         Child, Executable, PassedFd, Sink, Source, Spawn, end_now, spawn, start_time,
     };
 
+    use oso_device_helper::search::Service;
     use oso_device_helper::serve::{News, NoScreen, Now, Screen, serve};
 
     /// What the UDID of a device begins with whose touches go to the file the rest names.
@@ -136,6 +137,10 @@ mod unix {
 
         fn key(&mut self, key: Typed) {
             self.notes(&format!("{key:?}"));
+        }
+
+        fn elements(&mut self) -> Result<Box<dyn Service>, NoElements> {
+            Err(NoElements::Missing)
         }
     }
 

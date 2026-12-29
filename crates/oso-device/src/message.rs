@@ -1,4 +1,4 @@
-//! What oso and the device helper say to each other (ADR 0357, steps 2 to 4), and its bytes.
+//! What oso and the device helper say to each other (ADR 0357, steps 2 to 5), and its bytes.
 //!
 //! Must not depend on: `channel` or `client`; plain data.
 //!
@@ -17,6 +17,9 @@
 //! - A key is a whole press in one message, [`Asked::Key`]. The helper answers each with one
 //!   [`Told::Typed`], also one it dropped, so that oso can count those that wait. After
 //!   [`Asked::Forget`] it presses none of those that came before and are not begun.
+//! - Each [`Asked::Elements`] has a number, the search's, and each word of either side about it
+//!   names that. The places come in parts, [`Told::Elements`], until one that is the last. The
+//!   helper keeps what it found until [`Asked::Leave`] or another search.
 //! - Reading takes any bytes: what is not a whole, known message is an error, never a panic.
 
 use crate::limits::{Layout, MAX_WORDS};
@@ -27,7 +30,7 @@ pub const MAX_MESSAGE: usize = 256;
 /// The version of these messages, which [`Told::Hello`] carries. Raise it with any change to a
 /// message's bytes or meaning: an oso and a helper of different builds then part plainly, as
 /// after an install that replaced the helper beside a running oso.
-pub const PROTOCOL_VERSION: u32 = 3;
+pub const PROTOCOL_VERSION: u32 = 4;
 
 /// What the helper tells oso.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -50,6 +53,123 @@ pub enum Told {
     Hands(bool),
     /// It is done with one key more, the oldest: it pressed it, or dropped it.
     Typed,
+    /// A part of what the search of this number found.
+    Elements { search: u32, part: Part },
+    /// Whether the place `at`, counted over all parts of this search, is still there to be pressed;
+    /// `None` if the device did not answer.
+    Still {
+        search: u32,
+        at: u16,
+        there: Option<bool>,
+    },
+}
+
+/// A part of the answer to a search.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Part {
+    /// More comes.
+    More(Vec<Place>),
+    /// The last.
+    Last {
+        places: Vec<Place>,
+        /// The whole screen was searched in the time there was.
+        whole: bool,
+        /// Something moved, and has no place here.
+        moved: bool,
+    },
+    /// There is no answer, the only part then.
+    None(NoElements),
+}
+
+/// Why a search gives nothing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NoElements {
+    /// This Xcode or macOS has not what it takes.
+    Missing,
+    /// The device did not answer.
+    Silent,
+    /// The device still owes the answer to a search before.
+    Busy,
+}
+
+/// Where something can be pressed: its edges as parts of the picture, as a [`Point`]'s are.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Place {
+    left: u16,
+    top: u16,
+    right: u16,
+    bottom: u16,
+    field: bool,
+}
+
+/// The most places in one [`Part`], so that it fits a message.
+pub const PART_PLACES: usize = 27;
+/// The most places of a search.
+pub const MAX_PLACES: usize = 500;
+/// The bytes of a place.
+const PLACE_LEN: usize = 9;
+
+impl Place {
+    /// The place between these edges, `field` if it takes text; `None` if it has no width or height.
+    pub fn new(from: Point, to: Point, field: bool) -> Option<Self> {
+        (from.x < to.x && from.y < to.y).then_some(Self {
+            left: from.x,
+            top: from.y,
+            right: to.x,
+            bottom: to.y,
+            field,
+        })
+    }
+
+    /// Its left upper corner.
+    pub fn corner(self) -> Point {
+        Point {
+            x: self.left,
+            y: self.top,
+        }
+    }
+
+    /// Its middle, where it is pressed.
+    pub fn middle(self) -> Point {
+        Point {
+            x: self.left.midpoint(self.right),
+            y: self.top.midpoint(self.bottom),
+        }
+    }
+
+    /// Whether it takes text.
+    pub fn is_field(self) -> bool {
+        self.field
+    }
+
+    fn bytes(self) -> [u8; PLACE_LEN] {
+        let mut bytes = [0; PLACE_LEN];
+        let sides = [self.left, self.top, self.right, self.bottom];
+        for (to, side) in bytes.chunks_exact_mut(2).zip(sides) {
+            to.copy_from_slice(&side.to_le_bytes());
+        }
+        bytes[PLACE_LEN - 1] = u8::from(self.field);
+        bytes
+    }
+}
+
+impl Part {
+    /// Its bytes: which part it is, what it says, and its places, of which no more than
+    /// [`PART_PLACES`] are written.
+    fn bytes(&self) -> Vec<u8> {
+        let (mut bytes, places): (_, &[Place]) = match self {
+            Self::More(places) => (vec![0], places),
+            Self::Last {
+                places,
+                whole,
+                moved,
+            } => (vec![1, u8::from(*whole), u8::from(*moved)], places),
+            Self::None(why) => (vec![2, *why as u8], &[]),
+        };
+        let places = places.iter().take(PART_PLACES);
+        bytes.extend(places.flat_map(|place| place.bytes()));
+        bytes
+    }
 }
 
 /// What a finger does.
@@ -142,6 +262,12 @@ pub enum Asked {
     Key(Typed),
     /// The keys are oso's again: of those asked for before, the ones not begun are dropped.
     Forget,
+    /// Where something can be pressed, in a search of this number. One before it is over.
+    Elements { search: u32 },
+    /// Whether the place `at` of this search is still there to be pressed.
+    Still { search: u32, at: u16 },
+    /// This search is over, whether it has an answer or not.
+    Leave { search: u32 },
 }
 
 /// Words of the helper's: at most [`MAX_WORDS`] bytes, with no control character.
@@ -198,6 +324,14 @@ impl Told {
             Self::Failed(words) => (7, words.0.clone().into_bytes()),
             Self::Hands(takes) => (8, vec![u8::from(*takes)]),
             Self::Typed => (9, Vec::new()),
+            Self::Elements { search, part } => {
+                (10, [&search.to_le_bytes()[..], &part.bytes()].concat())
+            }
+            Self::Still { search, at, there } => {
+                let there = there.map_or(2, u8::from);
+                let head = [&search.to_le_bytes()[..], &at.to_le_bytes(), &[there]];
+                (11, head.concat())
+            }
         };
         framed(tag, &fields)
     }
@@ -226,6 +360,15 @@ impl Told {
             7 => Self::Failed(read.words()?),
             8 => Self::Hands(read.one_of([false, true])?),
             9 => Self::Typed,
+            10 => Self::Elements {
+                search: read.u32()?,
+                part: read.part()?,
+            },
+            11 => Self::Still {
+                search: read.u32()?,
+                at: read.take().map(u16::from_le_bytes)?,
+                there: read.one_of([Some(false), Some(true), None])?,
+            },
             _ => return Err(Error::Unknown),
         };
         read.end()?;
@@ -246,6 +389,11 @@ impl Asked {
             Self::Press(button) => framed(4, &[button as u8]),
             Self::Key(Typed { code, modifiers }) => framed(5, &[code, modifiers]),
             Self::Forget => framed(6, &[]),
+            Self::Elements { search } => framed(7, &search.to_le_bytes()),
+            Self::Still { search, at } => {
+                framed(8, &[&search.to_le_bytes()[..], &at.to_le_bytes()].concat())
+            }
+            Self::Leave { search } => framed(9, &search.to_le_bytes()),
         }
     }
 
@@ -274,6 +422,16 @@ impl Asked {
                 Self::Key(Typed::new(code, modifiers).ok_or(Error::Bounds)?)
             }
             6 => Self::Forget,
+            7 => Self::Elements {
+                search: read.u32()?,
+            },
+            8 => Self::Still {
+                search: read.u32()?,
+                at: read.take().map(u16::from_le_bytes)?,
+            },
+            9 => Self::Leave {
+                search: read.u32()?,
+            },
             _ => return Err(Error::Unknown),
         };
         read.end()?;
@@ -339,6 +497,49 @@ impl<'a> Reader<'a> {
     fn one_of<T: Copy, const N: usize>(&mut self, all: [T; N]) -> Result<T, Error> {
         let [at] = self.take()?;
         all.get(usize::from(at)).copied().ok_or(Error::Bounds)
+    }
+
+    /// All that is left, as a part of a search's answer.
+    fn part(&mut self) -> Result<Part, Error> {
+        let [which] = self.take()?;
+        Ok(match which {
+            0 => Part::More(self.places()?),
+            1 => {
+                let (whole, moved) = (self.one_of([false, true])?, self.one_of([false, true])?);
+                Part::Last {
+                    places: self.places()?,
+                    whole,
+                    moved,
+                }
+            }
+            2 => Part::None(self.one_of([
+                NoElements::Missing,
+                NoElements::Silent,
+                NoElements::Busy,
+            ])?),
+            _ => return Err(Error::Unknown),
+        })
+    }
+
+    fn places(&mut self) -> Result<Vec<Place>, Error> {
+        let mut places = Vec::new();
+        while !self.0.is_empty() {
+            let mut side = || self.take().map(u16::from_le_bytes);
+            let from = Point {
+                x: side()?,
+                y: side()?,
+            };
+            let to = Point {
+                x: side()?,
+                y: side()?,
+            };
+            let field = self.one_of([false, true])?;
+            places.push(Place::new(from, to, field).ok_or(Error::Bounds)?);
+        }
+        if places.len() > PART_PLACES {
+            return Err(Error::Long);
+        }
+        Ok(places)
     }
 
     /// All that is left, as words.
