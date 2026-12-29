@@ -34,6 +34,7 @@ pub(crate) fn ask(from: u32, key: u64, id: &str, came: Instant) -> Ask {
         row: Default::default(),
         input: json!({}),
         person_only: false,
+        once: true,
         task: None,
         came,
         made: Made::Call(Box::new(Block::call("Bash", None, came))),
@@ -76,6 +77,43 @@ fn a_call_is_asked_once_and_a_session_waits_for_a_bounded_few() {
     }
     assert_eq!(asks.count_waiting(7), MAX_PER_SESSION);
     assert_eq!(push(&mut asks, ask(1, 7, "over", now)), Some(Refused::Many));
+}
+
+/// opencode asks about a call as often as it needs: a script about each call of its, one after another or
+/// at once, and an edit outside the project about its directory first. Each request is its own there, with
+/// an id of its own for its answer; the bound and the one answer an id gets stay (ADR 0341).
+#[test]
+fn a_call_may_be_asked_about_again_where_a_request_is_known_by_its_own_id() {
+    let now = Instant::now();
+    let opencodes = |request: &str| Ask {
+        once: false,
+        request_id: request.into(),
+        ..ask(1, 7, "script", now)
+    };
+    let mut asks = Asks::default();
+    assert_eq!(push(&mut asks, opencodes("1")), None);
+    assert_eq!(push(&mut asks, opencodes("2")), None);
+    assert!(!asks.asks_about(7, "script"), "none is found yet");
+    asks.look(now, |_| Look::Made(None));
+    asks.unshown().next().unwrap().shown = Some(now);
+    let first = asks.take_shown(7, Answerer::Person).unwrap();
+    assert_eq!(first.request_id, "1");
+    assert!(asks.asks_about(7, "script"), "the second waits");
+    assert!(!asks.asks_about(8, "script"), "another session's");
+    // One after the answer is asked too.
+    assert_eq!(push(&mut asks, opencodes("3")), None);
+    asks.unshown().next().unwrap().shown = Some(now);
+    let second = asks.take_shown(7, Answerer::Person).unwrap();
+    assert_eq!(second.request_id, "2");
+    assert_ne!(first.id, second.id, "each has its own id of oso's");
+    // An id given before is never answered again, whatever the call.
+    assert!(matches!(asks.take(opencodes("2")), Given::Seen));
+    assert!(matches!(asks.take(opencodes("3")), Given::Twice(_)));
+    assert!(matches!(asks.take(opencodes("3")), Given::Seen));
+    for n in 0..MAX_PER_SESSION {
+        assert_eq!(push(&mut asks, opencodes(&format!("m{n}"))), None);
+    }
+    assert_eq!(push(&mut asks, opencodes("over")), Some(Refused::Many));
 }
 
 /// The CLI's id of a request is answered once: given again while it waits, oso's request

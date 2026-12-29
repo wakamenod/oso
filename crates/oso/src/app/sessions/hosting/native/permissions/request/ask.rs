@@ -3,7 +3,8 @@
 //!
 //! Must not depend on: key presses; the line's keys ask it, and its `y` has the call answered.
 //!
-//! - It is kept for the call it asked about, and its `y` allows that call alone, if it still waits.
+//! - It is kept for the request it asked about, and its `y` answers that one alone, if it still waits:
+//!   never the next of the same call.
 //! - The `y` counts only after [`QUIET`](super::gate::waited) since the question opened, or oso's
 //!   window came in front again, longer after a prompt an agent opened closed, and since the key
 //!   before it; never from a macro, nor as the repeat of a held key.
@@ -17,7 +18,7 @@ use oso_core::minibuffer::PromptId;
 use super::gate::{Pressed, waited};
 use crate::app::App;
 use crate::commands::agent_sessions::PLAN_CONFIRMED;
-use crate::sessions::native::asks::Asks;
+use crate::sessions::native::asks::{Asks, RequestId};
 use crate::sessions::native::request::Block;
 use crate::sessions::native::request::body::Hidden;
 use crate::sessions::native::request::reading::Reading;
@@ -29,14 +30,13 @@ pub(super) struct Asked {
     prompt: PromptId,
     at: Instant,
     key: SessionKey,
-    of: String,
+    of: RequestId,
 }
 
 impl Asked {
-    /// Whether the call it asked about is the one its session shows.
+    /// Whether the request it asked about is the one its session shows.
     fn waits(&self, asks: &Asks) -> bool {
-        (asks.shown(self.key))
-            .is_some_and(|ask| ask.to_allow().is_some() && ask.call.tool_use_id == self.of)
+        (asks.shown(self.key)).is_some_and(|ask| ask.to_allow().is_some() && ask.id == self.of)
     }
 }
 
@@ -63,10 +63,7 @@ impl App {
             return;
         };
         let name = (self.hosting.table.get(key)).map_or("", |s| s.name.as_str());
-        let (of, question) = (
-            ask.call.tool_use_id.clone(),
-            question(name, &request.block, &request.reading),
-        );
+        let (of, question) = (ask.id, question(name, &request.block, &request.reading));
         // One question at a time is what `y` answers.
         self.drop_plan_question();
         self.close_unread_question();
@@ -181,19 +178,26 @@ mod tests {
     use crate::sessions::native::request::{Block, Request};
 
     #[test]
-    fn a_yes_allows_only_the_call_asked_about() {
+    fn a_yes_allows_only_the_request_asked_about() {
         let now = Instant::now();
         let mut editor = oso_core::editor::Editor::default();
         let asked = Asked {
             prompt: editor.ask("Allow?", "keyboard-quit").unwrap(),
             at: now,
             key: 7,
-            of: "t1".to_owned(),
+            of: RequestId::parse("r2").unwrap(),
         };
         let mut asks = Asks::default();
         assert!(!asked.waits(&asks));
-        // One call after another of the same session, and one of another.
-        for (key, id, waits) in [(8, "t1", false), (7, "t1", true), (7, "t2", false)] {
+        // Another session's, the one asked about, the next for the same call, as opencode asks, and
+        // another call's.
+        let each = [
+            (8, "t1", false),
+            (7, "t1", true),
+            (7, "t1", false),
+            (7, "t2", false),
+        ];
+        for (key, id, waits) in each {
             asks.push(Ask {
                 id: RequestId::default(),
                 request_id: format!("q{key}"),
@@ -209,6 +213,7 @@ mod tests {
                 input: serde_json::json!({}),
                 kind: Kind::Run,
                 person_only: false,
+                once: false,
                 task: None,
                 came: now,
                 made: Made::Call(Box::new(Block::call("Bash", None, now))),

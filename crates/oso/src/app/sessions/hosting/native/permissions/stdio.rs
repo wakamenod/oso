@@ -21,6 +21,7 @@ use std::time::Instant;
 
 use super::{STOPPED, STOPPED_ON_OPENCODE};
 use crate::app::App;
+use crate::git::printable;
 use crate::sessions::driver::Driver;
 use crate::sessions::driver::event::Event as Line;
 use crate::sessions::driver::event::ask::{Reply, Request};
@@ -86,21 +87,29 @@ impl App {
             kind: asked.about.kind(),
             input: asked.input,
             person_only: asked.person_only,
+            once: driver == Driver::Claude,
             came: Instant::now(),
             made,
             asked: None,
             shown: None,
         };
+        let again = (!ask.once).then(|| ask.call.tool_use_id.clone());
         match asks.take(ask) {
-            Given::Taken => self.sync_permissions(),
+            Given::Taken => {
+                // A script may go on after a call of its that the person refused, and ask about the next.
+                if let Some(id) = again {
+                    self.call_runs_again(key, &id);
+                }
+                self.sync_permissions();
+            }
             Given::Refused(refused, ask) => {
                 let why = match refused {
-                    Refused::Many => {
-                        "Denied: too many of this session's calls wait for the person."
-                    }
-                    Refused::Again => "Denied: oso was asked about this call already.",
+                    Refused::Many => "too many of this session's calls wait for the person",
+                    Refused::Again => "oso was asked about this call already",
                 };
-                self.write_answer(key, from, &ask.request_id, Reply::Deny(why.to_owned()));
+                self.refused_unasked(key, why);
+                let said = format!("Denied: {why}.");
+                self.write_answer(key, from, &ask.request_id, Reply::Deny(said));
             }
             Given::Twice(gone) => self.drop_ask(*gone, Gone::Twice),
             Given::Seen => {
@@ -158,6 +167,7 @@ impl App {
                 self.editor.error(format!(
                     "A request of session {name} was denied: oso could not read it: {why}"
                 ));
+                self.refused_unasked(key, &format!("oso could not read it: {why}"));
                 let said = format!("Denied: oso could not read this request: {why}.");
                 self.write_answer(key, from, &request_id, Reply::Deny(said));
             }
@@ -174,8 +184,9 @@ impl App {
                 {
                     return;
                 }
-                let why = format!("oso does not answer {subtype}");
+                let why = format!("oso does not answer {}", printable(&subtype, 40));
                 self.agent_log(&format!("a native session's request refused: {why}"));
+                self.refused_unasked(key, &why);
                 if let Some(stream) = self.native_stream(key, from) {
                     let _ = stream.answer(&request_id, Reply::Refuse(why));
                 }
@@ -236,6 +247,7 @@ impl App {
     /// The row of session `key`'s call `id` says it was denied, saying `why`, and the echo area
     /// says so.
     fn say_denied(&mut self, key: SessionKey, id: &str, why: &str) {
+        log::warn!("native sessions: a request refused unasked: {why}");
         let name = self.session_name(key);
         self.editor
             .message(format!("A request of session {name} was denied: {why}"));
@@ -244,6 +256,41 @@ impl App {
             super::super::draw(&mut self.editor, native, change);
         }
         self.request_redraw();
+    }
+
+    /// oso refused a request of session `key`'s with no question, for `why`, in oso's words: a row of
+    /// the conversation says so, and the log. The call's own row stays as it is, as another request
+    /// for it may have been allowed.
+    pub(in crate::app::sessions::hosting::native) fn refused_unasked(
+        &mut self,
+        key: SessionKey,
+        why: &str,
+    ) {
+        log::warn!("native sessions: a request refused unasked: {why}");
+        self.native_note_row(
+            key,
+            &format!("oso refused a request without asking you: {why}"),
+        );
+    }
+
+    /// Session `key`'s call `id` is asked about again, or still, once another request for it was
+    /// answered or went: its row says so, whatever it said of that one (ADR 0341).
+    pub(super) fn call_waits_again(&mut self, key: SessionKey, id: &str) {
+        if !self.hosting.natives.permissions.asks.asks_about(key, id) {
+            return;
+        }
+        self.call_runs_again(key, id);
+        self.call_waits(key, id, true);
+    }
+
+    /// Session `key`'s call `id`, one request for which was refused, runs on.
+    fn call_runs_again(&mut self, key: SessionKey, id: &str) {
+        if let Some(native) = self.hosting.natives.map.get_mut(&key)
+            && let Some(change) = native.rows.goes_on(id)
+        {
+            super::super::draw(&mut self.editor, native, Some(change));
+            self.request_redraw();
+        }
     }
 
     /// `ask` goes unanswered here, as `gone` says: what shows it closes, and its session no
@@ -278,8 +325,17 @@ impl App {
             self.call_waits(ask.key, &ask.call.tool_use_id, false);
             self.tell_tracker(ask.key, Target::Working);
         }
+        self.call_waits_again(ask.key, &ask.call.tool_use_id);
         if ask.shown.is_some() {
             self.show_asked();
+        }
+        match gone {
+            Gone::Twice if ask.asked.is_none() => {
+                self.refused_unasked(ask.key, "its id was given twice");
+            }
+            // Its session ended, or the buffer that would show it went.
+            Gone::Unasked => log::warn!("native sessions: a request dropped with its session"),
+            _ => {}
         }
         let why = match gone {
             Gone::Unasked => "Denied: oso could not ask the person.",

@@ -208,7 +208,7 @@ mod tests {
                 }
             );
             assert_eq!(wake.name(), "session_wake");
-            assert_eq!(wake.hold(), Hold::Usual);
+            assert!(matches!(wake.hold(), Hold::Job(_)), "it may wait");
         }
         let refused = |value| call("session_wake", value).unwrap_err();
         let rule = r#"session_wake's "wake" is "end", "failure", "all", "quiet" or "none""#;

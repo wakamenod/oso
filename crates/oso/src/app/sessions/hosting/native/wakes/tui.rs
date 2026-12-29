@@ -53,6 +53,7 @@ impl App {
         };
         if matches!(self.judged_state(key), Some(Tracked::Working)) {
             self.hosting.natives.waking.interrupted.insert(key);
+            self.drop_calls_of_a_stopped_turn(key);
         }
     }
 

@@ -16,6 +16,8 @@ impl App {
         let ours = |of: Connection| connection.is_none_or(|gone| gone == of);
         // A call that waits for the configuration's first look runs no more.
         self.drop_held_calls(ours);
+        // Nor one that waits for the person to stop typing.
+        self.hosting.tools.typing.drop_of(ours);
         let dropped: Vec<u64> = self
             .hosting
             .tools

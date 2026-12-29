@@ -53,7 +53,7 @@ use crate::channel::{self, Connection, Event, Reply};
 use crate::sessions::bridge::Starts;
 use crate::sessions::hosted::Claim;
 use crate::sessions::identity::SessionId;
-use crate::sessions::native::asks::{Ask, Asks, Denied, Look, Made, Outcome};
+use crate::sessions::native::asks::{Ask, Asks, Denied, Look, Made, Outcome, RequestId};
 use crate::sessions::native::request::Subagent;
 
 use crate::sessions::driver::Driver;
@@ -106,8 +106,8 @@ pub(in crate::app) struct Permissions {
     agents_prompt: bool,
     agents_prompt_closed: Option<Instant>,
     /// What the person writes in the minibuffer for a request, once `N` asked, and the
-    /// call it is of.
-    writing: Option<(Writing, String)>,
+    /// request it is for.
+    writing: Option<(Writing, RequestId)>,
     /// The plans being edited before they are approved (part 3d).
     plans: answer::Plans,
     /// oso's plugins in the sessions' processes (ADR 0341, section 10).
@@ -466,8 +466,19 @@ impl App {
                 };
                 format!("oso could not read {what}")
             }
-            _ => return,
+            // No row of the call can say it: there is none, or it shows another call.
+            Denied::NotFound => {
+                return self.refused_unasked(ask.key, "its call did not show in the conversation");
+            }
+            Denied::Differs => {
+                return self.refused_unasked(ask.key, "its call shows another input");
+            }
+            Denied::Gone => {
+                return log::warn!("native sessions: a request with no buffer to show it");
+            }
+            Denied::NoLonger => return,
         };
+        log::warn!("native sessions: a request refused unasked: {row}");
         let name = (self.hosting.table.get(ask.key)).map_or_else(String::new, |s| s.name.clone());
         let on_opencode = self.hosting.natives.driver(ask.key) == Some(Driver::Opencode);
         let said = if on_opencode && ask.kind == Kind::Question {

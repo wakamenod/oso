@@ -1,6 +1,6 @@
 # 0085. An agent channel in release builds, and the `oso mcp` bridge
 
-- Status: Accepted, amended by 0082, 0087, 0093, 0094, 0112, 0113, 0116, 0118, 0119, 0121, 0122, 0133, 0135, 0138, 0151, 0165, 0195, 0206, 0230, 0259, 0281, 0292, 0294 and 0350 (one more tool, `outline`), and on 2026-12-05 (oso's own IME end); "A reply of `text` has at most 40 KiB of rows, as amended" (2026-12-24); a question the person went to waits for no 500 ms without a key, by 0315's "A going takes no wait, as amended" (2026-12-25)
+- Status: Accepted, amended by 0082, 0087, 0093, 0094, 0112, 0113, 0116, 0118, 0119, 0121, 0122, 0133, 0135, 0138, 0151, 0165, 0195, 0206, 0230, 0259, 0281, 0292, 0294 and 0350 (one more tool, `outline`), and on 2026-12-05 (oso's own IME end); "A reply of `text` has at most 40 KiB of rows, as amended" (2026-12-24); a question the person went to waits for no 500 ms without a key, by 0315's "A going takes no wait, as amended" (2026-12-25); "A session tool waits the typing out, as amended" (2026-12-29)
 - Date: 2026-11-08
 
 ## Context
@@ -346,3 +346,23 @@ nothing of what it asked for, or did not know that a part was missing. What hold
   length in bytes. Before, it gave no row at all, however often it was asked for. The agent reads
   the rest of it with its own tools, or goes on from the next row.
 - The 2,000 rows and the region's 64 KiB stay.
+
+## A session tool waits the typing out, as amended
+
+Amended on 2026-12-29. Within a second of the person's last key or click the channel runs nothing, and a call that came then was
+refused with "try again in a moment". An agent program may ask the person before it calls a tool of oso's, as opencode does each
+time and Claude Code does with no rule that allows the tool. The key that allows it is typing, so the call always came within that
+second, and each new try needed a key again. What holds now:
+
+- **These calls wait the second out:** `session_report`, `session_message`, `session_rename`, `session_wake`, `session_answer`,
+  `session_archive`, `draft_set`, `worktree_remove`, `space_close` and `space_pull_add`. They change something, and oso asks
+  nothing itself, or may not.
+- **The second itself stays whole.** Each key or click begins it again. After 10 s the call gets the refusal it got before.
+- **Only typing is waited out.** A prompt, a float, a menu, a macro or anything else that holds the channel refuses at once, also
+  where it comes while a call waits.
+- **A call that is no longer wanted does nothing:** it goes with its connection, which the agent's program closes as it cancels the
+  call, as the person stops the turn, and as its session ends.
+
+`run`, `open` and the browser's tools are refused as before.
+
+Not taken: not to count the key that answers a request, as a window could then move under the person's next key.

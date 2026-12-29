@@ -19,7 +19,8 @@
 //!   registry does not say the caller is idle within [`REGISTRY_AGREES_WITHIN`] of its screen;
 //!   it is memory only, so oso's restart drops it, as the reply says.
 //! - **The person first:** a close waits while the person types or a prompt is open
-//!   (`App::agent_waits`): an immediate one is refused, saying so; a waiting one waits on.
+//!   (`App::agent_waits`): an immediate one waits a little for the typing (`typing`), else it is
+//!   refused, saying so; a waiting one waits on.
 
 use std::collections::HashMap;
 use std::sync::{Mutex, PoisonError};

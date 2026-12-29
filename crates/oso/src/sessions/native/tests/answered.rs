@@ -57,6 +57,26 @@ fn a_call_the_orchestrator_answered_says_who_on_its_row() {
     );
 }
 
+/// opencode asks about each call that a script makes, under the script's own: after one was refused the
+/// script goes on, and its row says so (ADR 0341). One that ended keeps what it says.
+#[test]
+fn a_refused_call_that_goes_on_says_so_until_it_ends() {
+    let mut rows = Rows::new(PathBuf::from("/w"));
+    let call = r#"{"type":"assistant","message":{"id":"m","content":[{"type":"tool_use","id":"e","name":"Bash","input":{"command":"ls"}}]}}"#;
+    read(&mut rows, call);
+    assert_eq!(rows.goes_on("e"), None, "nothing was refused");
+    rows.denied("e", "by the person");
+    assert!(rows.waiting_call("e").is_none());
+    assert_eq!(rows.goes_on("e"), Some(RowChange::Changed(0)));
+    assert!(rows.waiting_call("e").is_some(), "it may be asked about");
+    assert!(!shown(&rows).contains("denied"), "{}", shown(&rows));
+    rows.denied("e", "by the person");
+    let ended = r#"{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"e","is_error":true,"content":"no"}]}}"#;
+    read(&mut rows, ended);
+    assert_eq!(rows.goes_on("e"), None);
+    assert!(shown(&rows).contains("denied"), "{}", shown(&rows));
+}
+
 /// What the person answered to a question, as their float gives it.
 fn answer(header: &str, question: &str, options: &[(&str, &str)], said: &str) -> Answered {
     Answered {

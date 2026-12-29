@@ -68,6 +68,7 @@ impl App {
             native.composing.interrupted();
             native.composing.steering.stop();
         }
+        self.drop_calls_of_a_stopped_turn(key);
         self.editor.message("Interrupting the turn…");
         self.interrupt_step(key, then);
         self.draw_queue(key);
