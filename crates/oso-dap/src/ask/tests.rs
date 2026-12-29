@@ -112,15 +112,16 @@ fn a_launch_is_the_program_and_osos_own_settings_alone() {
         json!(["--port", "$(id) `id`"]),
         "as typed, for no shell"
     );
-    let commands = said["initCommands"].as_array().unwrap();
-    assert!(
-        commands
-            .iter()
-            .all(|command| command.as_str().unwrap().starts_with("settings set "))
+    // The adapter carries these out before it starts the program. The last keeps a look at another
+    // thread's variables from disturbing it.
+    assert_eq!(
+        said["initCommands"],
+        json!([
+            "settings set target.load-script-from-symbol-file false",
+            "settings set symbols.auto-download off",
+            "settings set target.prefer-dynamic-value no-dynamic-values",
+        ])
     );
-    assert!(commands.contains(&json!(
-        "settings set target.load-script-from-symbol-file false"
-    )));
 }
 
 #[test]

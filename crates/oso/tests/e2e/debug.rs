@@ -183,6 +183,13 @@ fn prompt(app: &mut App, wanted: &str) {
     });
 }
 
+/// The start `launch` tells LLDB not to look for a value's real type, which hung a program (ADR 0371).
+fn keeps_real_types_unasked(launch: &Value) {
+    let setting = json!("settings set target.prefer-dynamic-value no-dynamic-values");
+    let first = launch["initCommands"].as_array().unwrap();
+    assert!(first.contains(&setting), "{first:?}");
+}
+
 fn is_gone(pid: u32) {
     let started = Instant::now();
     while process_exists(pid) {
@@ -240,6 +247,7 @@ fn a_program_is_built_stops_at_a_breakpoint_steps_and_its_failure_shows_the_outp
     let source = fs::canonicalize(flow.root.join("main.txt")).unwrap();
     assert_eq!(placed[0]["source"]["path"], json!(source));
     let launch = &flow.asked("launch")[0];
+    keeps_real_types_unasked(launch);
     let root = fs::canonicalize(&flow.root).unwrap();
     assert_eq!(launch["program"], json!(root.join("prog")));
     assert_eq!(launch["cwd"], json!(root));
@@ -700,6 +708,7 @@ fn a_cargo_run_is_built_and_its_program_starts_where_a_shell_would_run_it() {
     );
     assert_eq!(flow.read("built"), built);
     let launch = &flow.asked("launch")[0];
+    keeps_real_types_unasked(launch);
     assert_eq!(launch["program"], json!(flow.root.join("prog")));
     assert_eq!(launch["args"], json!(["--port", "80"]));
     assert_eq!(launch["cwd"], json!(place));

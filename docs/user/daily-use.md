@@ -2237,6 +2237,9 @@ nothing. It was tried with a real debugger on macOS only; on Linux its tests use
   What you opened stays open as you step. A yellow `*` marks a value that changed since the last stop.
 - `t` in that window lists the program's threads. `RET` on one shows its calls and variables, and the steps are then for it, until the
   program stops again.
+- A value shows as the type that the code declares. In C++, Objective-C and Swift, a value of a type made from that one may show without the parts it adds; how much
+  is missing there was not tried yet. oso has LLDB not look for the real type: in a test with a C program, that look left the program hanging in 3 of
+  3 starts once another thread's variables were opened, and without it in 0 of 3. The likely reason, not seen directly, is that LLDB lets the program run for a moment.
 - `q` closes that window, and it stays closed until the next start. `C-c b v` shows it again. If your other windows all show a
   session, a terminal or a page, it opens only with `C-c b v`, below the code. `o` in it shows what the program printed, and `o` there
   goes back.

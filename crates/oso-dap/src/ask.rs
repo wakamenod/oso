@@ -69,8 +69,10 @@ pub struct NoSuchName;
 pub struct Launch(Value);
 
 impl Launch {
-    /// For `lldb-dap`: `program` with `args`, in the directory `cwd`. LLDB is told first to take no
-    /// script from a program's debug information and to download no debug information.
+    /// For `lldb-dap`: `program` with `args`, in the directory `cwd`. LLDB is told first, before there
+    /// is a program: to take no script from a program's debug information, to download no debug
+    /// information, and to show a value as its declared type. With its search for the real type, a look
+    /// at another thread's variables left a program hanging (ADR 0371).
     ///
     /// # Errors
     ///
@@ -84,6 +86,7 @@ impl Launch {
             "initCommands": [
                 "settings set target.load-script-from-symbol-file false",
                 "settings set symbols.auto-download off",
+                "settings set target.prefer-dynamic-value no-dynamic-values",
             ],
         })))
     }
