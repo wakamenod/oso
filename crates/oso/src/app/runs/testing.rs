@@ -28,6 +28,7 @@ use super::test_command::{Not, TestCommand, Which, test_command};
 use super::{App, Asked, NOT_TRUSTED, UserEvent};
 use super::{dart, node, python, ruby};
 use crate::commands::runs::COMPILE;
+use crate::config::Flutter;
 
 /// What the host keeps of tests.
 #[derive(Debug, Default)]
@@ -112,10 +113,10 @@ impl App {
         // All of them can be asked for where no file shows.
         let file = path.unwrap_or_else(|| self.editor.process_directory(buffer).join("-"));
         let trusted = self.trusted_roots();
-        let sdk = self.configuration.flutter().sdk.clone();
+        let flutter = self.configuration.flutter().clone();
         self.look_on_thread(move |_, _| {
             let found = match trust.check() {
-                Ok(()) => found(&root, &file, &wanted, (sdk.as_deref(), &trusted)).map_err(why),
+                Ok(()) => found(&root, &file, &wanted, (&flutter, &trusted)).map_err(why),
                 Err(_) => Err(NOT_TRUSTED.to_owned()),
             };
             UserEvent::RunTests(TestFound {
@@ -229,12 +230,12 @@ fn at_point(tests: &[NamedTest], cursor: usize) -> Option<usize> {
         .checked_sub(1)
 }
 
-/// The command for `wanted` from `file`, under `root`, as a row; `sdk` is `[flutter] sdk`.
+/// The command for `wanted` from `file`, under `root`, as a row; `flutter` is `[flutter]`.
 fn found(
     root: &Path,
     file: &Path,
     wanted: &Wanted,
-    (sdk, trusted): (Option<&str>, &[PathBuf]),
+    (flutter, trusted): (&Flutter, &[PathBuf]),
 ) -> Result<Row, Not> {
     let real = root.canonicalize().map_err(|_| Not::Package)?;
     let which = match wanted {
@@ -260,7 +261,7 @@ fn found(
     let of_python = || python::command(root, &real, file, which, trusted);
     let of_node = || node::command(root, &real, file, which);
     let of_ruby = || ruby::command(root, &real, file, which, line);
-    let of_dart = || dart::command(root, &real, file, which, (sdk, trusted));
+    let of_dart = || dart::command(root, &real, file, which, (flutter, trusted));
     let (command, tests) = match test_command(root, file, which, &there) {
         _ if is_of("py") => of_python()?,
         _ if is_of("rb") => of_ruby()?,

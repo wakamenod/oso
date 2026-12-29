@@ -118,6 +118,8 @@ pub(crate) struct Results {
     pub(super) only: Option<String>,
     /// The code that the tool ends with when no test ran, if it has one for that.
     pub(super) none: Option<i32>,
+    /// Whether the tool itself said last that the run did not go well.
+    pub(super) no_good: bool,
 }
 
 impl Results {

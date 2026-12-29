@@ -53,9 +53,6 @@ pub(in crate::app) const MAX_SYNC_OUTPUT: usize = 32 * 1024 * 1024;
 #[cfg(test)]
 pub(in crate::app) const MAX_SYNC_OUTPUT: usize = 256 * 1024;
 
-/// The variables that `dart` gets besides: where its packages are kept, and come from.
-const DART_VARIABLES: [&str; 2] = ["PUB_CACHE", "PUB_HOSTED_URL"];
-
 /// What the UI thread asks of a command that runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(in crate::app) enum Control {
@@ -94,8 +91,8 @@ pub(in crate::app) enum What {
         file: PathBuf,
         trust: TrustedRoot,
     },
-    /// The program `program`, one of oso's own few names or the project's Python, vitest, jest or Dart,
-    /// with `words`, which a file of a project that the person trusts named (ADR 0361).
+    /// The program `program`, one of oso's own few names or the project's Python, vitest, jest, Dart
+    /// or Flutter, with `words`, which a file of a project that the person trusts named (ADR 0361).
     Named {
         program: Program,
         words: Vec<String>,
@@ -387,11 +384,11 @@ fn spawn(start: &Start) -> Result<Long, String> {
     let (executable, args) = program(&start.what, found.executable)?;
     let mut inherit = shell::inherit(&start.settings.env);
     if let What::Named {
-        program: Program::Dart(_),
+        program: Program::Dart(dart),
         ..
     } = &start.what
     {
-        inherit.extend(DART_VARIABLES.map(str::to_owned));
+        inherit.extend(dart.variables());
     }
     let inherit: Vec<&str> = inherit.iter().map(String::as_str).collect();
     let set = [

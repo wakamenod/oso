@@ -82,11 +82,7 @@ fn dart_s_calls_are_places_in_files_alone() {
         "#0      fail (package:matcher/a.dart:5:10)",
         "see a.dart 5:10 there",
     ] {
-        let places = named(call);
-        assert!(
-            places.iter().all(|(path, ..)| path != "a.dart"),
-            "{call}: {places:?}"
-        );
+        assert_eq!(named(call), [], "{call}");
     }
 }
 

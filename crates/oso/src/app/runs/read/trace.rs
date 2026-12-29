@@ -141,7 +141,11 @@ fn goes_on(kind: Kind, words: &str, column: usize) -> bool {
         Kind::Python(head) => !words.trim_end().is_empty() && column > head,
         Kind::At => is_at(words) || words.starts_with("Caused by: ") || words.starts_with("... "),
         Kind::Ruby => is_ruby(words),
-        Kind::Dart => is_dart(words) || words.contains("asynchronous gap"),
+        Kind::Dart => {
+            is_dart(words)
+                || words.contains("asynchronous gap")
+                || words.starts_with("<asynchronous suspension>")
+        }
         Kind::Go { .. } => !words.trim_end().is_empty() && !words.starts_with("goroutine "),
         Kind::Rust => {
             words.starts_with("at ")

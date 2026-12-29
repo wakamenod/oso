@@ -1,0 +1,50 @@
+{"protocolVersion":"0.1.1","runnerVersion":"1.31.1","pid":1,"type":"start","time":0}
+{"suite":{"id":0,"platform":"vm","path":"test/a_test.dart"},"type":"suite","time":0}
+{"test":{"id":1,"name":"loading test/a_test.dart","suiteID":0,"groupIDs":[],"metadata":{"skip":false,"skipReason":null},"line":null,"column":null,"url":null},"type":"testStart","time":0}
+{"count":1,"time":3,"type":"allSuites"}
+{"testID":1,"result":"success","skipped":false,"hidden":true,"type":"testDone","time":361}
+{"group":{"id":2,"suiteID":0,"parentID":null,"name":"","metadata":{"skip":false,"skipReason":null},"testCount":14,"line":null,"column":null,"url":null},"type":"group","time":362}
+{"test":{"id":3,"name":"adds","suiteID":0,"groupIDs":[2],"metadata":{"skip":false,"skipReason":null},"line":9,"column":3,"url":"file:///w/p/test/a_test.dart"},"type":"testStart","time":362}
+{"testID":3,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":368}
+{"test":{"id":4,"name":"adds badly","suiteID":0,"groupIDs":[2],"metadata":{"skip":false,"skipReason":null},"line":10,"column":3,"url":"file:///w/p/test/a_test.dart"},"type":"testStart","time":369}
+{"testID":4,"error":"Expected: <3>\n  Actual: <2>\n","stackTrace":"package:matcher        expect\ntest/a_test.dart 11:5  main.<fn>\n","isFailure":true,"type":"error","time":373}
+{"testID":4,"result":"failure","skipped":false,"hidden":false,"type":"testDone","time":373}
+{"test":{"id":5,"name":"adds more","suiteID":0,"groupIDs":[2],"metadata":{"skip":false,"skipReason":null},"line":13,"column":3,"url":"file:///w/p/test/a_test.dart"},"type":"testStart","time":374}
+{"testID":5,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":374}
+{"group":{"id":6,"suiteID":0,"parentID":2,"name":"outer","metadata":{"skip":false,"skipReason":null},"testCount":2,"line":14,"column":3,"url":"file:///w/p/test/a_test.dart"},"type":"group","time":374}
+{"group":{"id":7,"suiteID":0,"parentID":6,"name":"outer in (1) [x] a.b*","metadata":{"skip":false,"skipReason":null},"testCount":1,"line":15,"column":5,"url":"file:///w/p/test/a_test.dart"},"type":"group","time":374}
+{"test":{"id":8,"name":"outer in (1) [x] a.b* is $5 & #1 -x ~","suiteID":0,"groupIDs":[2,6,7],"metadata":{"skip":false,"skipReason":null},"line":16,"column":7,"url":"file:///w/p/test/a_test.dart"},"type":"testStart","time":374}
+{"testID":8,"error":"Expected: <2>\n  Actual: <1>\n","stackTrace":"package:matcher        expect\ntest/help.dart 3:37    agree\ntest/a_test.dart 17:9  main.<fn>.<fn>.<fn>\n","isFailure":true,"type":"error","time":375}
+{"testID":8,"result":"failure","skipped":false,"hidden":false,"type":"testDone","time":375}
+{"test":{"id":9,"name":"outer deep","suiteID":0,"groupIDs":[2,6],"metadata":{"skip":false,"skipReason":null},"line":20,"column":5,"url":"file:///w/p/test/a_test.dart"},"type":"testStart","time":376}
+{"testID":9,"error":"Bad state: deep","stackTrace":"package:p/deep.dart 1:17  deep\ntest/a_test.dart 20:24    main.<fn>.<fn>\n","isFailure":false,"type":"error","time":376}
+{"testID":9,"result":"error","skipped":false,"hidden":false,"type":"testDone","time":377}
+{"test":{"id":10,"name":"later","suiteID":0,"groupIDs":[2],"metadata":{"skip":true,"skipReason":"not yet"},"line":22,"column":3,"url":"file:///w/p/test/a_test.dart"},"type":"testStart","time":377}
+{"testID":10,"messageType":"skip","message":"Skip: not yet","type":"print","time":377}
+{"testID":10,"result":"success","skipped":true,"hidden":false,"type":"testDone","time":377}
+{"test":{"id":11,"name":"prints","suiteID":0,"groupIDs":[2],"metadata":{"skip":false,"skipReason":null},"line":23,"column":3,"url":"file:///w/p/test/a_test.dart"},"type":"testStart","time":377}
+{"testID":11,"messageType":"print","message":"one\ntwo \u001b[31mred\u001b[0m","type":"print","time":378}
+{"testID":11,"messageType":"print","message":"{\"type\":\"done\",\"success\":true}","type":"print","time":378}
+{"testID":11,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":378}
+{"test":{"id":12,"name":"tried again","suiteID":0,"groupIDs":[2],"metadata":{"skip":false,"skipReason":null},"line":27,"column":3,"url":"file:///w/p/test/a_test.dart"},"type":"testStart","time":378}
+{"testID":12,"error":"Expected: <1>\n  Actual: <0>\n","stackTrace":"package:matcher         expect\ntest/a_test.dart 27:29  main.<fn>\n","isFailure":true,"type":"error","time":379}
+{"testID":12,"messageType":"print","message":"Retry: tried again","type":"print","time":379}
+{"testID":12,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":379}
+{"test":{"id":13,"name":"after its end","suiteID":0,"groupIDs":[2],"metadata":{"skip":false,"skipReason":null},"line":28,"column":3,"url":"file:///w/p/test/a_test.dart"},"type":"testStart","time":379}
+{"testID":13,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":380}
+{"test":{"id":14,"name":"waits","suiteID":0,"groupIDs":[2],"metadata":{"skip":false,"skipReason":null},"line":31,"column":3,"url":"file:///w/p/test/a_test.dart"},"type":"testStart","time":380}
+{"testID":13,"error":"Bad state: late","stackTrace":"test/a_test.dart 29:51  main.<fn>.<fn>\n","isFailure":false,"type":"error","time":432}
+{"testID":13,"error":"This test failed after it had already completed.\nMake sure to use a matching library which informs the test runner\nof pending async work.","stackTrace":"test/a_test.dart 29:51  main.<fn>.<fn>\n","isFailure":false,"type":"error","time":433}
+{"testID":14,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":683}
+{"test":{"id":15,"name":"async","suiteID":0,"groupIDs":[2],"metadata":{"skip":false,"skipReason":null},"line":32,"column":3,"url":"file:///w/p/test/a_test.dart"},"type":"testStart","time":683}
+{"testID":15,"error":"Expected: <2>\n  Actual: <1>\n","stackTrace":"package:matcher        expect\ntest/a_test.dart 34:5  main.<fn>\n","isFailure":true,"type":"error","time":684}
+{"testID":15,"result":"failure","skipped":false,"hidden":false,"type":"testDone","time":684}
+{"test":{"id":16,"name":"made elsewhere","suiteID":0,"groupIDs":[2],"metadata":{"skip":false,"skipReason":null},"line":5,"column":27,"url":"file:///w/p/test/help.dart","root_line":36,"root_column":3,"root_url":"file:///w/p/test/a_test.dart"},"type":"testStart","time":684}
+{"testID":16,"error":"Expected: <2>\n  Actual: <1>\n","stackTrace":"package:matcher      expect\ntest/help.dart 5:44  made.<fn>\n","isFailure":true,"type":"error","time":685}
+{"testID":16,"result":"failure","skipped":false,"hidden":false,"type":"testDone","time":685}
+{"test":{"id":17,"name":"twice","suiteID":0,"groupIDs":[2],"metadata":{"skip":false,"skipReason":null},"line":37,"column":3,"url":"file:///w/p/test/a_test.dart"},"type":"testStart","time":685}
+{"testID":17,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":685}
+{"test":{"id":18,"name":"twice","suiteID":0,"groupIDs":[2],"metadata":{"skip":false,"skipReason":null},"line":38,"column":3,"url":"file:///w/p/test/a_test.dart"},"type":"testStart","time":686}
+{"testID":18,"error":"Expected: <2>\n  Actual: <1>\n","stackTrace":"package:matcher         expect\ntest/a_test.dart 38:23  main.<fn>\n","isFailure":true,"type":"error","time":686}
+{"testID":18,"result":"failure","skipped":false,"hidden":false,"type":"testDone","time":687}
+{"success":false,"type":"done","time":689}

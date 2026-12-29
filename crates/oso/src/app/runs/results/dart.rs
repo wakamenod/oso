@@ -1,4 +1,4 @@
-//! What `dart test --reporter=json` wrote (ADR 0361, step 6): an event a line.
+//! What `dart test --reporter=json` or `flutter test --machine` wrote (ADR 0361, step 6): an event a line.
 //!
 //! Must not depend on: the editor, the file system, threads or processes.
 //!
@@ -9,9 +9,12 @@
 //! - A run that ended before it said so ended early, as by a test that calls `exit(0)`.
 //! - A failure's place is the first call in the test's own file, else where the test begins. The output
 //!   tells that in a line of oso's own, so that both go to the same one.
-//! - What an event has was read in the source of the tool, and not tried. An event that is not known is
-//!   passed over.
+//! - A failed widget test's error says only that the words are above it. They are what it printed before,
+//!   from [`CAUGHT`] on, and its place is in them.
+//! - An event that is not known is passed over. Both tools' events were seen from real runs (`dart*.jsonl`,
+//!   `flutter*.jsonl`).
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -30,6 +33,18 @@ const MAX_WORDS: usize = 8 * 1024 * 1024;
 
 /// The code that the tool ends with when no test ran.
 const NONE_RAN: i32 = 79;
+
+/// What a line has that begins the words of an error which Flutter caught, and what one begins with that
+/// an error of `testWidgets` says of them.
+const CAUGHT: &str = "\u{2561} EXCEPTION CAUGHT BY ";
+const ABOVE: &str = "Test failed. See exception logs above.";
+
+/// What a line of Flutter's own begins with, which tells of the program that runs the tests.
+const OF_FLUTTER: &str = "[{\"event\":\"test.startedProcess\"";
+
+/// What Flutter puts before the first error of a file that does not compile, up to the end of the path that
+/// follows it.
+const BROKEN: [&str; 2] = ["Compilation failed for testPath=", "_test.dart: "];
 
 type Show<'a> = dyn FnMut(&str, Option<&Arc<str>>) + 'a;
 
@@ -51,6 +66,9 @@ struct Test {
     begins: Option<Place>,
     /// The first call in its own file that an error told, and that file as the output has it.
     call: Option<(Place, String)>,
+    /// The first such call in what Flutter printed of an error it caught, and whether one was printed.
+    caught: Option<(Place, String)>,
+    is_caught: bool,
     /// What its errors say, then what it printed.
     errors: String,
     printed: String,
@@ -83,6 +101,20 @@ fn clean(text: &Value) -> String {
     clean
 }
 
+/// `words` of an error, with the first place in a file that does not compile at the beginning of a line, as
+/// the others are: Flutter writes it after [`BROKEN`].
+fn apart(words: &str) -> String {
+    let [before, end] = BROKEN;
+    let at = words.find(before).and_then(|from| {
+        let line = words[from..].lines().next()?;
+        Some(from + line.find(end)? + end.len())
+    });
+    at.map_or_else(
+        || words.to_owned(),
+        |at| format!("{}\n{}", words[..at].trim_end(), &words[at..]),
+    )
+}
+
 /// `name` as one line.
 fn one_line(name: &Value) -> String {
     let name = clean(name);
@@ -96,7 +128,7 @@ fn number(of: &Value) -> Option<usize> {
 
 /// `path` with `/` alone between its names, by the rules of Windows (`windows`) or of Unix. The package's
 /// directory, an address and the tool itself each write a path in another way on Windows.
-fn slashes(path: &str, windows: bool) -> String {
+pub(super) fn slashes(path: &str, windows: bool) -> String {
     if !windows {
         return path.to_owned();
     }
@@ -104,7 +136,7 @@ fn slashes(path: &str, windows: bool) -> String {
 }
 
 /// What `path` is from the directory `at`, both as [`slashes`] gives them, if it is below that.
-fn below<'a>(path: &'a str, at: &str, windows: bool) -> Option<&'a str> {
+pub(super) fn below<'a>(path: &'a str, at: &str, windows: bool) -> Option<&'a str> {
     let (before, rest) = path.split_at_checked(at.len())?;
     let same = before == at || windows && before.eq_ignore_ascii_case(at);
     rest.strip_prefix('/').filter(|_| same)
@@ -132,6 +164,9 @@ impl Reader {
             .then(|| serde_json::from_str(line).ok())
             .flatten();
         let Some(event) = event.filter(|event| event["type"].is_string()) else {
+            if line.starts_with(OF_FLUTTER) {
+                return;
+            }
             // The tool's own words, or what a test wrote past it.
             return show(&format!("{line}\n"), None);
         };
@@ -144,6 +179,7 @@ impl Reader {
                 let text = clean(&event["message"]);
                 show(&text, None);
                 self.keep(id, &text, false);
+                self.caught(id, &text);
             }
             "error" => self.error(id, &event, show),
             "testDone" => self.ended(id, &event, show),
@@ -212,6 +248,40 @@ impl Reader {
         self.kept += words.len() - before;
     }
 
+    /// Looks in `text`, which the test `id` printed, for the place of an error that Flutter caught.
+    fn caught(&mut self, id: Option<u64>, text: &str) {
+        let Some(test) = id.and_then(|id| self.tests.get(&id)) else {
+            return;
+        };
+        let from = if test.is_caught {
+            Some(0)
+        } else {
+            text.find(CAUGHT)
+        };
+        let Some(from) = from.filter(|_| test.caught.is_none()) else {
+            return;
+        };
+        let call = self.call(&text[from..], &test.file);
+        if let Some(test) = id.and_then(|id| self.tests.get_mut(&id)) {
+            (test.is_caught, test.caught) = (true, call);
+        }
+    }
+
+    /// `line` of a trace. Dart's `test` widens the first blank in it to set the calls below each other, and
+    /// in a file's name that has one that is another file: the name of `file` is put right.
+    fn mended<'a>(&self, line: &'a str, file: &str) -> Cow<'a, str> {
+        let call = self.calls[0].as_ref().and_then(|call| call.captures(line));
+        let Some(path) = call.and_then(|call| call.get(1)) else {
+            return line.into();
+        };
+        let narrow = |path: &str| path.split_whitespace().collect::<Vec<_>>().join(" ");
+        let named = slashes(path.as_str(), cfg!(windows));
+        if !file.contains(' ') || named == file || narrow(&named) != narrow(file) {
+            return line.into();
+        }
+        format!("{}{file}{}", &line[..path.start()], &line[path.end()..]).into()
+    }
+
     /// The first call in `trace` whose file is `file`, and that file as the trace has it.
     fn call(&self, trace: &str, file: &str) -> Option<(Place, String)> {
         trace.lines().find_map(|line| {
@@ -224,10 +294,14 @@ impl Reader {
     }
 
     fn error(&mut self, id: Option<u64>, event: &Value, show: &mut Show<'_>) {
-        let (words, trace) = (clean(&event["error"]), clean(&event["stackTrace"]));
-        let trace = trace.trim_end();
+        let (words, trace) = (apart(&clean(&event["error"])), clean(&event["stackTrace"]));
         self.keep(id, &words, true);
         let known = id.and_then(|id| self.tests.get(&id));
+        let file = known.map_or("", |test| &test.file);
+        let trace: Vec<_> = (trace.trim_end().lines())
+            .map(|line| self.mended(line, file))
+            .collect();
+        let trace = trace.join("\n");
         let name = known.map_or("a test", |test| &test.name);
         let mut text = format!("error in {name}\n");
         let mut add = |line: &str| {
@@ -239,7 +313,8 @@ impl Reader {
         let call = known.and_then(|test| {
             let file = Some(test.file.as_str()).filter(|file| !file.is_empty())?;
             // A file that does not compile has no call: its errors name their places.
-            self.call(trace, file).or_else(|| {
+            let above = || test.caught.clone().filter(|_| words.starts_with(ABOVE));
+            self.call(&trace, file).or_else(above).or_else(|| {
                 words.lines().find_map(|line| {
                     let place = place_at(line.trim_start())?;
                     let own = self.file(&place.0).filter(|own| own == file)?;
@@ -313,7 +388,9 @@ impl Reader {
         let errors = std::mem::take(&mut test.errors);
         let printed = std::mem::take(&mut test.printed);
         self.kept -= errors.len() + printed.len();
-        let mut message = errors;
+        // They only say that the words are in what it printed.
+        let above = test.is_caught && errors.starts_with(ABOVE);
+        let mut message = if above { String::new() } else { errors };
         printed
             .lines()
             .for_each(|line| add_line(&mut message, line));
@@ -334,6 +411,7 @@ impl Reader {
 
     pub(super) fn finish(mut self) -> (Results, String) {
         self.results.none = Some(NONE_RAN);
+        self.results.no_good = self.done == Some(false);
         if self.ran == 1 {
             self.results.only = Some(std::mem::take(&mut self.last));
         }

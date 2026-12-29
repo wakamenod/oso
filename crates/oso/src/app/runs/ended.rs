@@ -25,7 +25,7 @@ pub(super) fn tested(results: &Results, end: &End) -> Option<String> {
         End::Code(code) if results.none == Some(*code) && results.none_ran() => {
             Some("No test ran".to_owned())
         }
-        _ if failed && (bad_end || is_early(results, end)) => {
+        _ if failed && (bad_end || is_no_good(results, end)) => {
             Some(match (only, results.failures.as_slice()) {
                 (Some(only), _) if results.early + results.unbuilt == 0 => format!("{only} failed"),
                 (None, [program]) if results.failed + results.passed + results.unbuilt == 0 => {
@@ -47,9 +47,10 @@ pub(super) fn tested(results: &Results, end: &End) -> Option<String> {
     }
 }
 
-/// Whether a run that ended with 0 is no good one, as a test program in it ended early.
-pub(super) fn is_early(results: &Results, end: &End) -> bool {
-    matches!(end, End::Code(0)) && results.early > 0
+/// Whether a run that ended with 0 is no good one: a test program in it ended early, or the tool itself says
+/// so, as `flutter` does when it is asked to end.
+pub(super) fn is_no_good(results: &Results, end: &End) -> bool {
+    matches!(end, End::Code(0)) && (results.early > 0 || results.no_good)
 }
 
 /// `2 failed, 1 program ended early, 14 passed, 1 ignored`, without those of which there are none.

@@ -1,13 +1,13 @@
-//! The program of a row, and which Python, vitest, jest or Dart runs a project's tests (ADR 0361, steps
-//! 5 and 6).
+//! The program of a row, and which Python, vitest, jest, Dart or Flutter runs a project's tests (ADR 0361,
+//! steps 5 and 6).
 //!
 //! Must not depend on: the editor, or how a process starts. It looks at the disk, so it is called off
 //! the UI thread.
 //!
 //! - A program is one of a few names that `PATH` finds, never one in the project, but for Python, whose
 //!   tests the project's own `.venv` runs, or for a worktree with none its main repository's; and for
-//!   vitest and jest, which are the project's own in `node_modules/.bin`. Dart's is that of the SDK which
-//!   its server is of (`flutter/find.rs`).
+//!   vitest and jest, which are the project's own in `node_modules/.bin`. Dart's and Flutter's are of the
+//!   SDK which Dart's server is of (`flutter/find.rs`).
 //! - Nothing is passed over in silence. A `.venv` that fails a check, or a main repository that is not
 //!   trusted or does not record the worktree back, is a reason, and no other Python runs in its place.
 //! - Which one it is, is found again by the run's thread right before the start ([`Python::executable`],
@@ -22,6 +22,7 @@ use super::python::above;
 use crate::app::flutter::find;
 use crate::app::flutter::near::Near;
 use crate::app::servers::{has_venv, interpreter, of_package};
+use crate::config::Flutter;
 use crate::project::detect_root;
 
 /// What a row runs.
@@ -34,14 +35,24 @@ pub(in crate::app) enum Program {
     Dart(Dart),
 }
 
-/// The `dart` program of the SDK for a package.
+/// Which program of an SDK runs a package's tests.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(in crate::app) enum SdkTool {
+    Dart,
+    /// `flutter`, a script. After an upgrade of the SDK it builds its own tool first, over the network.
+    Flutter,
+}
+
+/// The `dart` or `flutter` program of the SDK for a package.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub(in crate::app) struct Dart {
     path: PathBuf,
     /// The package's directory, from which the SDK is looked for.
     package: PathBuf,
-    /// `[flutter] sdk`, as it was then.
+    tool: SdkTool,
+    /// `[flutter] sdk` and `env`, as they were then.
     sdk: Option<String>,
+    env: Vec<String>,
 }
 
 /// A program of a package that the project has installed.
@@ -154,32 +165,38 @@ impl Package {
 
 impl Dart {
     /// The one for the package in `package`, of the project whose real path is `root`; or why there is
-    /// none, for a person. `sdk` is `[flutter] sdk`, and `trusted` the roots that the person trusts now.
+    /// none, for a person. `flutter` is `[flutter]`, and `trusted` the roots that the person trusts now.
     pub(super) fn of(
         root: &Path,
         package: &Path,
-        sdk: Option<&str>,
-        trusted: &[PathBuf],
+        tool: SdkTool,
+        (flutter, trusted): (&Flutter, &[PathBuf]),
     ) -> Result<Self, String> {
-        let found = Self::found(root, package, sdk, trusted)?;
+        let found = Self::found(root, package, tool, (flutter.sdk.as_deref(), trusted))?;
         Ok(Self {
             path: found.path().to_path_buf(),
             package: package.to_path_buf(),
-            sdk: sdk.map(str::to_owned),
+            tool,
+            sdk: flutter.sdk.clone(),
+            env: flutter.env.clone(),
         })
     }
 
     fn found(
         root: &Path,
         package: &Path,
-        sdk: Option<&str>,
-        trusted: &[PathBuf],
+        tool: SdkTool,
+        (sdk, trusted): (Option<&str>, &[PathBuf]),
     ) -> Result<Executable, String> {
         if cfg!(not(unix)) {
-            return Err("dart is not started for tests on this system yet".into());
+            return Err("the SDK is not started for tests on this system yet".into());
         }
+        let wanted = match tool {
+            SdkTool::Dart => find::dart,
+            SdkTool::Flutter => find::flutter,
+        };
         let mut passed = Vec::new();
-        let found = Near::at(package, trusted).sdk(sdk, root, &mut passed, find::dart);
+        let found = Near::at(package, trusted).sdk(sdk, root, &mut passed, wanted);
         let found = found.map_err(|why| [vec![why], passed].concat().join("; "))?;
         Ok(found.executable)
     }
@@ -192,11 +209,23 @@ impl Dart {
         trusted: &[PathBuf],
     ) -> Result<Executable, String> {
         let root = root.canonicalize().map_err(|error| error.to_string())?;
-        let now = Self::found(&root, &self.package, self.sdk.as_deref(), trusted)?;
+        let sdk = self.sdk.as_deref();
+        let now = Self::found(&root, &self.package, self.tool, (sdk, trusted))?;
         if now.path() != self.path {
-            return Err("the project's Dart is another one now; ask for the tests again".into());
+            return Err("the project's SDK is another one now; ask for the tests again".into());
         }
         Ok(now)
+    }
+
+    /// The variables that it gets besides those of any command: where packages are kept, and come from.
+    /// `flutter` also gets where its SDK's parts come from, and those that `[flutter] env` names.
+    pub(in crate::app) fn variables(&self) -> Vec<String> {
+        let mut names = ["PUB_CACHE", "PUB_HOSTED_URL"].map(str::to_owned).to_vec();
+        if self.tool == SdkTool::Flutter {
+            names.push("FLUTTER_STORAGE_BASE_URL".to_owned());
+            names.extend(self.env.iter().cloned());
+        }
+        names
     }
 }
 

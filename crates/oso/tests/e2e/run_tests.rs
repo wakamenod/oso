@@ -413,8 +413,8 @@ fn a_project_s_own_vitest_and_jest_run_its_tests() {
 }
 
 /// The `dart` of the SDK that the project's link leads to runs the tests of a plain package, by the path that
-/// the prompt shows; a failure in its events is gone to. A Flutter package's, and those of a device, run
-/// nothing.
+/// the prompt shows; a failure in its events is gone to. Those of a device run nothing, and a
+/// Flutter package's run by the SDK's `flutter`.
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
 fn the_sdk_s_dart_runs_a_plain_package_s_tests() {
@@ -434,7 +434,7 @@ fn the_sdk_s_dart_runs_a_plain_package_s_tests() {
     flow.scratch.write("failed", failed.as_bytes());
     // Dart's server is of this program too: it stays, and says nothing.
     let script = format!(
-        "#!/bin/sh\n[ \"$1\" = test ] || exec cat > /dev/null\necho \"$*\" >> '{at}/asked'\n\
+        "#!/bin/sh\n[ \"$1\" = test ] || [ \"$3\" = test ] || exec cat > /dev/null\necho \"$*\" >> '{at}/asked'\n\
          cat '{at}/failed'\nexit 1\n"
     );
     let sdk = "fvm/versions/9.9.9";
@@ -470,9 +470,18 @@ fn the_sdk_s_dart_runs_a_plain_package_s_tests() {
         "shop/app/pubspec.yaml",
         b"dependencies:\n  flutter:\n    sdk: flutter\n",
     );
+    // The program is another, so its command is shown first.
+    let flutter = (flow.scratch).write(&format!("{sdk}/bin/flutter"), script.as_bytes());
+    set_mode(&flutter, 0o755);
     flow.visit("shop/app/test/c_test.dart", text);
-    flow.says_to("C-c c f", "does not run a Flutter package's tests yet");
-    flow.ran(&[ran]);
+    let flutter = flutter.canonicalize().expect("the stand-in");
+    let words = "--suppress-analytics --no-version-check test --machine test/c_test.dart";
+    flow.shows(
+        "C-c c f",
+        &format!("cd app && {} {words}", flutter.display()),
+    );
+    flow.app.send_keys("RET");
+    flow.ran(&[ran, words]);
 }
 
 const PYTHON: &str = "import unittest\n\nclass Adds(unittest.TestCase):\n    def test_a(self):\n        self.fail()\n";
