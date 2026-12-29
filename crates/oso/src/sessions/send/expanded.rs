@@ -9,16 +9,17 @@
 //! - Code's fence names the language of the buffer's mode, where it has one, as Markdown does.
 //! - `(not saved)` follows the place above the code, or the one in the sentence where no code goes.
 //! - A slash command takes places only.
-//! - What oso puts in is escaped as all text it composes, the person's own words are not. The text
-//!   holds no name after it, so that nothing is ever expanded twice: one that a path or a server's
+//! - What oso puts in is escaped as all text it composes for the session's driver, the person's own
+//!   words are not. The text holds no name after it, so that nothing is ever expanded twice: one that a path or a server's
 //!   message brings gets a `\`.
 
 use oso_core::editor::SendPart;
 use oso_syntax::Language;
 
 use super::names::{Named, names};
-use super::{To, TooLarge, compose, fence, for_claude, place};
+use super::{To, TooLarge, compose, fence, for_claude, for_driver, place};
 use crate::commands::agent_sessions::{Reference, Referred};
+use crate::sessions::driver::Driver;
 use crate::sessions::stream::MAX_MESSAGE;
 
 /// What follows a place whose lines on disk may differ.
@@ -53,6 +54,7 @@ pub fn expanded(
             &mut out,
             &places(referred, to, place_only),
             &draft[range.end..],
+            to.driver,
         );
         copied = range.end;
         if !given.contains(reference) {
@@ -106,8 +108,11 @@ fn places(referred: &Referred, to: To<'_>, place_only: bool) -> String {
 }
 
 /// Puts `place` after `out`, before `rest`, escaped so that neither makes a command or a file to
-/// attach of the other.
-fn push_place(out: &mut String, place: &str, rest: &str) {
+/// attach of the other. opencode attaches none, and [`To`] keeps a place from being a command.
+fn push_place(out: &mut String, place: &str, rest: &str, driver: Driver) {
+    if driver == Driver::Opencode {
+        return out.push_str(place);
+    }
     let next = rest.chars().next();
     if out.trim().is_empty() {
         out.push_str(&for_claude(place, next));
@@ -150,7 +155,7 @@ fn push_block(
     out.truncate(kept);
     out.push_str("\n\n");
     out.push_str(
-        for_claude(&format!("\n{block}"), None)
+        for_driver(to.driver, &format!("\n{block}"))
             .get(1..)
             .unwrap_or(&block),
     );
@@ -175,7 +180,6 @@ mod tests {
     use proptest::prelude::*;
 
     use super::*;
-    use crate::sessions::driver::Driver;
 
     fn to() -> To<'static> {
         To {
@@ -306,6 +310,25 @@ mod tests {
         assert_eq!(sent("(@cursor)", &at("/work/@a.rs")), "(\\@a.rs:1)");
         // The person's own mention is theirs.
         assert_eq!(sent("@b.rs @cursor", &at("/work/a.rs")), "@b.rs a.rs:1");
+    }
+
+    /// opencode attaches nothing for an `@`, and would show its agent the escape as text.
+    #[test]
+    fn a_session_on_opencode_is_given_code_and_places_as_they_are() {
+        let to = To {
+            driver: Driver::Opencode,
+            ..to()
+        };
+        let of = |draft: &str, path, text| {
+            let cursor = [(Reference::Cursor, parts(vec![code(path, 2, 2, text)]))];
+            expanded(draft, &names(draft).named, &cursor, to, false).unwrap()
+        };
+        assert_eq!(
+            of("see @cursor", "/work/@a.py", Some("@property")),
+            "see @a.py:2\n\n@a.py:2\n```\n@property\n```"
+        );
+        // What starts with a `/` could be a command.
+        assert_eq!(of("@cursor", "/else/a.py", None), "file /else/a.py:2");
     }
 
     #[test]

@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 use oso_core::command::Reach;
 
 use super::{Asks, Tool, quoted};
+use crate::sessions::driver::Driver;
 use crate::sessions::identity::SessionId;
 
 /// Any hosted session makes a space over a repository's main checkout, as the person's
@@ -160,7 +161,11 @@ pub fn new_space_said(caller: &str, space: &str, path: &str, unasked: bool) -> S
 }
 
 /// What the reply tells the agent once the space's orchestrator started.
-pub fn made_note(orchestrator: &str, trusted: bool) -> String {
+pub fn made_note(orchestrator: &str, driver: Driver, trusted: bool) -> String {
+    let tool = match driver {
+        Driver::Claude => "SendMessage",
+        Driver::Opencode => "session_message",
+    };
     let trust = if trusted {
         ""
     } else {
@@ -168,7 +173,7 @@ pub fn made_note(orchestrator: &str, trusted: bool) -> String {
          workers there until the person trusts it with trust-project."
     };
     format!(
-        "Hand the work over with SendMessage to {orchestrator}: it was told the description as \
+        "Hand the work over with {tool} to {orchestrator}: it was told the description as \
          your words, and weighs your messages as a worker's. The person sees the space in \
          *Spaces* and enters it when they choose.{trust}"
     )

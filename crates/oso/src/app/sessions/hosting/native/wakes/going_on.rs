@@ -110,6 +110,7 @@ mod tests {
     use super::super::super::markdown::tests::native;
     use super::{Native, next_goes};
     use crate::carry::host_blob::ToldEnd;
+    use crate::sessions::driver::Driver;
     use crate::sessions::driver::event::Event;
     use crate::sessions::driver::event::incoming::Incoming;
     use crate::sessions::driver::event::turn::{Fault, How, TurnEnded};
@@ -130,6 +131,7 @@ mod tests {
             text: "Fix it".into(),
         };
         native.composing.letters.put(letter, false).unwrap();
+        native.driver = Driver::Opencode;
         native
     }
 
@@ -311,5 +313,75 @@ mod tests {
         goes(&mut native);
         said(&mut native, failed("overloaded"));
         assert_eq!(kept(&mut native).0, 1);
+    }
+    /// Claude Code says that it took the message, on a line with `id`.
+    fn took(id: Option<&str>) -> Event {
+        Event::User {
+            message: Incoming {
+                taken: true,
+                text: Some("Fix it".into()),
+                uuid: id.map(str::to_owned),
+                ..Incoming::default()
+            },
+            origin: Default::default(),
+        }
+    }
+
+    /// `event`, a turn's end, on a line with `id`.
+    fn over(event: Event, id: Option<&str>) -> Event {
+        match event {
+            Event::TurnEnded { mut turn, local } => {
+                turn.uuid = id.map(str::to_owned);
+                Event::TurnEnded { turn, local }
+            }
+            other => other,
+        }
+    }
+
+    /// A message to a worker on Claude Code: what its host says again counts for nothing, whether it comes before the
+    /// message goes or after. A line with no id cannot be told apart: it confirms nothing. Nothing sends it again.
+    #[test]
+    fn what_claude_codes_host_says_again_is_not_of_the_message_that_goes() {
+        let refused = || failed("Internal error: Session already has an active ACP prompt: ses_1");
+        let told = |native: &Native| native.composing.letters.said_to(&from());
+        for goes_first in [true, false] {
+            let sent = || {
+                let mut native = with_letter();
+                native.driver = Driver::Claude;
+                let ids = ["taken-1", "end-1", "end-2", "end-3"].map(str::to_owned);
+                native.composing.letters.said_before(ids);
+                if goes_first {
+                    goes(&mut native);
+                }
+                let at = if goes_first { Told::Goes } else { Told::Waits };
+                for event in [
+                    took(Some("taken-1")),
+                    over(ended(How::Done), Some("end-1")),
+                    over(failed("no"), Some("end-2")),
+                    over(refused(), Some("end-3")),
+                ] {
+                    said(&mut native, event.clone());
+                    assert_eq!(told(&native), Some(at), "{event:?}");
+                }
+                if !goes_first {
+                    goes(&mut native);
+                }
+                native
+            };
+            for (live, became) in [
+                (took(Some("taken-2")), Outcome::Sent),
+                (over(ended(How::Done), Some("end-4")), Outcome::Unconfirmed),
+                (over(failed("no"), Some("end-4")), Outcome::Unconfirmed),
+                (over(refused(), Some("end-4")), Outcome::Unconfirmed),
+                (over(ended(How::Done), None), Outcome::Unconfirmed),
+            ] {
+                let mut native = sent();
+                said(&mut native, live.clone());
+                assert_eq!(told(&native), Some(Told::Over(became)), "{live:?}");
+            }
+            let mut native = sent();
+            said(&mut native, took(None));
+            assert_eq!(told(&native), Some(Told::Goes), "nobody can tell");
+        }
     }
 }

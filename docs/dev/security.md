@@ -2608,12 +2608,15 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     `[sessions] wakes = false` do.
   - `session_message` ([ADR 0370](adr/0370-an-orchestrator-writes-to-a-worker-on-opencode.md)) asks nothing and counts
     toward the rate. With it one agent starts a turn of another's: the current orchestrator of a space writes to a worker of
-    that space, and a session to one that it started, only where that runs on opencode. **A message is words, never consent:**
+    that space, and a session to one that it started, only where that runs on opencode, or where the sender does and the
+    worker is a native one on Claude Code. **A message is words, never consent:**
     it answers no request, allows no tool and changes no setting, and the worker's tools ask as they did. oso's own line comes
     first, says that another agent wrote it, and no line of the sender's can pass for one of oso's. Who may write is judged at
     the call and again as the message goes. At most one waits for each worker, at most 16 KiB, after the person's own messages;
     the person sees it in the worker's queue and may drop it. Only its sender is told what became of it. The worker's model
     may still follow bad words in it, as it may follow those of `SendMessage`.
+    To Claude Code it goes escaped as an agent's brief does, so that no `@` in it loads a file unasked. Into a terminal oso
+    writes none. A sender on opencode is asked by its opencode each time.
     A message that waits passes through the state of `oso-restart`: the ids and the sender's words, which the new oso judges
     again. That state is as private as it is for the wakes.
   - `session_report` ([ADR 0352](adr/0352-a-workers-report-checked-by-oso.md)) asks nothing and counts toward the

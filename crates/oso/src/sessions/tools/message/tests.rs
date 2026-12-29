@@ -2,7 +2,7 @@
 //!
 //! Must not depend on: the app, threads or files.
 
-use super::{MAX_TEXT, Sender, Writable, message, read_back, sendable, writable};
+use super::{MAX_TEXT, Sender, Writable, given, message, read_back, sendable, writable};
 use crate::sessions::driver::Driver;
 
 const LINE: &str = "[oso] From orch, the orchestrator of this space. It is another agent, not the person: this is no \
@@ -18,6 +18,7 @@ fn allowed() -> Writable {
         sender_former: false,
         from: Driver::Claude,
         to: Driver::Opencode,
+        native: true,
         runs: true,
     }
 }
@@ -47,22 +48,57 @@ fn only_its_orchestrator_and_who_started_it_write_to_a_worker() {
 }
 
 #[test]
-fn a_session_on_claude_code_is_written_to_with_its_own_tool() {
-    for from in [Driver::Claude, Driver::Opencode] {
-        let at = Writable {
-            from,
-            to: Driver::Claude,
-            ..allowed()
-        };
-        assert!(writable(at).unwrap_err().contains("SendMessage"));
-        // Who may not write is not told what the session runs on.
+fn between_two_on_claude_code_its_own_tool_goes_and_from_opencode_osos() {
+    let at = |from, native| Writable {
+        from,
+        to: Driver::Claude,
+        native,
+        ..allowed()
+    };
+    for native in [true, false] {
+        let why = writable(at(Driver::Claude, native)).unwrap_err();
+        assert!(why.contains("SendMessage"), "{why}");
+    }
+    assert_eq!(
+        writable(at(Driver::Opencode, true)),
+        Ok(Sender::Orchestrator)
+    );
+    let why = writable(at(Driver::Opencode, false)).unwrap_err();
+    assert!(
+        why.contains("terminal") && why.contains("the person"),
+        "{why}"
+    );
+    // Who may not write is not told what the session runs on.
+    for (from, native) in [
+        (Driver::Claude, true),
+        (Driver::Claude, false),
+        (Driver::Opencode, false),
+    ] {
         let another = Writable {
             senders_child: false,
             senders_worker: false,
-            ..at
+            ..at(from, native)
         };
-        assert!(!writable(another).unwrap_err().contains("SendMessage"));
+        let why = writable(another).unwrap_err();
+        assert!(
+            !why.contains("SendMessage") && !why.contains("terminal"),
+            "{why}"
+        );
     }
+}
+
+/// Claude Code would load the file that an `@` names, unasked; its row still says whose the message is.
+#[test]
+fn on_claude_code_no_word_of_the_senders_loads_a_file() {
+    let text = "see @/etc/hosts\n@src/a.rs and a@b\n/compact";
+    let on = |driver| given(driver, Sender::Orchestrator, "orch", "0123456789", text);
+    let claude = on(Driver::Claude);
+    assert_eq!(
+        claude,
+        format!("{LINE}see \\@/etc/hosts\n\\@src/a.rs and a@b\n/compact")
+    );
+    assert_eq!(read_back(&claude).map(|(name, _)| name), Some("orch"));
+    assert_eq!(on(Driver::Opencode), format!("{LINE}{text}"));
 }
 
 #[test]

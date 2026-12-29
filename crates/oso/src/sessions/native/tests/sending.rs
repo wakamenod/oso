@@ -277,9 +277,16 @@ fn oso_s_wake_is_its_own_row_never_the_persons() {
 /// By the line only oso writes first, live and once the conversation is loaded (ADR 0370).
 #[test]
 fn another_agents_message_is_its_own_row_never_the_persons() {
+    use crate::sessions::driver::Driver;
     use crate::sessions::driver::claude::wire::transcript::Said;
-    use crate::sessions::tools::message::{Sender, message};
-    let given = message(Sender::Orchestrator, "orch", "0123456789", "Fix\nthat");
+    use crate::sessions::tools::message::{Sender, given};
+    let given = given(
+        Driver::Opencode,
+        Sender::Orchestrator,
+        "orch",
+        "0123456789",
+        "Fix\nthat",
+    );
     let its = |rows: &Rows| match &rows.rows()[0].kind {
         Kind::Peer { from, body } => (from.clone(), body.clone()),
         other => panic!("{other:?}"),

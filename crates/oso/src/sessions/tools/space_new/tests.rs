@@ -9,6 +9,7 @@ use super::{
     MOST_OPEN, Made, Room, SPACES_AN_HOUR, WINDOW, description_ok, made_note, makeable,
     new_space_question, new_space_said,
 };
+use crate::sessions::driver::Driver;
 use crate::sessions::identity::SessionId;
 
 fn id(n: u8) -> SessionId {
@@ -106,8 +107,13 @@ fn the_question_and_the_echo_name_the_caller_space_and_repository() {
 /// person.
 #[test]
 fn the_reply_says_whom_to_hand_over_to() {
-    let note = made_note("reports", true);
+    let note = made_note("reports", Driver::Claude, true);
     assert!(note.contains("SendMessage to reports"), "{note}");
     assert!(!note.contains("trust-project"), "{note}");
-    assert!(made_note("reports", false).contains("trust-project"));
+    let opencode = made_note("reports", Driver::Opencode, true);
+    assert!(
+        opencode.contains("session_message to reports"),
+        "{opencode}"
+    );
+    assert!(made_note("reports", Driver::Claude, false).contains("trust-project"));
 }

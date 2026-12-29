@@ -34,7 +34,7 @@ tools ask as they did.
 - **Not** a worker to its orchestrator (it has `session_report`), a worker to another worker, a former orchestrator, or anyone
   to a session that the person started.
 - **Only to a session on opencode.** For one on Claude Code the call is refused and names `SendMessage`, so that there is one
-  way to each.
+  way to each. Amended below: a sender on opencode also reaches a native worker on Claude Code.
 - **A stopped or archived session is refused,** with `session_resume` named. A message starts no process.
 
 ### 2. What is sent
@@ -202,3 +202,26 @@ The waiting place, its row, the sending and the restart. Nothing puts a message 
   is not known whether the worker read it. It wakes no one by itself, and a restart loses it.
 - **The brief of a worker on opencode** says that the session that started it may write to it, how such a message begins, and that
   it is no consent.
+
+## A worker on Claude Code (the author, 2026-12-28)
+
+Built with step 9.5 of [ADR 0341](0341-agent-drivers-per-session.md), by which a space's orchestrator can run on opencode.
+
+- **`session_message` also reaches a worker on Claude Code when the sender runs on opencode.** That sender has no `SendMessage`,
+  so without this it could give such a worker one brief and no correction. Between two sessions on Claude Code the call is still
+  refused and names `SendMessage`: there is still one way for each pair.
+- **Only a worker that oso runs natively.** For one in a terminal the call is refused and says to ask the person: there oso would
+  have to type an agent's words into the box that the person writes in.
+- **What marks it for the worker** is oso's first line, the same as on opencode: whose it is, that this is another agent and not the
+  person, and that it is no consent. Claude Code itself sees a message like the person's, as it does with a wake. The worker's brief
+  says that such messages may come and how they begin.
+- **The text is escaped as a brief is:** Claude Code would load a file that `@` names, with no tool asked. So an `@` at a word's start
+  gets a `\` before it, and the worker and its transcript have the text so. oso's line comes first, so no line of the text runs a
+  command.
+- **The sender's opencode asks the person each time,** as for any tool of oso's that changes something (section 4).
+- **It counts as sent only once Claude Code says that it took this text.** A message to it has no id by which a turn's end could
+  name it, and Claude Code may end a turn of its own. So a turn that ends before that word, well or not, leaves it unknown whether
+  the message was read, and the sender is told so. The message may still arrive after that. oso sends none again.
+- **What a host says again after a restart counts for nothing.** oso reads the ids of the ends and of the messages taken from the
+  replay before it lets anything of it through. A line with no id cannot be told apart: it never confirms a message.
+- **All else is as above:** when it goes, that one waits at most, who may write, the queue's row, `d`, and a restart.

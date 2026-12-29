@@ -692,6 +692,8 @@ mod opencode_taken;
 mod opencode_turns;
 #[cfg(target_os = "macos")]
 mod opencode_worktree;
+#[cfg(target_os = "macos")]
+mod opencode_writes;
 mod past;
 mod peer;
 mod picture_grid;

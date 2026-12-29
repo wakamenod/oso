@@ -37,6 +37,8 @@ pub(super) struct Read {
     pub(super) conversation: Option<String>,
     /// What names the end of each turn in it that has one.
     pub(super) results: Vec<String>,
+    /// What names each message in it that Claude Code says it took.
+    pub(super) taken: Vec<String>,
 }
 
 impl Read {
@@ -56,6 +58,7 @@ impl Read {
                     last: replay.lines.last().map(|line| line.line.seq),
                     asked: replay.asked,
                     results: replay.results(),
+                    taken: replay.taken(),
                     prompted: false,
                     never_opened: false,
                     conversation: None,
@@ -121,6 +124,8 @@ impl Read {
             // The reader numbers oso's requests itself.
             asked: None,
             results,
+            // Each names its prompt.
+            taken: Vec::new(),
         }
     }
 }

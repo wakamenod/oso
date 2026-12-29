@@ -1,4 +1,4 @@
-//! Another agent's message to a worker on opencode, in the app (ADR 0370): it goes once the worker is idle and nothing of
+//! Another agent's message to a worker, in the app (ADR 0370): it goes once the worker is idle and nothing of
 //! the person's is in the way, and its row says why it waits.
 //!
 //! Must not depend on: how a frame is drawn.
@@ -13,13 +13,14 @@ use super::super::Native;
 use super::super::composer::Whose;
 use super::why_said;
 use crate::app::App;
+use crate::sessions::driver::Driver;
 use crate::sessions::driver::event::Event;
 use crate::sessions::driver::opencode::turns::{named, refused_for_a_turn};
 use crate::sessions::hosted::Hosted;
 use crate::sessions::identity::SessionId;
-use crate::sessions::native::letters::{Letter, Next, Outcome, Refusal, Told};
+use crate::sessions::native::letters::{Letter, Letters, Next, Outcome, Refusal, Told};
 use crate::sessions::stream::Stream;
-use crate::sessions::tools::message::{message, shown_name, writable};
+use crate::sessions::tools::message::{given, shown_name, writable};
 use crate::sessions::wake::{Holds, LostLetter, Why};
 use crate::sessions::worker::SessionKey;
 
@@ -46,6 +47,9 @@ impl Native {
         let Some(given) = letters.goes() else {
             return Heard::Nothing;
         };
+        if self.driver == Driver::Claude {
+            return heard_of_claude(letters, event);
+        }
         let prompt = match event {
             Event::User { message, .. } => message.prompt.map(|number| named(number.get().into())),
             Event::TurnEnded { turn, .. } => turn.uuid.clone(),
@@ -73,6 +77,26 @@ impl Native {
             _ => {}
         }
         Heard::Nothing
+    }
+}
+
+/// What `event` of Claude Code's says of the message of `letters` that goes. Its messages have no ids that oso knows as it
+/// writes them, so that only Claude Code's word that it took this text confirms it, and nothing sends it again: a turn's
+/// end before that word leaves it unknown whether it was read. What a host says again of the time before this oso does not count.
+fn heard_of_claude(letters: &mut Letters, event: &Event) -> Heard {
+    match event {
+        Event::User { message, .. }
+            if message.taken
+                && message.text.as_deref() == letters.goes()
+                && letters.says_again(message.uuid.as_deref()) == Some(false) =>
+        {
+            letters.taken();
+            Heard::Nothing
+        }
+        Event::TurnEnded { turn, .. } if letters.says_again(turn.uuid.as_deref()) != Some(true) => {
+            letters.not_known().map_or(Heard::Nothing, Heard::Lost)
+        }
+        _ => Heard::Nothing,
     }
 }
 
@@ -236,7 +260,8 @@ impl App {
         let session = self.hosting.table().get(key)?;
         let as_whom = writable(self.writable_by(sender, session)).ok()?;
         let id = letter.from.as_str();
-        Some(message(as_whom, &sender.name, id, &letter.text))
+        let name = &sender.name;
+        Some(given(session.driver, as_whom, name, id, &letter.text))
     }
 
     fn letter_sender(&self, from: &SessionId) -> Option<&Hosted> {
@@ -285,6 +310,7 @@ mod tests {
 
     use super::super::super::markdown::tests::native;
     use super::Heard;
+    use crate::sessions::driver::Driver;
     use crate::sessions::driver::event::Event;
     use crate::sessions::driver::event::incoming::Incoming;
     use crate::sessions::driver::event::turn::{Fault, How, TurnEnded};
@@ -338,6 +364,7 @@ mod tests {
             ),
         ] {
             let mut native = native(editor.add_native_session_buffer("*opencode: a*"));
+            native.driver = Driver::Opencode;
             let letters = &mut native.composing.letters;
             let letter = Letter {
                 from: from.clone(),

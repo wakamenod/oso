@@ -361,7 +361,7 @@ impl App {
             "path": repository.map(|member| shown(&member.root)),
             "trusted": trusted,
         });
-        let note = made::made_note(&orchestrator, trusted);
+        let note = made::made_note(&orchestrator, session.driver, trusted);
         reply["note"] = match reply.get("note").and_then(Value::as_str) {
             Some(before) => json!(format!("{note} The orchestrator {before}.")),
             None => json!(note),

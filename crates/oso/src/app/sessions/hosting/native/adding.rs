@@ -104,9 +104,9 @@ impl App {
         }
         super::remote::stop(native);
         adding.stage = Stage::Stopped;
+        let (roots, agent) = (listed(&adding.roots), native.driver.name());
         let row = format!(
-            "Resuming with {} added: claude ends, and resumes its conversation with them.",
-            listed(&adding.roots)
+            "Resuming with {roots} added: {agent} ends, and resumes its conversation with them."
         );
         self.native_note_row(key, &row);
         true
@@ -166,8 +166,9 @@ impl App {
             return;
         };
         if adding.stage != Stage::Waits {
+            let agent = (self.hosting.natives.map.get(&key)).map_or("claude", |n| n.driver.name());
             let row = format!(
-                "{} not added: claude did not resume.",
+                "{} not added: {agent} did not resume.",
                 listed(&adding.roots)
             );
             self.native_note_row(key, &row);

@@ -186,14 +186,14 @@ impl App {
             .map(|window| window.selections.primary().cursor);
         let at = cursor.map_or(len, |cursor| cursor.min(len));
         let after: String = buffer.text().chunks_in_range(at..len).collect();
+        let driver = self.hosting.natives.map[&key].driver;
         if let Outgoing::Composed(text) = text {
             let before: String = buffer.text().chunks_in_range(0..at).collect();
-            let driver = self.hosting.natives.map[&key].driver;
             if let Some(why) = makes_command(driver, &before, text, &after) {
                 return Err(format!("{why}: nothing was put in"));
             }
         }
-        let text = text.escaped(after.chars().next());
+        let text = text.escaped(driver, after.chars().next());
         if len.saturating_add(text.len()) > MAX_MESSAGE {
             return Err(too_much());
         }
@@ -234,7 +234,7 @@ impl App {
         if let Some(why) = native.driver.refuses_composed(text) {
             return Err(why.to_owned());
         }
-        let text = send::for_claude(text, None).into_owned();
+        let text = send::for_driver(native.driver, text).into_owned();
         let paused = native.composing.queue.paused().is_some();
         let said = match native.composing.queue.send_confirmed(text.into(), turn) {
             Sent::Now(text) if self.deliver(key, &text) => Ok("sent".to_owned()),

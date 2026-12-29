@@ -1,4 +1,4 @@
-//! The place where one message of another agent's waits for a worker on opencode (ADR 0370, section 3): when it goes, what
+//! The place where one message of another agent's waits for a worker (ADR 0370, section 3): when it goes, what
 //! takes its place, and what became of the last one. The rules are here; the caller says where the session is and writes it.
 //!
 //! Must not depend on: threads, the stream or the UI.
@@ -14,6 +14,7 @@
 #[cfg(test)]
 mod tests;
 
+use std::collections::HashSet;
 use std::time::{Duration, Instant};
 
 use crate::sessions::driver::event::turn::{How, TurnEnded};
@@ -60,7 +61,7 @@ pub enum Outcome {
     NotAllowed,
     /// It could not be written, or the session's process ended first: nobody read it.
     NotSent,
-    /// It was written, and the session failed or ended before it said that it took it: it may have been read.
+    /// It was written, and a turn or the session ended before it said that it took it: it may have been read.
     Unconfirmed,
 }
 
@@ -136,9 +137,29 @@ pub struct Letters {
     /// How often in a row it was refused because a turn ran, and until when it waits for that.
     refused: u32,
     until: Option<Instant>,
+    /// The ids of what the session's host says again to this oso, if it took the session over: none is of a message of its own.
+    before: Option<HashSet<String>>,
 }
 
 impl Letters {
+    /// This oso takes the session over from its host, which says again what has these `ids`.
+    #[cfg_attr(
+        not(any(unix, test)),
+        allow(dead_code, reason = "hosts run on Unix only")
+    )]
+    pub fn said_before(&mut self, ids: impl IntoIterator<Item = String>) {
+        self.before = Some(ids.into_iter().collect());
+    }
+
+    /// Whether a line with `id` is one that the host says again; `None` where nothing tells.
+    pub fn says_again(&self, id: Option<&str>) -> Option<bool> {
+        match (&self.before, id) {
+            (None, _) => Some(false),
+            (Some(before), Some(id)) => Some(before.contains(id)),
+            (Some(_), None) => None,
+        }
+    }
+
     /// Keeps `letter` to go, in the place of its sender's own if `replace` says so. Whether it took one's place.
     ///
     /// # Errors
@@ -282,6 +303,12 @@ impl Letters {
             self.over(Outcome::Sent);
             return None;
         }
+        self.over(Outcome::Unconfirmed)
+    }
+
+    /// A turn ended, and it cannot be told whether the message that goes was read: who wrote it, to be told.
+    pub fn not_known(&mut self) -> Option<SessionId> {
+        self.goes()?;
         self.over(Outcome::Unconfirmed)
     }
 
