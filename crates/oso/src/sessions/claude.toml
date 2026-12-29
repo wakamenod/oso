@@ -1,7 +1,7 @@
 # The rules that tell a hosted Claude Code session's state from its screen (ADR 0121).
 # Written against the TUI of Claude Code 2.1.322 and the screens in `screens/`, the startup dialogs
-# (`mcp-server-approval`, `onboarding-theme`) against 2.1.346 and `ask` against 2.1.358; the format
-# is in docs/dev/agent-rules.md. A rule in agent-rules/claude.toml, in oso's configuration
+# (`mcp-server-approval`, `onboarding-theme`) against 2.1.346, `ask` and `plan-ready` against 2.1.358;
+# the format is in docs/dev/agent-rules.md. A rule in agent-rules/claude.toml, in oso's configuration
 # directory, replaces the one here of the same name, and `disable = true` there removes one.
 #
 # Needs input is strict: only a rule that knows a dialog sets it. An unknown prompt is idle.
@@ -32,6 +32,27 @@ any = [
     { contains = ["would you like to proceed?"] },
     { regex = ['(?i)\swould\s+you\s+like\s+to\s+proceed\?\s*\n\s*(?:❯\s*)?1\.\s+Yes[\s,]'] },
 ]
+recap = '^\s*(Plan:\s*\S.*)$'
+recap_region = "bottom(40)"
+
+# The same dialog as Claude Code 2.1.358 draws it. The word "plan" stands above its last rule now, and
+# below it only if the plan's file has it in its name. So the rule wants the question first below that
+# rule, an option at `❯`, and the footer's `esc to cancel` last, at a row's start or after a `·`. In a
+# low pane there is no footer: then the question and that one option are all. As with `ask`, a row
+# that begins with `⏺` or `❯` is the transcript's.
+[[rule]]
+name = "plan-ready"
+state = "needs_input"
+reason = "plan"
+priority = 948
+region = "after_last_rule"
+line_regex = ['^\s+❯\s+\d\.\s+\S']
+regex = ['\A {3}Would\s+you\s+like\s+to\s+proceed\?\s*\n\s+(?:❯\s+)?\d\.\s']
+any = [
+    { regex = ['(?:·|\n)\s*esc\s+to\s+cancel\s*\z'] },
+    { regex = ['\A[^\n]*\n\s+❯\s+\d\.\s[^\n]*\z'] },
+]
+not = [{ line_regex = ['^[⏺❯]'] }]
 recap = '^\s*(Plan:\s*\S.*)$'
 recap_region = "bottom(40)"
 

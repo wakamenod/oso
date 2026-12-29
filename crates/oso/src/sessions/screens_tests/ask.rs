@@ -25,28 +25,28 @@ const DIALOGS: [(&str, &str); 4] = [
 ];
 
 /// Each size of a dialog's file, and its screen.
-fn sizes(file: &str) -> impl Iterator<Item = (&str, &str)> {
+pub(super) fn sizes(file: &str) -> impl Iterator<Item = (&str, &str)> {
     let all = file.split("=== ").skip(1);
     all.map(|screen| screen.split_once('\n').unwrap())
 }
 
 /// Every recorded screen: its dialog, size and rows.
-fn recorded() -> impl Iterator<Item = (&'static str, &'static str, &'static str)> {
+pub(super) fn recorded() -> impl Iterator<Item = (&'static str, &'static str, &'static str)> {
     (DIALOGS.into_iter())
         .flat_map(|(name, file)| sizes(file).map(move |(size, text)| (name, size, text)))
 }
 
-fn state(text: &str) -> Target {
+pub(super) fn state(text: &str) -> Target {
     evaluate_unhurried(&RuleSet::bundled(), &Evidence::from_text(text)).target
 }
 
 /// The dialog alone, from its rule on.
-fn dialog(text: &str) -> &str {
+pub(super) fn dialog(text: &str) -> &str {
     &text[text.find("────").unwrap()..]
 }
 
 /// The empty prompt box with its footer, at the bottom of a session where nothing waits.
-fn boxed() -> &'static str {
+pub(super) fn boxed() -> &'static str {
     dialog(include_str!("../screens/idle-start.txt"))
 }
 
@@ -140,7 +140,7 @@ fn quoted_with_a_rule_and_no_prompt_box_it_is_no_wait_unless_nothing_else_is_the
 }
 
 /// `text` as a file's rows, each with its number.
-fn numbered(text: &str) -> String {
+pub(super) fn numbered(text: &str) -> String {
     let rows = text.lines().enumerate();
     let rows: Vec<String> = rows
         .map(|(n, row)| format!("{:>6}\t{row}", n + 1))
@@ -148,7 +148,7 @@ fn numbered(text: &str) -> String {
     rows.join("\n")
 }
 
-fn marked(text: &str, mark: &str) -> String {
+pub(super) fn marked(text: &str, mark: &str) -> String {
     let rows: Vec<String> = text.lines().map(|row| format!("{mark}{row}")).collect();
     rows.join("\n")
 }

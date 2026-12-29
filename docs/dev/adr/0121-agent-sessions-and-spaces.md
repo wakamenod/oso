@@ -18,7 +18,8 @@
   all that waits, as amended" (2026-12-25); when a session that needs input is told, "A wait is told
   until it is answered, as amended" (2026-12-25); a sound outside oso on macOS, by
   [0358](0358-a-sound-for-what-waits.md) (2026-12-25); the header's `⚠ 2` names who waits, by 0315's "A chip says what
-  waits, as amended" (2026-12-25); "The question's new dialog, as amended" (2026-12-29)
+  waits, as amended" (2026-12-25); "The question's new dialog, as amended" (2026-12-29);
+  "The plan approval's new dialog, as amended" (2026-12-29)
 - Date: 2026-11-12
 
 ## Context
@@ -2361,3 +2362,18 @@ title says idle too while it asks, and no bell or notification came.
   own, and nothing below them to the screen's end.
 - **It was recorded, not modelled:** the question, several questions, their last page and one of many answers, at 8
   widths from 100 columns to 24, and the first in low panes too (`screens/ask/`).
+
+## The plan approval's new dialog, as amended
+
+2026-12-29. In Claude Code 2.1.358 the plan approval has changed too, and oso missed it at every size. The rule
+`plan-approval`, written against 2.1.322, wants the word "plan" below the screen's last `─` row. There it stands
+now only if the plan's file happens to have it in its name.
+
+- **A second rule, `plan-ready`, knows the new dialog;** `plan-approval` stays for the old one. Both give needs
+  input (`plan`).
+- **It wants all of this below the last `─` row:** the question "Would you like to proceed?" first, a numbered option
+  at `❯`, `esc to cancel` as the last words, and no row that begins with `⏺` or `❯`. A pane of 8 rows shows no footer:
+  there the question and the one option at `❯` must be all.
+- **What still passes** is as for the question: those rows with a `─` row of their own, and nothing below them.
+- **It was recorded** at 10 widths from 100 columns to 24 and in 4 low panes (`screens/plan-ready.txt`), with the plan's
+  words and its file's name changed, as they had made the old rule pass.
