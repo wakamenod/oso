@@ -21,7 +21,7 @@ use super::build::{self, Failed, Handle, Tool};
 use super::build_dir::{BUILDS, BuildDir};
 use super::copies::{self, Not, Wanted};
 use super::drawing::{self, Picture, Run, Tools};
-use super::picture::{Drawn, Ended, Folder, Key, fallen_too};
+use super::picture::{Drawn, Ended, Folder, Key, fallen_too, whole_of};
 use super::pictures::Pictures;
 use crate::git::TrustedRoot;
 
@@ -220,7 +220,10 @@ fn draw(
         again: None,
     };
     drawing::draw(tools, &own, &picture, by)?;
-    let same = first.is_some_and(|first| same_bytes(&first, &to));
+    let same = first.is_some_and(|first| {
+        let whole = whole_of(&to);
+        same_bytes(&first, &to) && (!whole.exists() || same_bytes(&whole_of(&first), &whole))
+    });
     Ok((!same).then_some(to))
 }
 

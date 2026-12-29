@@ -9,10 +9,11 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Instant;
 
+use oso_core::buffer::Mode;
 use oso_core::display_map::Block;
 
 use super::List;
-use super::picture::{Drawn, Folder, Key, Picture, Shows};
+use super::picture::{Drawing, Drawn, Folder, Key, Picture, Shows};
 use crate::app::App;
 use crate::app::draw::{Room, ThumbDrawn, block_key, room_of};
 use crate::app::inline_images::InlineSize;
@@ -21,6 +22,9 @@ use crate::app::inline_images::InlineSize;
 const OLD_FADED: f32 = 0.6;
 /// The column a picture starts at, the rows' own.
 const COLUMN: usize = 1;
+/// What is said where there is only the view alone.
+const NO_WHOLE: &str = "There is no picture of the whole screen";
+const OWN_SIZE: &str = "`android` draws a Compose preview at its own size";
 /// The least of the window's height a picture may take; past the window, it scrolls.
 const LEAST: f32 = 0.4;
 
@@ -81,6 +85,7 @@ impl App {
         let rows = list.under();
         if let Some(key) = &key {
             self.take_coming(key, (room, rows));
+            self.turn_shown(key, (room, rows));
         }
         let Some(list) = &mut self.previews.list else {
             return;
@@ -91,7 +96,7 @@ impl App {
             .and_then(|key| list.drawings.get(key))
             .and_then(super::picture::Drawing::shown);
         let block = picture.and_then(|picture| {
-            let size = self.images.inline_size(picture.owner, &picture.path);
+            let size = self.images.inline_size(picture.owner, &picture.seen());
             let InlineSize::Read { serial, size } = size else {
                 return None;
             };
@@ -120,8 +125,17 @@ impl App {
         let Some(coming) = list.drawings.get(key).and_then(|d| d.coming()).cloned() else {
             return;
         };
-        let fitted = match self.images.inline_size(coming.owner, &coming.path) {
-            InlineSize::Unasked | InlineSize::Waiting => return,
+        let (is_whole, file) = (list.whole && !coming.no_whole, coming.file(list.whole));
+        let fitted = match self.images.inline_size(coming.owner, &file) {
+            InlineSize::Unasked => return self.want_inline(coming.owner, vec![file]),
+            InlineSize::Waiting => return,
+            // The view alone may still be there.
+            InlineSize::Failed if is_whole => {
+                if let Some(coming) = list.drawings.get_mut(key).and_then(Drawing::turned) {
+                    coming.no_whole = true;
+                }
+                return self.request_redraw();
+            }
             InlineSize::Failed => None,
             // One of a single pixel is what a drawing that failed leaves.
             InlineSize::Read { size: (1, 1), .. } => None,
@@ -134,8 +148,11 @@ impl App {
             None => drawing.unreadable().into_iter().flatten().collect(),
             Some((serial, shown)) => {
                 self.images.fit_thumb(serial, shown);
-                if !self.images.inline_decoded(coming.owner, &coming.path) {
+                if !self.images.inline_decoded(coming.owner, &file) {
                     return;
+                }
+                if let Some(coming) = drawing.turned() {
+                    coming.is_whole = is_whole;
                 }
                 drawing.arrived().into_iter().collect()
             }
@@ -144,12 +161,71 @@ impl App {
         self.note_previews(false);
     }
 
-    /// The thumbnail of the chosen preview's new picture, to be decoded before it shows.
+    /// Turns the picture of `key` that shows to the whole screen or back, once that is decoded, so that
+    /// nothing blinks between them.
+    fn turn_shown(&mut self, key: &Key, (room, rows): (Room, usize)) {
+        let Some(list) = &mut self.previews.list else {
+            return;
+        };
+        let wanted = list.whole;
+        let Some(shown) = (list.drawings.get_mut(key))
+            .filter(|drawing| drawing.coming().is_none() && drawing.shown().is_some())
+            .and_then(Drawing::turned)
+            .filter(|shown| shown.is_whole != (wanted && !shown.no_whole))
+        else {
+            return;
+        };
+        let (owner, file) = (shown.owner, shown.file(wanted));
+        match self.images.inline_size(owner, &file) {
+            InlineSize::Unasked => return self.want_inline(owner, vec![file]),
+            InlineSize::Waiting => return,
+            InlineSize::Failed if wanted => {
+                shown.no_whole = true;
+                self.editor.echo(NO_WHOLE);
+                return self.request_redraw();
+            }
+            InlineSize::Failed => {}
+            InlineSize::Read { serial, size } => {
+                if let Some(shown) = fit(size, room, rows) {
+                    self.images.fit_thumb(serial, shown);
+                }
+                if !self.images.inline_decoded(owner, &file) {
+                    return;
+                }
+            }
+        }
+        shown.is_whole = wanted;
+        self.note_previews(false);
+    }
+
+    /// Shows the whole screen that the list's small previews stand on, or the views alone again.
+    pub(super) fn turn_previews(&mut self) {
+        let Some(list) = &mut self.previews.list else {
+            return;
+        };
+        if (self.editor.buffer(list.of)).is_some_and(|file| file.mode() == Mode::Kotlin) {
+            return self.editor.echo(OWN_SIZE);
+        }
+        list.whole = !list.whole;
+        let shown = (list.choice.key())
+            .and_then(|key| list.drawings.get(&key))
+            .and_then(Drawing::shown);
+        match shown {
+            None if list.whole => self.editor.echo("The whole screen shows once it is drawn"),
+            Some(shown) if list.whole && shown.no_whole => self.editor.echo(NO_WHOLE),
+            _ => {}
+        }
+        self.request_redraw();
+    }
+
+    /// The thumbnail of the chosen preview's picture that shows next, to be decoded before it does: a
+    /// new one, or the whole screen of the one that shows, or its view alone.
     pub(in crate::app) fn coming_preview(&self) -> Option<u64> {
         let list = self.previews.list.as_ref()?;
         self.columns_of(list.buffer)?;
-        let coming = list.drawings.get(&list.choice.key()?)?.coming()?;
-        match self.images.inline_size(coming.owner, &coming.path) {
+        let drawing = list.drawings.get(&list.choice.key()?)?;
+        let next = drawing.coming().or(drawing.shown())?;
+        match self.images.inline_size(next.owner, &next.file(list.whole)) {
             InlineSize::Read { serial, .. } => Some(serial),
             _ => None,
         }
@@ -165,7 +241,7 @@ impl App {
         let Some(drawing) = drawing.filter(|d| is_old(d.shows(self.look(list)))) else {
             return;
         };
-        let size = (drawing.shown()).map(|p| self.images.inline_size(p.owner, &p.path));
+        let size = (drawing.shown()).map(|p| self.images.inline_size(p.owner, &p.seen()));
         if let Some(InlineSize::Read { serial, .. }) = size
             && let Some(thumb) = thumbs.get_mut(&serial)
         {

@@ -81,6 +81,8 @@ pub enum PreviewRequest {
     Open,
     /// Choose the one after or, if not `forward`, before.
     Step { forward: bool },
+    /// Show the whole screen that small ones stand on, or the views alone again.
+    WholeScreen,
     /// Go to the chosen one in the code.
     Visit,
     /// Draw the chosen one again.

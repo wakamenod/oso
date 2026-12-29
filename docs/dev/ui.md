@@ -2253,7 +2253,9 @@ steps 3 to 6) and draws the chosen one below the list.
   the reason stands above it. `C-g` leaves it marked `not checked · g draws it`, and `g` waits for the whole build.
 - What an agent changes, or what changes on disk, draws nothing: the picture gets fainter, marked `old: the code changed ·
   g draws it`.
-- `s` saves the picture as a new PNG file.
+- **A small SwiftUI view is shown at its own size.** `z` shows the whole screen it stands on, marked `whole screen · z goes
+  back`, and `z` again the view alone. It holds for all previews of the list. A Compose preview has its own size only.
+- `s` saves the picture that is shown as a new PNG file.
 - There is one list. Run in another file, `preview-open` lists that one. A restart does not bring it back.
 - Agents do not see it.
 

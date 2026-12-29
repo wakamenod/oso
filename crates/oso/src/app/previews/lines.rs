@@ -17,6 +17,7 @@ const DRAWING: &str = "Drawing… C-g ends it";
 const OLD: &str = "old · drawing again…";
 const CHECKING: &str = "being checked";
 const UNCHECKED: &str = "not checked · g draws it";
+const WHOLE: &str = "whole screen";
 const STALE: &str = "old: the code changed · g draws it";
 /// What stands over the reason that there is no picture, and the most rows of it.
 const FAILED: &str = "Not drawn";
@@ -54,6 +55,22 @@ impl Page {
         self.text.push_str(text);
         self.faces
             .extend(face.map(|face| (start..self.text.len(), face)));
+    }
+
+    /// Says that the picture is the whole screen, after what else the row below the list `shows` if
+    /// `columns` have room for both.
+    pub(super) fn is_whole(&mut self, shows: Shows<'_>, columns: usize) {
+        let said = match shows {
+            Shows::Picture => format!(" {WHOLE} · z goes back"),
+            Shows::Old | Shows::Checking | Shows::Unchecked | Shows::Stale => {
+                format!(" · {WHOLE}")
+            }
+            Shows::Nothing | Shows::Drawing | Shows::Failed(_) => return,
+        };
+        let row = self.text.rsplit('\n').next().unwrap_or_default();
+        if row.is_empty() || cells_of(row) + cells_of(&said) < columns {
+            self.push(&said, Some(Highlight::SessionFaint));
+        }
     }
 
     /// The line that a picture stands below: the last.
@@ -301,6 +318,15 @@ mod tests {
             page.text.split_once('\n').unwrap().1.to_owned()
         };
         assert_eq!(said(Shows::Picture), "");
+        let whole = |shows, columns| {
+            let mut page = page(("a.kt", State::Known), &rows, (Some(0), shows, UNDRAWN), 60);
+            page.is_whole(shows, columns);
+            page.text.split_once('\n').unwrap().1.to_owned()
+        };
+        assert_eq!(whole(Shows::Picture, 10), " whole screen · z goes back");
+        assert_eq!(whole(Shows::Checking, 60), " being checked · whole screen");
+        assert_eq!(whole(Shows::Checking, 29), " being checked", "no room");
+        assert_eq!(whole(Shows::Drawing, 60), " Drawing… C-g ends it");
         assert_eq!(said(Shows::Drawing), " Drawing… C-g ends it");
         assert_eq!(said(Shows::Old), " old · drawing again…");
         assert_eq!(said(Shows::Checking), " being checked");

@@ -14,7 +14,7 @@
 //!   inline images: so one can be forgotten without the other.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant};
@@ -121,6 +121,30 @@ pub(super) struct Picture {
     /// Held for as long as the picture is.
     pub(super) folder: Option<Arc<Folder>>,
     check: Check,
+    /// The whole screen shows, and not the view alone.
+    pub(super) is_whole: bool,
+    /// The whole screen could not be read.
+    pub(super) no_whole: bool,
+}
+
+impl Picture {
+    /// The file of the whole screen, if that is `wanted` and may be there, else that of the view alone.
+    pub(super) fn file(&self, wanted: bool) -> PathBuf {
+        match wanted && !self.no_whole {
+            true => whole_of(&self.path),
+            false => self.path.clone(),
+        }
+    }
+
+    /// The file that shows.
+    pub(super) fn seen(&self) -> PathBuf {
+        self.file(self.is_whole)
+    }
+}
+
+/// The file of the whole screen that the SwiftUI picture at `path` was cut from.
+pub(super) fn whole_of(path: &Path) -> PathBuf {
+    path.with_extension("whole.png")
 }
 
 /// What the window shows below the list.
@@ -173,6 +197,14 @@ impl Drawing {
 
     pub(super) const fn coming(&self) -> Option<&Picture> {
         self.coming.as_ref()
+    }
+
+    /// The picture on its way, else the one there is, to be turned to the whole screen or back.
+    pub(super) const fn turned(&mut self) -> Option<&mut Picture> {
+        match &mut self.coming {
+            Some(coming) => Some(coming),
+            None => self.shown.as_mut(),
+        }
     }
 
     pub(super) fn shows(&self, look: Look) -> Shows<'_> {
@@ -363,6 +395,8 @@ impl Drawings {
             owner,
             folder,
             check,
+            is_whole: false,
+            no_whole: false,
         };
         let drawing = self.of.entry(key).or_default();
         let before = drawing.coming.replace(picture.clone());

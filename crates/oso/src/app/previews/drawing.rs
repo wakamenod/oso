@@ -26,6 +26,7 @@ use super::again::Rebuilt;
 use super::build::{Failed, Handle, Tool, run};
 use super::build_dir::BuildDir;
 use super::copy::PROGRAM;
+use super::picture::whole_of;
 use super::quick::plain;
 use super::shelf::{Shelf, Taken};
 use crate::app::servers::hash_of;
@@ -78,7 +79,7 @@ pub(super) struct Picture<'a> {
     pub(super) function: &'a str,
     /// How many pixels a point has.
     pub(super) scale: u8,
-    /// The file it is written to, which is not there yet.
+    /// The file it is written to, which is not there yet. That of the whole screen goes beside it.
     pub(super) to: &'a Path,
     /// What was built again since the whole build: it is drawn from the app that is for alone.
     pub(super) again: Option<&'a Rebuilt>,
@@ -313,6 +314,7 @@ fn draw_from(
     let tool = Tool::at(&own, &home, LIMIT).map_err(because)?;
     let mut args: Vec<OsString> = vec![code.join(app.library()).into(), picture.function.into()];
     args.extend([picture.to.into(), picture.scale.to_string().into()]);
+    args.push(whole_of(picture.to).into());
     args.extend((frameworks.into_iter()).flat_map(|new| [FIRST.into(), new.into()]));
     args.extend(["-AppleLanguages".into(), format!("({language})").into()]);
     by.tool(&tool, folder, &args)

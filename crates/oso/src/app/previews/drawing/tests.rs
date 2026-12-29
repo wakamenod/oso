@@ -103,10 +103,12 @@ impl Project {
 
 #[test]
 fn the_copy_draws_and_the_built_app_stays() {
-    let project = Project::new("draws", "echo png > \"$3\"");
+    let project = Project::new("draws", "echo png > \"$3\"; echo page > \"$5\"");
     let built = project.built("Card");
     let picture = project.draw().unwrap();
     assert!(picture.is_file());
+    let whole = whole_of(&picture);
+    assert_eq!(fs::read_to_string(&whole).unwrap(), "page\n");
 
     let own = project.place.path();
     let contents = own.join("drawn/App.app/Contents");
@@ -119,6 +121,7 @@ fn the_copy_draws_and_the_built_app_stays() {
         "oso_preview_ab_0",
         picture.to_str().unwrap(),
         "2",
+        whole.to_str().unwrap(),
         "-AppleLanguages",
         "(de)",
     ]
@@ -173,7 +176,10 @@ fn a_quick_library_takes_the_place_of_the_builds_in_the_copy_alone() {
     let said = read(own.join("said"));
     let first = own.join("quick/Build/Products/Debug").join(framework);
     assert!(
-        said.contains(&format!("\n2\n-OsoFirst\n{}\n-Apple", first.display())),
+        said.contains(&format!(
+            ".whole.png\n-OsoFirst\n{}\n-Apple",
+            first.display()
+        )),
         "{said}"
     );
 }
