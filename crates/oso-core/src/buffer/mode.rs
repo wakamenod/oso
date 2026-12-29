@@ -215,6 +215,10 @@ pub enum Mode {
     /// `*debug output: NAME*`, what a program under the debugger wrote, which oso writes (ADR 0371):
     /// `q` quits the window, never the program.
     DebugOutput,
+    /// `*debug: NAME*`, where a program under the debugger stands and what called it, which oso writes
+    /// (ADR 0371): `n`, `s` and `f` step, `RET` goes to a call and `q` quits the window, never the
+    /// program.
+    Debug,
     /// `*device: NAME*`, a simulator's picture, which the host draws (ADR 0357): `g` takes a new
     /// still, `s` saves one, `k` shuts the device down and `q` quits the window, never the device.
     Device,
@@ -345,6 +349,7 @@ impl Mode {
             Self::Tests => "Tests",
             Self::FlutterLog => "Flutter Log",
             Self::DebugOutput => "Debug Output",
+            Self::Debug => "Debug",
             Self::Device => "device",
             Self::Previews => "previews",
             Self::GitDiscarded => "Git Discarded",

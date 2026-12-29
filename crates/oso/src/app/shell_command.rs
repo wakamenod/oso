@@ -532,12 +532,20 @@ impl App {
 
 /// Whether an output buffer may go in `window` in place of what it shows: one that shows an
 /// output buffer, or help.
-fn shows_output(editor: &oso_core::editor::Editor, window: &oso_core::window::Window) -> bool {
+pub(super) fn shows_output(
+    editor: &oso_core::editor::Editor,
+    window: &oso_core::window::Window,
+) -> bool {
     (editor.buffer(window.buffer())).is_some_and(|buffer| {
         let of = buffer.mode();
         matches!(
             of,
-            Mode::ShellOutput | Mode::Run | Mode::Tests | Mode::DebugOutput | Mode::Help
+            Mode::ShellOutput
+                | Mode::Run
+                | Mode::Tests
+                | Mode::DebugOutput
+                | Mode::Debug
+                | Mode::Help
         )
     })
 }

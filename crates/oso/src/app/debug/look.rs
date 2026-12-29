@@ -1,5 +1,6 @@
 //! What a start looks at on the disk (ADR 0371), off the UI thread: the program, the open files whose
-//! texts were kept, and whether there is an adapter; and the directory that an adapter runs in.
+//! texts were kept, and whether there is an adapter; the directory that an adapter runs in; and the files
+//! of a stop's calls.
 //!
 //! Must not depend on: the editor's state or a process.
 
@@ -8,12 +9,22 @@ use std::path::{Path, PathBuf};
 
 use oso_core::buffer::DiskState;
 use oso_core::editor::BuiltFile;
+use oso_dap::answer::{Frame, Frames};
+use oso_dap::ask::Launch;
+use oso_dap::limits::FRAMES_MAX;
+use oso_dap::session::{Found, Gate};
 use oso_platform::privacy::PrivateDir;
+use oso_platform::process::Executable;
 
 use super::find;
 use super::made::Sources;
-use super::program::{self, Program};
+use super::program::{self, Named, Program};
+use super::stack::Call;
+use crate::git::TrustedRoot;
 use crate::loader::watch::state_of;
+
+/// The variables of oso's environment that `lldb-dap` gets beyond the process module's.
+const VARIABLES: [&str; 1] = ["DEVELOPER_DIR"];
 
 /// A look, for the start of this number.
 #[derive(Debug)]
@@ -69,6 +80,64 @@ pub(super) fn directory(state: &Path) -> Result<PathBuf, String> {
         Ok(true) => Ok(path),
         _ => Err(format!("{} should be empty and is not", path.display())),
     }
+}
+
+/// What is looked at just before the adapter starts, on the session's thread.
+pub(super) fn gate(trust: TrustedRoot, named: Named, built: Program, adapter: PathBuf) -> Gate {
+    Box::new(move || {
+        let root = trust.path().to_owned();
+        let state = oso_platform::privacy::state_dir()
+            .ok_or("oso has no directory of its own for the debugger to run in")?;
+        let cwd = directory(&state)?;
+        let adapter = Executable::absolute(adapter).map_err(|e| e.to_string())?;
+        let program = program::look(&root, &named.program)?;
+        if program != built {
+            return Err(format!(
+                "{} was written since it was looked at",
+                named.program
+            ));
+        }
+        let launch = Launch::lldb(&program.path, &named.args, &root)
+            .map_err(|_| "The program's path is not UTF-8".to_owned())?;
+        // Last, as near to the start as can be.
+        trust.check()?;
+        Ok(Found {
+            adapter,
+            args: Vec::new(),
+            cwd,
+            root,
+            inherit: VARIABLES.map(str::to_owned).into(),
+            launch,
+        })
+    })
+}
+
+/// The call that `frame` is, for the project at `root`. It looks at the disk.
+pub(super) fn call(root: &Path, frame: Frame) -> Call {
+    let place = frame.path.zip(frame.row);
+    let inside = (place.as_ref()).and_then(|(path, row)| Some((within(root, path)?, *row)));
+    let is_inside = inside.is_some();
+    Call {
+        name: frame.name,
+        place: inside.or(place).map(|(path, row)| (path, row as usize)),
+        inside: is_inside,
+    }
+}
+
+/// Whether there are calls after `of`, which are those from `from` on: what the debugger says, or that as
+/// many came as are asked for at once.
+pub(super) fn has_more(from: u32, of: &Frames) -> bool {
+    match of.total {
+        Some(total) => from as usize + of.frames.len() < total as usize && !of.frames.is_empty(),
+        None => of.frames.len() >= FRAMES_MAX,
+    }
+}
+
+/// Where the regular file `path` is, links followed, if it is under `root`. It looks at the disk.
+fn within(root: &Path, path: &Path) -> Option<PathBuf> {
+    let root = fs::canonicalize(root).ok()?;
+    let path = fs::canonicalize(path).ok()?;
+    (path.starts_with(&root) && path.is_file()).then_some(path)
 }
 
 #[cfg(all(test, unix))]

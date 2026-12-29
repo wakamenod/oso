@@ -93,6 +93,10 @@ design: it starts the program, can work out expressions in it, and may ask the e
 - `state` and `screen` tell no breakpoint, stop or value. A picture for an agent leaves out the marks, and paints over a
   code window while values stand in it.
 - An agent can still see which file is in view and where its cursor is.
+- **Later, the person hands a stop to an agent** (the author, 2026-12-29), by names in the composer such as `@stack` and `@variables`,
+  in the way of [ADR 0373](0373-references-in-a-composers-message.md): what goes is shown before the send. Variables may hold
+  secrets, and what goes reaches the model's maker. Agents still see nothing by themselves and do not step. That is thought of
+  only if this is not enough.
 
 ### Where the code goes
 
@@ -135,13 +139,22 @@ The author, 2026-12-28, took the proposal for each of the nine questions.
   `stopped`. Elsewhere a message says that it stopped and where, and the header keeps the place.
 - A breakpoint that was not placed is a ring, and why shows in the echo area once the cursor rests on its line.
 
-**Proposed with it,** and not answered yet:
+**What the first part does beside these** (the author, 2026-12-29):
 
 - A stop in the code one looks at gives no message, unless the program failed or the line moved since the build.
 - A breakpoint that the debugger put on another line is a ring too, and that line is said. The ring is as large as the dot, and thin.
 - "Far apart in lightness" is at least 25 in CIE L*, which a test holds.
 - The band has the colour of the current hunk's.
 - The menu's line ends in `? all`. Where it is too narrow for all its keys, the last ones are left out first, and `? all` stays.
+
+**The window** (the author, 2026-12-29, from pictures):
+
+- It opens by itself at the first stop of a start. Closed by `q`, it stays closed until `C-c b v` or the next start.
+- It takes no window that shows a session, a terminal or a page. If every other window shows one, it does not open by itself, and
+  `C-c b v` puts it below the code.
+- The line of a caller that the person went up to has a grey band and no arrow. The yellow band stays where the program stands.
+- Neighbouring calls outside the project are one row, which `RET` opens.
+- A value that changed since the last stop has a yellow `*` before its name.
 
 **Rust's enums** (the author, 2026-12-28, after the trial below): a small formatter of oso's own shows them, and says "not known"
 wherever it is not sure of the variant. Until a trial has tested it, Rust's values are shown by the toolchain's formatters without
@@ -152,7 +165,8 @@ The text for `security.md`, each start of a process, and the file for breakpoint
 ### Steps
 
 1. The messages (`oso-dap`), breakpoints that follow edits, the session's threads against a stand-in adapter, the marks and
-   the list, the start with the build the person names and the steps, then the window. Together these are the first milestone.
+   the list, the start with the build the person names and the steps, then the window: first the calls, then the variables. Together
+   these are the first milestone. After it, the names by which the person hands a stop to an agent.
 2. Rust: the build and the program found by oso, and its values shown well.
 3. A test at the cursor, over ADR 0361's.
 4. Kept breakpoints and the settings.

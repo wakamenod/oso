@@ -462,7 +462,7 @@ fn on(ink: [f32; 4], under: [f32; 4], fill: [f32; 4]) -> f32 {
 /// An annotation's fills by age (ADR 0209) end it: a line's text keeps its age's face on them,
 /// which a dark theme draws in the age's colour on fills that are its background, and a light
 /// theme in [`Face::Text`]'s on its pale ones, each checked by the ages' own floors.
-pub(crate) const SYNTAX_FILLS: [Face; 39] = [
+pub(crate) const SYNTAX_FILLS: [Face; 40] = [
     Face::CurrentLine,
     // The band behind an Org block (ADR 0228, step 13).
     Face::OrgBlock,
@@ -475,6 +475,7 @@ pub(crate) const SYNTAX_FILLS: [Face; 39] = [
     Face::DiffChangedCurrent,
     // Where a program under the debugger stands (ADR 0371), in the same colour.
     Face::StoppedLine,
+    Face::CallerLine,
     Face::DiffFileHeader,
     Face::ReviewCommentPerson,
     Face::SessionHeader,
@@ -1266,6 +1267,7 @@ pub(crate) mod tests {
             | Face::DiffRemovedCurrent
             | Face::DiffChangedCurrent
             | Face::StoppedLine
+            | Face::CallerLine
             | Face::SessionHeader
             | Face::SessionFrontTint
             | Face::SessionShown

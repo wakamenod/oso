@@ -301,6 +301,7 @@ pub(super) fn faces(face: Face) -> (Name, Name) {
         Face::StoppedLine => (FgMain, BgChangedCurrent),
         Face::StoppedArrow => (FgStopped, BgMain),
         Face::StoppedArrowBreak => (FgStoppedBreak, BgMain),
+        Face::CallerLine => (FgMain, BgSaid),
         // The key list's rows, and a menu's keys and titles, are on a list's surface (ADR 0117, ADR 0299).
         Face::KeyListPrefix | Face::KeyListKey => (Accent, BgFloat),
         Face::KeyListGroup => (FgMain, BgFloat),

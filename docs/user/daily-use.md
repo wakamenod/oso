@@ -2151,7 +2151,14 @@ nothing.
 - The line where the program stands has a band and an arrow. The arrow is yellow, or red if the line has a breakpoint.
 - The header says how long the program has run, `debug 0:42`, and `stopped` while it stands. If you are elsewhere when it stops,
   oso tells you, and the header says where, `stopped: total.rs:31`, whatever window you go to. oso does not go there by itself.
-- `o` shows what the program printed. It opens by itself only when the program failed. `k` ends the program, and so does
+- **A window beside the code shows the calls** that led to where the program stands. It opens at the first stop. In it `n`, `s`, `f`,
+  `c` and `z` step with no prefix, `RET` goes to a call, and `u` and `j` go to the caller and back, as `C-c b u` and `C-c b j` do from
+  the code. The caller's line gets a grey band.
+- Calls outside your project share one row there. `RET` on it shows them, and hides them again.
+- `q` closes that window, and it stays closed until the next start. `C-c b v` shows it again. If your other windows all show a
+  session, a terminal or a page, it opens only with `C-c b v`, below the code. `o` in it shows what the program printed, and `o` there
+  goes back.
+- `C-c b o` shows what the program printed. It opens by itself only when the program failed. `k` ends the program, and so does
   killing that buffer.
 - **The variables of your shell are not passed to the program.** One that needs `DATABASE_URL`, say, does not find it.
 - **A breakpoint that is not placed is a ring,** not a dot. Rest the cursor on its line to read why. If you changed the line since the

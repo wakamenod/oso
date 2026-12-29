@@ -2534,7 +2534,8 @@ fold has one. A file with no language server gets the column with its first brea
 with its last ([ADR 0371](adr/0371-a-debugger.md)). While a program is debugged, a breakpoint that was not placed is a ring as large
 as the dot, and why shows in the echo area once the cursor rests on its line. The line where the program stands has an arrow there in
 place of the dot, red if it has a breakpoint and else yellow, and a band in the colour of a review's current changed hunk, over the
-current line's. A fold that hides the line has both.
+current line's. A fold that hides the line has both. The line of a caller that the person went up to has a grey band, the one behind the
+person's words in a session, and no arrow.
 
 The selected window's header says how a program of its project under the debugger does: `debug 0:42` in the colour of what runs, or
 `stopped` as a warning, with where, `stopped: total.rs:31`, in any other buffer than that file's. A stop is said in the
@@ -2545,6 +2546,11 @@ labels and `? all`. `?` makes it whole, and then it stays as `?` left it until i
 and then for its build. A stop moves the cursor to its line if the selected window shows a file of the project and no prompt
 is open; else the echo area says it, a toast under toasts, and names the menu's key. The program's output is a buffer of its own, `*debug output: NAME*`, which opens by itself
 only when the program failed, in the window of the build's output if there is one.
+
+`*debug: NAME*` is the window of the calls. Its first line says `running`, `stopped` with why and the thread, or how the program ended.
+A call of the project has a row each, with `▶` where the program stands and the grey band on the one looked at. Neighbours outside the
+project share a row, `12 more, outside the project`. The rows are dim while the program runs for longer than a step takes. It opens
+beside the code at the first stop of a start, by the rules of the ADR, and the output takes its place and gives it back with `o`.
 
 None of these is remembered across starts. Each starts as `[aids]` in `config.toml` says, and
 a switch made with its command stands until that setting changes in the file

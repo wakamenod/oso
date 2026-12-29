@@ -39,7 +39,8 @@ impl Flow {
         let stack = |line: u32| {
             json!([{"reply": {"stackFrames": [
                 {"id": 1, "name": "add", "line": 9, "source": {"path": "/usr/include/stdio.h"}},
-                {"id": 2, "name": "main", "line": line, "source": {"path": &source}}
+                {"id": 2, "name": "main", "line": line, "source": {"path": &source}},
+                {"id": 3, "name": "start", "line": 5, "source": {"path": &source}}
             ]}}])
         };
         let script = json!([
@@ -179,6 +180,23 @@ fn shows_output(app: &mut App) -> bool {
     shows
 }
 
+/// Waits until the other window shows the buffer `name`, going there and back as [`shows_output`] does.
+#[track_caller]
+fn beside_is(app: &mut App, name: &str) {
+    let started = Instant::now();
+    loop {
+        app.send_keys("C-x o");
+        let state = app.state();
+        app.send_keys("C-x o");
+        if state["buffer"]["name"] == name {
+            return;
+        }
+        let shown = &state["buffer"]["name"];
+        assert!(started.elapsed() < Duration::from_secs(20), "{shown}");
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
+
 fn output_opens(app: &mut App) {
     let started = Instant::now();
     while !shows_output(app) {
@@ -233,6 +251,52 @@ fn a_program_is_built_stops_at_a_breakpoint_steps_and_its_failure_shows_the_outp
     app.send_keys(&format!("M-x {} RET", typing("debug-continue")));
     output_opens(&mut app);
     is_gone(flow.adapter());
+}
+
+/// The window of the calls takes the build's at the first stop, goes to a caller and back, gives its place to
+/// the output, and stays closed over a step once it was closed. An agent is told none of its text.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn the_calls_show_beside_the_code_and_are_gone_to_and_stay_closed() {
+    const CALLS: &str = "*debug: proj-debug*";
+    let flow = Flow::new("debug-calls");
+    let mut app = flow.start();
+    flow.debug(&mut app);
+    beside_is(&mut app, CALLS);
+    let windows = |app: &mut App| app.state()["windows"].as_array().map(Vec::len);
+    assert_eq!(windows(&mut app), Some(2));
+
+    app.send_keys("C-x o u C-x o");
+    flow.stands(&mut app, 4);
+    app.send_keys("C-x o j C-x o");
+    flow.stands(&mut app, 2);
+    app.send_keys(&format!("M-x {} RET", typing("debug-up")));
+    flow.stands(&mut app, 4);
+    // `RET` on the call where the program stands goes there.
+    app.send_keys("C-x o M-< C-n C-n C-n RET");
+    flow.stands(&mut app, 2);
+
+    app.send_keys("C-x o o C-x o");
+    beside_is(&mut app, "*debug output: proj-debug*");
+    app.send_keys("C-x o o C-x o");
+    beside_is(&mut app, CALLS);
+    // Closed, it shows the build again, and one is back in the code.
+    app.send_keys("C-x o q");
+    beside_is(&mut app, "*run: proj-debug*");
+
+    let started = Instant::now();
+    while flow.asked("next").len() < 2 {
+        assert!(started.elapsed() < Duration::from_secs(20), "no step");
+        app.send_keys(&format!("M-x {} RET", typing("debug-next")));
+        std::thread::sleep(Duration::from_millis(300));
+    }
+    flow.stands(&mut app, 3);
+    beside_is(&mut app, "*run: proj-debug*");
+    app.send_keys(&format!("M-x {} RET", typing("debug-show-window")));
+    beside_is(&mut app, CALLS);
+    // It opens on the call where the program stands: `RET` goes there from another line.
+    app.send_keys("M-< C-x o RET");
+    flow.stands(&mut app, 3);
 }
 
 #[test]

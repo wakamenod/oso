@@ -57,6 +57,14 @@ pub(super) const DEBUG: BuiltInMenu = BuiltInMenu {
             ],
         ),
         (
+            "Calls",
+            &[
+                exit("v", "debug-show-window", "window"),
+                stay("u", "debug-up", "caller"),
+                stay("j", "debug-down", "back"),
+            ],
+        ),
+        (
             "Program",
             &[
                 exit("d", "debug", "start\u{2026}"),

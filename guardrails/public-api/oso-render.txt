@@ -109,6 +109,7 @@ pub oso_render::Face::Breakpoint
 pub oso_render::Face::CalendarDefault
 pub oso_render::Face::CalendarSelected
 pub oso_render::Face::CalendarToday
+pub oso_render::Face::CallerLine
 pub oso_render::Face::CompletionAnnotation
 pub oso_render::Face::CompletionBinding
 pub oso_render::Face::CompletionCount

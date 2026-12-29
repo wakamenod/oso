@@ -119,6 +119,22 @@ fn a_stop_has_a_sign_column_and_a_band_in_a_file_with_no_breakpoint() {
 }
 
 #[test]
+fn a_caller_s_line_has_a_band_of_its_own_and_no_mark() {
+    let (mut editor, id) = built(&[]);
+    let rows = DebugRows {
+        caller: Some(2),
+        ..DebugRows::default()
+    };
+    editor.set_debug_rows(vec![(id, rows)]);
+    editor.fit_gutter();
+    let (window, screen) = (editor.tiled().0.id(), editor.screen_now());
+    let band = editor.caller_line_cells(window, &screen).unwrap();
+    assert_eq!(band.row, editor.tiled_regions().text.row + 2);
+    assert_eq!(editor.stopped_line_cells(window, &screen), None);
+    assert!(marks(&editor).iter().all(Option::is_none));
+}
+
+#[test]
 fn the_marks_are_where_the_lines_built_from_are_now() {
     let (mut editor, id) = built(&[3]);
     editor.apply_edits(id, &[edit(0..0, "zero\n")]).unwrap();

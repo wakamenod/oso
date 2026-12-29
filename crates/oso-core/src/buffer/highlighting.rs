@@ -505,6 +505,7 @@ impl Buffer {
                     | Mode::Report
                     | Mode::FlutterLog
                     | Mode::DebugOutput
+                    | Mode::Debug
                     | Mode::Run
                     | Mode::Tests
                     | Mode::Previews

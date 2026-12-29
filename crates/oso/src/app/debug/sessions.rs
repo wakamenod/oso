@@ -13,29 +13,24 @@
 //! - A session ends when its output's buffer is gone or its project is no longer trusted.
 
 use std::collections::HashMap;
-use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use oso_core::buffer::BufferId;
 use oso_core::editor::{DebugStep, VisitColumn};
-use oso_dap::answer::{OutputKind, Why};
-use oso_dap::ask::{FileBreakpoints, Launch};
-use oso_dap::session::{
-    Answer, Found, Gate, News, Order, Over, Report, Session, Stand, State, Waits,
-};
-use oso_platform::process::Executable;
+use oso_dap::answer::{Frames, OutputKind, Thread, Why};
+use oso_dap::ask::FileBreakpoints;
+use oso_dap::session::{Answer, News, Order, Over, Report, Session, Stand, State, Waits};
 
 use super::Done;
 use super::look;
-use super::program::{self, Named, Program};
+use super::program::{Named, Program};
 use super::shown::Fates;
+use super::stack::{Call, Head, Stack};
 use crate::app::shell_command::text::Decoder;
 use crate::app::{App, UserEvent};
 use crate::git::TrustedRoot;
 
-/// The variables of oso's environment that `lldb-dap` gets beyond the process module's.
-const VARIABLES: [&str; 1] = ["DEVELOPER_DIR"];
 /// The most bytes of a program's name that are said.
 const MAX_NAME: usize = 60;
 /// How long oso's exit waits for the debuggers to end their programs, all together.
@@ -64,6 +59,8 @@ pub(super) struct Live {
     /// The stop whose place is known, with the file and the row in the text built from, if in a file of the
     /// project.
     stands: Option<(u64, (PathBuf, usize))>,
+    /// Since when it runs, if it does and the window of its calls does not say so yet.
+    pub(super) goes: Option<Instant>,
 }
 
 impl Live {
@@ -93,6 +90,11 @@ impl Live {
         (*stop == stand.number).then_some(at)
     }
 
+    /// Asks the debugger for `order` at the stop `stop`.
+    pub(super) fn order(&self, stop: u64, order: Order) {
+        self.session.order(stop, order);
+    }
+
     /// Asks the program and its debugger to end, once.
     pub(super) fn end(&mut self) {
         if !std::mem::replace(&mut self.ending, true) {
@@ -101,14 +103,16 @@ impl Live {
     }
 }
 
-/// Where the program of a session stands, if in a file of its project.
+/// Where the program of a session stands, and the calls that led there or a later part of them.
 #[derive(Debug)]
 pub struct StopPlace {
     session: u64,
     stop: u64,
     why: Why,
-    /// The file and the row in it.
-    at: Option<(PathBuf, u32)>,
+    /// The number of the first of `calls`.
+    from: u32,
+    calls: Vec<Call>,
+    more: bool,
 }
 
 impl App {
@@ -125,7 +129,7 @@ impl App {
         self.debugger.last += 1;
         let number = self.debugger.last;
         let name = oso_dap::limits::shown(&named.program, MAX_NAME);
-        let gate = gate(trust.clone(), named, program, adapter.to_owned());
+        let gate = look::gate(trust.clone(), named, program, adapter.to_owned());
         let waker = self.waker.clone();
         let wake = Box::new(move || {
             let _ = waker.send(UserEvent::Debugger(Done::News(number)));
@@ -149,6 +153,7 @@ impl App {
             "Debugging {name} by {}\nThe variables of your shell are not passed to it.\n\n",
             oso_dap::limits::shown(&adapter.display().to_string(), 1024)
         );
+        self.calls_begin(trust.path());
         self.editor.empty_debug_output(output);
         self.editor.append_debug_output(output, &head);
         self.editor.set_debugging(output, true);
@@ -168,6 +173,7 @@ impl App {
             fates: Fates::default(),
             started: Instant::now(),
             stands: None,
+            goes: None,
         });
         self.send_breakpoints_to(self.debugger.live.len() - 1);
     }
@@ -273,7 +279,7 @@ impl App {
     /// `debug-show-output`.
     pub(super) fn show_debug_output(&mut self, buffer: BufferId) {
         match self.debug_output(&self.debug_root(buffer)) {
-            Some(output) => self.show_output(output),
+            Some(output) => self.show_debugged_output(output),
             None => self.editor.echo("No program was debugged here"),
         }
     }
@@ -326,7 +332,7 @@ impl App {
         if lost > 0 {
             text += &format!("({lost} bytes of output are left out)\n");
         }
-        let mut frames = None;
+        let (mut frames, mut threads) = (None, None);
         let mut failed = None;
         for one in news {
             match one {
@@ -337,13 +343,16 @@ impl App {
                     text += &format!("(oso refused what the debugger asked for: {what})\n");
                 }
                 News::Told(told) => match told.answer {
-                    Answer::Frames(of) => frames = Some((told.stop, of.frames)),
+                    Answer::Frames(of) => frames = Some((told.stop, told.order, of)),
+                    Answer::Threads(of) => threads = Some((told.stop, of)),
+                    // The window does without them.
+                    Answer::Failed(_) if told.order == Order::Threads => {}
                     Answer::Failed(why) => {
                         // The program stands where it did, so the next key counts.
                         live.left = live.left.filter(|left| *left != told.stop);
                         failed = Some(oso_dap::limits::shown(&why, 1024));
                     }
-                    Answer::Threads(_) | Answer::Scopes(_) | Answer::Variables(_) => {}
+                    Answer::Scopes(_) | Answer::Variables(_) => {}
                 },
                 News::Placed(file, placed) => {
                     live.fates.placed(&file, &placed);
@@ -355,28 +364,18 @@ impl App {
                 News::Moved(placed) => live.fates.moved(&placed),
             }
         }
-        let (output, root) = (live.output, live.root().to_owned());
+        let output = live.output;
         self.editor.append_debug_output(output, &text);
-        self.debugger.live[at].state = state.clone();
+        let live = &mut self.debugger.live[at];
+        let ran = matches!(live.state, State::Running);
+        live.state = state.clone();
         match state {
             State::Ended(over) => self.debugging_ended(at, &over, &errors),
             State::Standing(stand) => {
                 self.debug_stopped(at, &stand);
-                if let Some((stop, frames)) = frames.filter(|(stop, _)| *stop == stand.number) {
-                    let why = stand.stopped.why;
-                    self.debug_on_thread(move || {
-                        let at = frames
-                            .into_iter()
-                            .find_map(|frame| Some((within(&root, &frame.path?)?, frame.row?)));
-                        Done::Stands(StopPlace {
-                            session: number,
-                            stop,
-                            why,
-                            at,
-                        })
-                    });
-                }
+                self.debug_told(at, &stand, threads, frames);
             }
+            State::Running if !ran => self.debugger.live[at].goes = Some(Instant::now()),
             State::Starting | State::Running | State::Ending(_) => {}
         }
         if let Some(why) = failed {
@@ -385,22 +384,67 @@ impl App {
         }
     }
 
+    /// The debugger told of the threads or the calls of a stop: takes them if the session `at` stands at it
+    /// still, at `stand`.
+    fn debug_told(
+        &mut self,
+        at: usize,
+        stand: &Stand,
+        threads: Option<(u64, Vec<Thread>)>,
+        frames: Option<(u64, Order, Frames)>,
+    ) {
+        let live = &self.debugger.live[at];
+        let (number, root) = (live.number, live.root().to_owned());
+        if let Some((_, of)) = threads.filter(|(stop, _)| *stop == stand.number) {
+            self.calls_threads(&root, stand.stopped.thread, &of);
+        }
+        if let Some((stop, order, of)) = frames.filter(|(stop, ..)| *stop == stand.number) {
+            let why = stand.stopped.why;
+            let from = match order {
+                Order::Frames { from, .. } => from,
+                _ => 0,
+            };
+            self.debug_on_thread(move || {
+                let more = look::has_more(from, &of);
+                Done::Stands(StopPlace {
+                    session: number,
+                    stop,
+                    why,
+                    from,
+                    calls: of
+                        .frames
+                        .into_iter()
+                        .map(|of| look::call(&root, of))
+                        .collect(),
+                    more,
+                })
+            });
+        }
+    }
+
     /// The session `at` stands at `stand`: asks where, once a stop.
     fn debug_stopped(&mut self, at: usize, stand: &Stand) {
         let live = &mut self.debugger.live[at];
+        live.goes = None;
         if live.told.replace(stand.number) == Some(stand.number) {
             return;
         }
+        live.session.order(stand.number, Order::Threads);
         // Where it stands is told once that is known; the header says until then that it does.
         if let Some(thread) = stand.stopped.thread {
             return (live.session).order(stand.number, Order::Frames { thread, from: 0 });
         }
-        let said = format!("{} stopped: {}", live.name, words(stand.stopped.why));
+        let why = words(stand.stopped.why);
+        let (said, root) = (
+            format!("{} stopped: {why}", live.name),
+            live.root().to_owned(),
+        );
+        self.change_calls(&root, |stack| stack.stopped(why, Vec::new(), false));
         self.editor.echo_withheld_text(said);
     }
 
-    /// Goes to the line where a program stands, if it stands there still.
-    pub(super) fn debug_stands(&mut self, place: &StopPlace) {
+    /// Goes to the line where a program stands, and shows its calls, if it stands there still.
+    pub(super) fn debug_stands(&mut self, place: StopPlace) {
         let live = (self.debugger.live.iter_mut()).find(|live| {
             live.number == place.session
                 && matches!(&live.state, State::Standing(at) if at.number == place.stop)
@@ -409,13 +453,29 @@ impl App {
             return;
         };
         let why = words(place.why);
-        let Some((path, row)) = &place.at else {
-            let said = format!("{} stopped outside the project: {why}", live.name);
+        let (program, root) = (live.name.clone(), live.root().to_owned());
+        let StopPlace { calls, more, .. } = place;
+        if place.from > 0 {
+            let from = place.from as usize;
+            return self.change_calls(&root, |stack| stack.add(from, calls, more));
+        }
+        let at = (calls.iter().find(|call| call.inside)).and_then(|call| call.place.clone());
+        live.stands = at.clone().map(|at| (place.stop, at));
+        self.change_calls(&root, |stack| stack.stopped(why, calls, more));
+        self.calls_stopped(&root);
+        let (window, _) = self.editor.tiled();
+        let here = window.buffer();
+        let looks = (self.editor.buffer(here)).is_some_and(|buffer| buffer.path().is_some())
+            && self.editor.prompt().is_none()
+            && self.debug_root(here) == root;
+        if looks {
+            self.offer_calls(&root);
+        }
+        let Some((path, row)) = &at else {
+            let said = format!("{program} stopped outside the project: {why}");
             return self.editor.echo_withheld_text(said);
         };
-        let row = *row as usize;
-        live.stands = Some((place.stop, (path.clone(), row)));
-        let (program, root) = (live.name.clone(), live.root().to_owned());
+        let row = *row;
         let (now, moved) = self.editor.line_since_built(path, row);
         let name = path.file_name().unwrap_or_default().to_string_lossy();
         let name = oso_dap::limits::shown(&name, MAX_NAME);
@@ -425,10 +485,7 @@ impl App {
             ""
         };
         let mut said = format!("{} stopped at {name}:{}{near}: {why}", program, now + 1);
-        let (window, _) = self.editor.tiled();
-        let here = window.buffer();
-        let in_code = (self.editor.buffer(here)).is_some_and(|buffer| buffer.path().is_some());
-        if in_code && self.editor.prompt().is_none() && self.debug_root(here) == root {
+        if looks {
             let column = VisitColumn::Chars(0);
             (self.editor).request_visit_at_column(
                 path.clone(),
@@ -470,42 +527,17 @@ impl App {
         text += &format!("\n{said}\n");
         self.editor.append_debug_output(live.output, &text);
         self.editor.set_debugging(live.output, false);
+        let over = Stack {
+            head: Head::Over(said.clone()),
+            ..Stack::default()
+        };
+        self.change_calls(live.root(), |stack| *stack = over);
         if failed && !live.ending {
-            self.show_output(live.output);
+            self.show_debugged_output(live.output);
         }
         self.editor.echo_withheld_text(said);
         self.debug_place_is_free();
     }
-}
-
-/// What is looked at just before the adapter starts, on the session's thread.
-fn gate(trust: TrustedRoot, named: Named, built: Program, adapter: PathBuf) -> Gate {
-    Box::new(move || {
-        let root = trust.path().to_owned();
-        let state = oso_platform::privacy::state_dir()
-            .ok_or("oso has no directory of its own for the debugger to run in")?;
-        let cwd = look::directory(&state)?;
-        let adapter = Executable::absolute(adapter).map_err(|e| e.to_string())?;
-        let program = program::look(&root, &named.program)?;
-        if program != built {
-            return Err(format!(
-                "{} was written since it was looked at",
-                named.program
-            ));
-        }
-        let launch = Launch::lldb(&program.path, &named.args, &root)
-            .map_err(|_| "The program's path is not UTF-8".to_owned())?;
-        // Last, as near to the start as can be.
-        trust.check()?;
-        Ok(Found {
-            adapter,
-            args: Vec::new(),
-            cwd,
-            root,
-            inherit: VARIABLES.map(str::to_owned).into(),
-            launch,
-        })
-    })
 }
 
 fn order(by: DebugStep, thread: i64) -> Order {
@@ -539,13 +571,6 @@ fn words(why: Why) -> &'static str {
         Why::Exception => "it failed",
         Why::Other => "the debugger does not say why",
     }
-}
-
-/// Where the regular file `path` is, links followed, if it is under `root`. It looks at the disk.
-fn within(root: &Path, path: &Path) -> Option<PathBuf> {
-    let root = fs::canonicalize(root).ok()?;
-    let path = fs::canonicalize(path).ok()?;
-    (path.starts_with(&root) && path.is_file()).then_some(path)
 }
 
 #[cfg(test)]

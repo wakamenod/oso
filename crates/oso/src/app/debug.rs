@@ -1,7 +1,7 @@
 //! The debugger in the app (ADR 0371): which adapter there is (`find`), what the person named to be
 //! debugged (`program`), whether a build made it (`made`), what is looked at on the disk before a start
-//! (`look`), the way to a start (`start`), the sessions that go on (`sessions`), and what the windows show of them
-//! (`shown`).
+//! (`look`), the way to a start (`start`), the sessions that go on (`sessions`), what the windows show of them
+//! (`shown`), and the window of a program's calls (`window`) with its rows (`stack`).
 //!
 //! Must not depend on: the window system or the drawing.
 //!
@@ -18,6 +18,7 @@ use super::{App, UserEvent};
 use made::Known;
 use sessions::{Live, StopPlace};
 use start::Starting;
+use window::Calls;
 
 mod find;
 mod look;
@@ -25,7 +26,9 @@ mod made;
 mod program;
 mod sessions;
 mod shown;
+mod stack;
 mod start;
+mod window;
 
 /// The most programs debugged at once.
 const MAX_SESSIONS: usize = 2;
@@ -40,6 +43,8 @@ pub(super) struct Debugger {
     known: Known,
     /// The buffer that the programs of each root print in.
     outputs: Vec<(PathBuf, BufferId)>,
+    /// The window of the calls of each root's programs.
+    windows: Vec<Calls>,
     /// How often breakpoints had changed when they were sent last.
     breakpoints: u64,
     /// What the marks shown were worked out from.
@@ -69,6 +74,10 @@ impl App {
                 DebugRequest::Go { buffer, by } => self.debug_goes(buffer, by),
                 DebugRequest::Quit { buffer } => self.quit_debugging(buffer),
                 DebugRequest::ShowOutput { buffer } => self.show_debug_output(buffer),
+                DebugRequest::ShowWindow { buffer } => self.show_calls(buffer),
+                DebugRequest::Visit { buffer, row } => self.visit_call(buffer, row),
+                DebugRequest::Climb { buffer, up } => self.climb(buffer, up),
+                DebugRequest::TurnOutput { buffer } => self.turn_calls(buffer),
             }
             self.request_redraw();
         }
@@ -83,15 +92,19 @@ impl App {
         match done {
             Done::Looked(looked) => self.debug_looked(looked),
             Done::News(number) => self.debug_news(number),
-            Done::Stands(place) => self.debug_stands(&place),
+            Done::Stands(place) => self.debug_stands(place),
         }
         self.request_redraw();
     }
 
-    /// The root that `buffer` is for: that of the programs that print in it, or its own.
+    /// The root that `buffer` is for: that of the programs that print or have their calls in it, or its
+    /// own.
     fn debug_root(&self, buffer: BufferId) -> PathBuf {
         let printed = self.debugger.outputs.iter().find(|(_, of)| *of == buffer);
-        printed.map_or_else(|| self.editor.run_root(buffer), |(root, _)| root.clone())
+        let calls = (self.debugger.windows.iter()).find(|calls| calls.buffer() == buffer);
+        (printed.map(|(root, _)| root))
+            .or_else(|| calls.map(|calls| &calls.root))
+            .map_or_else(|| self.editor.run_root(buffer), PathBuf::clone)
     }
 
     /// The buffer that the programs of `root` print in, if it is still there.

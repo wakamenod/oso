@@ -20,6 +20,7 @@ use oso_dap::ask::FileBreakpoints;
 use oso_dap::session::State;
 
 use super::sessions::Live;
+use super::window::Calls;
 use crate::app::App;
 use crate::app::runs::clock::next_second;
 
@@ -133,11 +134,22 @@ impl Fates {
 pub(super) struct Seen {
     breakpoints: u64,
     sessions: Vec<OfSession>,
+    /// The buffer of each window of calls, with the row chosen in it.
+    chosen: Vec<(BufferId, usize)>,
 }
 
-/// A session's number, how often its breakpoints' fates changed, where it stands, and the files shown with
-/// their revisions.
-type OfSession = (u64, u64, Option<(PathBuf, usize)>, Vec<(BufferId, u64)>);
+/// What is shown of a session.
+#[derive(Debug, PartialEq)]
+struct OfSession {
+    number: u64,
+    /// How often its breakpoints' fates changed.
+    fates: u64,
+    stands: Option<(PathBuf, usize)>,
+    /// The place of the caller that the person went up to.
+    caller: Option<(PathBuf, usize)>,
+    /// The files shown, with their revisions.
+    files: Vec<(BufferId, u64)>,
+}
 
 impl App {
     /// Has the windows show what is known of the programs now, if that changed.
@@ -148,14 +160,23 @@ impl App {
         let begun = |live: &&Live| !matches!(live.state(), State::Starting);
         let sessions = (self.debugger.live.iter().filter(begun))
             .map(|live| {
-                let stands = live.stands().map(|(path, _)| path.as_path());
-                let files = self.editor.debugged_files(live.root(), stands);
-                (
-                    live.number(),
-                    live.fates.changed,
-                    live.stands().cloned(),
+                let calls = (self.debugger.windows.iter()).find(|of| of.root == live.root());
+                let caller = calls
+                    .and_then(Calls::caller)
+                    .filter(|_| live.stands().is_some());
+                let path = |at: Option<&(PathBuf, usize)>| at.map(|(path, _)| path.clone());
+                let (stands, called) = (path(live.stands()), path(caller));
+                let mut files = self.editor.debugged_files(live.root(), stands.as_deref());
+                files.extend(self.editor.debugged_files(live.root(), called.as_deref()));
+                files.sort_unstable();
+                files.dedup();
+                OfSession {
+                    number: live.number(),
+                    fates: live.fates.changed,
+                    stands: live.stands().cloned(),
+                    caller: caller.cloned(),
                     files,
-                )
+                }
             })
             .collect::<Vec<_>>();
         let seen = Seen {
@@ -165,25 +186,38 @@ impl App {
                 self.editor.breakpoints_changed()
             },
             sessions,
+            chosen: (self.debugger.windows.iter())
+                .filter_map(|calls| Some((calls.buffer(), calls.chosen()?)))
+                .collect(),
         };
         if seen == self.debugger.seen {
             return;
         }
         let mut rows: Vec<(BufferId, DebugRows)> = Vec::new();
-        for (number, _, stands, files) in &seen.sessions {
+        for of in &seen.sessions {
             let Some(live) = self
                 .debugger
                 .live
                 .iter()
-                .find(|live| live.number() == *number)
+                .find(|live| live.number() == of.number)
             else {
                 continue;
             };
-            let stands = stands.as_ref().map(|(path, row)| (path.as_path(), *row));
-            for (id, _) in files {
+            for (id, _) in &of.files {
                 let refused = |path: &Path, row| live.fates.refused(&self.editor, path, row);
-                rows.push((*id, self.editor.debug_rows(*id, stands, refused)));
+                let stands = (of.stands.as_ref()).map(|(path, row)| (path.as_path(), *row));
+                let caller = (of.caller.as_ref()).map(|(path, row)| (path.as_path(), *row));
+                let caller = self.editor.debug_rows(*id, caller, |_, _| None).stopped;
+                let shown = self.editor.debug_rows(*id, stands, refused);
+                rows.push((*id, DebugRows { caller, ..shown }));
             }
+        }
+        for (buffer, row) in &seen.chosen {
+            let rows_of = DebugRows {
+                caller: Some(*row),
+                ..DebugRows::default()
+            };
+            rows.push((*buffer, rows_of));
         }
         self.debugger.seen = seen;
         if self.editor.set_debug_rows(rows) {
@@ -195,6 +229,7 @@ impl App {
     /// the editor how each program does.
     pub(in crate::app) fn debugger_states_due(&mut self) {
         let now = Instant::now();
+        self.calls_say_running(now);
         let programs = (self.debugger.live.iter())
             .map(|live| Debugged {
                 root: live.root().to_owned(),

@@ -157,7 +157,8 @@ impl WindowCells {
         // A conflict's markers are faded, as unnecessary code is (ADR 0335).
         (self.diagnostics.unnecessary).extend_from_slice(&self.review.markers);
         self.copy.fill((editor, terms), (id, screen));
-        (self.signs).fill(&self.gutter, editor.stopped_line_cells(id, screen));
+        let stopped = editor.stopped_line_cells(id, screen);
+        (self.signs).fill(&self.gutter, stopped, editor.caller_line_cells(id, screen));
         self.band.clear();
         self.band.extend(editor.current_line_cells(id, screen));
         self.pane

@@ -603,6 +603,11 @@ mod tests {
         "debug-step",
         "debug-toggle-breakpoint",
         "debug-list-breakpoints",
+        "debug-show-window",
+        "debug-visit",
+        "debug-up",
+        "debug-down",
+        "debug-toggle-output",
         // Who may drive the editor.
         "agent-channel-allow",
         "agent-channel-start",

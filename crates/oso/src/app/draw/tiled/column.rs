@@ -16,14 +16,23 @@ pub(super) struct SignColumn {
     dots: Vec<Option<DebugMark>>,
     /// The band of the line where a program under the debugger stands, over the text (ADR 0371).
     pub(super) stopped: Vec<CellRect>,
+    /// The band of the line of the caller that the person went up to.
+    pub(super) caller: Vec<CellRect>,
 }
 
 impl SignColumn {
-    pub(super) fn fill(&mut self, gutter: &Gutter, stopped: Option<CellRect>) {
+    pub(super) fn fill(
+        &mut self,
+        gutter: &Gutter,
+        stopped: Option<CellRect>,
+        caller: Option<CellRect>,
+    ) {
         self.bars.clear();
         self.dots.clear();
         self.stopped.clear();
         self.stopped.extend(stopped);
+        self.caller.clear();
+        self.caller.extend(caller);
         let bars = gutter.signs().iter();
         (self.bars).extend(bars.map(|sign| sign.and_then(severity_face)));
         let marks = gutter.marks().iter();
@@ -34,6 +43,7 @@ impl SignColumn {
     pub(super) fn hide_debugger(&mut self) {
         self.dots.clear();
         self.stopped.clear();
+        self.caller.clear();
     }
 
     /// Whether the window has no such column.

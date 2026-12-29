@@ -474,6 +474,9 @@ pub enum Face {
     /// The arrow where that line has a breakpoint: in red, far from the other in lightness too, so that
     /// the two are told apart without their hue.
     StoppedArrowBreak,
+    /// The band of the line of a caller that the person went up to, and of its row in `*debug*` (ADR
+    /// 0371): the neutral behind the person's words in a native session.
+    CallerLine,
     /// An entry of the key list after a prefix key that is itself a prefix or opens a menu, on
     /// a list's surface (ADR 0117). Its other words have a menu's faces.
     KeyListPrefix,

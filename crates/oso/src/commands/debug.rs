@@ -6,7 +6,7 @@
 //! - Each is `Person`: no agent starts, steps or ends a program, sets a breakpoint, or learns of one.
 //! - What may be a secret is given to no program: an adapter tells its arguments on.
 
-use oso_core::buffer::BufferId;
+use oso_core::buffer::{BufferId, Mode};
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
 use oso_core::editor::{DebugRequest, DebugStep, Editor};
 use oso_core::minibuffer::KeyAnswer;
@@ -134,6 +134,46 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
+        name: "debug-show-window",
+        doc: "Show the window of the program under the debugger beside the code: how it does, and the calls that led to where it stands.\n\nIt opens by itself at the first stop after a start, unless every other window shows a session, a terminal or a page: then this command puts it below the code. There `n`, `s`, `f` and `c` step, `RET` goes to a call or opens the calls outside the project, `u` and `j` go to the caller and back, `o` shows what the program printed, and `q` closes the window, and the program goes on. Agents never see it.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: |ctx, _| ask(ctx, |buffer| DebugRequest::ShowWindow { buffer }),
+        state: None,
+    },
+    Command {
+        name: "debug-visit",
+        doc: "Go to the call on this line of the debugger's window, or open or close the calls outside the project.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: visit,
+        state: None,
+    },
+    Command {
+        name: "debug-up",
+        doc: "Look at the caller of the call you look at, in the program that stands under the debugger.\n\nIts line gets a grey band. The program stays where it stands, in yellow. Calls outside the project are passed over until you open them in the debugger's window.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: |ctx, _| ask(ctx, |buffer| DebugRequest::Climb { buffer, up: true }),
+        state: None,
+    },
+    Command {
+        name: "debug-down",
+        doc: "Look at the call that the one you look at made: back from `debug-up`, towards where the program stands.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: |ctx, _| ask(ctx, |buffer| DebugRequest::Climb { buffer, up: false }),
+        state: None,
+    },
+    Command {
+        name: "debug-toggle-output",
+        doc: "Show what the program printed in the place of the debugger's window, or that window again.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: |ctx, _| ask(ctx, |buffer| DebugRequest::TurnOutput { buffer }),
+        state: None,
+    },
+    Command {
         name: "debug-toggle-breakpoint",
         doc: "Set a breakpoint on this line, where a debugger is to stop, or take the one here away.\n\nIt shows as a dot at the left of the line, and goes with the line as you edit. With several cursors it sets one on each of their lines that has none, or takes them all away if each has one. A file that you close keeps its breakpoints until oso ends.",
         args: ArgSpec::None,
@@ -219,6 +259,21 @@ fn ask(
     super::not_in_prompt(ctx)?;
     let buffer = ctx.editor.window().buffer();
     ctx.editor.request_debug(request(buffer));
+    Ok(())
+}
+
+/// `RET` in the debugger's window: nothing elsewhere.
+fn visit(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    super::not_in_prompt(ctx)?;
+    let (window, shown) = ctx.editor.current();
+    if shown.mode() != Mode::Debug {
+        return Err(CommandError::new("Not in the debugger's window"));
+    }
+    let row = (shown.text())
+        .offset_to_point(window.selections.primary().cursor)
+        .row;
+    let buffer = window.buffer();
+    (ctx.editor).request_debug(DebugRequest::Visit { buffer, row });
     Ok(())
 }
 

@@ -67,6 +67,8 @@ pub struct Debugged {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct DebugRows {
     pub stopped: Option<usize>,
+    /// The line of the caller that the person went up to, or its row in `*debug*`.
+    pub caller: Option<usize>,
     /// The breakpoints not placed, in order, each with why.
     pub refused: Vec<(usize, String)>,
 }
@@ -145,7 +147,11 @@ impl Editor {
                 Some((*row, why))
             })
             .collect();
-        DebugRows { stopped, refused }
+        DebugRows {
+            stopped,
+            caller: None,
+            refused,
+        }
     }
 
     /// The rows of `buffer` that the debugger has something to show at, if any.
@@ -169,10 +175,23 @@ impl Editor {
     /// The cells of the band on the line of the tiled window `id` where a program stands, as `screen` shows
     /// it: every view row the line takes, or the one that hides it in a fold.
     pub fn stopped_line_cells(&self, id: WindowId, screen: &Screen) -> Option<CellRect> {
+        self.debug_band(id, screen, |rows| rows.stopped)
+    }
+
+    /// As [`Self::stopped_line_cells`], of the line of the caller that the person went up to.
+    pub fn caller_line_cells(&self, id: WindowId, screen: &Screen) -> Option<CellRect> {
+        self.debug_band(id, screen, |rows| rows.caller)
+    }
+
+    fn debug_band(
+        &self,
+        id: WindowId,
+        screen: &Screen,
+        row: impl Fn(&DebugRows) -> Option<usize>,
+    ) -> Option<CellRect> {
         let (window, buffer, regions) = self.window_in_tree(id)?;
-        let row = self.debug_rows_of(window.buffer())?.stopped?;
-        let line = display_row(buffer, row);
-        line_band(line, regions.text, screen)
+        let row = row(self.debug_rows_of(window.buffer())?)?;
+        line_band(display_row(buffer, row), regions.text, screen)
     }
 
     /// What the header of the selected window, which shows `id`, says of a program under the debugger: of
