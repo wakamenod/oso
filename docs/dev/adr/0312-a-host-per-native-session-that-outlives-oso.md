@@ -12,7 +12,7 @@
   restart carries with its pipes or resumes (2026-12-15); "A reader on its own end, as amended"
   (2026-12-18); "A host that cannot be verified, as amended" (2026-12-19); "The hosts looked at
   before a restart, as amended" planned (2026-12-19) and built (2026-12-20); "An end already
-  told, as amended" (2026-12-20); "A host that did not start, as amended" (2026-12-29); amended by 0341 (what is kept is the driver's to say, 2026-12-22,
+  told, as amended" (2026-12-20); "A host that did not start, as amended" and "The wait for a new host's hello, as amended" (2026-12-29); amended by 0341 (what is kept is the driver's to say, 2026-12-22,
   not built yet; a host of a driver not known is left alone, 2026-12-24)
 - Date: 2026-12-13
 
@@ -590,7 +590,8 @@ Built on 2026-12-14, behind a dev switch, with the author's three choices, each 
   `just dev` and `just run-dev` build it there. Only the switch is dev code: `release-safety`
   checks that its name is in no release build. If the host refuses its start, says nothing
   within `QUIET_PEER` or goes, the session starts as before, and the log says so. (Since
-  2026-12-29 the person is told too: "A host that did not start, as amended".)
+  2026-12-29 the person is told too: "A host that did not start, as amended"; and its hello has
+  15 s: "The wait for a new host's hello, as amended".)
 - **The start.** oso spawns the host through `oso-platform::process`: no arguments, in `/`, in a
   session of its own, one end of a pair as its descriptor 3, the session's project left out of
   its `PATH`, which `claude` gets from it. The start carries `claude`'s variables by value: the
@@ -1347,7 +1348,7 @@ all that was said.
 - It is said last of what the start says. A session that ended meanwhile says nothing of it.
 - **Every reason counts:** the host's program is missing or no program; oso has no state directory,
   or could not prepare the start; the system did not start the host; the host was killed, ended,
-  refused, answered otherwise or said nothing within `QUIET_PEER`. A host that ended before its hello
+  refused, answered otherwise or said nothing in time. A host that ended before its hello
   is told apart by its exit status (its sandbox, its socket or the session's program, its
   signature), which oso waits for at most 500 ms.
 - **REASON is one of oso's own fixed phrases.** The error itself, which may name a path or a
@@ -1358,6 +1359,26 @@ all that was said.
 - **When a host is used is unchanged**, and so is the wire.
 - **Code.** `sessions/stream/host/no_host.rs` holds the reasons; the start thread's report carries
   one (`start::Ready::no_host`). Flow: `hosted_no_host`.
+
+## The wait for a new host's hello, as amended
+
+Amended on 2026-12-29: 15 s in place of 2 s (the author, 2026-12-29).
+
+- **What was found.** macOS checks a new host file as it first runs, before any line of the
+  host's: about 250 ms on a quiet Mac, and new files wait for each other. On a busy Mac hosts
+  were later than 2 s, and their sessions ran without one.
+- **Now** oso gives a host it has just started 15 s (`HELLO_WAIT`) to take its start and to say its
+  hello, the two together: each read and write has what is left of it, as a large start goes over
+  in parts.
+- **`QUIET_PEER` stays 2 s**, and bounds all it did but this: what a host already running, or its
+  peer, says, and the host's own read of its start, which oso writes at once.
+- **What a host that hangs costs.** Its session starts without it after 15 s, not 2 s. Until then the
+  session is starting: what the person sends is queued, `oso-restart` waits for it, and an agent
+  that started it has no answer. A resume on opencode is refused as late. The UI waits for
+  nothing. A host that ends is seen at once, as before.
+- **The trust is looked at again** before oso starts the session itself after a host failed, as that
+  look may now be 15 s old. If it was taken back, the session does not start.
+- **Code.** `HELLO_WAIT` in `sessions/stream/host/no_host.rs`.
 
 ## Changes to accepted ADRs
 

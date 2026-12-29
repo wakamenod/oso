@@ -436,11 +436,11 @@ fn prepare(mut order: Order, send: &(dyn Fn(Report) + Sync)) {
         brief,
         ..
     } = order;
-    if let Err(why) = still_gated(&runs, gate.as_ref(), claim, trusted.as_ref()) {
-        return refuse(why);
-    }
+    let native = runs.native();
+    let gated = || still_gated(native, gate.as_ref(), claim.as_ref(), trusted.as_ref());
     let set = set(&found.path, &id).into_iter().chain(own).collect();
-    let run = match start_runs(runs, &launch, &directory, project.as_deref(), set, brief) {
+    let place = (directory.as_path(), project.as_deref());
+    let run = match gated().and_then(|()| start_runs(runs, &launch, place, set, brief, &gated)) {
         Ok(run) => run,
         Err(why) => return refuse(why),
     };
@@ -497,25 +497,24 @@ fn look_again(token: u64, id: &SessionId, send: &(dyn Fn(Report) + Sync)) {
 }
 
 /// A native session has no trust question of Claude Code's: oso's trust is its gate, looked at
-/// again just before the spawn, after the baseline's wait (ADR 0165, Q5), or its space's
+/// again just before the spawn, after the baseline's wait (ADR 0165, Q5), and before oso's own
+/// after a host failed (ADR 0312, "The wait for a new host's hello, as amended"), or its space's
 /// (ADR 0176); one admitted by its worktree's claim is judged whole again first.
 ///
 /// # Errors
 ///
 /// Why it does not start.
 fn still_gated(
-    runs: &Runs,
+    native: bool,
     gate: Option<&space_gate::SpaceGate>,
-    claim: Option<trust::Admitted>,
+    claim: Option<&trust::Admitted>,
     trusted: Option<&TrustedRoot>,
 ) -> Result<(), String> {
-    claim.map_or(Ok(()), |claim| claim.again())?;
+    claim.map_or(Ok(()), trust::Admitted::again)?;
     match gate {
         Some(gate) if gate.revoked() => Err(space_gate::TAKEN_BACK.to_owned()),
         Some(_) => Ok(()),
-        None if runs.native()
-            && !trusted.is_some_and(|root| !root.revoked() && !root.replaced()) =>
-        {
+        None if native && !trusted.is_some_and(|root| !root.revoked() && !root.replaced()) => {
             Err("The session did not start: its project is no longer trusted".to_owned())
         }
         None => Ok(()),
