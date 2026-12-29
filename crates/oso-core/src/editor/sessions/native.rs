@@ -388,6 +388,8 @@ pub enum NativeAction {
     EditQueued,
     /// On a queued message's row: drop it.
     DropQueued,
+    /// On a shell command's row: its output goes with the next message (ADR 0374).
+    SendOutput,
     /// On a queued message's row: move it this many places, up if negative.
     MoveQueued(isize),
     /// From a request's line (ADR 0182): allow the call, or approve the plan.

@@ -63,6 +63,7 @@ use super::shown::{LineStart, Style};
 use super::when::When;
 use crate::sessions::driver::event::call;
 use crate::sessions::driver::event::turn::{Fault, How};
+use crate::sessions::send::output::{outputs_of, parted};
 
 /// What stands in the first two columns of a nested row, a subagent's or an open row's call.
 pub const GUIDE: &str = "│ ";
@@ -209,6 +210,43 @@ fn blank_mark(mark: &str, empty: bool) -> &str {
     }
 }
 
+/// Puts `text`, a message of the person's, `mark` before it, in `faces`, as [`Rendered::said`] has
+/// them. The outputs of their commands in it are one line while folded (ADR 0374): `open` is whether
+/// they show, or `None` where they cannot be opened yet, which no sign says otherwise.
+fn persons(
+    out: &mut Rendered,
+    mark: &str,
+    (text, open): (&str, Option<bool>),
+    faces: (Face, Face),
+) {
+    let Some((wrote, outputs)) = parted(text) else {
+        return out.said(mark, text, faces);
+    };
+    let mut mark = mark;
+    if !wrote.is_empty() {
+        out.said(mark, wrote, faces);
+        mark = "  ";
+    }
+    let sign = match open {
+        Some(true) => "▾",
+        Some(false) => "▸",
+        None => " ",
+    };
+    out.said(mark, &format!("{sign} {}", outputs_of(outputs)), faces);
+    if open == Some(true) {
+        out.said("  ", outputs, faces);
+    }
+}
+
+/// How many lines [`persons`] puts.
+pub fn persons_lines(text: &str, folded: bool) -> usize {
+    let lines = |text: &str| text.lines().count();
+    match parted(text) {
+        None => lines(text).max(1),
+        Some((wrote, outputs)) => lines(wrote) + 1 + if folded { 0 } else { lines(outputs) },
+    }
+}
+
 /// Puts the row of a message that starts a turn and is not the person's, another session's
 /// (ADR 0200) or oso's wake (ADR 0302), folded or open, for a window `width` cells wide.
 fn not_the_persons(out: &mut Rendered, row: &Row, width: usize) {
@@ -246,7 +284,12 @@ pub fn render_with(row: &Row, directory: &Path, (width, pictures): (usize, bool)
     let follow = format!("{indent}  ");
     match &row.kind {
         Kind::Prompt(text) => {
-            out.said("〉", text, (Face::PromptMark, Face::Said));
+            persons(
+                &mut out,
+                "〉",
+                (text, Some(!row.folded)),
+                (Face::PromptMark, Face::Said),
+            );
             if let Some(unread) = row.unread {
                 out.put(&format!("  {}\n", unread.words()), Some(Face::Dim));
             }

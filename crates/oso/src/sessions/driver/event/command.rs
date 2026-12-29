@@ -8,7 +8,7 @@
 
 mod secret;
 
-pub use secret::may_hold_secret;
+pub use secret::{may_hold_secret, output_may_hold_secret};
 
 /// The most of a command's text kept, in bytes.
 pub const MAX_KEPT: usize = 2048;

@@ -111,7 +111,7 @@ fn the_message_edited_taken_back_or_dropped_ends_the_edit() {
     assert_eq!(queue.take_back(a).as_deref(), Some("a"));
     assert_eq!(queue.editing(), None);
     queue.edit(b).unwrap();
-    assert!(queue.drop_one(b));
+    assert!(queue.take_back(b).is_some());
     assert_eq!(queue.editing(), None);
     assert_eq!(queue.send("c".into(), IDLE), Sent::Now("c".into()));
 }

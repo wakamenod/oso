@@ -20,17 +20,20 @@
 
 use std::path::{Path, PathBuf};
 
-use oso_core::buffer::{Buffer, BufferId, DiskState};
+use oso_core::buffer::{Buffer, BufferId, DiskState, Mode};
 use oso_core::editor::Editor;
 
-use super::{SECRET, TOO_LONG};
+use super::{Composing, SECRET, TOO_LONG};
 use crate::app::App;
 use crate::app::draw::attached_room;
 use crate::commands::agent_sessions::{NO_SOURCE, Reference, Referred, referred, standing};
 use crate::sessions::driver::Driver;
-use crate::sessions::native::attaches::{Attaches, Draft, FileNamed, Stands, Unread, attaches};
+use crate::sessions::native::attaches::{
+    Attaches, Draft, FileNamed, Stands, Unread, attaches, with_outputs,
+};
 use crate::sessions::native::queue::{MAX_MESSAGE, Message};
 use crate::sessions::native::side;
+use crate::sessions::send::output::with_blocks;
 use crate::sessions::send::{self, Named, Names, To, opens_mention, starts_command};
 use crate::sessions::worker::SessionKey;
 
@@ -39,8 +42,9 @@ use crate::sessions::worker::SessionKey;
 pub(in crate::app::sessions::hosting::native) struct Referring {
     /// The draft as it was last read.
     read: Option<Read>,
-    /// What the row, or a send that stopped, last told the person.
-    said: Option<Stands>,
+    /// What the row, or a send that stopped, last told the person: what the names stand for, and the
+    /// commands whose output goes.
+    said: Option<(Stands, Vec<u64>)>,
     /// The files the row, or a send that stopped, last told of.
     said_files: Vec<PathBuf>,
     /// The row's words.
@@ -54,15 +58,41 @@ struct Read {
     revision: u64,
     names: Names,
     bytes: usize,
+    /// The text was read, and not only looked at for an `@`.
+    whole: bool,
     command: bool,
     side: bool,
     /// It is a shell command: neither its names nor its files are references.
     shell: bool,
+    /// It takes no command's output (ADR 0374): a slash command, a side question or a shell command.
+    no_output: bool,
+    /// It holds nothing but blanks.
+    empty: bool,
+    /// Why nothing can go after it.
+    open: Option<&'static str>,
     refuses: Option<&'static str>,
 }
 
-/// What a send's names stood for as the person sent it.
-pub(in crate::app::sessions::hosting::native) type Stood = Vec<(Reference, Referred)>;
+/// What a draft takes with it now.
+struct Now {
+    /// What its names stand for.
+    stands: Stands,
+    /// The commands whose output goes (ADR 0374).
+    outputs: Vec<u64>,
+    /// The files the list put in it.
+    files: Vec<PathBuf>,
+    /// The row's words.
+    row: Option<Attaches>,
+}
+
+/// What goes with a send, as the person sent it.
+#[derive(Debug, Default)]
+pub(in crate::app::sessions::hosting::native) struct Stood {
+    /// What its names stood for.
+    names: Vec<(Reference, Referred)>,
+    /// The commands whose output goes (ADR 0374).
+    outputs: Vec<u64>,
+}
 
 impl Read {
     fn of(text: &str, id: BufferId, revision: u64) -> Self {
@@ -75,7 +105,7 @@ impl Read {
         let side = side::typed(text).is_some();
         let command = starts_command(text.trim_start().chars()) && !side;
         // What is put after it would be inside.
-        let refuses = if command || names.named.is_empty() {
+        let open = if command {
             None
         } else if names.open_fence {
             Some("Close the code block first")
@@ -84,14 +114,19 @@ impl Read {
         } else {
             None
         };
+        let refuses = open.filter(|_| !names.named.is_empty());
         Self {
             buffer: id,
             revision,
             names,
             bytes: text.len(),
+            whole: true,
             command,
             side,
             shell,
+            no_output: text.trim_start().starts_with('/') || shell,
+            empty: text.trim().is_empty(),
+            open,
             refuses,
         }
     }
@@ -127,12 +162,29 @@ impl Read {
     }
 }
 
+impl Composing {
+    /// The commands whose output goes with the draft, as last read.
+    fn outputs_read(&self) -> Vec<u64> {
+        match &self.referring.read {
+            Some(read) => self.outputs_now(read.no_output, read.empty),
+            None => Vec::new(),
+        }
+    }
+
+    /// Whether a send of the draft, as last read, sends outputs alone.
+    pub(super) fn sends_outputs_alone(&self) -> bool {
+        self.referring.read.as_ref().is_some_and(|read| read.empty)
+            && !self.outputs_read().is_empty()
+    }
+}
+
 /// Whether one of the names `named` in composer `id` was neither chosen nor shown since.
 fn untold(editor: &Editor, id: BufferId, named: &[Named]) -> bool {
     (named.iter()).any(|named| !editor.is_chosen(id, &named.range))
 }
 
-/// The text of `buffer`, if a send would take it, or why not: it holds a secret, or is too long.
+/// The text of `buffer`, if a send would take it, or why not: it holds a secret, as a yank of one makes
+/// it, or is too long.
 fn sendable(buffer: &Buffer) -> Result<String, &'static str> {
     if buffer.is_secret() {
         return Err(SECRET);
@@ -195,8 +247,10 @@ impl App {
         let Some(native) = self.hosting.natives.map.get_mut(&key) else {
             return;
         };
-        let (host, referring) = (native.buffer, &mut native.composing.referring);
+        let host = native.buffer;
         (self.editor).set_reads_mentions(host, native.driver == Driver::Claude);
+        let waits = !native.composing.outputs_now(false, false).is_empty();
+        let referring = &mut native.composing.referring;
         let buffer = (native.composing.buffer)
             .and_then(|id| self.editor.buffer(id).map(|buffer| (id, buffer)));
         let Some((id, buffer)) = buffer else {
@@ -205,14 +259,26 @@ impl App {
         };
         let revision = buffer.revision();
         let read = &mut referring.read;
-        if (read.as_ref()).is_none_or(|read| (read.buffer, read.revision) != (id, revision)) {
-            // Its first bytes say whether there is any, in most drafts.
+        let same =
+            |read: &Read| (read.buffer, read.revision) == (id, revision) && (read.whole || !waits);
+        if !read.as_ref().is_some_and(same) {
+            // Its first bytes say whether there is any, in most drafts, and so does an output that waits.
             let any = (buffer.text().chunks()).any(|chunk| chunk.contains(['@', '＠']));
-            let text = any.then(|| sendable(buffer).ok()).flatten();
-            *read = Some(Read::of(&text.unwrap_or_default(), id, revision));
+            let whole = any || waits;
+            let text = whole.then(|| sendable(buffer));
+            let refused = matches!(text, Some(Err(_)));
+            let text = text.and_then(Result::ok).unwrap_or_default();
+            let of = Read::of(&text, id, revision);
+            *read = Some(Read {
+                whole,
+                no_output: of.no_output || refused,
+                ..of
+            });
         }
         let none = (read.as_ref())
-            .is_none_or(|read| read.names.named.is_empty() && read.files(&self.editor).is_empty());
+            .is_none_or(|read| read.names.named.is_empty() && read.files(&self.editor).is_empty())
+            && native.composing.outputs_read().is_empty();
+        let referring = &mut native.composing.referring;
         if none {
             (referring.said, referring.row) = (None, None);
             referring.said_files.clear();
@@ -223,25 +289,24 @@ impl App {
             return;
         }
         self.editor.set_attached(host, true);
-        let Some((stands, files, row)) = self.stand_now(key) else {
+        let Some(now) = self.stand_now(key) else {
             return;
         };
         let told = (carrier.and_then(|id| self.editor.frame().attached(id)))
-            .zip(row.as_ref())
+            .zip(now.row.as_ref())
             .is_some_and(|(cells, row)| row.tells(attached_room(cells)));
         if let Some(native) = self.hosting.natives.map.get_mut(&key) {
             let referring = &mut native.composing.referring;
-            referring.row = row;
+            referring.row = now.row;
             if told {
-                referring.said = Some(stands);
-                referring.said_files = files;
+                referring.said = Some((now.stands, now.outputs));
+                referring.said_files = now.files;
             }
         }
     }
 
-    /// What the names in native session `key`'s draft, as last read, stand for now, the files the list
-    /// put in it, and its row's words.
-    fn stand_now(&self, key: SessionKey) -> Option<(Stands, Vec<PathBuf>, Option<Attaches>)> {
+    /// What native session `key`'s draft, as last read, takes with it now.
+    fn stand_now(&self, key: SessionKey) -> Option<Now> {
         let native = self.hosting.natives.map.get(&key)?;
         let read = native.composing.referring.read.as_ref()?;
         let source = self.editor.reference_source();
@@ -258,7 +323,27 @@ impl App {
             .collect();
         let row = attaches(&stands, &read.draft(to, &files));
         let files = files.into_iter().map(|file| file.path).collect();
-        Some((stands, files, row))
+        let now = |stands, outputs, row| Now {
+            stands,
+            outputs,
+            files,
+            row,
+        };
+        let outputs = native.composing.outputs_read();
+        if outputs.is_empty() {
+            return Some(now(stands, outputs, row));
+        }
+        if let Some(why) = read.open {
+            return Some(now(stands, outputs, Some(Attaches::warning(why))));
+        }
+        let goes: Vec<_> = native.composing.shell.outputs_of(&outputs).collect();
+        let names: Vec<String> = goes.iter().map(|it| it.name.clone()).collect();
+        let code = stands.iter().filter_map(|(_, stands)| stands.as_ref().ok());
+        // A blank line before each.
+        let bytes = read.bytes
+            + code.map(|standing| standing.bytes).sum::<usize>()
+            + goes.iter().map(|it| it.block.len() + 2).sum::<usize>();
+        Some(now(stands, outputs, with_outputs(row, &names, bytes)))
     }
 
     /// The file at `path`, one a draft names, as it was last seen: nothing here waits for a disk.
@@ -284,6 +369,19 @@ impl App {
             directory: directory.unwrap_or(Path::new("")),
             driver,
         }
+    }
+
+    /// The composer of native session `key` and what it holds, or why a send takes none of it.
+    pub(super) fn composer_draft(
+        &mut self,
+        key: SessionKey,
+    ) -> Option<Result<(BufferId, String), &'static str>> {
+        let id = self.composer(key)?;
+        let buffer = self.editor.buffer(id)?;
+        if buffer.mode() != Mode::Composer {
+            return Some(Err("This buffer is no longer the composer"));
+        }
+        Some(sendable(buffer).map(|text| (id, text)))
     }
 
     /// Whether native session `key`'s draft may go now with what its names stand for, which is given
@@ -335,17 +433,20 @@ impl App {
         let refuses = read.refuses.is_some();
         let no_files = read.files(&self.editor).is_empty();
         native.composing.referring.read = Some(read);
-        if named.is_empty() && no_files {
-            return Ok(Vec::new());
+        let outputs = native.composing.outputs_read();
+        if named.is_empty() && no_files && outputs.is_empty() {
+            return Ok(Stood::default());
         }
         let point = self.editor.current().0.selections.primary().cursor;
         let first = named.first().map_or(point, |named| named.range.start);
-        let (stands, files, row) = self.stand_now(key).ok_or(GONE)?;
+        let Now {
+            stands, files, row, ..
+        } = self.stand_now(key).ok_or(GONE)?;
         let row = row.ok_or(GONE)?;
         let untold = untold(&self.editor, id, &named);
         // One the fix brought in is not among those that waited.
         let held = held.filter(|held| {
-            let has = |reference| held.iter().any(|(of, _)| *of == reference);
+            let has = |reference| held.names.iter().any(|(of, _)| *of == reference);
             references.iter().all(|&reference| has(reference))
         });
         if !untold
@@ -368,10 +469,12 @@ impl App {
         let native = self.hosting.natives.map.get_mut(&key).ok_or(GONE)?;
         let referring = &mut native.composing.referring;
         let told = |file| referring.said_files.contains(file);
-        // Without a name nothing else than the files was to be told.
-        let moved = held.is_none() && !named.is_empty() && referring.said.as_ref() != Some(&stands);
+        let now = (stands, outputs);
+        // Without a name or an output nothing else than the files was to be told.
+        let alone = named.is_empty() && now.1.is_empty();
+        let moved = held.is_none() && !alone && referring.said.as_ref() != Some(&now);
         if untold || moved || !files.iter().all(told) {
-            referring.said = Some(stands);
+            referring.said = Some(now);
             referring.said_files = files;
             let whole = row.whole().to_owned();
             referring.row = Some(row);
@@ -384,14 +487,19 @@ impl App {
         if let Some(held) = held {
             return Ok(held);
         }
-        if named.is_empty() {
-            return Ok(Vec::new());
+        let (_, outputs) = now;
+        if references.is_empty() {
+            return Ok(Stood {
+                names: Vec::new(),
+                outputs,
+            });
         }
         let source = self.editor.reference_source().ok_or(NO_SOURCE)?;
         let room = MAX_MESSAGE.saturating_sub(text.len());
         (references.into_iter())
             .map(|of| referred(&source, of, command, room).map(|referred| (of, referred)))
-            .collect::<Result<Stood, _>>()
+            .collect::<Result<Vec<_>, _>>()
+            .map(|names| Stood { names, outputs })
             .map_err(|why| Stop::at(why.to_string(), id, first))
     }
 
@@ -403,7 +511,7 @@ impl App {
         typed: String,
         stood: &Stood,
     ) -> Option<Message> {
-        if stood.is_empty() {
+        if stood.names.is_empty() && stood.outputs.is_empty() {
             return Some(typed.into());
         }
         let message = self.together(key, &typed, stood);
@@ -414,13 +522,19 @@ impl App {
         let native = self.hosting.natives.map.get(&key).ok_or(GONE)?;
         let read = native.composing.referring.read.as_ref().ok_or(GONE)?;
         let to = self.composer_to(key, native.driver);
-        let text = send::expanded(typed, &read.names.named, stood, to, read.command);
+        let text = send::expanded(typed, &read.names.named, &stood.names, to, read.command);
         let text = text.map_err(|_| Stop {
             why: "The message is over 64 KiB with what goes with it".to_owned(),
             at: (native.composing.buffer).zip(read.names.named.first().map(|it| it.range.start)),
             withheld: false,
         })?;
-        Ok(Message::new(text, typed))
+        // Those still kept: one of a session that began anew is gone.
+        let blocks = native.composing.shell.outputs_of(&stood.outputs);
+        let text = with_blocks(&text, blocks.map(|it| it.block.as_str()));
+        if text.len() > MAX_MESSAGE {
+            return Err("The message is over 64 KiB with the outputs that go with it".into());
+        }
+        Ok(Message::new(text, typed).with_outputs(stood.outputs.clone()))
     }
 
     /// Puts point at `offset` of composer `id`, if it is selected.

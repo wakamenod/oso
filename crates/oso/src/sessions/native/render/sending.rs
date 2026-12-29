@@ -63,7 +63,7 @@ pub fn sending_rows(rows: &Rows, program: &str) -> Rendered {
                 out.put(&from, Some(Face::Dim));
                 out.said("  ", text, (Face::Dim, Face::Dim));
             }
-            (None, None) => out.said(mark, text, (Face::Dim, Face::Dim)),
+            (None, None) => super::persons(&mut out, mark, (text, None), (Face::Dim, Face::Dim)),
         }
         if ended {
             let back = if sent.persons { BRINGS_BACK } else { "" };

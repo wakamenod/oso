@@ -4,6 +4,7 @@
 //! Must not depend on: the UI, or what runs the command; the host says what it wrote.
 
 use super::{Kind, RowChange, Rows};
+use crate::sessions::send::output::parted;
 
 /// The most lines of its output a row holds.
 pub const MAX_LINES: usize = 12;
@@ -21,6 +22,21 @@ pub struct Shelled {
     /// Whether it wrote more than those.
     pub more: bool,
     pub how: How,
+    pub goes: Goes,
+}
+
+/// Whether a command's output goes to the session.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Goes {
+    /// It went, or there is none kept to go.
+    #[default]
+    No,
+    /// With the next message.
+    Next,
+    /// It may hold a secret: once the person allows it.
+    Held,
+    /// The person took it out.
+    Out,
 }
 
 /// Where a command is.
@@ -46,6 +62,7 @@ impl Shelled {
             lines: Vec::new(),
             more: false,
             how: How::Running,
+            goes: Goes::No,
         }
     }
 
@@ -70,9 +87,96 @@ impl Shelled {
     }
 }
 
+/// Whether a row of `kind` is the person's message with outputs in it, which stand folded, as they stand
+/// above it already.
+pub(super) fn holds_outputs(kind: &Kind) -> bool {
+    matches!(kind, Kind::Prompt(text) if parted(text).is_some())
+}
+
 impl Rows {
     /// Adds the row of `command`, which ended.
     pub fn shelled(&mut self, command: Shelled) -> RowChange {
         self.push(Kind::Shelled(Box::new(command)), 0, false)
+    }
+
+    /// Whether command `number`'s output goes changed: its row, if it has one that said otherwise.
+    pub fn shelled_goes(&mut self, number: u64, goes: Goes) -> Option<RowChange> {
+        let at = (self.rows.iter())
+            .rposition(|row| matches!(&row.kind, Kind::Shelled(it) if it.number == number))?;
+        match &mut self.rows[at].kind {
+            Kind::Shelled(it) if it.goes != goes => it.goes = goes,
+            _ => return None,
+        }
+        Some(RowChange::Changed(at))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use oso_core::rope::Rope;
+
+    use super::*;
+    use crate::sessions::driver::Driver;
+    use crate::sessions::native::render::{persons_lines, render, sending_rows};
+    use crate::sessions::send::output::{Output, with_blocks};
+
+    /// The outputs in the person's message are one line, which opens on all that went.
+    #[test]
+    fn the_outputs_in_a_message_stand_folded_and_open() {
+        let output = Output::of("ls", &Rope::from("a\nb\n"), "done".into());
+        let block = output.block(Driver::Claude);
+        for (wrote, shown) in [
+            ("why?\nsay", "〉why?\n  say\n  ▸ output of ! ls\n"),
+            ("", "〉▸ output of ! ls\n"),
+        ] {
+            let mut rows = Rows::new("/w".into());
+            let text = with_blocks(wrote, [&*block]);
+            rows.push(Kind::Prompt(text.clone()), 0, false);
+            let drawn = |rows: &Rows| {
+                let row = &rows.rows()[0];
+                let drawn = render(row, Path::new("/w"), 80).text;
+                assert_eq!(drawn.lines().count(), persons_lines(&text, row.folded));
+                drawn
+            };
+            assert_eq!(drawn(&rows), shown);
+            assert_eq!(rows.toggle(0, None), Some(RowChange::Changed(0)));
+            let open = drawn(&rows);
+            assert!(open.contains("▾ output of ! ls\n"), "{open}");
+            assert!(open.ends_with("  ```\n  a\n  b\n  ```\n"), "{open}");
+        }
+        let mut rows = Rows::new("/w".into());
+        rows.push(Kind::Prompt("why?".into()), 0, false);
+        assert_eq!(rows.toggle(0, None), None, "nothing to open");
+        // One on its way opens on no key, so it has no sign, only the sign's place.
+        let mut rows = Rows::new("/w".into());
+        assert_eq!(rows.sent(&with_blocks("why?", [&*block])), None);
+        let sending = sending_rows(&rows, "claude").text;
+        assert_eq!(sending, "… why?\n    output of ! ls\n");
+    }
+
+    #[test]
+    fn a_commands_row_says_whether_its_output_goes() {
+        let mut rows = Rows::new("/w".into());
+        let mut command = Shelled::new(3, "ls".into());
+        command.how = How::Ended {
+            well: true,
+            said: "done".into(),
+            millis: 10,
+        };
+        rows.shelled(command);
+        let said = |rows: &Rows| render(&rows.rows()[0], Path::new("/w"), 80).text;
+        assert!(!said(&rows).contains("sen"));
+        for (goes, words) in [
+            (Goes::Next, "goes next · d takes it out\n"),
+            (Goes::Held, "may hold a secret · a sends it\n"),
+            (Goes::Out, "not sent · a sends it\n"),
+        ] {
+            assert_eq!(rows.shelled_goes(3, goes), Some(RowChange::Changed(0)));
+            assert_eq!(rows.shelled_goes(3, goes), None, "the same");
+            assert!(said(&rows).ends_with(words), "{}", said(&rows));
+        }
+        assert_eq!(rows.shelled_goes(4, Goes::Next), None);
     }
 }

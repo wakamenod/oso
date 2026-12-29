@@ -214,6 +214,14 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
+        name: "native-command-output",
+        doc: "Send the output of the shell command at point of a native session's transcript with the next message, also one held as it may hold a secret. `d` there takes it out.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: send_output,
+        state: None,
+    },
+    Command {
         name: "native-queued-up",
         doc: "Move the queued message at point of a native session's transcript up, times the count.",
         args: ArgSpec::Count,
@@ -293,6 +301,10 @@ fn edit(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 
 fn drop_queued(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     ask(ctx, NativeAction::DropQueued)
+}
+
+fn send_output(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    ask(ctx, NativeAction::SendOutput)
 }
 
 fn up(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {

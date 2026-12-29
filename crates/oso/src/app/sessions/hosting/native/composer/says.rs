@@ -71,7 +71,11 @@ impl App {
             let Some(composer) = native.composing.buffer else {
                 continue;
             };
-            let holds = self.editor.buffer(composer).map_or(Holds::Nothing, holds);
+            let mut holds = self.editor.buffer(composer).map_or(Holds::Nothing, holds);
+            // An empty one sends the outputs that wait (ADR 0374).
+            if holds == Holds::Nothing && native.composing.sends_outputs_alone() {
+                holds = Holds::Text;
+            }
             // Whether a restart is under way changes no send's outcome: it holds only the queue.
             let turn = Turn {
                 busy: native.composing.busy,

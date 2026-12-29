@@ -1010,6 +1010,7 @@ mod tests {
         "native-plan-approve",
         "native-plan-cancel",
         "native-plan-confirmed",
+        "native-command-output",
         "native-composer-cancel",
         "native-composer-command",
         "native-composer-effort",

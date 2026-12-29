@@ -31,7 +31,7 @@ pub(in crate::app) enum Way {
 /// What was typed for the messages sent into a turn whose names stood for something (ADR 0373), by
 /// their ids, for one that is dropped unread: the last [`Steered::MOST`], more than may be unread.
 #[derive(Debug, Default)]
-pub(super) struct Steered(VecDeque<(String, String)>);
+pub(super) struct Steered(VecDeque<(String, Message)>);
 
 impl Steered {
     const MOST: usize = 16;
@@ -43,20 +43,27 @@ impl Steered {
         if self.0.len() >= Self::MOST {
             self.0.pop_front();
         }
-        self.0
-            .push_back((id.to_owned(), message.typed().to_owned()));
+        let typed = Message::from(message.typed()).with_outputs(message.outputs.clone());
+        self.0.push_back((id.to_owned(), typed));
     }
 
     /// The messages dropped, by their ids and as sent, as one, a line each.
     pub(super) fn dropped(&mut self, dropped: &[(String, String)]) -> Message {
+        let mut outputs = Vec::new();
         let typed_of = |(id, text): &(String, String)| {
             let found = self.0.iter().position(|(of, _)| of == id);
             let typed = found.and_then(|at| self.0.remove(at));
-            typed.map_or_else(|| text.clone(), |(_, typed)| typed)
+            typed.map_or_else(
+                || text.clone(),
+                |(_, typed)| {
+                    outputs.extend(typed.outputs);
+                    typed.text
+                },
+            )
         };
         let typed: Vec<String> = dropped.iter().map(typed_of).collect();
         let sent: Vec<&str> = dropped.iter().map(|(_, text)| text.as_str()).collect();
-        Message::new(sent.join("\n"), &typed.join("\n"))
+        Message::new(sent.join("\n"), &typed.join("\n")).with_outputs(outputs)
     }
 }
 
@@ -239,12 +246,16 @@ impl App {
             return;
         };
         let dropped = native.rows.steers_dropped(ids);
-        let text = native.composing.steered.dropped(&dropped).into_typed();
-        if text.is_empty() {
+        let message = native.composing.steered.dropped(&dropped);
+        let outputs = message.outputs.clone();
+        let text = message.into_typed();
+        if text.is_empty() && outputs.is_empty() {
             return;
         }
         let program = native.driver.name();
-        let back = self.put_dropped_back(key, &text);
+        self.outputs_went(key, &outputs, true);
+        // One of outputs alone has no words to put back.
+        let back = text.is_empty() || self.put_dropped_back(key, &text);
         if let Some(native) = self.hosting.natives.map.get_mut(&key) {
             if back {
                 native.rows.steers_back(ids);

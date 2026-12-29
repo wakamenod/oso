@@ -22,6 +22,7 @@ use crate::sessions::driver::event::images::Images;
 use crate::sessions::driver::event::session::Child;
 use crate::sessions::native::capped;
 use crate::sessions::native::request::Subagent;
+use crate::sessions::send::output::parted;
 
 /// The kinds of tools whose calls one after another share a row, each with its own tool's alone:
 /// they read or search files, and change nothing.
@@ -167,6 +168,11 @@ impl Rows {
             }
             // Thinking with no text has nothing to open.
             (Kind::Thinking { text, .. }, _) if text.is_empty() => return None,
+            // Of a message, only the outputs in it fold.
+            (Kind::Prompt(text), _) => {
+                parted(text)?;
+                row.folded = !row.folded;
+            }
             (Kind::Tools(_) | Kind::Thinking { .. } | Kind::Peer { .. } | Kind::Wake { .. }, _) => {
                 row.folded = !row.folded;
             }

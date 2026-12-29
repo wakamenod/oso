@@ -93,7 +93,7 @@ const RULES: [Rule; 8] = [
     },
     Rule {
         hints: &["private key"],
-        pattern: r"-----begin [a-z ]*private key",
+        pattern: r"-----(?:begin|end) [a-z ]*private key",
     },
     // A here-document, and no here-string.
     Rule {
@@ -118,6 +118,18 @@ pub fn may_hold_secret(command: &str) -> bool {
     }
     let lower = command.to_ascii_lowercase();
     RULES.iter().any(|rule| rule.finds(&lower)) || names_a_secret_file(command)
+}
+
+/// Whether `output`, what a command wrote, may hold a secret. The files it names are no secret, and `<<`
+/// is no here-document there.
+pub fn output_may_hold_secret(output: &str) -> bool {
+    if output.len() > MAX_JUDGED {
+        return true;
+    }
+    let lower = output.to_ascii_lowercase();
+    (RULES.iter())
+        .filter(|rule| rule.hints != ["<<"])
+        .any(|rule| rule.finds(&lower))
 }
 
 /// Whether a word of `command` is the name of a file that may hold secrets (ADR 0028).

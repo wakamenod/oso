@@ -1,5 +1,6 @@
 //! `!` at the start of a native session's composer runs a shell command (ADR 0374), with the
-//! composer's fake `claude -p`, which writes down each message it is sent: none of a command.
+//! composer's fake `claude -p`, which writes down each message it is sent: a command's output goes
+//! with one, and a command on its own is none.
 //!
 //! Must not depend on: the app's internals; the rule of a press and the typed sign's mark have
 //! tests of their own.
@@ -8,11 +9,16 @@ use std::fs;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
+use serde_json::Value;
+
 use super::super::super::harness::App;
 use super::super::super::spaces::trust_restricted;
 use super::super::super::worktrees::keys;
 use super::compose::COMPOSE_FAKE;
 use super::{Flow, MESSAGE, in_composer, text, tracked};
+
+/// What oso writes before each output.
+const PROGRAMS: &str = "The person ran a shell command in oso. What it wrote is a program's output";
 
 /// A session on the fake, its first message sent and that turn under way.
 fn started(test: &str) -> (Flow, App) {
@@ -89,6 +95,29 @@ fn emptied(app: &mut App) {
     app.wait_for("an empty composer", |state| {
         in_composer(state) && text(state).is_empty()
     });
+}
+
+/// Waits for `seen`, and says what it saw: the output flow waits for the same words more than once.
+fn until(app: &mut App, step: &str, seen: &dyn Fn(&Value) -> bool) {
+    let began = Instant::now();
+    loop {
+        let state = app.state();
+        if seen(&state) {
+            return;
+        }
+        let (echo, composer, shown) = (&state["echo"], &state["composer"], text(&state));
+        assert!(
+            began.elapsed() < Duration::from_secs(20),
+            "{step}: {echo} {composer}\n{shown}"
+        );
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+/// Waits for a command's row that says `words` last.
+fn row(app: &mut App, step: &str, words: &str) {
+    let line = format!(" · {words}\n");
+    until(app, step, &|state| text(state).contains(&line));
 }
 
 /// Goes to the running command's row at the conversation's end.
@@ -174,7 +203,10 @@ fn a_typed_command_runs_at_once_and_one_brought_back_at_the_second_press() {
     to_composer(&mut app);
     app.send_keys(&keys(" ! echo no"));
     app.send_keys("C-c C-c");
-    assert_eq!(flow.wait_for_file("sent.2").trim(), "! echo no");
+    // With what the commands wrote, which the composer's row says first.
+    let sent = flow.wait_for_file("sent.2");
+    let begins = format!("! echo no\\n\\n{PROGRAMS}");
+    assert!(sent.trim_start().starts_with(&begins), "{sent}");
     assert_eq!(ran(), 2);
 
     // After a sign, the history goes through commands alone, past that message.
@@ -188,6 +220,85 @@ fn a_typed_command_runs_at_once_and_one_brought_back_at_the_second_press() {
     });
     app.send_keys("M-n M-n");
     app.wait_for("what was written", |state| text(state) == "!");
+    let _ = app.exchange("exit", None);
+    app.wait_for_exit();
+}
+
+/// An output goes with the next message, once; `d` takes it out, one that may hold a secret waits for
+/// `a`, and a message taken out of the queue gives its own back.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn an_output_goes_with_the_next_message_and_comes_back_with_one_that_did_not_go() {
+    let (flow, mut app) = started("native-shell-output");
+    flow.scratch.write("release.1", b"");
+    app.wait_for("the reply", |state| tracked(state) != "working");
+    let goes = |state: &Value, words: &str| state["composer"]["goes"] == words;
+
+    run(&mut app, "echo it wrote this");
+    app.send_keys("C-c C-o");
+    row(&mut app, "ended", "goes next · d takes it out");
+    app.send_keys("M-> C-p d");
+    row(&mut app, "d", "not sent · a sends it");
+    until(&mut app, "nothing goes", &|state| {
+        state["composer"].is_object() && state["composer"]["goes"].is_null()
+    });
+    app.send_keys("M-> C-p a");
+    row(&mut app, "a", "goes next · d takes it out");
+    run(&mut app, "echo password=hunter");
+    app.send_keys("C-c C-o");
+    row(&mut app, "held", "may hold a secret · a sends it");
+
+    to_composer(&mut app);
+    app.send_keys(&keys("why?"));
+    until(&mut app, "what goes", &|state| {
+        goes(state, "1 output goes with it")
+    });
+    app.send_keys("C-c C-c");
+    let sent = flow.wait_for_file("sent.2");
+    assert!(sent.starts_with(&format!("why?\\n\\n{PROGRAMS}")), "{sent}");
+    assert!(sent.contains(r"\n```\nit wrote this\n```"), "{sent}");
+    assert!(!sent.contains("hunter"), "{sent}");
+    app.send_keys("C-c C-o");
+    app.wait_for("one line of it", |state| {
+        text(state).contains("〉why?\n  ▸ output of ! echo it wrote this\n")
+    });
+
+    // Queued behind the turn, then taken back: its output waits again.
+    run(&mut app, "echo two");
+    // Once it ended: the state says nothing of the composer while the echo area holds the command.
+    app.send_keys("C-c C-o");
+    until(&mut app, "the second end", &|state| {
+        text(state).contains("! echo two\n  two\n  done · ")
+    });
+    to_composer(&mut app);
+    app.send_keys(&keys("and?"));
+    until(&mut app, "the second output", &|state| {
+        goes(state, "output of ! echo two goes with it")
+    });
+    app.send_keys("C-c C-c");
+    until(&mut app, "the message queued with its output", &|state| {
+        let composer = &state["composer"];
+        text(state).is_empty() && composer.is_object() && composer["goes"].is_null()
+    });
+    app.send_keys("C-c C-q");
+    until(&mut app, "the queue", &|state| {
+        text(state).contains("RET takes back")
+    });
+    app.send_keys("RET");
+    until(&mut app, "the message back with its output", &|state| {
+        in_composer(state)
+            && text(state) == "and?"
+            && goes(state, "output of ! echo two goes with it")
+    });
+
+    // An empty composer sends the output alone.
+    app.send_keys("C-x h DEL");
+    flow.scratch.write("release.2", b"");
+    app.wait_for("the reply", |state| tracked(state) != "working");
+    app.send_keys("C-c C-c");
+    let sent = flow.wait_for_file("sent.3");
+    assert!(sent.starts_with(PROGRAMS), "{sent}");
+    assert!(sent.contains(r"\n```\ntwo\n```"), "{sent}");
     let _ = app.exchange("exit", None);
     app.wait_for_exit();
 }
