@@ -211,6 +211,15 @@ impl Values {
         self.dim = true;
     }
 
+    /// The program stands where it did, as a step was refused. Whether all that was asked for is there, as
+    /// what came meanwhile was let go.
+    pub(super) fn stay(&mut self) -> bool {
+        let shown = self.shown.as_ref().filter(|_| self.fresh);
+        let whole = self.coming.is_none() && shown.is_some_and(|tree| !tree.waits());
+        self.dim &= !whole;
+        whole
+    }
+
     /// The program stands where no call is known.
     pub(super) fn none(&mut self) {
         (self.shown, self.coming) = (None, None);

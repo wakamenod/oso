@@ -250,3 +250,33 @@ fn a_late_answer_of_an_earlier_stop_changes_nothing() {
     values.none();
     assert_eq!(text(&values), "");
 }
+
+#[test]
+fn a_step_refused_makes_the_values_true_again_unless_some_were_on_their_way() {
+    let dim = |values: &Values| {
+        let mut shown = Shown::default();
+        values.rows(&mut shown);
+        !(shown.marks.iter()).any(|(_, face)| *face == Highlight::Constant)
+    };
+    let mut values = Values::default();
+    stop(&mut values, 10, &[("sum", "1", 0), ("cart", "", 20)]);
+    values.fade();
+    assert!(dim(&values));
+    assert!(values.stay());
+    assert!(!dim(&values));
+
+    let cart = at(&values, "cart");
+    values.turn(cart).unwrap();
+    values.fade();
+    assert!(!values.stay(), "the parts were let go");
+    values.look_at(of("total"), 1);
+    assert!(!values.stay());
+    assert_eq!(
+        values.scopes(1, Ok(vec![scope("Locals", 10, false)])),
+        [ask(10, 0)]
+    );
+    let cart = told(&[("sum", "1", 0), ("cart", "", 20)]);
+    assert_eq!(values.parts(ask(10, 0), cart), [ask(20, 0)]);
+    values.parts(ask(20, 0), told(&[("member", "true", 0)]));
+    assert!(!dim(&values) && values.stay());
+}
