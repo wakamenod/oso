@@ -36,7 +36,13 @@ fn a_swift_package_s_test_runs_by_its_name_and_its_failure_is_gone_to() {
     flow.app.send_keys("RET");
     flow.ran(&[&format!("test --filter {filter}")]);
     flow.app
-        .wait_for("the failures' window", |state| windows(state) == 2);
+        .wait_for("the run's window", |state| windows(state) == 2);
+    // Its cursor moves only once the run has ended: until then the key below would move it in the
+    // output, which would then stay in place of the failures.
+    flow.app.send_keys("C-x o");
+    flow.app
+        .wait_for("the run's end", |state| state["buffer"]["name"] == TESTS);
+    flow.app.send_keys("C-x o");
     flow.app.send_keys("M-<");
     flow.app.send_keys("C-x `");
     flow.at("the failure's line", "ATests.swift", 8);
