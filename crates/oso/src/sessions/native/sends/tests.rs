@@ -66,6 +66,8 @@ fn the_outcome_is_what_the_send_does() {
                         let did = queue.steer("text".into(), at, able);
                         let case = format!("{waiting} {editing} {busy} {run:?} {leaving} {able:?}");
                         let agrees = match said {
+                            // The composer's own to say, from its text (ADR 0374).
+                            Outcome::Runs => false,
                             Outcome::Sends => matches!(did, Sent::Now(_)),
                             Outcome::PutsBack => did == Sent::PutBack,
                             Outcome::Full => did == Sent::Refused(Refusal::Full),
@@ -102,6 +104,7 @@ fn each_outcome_has_its_mark() {
         (Outcome::QueuesUntilRuns, "⏸", MarkKind::Queues),
         (Outcome::Full, "⏸", MarkKind::Queues),
         (Outcome::PutsBack, "✎", MarkKind::PutsBack),
+        (Outcome::Runs, " ", MarkKind::Runs),
     ];
     for (outcome, mark, kind) in marks {
         assert_eq!((outcome.mark(), outcome.mark_kind()), (mark, kind));
@@ -112,7 +115,8 @@ fn each_outcome_has_its_mark() {
 #[test]
 fn the_words_say_each_outcome_with_its_keys() {
     let keys = keys();
-    let cases: [(Outcome, &[&str]); 9] = [
+    let cases: [(Outcome, &[&str]); 10] = [
+        (Outcome::Runs, &["C-c C-c runs"]),
         (Outcome::Sends, &["C-c C-c sends"]),
         (
             Outcome::Steers,

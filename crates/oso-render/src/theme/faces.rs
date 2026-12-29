@@ -310,6 +310,7 @@ pub(super) fn faces(face: Face) -> (Name, Name) {
         // the accent (ADR 0326).
         Face::PaneEdge => (FgMain, BgMain),
         Face::PaneEdgeFocused => (Accent, BgMain),
+        Face::ComposerShell => (FgShell, BgMain),
         // The icons' hues (ADR 0355): a terminal's bright colours, which every theme has apart from
         // its text, and an orange and a sky blue that it has for a session's states.
         Face::IconRed => (Terminal(9), BgMain),

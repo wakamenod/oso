@@ -9,6 +9,7 @@ use oso_core::editor::Editor;
 use oso_render::{Face, Icon};
 
 use super::WindowCells;
+use super::composer::shell;
 use crate::app::draw::icons::of_file;
 use crate::app::sessions::NativeSessions;
 use crate::sessions::native::render::{Icon as Does, Sign};
@@ -20,7 +21,8 @@ pub(in crate::app::draw) fn fill(
     natives: Option<&NativeSessions>,
     cells: &mut [WindowCells],
 ) {
-    for (cells, (id, _)) in cells.iter_mut().zip(editor.frame().windows()) {
+    for (cells, (id, regions)) in cells.iter_mut().zip(editor.frame().windows()) {
+        cells.sign = shell::sign(editor, natives, (*id, regions), &cells.screen);
         let WindowCells {
             screen,
             marks,

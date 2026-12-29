@@ -44,6 +44,8 @@ pub enum Outcome {
     PutsBack,
     /// Takes nothing: the queue is full.
     Full,
+    /// Runs it in a shell (ADR 0374), whatever the session does: the composer's to say, from its text.
+    Runs,
 }
 
 /// What `C-c C-c` does with the composer's text now, the session's queue being `queue` and
@@ -78,6 +80,7 @@ pub enum MarkKind {
     Steers,
     Queues,
     PutsBack,
+    Runs,
 }
 
 impl Outcome {
@@ -88,6 +91,8 @@ impl Outcome {
             MarkKind::Steers => "↳",
             MarkKind::Queues => "⏸",
             MarkKind::PutsBack => "✎",
+            // The text's own `!` says it.
+            MarkKind::Runs => " ",
         }
     }
 
@@ -97,6 +102,7 @@ impl Outcome {
             Self::Sends => MarkKind::Sends,
             Self::Steers => MarkKind::Steers,
             Self::PutsBack => MarkKind::PutsBack,
+            Self::Runs => MarkKind::Runs,
             Self::QueuesForTurn(_)
             | Self::QueuesCommand
             | Self::QueuesUntilStarts
@@ -167,6 +173,7 @@ pub fn words(outcome: Outcome, holds: Holds, keys: &SendKeys) -> Vec<Part> {
     });
     let mut parts = match outcome {
         Outcome::Sends => vec![says(" sends")],
+        Outcome::Runs => vec![says(" runs")],
         Outcome::Steers => {
             let queues = keys.prefix.as_deref().map(|prefix| {
                 let key = format!("{prefix} {prefix} {send}");

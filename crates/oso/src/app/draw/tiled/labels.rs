@@ -7,6 +7,7 @@ use oso_core::frame::CellRect;
 use oso_render::{Face, Span};
 
 use super::WindowCells;
+use super::composer::shell;
 
 /// A jump's labels in a window over its text: each label's first key in [`Face::JumpLabel`],
 /// and the keys after it in [`Face::JumpLabelNext`], in the order the editor gives them, by
@@ -14,6 +15,7 @@ use super::WindowCells;
 /// row one label, in that order with them.
 pub(super) fn labels_of<'a>(cells: &'a WindowCells, out: &mut Vec<(CellRect, Span<'a>)>) {
     let start = out.len();
+    out.extend(sign_of(cells).map(shell::label));
     jump_labels(cells, out);
     shade_of(cells, out);
     // The renderer takes a window's labels sorted by row, then column; a jump in a pane may
@@ -22,6 +24,12 @@ pub(super) fn labels_of<'a>(cells: &'a WindowCells, out: &mut Vec<(CellRect, Spa
     if !cells.review.fillers.is_empty() && !cells.jump.labels.is_empty() {
         out[start..].sort_unstable_by_key(|(cells, _)| (cells.row, cells.column));
     }
+}
+
+/// The cell of a shell command's `!` (ADR 0374), while no region or jump is over the window's text.
+fn sign_of(cells: &WindowCells) -> Option<CellRect> {
+    let free = cells.region.is_empty() && cells.jump.labels.is_empty();
+    cells.sign.filter(|_| free)
 }
 
 /// A jump's labels, as [`labels_of`] says.
@@ -62,6 +70,7 @@ fn jump_labels<'a>(cells: &'a WindowCells, out: &mut Vec<(CellRect, Span<'a>)>) 
 pub(super) fn label_runs(cells: &WindowCells) -> usize {
     let labels = &cells.jump.labels;
     labels.len()
+        + usize::from(sign_of(cells).is_some())
         + labels
             .iter()
             .filter(|label| label.cells.columns > 1)

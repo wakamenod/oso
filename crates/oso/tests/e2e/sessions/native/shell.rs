@@ -46,9 +46,7 @@ fn run(app: &mut App, command: &str) {
     to_composer(app);
     app.send_keys(&keys(&format!("! {command}")));
     app.send_keys("C-c C-c");
-    app.wait_for("an empty composer", |state| {
-        in_composer(state) && text(state).is_empty()
-    });
+    emptied(app);
 }
 
 /// Runs a command whose child writes a line in the file `name` each second as long as it lives.
@@ -86,6 +84,13 @@ fn ends(beat: &std::path::Path, by: &str) {
     }
 }
 
+/// Waits until the send took the composer's text.
+fn emptied(app: &mut App) {
+    app.wait_for("an empty composer", |state| {
+        in_composer(state) && text(state).is_empty()
+    });
+}
+
 /// Goes to the running command's row at the conversation's end.
 fn to_running_row(app: &mut App) {
     app.send_keys("C-c C-o");
@@ -105,10 +110,12 @@ fn a_typed_command_runs_at_once_and_one_brought_back_at_the_second_press() {
     // While the turn runs, a typed one runs at one press, in the session's directory.
     to_composer(&mut app);
     app.send_keys(&keys("! echo once >> ran; echo it wrote this"));
-    app.send_keys("C-c C-c");
-    app.wait_for("an empty composer", |state| {
-        in_composer(state) && text(state).is_empty()
+    app.wait_for("where it runs", |state| {
+        let sends = state["composer"]["sends"].as_str().unwrap_or_default();
+        sends.starts_with("C-c C-c runs in ")
     });
+    app.send_keys("C-c C-c");
+    emptied(&mut app);
     app.send_keys("C-c C-o");
     let state = app.wait_for("the command's end", |state| {
         text(state).contains("\n  it wrote this\n  done · ")
@@ -135,9 +142,7 @@ fn a_typed_command_runs_at_once_and_one_brought_back_at_the_second_press() {
     assert!(text(&state).starts_with("! echo once"), "{state}");
     assert_eq!(ran(), 1, "the first press runs nothing");
     app.send_keys("C-c C-c");
-    app.wait_for("an empty composer", |state| {
-        in_composer(state) && text(state).is_empty()
-    });
+    emptied(&mut app);
     app.send_keys("C-c C-o");
     app.wait_for("the second command's end", |state| {
         text(state).matches("it wrote this\n  done").count() == 2
@@ -148,9 +153,7 @@ fn a_typed_command_runs_at_once_and_one_brought_back_at_the_second_press() {
     to_composer(&mut app);
     app.send_keys(&keys("! sleep 600"));
     app.send_keys("C-c C-c");
-    app.wait_for("an empty composer", |state| {
-        in_composer(state) && text(state).is_empty()
-    });
+    emptied(&mut app);
     let refused = app
         .exchange("check-handover", None)
         .unwrap_or_else(|e| panic!("{e}"));
@@ -173,6 +176,18 @@ fn a_typed_command_runs_at_once_and_one_brought_back_at_the_second_press() {
     app.send_keys("C-c C-c");
     assert_eq!(flow.wait_for_file("sent.2").trim(), "! echo no");
     assert_eq!(ran(), 2);
+
+    // After a sign, the history goes through commands alone, past that message.
+    to_composer(&mut app);
+    app.send_keys("!");
+    app.send_keys("M-p");
+    app.wait_for("the newest command", |state| text(state) == "! sleep 600");
+    app.send_keys("M-p");
+    app.wait_for("the one before", |state| {
+        text(state).starts_with("! echo once")
+    });
+    app.send_keys("M-n M-n");
+    app.wait_for("what was written", |state| text(state) == "!");
     let _ = app.exchange("exit", None);
     app.wait_for_exit();
 }

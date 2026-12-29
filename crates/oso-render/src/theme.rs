@@ -899,6 +899,7 @@ pub(crate) mod tests {
             // text's background, a list's fill and its selected row (ADR 0326). Another card's
             // edge is decoration, with no floor.
             Face::PaneEdgeFocused => &[(Face::Text, LABEL), (LIST[0], LABEL), (LIST[1], LABEL)],
+            Face::ComposerShell => &[(Face::Text, LABEL)],
             Face::PaneEdge => &[],
             Face::Float => &[(Face::Float, READ)],
             Face::Question => &[(Face::Float, READ)],

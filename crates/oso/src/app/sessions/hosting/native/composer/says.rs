@@ -12,8 +12,10 @@ use super::super::note::NativeState;
 use super::super::opencode::Watch;
 use super::Placeholder;
 use crate::app::App;
+use crate::dispatch::abbreviated;
 use crate::sessions::native::queue::{Run, Turn};
 use crate::sessions::native::sends::{Holds, Outcome, Part, SendKeys, outcome, words};
+use crate::sessions::send::shell::{command, spelled};
 
 /// What a composer says, kept from frame to frame while its outcome stays.
 #[derive(Debug)]
@@ -22,6 +24,8 @@ pub(in crate::app) struct Says {
     holds: Holds,
     /// What the send key does, in parts, the first first to keep.
     pub(in crate::app) parts: Vec<Part>,
+    /// Where a shell command runs, for one (ADR 0374).
+    pub(in crate::app) place: Option<String>,
 }
 
 /// Where native session `native`'s process is, `awaited` while its host is looked for or it
@@ -80,10 +84,28 @@ impl App {
                 .map(first_line)
                 .unwrap_or_default();
             let able = super::steering::able(native, &text);
-            let outcome = outcome(&native.composing.queue, turn, able);
+            let outcome = match outcome(&native.composing.queue, turn, able) {
+                sends if runs(sends, holds, &text) => Outcome::Runs,
+                sends => sends,
+            };
             refresh(&mut native.composing.says, (outcome, holds), placeholder);
+            if outcome == Outcome::Runs
+                && let Some(says) = native.composing.says.as_mut()
+                && says.place.is_none()
+                && let Some(directory) = self.hosting.table.directory(*key)
+            {
+                let place = abbreviated(directory, self.editor.home());
+                says.place = Some(spelled(&place.to_string()));
+            }
         }
     }
+}
+
+/// Whether the send runs `text`, the start of a composer's draft, in a shell in place of what it
+/// `sends`: not a queued message's edit, which is put back, nor a secret, and not where oso runs no
+/// shell command, as `composer::shell` refuses them.
+fn runs(sends: Outcome, holds: Holds, text: &str) -> bool {
+    !cfg!(windows) && holds == Holds::Text && sends != Outcome::PutsBack && command(text).is_some()
 }
 
 /// What the composer `buffer` holds. Its text is read to its first character that is no white space.
@@ -123,6 +145,7 @@ fn refresh(kept: &mut Option<Says>, (outcome, holds): (Outcome, Holds), placehol
         outcome,
         holds,
         parts,
+        place: None,
     });
 }
 
@@ -158,6 +181,7 @@ impl NativeSessions {
             outcome,
             holds: Holds::Text,
             parts,
+            place: (outcome == Outcome::Runs).then(|| "~/src/tidepool".to_owned()),
         });
         native.status.footer = footer;
         natives.map.insert(1, native);
@@ -171,6 +195,7 @@ mod tests {
     use super::super::super::note::NativeState;
     use super::{
         Holds, Outcome, Placeholder, Run, Says, SendKeys, Turn, holds, outcome, refresh, run_of,
+        runs,
     };
     use crate::sessions::native::queue::{NotSteered, Queue, Sent};
     use crate::sessions::native::sends::text_of;
@@ -272,6 +297,17 @@ mod tests {
             &placeholder,
         );
         assert!(kept.as_ref().unwrap().parts.is_empty());
+    }
+
+    /// The look goes with what the send does: an edit is put back and a secret sent nowhere.
+    #[test]
+    fn a_command_runs_whatever_the_session_does_but_no_edit_and_no_secret() {
+        for sends in [Outcome::Sends, Outcome::QueuesUntilRuns, Outcome::Full] {
+            assert_eq!(runs(sends, Holds::Text, "!"), !cfg!(windows), "{sends:?}");
+            assert!(!runs(sends, Holds::Text, " ! ls"));
+            assert!(!runs(sends, Holds::Secret, "! ls"));
+        }
+        assert!(!runs(Outcome::PutsBack, Holds::Text, "! ls"));
     }
 
     /// White space alone is no message, as the queue has it.

@@ -54,8 +54,14 @@ sends its output with the person's next message** (the author). It is the same f
 
 ### 3. How it looks
 
-- **The composer shows it as `!` is typed** (the author): the edge and the sign take a colour of their own, a pink (the author), and the last row
-  says where it runs: `C-c C-c runs in ~/src/oso`.
+- **The composer shows it as `!` is typed** (the author): the edge and the sign take a colour of their own, a clear pink, each theme its own shade
+  (the author, 2026-12-29), and the last row says where it runs: `C-c C-c runs in ~/src/oso`.
+- **`shell`, in that pink, stands in place of the permission mode and the model,** as neither is a command's. The mark beside the text goes, as the
+  `!` says it.
+- The edge has the pink in place of the accent of [ADR 0326](0326-colours-by-role-and-the-selected-windows-edge.md), so it too says that the keys go
+  there. While they go elsewhere it is as any composer's, and the sign and the word stay pink.
+- **The look is what the send does, not what the text says.** A queued message that is edited, or a composer that holds a secret, has none of it.
+- A place too long for the row is cut in its middle, and is left out before the key is.
 - **In the conversation it has a row of its own, with its last lines of output** (the author). The row says how it ended and how long it took,
   and holds at most 12 lines (the author). `RET` shows its buffer, while that is kept.
 - **While the agent works, it stands after the conversation's rows,** and gets its place among them once the turn has ended.

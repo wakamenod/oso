@@ -253,7 +253,7 @@ fn a_requests_line_is_drawn_right_above_the_composers_float() {
 
 /// The edge of `composer`'s float while oso has the focus.
 fn lit(editor: &Editor, composer: WindowId) -> Face {
-    said::edge_face(editor, true, composer)
+    said::edge_face(editor, None, true, composer)
 }
 
 #[test]

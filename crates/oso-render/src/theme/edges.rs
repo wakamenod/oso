@@ -132,6 +132,24 @@ mod tests {
         }
     }
 
+    /// A shell command's pink (ADR 0374) is read as text is, and is taken for neither the edge it
+    /// stands in for nor an error.
+    #[test]
+    fn a_shell_command_s_pink_reads_and_is_told_from_the_accent_and_an_error() {
+        for theme in themes() {
+            let name = theme.name();
+            let pink = theme.foreground(Face::ComposerShell);
+            let ratio = contrast(pink, theme.float_fill(FloatFill::Composer));
+            assert!(ratio >= 4.5, "{name}: {ratio}");
+            for other in [Face::PaneEdgeFocused, Face::EchoError] {
+                let (a, b) = (oklab(pink), oklab(theme.foreground(other)));
+                let square = |i: usize| (a[i] - b[i]).powi(2);
+                let apart = (square(0) + square(1) + square(2)).sqrt();
+                assert!(apart >= 0.1, "{name}: {other:?} {apart}");
+            }
+        }
+    }
+
     #[test]
     fn a_float_s_edge_stands_apart_from_every_fill_and_the_text() {
         for theme in themes() {

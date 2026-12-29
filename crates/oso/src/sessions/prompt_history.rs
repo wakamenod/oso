@@ -145,14 +145,18 @@ impl History {
     }
 
     /// The message `count` before the one sent at `from`, after it if negative; from past the
-    /// newest with none. The oldest is the last; with no message, only `Start`.
-    pub fn step(&self, from: Option<u64>, count: isize) -> Step<'_> {
+    /// newest with none. The oldest is the last; with no message, only `Start`. A message that `only`
+    /// does not take is passed over, as if it had not been sent.
+    pub fn step(&self, from: Option<u64>, count: isize, only: impl Fn(&str) -> bool) -> Step<'_> {
+        let entries: Vec<&Entry> = (self.entries.iter())
+            .filter(|entry| only(&entry.text))
+            .collect();
         // Its place, or where it was if it is gone, as one sent again is.
         let (at, there) = match from {
             None => (0, false),
             Some(sent) => {
-                let at = self.entries.partition_point(|entry| entry.sent > sent);
-                (at, self.entries.get(at).is_some_and(|e| e.sent == sent))
+                let at = entries.partition_point(|entry| entry.sent > sent);
+                (at, entries.get(at).is_some_and(|e| e.sent == sent))
             }
         };
         // Past the newest, or at one gone, the next older is at `at` itself.
@@ -162,8 +166,8 @@ impl History {
         };
         match at.checked_add_signed(older) {
             Some(to) => {
-                let to = to.min(self.entries.len().wrapping_sub(1));
-                match self.entries.get(to) {
+                let to = to.min(entries.len().wrapping_sub(1));
+                match entries.get(to) {
                     Some(entry) if count != 0 || there => Step::Entry(entry),
                     _ => Step::Start,
                 }
@@ -191,7 +195,7 @@ mod tests {
 
     /// The text `count` steps from `from`, or `-` for the walk's start.
     fn step(history: &History, from: Option<u64>, count: isize) -> &str {
-        match history.step(from, count) {
+        match history.step(from, count, |_| true) {
             Step::Entry(entry) => &entry.text,
             Step::Start => "-",
         }
@@ -210,6 +214,22 @@ mod tests {
         assert_eq!(texts(&history), ["c", "b", "a"]);
         let sent: Vec<u64> = history.entries().iter().map(|e| e.sent).collect();
         assert_eq!(sent, [7, 6, 5]);
+    }
+
+    #[test]
+    fn a_walk_over_some_passes_over_the_others() {
+        let history = history(&[("! a", 1), ("b", 2), ("! c", 3), ("d", 4)]);
+        let step = |from, count| match history.step(from, count, |text| text.starts_with('!')) {
+            Step::Entry(entry) => &*entry.text,
+            Step::Start => "-",
+        };
+        assert_eq!(step(None, 1), "! c");
+        assert_eq!(step(Some(3), 1), "! a");
+        assert_eq!(step(None, 9), "! a", "the oldest is the last");
+        assert_eq!(step(Some(1), -1), "! c");
+        assert_eq!(step(Some(3), -1), "-");
+        let none = history.step(None, 1, |_| false);
+        assert!(matches!(none, Step::Start));
     }
 
     #[test]
