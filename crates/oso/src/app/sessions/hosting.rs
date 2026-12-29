@@ -391,7 +391,7 @@ impl App {
         }
         match report {
             Report::Ready(ready) => {
-                let key = ready.token;
+                let (key, no_host) = (ready.token, ready.no_host);
                 self.hosting.shared.take_under_way(key);
                 self.hosting.worktrees.starting.remove(&key);
                 self.session_ready(*ready);
@@ -399,6 +399,18 @@ impl App {
                     && self.hosting.table.get(key).is_some()
                 {
                     self.session_adopted(&adopted);
+                }
+                // Last, as what the start says before would take its place. One that ended
+                // already has nothing to survive.
+                if let Some(reason) = no_host
+                    && let Some(session) = self.hosting.table.get(key).filter(|s| s.runs())
+                {
+                    let named = start::without_host(Some(&session.name), reason);
+                    let unnamed = start::without_host(None, reason);
+                    // Its name may come from a transcript: the log has the line without (ADR 0145).
+                    log::warn!("{unnamed}");
+                    self.native_note_row(key, &format!("{unnamed}."));
+                    self.editor.message_unlogged(named);
                 }
             }
             Report::Refused { token, why } => {

@@ -108,7 +108,11 @@ impl App {
 
     /// Adds a row of oso's saying `text` to native session `key`'s transcript, and asks for a
     /// frame when the row is in sight.
-    pub(super) fn native_note_row(&mut self, key: SessionKey, text: &str) {
+    pub(in crate::app::sessions::hosting) fn native_note_row(
+        &mut self,
+        key: SessionKey,
+        text: &str,
+    ) {
         // After its earlier turns, while they are read (step 5).
         if self.native_note_waits(key, text) {
             return;

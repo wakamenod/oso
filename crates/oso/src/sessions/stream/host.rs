@@ -7,7 +7,7 @@
 //! - A session starts through its host unless `[sessions] host` is false (step 7b), on macOS,
 //!   and only if the host is beside oso's executable ([`wanted`]). Otherwise, or if the
 //!   host refuses its start, says nothing within [`QUIET_PEER`] or goes, the session starts as
-//!   before, `claude` oso's own child.
+//!   before, `claude` oso's own child, and the person is told why (`no_host`).
 //! - The host is oso's child, in a session of its own, with one end of a pair as its
 //!   descriptor 3, its standard streams closed or discarded. It runs in `/`, and the session's
 //!   project is left out of its `PATH`, as of `claude`'s, which it passes on. `claude`'s
@@ -52,13 +52,13 @@ use oso_platform::control::{ControlStream, Rereading};
 use oso_platform::process::{self, Child, Executable, PassedFd, Signal, Sink, Source, Spawn};
 use oso_session_host::limits::{LOOK_AGAIN, QUIET_PEER};
 use oso_session_host::wire::{
-    Claude, FromHost, Kind, Signal as HostSignal, Spec, StateDir, ToHost, VERSIONS, read_frame,
-    write_frame,
+    FromHost, Kind, Signal as HostSignal, Spec, StateDir, ToHost, VERSIONS, read_frame, write_frame,
 };
 
 use floor::{Floor, set_floor};
 use frames::{pin_all, write_frames};
 use input::Input;
+use no_host::{hello, told_apart};
 use replay::{Before, Replay, Settled};
 
 use super::kept::Kept;
@@ -144,9 +144,10 @@ impl Host {
 
 /// Starts `host`, then `claude` through it as `claude` says, and reads its hello. On any
 /// error the host is sent `SIGTERM`, and nothing was started that runs on.
-pub fn connect(host: &Executable, claude: &ClaudeStart<'_>) -> io::Result<Connected> {
-    let spec = spec(claude)?;
-    let (mut ours, theirs) = ControlStream::pair()?;
+pub fn connect(host: &Executable, claude: &ClaudeStart<'_>) -> Result<Connected, Failed> {
+    let unprepared = |e| NoHost::NotPrepared.with(e);
+    let spec = spec(claude).map_err(unprepared)?;
+    let (mut ours, theirs) = ControlStream::pair().map_err(unprepared)?;
     let child = process::spawn(&Spawn {
         executable: host,
         args: &[],
@@ -162,13 +163,15 @@ pub fn connect(host: &Executable, claude: &ClaudeStart<'_>) -> io::Result<Connec
         terminal: None,
         pass_fd: Some(PassedFd::new(theirs.as_fd())),
         args_logged: true,
-    })?;
+    })
+    .map_err(|e| NoHost::NotSpawned.with(e))?;
     drop(theirs);
     let host = Arc::new(Mutex::new(child));
-    reap(&host)?;
+    reap(&host).map_err(unprepared)?;
     let hello = (ours.set_read_timeout(Some(QUIET_PEER)))
         .and_then(|()| ours.set_write_timeout(Some(QUIET_PEER)))
         .and_then(|()| write_frame(&mut ours, &ToHost::Start(spec).to_bytes()))
+        .map_err(Failed::from)
         .and_then(|()| hello(&mut ours))
         .and_then(|pid| {
             ours.set_read_timeout(None)?;
@@ -182,9 +185,10 @@ pub fn connect(host: &Executable, claude: &ClaudeStart<'_>) -> io::Result<Connec
             claude,
             claude_started,
         }),
-        Err(e) => {
+        Err(failed) => {
+            let failed = told_apart(failed, &host);
             let _ = lock(&host).terminate();
-            Err(e)
+            Err(failed)
         }
     }
 }
@@ -211,19 +215,6 @@ fn spec(claude: &ClaudeStart<'_>) -> io::Result<Spec> {
         },
         blob: claude.blob.to_vec(),
     })
-}
-
-/// The host's hello: its `claude`'s id and when it started, if it runs.
-fn hello(from: &mut ControlStream) -> io::Result<(u32, SystemTime)> {
-    let body = read_frame(from)?.ok_or(io::ErrorKind::UnexpectedEof)?;
-    match FromHost::from_body(&body)? {
-        FromHost::Hello(hello) => match hello.claude {
-            Claude::Running { pid, started_ns } => Ok((pid, since_epoch(started_ns))),
-            Claude::Ended(_) => Err(io::Error::other("the host's claude has ended")),
-        },
-        FromHost::Refused(why) => Err(io::Error::other(format!("the host refused: {why:?}"))),
-        FromHost::Line(_) | FromHost::Looked(_) => Err(io::ErrorKind::InvalidData.into()),
-    }
 }
 
 /// Waits on a thread of its own for `host` to end, and reaps it.
@@ -581,9 +572,11 @@ pub mod found;
 mod frames;
 mod holding;
 mod input;
+mod no_host;
 mod opencode;
 mod switch;
 
+pub use no_host::{Failed, NoHost};
 pub use switch::{attach_delay, beside, may_attach, past_delay, present, versions, wanted};
 mod replay;
 #[cfg(test)]

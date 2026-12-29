@@ -12,7 +12,7 @@
   restart carries with its pipes or resumes (2026-12-15); "A reader on its own end, as amended"
   (2026-12-18); "A host that cannot be verified, as amended" (2026-12-19); "The hosts looked at
   before a restart, as amended" planned (2026-12-19) and built (2026-12-20); "An end already
-  told, as amended" (2026-12-20); amended by 0341 (what is kept is the driver's to say, 2026-12-22,
+  told, as amended" (2026-12-20); "A host that did not start, as amended" (2026-12-29); amended by 0341 (what is kept is the driver's to say, 2026-12-22,
   not built yet; a host of a driver not known is left alone, 2026-12-24)
 - Date: 2026-12-13
 
@@ -102,8 +102,9 @@ start, replays what it missed, and the session goes on as after `oso-restart`.
 - **The look before the spawn** moves from just before `claude`'s spawn to just before the
   host's. The host spawns `claude` at once, with nothing between.
 - **When the host cannot start** (its binary missing or failing its signature check, the
-  socket not made, the disk full), oso starts `claude` itself as today and says so once: "this
-  session will not survive an oso crash: its host did not start (REASON)".
+  socket not made, the disk full), oso starts `claude` itself as today and says so once: "Session
+  NAME will not survive an oso crash: its host did not start (REASON)", and in the session's own
+  transcript "This session" in place of the name (the author, 2026-12-29).
 - **Opt-out:** `[sessions] host = false` starts every session as today (question 1). Off Unix,
   and on Linux until its step, there is no host.
 
@@ -588,7 +589,8 @@ Built on 2026-12-14, behind a dev switch, with the author's three choices, each 
   `OSO_DEV_SESSION_HOST` is `1` and `oso-session-host` is beside oso's executable;
   `just dev` and `just run-dev` build it there. Only the switch is dev code: `release-safety`
   checks that its name is in no release build. If the host refuses its start, says nothing
-  within `QUIET_PEER` or goes, the session starts as before, and the log says so.
+  within `QUIET_PEER` or goes, the session starts as before, and the log says so. (Since
+  2026-12-29 the person is told too: "A host that did not start, as amended".)
 - **The start.** oso spawns the host through `oso-platform::process`: no arguments, in `/`, in a
   session of its own, one end of a pair as its descriptor 3, the session's project left out of
   its `PATH`, which `claude` gets from it. The start carries `claude`'s variables by value: the
@@ -1330,6 +1332,32 @@ Amended on 2026-12-20, after a worker's old end woke its orchestrator again at e
   before the orchestrator's process has read the message may lose it, as any message just sent.
 - **Code.** `app/sessions/hosting/native/told.rs` says which end is named, `attached.rs` finds it
   in the replay, and `sessions/state.rs` starts a session done. Flows: `hosted_told_once`.
+
+## A host that did not start, as amended
+
+Amended on 2026-12-29: the code now does what section 2 says. Until then step 3b's log line was
+all that was said.
+
+- **Once the session runs without the host it was to have**, the echo area says once: "Session NAME
+  will not survive an oso crash: its host did not start (REASON)", and `*Messages*` keeps it. It
+  names the session (the author, 2026-12-29). A long name is cut, and signs that would not show
+  are escaped.
+- **A row of the session's transcript** says the same as "This session" (the author, 2026-12-29).
+- **The log** has the line without the name, which may come from a transcript (ADR 0145).
+- It is said last of what the start says. A session that ended meanwhile says nothing of it.
+- **Every reason counts:** the host's program is missing or no program; oso has no state directory,
+  or could not prepare the start; the system did not start the host; the host was killed, ended,
+  refused, answered otherwise or said nothing within `QUIET_PEER`. A host that ended before its hello
+  is told apart by its exit status (its sandbox, its socket or the session's program, its
+  signature), which oso waits for at most 500 ms.
+- **REASON is one of oso's own fixed phrases.** The error itself, which may name a path or a
+  variable, goes to the log alone.
+- **Resumes too**, where oso goes on without the host. A resume on opencode whose host failed is
+  still refused, in the words it had (ADR 0341).
+- **Nothing is said** with `[sessions] host = false`, or on a system without hosts.
+- **When a host is used is unchanged**, and so is the wire.
+- **Code.** `sessions/stream/host/no_host.rs` holds the reasons; the start thread's report carries
+  one (`start::Ready::no_host`). Flow: `hosted_no_host`.
 
 ## Changes to accepted ADRs
 

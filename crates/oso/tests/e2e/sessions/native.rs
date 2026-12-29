@@ -633,6 +633,8 @@ mod hosted_crash_with_ask;
 #[cfg(target_os = "macos")]
 mod hosted_host_killed;
 #[cfg(target_os = "macos")]
+mod hosted_no_host;
+#[cfg(target_os = "macos")]
 mod hosted_orphan_timeout;
 #[cfg(target_os = "macos")]
 mod hosted_replaced;

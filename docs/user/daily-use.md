@@ -2540,7 +2540,9 @@ through: whatever it says, oso attaches at its start the hosts of its own state 
 stopped sessions, so turning it off loses no session that runs. A message sent to a session
 while oso is still attaching its host, just after a start or an `oso-restart`, is queued and
 goes once the session runs; if its host cannot be attached, it waits for you to send again, as
-for a session that stopped. A session whose host crashes
+for a session that stopped. If a session's host does not start, oso starts the session itself, and
+the echo area says once `Session NAME will not survive an oso crash: its host did not start
+(REASON)`. `*Messages*` keeps it, and the session's conversation says it as `This session`. A session whose host crashes
 says `claude's host ended unexpectedly.` and stays stopped; its `claude` is ended if it still
 runs 5 s later. `M-x session-hosts` lists every host in oso's private directory in
 `*Session Hosts*`: its process ID, its session, whether it is this oso's state directory's or

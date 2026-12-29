@@ -20,6 +20,8 @@
 use oso_platform::process::Executable;
 use oso_session_host::wire::VERSIONS;
 
+use super::NoHost;
+
 /// The protocol's versions this oso says in an attach and a look: [`VERSIONS`], or in a dev
 /// build those `OSO_DEV_HOST_VERSIONS` says as `A-B`, from 1, for a flow's skew (step 7a). A
 /// value that does not read is ignored. A start says [`VERSIONS`] always.
@@ -87,10 +89,18 @@ pub fn may_attach() -> bool {
     cfg!(target_os = "macos")
 }
 
-/// The host to start a new session through, if any: the one [`present`] finds, while `on`,
-/// `[sessions] host`, says so.
-pub fn wanted(on: bool) -> Option<Executable> {
-    if on { present() } else { None }
+/// The host to start a new session through: the one [`present`] finds. `None` where none is
+/// meant: while `on`, `[sessions] host`, says no, and off macOS.
+///
+/// # Errors
+///
+/// One is meant, and is not there.
+pub fn wanted(on: bool) -> Result<Option<Executable>, NoHost> {
+    if on && cfg!(target_os = "macos") {
+        present().map(Some).ok_or(NoHost::Missing)
+    } else {
+        Ok(None)
+    }
 }
 
 /// The host beside oso's executable, on macOS, if it is there: what a new session starts
