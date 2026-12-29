@@ -477,6 +477,7 @@ fn a_call_that_waits_ends_when_the_agents_stdin_does() {
     assert!(waited.0.lock().unwrap().1, "the connection was closed");
 }
 
+mod again;
 mod browser;
 mod cancel;
 mod gap;

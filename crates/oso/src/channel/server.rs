@@ -10,7 +10,9 @@
 //!   for [`REFUSED_FOR`] after the person says no. The next may ask by the time the UI hears
 //!   that a waiting client went.
 //! - Every connection counts toward [`MAX_ACCEPTS`] a minute, and at most [`MAX_CLIENTS`]
-//!   are open at once, so no process can hold the slots or churn connections unseen.
+//!   are open at once, so no process can hold the slots or churn connections unseen. An early
+//!   one that is let in as a session's bridge counts apart, up to as many, so that sessions
+//!   connecting again after a restart take no place a call needs (`Gate::admitted`).
 //! - A first request that is `version` naming a session asks the UI thread first whether the
 //!   connection is that hosted session's bridge (ADR 0121). One is let in without the
 //!   question and outside [`MAX_CLIENTS`]: each session holds at most one, which the UI
@@ -36,7 +38,7 @@ use oso_platform::control::{ControlListener, ControlStream, Peer, PeerProcess};
 use serde_json::{Value, json};
 
 use super::protocol::{self, Method, Op, PROTOCOL_VERSION, sessions::Hold};
-use super::wire::{MAX_LINE, bounded, failure, success};
+use super::wire::{MAX_LINE, TOO_MANY, TOO_MANY_WAIT, bounded, failure, success};
 
 /// The most connections open at once that have sent a request.
 pub const MAX_CLIENTS: usize = 2;
@@ -270,7 +272,7 @@ where
             gate.prune(now);
             if gate.accepts.len() >= MAX_ACCEPTS {
                 drop(gate);
-                refuse(stream, "too many connections this minute");
+                refuse(stream, TOO_MANY);
                 continue;
             }
             gate.accepts.push_back(now);
@@ -284,13 +286,10 @@ where
             .name("oso-agent-client".into())
             .spawn(move || {
                 let Some(silent) = Slot::take(&shared.silent, MAX_SILENT) else {
-                    refuse(
-                        stream,
-                        "too many connections wait to send their first request",
-                    );
+                    refuse(stream, TOO_MANY_WAIT);
                     return;
                 };
-                if let Err(e) = serve(stream, peer, connection, silent, &shared, &send) {
+                if let Err(e) = serve(stream, peer, (connection, now), silent, &shared, &send) {
                     log::debug!("agent channel: a client ended: {e}");
                 }
             });
@@ -307,11 +306,11 @@ fn refuse(mut stream: ControlStream, message: &str) {
 }
 
 /// Serves one connection: waits for its first request, asks the person, then answers its
-/// requests until it goes.
+/// requests until it goes. It was accepted at `accepted`.
 fn serve<S>(
     stream: ControlStream,
     peer: Peer,
-    connection: Connection,
+    (connection, accepted): (Connection, Instant),
     silent: Slot<'_>,
     shared: &Arc<Shared>,
     send: &S,
@@ -366,6 +365,7 @@ where
         return Ok(());
     };
     closing.admitted = true;
+    gate(shared).admitted(early, accepted);
     let mut rate = Rate::new(Instant::now());
     let mut line = Some(first);
     while let Some(text) = line.take() {

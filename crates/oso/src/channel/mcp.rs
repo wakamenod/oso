@@ -12,8 +12,9 @@
 //!   (ADR 0121). A hosted session's bridge connects as `initialize` comes instead, saying it
 //!   is early, so that oso refuses at once a claim it does not believe rather than ask while
 //!   the agent starts; a call then connects again. A connection that breaks, as when oso
-//!   restarts, is made again
-//!   on the next call, which asks the person again. It looks through every instance's socket
+//!   restarts, is made again on the next call, which asks the person again; a hosted session's
+//!   bridge also makes it again by itself, as early, once another instance took over
+//!   ([`again`]). It looks through every instance's socket
 //!   only while it knows none to connect to, and at most once each [`PROBE_EVERY`]: each look
 //!   counts toward each instance's connections a minute.
 //! - stdin is read on a thread of its own ([`stdin`]): when it ends, or the agent cancels the
@@ -34,12 +35,10 @@
 //! - Once the person agreed that this bridge's session moves into a space, the bridge stops
 //!   its own parent after that session's turn has ended (`moving`, ADR 0151, step 2).
 
-use std::ffi::OsString;
-use std::io::{self, BufRead, BufReader, Write};
+use std::io::{self, Write};
 use std::sync::Arc;
-use std::time::Duration;
-
-use oso_platform::control::Socket;
+use std::sync::mpsc::SyncSender;
+use std::time::{Duration, Instant};
 
 mod follows;
 pub(super) use follows::follower;
@@ -67,6 +66,12 @@ trait Link {
     /// What closes the connection from another thread, so that a call waiting on it ends.
     fn closer(&self) -> Option<Box<dyn Fn() + Send>> {
         None
+    }
+
+    /// Calls `told`, on another thread, once oso ends the connection: not when this side does.
+    /// Returns whether oso has ended it already, which is not told.
+    fn on_end(&mut self, _told: Box<dyn FnOnce() + Send>) -> bool {
+        false
     }
 }
 
@@ -144,6 +149,14 @@ struct Bridge {
     moved: Option<Value>,
     /// Whether a restart is likely to have taken oso away, so that a call is held (ADR 0281).
     likely: gap::Likely,
+    /// When a hosted session's bridge connects to the channel again by itself.
+    again: Again,
+    /// Which connection to the channel this is, counted up, and the process id of the oso it
+    /// was made to, once one was.
+    connection: u64,
+    connected_to: Option<u32>,
+    /// Where the end of a connection is told, once the bridge serves.
+    inputs: Option<SyncSender<Input>>,
 }
 
 /// The variable that names a hosted session to its bridge (ADR 0121, "The bridge and the
@@ -161,6 +174,10 @@ impl Bridge {
             session: None,
             moved: None,
             likely: gap::never(),
+            again: Again::default(),
+            connection: 0,
+            connected_to: None,
+            inputs: None,
         }
     }
 
@@ -334,6 +351,9 @@ impl Bridge {
         }
         self.interrupt.lock().close = None;
         if cut {
+            if which == Which::Channel {
+                self.again.lost(Why::Cancelled, Instant::now());
+            }
             return Err(Failed::Cancelled);
         }
         result
@@ -411,7 +431,25 @@ impl Bridge {
                 version["protocol"]
             )));
         }
-        line.link = Some(link);
+        let mut over = false;
+        if which == Which::Channel {
+            self.connection += 1;
+            self.connected_to = version["pid"].as_u64().and_then(|pid| pid.try_into().ok());
+            if let Some(inputs) = self.inputs.clone() {
+                let number = self.connection;
+                over = link.on_end(Box::new(move || {
+                    let _ = inputs.send(Input::Ended(number));
+                }));
+            }
+        }
+        if let Some(line) = self.line(which) {
+            line.link = Some(link);
+        }
+        if over {
+            // Not sent to `inputs`, which only this thread empties.
+            self.connection_ended(self.connection, Instant::now());
+            return Err(Failed::Unreached("oso closed the connection".into()));
+        }
         Ok(())
     }
 
@@ -437,143 +475,13 @@ fn say(what: &str) {
     let _ = writeln!(io::stderr(), "oso mcp: {what}");
 }
 
-/// Runs `oso mcp` if the command line asks for it, and returns its exit status. `core_dumps`
-/// is why turning core dumps off failed, if it did: the bridge holds text it reads.
-pub fn main_if_requested(core_dumps: Option<String>) -> Option<i32> {
-    let mut args = std::env::args_os().skip(1);
-    if args.next().is_none_or(|first| first != "mcp") {
-        return None;
-    }
-    if let Some(why) = core_dumps {
-        say(&format!("core dumps stay on: {why}"));
-    }
-    Some(run(args.collect()))
-}
-
-/// The options, and serving until stdin ends.
-fn run(args: Vec<OsString>) -> i32 {
-    let mut pid = None;
-    let (mut asks, mut claims) = (false, false);
-    #[cfg(feature = "dev")]
-    let mut requests: Option<std::path::PathBuf> = None;
-    let mut args = args.into_iter();
-    while let Some(arg) = args.next() {
-        match arg.to_str() {
-            Some("--pid") => match args.next().and_then(|n| n.to_str()?.parse().ok()) {
-                Some(n) => pid = Some(n),
-                None => return usage("--pid needs a process ID"),
-            },
-            // A native session's bridge, which claims its session's slots early (ADR 0195).
-            Some("--claim") => claims = true,
-            // A native session's bridge, whose `claude` asks the person through it, until
-            // ADR 0195's S3.
-            Some("--permission") => asks = true,
-            // The end-to-end flows give requests in a file: a child's stdin is closed.
-            #[cfg(feature = "dev")]
-            Some("--requests") => match args.next() {
-                Some(path) => requests = Some(path.into()),
-                None => return usage("--requests needs a file"),
-            },
-            _ => return usage(&format!("unknown option {arg:?}")),
-        }
-    }
-    let mut target = Target::new(pid);
-    // A session's id is short ASCII; anything else names none.
-    let session = std::env::var(SESSION_VARIABLE)
-        .ok()
-        .filter(|id| id.len() <= super::protocol::MAX_SESSION);
-    let mut bridge =
-        Bridge::new(Box::new(move || connect(&mut target, Socket::Agent))).for_session(session);
-    // A call caught in a restart of the instance `--pid` names is held for its successor.
-    if let Some(pid) = pid {
-        bridge = bridge.holding_with(Box::new(move || connecting::restart_likely(pid)));
-    }
-    // Only the instance `--pid` names hosts the session the bridge asks for.
-    if asks || claims {
-        let Some(pid) = pid else {
-            return usage("--claim and --permission need --pid");
-        };
-        let mut target = Target::new(Some(pid));
-        let connect: Connect = Box::new(move || connect(&mut target, Socket::Session));
-        bridge = match asks {
-            true => bridge.with_permission(connect),
-            false => bridge.with_claim(connect),
-        };
-    }
-    #[cfg(feature = "dev")]
-    if let Some(path) = requests {
-        return match std::fs::File::open(&path) {
-            Ok(file) => serve(
-                &mut bridge,
-                Box::new(BufReader::new(file)),
-                false,
-                io::stdout().lock(),
-            ),
-            Err(e) => usage(&format!("cannot read {}: {e}", path.display())),
-        };
-    }
-    serve(
-        &mut bridge,
-        Box::new(BufReader::new(io::stdin())),
-        true,
-        io::stdout().lock(),
-    )
-}
-
-fn usage(why: &str) -> i32 {
-    say(&format!("{why}\nusage: oso mcp [--pid PID [--claim]]"));
-    2
-}
-
-/// Answers each request line of `input` on `output`, until `input` ends.
-fn serve<W: Write>(
-    bridge: &mut Bridge,
-    input: Box<dyn BufRead + Send>,
-    end_is_gone: bool,
-    mut output: W,
-) -> i32 {
-    let lines = match spawn_reader(input, Arc::clone(&bridge.interrupt), end_is_gone) {
-        Ok(lines) => lines,
-        Err(e) => {
-            say(&format!("cannot start reading stdin: {e}"));
-            return 1;
-        }
-    };
-    loop {
-        let response = match lines.recv() {
-            Ok(Input::Line(text)) if text.is_empty() => continue,
-            Ok(Input::Line(text)) => bridge.respond(&text),
-            Ok(Input::TooLong) => {
-                let message = format!("a request line is longer than {MAX_LINE} bytes");
-                Some(error(&Value::Null, -32700, &message))
-            }
-            Ok(Input::End) | Err(_) => return 0,
-        };
-        let dropped = bridge.interrupt.take_dropped().into_iter().map(|id| {
-            let message =
-                format!("{QUEUED} requests wait already; send this again once one is answered");
-            error(&id, -32000, &message)
-        });
-        for response in response.into_iter().chain(dropped) {
-            if writeln!(output, "{response}")
-                .and_then(|()| output.flush())
-                .is_err()
-            {
-                return 0;
-            }
-        }
-        // The agent has the reply that tells it to end its turn (ADR 0151, step 2).
-        if let Some(id) = bridge.moved.take() {
-            bridge.stop_parent_once_idle(&id);
-        }
-    }
-}
-
+mod again;
 mod browser_tools;
 mod connecting;
 mod gap;
 mod moving;
 mod permission;
+mod serving;
 mod session_tools;
 mod stdin;
 mod tools;
@@ -591,8 +499,11 @@ pub(crate) fn instructions() -> String {
     tools::instructions(tools::BROWSER).into_owned()
 }
 
-use connecting::{Target, connect};
-use stdin::{Input, Interrupt, QUEUED, is_id, spawn_reader};
+use again::{Again, Why};
+pub use serving::main_if_requested;
+#[cfg(test)]
+use serving::serve;
+use stdin::{Input, Interrupt, is_id};
 use tools::{channel_request, initialize, tool_result, tools};
 
 #[cfg(test)]

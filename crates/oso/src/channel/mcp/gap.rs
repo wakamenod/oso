@@ -12,6 +12,8 @@
 //!   over from it. If it still cannot reach oso, the agent is told it did not run
 //!   ([`NOT_EXECUTED`]), and the next call fails at once, as before this module.
 //! - A bridge that never connected, or whose connection broke long ago, fails at once.
+//! - A call whose connection oso turned away, as too many came, did not run either: it is sent
+//!   again every [`CROWDED_EVERY`] for as long, and then told oso's words (ADR 0121).
 
 use std::time::{Duration, Instant};
 
@@ -19,6 +21,7 @@ use serde_json::Value;
 
 use super::{Bridge, Failed, Which};
 pub(super) use crate::channel::wire::RESTARTING;
+use crate::channel::wire::{TOO_MANY, TOO_MANY_WAIT};
 
 /// What the agent is told of a call sent to oso that got no response.
 pub(super) const UNKNOWN: &str = "outcome unknown: the connection to oso broke while this call ran (oso may have restarted), so it may or may not have run. Look at the state before calling it again.";
@@ -40,15 +43,28 @@ pub(super) const RETRY_EVERY: Duration = Duration::from_millis(250);
 #[cfg(test)]
 pub(super) const RETRY_EVERY: Duration = Duration::from_millis(20);
 
+/// How often a call turned away for the crowd tries again: each try may itself count toward
+/// oso's connections a minute.
+#[cfg(not(test))]
+pub(super) const CROWDED_EVERY: Duration = Duration::from_secs(1);
+/// How often a call turned away for the crowd tries again in a test.
+#[cfg(test)]
+pub(super) const CROWDED_EVERY: Duration = Duration::from_millis(20);
+
 /// How recently the line's connection must have broken for a call to be held.
 pub(super) const BROKE_WITHIN: Duration = Duration::from_secs(60);
 
-/// Whether `result` says the call never reached oso, or oso refused it as restarting: it did
-/// not run.
+/// Whether `why`, oso's refusal, says that too many connections came: it read nothing of this one.
+pub(super) fn crowded(why: &str) -> bool {
+    why == TOO_MANY || why == TOO_MANY_WAIT
+}
+
+/// Whether `result` says the call never reached oso, or oso refused it as restarting or for the
+/// crowd: it did not run.
 pub(super) fn not_run(result: &Result<Value, Failed>) -> bool {
     match result {
         Err(Failed::Unreached(_)) => true,
-        Err(Failed::Refused(why)) => why == RESTARTING,
+        Err(Failed::Refused(why)) => why == RESTARTING || crowded(why),
         _ => false,
     }
 }
@@ -125,8 +141,10 @@ impl Bridge {
             if !not_run(&result) {
                 return result;
             }
+            let turned_away = matches!(&result, Err(Failed::Refused(why)) if crowded(why));
             let until = match until {
                 Some(until) => until,
+                None if turned_away => *until.insert(now + HOLD_FOR),
                 None => {
                     let recently = self.line(which).is_some_and(|l| l.broke.recently(now));
                     if !recently || !(self.likely)() {
@@ -135,13 +153,21 @@ impl Bridge {
                     *until.insert(now + HOLD_FOR)
                 }
             };
+            if now >= until && turned_away {
+                return result;
+            }
             if now >= until {
                 if let Some(line) = self.line(which) {
                     line.broke.forget();
                 }
                 return Err(Failed::Unreached(NOT_EXECUTED.into()));
             }
-            std::thread::sleep(RETRY_EVERY.min(until - now));
+            let every = if turned_away {
+                CROWDED_EVERY
+            } else {
+                RETRY_EVERY
+            };
+            std::thread::sleep(every.min(until - now));
             let calls = self.interrupt.lock();
             if calls.gone || calls.cut {
                 return result;
@@ -156,13 +182,15 @@ mod tests {
 
     use serde_json::json;
 
-    use super::{BROKE_WITHIN, Broke, RESTARTING, broke, not_run};
+    use super::{BROKE_WITHIN, Broke, RESTARTING, TOO_MANY, TOO_MANY_WAIT, broke, not_run};
     use crate::channel::mcp::Failed;
 
     #[test]
     fn only_a_call_that_never_reached_oso_or_was_refused_as_restarting_did_not_run() {
         assert!(not_run(&Err(Failed::Unreached("no socket".into()))));
         assert!(not_run(&Err(Failed::Refused(RESTARTING.into()))));
+        assert!(not_run(&Err(Failed::Refused(TOO_MANY.into()))));
+        assert!(not_run(&Err(Failed::Refused(TOO_MANY_WAIT.into()))));
         assert!(!not_run(&Err(Failed::Refused("no such command".into()))));
         assert!(!not_run(&Err(Failed::Unknown("eof".into()))));
         assert!(!not_run(&Err(Failed::Broken("protocol".into()))));

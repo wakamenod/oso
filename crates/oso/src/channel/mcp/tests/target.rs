@@ -5,7 +5,8 @@
 use std::io;
 use std::time::Instant;
 
-use super::super::{PROBE_EVERY, Target};
+use super::super::PROBE_EVERY;
+use super::super::connecting::Target;
 
 /// A stand-in for the control directory: the instances whose channel is on, and each connect
 /// it was asked for.

@@ -3059,7 +3059,17 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     process, as amended", 2026-12-14).
   - A session's bridge takes its slots as MCP's `initialize` comes (a native session's
     sessions' socket first, then the channel). That early connection is refused at once if
-    it is not let in unasked, never asked about. A native session's channel slot is held only
+    it is not let in unasked, never asked about. When oso restarts, or the agent cancels a call,
+    the bridge makes its connection to the channel again by itself, as early and by the same
+    proof, for a minute at most
+    ([ADR 0121](adr/0121-agent-sessions-and-spaces.md), "A bridge connects again by itself").
+    After an end of oso's making it connects only to an instance that a follows record says took
+    over, so a channel the person stopped stays stopped, and no bridge can turn one on. An early
+    connection let in so counts apart from the 60 a minute, up to 60 more; one that is refused
+    counts as any. While the channel slot is held, a claim of the very process the slot is bound
+    to, its id and its start both known and the same, is refused with nothing told to the person:
+    it is that bridge connecting again before oso saw its last connection end. Any other claim is
+    told as before. A native session's channel slot is held only
     by the process its permission slot is bound to; where the system says no start, by the
     process with that id while its connection there is open.
 - A hosted session's state comes from rules over its screen, which a model wrote: untrusted
