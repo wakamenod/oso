@@ -1,0 +1,164 @@
+=== 100x50
+❯ Ask me.
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  Ask · Colour
+
+  Which colour do you prefer, red or blue?
+  ❯ 1. Red
+       You prefer Red.
+    2. Blue
+       You prefer Blue.
+    3. Type something else
+
+  ↑/↓ to navigate · enter to select · esc to cancel
+=== 60x50
+❯ Ask me.
+
+────────────────────────────────────────────────────────────
+  Ask · Colour
+
+  Which colour do you prefer, red or blue?
+  ❯ 1. Red
+       You prefer Red.
+    2. Blue
+       You prefer Blue.
+    3. Type something else
+
+  ↑/↓ to navigate · enter to select · esc to cancel
+=== 56x50
+❯ Ask me.
+
+────────────────────────────────────────────────────────
+  Ask · Colour
+
+  Which colour do you prefer, red or blue?
+  ❯ 1. Red
+       You prefer Red.
+    2. Blue
+       You prefer Blue.
+    3. Type something else
+
+  ↑/↓ to navigate · enter to select · esc to cancel
+=== 48x50
+❯ Ask me.
+
+────────────────────────────────────────────────
+  Ask · Colour
+
+  Which colour do you prefer, red or blue?
+  ❯ 1. Red
+       You prefer Red.
+    2. Blue
+       You prefer Blue.
+    3. Type something else
+
+  enter to select · esc to cancel
+=== 40x50
+❯ Ask me.
+
+────────────────────────────────────────
+  Ask · Colour
+
+  │ Which colour do you prefer, red or
+  │ blue?
+  ❯ 1. Red
+       You prefer Red.
+    2. Blue
+       You prefer Blue.
+    3. Type something else
+
+  enter to select · esc to cancel
+=== 34x50
+❯ Ask me.
+
+──────────────────────────────────
+  Ask · Colour
+
+  │ Which colour do you prefer,
+  │ red or blue?
+  ❯ 1. Red
+       You prefer Red.
+    2. Blue
+       You prefer Blue.
+    3. Type something else
+
+  esc to cancel
+=== 30x50
+❯ Ask me.
+
+──────────────────────────────
+  Ask · Colour
+
+  │ Which colour do you
+  │ prefer, red or blue?
+  ❯ 1. Red
+       You prefer Red.
+    2. Blue
+       You prefer Blue.
+    3. Type something else
+
+  esc to cancel
+=== 24x50
+❯ Ask me.
+
+────────────────────────
+  Ask · Colour
+
+  │ Which colour do
+  │ you prefer, red or
+  │ blue?
+  ❯ 1. Red
+       You prefer Red.
+    2. Blue
+       You prefer
+       Blue.
+    3. Type something
+       else
+
+  esc to cancel
+=== 48x20
+❯ Ask me.
+
+────────────────────────────────────────────────
+  Ask · Colour
+
+  Which colour do you prefer, red or blue?
+  ❯ 1. Red
+       You prefer Red.
+    2. Blue
+       You prefer Blue.
+    3. Type something else
+
+  enter to select · esc to cancel
+=== 100x12
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  Ask · Colour
+
+  Which colour do you prefer, red or blue?
+  ❯ 1. Red
+       You prefer Red.
+  ↓ 2. Blue
+       You prefer Blue.
+  +1 more option
+  ↑/↓ to navigate · enter to select · esc to cancel
+=== 48x12
+────────────────────────────────────────────────
+  Ask · Colour
+
+  Which colour do you prefer, red or blue?
+  ❯ 1. Red
+       You prefer Red.
+  ↓ 2. Blue
+       You prefer Blue.
+  +1 more option
+  enter to select · esc to cancel
+=== 48x8
+────────────────────────────────────────────────
+  Ask · Colour
+
+  Which colour do you prefer, red or blue?
+  ❯ 1. Red
+       You prefer Red.
+  +2 more options
+  enter to select · esc to cancel

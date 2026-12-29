@@ -1,0 +1,121 @@
+=== 100x50
+❯ Ask me.
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  Ask  Colour   Shape   Submit
+
+  Which colour do you prefer, red or blue?
+  ❯ 1. Red
+       You prefer Red.
+    2. Blue
+       You prefer Blue.
+    3. Type something else
+
+  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel
+=== 60x50
+❯ Ask me.
+
+────────────────────────────────────────────────────────────
+  Ask  Colour   Shape   Submit
+
+  Which colour do you prefer, red or blue?
+  ❯ 1. Red
+       You prefer Red.
+    2. Blue
+       You prefer Blue.
+    3. Type something else
+
+  ←/→ to switch · enter to select · esc to cancel
+=== 56x50
+❯ Ask me.
+
+────────────────────────────────────────────────────────
+  Ask  Colour   Shape   Submit
+
+  Which colour do you prefer, red or blue?
+  ❯ 1. Red
+       You prefer Red.
+    2. Blue
+       You prefer Blue.
+    3. Type something else
+
+  ←/→ to switch · enter to select · esc to cancel
+=== 48x50
+❯ Ask me.
+
+────────────────────────────────────────────────
+  Ask  Colour   Shape   Submit
+
+  Which colour do you prefer, red or blue?
+  ❯ 1. Red
+       You prefer Red.
+    2. Blue
+       You prefer Blue.
+    3. Type something else
+
+  enter to select · esc to cancel
+=== 40x50
+❯ Ask me.
+
+────────────────────────────────────────
+  Ask  Colour   Shape   Submit
+
+  │ Which colour do you prefer, red or
+  │ blue?
+  ❯ 1. Red
+       You prefer Red.
+    2. Blue
+       You prefer Blue.
+    3. Type something else
+
+  enter to select · esc to cancel
+=== 34x50
+❯ Ask me.
+
+──────────────────────────────────
+  Ask  Colour   Shape   Submit
+
+  │ Which colour do you prefer,
+  │ red or blue?
+  ❯ 1. Red
+       You prefer Red.
+    2. Blue
+       You prefer Blue.
+    3. Type something else
+
+  esc to cancel
+=== 30x50
+❯ Ask me.
+
+──────────────────────────────
+  Ask  Colour   Shape
+   Submit
+
+  │ Which colour do you
+  │ prefer, red or blue?
+  ❯ 1. Red
+       You prefer Red.
+    2. Blue
+       You prefer Blue.
+    3. Type something else
+
+  esc to cancel
+=== 24x50
+❯ Ask me.
+
+────────────────────────
+  Ask  Colour   Shape
+   Submit
+
+  │ Which colour do
+  │ you prefer, red or
+  │ blue?
+  ❯ 1. Red
+       You prefer Red.
+    2. Blue
+       You prefer
+       Blue.
+    3. Type something
+       else
+
+  esc to cancel

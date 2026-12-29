@@ -18,7 +18,7 @@
   all that waits, as amended" (2026-12-25); when a session that needs input is told, "A wait is told
   until it is answered, as amended" (2026-12-25); a sound outside oso on macOS, by
   [0358](0358-a-sound-for-what-waits.md) (2026-12-25); the header's `⚠ 2` names who waits, by 0315's "A chip says what
-  waits, as amended" (2026-12-25)
+  waits, as amended" (2026-12-25); "The question's new dialog, as amended" (2026-12-29)
 - Date: 2026-11-12
 
 ## Context
@@ -2343,3 +2343,21 @@ for what waits alone; done, failed and ready for review are told as they begin, 
 
 `sessions/unanswered.rs` holds when, pure, and `app/sessions/watch/unanswered.rs` what is in sight and the
 line. The header's mark and its blink do not change.
+
+## The question's new dialog, as amended
+
+2026-12-29. Claude Code draws its question in another way now: seen in 2.1.358, and its new words are in the
+program from 2.1.356 at the latest. The rule `question`, written against 2.1.322, wants "Chat about this", which
+is gone. So a terminal session that asked something was idle, at every width: no mark, no line, no sound. The
+title says idle too while it asks, and no bell or notification came.
+
+- **A second rule, `ask`, knows the new dialog;** `question` stays for the old one. Both give needs input
+  (`question`).
+- **A narrow pane drops hints from the footer,** down to `esc to cancel` alone, and a low one hides options. So the
+  footer does not tell the dialog. The rule wants all of this below the screen's last `─` row: the header `Ask`
+  first, an option at `❯`, `esc to cancel` as the last words, and no row that begins with `⏺` or `❯`.
+- **"Needs input is strict" holds.** Quoted in a transcript, the dialog has a prompt box, the viewer's footer or
+  more words below it, and is none. What still passes is what passed before: its rows with a `─` row of their
+  own, and nothing below them to the screen's end.
+- **It was recorded, not modelled:** the question, several questions, their last page and one of many answers, at 8
+  widths from 100 columns to 24, and the first in low panes too (`screens/ask/`).

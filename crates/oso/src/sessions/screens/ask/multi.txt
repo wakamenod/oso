@@ -1,0 +1,146 @@
+=== 100x50
+❯ Ask me.
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  Ask · Fruit
+
+  Which fruits do you like?
+  ❯ 1. [ ] Apple
+           You prefer Apple.
+    2. [ ] Pear
+           You prefer Pear.
+    3. [ ] Plum
+           You prefer Plum.
+    4. [ ] Type something else
+       Submit
+
+  ↑/↓ to navigate · space to toggle · esc to cancel
+=== 60x50
+❯ Ask me.
+
+────────────────────────────────────────────────────────────
+  Ask · Fruit
+
+  Which fruits do you like?
+  ❯ 1. [ ] Apple
+           You prefer Apple.
+    2. [ ] Pear
+           You prefer Pear.
+    3. [ ] Plum
+           You prefer Plum.
+    4. [ ] Type something else
+       Submit
+
+  ↑/↓ to navigate · space to toggle · esc to cancel
+=== 56x50
+❯ Ask me.
+
+────────────────────────────────────────────────────────
+  Ask · Fruit
+
+  Which fruits do you like?
+  ❯ 1. [ ] Apple
+           You prefer Apple.
+    2. [ ] Pear
+           You prefer Pear.
+    3. [ ] Plum
+           You prefer Plum.
+    4. [ ] Type something else
+       Submit
+
+  ↑/↓ to navigate · space to toggle · esc to cancel
+=== 48x50
+❯ Ask me.
+
+────────────────────────────────────────────────
+  Ask · Fruit
+
+  Which fruits do you like?
+  ❯ 1. [ ] Apple
+           You prefer Apple.
+    2. [ ] Pear
+           You prefer Pear.
+    3. [ ] Plum
+           You prefer Plum.
+    4. [ ] Type something else
+       Submit
+
+  space to toggle · esc to cancel
+=== 40x50
+❯ Ask me.
+
+────────────────────────────────────────
+  Ask · Fruit
+
+  Which fruits do you like?
+  ❯ 1. [ ] Apple
+           You prefer Apple.
+    2. [ ] Pear
+           You prefer Pear.
+    3. [ ] Plum
+           You prefer Plum.
+    4. [ ] Type something else
+       Submit
+
+  space to toggle · esc to cancel
+=== 34x50
+❯ Ask me.
+
+──────────────────────────────────
+  Ask · Fruit
+
+  Which fruits do you like?
+  ❯ 1. [ ] Apple
+           You prefer Apple.
+    2. [ ] Pear
+           You prefer Pear.
+    3. [ ] Plum
+           You prefer Plum.
+    4. [ ] Type something else
+       Submit
+
+  space to toggle · esc to
+  cancel
+=== 30x50
+❯ Ask me.
+
+──────────────────────────────
+  Ask · Fruit
+
+  Which fruits do you like?
+  ❯ 1. [ ] Apple
+           You prefer Apple.
+    2. [ ] Pear
+           You prefer Pear.
+    3. [ ] Plum
+           You prefer Plum.
+    4. [ ] Type something
+           else
+       Submit
+
+  space to toggle · esc to
+  cancel
+=== 24x50
+❯ Ask me.
+
+────────────────────────
+  Ask · Fruit
+
+  │ Which fruits do
+  │ you like?
+  ❯ 1. [ ] Apple
+           You prefer
+           Apple.
+    2. [ ] Pear
+           You prefer
+           Pear.
+    3. [ ] Plum
+           You prefer
+           Plum.
+    4. [ ] Type
+           something
+           else
+       Submit
+
+  space to toggle ·
+  esc to cancel
