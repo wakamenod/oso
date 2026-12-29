@@ -9,6 +9,7 @@ mod brackets;
 mod build_files;
 mod c;
 mod groovy;
+pub(super) mod haskell;
 mod java;
 mod kotlin;
 mod objc;
@@ -37,6 +38,9 @@ pub(super) enum Ends {
     /// Before the next line of code outside brackets that is indented no deeper than the head,
     /// and before the blank lines above that one: a block told by its indentation.
     Indented,
+    /// Before the next line at the line's start that is no equation of the same name, and before
+    /// the blank lines and comments above that one (ADR 0375).
+    Declaration,
     /// After the line of the `;` that ends the statement, outside brackets and `$tag$ … $tag$`.
     Statement,
     /// After the line of the `\end{…}` that closes this `\begin{…}`.
@@ -103,6 +107,12 @@ pub(super) fn head(table: Table, line: Line<'_>, json_indent: Option<usize>) -> 
             indent,
             level: indent,
             ends: Ends::Indented,
+        }),
+        // Which of these lines go on with the one before, `defun` tells.
+        Table::Haskell => (indent == 0 && haskell::declared(text).is_some()).then_some(Head {
+            indent,
+            level: 0,
+            ends: Ends::Declaration,
         }),
         Table::Sql => sql(text).then_some(Head {
             indent,

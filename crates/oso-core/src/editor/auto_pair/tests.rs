@@ -194,6 +194,19 @@ fn quotes_pair_as_each_mode_quotes() {
     }
 }
 
+/// A `'` may end a name or promote a constructor, and a function between backticks is an operator
+/// (ADR 0375).
+#[test]
+fn quotes_pair_as_haskell_quotes() {
+    for (before, keys, expected) in [
+        ("|", "'", "'|"),
+        ("f = |", "\"", "f = \"|\""),
+        ("a |", "`", "a `|`"),
+    ] {
+        assert_eq!(after(Mode::Haskell, before, keys), expected, "{before:?}");
+    }
+}
+
 /// In a Blade template (ADR 0372) its PHP pairs PHP's, whatever quotes are around it.
 #[test]
 fn quotes_pair_in_a_template_by_its_part() {

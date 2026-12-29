@@ -77,6 +77,8 @@ fn is_symbol(table: Table, c: char) -> bool {
             Table::Css | Table::Html | Table::Blade | Table::BladeHtml | Table::Yaml => c == '-',
             // `@x`, `$x`, and names that end in `?` or `!` (ADR 0192).
             Table::Ruby => matches!(c, '@' | '$' | '?' | '!'),
+            // `x'` and `foldl'` (ADR 0375).
+            Table::Haskell => c == '\'',
             // `--flag`, `$x`, `run.sh` (ADR 0192).
             Table::Shell | Table::Makefile | Table::Dockerfile | Table::Just => {
                 matches!(c, '-' | '$' | '.')

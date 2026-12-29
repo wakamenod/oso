@@ -31,12 +31,16 @@ const PHP: &str = "php";
 /// The interpreter of Groovy's mode (ADR 0363).
 const GROOVY: &str = "groovy";
 
+/// The interpreters of Haskell's mode (ADR 0375): Stack and Cabal run scripts of no other language.
+const HASKELLS: [&str; 4] = ["runghc", "runhaskell", "stack", "cabal"];
+
 impl Mode {
     /// The mode `first_line`, a text's first line without its line end, gives a script by the
     /// interpreter it names (ADR 0192): `#!` and an interpreter's path, or `env`'s path (with
     /// `-S` or not) and a name. Bash for `bash`, `sh`, `dash`, `ksh` and `zsh`, Ruby for
     /// `ruby`, `jruby` and `truffleruby`, Dart for `dart` (ADR 0343), Python for `python` (ADR
-    /// 0347), Makefile for `make` and Justfile for `just` (ADR 0349), PHP for `php` (ADR 0366), and Groovy for `groovy` (ADR 0363),
+    /// 0347), Makefile for `make` and Justfile for `just` (ADR 0349), PHP for `php` (ADR 0366), Groovy for `groovy` (ADR 0363),
+    /// and Haskell for `runghc`, `runhaskell`, `stack` and `cabal` (ADR 0375),
     /// each with a version after it or not (`ruby3.3`). `None` for any other line, and for one longer
     /// than 128 bytes.
     pub fn for_interpreter(first_line: &[u8]) -> Option<Mode> {
@@ -60,6 +64,8 @@ pub(crate) fn mode_of_interpreter(name: &str) -> Mode {
         Mode::Php
     } else if name == GROOVY {
         Mode::Groovy
+    } else if HASKELLS.contains(&name) {
+        Mode::Haskell
     } else {
         Mode::Ruby
     }
@@ -73,6 +79,7 @@ pub(crate) fn interpreter(first_line: &[u8]) -> Option<&'static str> {
         .into_iter()
         .chain(RUBIES)
         .chain([DART, PYTHON, MAKE, JUST, PHP, GROOVY])
+        .chain(HASKELLS)
         .find(|known| known.as_bytes() == name)
 }
 
@@ -150,7 +157,7 @@ fn without_version(name: &[u8]) -> &[u8] {
 #[cfg(test)]
 mod tests {
     use super::super::Mode;
-    use super::{FIRST_LINE_MAX, first_line, interpreter, named};
+    use super::{FIRST_LINE_MAX, HASKELLS, first_line, interpreter, named};
     use crate::rope::Rope;
 
     #[test]
@@ -225,6 +232,21 @@ mod tests {
             ("#!/usr/bin/env -S just --justfile", Some("just")),
             ("#!/usr/bin/env php", Some("php")),
             ("#!/usr/bin/env groovy", Some("groovy")),
+            ("#!/usr/bin/env runghc", Some("runghc")),
+            ("#!/usr/bin/runhaskell", Some("runhaskell")),
+            ("#!/usr/bin/env stack", Some("stack")),
+            ("#!/usr/bin/env -S stack runghc --", Some("stack")),
+            (
+                "#!/usr/bin/env -S stack script --resolver lts-22.6",
+                Some("stack"),
+            ),
+            ("#!/usr/local/bin/stack script", Some("stack")),
+            ("#!/usr/bin/env -S cabal run", Some("cabal")),
+            ("#!/usr/bin/env -S runghc -Wall", Some("runghc")),
+            // An option of `env` other than `-S` is not read past.
+            ("#!/usr/bin/env -i stack", None),
+            ("#!/usr/bin/env stack-run", None),
+            ("#!/usr/bin/env cabal", Some("cabal")),
             ("#!/usr/local/bin/php8.4 -q", Some("php")),
             ("#!/usr/bin/gmake", None),
             ("#!/usr/bin/perl5.40", None),
@@ -246,6 +268,18 @@ mod tests {
             "bytes, never run"
         );
         assert_eq!(interpreter(b"#!/bin/\xff"), None);
+    }
+
+    #[test]
+    fn haskells_interpreters_give_its_mode() {
+        for name in HASKELLS {
+            let line = format!("#!/usr/bin/env {name}");
+            assert_eq!(
+                Mode::for_interpreter(line.as_bytes()),
+                Some(Mode::Haskell),
+                "{line}"
+            );
+        }
     }
 
     #[test]

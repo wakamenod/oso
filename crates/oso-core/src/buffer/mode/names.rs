@@ -113,6 +113,9 @@ const PHP_EXTENSIONS: [&str; 9] = [
 /// The extensions of Groovy's files, Gradle's build files and Jenkinsfiles among them (ADR 0363).
 const GROOVY_EXTENSIONS: [&str; 6] = ["gradle", "groovy", "gvy", "gy", "gsh", "jenkinsfile"];
 
+/// The extensions of Haskell's files (ADR 0375): sources, boot files and `hsc2hs`'s.
+const HASKELL_EXTENSIONS: [&str; 3] = ["hs", "hs-boot", "hsc"];
+
 /// The file that is a Jenkinsfile by its whole name, or by its start before a dot (ADR 0363).
 const JENKINSFILE_NAME: &str = "Jenkinsfile";
 
@@ -255,6 +258,8 @@ impl Mode {
             Some(Self::Python)
         } else if any(&GROOVY_EXTENSIONS) {
             Some(Self::Groovy)
+        } else if any(&HASKELL_EXTENSIONS) {
+            Some(Self::Haskell)
         } else if any(&["mk", "mak"]) {
             Some(Self::Makefile)
         } else if any(&["dockerfile", "containerfile"]) {

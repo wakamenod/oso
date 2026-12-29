@@ -45,6 +45,8 @@ pub enum Table {
     Groovy,
     /// Objective-C (ADR 0364).
     ObjectiveC,
+    /// Haskell (ADR 0375).
+    Haskell,
     /// Makefiles (ADR 0349).
     Makefile,
     /// Dockerfiles (ADR 0349).
@@ -95,6 +97,7 @@ impl Table {
             Mode::Kotlin => Self::Kotlin,
             Mode::Groovy => Self::Groovy,
             Mode::ObjectiveC => Self::ObjectiveC,
+            Mode::Haskell => Self::Haskell,
             Mode::Makefile => Self::Makefile,
             Mode::Dockerfile => Self::Dockerfile,
             Mode::Just => Self::Just,

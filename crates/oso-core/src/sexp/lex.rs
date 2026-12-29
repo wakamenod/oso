@@ -8,6 +8,8 @@ use std::ops::Range;
 
 use super::{Kind, Table};
 
+pub(super) mod haskell;
+
 /// The longest line lexed. A longer one is all code, so that a line has a bounded cost.
 pub(super) const LINE_MAX: usize = 1 << 16;
 
@@ -97,6 +99,8 @@ fn rules(table: Table) -> Rules {
         ),
         // `'` quotes what follows it in Lisp, and closes nothing.
         Table::Lisp => (&[(b'"', true)], SEMICOLON, None),
+        // Its comments and characters are read by `haskell` (ADR 0375).
+        Table::Haskell => (&[(b'"', true)], None, None),
         // A long string, `[[…]]`, is code here: it is rare on one line.
         Table::Lua => (&[(b'"', true), (b'\'', true)], DASHES, LUA_BLOCK),
     };
@@ -145,6 +149,14 @@ pub(super) fn lex(table: Table, line: &[u8], base: usize, out: &mut Vec<(Range<u
     let (mut at, mut code) = (0, 0);
     while at < text_end {
         let rest = &line[at..text_end];
+        if table == Table::Haskell
+            && let Some((range, kind)) = haskell::special(&line[..text_end], at)
+        {
+            push(code..at, Kind::Code);
+            (at, code) = (range.end, range.end);
+            push(range, kind);
+            continue;
+        }
         let html = matches!(table, Table::Blade | Table::BladeHtml) && rest.starts_with(b"<!--");
         if let Some((open, close)) = if html { HTML_BLOCK } else { rules.block }
             && rest.starts_with(open)

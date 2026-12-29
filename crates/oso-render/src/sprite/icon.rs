@@ -112,10 +112,12 @@ pub enum Icon {
     Groovy,
     /// Objective-C.
     ObjectiveC,
+    /// Haskell.
+    Haskell,
 }
 
 /// Each icon with its character and its SVG, in the order of [`Icon`].
-pub(super) const ICONS: [(Icon, &str, &[u8]); 50] = [
+pub(super) const ICONS: [(Icon, &str, &[u8]); 51] = [
     (Icon::Folder, "\u{E000}", include_bytes!("oso/folder.svg")),
     (Icon::WebPage, "\u{E001}", include_bytes!("oso/web.svg")),
     (
@@ -301,6 +303,11 @@ pub(super) const ICONS: [(Icon, &str, &[u8]); 50] = [
         Icon::ObjectiveC,
         "\u{E031}",
         include_bytes!("oso/objective-c.svg"),
+    ),
+    (
+        Icon::Haskell,
+        "\u{E032}",
+        include_bytes!("devicon/haskell-plain.svg"),
     ),
 ];
 

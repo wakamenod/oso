@@ -133,7 +133,7 @@ fn markers_of(buffer: &Buffer) -> Result<Markers, CommentError> {
         // ADR 0228. A Lisp line commented whole takes `;;`, as Emacs's `comment-region` writes
         // it.
         Mode::EmacsLisp => (";;", ""),
-        Mode::Lua | Mode::Sql => ("--", ""),
+        Mode::Lua | Mode::Sql | Mode::Haskell => ("--", ""),
         Mode::Css => ("/*", "*/"),
         // A Vue component's script and style have their own (ADR 0367): `part::reading`.
         Mode::Html | Mode::Xml | Mode::Vue | Mode::Markdown => ("<!--", "-->"),

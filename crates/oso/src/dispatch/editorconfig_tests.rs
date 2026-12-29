@@ -101,6 +101,7 @@ fn configure_two_spaces(editor: &mut Editor) {
         Mode::Kotlin,
         Mode::Groovy,
         Mode::ObjectiveC,
+        Mode::Haskell,
         Mode::Makefile,
         Mode::Dockerfile,
         Mode::Just,
