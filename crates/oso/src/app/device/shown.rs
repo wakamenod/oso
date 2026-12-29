@@ -9,7 +9,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use oso_core::buffer::BufferId;
-use oso_core::editor::{DEVICE_KEYS, DEVICE_STILL, OSO_KEYS};
+use oso_core::editor::{DEVICE_KEYS, DEVICE_LOOKING, DEVICE_STILL, OSO_KEYS};
 use oso_render::{LiveImage, PaneImage};
 
 use super::live::{End, Ended};
@@ -417,12 +417,14 @@ impl Shown {
         };
     }
 
-    /// What its header says at the right, with who gets what is typed.
-    pub(super) fn note(&self, device_has_keys: bool) -> String {
+    /// What its header says at the right, with who gets what is typed, and whether its screen is
+    /// searched for what can be pressed.
+    pub(super) fn note(&self, device_has_keys: bool, searched: bool) -> String {
         match &self.state {
             State::Booting(_) | State::TurningOn => "booting".into(),
             State::On(_) if self.refuses() => "live · no touch".into(),
             State::On(_) if self.moving && device_has_keys => DEVICE_KEYS.into(),
+            State::On(_) if self.moving && searched => DEVICE_LOOKING.into(),
             State::On(_) if self.moving => OSO_KEYS.into(),
             State::On(None) => DEVICE_STILL.into(),
             State::On(Some(time)) => format!("{DEVICE_STILL} {time}"),

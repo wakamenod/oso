@@ -100,8 +100,14 @@ impl App {
         let mut asks = Vec::new();
         // The window whose device gets what is typed.
         let selected = self.editor.tiled().0;
+        let hinted = self.editor.device_hinted().map(|_| selected.id());
         let ring = (self.keys_go_to_device(selected.buffer())).then(|| selected.id());
-        let Devices { shown, touch, .. } = &mut self.devices;
+        let Devices {
+            shown,
+            touch,
+            hints,
+            ..
+        } = &mut self.devices;
         for shown in shown {
             if !shown.framed() {
                 continue;
@@ -120,7 +126,17 @@ impl App {
                 let cells = (regions.text.rows, regions.text.columns);
                 let held = touch.held(*window, shown.buffer);
                 let ring = ring == Some(*window);
-                if let Some(device) = drawn(shown, area, cells, (held, ring), now) {
+                if let Some(mut device) = drawn(shown, area, cells, (held, ring), now) {
+                    if Some(*window) == hinted {
+                        let letters = hints.shown(shown.buffer);
+                        device.letters = letters
+                            .map(|(place, letters)| {
+                                let corner = place.corner();
+                                let at = device.frame.place((corner.x, corner.y));
+                                (at, letters.to_ascii_uppercase())
+                            })
+                            .collect();
+                    }
                     out.push(ImageDrawn {
                         window: *window,
                         shows: ImageShows::Device(device),
@@ -224,6 +240,7 @@ fn drawn(
         finger: held.map(|at| frame.place((at.x, at.y))),
         ring,
         rows,
+        letters: Vec::new(),
     })
 }
 

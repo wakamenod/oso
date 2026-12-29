@@ -91,6 +91,8 @@ impl App {
         window: WindowId,
         at: Position,
     ) -> Option<bool> {
+        self.device_under(window, at)?;
+        self.end_device_hints(None);
         let (shown, frame, place) = self.device_under(window, at)?;
         let Some(at) = on_screen(frame, place) else {
             return Some(false);
@@ -135,6 +137,10 @@ impl App {
         delta: Wheel,
         at: Option<Position>,
     ) -> bool {
+        if at.and_then(|at| self.device_under(window, at)).is_none() {
+            return false;
+        }
+        self.end_device_hints(None);
         let Some((shown, frame, place)) = at.and_then(|at| self.device_under(window, at)) else {
             return false;
         };
@@ -160,6 +166,7 @@ impl App {
 
     /// Presses `button` of the device `buffer` shows, or says why not.
     pub(super) fn press_device(&mut self, buffer: BufferId, button: Button) {
+        self.end_device_hints(None);
         let Some(shown) = self.devices.of_buffer(buffer) else {
             return;
         };
@@ -178,6 +185,7 @@ impl App {
 
     /// Turns the device `buffer` shows on its side, or upright again.
     pub(super) fn turn_device(&mut self, buffer: BufferId) {
+        self.end_device_hints(None);
         let Some(shown) = self.devices.of_buffer(buffer) else {
             return;
         };

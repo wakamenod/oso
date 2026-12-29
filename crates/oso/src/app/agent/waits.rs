@@ -118,7 +118,7 @@ impl App {
             macro_running: self.editor.macro_recording() || self.editor.macro_replaying(),
             undoing: self.editor.crossing().is_some(),
             since_typed: self.agent.typed.last.map(|at| at.elapsed()),
-            device_has_keys: self.editor.device_with_keys().is_some(),
+            device_has_keys: self.editor.device_typed_at().is_some(),
         }
     }
 }

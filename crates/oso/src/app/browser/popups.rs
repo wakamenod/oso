@@ -95,7 +95,7 @@ impl App {
         let placed = self.place_in_area(buffer, &mut echo);
         let note = (placed.as_ref()).map_or_else(Label::default, |(_, note)| note.clone());
         // Not from under what is typed on a device (ADR 0357, step 4).
-        let foreground = foreground && self.editor.device_with_keys().is_none();
+        let foreground = foreground && self.editor.device_typed_at().is_none();
         if foreground && let Some((window, _)) = placed {
             self.editor.select_window(window);
         }

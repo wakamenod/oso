@@ -1,6 +1,6 @@
 # 0357. A device pane: the iOS Simulator in a window
 
-- Status: Accepted (the author, 2026-12-25), steps 1 to 4 and 6 built, steps 5, 7 and 8 not yet
+- Status: Accepted (the author, 2026-12-25), steps 1 to 6 built, steps 7 and 8 not yet
 - Date: 2026-12-25
 
 ## Context
@@ -605,7 +605,7 @@ choosing that opens Device Hub.
 
 ### Step 5: hint letters on the device's elements
 
-Not built yet. The author chose, on 2026-12-29, through the orchestrator:
+The author chose, on 2026-12-29, through the orchestrator:
 
 - Letters are only on what can be pressed.
 - A text field chosen by its letters gets the keys too, and `C-g` takes them back.
@@ -660,12 +660,17 @@ accessibility, one question at a time, in this order:
   device, at most 64 with the letters. `DEL` takes the last one back. If the early letters name a field, the rest goes
   to the device after the tap, in order. If they name anything else, or nothing is tapped, the rest is dropped and runs
   nothing, and the echo area says so without a number.
+- **Past 64 the hints end:** nothing is tapped, all that was typed is dropped, and the echo area says so. This is
+  stricter than step 4, which drops the newest key alone: a field would get only a part of what was meant for it,
+  perhaps of a password.
 - **From `f` until the search ends, the device's buffer counts as if the device had the keys** (step 4), since oso
   learns only then whether they were for a field. So secure input is on, the log is held, the recent keys show one
   `<hidden>`, and the dev socket gives no picture and no timing. The echo area shows neither what was typed nor how
   much. If the letters named a field, it goes on so without a gap.
 - **Once the letters show,** the echo area shows what was typed of them, as `Hint: S`. Those letters are in no log and
   not in `*Messages*`, and the recent keys show them as `<hidden>`, as any letter typed in this buffer (step 4).
+  Neither the agent channel nor the dev socket gets that line: on a device's number pad it could tell which numbers
+  are pressed.
 - **A key that is no hint letter ends the search and runs nothing,** if no hint letter came before it. So does, at any
   time, a key that oso keeps for itself in step 4, such as `C-x`. The echo area says `The search ended, and that key did
   nothing`. It does not name the key. What was typed before it is dropped.
@@ -684,7 +689,10 @@ accessibility, one question at a time, in this order:
 - **While the letters show,** they stay where they were put. Following the screen would change them under the fingers.
 - **Before the tap** the helper takes the second look at that one thing, for at most 0.5 s. If it moved, went, is
   covered or gives no answer, nothing is tapped, and the echo area says `It moved: nothing was tapped`, or that the
-  device did not answer. Between that look and the tap a screen can still change, as between a look and a click by hand.
+  device did not answer. oso itself waits 1 s for the look. Between it and the tap a screen can still change, as
+  between a look and a click by hand.
+- **The tap** is a finger down and up again with no pause between. Whether a device takes that as a tap, and gets the
+  keys that follow it at once into the field, was not tried on one yet.
 
 **A text field**
 
@@ -719,7 +727,8 @@ message on the screen, is not read in this step. Agents get words in step 7, by 
   itself is step 3's touch.
 - **`unsafe`** is in the helper alone, for these calls.
 
-**Commands,** all `Person`: `device-hints` (`f`), and those of the letters' own keys. An agent cannot ask for a search,
+**Commands:** `device-hints` (`f`), which is `Person`. The letters' own keys run no command: they go to the host as
+the keys for a device do (step 4), so that no list or log of commands has them. An agent cannot ask for a search,
 and the letters are painted over with the device's window in the picture agents may get.
 
 **Tests** use a made-up service and a made-up helper: a search that is cut short, one that never answers, one whose

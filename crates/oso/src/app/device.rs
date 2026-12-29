@@ -31,7 +31,9 @@ mod carried;
 mod choose;
 mod frames;
 mod hands;
+mod hints;
 mod keys;
+mod letters;
 mod live;
 #[cfg(feature = "dev")]
 mod made_up;
@@ -67,6 +69,7 @@ pub(in crate::app) struct Devices {
     live: frames::Live,
     touch: touch::Touch,
     keys: keys::Keys,
+    hints: hints::Hints,
     pasting: Option<paste::Pasting>,
     /// The person agreed to it as they left.
     shut_down_at_exit: bool,
@@ -134,7 +137,8 @@ impl App {
                 DeviceRequest::Lock(buffer) => self.press_device(buffer, Button::Lock),
                 DeviceRequest::Rotate(buffer) => self.turn_device(buffer),
                 DeviceRequest::HandOver(buffer) => self.hand_keys_over(buffer),
-                DeviceRequest::Key { buffer, key } => self.key_to_device(buffer, key.0),
+                DeviceRequest::Hints(buffer) => self.start_device_hints(buffer),
+                DeviceRequest::Key { buffer, key } => self.typed_at_device(buffer, key.0),
                 DeviceRequest::Paste { buffer, paste } => self.paste_to_device(buffer, paste),
                 DeviceRequest::SavePicture { buffer, path } => self.save_picture(buffer, path),
                 DeviceRequest::ShutDown(buffer) => self.ask_to_shut_down(buffer),
@@ -221,7 +225,7 @@ impl App {
             };
             let text = words::text(&shown.says(now));
             let gets = self.keys_go_to_device(shown.buffer);
-            let note = shown.note(gets);
+            let note = shown.note(gets, self.devices.hints.searches(shown.buffer));
             let (new_text, new_note) = (
                 buffer.text().to_string() != text,
                 buffer.mode_note() != note,
@@ -250,6 +254,7 @@ impl App {
         // Before the device is hidden, which ends its helper.
         self.touch_due(now);
         self.watch_devices(now);
+        self.device_hints_due(now);
         self.settle_device_keys();
         self.settle_paste();
         for at in 0..self.devices.shown.len() {
@@ -277,6 +282,7 @@ impl App {
             })
             .flatten()
             .chain(self.devices.touch.wakes())
+            .chain(self.devices.hints.wakes())
             .min()
     }
 

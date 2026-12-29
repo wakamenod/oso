@@ -130,6 +130,10 @@ impl App {
 
     /// The keys go back to oso if the device lost them, or may not keep them.
     pub(super) fn settle_device_keys(&mut self) {
+        // The letters' keys are not the device's own yet.
+        if self.settle_device_hints() {
+            return;
+        }
         let to = &self.devices.keys.to;
         let has = to.as_ref().is_some_and(|goes| self.still_goes(goes));
         if !has {
@@ -143,13 +147,21 @@ impl App {
     }
 
     /// The device has the keys no more: those it has not begun are dropped.
-    fn forget_keys(&mut self) {
+    pub(super) fn forget_keys(&mut self) {
         let Some(goes) = self.devices.keys.to.take() else {
             return;
         };
         self.devices.keys.forget();
         self.devices.live.forget(goes.udid, goes.run);
         self.paste_forgotten();
+    }
+
+    /// `key` was typed at the device `buffer` shows: it is the hint letters' if there are any, or else
+    /// goes to the device.
+    pub(super) fn typed_at_device(&mut self, buffer: BufferId, key: KeyPress) {
+        if !self.key_to_hints(buffer, key) {
+            self.key_to_device(buffer, key);
+        }
     }
 
     /// `key` goes to the device `buffer` shows, if that has the keys; behind a paste under way.

@@ -70,7 +70,7 @@ impl Draws {
         let faded = ((1.0 - opacity) * 255.0).round() as u32;
         let quads = self.quads[start.quads..].iter_mut();
         for quad in quads.chain(&mut self.over.quads[start.over[1]..]) {
-            quad.move_down(down);
+            quad.move_by([0.0, down]);
             quad.color[3] *= opacity;
             quad.kind |= faded << FADE_SHIFT;
         }

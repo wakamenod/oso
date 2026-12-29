@@ -12,17 +12,20 @@ use super::*;
 const PHONE: &str = "0A1B2C3D-0000-4000-8000-00000000000A";
 const LONG: Duration = Duration::from_secs(60);
 
-fn phone() -> Udid {
+pub(super) fn phone() -> Udid {
     Udid::parse(PHONE).unwrap()
 }
 
 /// A made-up picture: its state, and its newest frame's version.
 #[derive(Clone)]
-struct MadeUp(Arc<Mutex<(State, Option<u64>)>>, Arc<Mutex<Hands>>);
+pub(super) struct MadeUp(
+    Arc<Mutex<(State, Option<u64>)>>,
+    pub(super) Arc<Mutex<Hands>>,
+);
 
 /// Whether it takes touches, and what it got: a finger and how far from the left, or a button.
 #[derive(Default)]
-struct Hands {
+pub(super) struct Hands {
     takes: Option<bool>,
     got: Vec<(Option<Finger>, u16)>,
     /// The keys it was given and that the helper is not done with, and how often it was told to
@@ -30,6 +33,8 @@ struct Hands {
     keys: Vec<Typed>,
     waits: u64,
     forgets: usize,
+    /// How its searches do.
+    pub(super) searches: super::elements::tests::Searches,
     /// Its helper reads nothing until this ends.
     held: Option<Receiver<()>>,
 }
@@ -82,20 +87,40 @@ impl Pictures for MadeUp {
         hands.waits = 0;
         hands.forgets += 1;
     }
+
+    fn find_elements(&self) -> Option<u32> {
+        self.1.lock().unwrap().searches.find()
+    }
+
+    fn elements(&self, search: u32) -> Option<Elements> {
+        self.1.lock().unwrap().searches.elements(search)
+    }
+
+    fn look_at(&self, search: u32, at: u16) -> bool {
+        self.1.lock().unwrap().searches.look_at(search, at)
+    }
+
+    fn look(&self, search: u32) -> Option<elements::Look> {
+        self.1.lock().unwrap().searches.look(search)
+    }
+
+    fn leave_elements(&self, search: u32) {
+        self.1.lock().unwrap().searches.left.push(search);
+    }
 }
 
 /// A thread with a device that shows, whose images are the first byte of each frame.
-struct Test {
-    orders: Sender<Order<u8>>,
-    picture: MadeUp,
+pub(super) struct Test {
+    pub(super) orders: Sender<Order<u8>>,
+    pub(super) picture: MadeUp,
     /// How many buffers are free.
     free: Arc<Mutex<usize>>,
-    told: Receiver<(u64, Came<u8>)>,
+    pub(super) told: Receiver<(u64, Came<u8>)>,
     forgets: Forgets,
 }
 
 impl Test {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         let picture = MadeUp::new(State::Starting, None);
         let its = picture.clone();
         let test = Self::with(picture, move || {

@@ -2,8 +2,8 @@
 //! one, `k` shuts the device down after a question, and `q` quits its window, and the device
 //! stays on. `h` presses its home button and `l` its lock button, and `o` turns it (step 3).
 //! `i` and `RET` give it the person's keys, `M-v` pastes into it, and `C-q` sends it a key oso keeps
-//! while it has them (step 4); `C-g` takes them back, before any keymap. `f` is kept free for a
-//! later step.
+//! while it has them (step 4); `C-g` takes them back, before any keymap. `f` puts letters on what
+//! can be pressed (step 5).
 //!
 //! Must not depend on: `dispatch`, `app` or winit; bindings are data.
 
@@ -15,6 +15,7 @@ pub const KEYS: &[(&str, &str)] = &[
     ("o", "device-rotate"),
     ("s", "device-save-picture"),
     ("k", "device-shutdown"),
+    ("f", "device-hints"),
     ("i", "device-hand-over"),
     ("RET", "device-hand-over"),
     ("M-v", "device-paste"),

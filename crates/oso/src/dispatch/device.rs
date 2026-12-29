@@ -5,6 +5,8 @@
 //! commands' requests, in order, each key with the buffer it was meant for, until the host takes
 //! them after the event.
 //!
+//! - While a device's hint letters read the keys (step 5), each goes to the host the same way, also one
+//!   oso keeps: none runs a command.
 //! - While a prompt, a menu, a search or a key sequence of oso's reads the keys, the device gets
 //!   none. It has them again afterwards.
 //! - No key for a device is recorded into a keyboard macro, kept for `view-lossage` as itself, or
@@ -28,12 +30,16 @@ impl Dispatcher {
     /// Whether what is typed now goes to the device, and so its header says it: it has the keys and
     /// nothing of oso's reads them.
     pub(crate) fn device_has_keys(&self, editor: &Editor) -> bool {
-        editor.device_reads_keys().is_some() && !self.reads_a_sequence(editor) && !self.describing()
+        (editor.device_reads_keys().is_some() && editor.device_hinted().is_none())
+            && !self.reads_a_sequence(editor)
+            && !self.describing()
     }
 
     /// The device `key` goes to, if one gets it now or once what holds it lets it go.
     pub(crate) fn device_for(&self, editor: &Editor, key: KeyPress) -> Option<BufferId> {
-        let kept = (oso_keeps(key) || pastes(key)) && !editor.device_key_quoted();
+        // The hint letters read every key, as a web page's do, and say what each of oso's own does.
+        let quoted = editor.device_key_quoted() || editor.device_hinted().is_some();
+        let kept = (oso_keeps(key) || pastes(key)) && !quoted;
         let id = editor.device_reads_keys().filter(|_| !kept)?;
         (!self.reads_a_sequence(editor)).then_some(id)
     }
@@ -90,7 +96,7 @@ impl Dispatcher {
         key: KeyPress,
         id: BufferId,
     ) -> Effects {
-        if editor.device_with_keys() != Some(id) {
+        if editor.device_typed_at() != Some(id) {
             return Effects::default();
         }
         self.as_held(editor, |this, editor| this.handle_key(editor, key))

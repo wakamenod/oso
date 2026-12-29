@@ -1,7 +1,7 @@
 //! A device's frame, its screen and the words on it (ADR 0357): two rounded boxes, the frame's and
 //! an empty screen's, with the picture over them and the words' glyphs in fixed light colours, as
 //! what is under them is black in every theme. While what is typed goes to the device, an orange
-//! ring is around the frame. A finger's circle goes over the picture.
+//! ring is around the frame. A finger's circle goes over the picture, and hint letters over that.
 //!
 //! Must not depend on: `text_pane` or `grid_pane`, `paint` or a font backend.
 
@@ -18,6 +18,7 @@ use crate::text::Layout;
 use crate::theme::decode;
 
 mod finger;
+mod letters;
 
 /// The colours, in sRGB: the ring, as a header's pill is then, the frame, the line around it, an
 /// empty screen, its words and its keys.
@@ -55,6 +56,44 @@ pub(super) fn draw_device<G: GlyphSource>(
         width,
         height,
     };
+    draw_boxes(draws, view, (screen, pane));
+    if let Some(picture) = view.image {
+        draw_picture(draws, picture, frame, (layout, region));
+        if let Some(at) = view.finger {
+            finger::draw_finger(draws, at, frame, (layout, region));
+        }
+        letters::draw_letters(
+            draws,
+            view.letters,
+            (screen, pane),
+            layout,
+            (system, glyphs),
+        );
+    }
+    // Undimmed, so that a key's glyphs are told by the colour they are drawn in: the frame's words
+    // stay as they are in a window not in use.
+    let dim = std::mem::take(&mut draws.dim.amount);
+    let from = draws.quads.len();
+    draw_lines(
+        draws,
+        (view.words, &[]),
+        (layout, None),
+        region.rows,
+        rows,
+        (system, false),
+        glyphs,
+    );
+    let key = draws.theme.foreground(Face::Key);
+    for quad in &mut draws.quads[from..] {
+        let ink = if quad.color == key { KEYS } else { WORDS };
+        *quad = quad.inked(colour(ink), colour(EMPTY));
+    }
+    draws.dim.amount = dim;
+}
+
+/// Draws the frame around `screen` in the `pane`, an empty screen, and the ring while there is one.
+fn draw_boxes(draws: &mut Draws, view: &DeviceView<'_>, (screen, pane): (PixelRect, PixelRect)) {
+    let frame = view.frame;
     let (band, line) = frame.widths();
     let body = PixelRect {
         x: screen.x - band,
@@ -91,31 +130,6 @@ pub(super) fn draw_device<G: GlyphSource>(
         .flatten();
     let room = MAX_ROUNDED.saturating_sub(draws.rounded.len());
     (draws.rounded).extend(around.into_iter().chain(empty).chain(ring).take(room));
-    if let Some(picture) = view.image {
-        draw_picture(draws, picture, frame, (layout, region));
-        if let Some(at) = view.finger {
-            finger::draw_finger(draws, at, frame, (layout, region));
-        }
-    }
-    // Undimmed, so that a key's glyphs are told by the colour they are drawn in: the frame's words
-    // stay as they are in a window not in use.
-    let dim = std::mem::take(&mut draws.dim.amount);
-    let from = draws.quads.len();
-    draw_lines(
-        draws,
-        (view.words, &[]),
-        (layout, None),
-        region.rows,
-        rows,
-        (system, false),
-        glyphs,
-    );
-    let key = draws.theme.foreground(Face::Key);
-    for quad in &mut draws.quads[from..] {
-        let ink = if quad.color == key { KEYS } else { WORDS };
-        *quad = quad.inked(colour(ink), colour(EMPTY));
-    }
-    draws.dim.amount = dim;
 }
 
 /// Draws `picture` on `frame`'s screen.
@@ -187,6 +201,7 @@ mod tests {
             finger,
             ring: false,
             words: if image.is_some() { &[] } else { &words },
+            letters: &[],
         };
         let mut device = pane(0, rect(0, 0, 20, 40), 0, PaneContent::Device(view));
         device.dim = dim;
@@ -279,6 +294,7 @@ mod tests {
                 finger: None,
                 ring,
                 words: &[],
+                letters: &[],
             };
             let device = pane(0, rect(0, 0, 20, 40), 0, PaneContent::Device(view));
             let mut scene = Scene::new(LIMITS, themes()[0]);

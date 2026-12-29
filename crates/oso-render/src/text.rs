@@ -76,9 +76,10 @@ impl GlyphInstance {
         }
     }
 
-    /// Moves it `down` pixels.
-    pub(crate) fn move_down(&mut self, down: f32) {
-        self.position[1] += down;
+    /// Moves it by `by` pixels, across and down.
+    pub(crate) fn move_by(&mut self, by: [f32; 2]) {
+        self.position[0] += by[0];
+        self.position[1] += by[1];
     }
 
     /// What stays of the quad inside `rect`, or `None` if nothing does.

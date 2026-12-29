@@ -9,6 +9,9 @@
 //!   a device shows is the person's.
 //! - It is killed as a person's buffer is. The host asks about a device it turned on once its
 //!   buffer is gone.
+//! - While hint letters are asked for or shown on a device (step 5), every key typed there is theirs, and
+//!   goes to the host as one for the device does. While what is typed may be text for a field, the device
+//!   counts as having the keys.
 //! - While a device has the keys, its buffer counts as one that may hold secrets, whether or not a
 //!   password is typed. Only the window it was handed them in gives them, and nothing carries it.
 
@@ -26,6 +29,8 @@ pub const DEVICE_STILL: &str = "still";
 pub const DEVICE_KEYS: &str = "live · keys: device";
 /// What it says while a device that can have them does not.
 pub const OSO_KEYS: &str = "live · keys: oso";
+/// What it says while its screen is searched for what can be pressed.
+pub const DEVICE_LOOKING: &str = "live · looking";
 
 /// What a command asks of the host for a device.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -54,7 +59,10 @@ pub enum DeviceRequest {
     StopWaiting,
     /// Give the device `buffer` shows in the selected window the person's keys, if it takes any.
     HandOver(BufferId),
-    /// Press `key` on the device `buffer` shows, if it has the person's keys.
+    /// Put letters on what can be pressed on the device `buffer` shows in the selected window.
+    Hints(BufferId),
+    /// Press `key` on the device `buffer` shows, if it has the person's keys; the hint letters' if they
+    /// are asked for or show.
     Key { buffer: BufferId, key: TypedKey },
     /// Paste into the device `buffer` shows, as its own Command-V does.
     Paste { buffer: BufferId, paste: Paste },
@@ -95,6 +103,8 @@ pub(super) struct Devices {
     waits: bool,
     /// The window and the buffer of the device that has the person's keys.
     keys: Option<(WindowId, BufferId)>,
+    /// The window and the buffer of the device whose hint letters read the keys.
+    hints: Option<(WindowId, BufferId)>,
     /// The next key goes to it whatever it is.
     quoted: bool,
 }
@@ -162,10 +172,29 @@ impl Editor {
         true
     }
 
-    /// The keys are oso's again. Whether a device had them.
-    pub fn take_device_keys_back(&mut self) -> bool {
-        let Some((_, id)) = self.devices.keys.take() else {
+    /// The hint letters of the device the selected window shows read the keys from now on. While they
+    /// may be `text` for a field, its buffer counts as one that has the person's keys. Whether there is
+    /// such a device.
+    pub fn hint_device(&mut self, text: bool) -> bool {
+        self.take_device_keys_back();
+        let (window, buffer) = self.tiled();
+        if !is_device(buffer) {
             return false;
+        }
+        let on = (window.id(), window.buffer());
+        if text {
+            self.give_device_keys();
+        }
+        self.devices.hints = Some(on);
+        true
+    }
+
+    /// The keys are oso's again, and no hint letters read them. Whether a device had them, or its
+    /// letters.
+    pub fn take_device_keys_back(&mut self) -> bool {
+        let hinted = self.devices.hints.take().is_some();
+        let Some((_, id)) = self.devices.keys.take() else {
+            return hinted;
         };
         if let Some(buffer) = self.buffer_mut(id) {
             buffer.set_device_keys(false);
@@ -176,15 +205,30 @@ impl Editor {
     /// The device's buffer that has the person's keys, also while a prompt or a float of oso's
     /// reads them. A window left, or one that shows another buffer, gives them no more.
     pub fn device_with_keys(&self) -> Option<BufferId> {
-        let (window, id) = self.devices.keys?;
+        self.device_in(self.devices.keys?)
+    }
+
+    /// The device's buffer whose hint letters read the keys, as [`Self::device_with_keys`] says of the
+    /// device's own.
+    pub fn device_hinted(&self) -> Option<BufferId> {
+        self.device_in(self.devices.hints?)
+    }
+
+    /// The device's buffer the person types at: it has the keys, or its hint letters read them.
+    pub fn device_typed_at(&self) -> Option<BufferId> {
+        self.device_with_keys().or_else(|| self.device_hinted())
+    }
+
+    /// `id`, if the selected tiled window is `window` and still shows it.
+    fn device_in(&self, (window, id): (WindowId, BufferId)) -> Option<BufferId> {
         let tiled = self.tiled().0;
         (tiled.id() == window && tiled.buffer() == id && self.buffer(id).is_some()).then_some(id)
     }
 
-    /// The device's buffer that gets the next key, unless something else of oso's reads it: none
-    /// while a prompt or a float is open.
+    /// The device's buffer that gets the next key, or whose hint letters do, unless something else of
+    /// oso's reads it: none while a prompt or a float is open.
     pub fn device_reads_keys(&self) -> Option<BufferId> {
-        let id = self.device_with_keys()?;
+        let id = self.device_typed_at()?;
         let selected = self.current().0;
         (self.prompts.is_empty() && selected.id() == self.tiled().0.id()).then_some(id)
     }
@@ -202,7 +246,7 @@ impl Editor {
     /// Takes the keys back from a device whose window was left or shows something else. Whether it
     /// did.
     pub fn settle_device_keys(&mut self) -> bool {
-        self.device_with_keys().is_none() && self.take_device_keys_back()
+        self.device_typed_at().is_none() && self.take_device_keys_back()
     }
 
     /// Whether any window shows a buffer that may hold secrets for another reason than that a
@@ -296,6 +340,39 @@ mod tests {
     fn only_a_devices_window_gives_its_keys() {
         let mut editor = Editor::default();
         assert!(!editor.give_device_keys());
+        assert!(!editor.shows_secret());
+    }
+
+    #[test]
+    fn hint_letters_read_the_keys_and_count_as_secret_while_text_may_be_typed() {
+        let mut editor = Editor::default();
+        assert!(!editor.hint_device(true), "no device");
+        assert!(!editor.shows_secret());
+        let id = editor.add_device("*device: iPhone 17*", "iPhone 17 · iOS 26.5");
+        editor.show(id);
+        for text in [true, false, true] {
+            assert!(editor.hint_device(text));
+            assert_eq!(editor.shows_secret(), text);
+            assert_eq!(editor.device_with_keys(), text.then_some(id));
+            let at = (editor.device_hinted(), editor.device_reads_keys());
+            assert_eq!(at, (Some(id), Some(id)));
+            assert!(!editor.settle_device_keys(), "nothing changed");
+        }
+        // Handed over, they are the device's own.
+        assert!(editor.give_device_keys());
+        assert_eq!(editor.device_hinted(), None);
+        editor.hint_device(false);
+        assert!(editor.take_device_keys_back());
+        assert_eq!(editor.device_typed_at(), None);
+        // Another buffer, and a keyboard macro, end them too.
+        editor.hint_device(false);
+        let other = editor.add_internal_buffer("*other*", Mode::Fundamental);
+        editor.show(other);
+        assert!(editor.settle_device_keys() && !editor.settle_device_keys());
+        editor.show(id);
+        editor.hint_device(true);
+        editor.macro_start().unwrap();
+        assert_eq!(editor.device_typed_at(), None);
         assert!(!editor.shows_secret());
     }
 
