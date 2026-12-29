@@ -1,0 +1,139 @@
+=== 100x12
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+  1 // one line
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+
+ Do you want to create a_module_with_a_long_name_tests.rs?
+ ❯ 1. Yes
+   2. Yes, and switch to accept edits (auto-approve file edits and common file commands) for this
+      session (shift+tab)
+   3. No
+ ↑ 3 more lines
+ tab to amend · esc to cancel
+=== 100x8
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+  1 // one line
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+
+ Do you want to create a_module_with_a_long_name_tests.rs?
+ ❯ 1. Yes
+ ↑ 4 more lines
+ tab to amend · esc to cancel
+=== 48x12
+  1 // one line
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+
+ Do you want to create
+ a_module_with_a_long_name_tests.rs?
+ ❯ 1. Yes
+   2. Yes, and switch to accept edits
+      (auto-approve file edits and common file
+      commands) for this session (shift+tab)
+   3. No
+ ↑ 5 more lines
+ tab to amend · esc to cancel
+=== 48x8
+  1 // one line
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+
+ Do you want to create
+ a_module_with_a_long_name_tests.rs?
+ ❯ 1. Yes
+ ↑ 5 more lines
+ tab to amend · esc to cancel
+=== 100x14
+ Create file
+ a_module_with_a_long_name_tests.rs
+
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+  1 // one line
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+
+ Do you want to create a_module_with_a_long_name_tests.rs?
+ ❯ 1. Yes
+   2. Yes, and switch to accept edits (auto-approve file edits and common file commands) for this
+      session (shift+tab)
+   3. No
+ ↑ 1 more line
+ tab to amend · esc to cancel
+=== 100x10
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+  1 // one line
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+
+ Do you want to create a_module_with_a_long_name_tests.rs?
+ ❯ 1. Yes
+ ↓ 2. Yes, and switch to accept edits (auto-approve file edits and common file commands) for this
+      session (shift+tab)
+ ↑ 4 more lines
+ tab to amend · esc to cancel
+=== 48x16
+ Create file
+ a_module_with_a_long_name_tests.rs
+
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+  1 // one line
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+
+ Do you want to create
+ a_module_with_a_long_name_tests.rs?
+ ❯ 1. Yes
+   2. Yes, and switch to accept edits
+      (auto-approve file edits and common file
+      commands) for this session (shift+tab)
+   3. No
+ ↑ 1 more line
+ tab to amend · esc to cancel
+=== 48x10
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+
+ Do you want to create
+ a_module_with_a_long_name_tests.rs?
+ ❯ 1. Yes
+ ↓ 2. Yes, and switch to accept edits
+      (auto-approve file edits and common file
+      commands) for this session (shift+tab)
+ ↑ 6 more lines
+ tab to amend · esc to cancel
+=== 34x12
+ Do you want to create a_module_w
+ ith_a_long_name_tests.rs?
+ ❯ 1. Yes
+   2. Yes, and switch to accept
+      edits (auto-approve file
+      edits and common file
+      commands) for this session
+      (shift+tab)
+   3. No
+ ↑ 7 more lines
+ tab to amend · esc to cancel
+=== 34x8
+  1 // one line
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+
+ Do you want to create a_module_w
+ ith_a_long_name_tests.rs?
+ ❯ 1. Yes
+ ↑ 5 more lines
+ tab to amend · esc to cancel
+=== 24x12
+   2. Yes, and switch
+      to accept edits
+      (auto-approve
+      file edits and
+      common file
+      commands) for
+      this session
+      (shift+tab)
+   3. No
+ ↑ 12 more lines
+ tab to amend · esc to
+ cancel
+=== 24x8
+ Do you want to create
+ a_module_with_a_long_n
+ ame_tests.rs?
+ ❯ 1. Yes
+ ↑ 7 more lines
+ tab to amend · esc to
+ cancel
