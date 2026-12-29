@@ -19,7 +19,8 @@ impl Reader {
     pub fn over(&mut self, how: plugin::How, cut: bool) -> Vec<Event> {
         let refused = self.connection.over();
         let mut events = self.steering.left(false, false);
-        events.extend(self.ends(ended_so(how, cut), refused, None));
+        let cut_short = stopped_itself(how, cut);
+        events.extend(self.ends((ended_so(how, cut), cut_short), refused, None));
         events
     }
 
@@ -29,7 +30,8 @@ impl Reader {
         if !self.prompted() {
             return Vec::new();
         }
-        self.told = Some(ended_so(how, self.connection.turn().cancelled));
+        let cut = self.connection.turn().cancelled;
+        self.told = Some((ended_so(how, cut), stopped_itself(how, cut)));
         self.cancel()
     }
 
@@ -56,18 +58,25 @@ impl Reader {
             },
             Err(Refusal::Unread) => failed(Fault::Error),
         };
+        let cut_short =
+            !turn.cancelled && matches!(outcome, Ok(ended) if ended.why == Stop::Cancelled);
         let told = self.told.take();
         // One that the plugin says is over had its turn, whatever its answer is.
         let mut events = self.answered(outcome.is_err() && told.is_none());
         // A host's log has the answer, so that the next oso knows this end again.
         let name = turn.prompt.map(named);
-        events.extend(self.ends(told.unwrap_or(how), turn.refused, name));
+        events.extend(self.ends(told.unwrap_or((how, cut_short)), turn.refused, name));
         events
     }
 
-    /// What a turn's end gives, that ended as `how` says and had `denials` of its calls denied, by the
-    /// `name` it has in its process.
-    fn ends(&mut self, how: How, denials: usize, name: Option<String>) -> Vec<Event> {
+    /// What a turn's end gives, that ended as `how` says, `cut_short` by opencode or not, and had `denials` of
+    /// its calls denied, by the `name` it has in its process.
+    fn ends(
+        &mut self,
+        (how, cut_short): (How, bool),
+        denials: usize,
+        name: Option<String>,
+    ) -> Vec<Event> {
         let conversation = self.session.clone().unwrap_or_default();
         let mut events = self.lanes.end(&conversation);
         let model = Some(&self.model).filter(|model| !model.is_empty());
@@ -75,7 +84,9 @@ impl Reader {
             turn: TurnEnded {
                 how,
                 cost_usd: self.cost,
-                denials,
+                denials: u32::try_from(denials).unwrap_or(u32::MAX),
+                // opencode stops a turn by itself for nothing else.
+                by_denial: cut_short && denials > 0,
                 conversation,
                 uuid: name,
                 windows: model.cloned().zip(self.window).into_iter().collect(),
@@ -85,6 +96,11 @@ impl Reader {
         });
         events
     }
+}
+
+/// Whether opencode stopped a turn by itself that the plugin says ended as `how`: oso did not `cut` it.
+fn stopped_itself(how: plugin::How, cut: bool) -> bool {
+    !cut && matches!(how, plugin::How::Interrupted)
 }
 
 /// How a turn ended that the plugin says ended as `how`: interrupted only if oso `cut` it.

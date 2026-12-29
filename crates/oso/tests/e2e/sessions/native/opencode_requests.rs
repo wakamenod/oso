@@ -180,6 +180,7 @@ fn a_denials_words_go_as_the_next_message_and_the_request_withdrawn_meanwhile_go
     assert_eq!(said.len(), 2, "{said:?}");
     assert_eq!(said[1]["result"]["outcome"]["outcome"], "cancelled");
     assert!(state["request"].is_null(), "{state}");
+    assert!(!text(&state).contains("ended the turn"), "{}", text(&state));
     exit(app);
 }
 
@@ -221,6 +222,10 @@ fn a_call_that_does_not_say_what_would_run_is_only_denied_and_a_subagents_says_i
     answer(&mut app, "n");
     app.wait_for("the answer", |_| answers(&flow).len() == 1);
     assert_eq!(answers(&flow)[0]["result"], chose("no")["result"]);
+    shows(
+        &mut app,
+        "opencode ended the turn because you denied its request",
+    );
 
     worked(&mut app, "shell");
     send_long(&mut app, &flow, "go deep");

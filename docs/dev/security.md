@@ -2027,7 +2027,9 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     - Five of oso's tools go unasked in it, which change nothing: `session_list`, `session_state`, `space_status`,
       `worktree_list` and `session_report_read`. Policies allow them for an orchestrator alone. A tool of a plugin's
       with such a name is asked about. What they return is other agents' text and names too, which may hold bad words.
-      Every other tool of oso's asks.
+      Every other tool of oso's asks, but the next point's.
+    - **`session_report` goes unasked in a session that another session started,** by a policy for that session alone, as for
+      Claude Code (ADR 0352). It writes oso's record of the worker's own report and nothing else.
   - **A tool that oso does not know as opencode's own asks before it runs,** by oso's plugin, whoever calls it: the agent, a
     script or a subagent. In opencode each tool asks by itself, and oso's plugin asks beside it. An MCP server's asks by itself,
     and a plugin's that does so too asks twice. With no answer it does not run.
@@ -2401,7 +2403,8 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     - Its earlier turns are read by a second opencode, which oso starts for this alone and ends with the reading, after
       30 s at the latest (its group: `SIGTERM`, then `SIGKILL`). It is started only in a project trusted as for a resume, looked at
       before each start, and only from the file that the proven process at work runs, when `--version`, run
-      with no shell and an output of at most 4 KiB, names the version at work. The path reaches the login shell as an
+      with no shell and an output of at most 4 KiB, names the version at work. A wrapper named in `[sessions] opencode` is not run
+      for it, so what the wrapper sets or shuts off does not hold for this reading. The path reaches the login shell as an
       argument, never in its text. It gets no plugin, MCP server or model, and none of the person's or the project's opencode
       configuration; it is told to look for no update and no list of models. It is sent `initialize` and `session/load`
       alone, and what it asks is refused. Its text is held within a load's limits, and decides nothing.

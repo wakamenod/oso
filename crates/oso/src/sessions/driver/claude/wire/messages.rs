@@ -334,7 +334,8 @@ pub(super) fn turn_ended(object: &Map<String, Value>) -> TurnEnded {
         denials: object
             .get("permission_denials")
             .and_then(Value::as_array)
-            .map_or(0, Vec::len),
+            .map_or(0, |all| u32::try_from(all.len()).unwrap_or(u32::MAX)),
+        by_denial: false,
         conversation: string(object, "session_id"),
         took: took(object),
         windows: windows(object.get("modelUsage")),

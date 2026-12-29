@@ -153,7 +153,7 @@ pub struct Reader {
     /// The compaction told of last, once it has ended.
     compacted: Option<String>,
     /// How the open prompt's turn ended, where that is known before its answer.
-    told: Option<How>,
+    told: Option<(How, bool)>,
     /// What it can be set to, and its slash commands.
     kept: options::Kept,
     /// Its earlier turns, from its start until the load of them is answered; none where none are asked for.

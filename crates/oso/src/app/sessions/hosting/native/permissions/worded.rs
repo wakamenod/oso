@@ -43,8 +43,10 @@ impl App {
         }
         let denied = Answer::Deny(String::new(), row.to_owned(), By::Person);
         self.answer_request(key, denied);
-        if let Err(why) = queued {
-            self.keep_words(why, words);
+        match queued {
+            // It goes on with them.
+            Ok(()) => self.denied_plainly(key, false),
+            Err(why) => self.keep_words(why, words),
         }
         true
     }

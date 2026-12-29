@@ -8,7 +8,7 @@ use std::io::{self, Write as _};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-use super::super::config::{FREE, READS_OF_OSO};
+use super::super::config::{FREE, READS_OF_OSO, REPORT_OF_OSO};
 use super::{FILE, NAME, SHA256, TEXT, ready, ready_with};
 
 /// A state directory of a test's own.
@@ -87,7 +87,10 @@ fn the_text_lets_run_unasked_what_the_configuration_does() {
         .map(|(list, _)| list)
         .unwrap();
     let list: Vec<String> = serde_json::from_str(list).unwrap();
-    assert_eq!(list, [&FREE[..], &READS_OF_OSO[..]].concat());
+    assert_eq!(
+        list,
+        [&FREE[..], &READS_OF_OSO[..], &[REPORT_OF_OSO]].concat()
+    );
 }
 
 /// The reader finds what the text says of a call by this name (`reader/asks.rs`).

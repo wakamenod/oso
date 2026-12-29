@@ -74,6 +74,8 @@ pub(super) struct Watch {
     /// Why oso declined its question unasked, until the turn that this ends is over: said before, it would be
     /// folded away with the turn.
     declined: Option<String>,
+    /// The person denied a request of the turn's with no word, which was its last refusal.
+    denied: bool,
     /// What it can be set to, and its slash commands.
     pub(super) offered: Offered,
     /// Its process was taken over from its host, its session open already.
@@ -83,10 +85,18 @@ pub(super) struct Watch {
     above: Option<earlier::Above>,
 }
 
-/// The row that says why `native`'s turn ended, once `event` ends one after oso declined its question.
+/// What says why a turn ended that the person's plain denial ended, and what lets one go on.
+const ENDED_BY_DENIAL: &str = "opencode ended the turn because you denied its request. To let it go on, deny with a reason: C-c D";
+
+/// The row that says why `native`'s turn ended, once `event` ends one after oso declined its question, or
+/// because the person denied a request.
 pub(super) fn declined_row(native: &mut super::Native, event: &Event) -> Option<String> {
     let watch = native.opencode.as_mut()?;
-    matches!(event, Event::TurnEnded { .. }).then(|| watch.declined.take())?
+    let Event::TurnEnded { turn, .. } = event else {
+        return None;
+    };
+    let denied = std::mem::take(&mut watch.denied) && turn.by_denial;
+    (watch.declined.take()).or_else(|| denied.then(|| ENDED_BY_DENIAL.to_owned()))
 }
 
 impl Watch {
@@ -104,6 +114,7 @@ impl Watch {
             turning: turning::Turning::default(),
             first: None,
             declined: None,
+            denied: false,
             name: None,
             offered: Offered::default(),
             taken_over: false,
@@ -338,6 +349,15 @@ impl App {
         let native = self.hosting.natives.map.get_mut(&key);
         if let Some(watch) = native.and_then(|native| native.opencode.as_mut()) {
             watch.declined = Some(format!("{QUESTION_DECLINED}: {why}"));
+        }
+    }
+
+    /// The last refusal of a request of native session `key`'s, if it is on opencode, was the person's and had no
+    /// word, if `plain`: the turn's end says so, if opencode ends it for that.
+    pub(super) fn denied_plainly(&mut self, key: SessionKey, plain: bool) {
+        let native = self.hosting.natives.map.get_mut(&key);
+        if let Some(watch) = native.and_then(|native| native.opencode.as_mut()) {
+            watch.denied = plain;
         }
     }
 
