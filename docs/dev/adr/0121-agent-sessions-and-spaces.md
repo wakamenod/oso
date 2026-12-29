@@ -21,7 +21,8 @@
   waits, as amended" (2026-12-25); "The question's new dialog, as amended" (2026-12-29);
   "The plan approval's new dialog, as amended" (2026-12-29);
   "Permissions and the viewer in a narrow pane, as amended" (2026-12-29);
-  "A permission taller than its pane, as amended" (2026-12-29)
+  "A permission taller than its pane, as amended" (2026-12-29);
+  "A bridge connects again by itself" (2026-12-29)
 - Date: 2026-11-12
 
 ## Context
@@ -2108,6 +2109,42 @@ an update that moves the build aside keeps the bridge.
 - Where the system does not say when a process started, as on Windows, no binding is
   carried, so a bridge of another build asks as before.
 - No public item changes; the state and the channel's protocol are unchanged.
+
+## A bridge connects again by itself
+
+Decided on 2026-12-29. A session's bridge connects as its session starts, but until now it made
+a lost connection again only on the session's next tool call. After each restart of oso a session
+that used no tool of oso's was not connected, so the person could not lend it a page
+([ADR 0206](0206-a-browser-in-a-pane-through-cef.md), B6c).
+
+- **A hosted session's bridge connects to the agent channel again by itself** (the author,
+  2026-12-29). A thread of its own reads the connection, so the bridge hears its end between
+  calls. This amends "connects again on the next" above; a call still connects at once, waits for
+  none of this, and ends it.
+- **After an end of oso's making it looks for the instance that took over**, by the follows record
+  (ADR 0133), and connects only if there is one other than the instance it was connected to. A
+  channel the person stopped has none, so it stays stopped: a bridge cannot turn a channel on.
+- **After a cancelled call it tries the same instance,** as the bridge itself closed that
+  connection. If that one cannot be reached, it goes on as after an end of oso's making.
+- **When:** it looks after 1, 2, 4, 8, 15 and 30 s, a minute in all, then stops, and the next call
+  connects as before. Before its first connection it waits a random time below 5 s more, so that
+  the bridges of many sessions do not come at once.
+- **The proof is the one above, unchanged.** Each try says `"early": true`: oso lets it in
+  unasked or refuses it at once, and nothing asks the person. A refusal ends the tries. After a
+  cancel one refusal is tried once more, as oso may not have seen the old connection end.
+- **The same process is no second claimant on the channel.** While a slot is held, the person was
+  told of a second process whoever claimed it. Now oso compares the process first: the one the
+  channel slot is bound to for this `claude`, its id and its start both said and the same, is
+  refused with nothing said. The sessions' socket is as before, as no bridge connects there
+  again by itself.
+- **A call wins over these connections.** An early connection let in as a session's bridge gives
+  its place among the 60 a minute back, for up to 60 a minute; a refused one counts as any. A
+  call whose connection is turned away because too many came did not run, so the bridge tries it
+  again every second for up to 20 s, and then says oso's words.
+- **What stays:** a bridge started before this change keeps its old code until its session is
+  resumed or started anew. A bridge of no hosted session, and the sessions' socket, are as
+  before.
+- No public item changes; the channel's protocol is unchanged.
 
 ## A scrolled-back terminal's state, as amended
 

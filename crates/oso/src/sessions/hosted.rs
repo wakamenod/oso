@@ -1140,6 +1140,9 @@ mod tests {
             Claim::Holds(key),
             "the one kept for"
         );
+        // It connects again before oso saw its last connection end: no second process.
+        assert_eq!(claim(&mut table, 3, 9), Claim::No, "the same one");
+        assert_eq!(claim(&mut table, 4, 10), Claim::Held(key), "another child");
     }
 
     /// An update swapped the build aside at the restart: the bridge kept for still gets in,

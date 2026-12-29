@@ -2059,8 +2059,10 @@ Full details are in [`security.md`](security.md).
     JSON-RPC on stdin and stdout, with the tools `state`, `text`, `diagnostics`, `outline`, `commands`, `look`,
     `change`, `open` and `cancel`, which takes back a question the agent's change opened
     (ADR 0093), `permission` for a native session's bridge only (ADR 0165), and the session tools (`channel/mcp/session_tools.rs`, ADR 0121). It connects on the first tool call, asks the channel's `version`
-    first, and connects again after oso restarts. A call caught in a restart's gap
-    (`channel/mcp/gap.rs`, ADR 0281) that was sent and got no response is "outcome unknown" and
+    first, and connects again after oso restarts: on the next call, or by itself for a hosted
+    session's bridge (`channel/mcp/again.rs`, ADR 0121). A thread reads each connection
+    (`channel/mcp/connecting.rs`), so that its end is heard between calls.
+    A call caught in a restart's gap (`channel/mcp/gap.rs`, ADR 0281) that was sent and got no response is "outcome unknown" and
     never sent again; one that did not reach oso, or that oso refused as restarting
     (`channel/server/restarting.rs`), is held up to 20 s while its connection broke within the
     last minute and a restart is likely, then "not executed". It looks through every instance's socket

@@ -42,7 +42,9 @@ impl Hosted {
     /// Whether a connection holds its `slot` now, or a process other than `peer`, which
     /// started at `started`, holds or held it or, for a native session's channel slot, the
     /// permission slot it is tied to: what makes `peer` a second claimant, whom the person is
-    /// told of, rather than one refused only as nothing is bound yet.
+    /// told of, rather than one refused only as nothing is bound yet. The process that holds the
+    /// channel slot is none: its bridge connects there again by itself, and oso may not have seen
+    /// the end of its last connection (ADR 0121).
     fn held_by_another(
         &self,
         slot: Slot,
@@ -56,9 +58,15 @@ impl Hosted {
         else {
             return false;
         };
+        // Kept for a process of this `claude`: `other` below says whether for `peer`.
+        let kept = slot == Slot::Channel
+            && self
+                .bound(slot)
+                .and_then(|b| b.process_for(child))
+                .is_some();
         let other =
             |bound: Option<Bound>| bound.is_some_and(|b| b.other_than(child, peer, started));
-        self.slot(slot).is_some()
+        (self.slot(slot).is_some() && !kept)
             || other(self.bound(slot))
             || (slot == Slot::Channel && self.native && other(self.permission_bound))
     }

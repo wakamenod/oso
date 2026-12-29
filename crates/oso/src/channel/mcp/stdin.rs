@@ -131,6 +131,9 @@ pub(super) enum Input {
     Line(String),
     TooLong,
     End,
+    /// Not of stdin: oso ended the bridge's connection of this number to the channel, which a
+    /// thread of its own reads (`connecting`), so that the bridge hears it between calls.
+    Ended(u64),
 }
 
 /// The id a cancel names if `line` is one, or [`Value::Null`] for a cancel that names none.
@@ -169,13 +172,15 @@ fn skip_line(input: &mut dyn BufRead) -> bool {
 
 /// Reads `input` on a thread of its own, line by line. When the agent cancels the call that
 /// waits, or, if `end_is_gone`, when `input` ends, it closes that call's connection: the
-/// agent's stdin ends when it goes, where a file of requests ends at once.
+/// agent's stdin ends when it goes, where a file of requests ends at once. What it returns first
+/// puts an [`Input::Ended`] among the lines.
 pub(super) fn spawn_reader(
     mut input: Box<dyn BufRead + Send>,
     interrupt: Arc<Interrupt>,
     end_is_gone: bool,
-) -> io::Result<mpsc::Receiver<Input>> {
+) -> io::Result<(mpsc::SyncSender<Input>, mpsc::Receiver<Input>)> {
     let (lines, received) = mpsc::sync_channel(QUEUED);
+    let inputs = lines.clone();
     thread::Builder::new()
         .name("oso-mcp-stdin".into())
         .spawn(move || {
@@ -226,5 +231,5 @@ pub(super) fn spawn_reader(
                 }
             }
         })?;
-    Ok(received)
+    Ok((inputs, received))
 }

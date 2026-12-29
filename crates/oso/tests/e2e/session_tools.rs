@@ -267,7 +267,7 @@ impl Bridge {
 
     /// What the server wrote so far, to standard output and standard error, for a flow that
     /// fails waiting on it.
-    fn said(&self) -> String {
+    pub(super) fn said(&self) -> String {
         let read = |path: &Path| fs::read_to_string(path).unwrap_or_default();
         format!(
             "its stdout:\n{}\nits stderr:\n{}",

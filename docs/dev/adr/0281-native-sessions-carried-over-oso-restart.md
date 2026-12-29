@@ -324,7 +324,9 @@ the bridge's instructions.
   call within the last 60 s, and a restart is likely as section 5 says. A bridge that never
   connected, or whose connection broke longer ago, fails at once as before. A hold that runs out
   forgets the break, so the next call fails at once: a person who turns the channel off costs
-  an agent at most one hold. `channel/mcp/gap.rs`.
+  an agent at most one hold. `channel/mcp/gap.rs`. (Amended 2026-12-29: the bridge also hears its
+  connection end between calls, which counts as a break under a call; ADR 0121, "A bridge
+  connects again by itself".)
 - **What is held.** A call that never reached oso, because connecting or writing failed, or that
   oso answered with its restart refusal. It is sent again every 250 ms for up to 20 s, and the
   agent's cancel or end stops the hold. A connection whose `version` call broke before its answer

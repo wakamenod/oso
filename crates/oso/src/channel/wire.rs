@@ -27,6 +27,14 @@ pub const MAX_ID: usize = 256;
 /// the request did not run, and `oso mcp` holds it for the instance that takes over (ADR 0281).
 pub const RESTARTING: &str = "not executed: oso is restarting; call again";
 
+/// What oso answers a connection past those it takes a minute, before it reads anything: no
+/// request of it ran, and `oso mcp` connects again for a call (ADR 0121).
+pub const TOO_MANY: &str = "too many connections this minute";
+
+/// What oso answers a connection past those that may wait to send their first request, as
+/// [`TOO_MANY`].
+pub const TOO_MANY_WAIT: &str = "too many connections wait to send their first request";
+
 /// The most characters of a method name echoed in an error.
 const MAX_ECHO: usize = 64;
 

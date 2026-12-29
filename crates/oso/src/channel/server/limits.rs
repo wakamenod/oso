@@ -8,12 +8,14 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-use super::{MAX_ASKS, MAX_RATE, REFUSED_FOR, Shared};
+use super::{MAX_ACCEPTS, MAX_ASKS, MAX_RATE, REFUSED_FOR, Shared};
 
 /// Who may ask the person, and when.
 #[derive(Debug, Default)]
 pub(super) struct Gate {
     pub(super) accepts: VecDeque<Instant>,
+    /// The early connections let in as sessions' bridges, which count apart from `accepts`.
+    bridges: VecDeque<Instant>,
     asks: VecDeque<Instant>,
     refused_until: Option<Instant>,
     waiting: bool,
@@ -25,13 +27,27 @@ impl Gate {
     /// Forgets what is older than a minute.
     pub(super) fn prune(&mut self, now: Instant) {
         let minute = Duration::from_secs(60);
-        for times in [&mut self.accepts, &mut self.asks] {
+        for times in [&mut self.accepts, &mut self.bridges, &mut self.asks] {
             while times
                 .front()
                 .is_some_and(|&at| now.duration_since(at) >= minute)
             {
                 times.pop_front();
             }
+        }
+    }
+
+    /// The connection accepted at `accepted` was let in. An `early` one is a session's bridge:
+    /// its place among those of a minute is free again, as long as no more than [`MAX_ACCEPTS`]
+    /// of a minute were given back, so that a bridge that connects over and over is still held.
+    pub(super) fn admitted(&mut self, early: bool, accepted: Instant) {
+        self.prune(Instant::now());
+        if !early || self.bridges.len() >= MAX_ACCEPTS {
+            return;
+        }
+        if let Some(at) = self.accepts.iter().position(|&at| at == accepted) {
+            self.accepts.remove(at);
+            self.bridges.push_back(accepted);
         }
     }
 
