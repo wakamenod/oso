@@ -837,9 +837,13 @@ features beyond the browser (T11).
     Nothing starts by itself, and nothing in a repository says what to debug: no `launch.json` is read. The build before it is a
     run (below), with the command that the person sees in the prompt. Where oso did not see the program built, it sends
     breakpoints only once the person says that it was built from the files as they are.
+  - **For a line that begins with `cargo run`** oso runs the `cargo` on `PATH`, never the project's, with no shell, and trust is looked at just before.
+    It gets a few known words of cargo's; any other is refused, as `--config` can name a program to run. One variable is added, `CARGO_PROFILE_DEV_DEBUG` or that of the
+    profile asked for. Cargo runs the project's build scripts, as any build of it does. The program that cargo names passes the same look as one that the person names. A
+    `runner` in the project's settings is not started. oso looks into those files under the root alone, passes over one larger than 256 KiB, and says only that one holds a runner or variables.
   - **The adapter is `lldb-dap`** from the chosen developer directory or the Command Line Tools, else from `PATH` without the
     project. It is found by metadata, and nothing is run to find it. It runs in an empty directory of oso's, made private and
-    refused if it is a link, another's or holds anything; the program runs in the root. The program is a regular file under the
+    refused if it is a link, another's or holds anything; the program runs in the root, or in the directory under it that `cd` names before `cargo run`. The program is a regular file under the
     root, links followed, looked at just before the start. Its words are split with no shell.
   - **Neither gets a variable of the person's shell, of oso or of an agent's session:** the process module's list and
     `DEVELOPER_DIR` are all there is.

@@ -1,0 +1,78 @@
+//! What `cargo build --message-format=json-render-diagnostics` wrote (ADR 0371): which programs it built,
+//! told in lines of JSON between the lines for a person.
+//!
+//! Must not depend on: the editor, the file system, threads or processes.
+//!
+//! - The lines of JSON are left out of what is shown. Any other line goes on as it is.
+//! - A program's path is only what cargo says: the caller looks at the file.
+//! - Cargo writes one that it did not compile again too, and says that it is `fresh`.
+
+use std::path::PathBuf;
+
+use serde_json::Value;
+
+/// The most programs kept of a build.
+const MAX_BUILT: usize = 100;
+
+/// What the lines of cargo's begin with that are for a program.
+const MESSAGE: &str = "{\"reason\":\"";
+
+/// A program that a build made, or found made.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Built {
+    pub name: String,
+    pub path: PathBuf,
+    /// Whether this build compiled it, so that it is of the files as they were during it.
+    pub compiled: bool,
+}
+
+/// Reads the output of one build.
+#[derive(Debug, Default)]
+pub(in crate::app) struct Reader(Vec<Built>);
+
+impl Reader {
+    /// Reads `text`, whole cleaned lines; those of them to show.
+    pub(in crate::app) fn shown(&mut self, text: &str) -> String {
+        (text.split_inclusive('\n'))
+            .filter(|line| self.line(line.trim_end()))
+            .collect()
+    }
+
+    /// Reads `line`; whether it is one to show.
+    fn line(&mut self, line: &str) -> bool {
+        if !line.starts_with(MESSAGE) {
+            return true;
+        }
+        let Ok(message) = serde_json::from_str::<Value>(line) else {
+            return true;
+        };
+        if message["reason"] == "compiler-artifact"
+            && let Some(built) = built(&message)
+            && self.0.len() < MAX_BUILT
+        {
+            self.0.push(built);
+        }
+        false
+    }
+
+    pub(in crate::app) fn finish(self) -> Vec<Built> {
+        self.0
+    }
+}
+
+/// The program that `message` tells of: none for a library, or for a build script, which no one asked for.
+fn built(message: &Value) -> Option<Built> {
+    let kinds = message["target"]["kind"].as_array()?;
+    if !(kinds.iter()).any(|kind| kind == "bin" || kind == "example") {
+        return None;
+    }
+    Some(Built {
+        name: message["target"]["name"].as_str()?.to_owned(),
+        path: message["executable"].as_str()?.into(),
+        // One that does not say so is not taken as compiled.
+        compiled: message["fresh"] == false,
+    })
+}
+
+#[cfg(test)]
+mod tests;

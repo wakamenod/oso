@@ -50,5 +50,16 @@ fn only_a_program_under_the_root_is_taken() {
     ] {
         assert_eq!(look(&root, named), Err(format!("{named} {why}")));
     }
+    symlink("sub", root.join("near-sub")).unwrap();
+    symlink("..", root.join("up")).unwrap();
+    assert_eq!(directory(&root, ""), Ok(root.clone()));
+    assert_eq!(directory(&root, "near-sub"), Ok(root.join("sub")));
+    for (below, why) in [
+        ("up", "is outside the project"),
+        ("shop", "is not a directory"),
+        ("gone", "is not a directory"),
+    ] {
+        assert_eq!(directory(&root, below), Err(format!("{below} {why}")));
+    }
     fs::remove_dir_all(&dir).unwrap();
 }

@@ -184,6 +184,7 @@ fn a_named_program_gets_its_words_with_no_shell_and_only_while_trusted() {
             program: Program::Named("echo"),
             words: vec!["$HOME;".to_owned(), "a b".to_owned()],
             tests: None,
+            builds: None,
             trust: trust.clone(),
             trusted: Vec::new(),
         },
@@ -215,6 +216,7 @@ fn a_run_of_tests_is_read_as_it_is_shown() {
                 at: "/w".into(),
                 module: "ex.com/m".into(),
             }),
+            builds: None,
             trust: TrustedRoot::for_tests(base.clone()),
             trusted: Vec::new(),
         },
@@ -276,6 +278,7 @@ fn a_project_s_python_starts_by_its_link_and_only_if_it_passes_the_check() {
             program: Program::Python(Python::Own),
             words: vec!["-m".into(), "pytest".into()],
             tests: None,
+            builds: None,
             trust: TrustedRoot::for_tests(root.clone()),
             trusted: Vec::new(),
         },
@@ -296,4 +299,81 @@ fn a_project_s_python_starts_by_its_link_and_only_if_it_passes_the_check() {
         matches!(&end, End::Failed(why) if why.contains("others can change it")),
         "{end:?}"
     );
+}
+
+/// Cargo's build of a program to be debugged: the lines for programs are read and not shown, and what stands
+/// around them is.
+#[test]
+fn a_build_of_cargo_s_is_read_and_its_machine_lines_are_not_shown() {
+    let base = std::env::temp_dir().canonicalize().unwrap();
+    let written = concat!(
+        "warning: unused\n",
+        r#"{"reason":"compiler-artifact","target":{"kind":["bin"],"name":"shop"},"executable":"/w/shop","fresh":false}"#,
+        "\n{\"reason\":\"build-finished\",\"success\":true}\nFinished"
+    );
+    let start = Start {
+        what: What::Named {
+            program: Program::Named("echo"),
+            words: vec![written.to_owned()],
+            tests: None,
+            builds: Some("CARGO_PROFILE_DEV_DEBUG".to_owned()),
+            trust: TrustedRoot::for_tests(base.clone()),
+            trusted: Vec::new(),
+        },
+        directory: base,
+        read: true,
+        ..start("", true)
+    };
+    let events = std::sync::Mutex::new(Vec::new());
+    let (_controls, taken) = mpsc::channel();
+    let shared = Shared::default();
+    run(&start, &taken, &shared, &|event| {
+        events.lock().unwrap().push(event);
+        shared.in_flight.store(0, Ordering::SeqCst);
+        true
+    });
+    let (mut shown, mut told) = (String::new(), Vec::new());
+    for event in events.into_inner().unwrap() {
+        match event {
+            ShellEvent::Output { text, .. } => shown.push_str(&text.text),
+            ShellEvent::Ended { text, built, .. } => {
+                shown.push_str(&text.text);
+                told = built;
+            }
+            ShellEvent::Tick { .. } => {}
+        }
+    }
+    assert_eq!(shown, "warning: unused\nFinished\n");
+    assert_eq!(
+        (told.len(), told[0].name.as_str(), told[0].compiled),
+        (1, "shop", true)
+    );
+}
+
+/// The variable of such a build is in its environment, and in no other command's.
+#[test]
+fn a_build_of_cargo_s_gets_its_variable() {
+    let base = std::env::temp_dir().canonicalize().unwrap();
+    for (builds, there) in [
+        (Some("CARGO_PROFILE_DEV_DEBUG".to_owned()), true),
+        (None, false),
+    ] {
+        let start = Start {
+            what: What::Named {
+                program: Program::Named("env"),
+                words: Vec::new(),
+                tests: None,
+                builds,
+                trust: TrustedRoot::for_tests(base.clone()),
+                trusted: Vec::new(),
+            },
+            directory: base.clone(),
+            ..start("", true)
+        };
+        let (text, ..) = ran(&start, None);
+        let has = text
+            .lines()
+            .any(|line| line == "CARGO_PROFILE_DEV_DEBUG=true");
+        assert_eq!(has, there, "{text}");
+    }
 }

@@ -47,6 +47,7 @@ use super::shell_command::{Job, Run};
 use super::{App, UserEvent};
 use crate::commands::runs::{COMPILE, REPLACE};
 
+pub(in crate::app) mod built;
 mod choose;
 pub(in crate::app) mod clock;
 mod dart;
@@ -72,12 +73,14 @@ mod unsaved;
 mod view;
 mod visit;
 
+pub(super) use built::Built;
 use choose::Choosing;
 use ended::{counted, failures, is_no_good, is_notice, tested};
 use list::Listing;
 pub(crate) use list::RunListed;
 use moved::At;
 pub(crate) use offered::RowsRead;
+pub(super) use offered::bytes_of;
 use offered::{Offered, Ran, Row};
 use places::Want;
 pub(crate) use results::Results;
@@ -307,6 +310,7 @@ impl App {
                     trusted: self.trusted_roots(),
                     words: row.words.clone(),
                     tests: row.tests.clone(),
+                    builds: row.builds.clone(),
                     trust,
                 }
             }
@@ -405,7 +409,7 @@ impl App {
         run: &Run,
         of: Compiling,
         end: &End,
-        (mut text, results): (RunText, Option<Results>),
+        (mut text, results, built): (RunText, Option<Results>, &[Built]),
     ) {
         if !text.text.is_empty() && !text.text.ends_with('\n') {
             text.text.push('\n');
@@ -436,9 +440,9 @@ impl App {
             _ => RunState::Failed { errors },
         });
         self.editor.set_run_state(run.buffer, state);
-        if let Some(start) = of.asked.debug {
-            self.debug_build_ended(start, matches!(end, End::Code(0)) && !no_good);
-        }
+        let passed = matches!(end, End::Code(0)) && !no_good;
+        let not_debugged = (of.asked.debug)
+            .and_then(|start| self.debug_build_ended(start, passed.then_some(built)).err());
         // A buffer the person killed ends its run, and what was to follow it.
         if let Some(then) = &of.then
             && self.editor.buffer(run.buffer).is_some()
@@ -447,6 +451,9 @@ impl App {
         }
         if let Some(results) = results.filter(|_| tested.is_some()) {
             self.show_tested(run.buffer, &of, &results);
+        }
+        if let Some(why) = not_debugged {
+            return self.editor.echo_withheld_text(why);
         }
         let said = tested.unwrap_or_else(|| {
             async_end_said(&run.said, end) + &counted(self.editor.run_places(run.buffer))

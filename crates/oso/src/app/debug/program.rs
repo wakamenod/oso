@@ -23,6 +23,8 @@ pub(super) struct Named {
     /// The program, as they wrote it.
     pub program: String,
     pub args: Vec<String>,
+    /// Where it runs, from the root; empty for the root itself.
+    pub below: String,
 }
 
 impl Named {
@@ -37,6 +39,7 @@ impl Named {
             Some(program) if !program.is_empty() => Ok(Self {
                 program,
                 args: words.collect(),
+                below: String::new(),
             }),
             _ => Err("No program was named"),
         }
@@ -72,6 +75,23 @@ pub(super) fn look(root: &Path, named: &str) -> Result<Program, String> {
     }
     let stamp = stamp_of(&metadata).map_err(|_| says("cannot be read"))?;
     Ok(Program { path, stamp })
+}
+
+/// The directory `below` the project at `root`, links followed; for the root itself, `root`.
+///
+/// # Errors
+///
+/// For a person, if it is none under the root.
+pub(super) fn directory(root: &Path, below: &str) -> Result<PathBuf, String> {
+    if below.is_empty() {
+        return Ok(root.to_owned());
+    }
+    let real = fs::canonicalize(root).map_err(|_| "The project is not there".to_owned())?;
+    match fs::canonicalize(real.join(below)) {
+        Ok(path) if !path.starts_with(&real) => Err(format!("{below} is outside the project")),
+        Ok(path) if path.is_dir() => Ok(path),
+        _ => Err(format!("{below} is not a directory")),
+    }
 }
 
 #[cfg(all(test, unix))]

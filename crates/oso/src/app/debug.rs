@@ -21,12 +21,14 @@ use sessions::{Live, StopPlace};
 use start::Starting;
 use window::Calls;
 
+mod cargo;
 mod find;
 mod hand_over;
 mod look;
 mod made;
 mod program;
 mod sessions;
+mod settings;
 mod shown;
 mod stack;
 mod start;
@@ -120,7 +122,11 @@ impl App {
     /// Runs `job`, which reads the disk, on a thread. Whether it started, which is said if not.
     fn debug_on_thread(&mut self, job: impl FnOnce() -> Done + Send + 'static) -> bool {
         let waker = self.waker.clone();
-        let spawned = (thread::Builder::new().name("oso-debug-look".into())).spawn(move || {
+        let thread = thread::Builder::new()
+            .name("oso-debug-look".into())
+            // It reads a project's TOML.
+            .stack_size(crate::config::STACK);
+        let spawned = thread.spawn(move || {
             let _ = waker.send(UserEvent::Debugger(job()));
         });
         if let Err(error) = &spawned {

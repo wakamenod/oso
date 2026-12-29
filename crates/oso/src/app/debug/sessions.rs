@@ -128,13 +128,14 @@ impl Live {
 
 impl App {
     /// Starts a session for `program`, which the person named `named`, by the adapter that a look found
-    /// at `adapter`.
+    /// at `adapter`. `unused` are lines on what is not used of the project's settings.
     pub(super) fn start_debug_session(
         &mut self,
         trust: TrustedRoot,
         named: Named,
         program: Program,
         adapter: &Path,
+        unused: &[String],
     ) {
         let root = trust.path().to_owned();
         self.debugger.last += 1;
@@ -160,8 +161,9 @@ impl App {
             self.debugger.outputs.push((root, output));
             output
         });
+        let unused: String = unused.iter().map(|line| format!("{line}\n")).collect();
         let head = format!(
-            "Debugging {name} by {}\nThe variables of your shell are not passed to it.\n\n",
+            "Debugging {name} by {}\nThe variables of your shell are not passed to it.\n{unused}\n",
             oso_dap::limits::shown(&adapter.display().to_string(), 1024)
         );
         self.calls_begin(trust.path());

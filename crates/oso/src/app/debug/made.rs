@@ -51,12 +51,19 @@ impl Known {
     ) -> bool {
         let wrote = before.is_ok_and(|before| before.is_none_or(|before| !same_file(before, now)));
         wrote
-            || (self.0.iter()).any(|(known, then)| {
-                same_file(known, now)
-                    && sources
-                        .iter()
-                        .all(|(path, now)| is_as_then(then, path, *now))
-            })
+            || (self.0.iter())
+                .any(|(known, then)| same_file(known, now) && are_as_then(sources, then))
+    }
+
+    /// Whether `now`, which cargo says it did not compile, is a known program made from `sources`, as they
+    /// are on disk now. Cargo puts a copy in its place at each build, with the time and the size of what it
+    /// copied, so the file's identity does not count here.
+    pub(super) fn is_known_copy(&self, now: &Program, sources: &Sources) -> bool {
+        (self.0.iter()).any(|(known, then)| {
+            known.path == now.path
+                && known.stamp.same_content(now.stamp)
+                && are_as_then(sources, then)
+        })
     }
 }
 
@@ -72,6 +79,11 @@ fn same_file(one: &Program, other: &Program) -> bool {
 /// By time, size and identity. The mode does not count: `chmod` builds nothing.
 fn same(one: FileStamp, other: FileStamp) -> bool {
     one.same_content(other) && one.identity == other.identity
+}
+
+/// Whether each of `sources`, as they are now, is among `then`, and as it was.
+fn are_as_then(sources: &Sources, then: &Sources) -> bool {
+    (sources.iter()).all(|(path, now)| is_as_then(then, path, *now))
 }
 
 /// Whether the source `path`, `now` on disk, is among `then`, and as it was.

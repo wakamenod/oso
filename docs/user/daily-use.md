@@ -2187,6 +2187,12 @@ nothing. It was tried with a real debugger on macOS only; on Linux its tests use
 
 - `C-c b` opens the debugger's menu. `d` asks for the program, such as `target/debug/shop --port 80`, and then for the command
   that builds it. The last command you ran for the project is filled in. The program starts once the build passed.
+- **For a Rust program, type `cargo run` as in a shell,** such as `cargo run --bin shop -- --port 80`. oso builds it with full debug
+  information and debugs what cargo built, and asks for no command. It takes `--bin`, `--example`, `-p`, `--features`, `--all-features`,
+  `--no-default-features`, `--release`, `--profile`, `--locked`, `--offline` and `--frozen`. For a package further down, type `cd tools/x &&` before it. If the package has
+  several programs, name one with `--bin`.
+- The program does not get what `cargo run` would give it: `CARGO_MANIFEST_DIR` and the variables of `[env]` in `.cargo/config.toml`. A `runner` there is not
+  used either. The program's output says so for the project's own settings, but not for those in your `~/.cargo`.
 - **The project must be trusted** (`M-x trust-project`), and the program a file in it.
 - If the build did not write the program, oso asks once whether it was built from the files as they are now. With `n` it
   starts, but stops at no breakpoint.

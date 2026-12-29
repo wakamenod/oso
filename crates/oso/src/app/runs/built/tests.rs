@@ -1,0 +1,83 @@
+//! Tests of reading which programs cargo built.
+//!
+//! Must not depend on: the file system or a process.
+
+use super::*;
+
+/// As cargo 1.96 writes it, with the parts that are not read left out.
+fn artifact(name: &str, kind: &str, executable: &str, fresh: &str) -> String {
+    format!(
+        "{{\"reason\":\"compiler-artifact\",\"target\":{{\"kind\":[\"{kind}\"],\"name\":\"{name}\"}},\"filenames\":[],\"executable\":{executable},\"fresh\":{fresh}}}"
+    )
+}
+
+fn read(lines: &[String]) -> (Vec<String>, Vec<Built>) {
+    let mut reader = Reader::default();
+    let shown = (lines.iter()).filter(|line| reader.line(line)).cloned();
+    (shown.collect(), reader.finish())
+}
+
+#[test]
+fn the_programs_are_read_and_their_lines_are_not_shown() {
+    let error = "error[E0308]: mismatched types".to_owned();
+    let (shown, built) = read(&[
+        "   Compiling shop v0.1.0 (/w/shop)".into(),
+        artifact("shop_core", "lib", "null", "false"),
+        artifact(
+            "build-script-build",
+            "custom-build",
+            "\"/w/target/debug/build/x\"",
+            "false",
+        ),
+        "{\"reason\":\"build-script-executed\",\"env\":[]}".into(),
+        artifact("shop", "bin", "\"/w/target/debug/shop\"", "false"),
+        artifact("try", "example", "\"/w/target/debug/examples/try\"", "true"),
+        error.clone(),
+        "{\"reason\":\"build-finished\",\"success\":true}".into(),
+    ]);
+    assert_eq!(
+        shown,
+        ["   Compiling shop v0.1.0 (/w/shop)".to_owned(), error]
+    );
+    let program = |name: &str, path: &str, compiled| Built {
+        name: name.to_owned(),
+        path: path.into(),
+        compiled,
+    };
+    assert_eq!(
+        built,
+        [
+            program("shop", "/w/target/debug/shop", true),
+            program("try", "/w/target/debug/examples/try", false),
+        ]
+    );
+}
+
+#[test]
+fn a_line_that_only_looks_like_cargos_is_shown() {
+    for line in [
+        "{\"reason\":\"",
+        "{\"reason\":\"compiler-artifact\"",
+        "{ \"a\": 1 }",
+        "",
+    ] {
+        assert_eq!(
+            read(&[line.to_owned()]),
+            (vec![line.to_owned()], Vec::new())
+        );
+    }
+}
+
+#[test]
+fn what_is_not_said_is_not_taken_as_compiled() {
+    let one = artifact("shop", "bin", "\"/w/shop\"", "null");
+    assert!(!read(&[one]).1[0].compiled);
+    assert_eq!(read(&[artifact("shop", "bin", "null", "false")]).1, []);
+}
+
+#[test]
+fn a_build_of_very_many_is_bounded() {
+    let many = vec![artifact("shop", "bin", "\"/w/shop\"", "false"); MAX_BUILT + 5];
+    let (shown, built) = read(&many);
+    assert_eq!((shown.len(), built.len()), (0, MAX_BUILT));
+}
