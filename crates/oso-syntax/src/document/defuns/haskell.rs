@@ -48,10 +48,41 @@ pub(super) fn function(text: &Rope, node: Node) -> Option<Defun> {
     let first = furthest(cursor.clone(), true, same);
     let last = furthest(cursor, false, same);
     Some(Defun {
-        range: first.start_byte()..last.end_byte(),
+        range: first.start_byte()..end_of(text, last),
         name: self::name(first).unwrap_or(name),
         kind,
     })
+}
+
+/// Where `node`, a definition, ends. If the text ends with it and with a `{-` comment, it ends with the
+/// last thing before that which is no comment and not empty: the grammar takes such a comment for a part
+/// of the block before it or not, by whether a line break ends the text, and an edit can leave either.
+pub(super) fn end_of(text: &Rope, node: Node) -> usize {
+    if node.end_byte() < text.len() {
+        return node.end_byte();
+    }
+    let mut cursor = node.walk();
+    let mut in_comment = false;
+    for _ in 0..MOST_EQUATIONS {
+        let at = cursor.node();
+        let is_empty = at.start_byte() == at.end_byte();
+        if at.is_extra() && !is_empty && !in_comment {
+            let start = at.start_byte();
+            in_comment =
+                at.kind() != "pragma" && bytes(text, start..at.end_byte()).take(2).eq(*b"{-");
+            if !in_comment {
+                break;
+            }
+        }
+        if at.is_extra() || is_empty {
+            if !cursor.goto_previous_sibling() {
+                break;
+            }
+        } else if !cursor.goto_last_child() {
+            return at.end_byte();
+        }
+    }
+    node.end_byte()
 }
 
 /// The functions next to `piece` in the tree of `root`, before it and after it, in each list of
