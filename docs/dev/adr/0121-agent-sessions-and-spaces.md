@@ -19,7 +19,8 @@
   until it is answered, as amended" (2026-12-25); a sound outside oso on macOS, by
   [0358](0358-a-sound-for-what-waits.md) (2026-12-25); the header's `⚠ 2` names who waits, by 0315's "A chip says what
   waits, as amended" (2026-12-25); "The question's new dialog, as amended" (2026-12-29);
-  "The plan approval's new dialog, as amended" (2026-12-29)
+  "The plan approval's new dialog, as amended" (2026-12-29);
+  "Permissions and the viewer in a narrow pane, as amended" (2026-12-29)
 - Date: 2026-11-12
 
 ## Context
@@ -2377,3 +2378,16 @@ now only if the plan's file happens to have it in its name.
 - **What still passes** is as for the question: those rows with a `─` row of their own, and nothing below them.
 - **It was recorded** at 10 widths from 100 columns to 24 and in 4 low panes (`screens/plan-ready.txt`), with the plan's
   words and its file's name changed, as they had made the old rule pass.
+
+## Permissions and the viewer in a narrow pane, as amended
+
+2026-12-29. In Claude Code 2.1.358 oso missed two more waits in a narrow pane: a permission whose question wraps (a
+file's at 56 columns and less, a command's at 24), and the transcript viewer over a dialog at 56 columns and less.
+
+- **The permission's footer is now `tab to amend · esc to cancel`.** The rule `permission` knew a wrapped question only
+  with a footer that begins with `esc to cancel`. It takes the new one too, as the screen's last words.
+- **The viewer's footer is cut, not wrapped,** and ends in `…`. Both viewer rules take that row alone below the last
+  `─` row, cut anywhere up to its `ctrl+o`. With nothing waiting, `verbose` follows the `…`, and its last letter wraps
+  at 34 columns and less.
+- **What still passes** is as for the question: such rows with a `─` row of their own, and nothing below them.
+- **A permission taller than its pane is not in this:** its top is cut, with its `─` row, and oso misses it at every width.

@@ -9,7 +9,7 @@
 
 use regex::Regex;
 
-use super::{SCREENS, ask, plan};
+use super::{SCREENS, ask, narrow, plan};
 use crate::sessions::engine::evaluate_unhurried;
 use crate::sessions::rules::RuleSet;
 use crate::sessions::screen::Evidence;
@@ -48,6 +48,10 @@ const OURS: &[&str] = &[
     "Apple",
     "Pear",
     "Plum",
+    "folder",
+    "aBcDeF",
+    "a_module_with_a_long_name_tests",
+    "one line",
     "tracker",
     "notes",
     "fixture",
@@ -62,6 +66,7 @@ fn recorded() -> Vec<(String, &'static str, &'static str)> {
         .map(|&(name, text, title, ..)| (name.to_owned(), title, text));
     let sized = (ask::recorded())
         .map(|(name, size, text)| (format!("ask {name} at {size}"), "", text))
+        .chain(narrow::recorded().map(|(name, size, text)| (format!("{name} at {size}"), "", text)))
         .chain(ask::sizes(plan::PLAN).map(|(size, text)| (format!("plan at {size}"), "", text)));
     whole.chain(sized).collect()
 }

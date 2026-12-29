@@ -1,0 +1,99 @@
+=== 100x50
+⏺ ok
+
+∷ Interrupted · What should Claude do instead?
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  Showing detailed transcript · ctrl+o to toggle · ? for shortcuts                          verbose
+=== 81x50
+⏺ ok
+
+∷ Interrupted · What should Claude do instead?
+
+─────────────────────────────────────────────────────────────────────────────────
+  Showing detailed transcript · ctrl+o to toggle · ? for shortcuts       verbose
+=== 80x50
+⏺ ok
+
+∷ Interrupted · What should Claude do instead?
+
+────────────────────────────────────────────────────────────────────────────────
+  Showing detailed transcript · ctrl+o to toggle · ? for shortcuts      verbose
+=== 72x50
+⏺ ok
+
+∷ Interrupted · What should Claude do instead?
+
+────────────────────────────────────────────────────────────────────────
+  Showing detailed transcript · ctrl+o to toggle · ? for shortc…verbose
+=== 66x50
+⏺ ok
+
+∷ Interrupted · What should Claude do instead?
+
+──────────────────────────────────────────────────────────────────
+  Showing detailed transcript · ctrl+o to toggle · ? for s…verbose
+=== 60x50
+⏺ ok
+
+∷ Interrupted · What should Claude do instead?
+
+────────────────────────────────────────────────────────────
+  Showing detailed transcript · ctrl+o to toggle · ?…verbose
+=== 56x50
+⏺ ok
+
+∷ Interrupted · What should Claude do instead?
+
+────────────────────────────────────────────────────────
+  Showing detailed transcript · ctrl+o to toggle…verbose
+=== 50x50
+⏺ ok
+
+∷ Interrupted · What should Claude do instead?
+
+──────────────────────────────────────────────────
+  Showing detailed transcript · ctrl+o to …verbose
+=== 48x50
+⏺ ok
+
+∷ Interrupted · What should Claude do instead?
+
+────────────────────────────────────────────────
+  Showing detailed transcript · ctrl+o t…verbose
+=== 40x50
+⏺ ok
+
+∷ Interrupted · What should Claude do
+  instead?
+
+────────────────────────────────────────
+  Showing detailed transcript · …verbose
+=== 34x50
+⏺ ok
+
+∷ Interrupted · What should Claude
+  do instead?
+
+──────────────────────────────────
+  Showing detailed transcri…verbos
+                            e
+=== 30x50
+⏺ ok
+
+∷ Interrupted · What should
+  Claude do instead?
+
+──────────────────────────────
+  Showing detailed tran…verbos
+                        e
+=== 24x50
+⏺ ok
+
+∷ Interrupted · What
+  should Claude do
+  instead?
+
+────────────────────────
+  Showing detaile…verbos
+                  e

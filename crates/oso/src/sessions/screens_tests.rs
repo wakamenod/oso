@@ -21,6 +21,8 @@ use super::state::{Reason, Target};
 
 /// The question dialog as Claude Code 2.1.358 draws it.
 mod ask;
+/// The permission dialogs and the transcript viewer as Claude Code 2.1.358 draws them.
+mod narrow;
 /// The plan approval as Claude Code 2.1.358 draws it.
 mod plan;
 mod words;
