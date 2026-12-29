@@ -482,6 +482,7 @@ impl Document {
             | Language::Kotlin
             | Language::Php
             | Language::PhpOnly
+            | Language::Haskell
             | Language::Org
             | Language::Diff
             | Language::Sql
@@ -600,6 +601,8 @@ mod expressions_tests;
 mod fence_tests;
 #[cfg(test)]
 mod first_screen_tests;
+#[cfg(test)]
+mod haskell_tests;
 #[cfg(test)]
 mod highlight_properties;
 #[cfg(test)]

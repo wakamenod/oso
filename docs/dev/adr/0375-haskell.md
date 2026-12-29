@@ -1,6 +1,6 @@
 # 0375. Haskell
 
-- Status: Accepted (the author, 2026-12-29), with the answers below. Step 1 is built.
+- Status: Accepted (the author, 2026-12-29), with the answers below. Steps 1 and 2 are built.
 - Date: 2026-12-29
 
 ## Context
@@ -63,9 +63,24 @@ All by the author, 2026-12-29.
 
 ## Consequences
 
-- The mode has no colours, no outline and no indentation rules until the next steps: a new line keeps the indentation of the one before.
+- The mode has no indentation rules until step 3: a new line keeps the indentation of the one before.
 - A pragma just below a function, with no blank line before the next one, is marked with the next one by `C-M-h`.
-- `Mode::Haskell`, `sexp::Table::Haskell` and `Icon::Haskell` join the public API.
+- `Mode::Haskell`, `sexp::Table::Haskell`, `Icon::Haskell` and `Language::Haskell` join the public API.
+
+## Step 2 as built (2026-12-29)
+
+- **The grammar passed its trial.** The report above did not come true in 0.24.1. 931 files of the libraries GHC comes with, 8.7 MB, were read without an error.
+  It was tried on macOS (arm64) alone. A report of a crash on Linux (arm64), upstream's #144, is not checked by us.
+- **oso builds it from its own copy** (`patches/tree-sitter-haskell`), with one change to the scanner: a type is read at most 4,096 characters ahead for its `=>` or an operator.
+  The scanner is asked again at each token of the type, and read all that follows each time. A context longer than that is read as an error, and what is near it may get wrong colours or none.
+- **The program is 3.9 MB bigger** by it: 68.0 MB for 64.1, a release build on macOS (arm64).
+- **Where a parse takes too long,** oso's time limits stop it, and the text stays plain.
+- **A key makes the parser read about half of the file again,** more than in other languages: 10 ms for a file of 160 KB, on the worker.
+- **From `#else` or `#elif` to `#endif`** nothing is read, and the text is plain.
+- **A name bound without parameters** is a function's at the top, in a class and in an instance, and plain in a `let` or a `where`.
+- **The outline** has types, classes, instances and functions; a signature and its equations are one, as by the lines, up to 1,024 declarations and comments to each side. A function longer than that
+  is shown in parts.
+- **An edit between two equations** makes them one function or two, though neither changed: a piece of the text also looks at the functions beside it.
 
 ## Alternatives considered
 

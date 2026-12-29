@@ -15,6 +15,7 @@ use crate::language::Language;
 use crate::queries::Queries;
 
 mod elisp;
+mod haskell;
 mod java;
 mod kotlin;
 mod kotlin_previews;

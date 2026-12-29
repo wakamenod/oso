@@ -16,7 +16,7 @@
 //!   `python3` Python's, but not `pycon`, which holds prompts and output (ADR 0347); `dockerfile`,
 //!   `docker` and `containerfile` a Dockerfile's, and `make` and `makefile` a Makefile's (ADR
 //!   0349); `sql`, `sqlite`, `postgresql`, `postgres`, `pgsql`, `psql`, `mysql`, `mariadb` and
-//!   `plpgsql` SQL's (ADR 0348); `php` PHP's (ADR 0366); ignoring ASCII case. An HTML fence's `<script>` and `<style>` stay
+//!   `plpgsql` SQL's (ADR 0348); `php` PHP's (ADR 0366); `haskell` and `hs` Haskell's (ADR 0375); ignoring ASCII case. An HTML fence's `<script>` and `<style>` stay
 //!   plain, and a Dockerfile's commands and a Makefile's recipes: code embedded in a fence's
 //!   code is not parsed again.
 //!   Any other, and a fence with none, stays plain, as does an indented code block. A fence only
@@ -118,6 +118,7 @@ fn named(text: &Rope, node: Node) -> Option<Language> {
         b"java" => Some(Language::Java),
         b"kotlin" | b"kt" | b"kts" => Some(Language::Kotlin),
         b"php" => Some(Language::PhpOnly),
+        b"haskell" | b"hs" => Some(Language::Haskell),
         name if super::xml::names(name) => Some(Language::Xml),
         name if super::groovy::names(name) => Some(Language::Groovy),
         name if super::objc::names(name) => Some(Language::ObjectiveC),

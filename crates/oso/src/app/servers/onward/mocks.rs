@@ -44,6 +44,7 @@ pub(super) fn is_test(path: &Path, language: Language) -> bool {
         }
         Language::Php => within(&["tests", "Tests"]) || ends(&["Test"]),
         Language::Swift => within(&["Tests"]) || ends(&["Tests"]),
+        Language::Haskell => within(&["test", "tests"]) || ends(&["Spec", "Test"]),
         Language::Cpp => within(&["test", "tests"]) || ends(&["_test", "_tests", "_unittest"]),
         _ => false,
     }
@@ -94,6 +95,9 @@ mod tests {
             (Language::Php, "tests/Fake.php", true),
             (Language::Php, "src/DiskTest.php", true),
             (Language::Php, "src/Disk.php", false),
+            (Language::Haskell, "test/Disk.hs", true),
+            (Language::Haskell, "src/DiskSpec.hs", true),
+            (Language::Haskell, "src/Disk.hs", false),
             (Language::TypeScript, "src/disk.spec.ts", true),
             (Language::Tsx, "src/__mocks__/disk.tsx", true),
             (Language::TypeScript, "src/latest.ts", false),

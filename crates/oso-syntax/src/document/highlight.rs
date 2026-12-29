@@ -33,9 +33,8 @@ use tree_sitter::{
     StreamingIterator, Tree,
 };
 
-use super::first_screen;
 use super::nested::{Nested, own_ranges, widen};
-use super::{Clock, Document, Failure, Parsed, Spent, Stopwatch, until, vue};
+use super::{Clock, Document, Failure, Parsed, Spent, Stopwatch, defuns, first_screen, until, vue};
 use crate::language::Language;
 use crate::paint::{Capture, paint_around};
 use crate::queries::{Defined, Host, Kind, Queries};
@@ -213,7 +212,8 @@ impl Document {
                 Piece::Done(runs, blocks, defuns) => {
                     self.highlights.replace(piece.clone(), runs);
                     if let Some(found) = defuns {
-                        self.defuns.replace(piece.clone(), found);
+                        let at = defuns::place(self.language, &piece, &found);
+                        self.defuns.replace(at, found);
                     }
                     self.changes += 1;
                     self.pending.remove(piece.clone());

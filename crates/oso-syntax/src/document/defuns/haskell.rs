@@ -1,0 +1,180 @@
+//! Haskell's functions (ADR 0375): the grammar has a node for a signature and one for each equation,
+//! side by side, and those of one name are one defun, as by their lines.
+//!
+//! Must not depend on: the worker; it reads the tree and the text.
+//!
+//! - Comments, pragmas and the preprocessor's lines may stand between them.
+//! - Each node finds the whole function, so that a piece that starts in its middle gives it whole.
+//! - What stands between two nodes makes them one function or two, so a piece finds the functions just
+//!   before and after it too, and what it found takes the place of all it covers ([`covered`]).
+//! - At most [`MOST_EQUATIONS`] of one name are joined, before a node and after it.
+
+use std::ops::Range;
+
+use oso_core::rope::Rope;
+use oso_core::syntax::{Defun, DefunKind};
+use tree_sitter::{Node, QueryCapture, TreeCursor};
+
+/// The most nodes passed on one side of a function's node.
+const MOST_EQUATIONS: usize = 1024;
+
+/// The signature or equation a match holds, if it is of one.
+pub(super) fn declaration<'tree>(captures: &[QueryCapture<'tree>]) -> Option<Node<'tree>> {
+    let node = captures.first()?.node;
+    matches!(node.kind(), "signature" | "function" | "bind").then_some(node)
+}
+
+/// The function that `node`, a signature or an equation, is of; none for one in a `let`, a `where`
+/// or a statement, and for one that names nothing, as `(a, b) = c`.
+pub(super) fn function(text: &Rope, node: Node) -> Option<Defun> {
+    let kind = match node.parent()?.kind() {
+        "declarations" => DefunKind::Function,
+        "class_declarations" | "instance_declarations" => DefunKind::Method,
+        _ => return None,
+    };
+    let name = name(node)?;
+    let same = |other: Node| {
+        self::name(other).is_some_and(|other| {
+            other.len() == name.len() && bytes(text, other).eq(bytes(text, name.clone()))
+        })
+    };
+    let mut cursor = node.parent()?.walk();
+    cursor.goto_first_child_for_byte(node.start_byte());
+    while cursor.node() != node {
+        if !cursor.goto_next_sibling() {
+            return None;
+        }
+    }
+    let first = furthest(cursor.clone(), true, same);
+    let last = furthest(cursor, false, same);
+    Some(Defun {
+        range: first.start_byte()..last.end_byte(),
+        name: self::name(first).unwrap_or(name),
+        kind,
+    })
+}
+
+/// The functions next to `piece` in the tree of `root`, before it and after it, in each list of
+/// declarations that holds the piece's end on that side.
+pub(super) fn beside(text: &Rope, root: Node, piece: &Range<usize>) -> Vec<Defun> {
+    let mut found = Vec::new();
+    for (at, before) in [(piece.start, true), (piece.end, false)] {
+        let mut within = root;
+        loop {
+            let next = within.first_child_for_byte(at);
+            let holds = next.filter(|next| next.start_byte() < at);
+            if holds.is_none() && is_list(within) {
+                let beside = if before {
+                    let last = within.child_count();
+                    next.map_or_else(
+                        || within.child(last.saturating_sub(1)),
+                        |next| next.prev_sibling(),
+                    )
+                } else {
+                    next
+                };
+                found.extend(
+                    std::iter::successors(beside, |node| sibling(*node, before))
+                        .take(MOST_EQUATIONS)
+                        .find(|node| node.is_named() && !node.is_extra())
+                        .and_then(|node| function(text, node)),
+                );
+            }
+            let Some(holds) = holds else {
+                break;
+            };
+            within = holds;
+        }
+    }
+    found
+}
+
+/// What `found`, the defuns of `piece`, takes the place of: the piece, and the whole of each function
+/// it meets or is next to.
+pub(super) fn covered(piece: &Range<usize>, found: &[Defun]) -> Range<usize> {
+    found
+        .iter()
+        .filter(|defun| matches!(defun.kind, DefunKind::Function | DefunKind::Method))
+        .fold(piece.clone(), |covered, defun| {
+            covered.start.min(defun.range.start)..covered.end.max(defun.range.end)
+        })
+}
+
+/// The node before `node`, or the one after it.
+fn sibling(node: Node<'_>, before: bool) -> Option<Node<'_>> {
+    if before {
+        node.prev_sibling()
+    } else {
+        node.next_sibling()
+    }
+}
+
+/// Whether `node` holds declarations side by side.
+fn is_list(node: Node) -> bool {
+    matches!(
+        node.kind(),
+        "declarations" | "class_declarations" | "instance_declarations"
+    )
+}
+
+/// The last node from the one at `cursor` on, before it or after it, that is `same`, with nothing
+/// else between. A cursor takes a step in the same time in a list of any length.
+fn furthest<'tree>(
+    mut cursor: TreeCursor<'tree>,
+    before: bool,
+    same: impl Fn(Node) -> bool,
+) -> Node<'tree> {
+    let mut kept = cursor.node();
+    for _ in 0..MOST_EQUATIONS {
+        let stepped = if before {
+            cursor.goto_previous_sibling()
+        } else {
+            cursor.goto_next_sibling()
+        };
+        if !stepped {
+            break;
+        }
+        let next = cursor.node();
+        if !next.is_named() || next.is_extra() {
+            continue;
+        }
+        if !same(next) {
+            break;
+        }
+        kept = next;
+    }
+    kept
+}
+
+/// What a signature or an equation names: the first of a signature's names, and an operator without
+/// its brackets or a function without its backticks.
+fn name(node: Node) -> Option<Range<usize>> {
+    if !matches!(node.kind(), "signature" | "function" | "bind") {
+        return None;
+    }
+    let named = (node.child_by_field_name("name")).or_else(|| node.child_by_field_name("names"));
+    let named = match named {
+        Some(named) if named.kind() == "binding_list" => named.named_child(0)?,
+        Some(named) => named,
+        // `a <+> b = c`, and `(a <+> b) c = d`.
+        None => {
+            let mut head = node.named_child(0)?;
+            for _ in 0..4 {
+                if head.kind() == "infix" {
+                    break;
+                }
+                head = head.named_child(0)?;
+            }
+            head.child_by_field_name("operator")?
+        }
+    };
+    match named.kind() {
+        "prefix_id" | "infix_id" => named.named_child(0).map(|inner| inner.byte_range()),
+        _ => Some(named.byte_range()),
+    }
+}
+
+/// The text's bytes in `range`.
+fn bytes(text: &Rope, range: Range<usize>) -> impl Iterator<Item = u8> {
+    text.chunks_in_range(range).flat_map(str::bytes)
+}
