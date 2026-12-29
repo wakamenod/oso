@@ -28,12 +28,12 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use oso_core::buffer::BufferId;
 use oso_platform::process::{self, Executable, Sink, Source, Spawn};
 
 use super::extra::Extra;
+use super::runs::Run;
 #[cfg(unix)]
-use super::runs::{start_blob, through_host};
+use super::runs::{Through, start_blob, through_host};
 use super::{Kind, NativeOrder, Order, Started};
 use crate::sessions::driver::opencode::config::{
     self, ARGUMENTS, FLAGS_VARIABLE, Parts, Permissions, SET, Tools,
@@ -184,7 +184,7 @@ pub(super) fn start(
     set: &[(String, OsString)],
     brief: Option<String>,
     given: NativeOrder,
-) -> std::io::Result<(BufferId, Started)> {
+) -> std::io::Result<Run> {
     // opencode is told it in JSON: another spelling could be another directory.
     let told = (directory.to_str()).ok_or_else(|| {
         std::io::Error::other("its directory's name is not UTF-8, which opencode cannot be told")
@@ -227,21 +227,26 @@ pub(super) fn start(
         .starting(brief);
     let talk = Talk::Opencode(Arc::new(Mutex::new(reader)));
     let out = leads::looking(directory, project, given.out);
+    // What the host started may still run, in the same conversation.
     #[cfg(unix)]
-    match hosted {
-        Ok(Some(connected)) => {
-            let stream = Stream::through(talk, connected, None, out)?;
-            return Ok((given.buffer, Started::Native(stream)));
-        }
-        Ok(None) => {}
-        // What the host started may still run, in the same conversation.
-        Err(e) if resumes => {
-            return Err(std::io::Error::other(format!(
-                "its host did not start it ({e}). Resume it again"
-            )));
-        }
-        Err(e) => log::warn!("the session's host did not start it, so oso does: {e}"),
+    if let (true, Through::Failed(e)) = (resumes, &hosted) {
+        let why = format!("its host did not start it ({e}). Resume it again");
+        return Err(std::io::Error::other(why));
     }
+    #[cfg(unix)]
+    let no_host = match hosted.or_without() {
+        Ok(connected) => {
+            let stream = Stream::through(talk, connected, None, out)?;
+            return Ok(Run {
+                buffer: given.buffer,
+                started: Started::Native(stream),
+                no_host: None,
+            });
+        }
+        Err(no_host) => no_host,
+    };
+    #[cfg(not(unix))]
+    let no_host = None;
     let child = process::spawn(&Spawn {
         executable: &launch.program,
         args: &launch.args,
@@ -260,7 +265,11 @@ pub(super) fn start(
         args_logged: false,
     })?;
     let stream = Stream::run(talk, child, None, out)?;
-    Ok((given.buffer, Started::Native(stream)))
+    Ok(Run {
+        buffer: given.buffer,
+        started: Started::Native(stream),
+        no_host,
+    })
 }
 
 #[cfg(test)]

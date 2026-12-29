@@ -304,6 +304,23 @@ pub struct Ready {
     /// A terminal's child's process id and when it started, as the system said just after
     /// the spawn, for a later native resume's wait (ADR 0165, part 4d-2).
     pub child_started: Option<(u32, std::time::SystemTime)>,
+    /// Why a native session has no host although one was meant, for [`without_host`]: fixed
+    /// words, with no path or text of the session's (ADR 0312, section 2).
+    pub no_host: Option<&'static str>,
+}
+
+/// The most characters of a session's name in [`without_host`]: more than a name oso gives has
+/// (`identity::MAX_NAME`), so that only another's is cut.
+const NAME_SHOWN: usize = 64;
+
+/// What is said of a session that started with no host, as `reason` says (ADR 0312, section 2):
+/// by its `name` in the echo area, and with none in its own transcript.
+pub fn without_host(name: Option<&str>, reason: &str) -> String {
+    let session = name.map_or_else(
+        || "This session".to_owned(),
+        |name| format!("Session {}", crate::git::printable(name, NAME_SHOWN)),
+    );
+    format!("{session} will not survive an oso crash: its host did not start ({reason})")
 }
 
 /// What a session started in.
@@ -423,17 +440,16 @@ fn prepare(mut order: Order, send: &(dyn Fn(Report) + Sync)) {
         return refuse(why);
     }
     let set = set(&found.path, &id).into_iter().chain(own).collect();
-    let (buffer, started) =
-        match start_runs(runs, &launch, &directory, project.as_deref(), set, brief) {
-            Ok(started) => started,
-            Err(why) => return refuse(why),
-        };
-    let child_started = child_started(&started);
+    let run = match start_runs(runs, &launch, &directory, project.as_deref(), set, brief) {
+        Ok(run) => run,
+        Err(why) => return refuse(why),
+    };
+    let child_started = child_started(&run.started);
     send(Report::Ready(Box::new(Ready {
         token,
         id: id.clone(),
-        buffer,
-        started,
+        buffer: run.buffer,
+        started: run.started,
         child_started,
         remote,
         shell: found.path,
@@ -443,6 +459,7 @@ fn prepare(mut order: Order, send: &(dyn Fn(Report) + Sync)) {
         baseline: in_time.flatten(),
         notes,
         added: extra.add_dirs,
+        no_host: run.no_host,
     })));
     if let Some(Some(tree)) = late.and_then(|b| b.wait(BASELINE_GIVE_UP)) {
         send(Report::Baseline { token, tree });
@@ -682,6 +699,24 @@ mod tests {
                 "{kind:?}"
             );
         }
+    }
+
+    /// The echo area names the session, a long name cut and one with odd signs readable, so that the
+    /// reason still follows; its own transcript does not name it.
+    #[test]
+    fn a_session_without_its_host_is_named_where_others_are_too() {
+        let ends = " will not survive an oso crash: its host did not start (it was late)";
+        let said = |name| super::without_host(name, "it was late");
+        assert_eq!(said(None), format!("This session{ends}"));
+        assert_eq!(said(Some("fix-tests")), format!("Session fix-tests{ends}"));
+        assert_eq!(
+            said(Some("保険の手続き")),
+            format!("Session 保険の手続き{ends}")
+        );
+        let odd = said(Some("a\nb\u{202e}c"));
+        assert_eq!(odd, format!("Session a\\u{{a}}b\\u{{202e}}c{ends}"));
+        let long = said(Some(&"x".repeat(500)));
+        assert_eq!(long, format!("Session {}…{ends}", "x".repeat(64)));
     }
 
     /// A start that names no project finds the one whose root its directory is, and only that

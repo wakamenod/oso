@@ -453,7 +453,7 @@ fn input_goes_in_whole_lines_and_its_end_closes_claudes() {
     );
 }
 
-fn scratch() -> std::path::PathBuf {
+pub(super) fn scratch() -> std::path::PathBuf {
     use std::os::unix::fs::DirBuilderExt as _;
     (0..)
         .map(|n| std::env::temp_dir().join(format!("osh-oso-{}-{n}", std::process::id())))
@@ -461,7 +461,10 @@ fn scratch() -> std::path::PathBuf {
         .unwrap()
 }
 
-fn start_for<'a>(program: &'a Executable, state_dir: &'a std::path::Path) -> ClaudeStart<'a> {
+pub(super) fn start_for<'a>(
+    program: &'a Executable,
+    state_dir: &'a std::path::Path,
+) -> ClaudeStart<'a> {
     ClaudeStart {
         program,
         args: &[],
@@ -500,7 +503,7 @@ fn no_hello_is_an_error() {
         io::ErrorKind::ConnectionReset,
         io::ErrorKind::BrokenPipe,
     ];
-    assert!(gone.contains(&error.kind()), "{error}");
+    assert!(gone.contains(&error.error.kind()), "{error}");
     let _ = std::fs::remove_dir_all(&scratch);
 }
 
