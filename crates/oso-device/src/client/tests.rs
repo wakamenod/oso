@@ -21,6 +21,7 @@ use crate::message::{Asked, Button, Finger, PROTOCOL_VERSION, Point, Told, Words
 
 mod elements;
 mod keys;
+mod last;
 
 const UDID: &str = "11111111-2222-3333-4444-555555555555";
 

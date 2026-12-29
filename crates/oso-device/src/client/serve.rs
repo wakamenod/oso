@@ -10,6 +10,8 @@
 //!   thread.
 //! - A place goes back as soon as its frame is copied, so an honest helper never writes where oso
 //!   reads. A hostile one can, and only makes wrong pixels.
+//! - A helper that went is known by what is read, never by a write that fails: what it said last,
+//!   with its reason, is still to be read then.
 //! - The bytes of the frame before are used again when nobody holds it any more.
 
 use std::io;
@@ -60,7 +62,7 @@ fn serving(shared: &Shared, stream: ControlStream, first: Instant) -> io::Result
                 let len = u32::try_from(map.len()).map_err(io::Error::other)?;
                 {
                     let _writes = shared.writes.lock().unwrap_or_else(PoisonError::into_inner);
-                    channel.give_memory(len, map.as_fd())?;
+                    unless_it_went(channel.give_memory(len, map.as_fd()))?;
                 }
                 memory = Some((layout, map));
                 until.get_or_insert_with(|| Instant::now() + shared.times.first_frame);
@@ -78,7 +80,7 @@ fn serving(shared: &Shared, stream: ControlStream, first: Instant) -> io::Result
                 }
                 {
                     let _writes = shared.writes.lock().unwrap_or_else(PoisonError::into_inner);
-                    channel.free(place)?;
+                    unless_it_went(channel.free(place))?;
                 }
                 spare = publish(shared, *layout, std::mem::take(&mut spare));
                 until = None;
@@ -102,6 +104,24 @@ fn serving(shared: &Shared, stream: ControlStream, first: Instant) -> io::Result
             Told::Failed(why) => return Ok(Turn::Again(Why::Said(why))),
             Told::Hello { .. } => return Ok(Turn::Again(Why::Wrong)),
         }
+    }
+}
+
+/// How a write to the helper went. That the helper is gone is no error here: the next reads give what it
+/// said before, and then the end.
+fn unless_it_went(wrote: io::Result<()>) -> io::Result<()> {
+    match wrote {
+        Err(error)
+            if matches!(
+                error.kind(),
+                io::ErrorKind::BrokenPipe
+                    | io::ErrorKind::ConnectionReset
+                    | io::ErrorKind::NotConnected
+            ) =>
+        {
+            Ok(())
+        }
+        wrote => wrote,
     }
 }
 
