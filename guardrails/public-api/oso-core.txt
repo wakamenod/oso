@@ -2458,6 +2458,8 @@ pub oso_core::editor::DebugRequest::Start::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::DebugRequest::Start::line: alloc::string::String
 pub oso_core::editor::DebugRequest::TurnOutput
 pub oso_core::editor::DebugRequest::TurnOutput::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::DebugRequest::TurnThreads
+pub oso_core::editor::DebugRequest::TurnThreads::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::DebugRequest::Visit
 pub oso_core::editor::DebugRequest::Visit::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::DebugRequest::Visit::row: usize

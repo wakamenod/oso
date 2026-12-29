@@ -18,6 +18,7 @@ pub const CALLS: &[(&str, &str)] = &[
     ("TAB", "debug-visit"),
     ("u", "debug-up"),
     ("j", "debug-down"),
+    ("t", "debug-toggle-threads"),
     ("o", "debug-toggle-output"),
     ("q", "quit-window"),
 ];

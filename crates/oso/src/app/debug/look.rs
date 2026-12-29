@@ -119,6 +119,7 @@ pub(super) fn call(root: &Path, frame: Frame) -> Call {
     let is_inside = inside.is_some();
     Call {
         name: frame.name,
+        frame: frame.id,
         place: inside.or(place).map(|(path, row)| (path, row as usize)),
         inside: is_inside,
     }

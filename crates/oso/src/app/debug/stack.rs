@@ -21,6 +21,8 @@ const NAME_CELLS: usize = 24;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Call {
     pub name: String,
+    /// The debugger's number for it, at this stop.
+    pub frame: i64,
     /// Its file and the row in it, in the text built from: links followed if it is of the project, else as
     /// the adapter names it.
     pub place: Option<(PathBuf, usize)>,
@@ -34,7 +36,7 @@ pub(super) enum Head {
     #[default]
     Starts,
     Runs,
-    /// It stands, and why.
+    /// It stands, and why, which is empty for another thread than the one that stopped.
     Stands(&'static str),
     /// It is over, and how.
     Over(String),
@@ -51,14 +53,24 @@ pub(super) enum Row {
     Outside(usize),
     /// There are more calls than were asked for.
     More,
+    /// The variable, the part of one or the scope of this number.
+    Value(usize),
+    /// There are more parts of the value of this number than were asked for.
+    MoreValues(usize),
+    /// The thread of this place among them.
+    Thread(usize),
 }
 
 /// The calls of a program, and what is shown of them.
 #[derive(Debug, Default)]
 pub(super) struct Stack {
     pub head: Head,
-    /// The place of the thread that stopped among the threads, from 1, and how many there are.
-    pub thread: Option<(usize, usize)>,
+    /// The threads, each with the debugger's number and its name.
+    pub threads: Vec<(i64, String)>,
+    /// The one whose calls these are.
+    pub thread: Option<i64>,
+    /// Whether the threads have a row each.
+    pub listed: bool,
     pub calls: Vec<Call>,
     /// Whether the debugger has more calls.
     pub more: bool,
@@ -86,7 +98,9 @@ impl Stack {
         let stands = calls.iter().position(|call| call.inside).unwrap_or(0);
         *self = Self {
             head: Head::Stands(why),
+            threads: std::mem::take(&mut self.threads),
             thread: self.thread,
+            listed: false,
             calls,
             more,
             stands,
@@ -162,15 +176,27 @@ impl Stack {
             Head::Runs => shown.word("running", Some(Highlight::SessionWorking)),
             Head::Stands(why) => {
                 shown.word("stopped", Some(Highlight::SessionAlert));
-                shown.word(&format!("  {why}"), None);
-                if let Some((at, of)) = self.thread.filter(|(_, of)| *of > 1) {
-                    let threads = format!("   thread {at} of {of}");
+                if !why.is_empty() {
+                    shown.word(&format!("  {why}"), None);
+                }
+                let at = (self.threads.iter()).position(|(id, _)| Some(*id) == self.thread);
+                if let Some(at) = at.filter(|_| self.threads.len() > 1) {
+                    let threads = format!("   thread {} of {}", at + 1, self.threads.len());
                     shown.word(&threads, Some(Highlight::SessionQuiet));
                 }
             }
             Head::Over(how) => shown.word(how, None),
         }
         shown.end(Row::Words);
+        if self.listed && !old {
+            shown.word("Threads", Some(Highlight::Heading));
+            shown.end(Row::Words);
+            for (at, (id, name)) in self.threads.iter().enumerate() {
+                shown.arrow(Some(*id) == self.thread);
+                shown.word(&format!("{}  {name}", at + 1), None);
+                shown.end(Row::Thread(at));
+            }
+        }
         if self.calls.is_empty() {
             return shown;
         }
@@ -241,7 +267,7 @@ impl Stack {
 }
 
 impl Shown {
-    fn word(&mut self, word: &str, face: Option<Highlight>) {
+    pub(super) fn word(&mut self, word: &str, face: Option<Highlight>) {
         let start = self.text.len();
         self.text += word;
         if let Some(face) = face {
@@ -258,7 +284,7 @@ impl Shown {
         }
     }
 
-    fn end(&mut self, row: Row) {
+    pub(super) fn end(&mut self, row: Row) {
         self.text.push('\n');
         self.rows.push(row);
     }

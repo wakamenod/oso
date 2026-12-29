@@ -1,4 +1,4 @@
-//! `*debug: NAME*`, the buffer of a program's calls under the debugger (ADR 0371), and the window it
+//! `*debug: NAME*`, the buffer of a program's calls and variables under the debugger (ADR 0371), and the window it
 //! shares with the program's output.
 //!
 //! Must not depend on: `command` or `keymap`, or the host's threads, files or processes; the host writes
@@ -25,7 +25,10 @@ const MAX_TEXT: usize = 8 * 1024 * 1024;
 impl Editor {
     /// Adds the buffer of the calls of the programs debugged in the project at `root`.
     pub fn add_debug_window(&mut self, root: &Path) -> BufferId {
-        self.add_buffer_of_run(root, "debug", Mode::Debug)
+        let id = self.add_buffer_of_run(root, "debug", Mode::Debug);
+        // A value can be far longer than the window is wide.
+        self.set_wraps(id, false);
+        id
     }
 
     /// Writes `text` as the whole of the buffer `id`, with each of `marks`, bytes of it in order, in its

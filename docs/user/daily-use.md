@@ -2155,6 +2155,10 @@ nothing.
   `c` and `z` step with no prefix, `RET` goes to a call, and `u` and `j` go to the caller and back, as `C-c b u` and `C-c b j` do from
   the code. The caller's line gets a grey band.
 - Calls outside your project share one row there. `RET` on it shows them, and hides them again.
+- **Below the calls are the variables** of the call you look at. `RET` or `TAB` on one with `▸` opens it, and on `more…` shows the next 100.
+  What you opened stays open as you step. A yellow `*` marks a value that changed since the last stop.
+- `t` in that window lists the program's threads. `RET` on one shows its calls and variables, and the steps are then for it, until the
+  program stops again.
 - `q` closes that window, and it stays closed until the next start. `C-c b v` shows it again. If your other windows all show a
   session, a terminal or a page, it opens only with `C-c b v`, below the code. `o` in it shows what the program printed, and `o` there
   goes back.

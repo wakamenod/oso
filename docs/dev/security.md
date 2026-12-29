@@ -849,6 +849,9 @@ features beyond the browser (T11).
     calls are withheld, and so is what the echo area says of a stop. A stop moves the cursor, which an agent can see. A path that the
     adapter names opens by itself only if it is a regular file under the root. One outside it opens only when the person goes to
     its call.
+  - **A variable's value can be a secret,** and is as withheld as the calls it stands under: no message or log has one. The values are
+    in memory alone, at most 2,000 of a call and 4 KiB each. Those of a stop stay to be compared with the next one's, and all go when
+    the program ends. What has parts is asked for only once the person opens it, and what they opened again at the next stop.
   - **macOS may ask for an administrator's password** the first time in a login session. oso neither sees nor answers that.
   - **A gate of the caller's is asked on the session's thread just before the start.** One that says no, or an end asked for
     by then, starts nothing. The adapter is never started again by itself. It gets the process module's environment and a

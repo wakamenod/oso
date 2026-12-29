@@ -20,7 +20,7 @@ use oso_dap::ask::FileBreakpoints;
 use oso_dap::session::State;
 
 use super::sessions::Live;
-use super::window::Calls;
+use super::window::{Calls, STEP};
 use crate::app::App;
 use crate::app::runs::clock::next_second;
 
@@ -248,15 +248,17 @@ impl App {
         self.editor.set_debugged(programs);
     }
 
-    /// When the time in a header goes on by a second.
+    /// When the time in a header goes on by a second, or a window is to say that values are asked for.
     pub(in crate::app) fn debugger_clock_deadline(&self) -> Option<Instant> {
         if self.watch.out_of_sight() {
             return None;
         }
         let now = Instant::now();
+        let asked = (self.debugger.windows.iter()).filter_map(|calls| Some(calls.asked()? + STEP));
         (self.debugger.live.iter())
             .filter(|live| matches!(live.state(), State::Running))
             .map(|live| next_second(live.started, now))
+            .chain(asked)
             .min()
     }
 }

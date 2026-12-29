@@ -7,6 +7,7 @@ use super::*;
 fn call(name: &str, file: &str, row: usize, inside: bool) -> Call {
     Call {
         name: name.into(),
+        frame: 1,
         place: (!file.is_empty()).then(|| (PathBuf::from(format!("/w/{file}")), row)),
         inside,
     }
@@ -32,7 +33,10 @@ fn calls(stack: &Stack) -> String {
 #[test]
 fn the_calls_of_the_project_have_a_row_each_and_the_others_one() {
     let mut stack = stopped();
-    stack.thread = Some((1, 3));
+    stack.threads = [(7, "main"), (8, "pool"), (9, "")]
+        .map(|(id, name)| (id, name.into()))
+        .into();
+    stack.thread = Some(7);
     let shown = stack.shown();
     assert_eq!(
         shown.text,
@@ -53,8 +57,31 @@ fn the_calls_of_the_project_have_a_row_each_and_the_others_one() {
         assert!(range.start >= end && shown.text.is_char_boundary(range.end));
         end = range.end;
     }
-    stack.thread = Some((1, 1));
+    stack.threads.truncate(1);
     assert!(!stack.shown().text.contains("thread"));
+}
+
+#[test]
+fn the_threads_have_a_row_each_once_they_are_asked_for_and_go_with_the_stop() {
+    let mut stack = stopped();
+    stack.threads = [(7, "main"), (8, "pool")]
+        .map(|(id, name)| (id, name.into()))
+        .into();
+    stack.thread = Some(8);
+    stack.listed = true;
+    stack.head = Head::Stands("");
+    let shown = stack.shown();
+    assert!(
+        shown
+            .text
+            .starts_with("stopped   thread 2 of 2\nThreads\n  1  main\n\u{25b6} 2  pool\nStack\n"),
+        "{}",
+        shown.text
+    );
+    assert_eq!(shown.rows[2..4], [Row::Thread(0), Row::Thread(1)]);
+    let calls = stack.calls.clone();
+    stack.stopped("step", calls, false);
+    assert!(!stack.shown().text.contains("Threads"));
 }
 
 #[test]

@@ -135,7 +135,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "debug-show-window",
-        doc: "Show the window of the program under the debugger beside the code: how it does, and the calls that led to where it stands.\n\nIt opens by itself at the first stop after a start, unless every other window shows a session, a terminal or a page: then this command puts it below the code. There `n`, `s`, `f` and `c` step, `RET` goes to a call or opens the calls outside the project, `u` and `j` go to the caller and back, `o` shows what the program printed, and `q` closes the window, and the program goes on. Agents never see it.",
+        doc: "Show the window of the program under the debugger beside the code: how it does, the calls that led to where it stands, and the variables of the one you look at.\n\nIt opens by itself at the first stop after a start, unless every other window shows a session, a terminal or a page: then this command puts it below the code. There `n`, `s`, `f` and `c` step, `RET` goes to a call, and opens or closes a value or the calls outside the project, `u` and `j` go to the caller and back, `t` lists the threads, `o` shows what the program printed, and `q` closes the window, and the program goes on. A value that changed since the last stop has a `*`. Agents never see it.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: |ctx, _| ask(ctx, |buffer| DebugRequest::ShowWindow { buffer }),
@@ -143,7 +143,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "debug-visit",
-        doc: "Go to the call on this line of the debugger's window, or open or close the calls outside the project.",
+        doc: "Go to the call or the thread on this line of the debugger's window, or open or close the value, or the calls outside the project.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: visit,
@@ -171,6 +171,14 @@ pub const COMMANDS: &[Command] = &[
         args: ArgSpec::None,
         reach: Reach::Person,
         run: |ctx, _| ask(ctx, |buffer| DebugRequest::TurnOutput { buffer }),
+        state: None,
+    },
+    Command {
+        name: "debug-toggle-threads",
+        doc: "Show the threads of the program that stands under the debugger, a row each in its window, or hide them.\n\n`RET` on one shows its calls and variables, and the steps are for it until the program stops again.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: |ctx, _| ask(ctx, |buffer| DebugRequest::TurnThreads { buffer }),
         state: None,
     },
     Command {

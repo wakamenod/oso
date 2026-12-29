@@ -1,5 +1,5 @@
 //! The debugging sessions that go on (ADR 0371), on the UI thread: started, stepped and ended through
-//! `oso-dap`'s `Session`, what they print, and going to the line where a program stands.
+//! `oso-dap`'s `Session`, what they print, and what happens at a stop (`stops`).
 //!
 //! Must not depend on: the messages an adapter sends, but as its client reads them.
 //!
@@ -7,8 +7,6 @@
 //!   are looked at again: one written since the build is not started.
 //! - A breakpoint is sent as the row its line has in the text built from, never a guess. The output says of
 //!   any other why it is not placed.
-//! - At a stop the cursor goes to the innermost call whose file is a regular one under the root, and only
-//!   while the person is in a file of that project with no prompt open.
 //! - A key is dropped while the step before it goes on, until the adapter says that it did not do it.
 //! - A session ends when its output's buffer is gone or its project is no longer trusted.
 
@@ -17,8 +15,8 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use oso_core::buffer::BufferId;
-use oso_core::editor::{DebugStep, VisitColumn};
-use oso_dap::answer::{Frames, OutputKind, Thread, Why};
+use oso_core::editor::DebugStep;
+use oso_dap::answer::OutputKind;
 use oso_dap::ask::FileBreakpoints;
 use oso_dap::session::{Answer, News, Order, Over, Report, Session, Stand, State, Waits};
 
@@ -26,10 +24,15 @@ use super::Done;
 use super::look;
 use super::program::{Named, Program};
 use super::shown::Fates;
-use super::stack::{Call, Head, Stack};
+use super::stack::Head;
 use crate::app::shell_command::text::Decoder;
 use crate::app::{App, UserEvent};
 use crate::git::TrustedRoot;
+
+mod stops;
+
+pub use stops::StopPlace;
+use stops::is_said;
 
 /// The most bytes of a program's name that are said.
 const MAX_NAME: usize = 60;
@@ -49,6 +52,8 @@ pub(super) struct Live {
     told: Option<u64>,
     /// The stop that the program was told to go on from.
     left: Option<u64>,
+    /// The thread that the person chose at this stop, if they did.
+    chosen: Option<i64>,
     ending: bool,
     text: Decoder,
     /// The rows sent for each file.
@@ -90,6 +95,16 @@ impl Live {
         (*stop == stand.number).then_some(at)
     }
 
+    /// The thread whose calls are shown at `stand`, and that a step is for.
+    pub(super) fn thread(&self, stand: &Stand) -> Option<i64> {
+        self.chosen.or(stand.stopped.thread)
+    }
+
+    /// The person looks at `thread` until the program stands anew.
+    pub(super) fn look_at_thread(&mut self, thread: i64) {
+        self.chosen = Some(thread);
+    }
+
     /// Asks the debugger for `order` at the stop `stop`.
     pub(super) fn order(&self, stop: u64, order: Order) {
         self.session.order(stop, order);
@@ -101,18 +116,6 @@ impl Live {
             self.session.end();
         }
     }
-}
-
-/// Where the program of a session stands, and the calls that led there or a later part of them.
-#[derive(Debug)]
-pub struct StopPlace {
-    session: u64,
-    stop: u64,
-    why: Why,
-    /// The number of the first of `calls`.
-    from: u32,
-    calls: Vec<Call>,
-    more: bool,
 }
 
 impl App {
@@ -167,6 +170,7 @@ impl App {
             state: State::Starting,
             told: None,
             left: None,
+            chosen: None,
             ending: false,
             text: Decoder::default(),
             sent: HashMap::new(),
@@ -244,7 +248,7 @@ impl App {
             (State::Running, _) => format!("{name} runs: C-c b z stops it"),
             (State::Standing(_), DebugStep::Pause) => format!("{name} stands already"),
             (State::Standing(stand), _) if live.left == Some(stand.number) => return,
-            (State::Standing(stand), by) => match stand.stopped.thread {
+            (State::Standing(stand), by) => match live.thread(stand) {
                 Some(thread) => {
                     live.left = Some(stand.number);
                     return live.session.order(stand.number, order(by, thread));
@@ -332,7 +336,7 @@ impl App {
         if lost > 0 {
             text += &format!("({lost} bytes of output are left out)\n");
         }
-        let (mut frames, mut threads) = (None, None);
+        let mut heard = Vec::new();
         let mut failed = None;
         for one in news {
             match one {
@@ -343,16 +347,13 @@ impl App {
                     text += &format!("(oso refused what the debugger asked for: {what})\n");
                 }
                 News::Told(told) => match told.answer {
-                    Answer::Frames(of) => frames = Some((told.stop, told.order, of)),
-                    Answer::Threads(of) => threads = Some((told.stop, of)),
-                    // The window does without them.
-                    Answer::Failed(_) if told.order == Order::Threads => {}
+                    Answer::Failed(_) if !is_said(told.order) => heard.push(told),
                     Answer::Failed(why) => {
                         // The program stands where it did, so the next key counts.
                         live.left = live.left.filter(|left| *left != told.stop);
                         failed = Some(oso_dap::limits::shown(&why, 1024));
                     }
-                    Answer::Scopes(_) | Answer::Variables(_) => {}
+                    _ => heard.push(told),
                 },
                 News::Placed(file, placed) => {
                     live.fates.placed(&file, &placed);
@@ -373,7 +374,7 @@ impl App {
             State::Ended(over) => self.debugging_ended(at, &over, &errors),
             State::Standing(stand) => {
                 self.debug_stopped(at, &stand);
-                self.debug_told(at, &stand, threads, frames);
+                self.debug_told(at, &stand, heard);
             }
             State::Running if !ran => self.debugger.live[at].goes = Some(Instant::now()),
             State::Starting | State::Running | State::Ending(_) => {}
@@ -382,128 +383,6 @@ impl App {
             self.editor
                 .echo_withheld_text(format!("The debugger did not do it: {why}"));
         }
-    }
-
-    /// The debugger told of the threads or the calls of a stop: takes them if the session `at` stands at it
-    /// still, at `stand`.
-    fn debug_told(
-        &mut self,
-        at: usize,
-        stand: &Stand,
-        threads: Option<(u64, Vec<Thread>)>,
-        frames: Option<(u64, Order, Frames)>,
-    ) {
-        let live = &self.debugger.live[at];
-        let (number, root) = (live.number, live.root().to_owned());
-        if let Some((_, of)) = threads.filter(|(stop, _)| *stop == stand.number) {
-            self.calls_threads(&root, stand.stopped.thread, &of);
-        }
-        if let Some((stop, order, of)) = frames.filter(|(stop, ..)| *stop == stand.number) {
-            let why = stand.stopped.why;
-            let from = match order {
-                Order::Frames { from, .. } => from,
-                _ => 0,
-            };
-            self.debug_on_thread(move || {
-                let more = look::has_more(from, &of);
-                Done::Stands(StopPlace {
-                    session: number,
-                    stop,
-                    why,
-                    from,
-                    calls: of
-                        .frames
-                        .into_iter()
-                        .map(|of| look::call(&root, of))
-                        .collect(),
-                    more,
-                })
-            });
-        }
-    }
-
-    /// The session `at` stands at `stand`: asks where, once a stop.
-    fn debug_stopped(&mut self, at: usize, stand: &Stand) {
-        let live = &mut self.debugger.live[at];
-        live.goes = None;
-        if live.told.replace(stand.number) == Some(stand.number) {
-            return;
-        }
-        live.session.order(stand.number, Order::Threads);
-        // Where it stands is told once that is known; the header says until then that it does.
-        if let Some(thread) = stand.stopped.thread {
-            return (live.session).order(stand.number, Order::Frames { thread, from: 0 });
-        }
-        let why = words(stand.stopped.why);
-        let (said, root) = (
-            format!("{} stopped: {why}", live.name),
-            live.root().to_owned(),
-        );
-        self.change_calls(&root, |stack| stack.stopped(why, Vec::new(), false));
-        self.editor.echo_withheld_text(said);
-    }
-
-    /// Goes to the line where a program stands, and shows its calls, if it stands there still.
-    pub(super) fn debug_stands(&mut self, place: StopPlace) {
-        let live = (self.debugger.live.iter_mut()).find(|live| {
-            live.number == place.session
-                && matches!(&live.state, State::Standing(at) if at.number == place.stop)
-        });
-        let Some(live) = live else {
-            return;
-        };
-        let why = words(place.why);
-        let (program, root) = (live.name.clone(), live.root().to_owned());
-        let StopPlace { calls, more, .. } = place;
-        if place.from > 0 {
-            let from = place.from as usize;
-            return self.change_calls(&root, |stack| stack.add(from, calls, more));
-        }
-        let at = (calls.iter().find(|call| call.inside)).and_then(|call| call.place.clone());
-        live.stands = at.clone().map(|at| (place.stop, at));
-        self.change_calls(&root, |stack| stack.stopped(why, calls, more));
-        self.calls_stopped(&root);
-        let (window, _) = self.editor.tiled();
-        let here = window.buffer();
-        let looks = (self.editor.buffer(here)).is_some_and(|buffer| buffer.path().is_some())
-            && self.editor.prompt().is_none()
-            && self.debug_root(here) == root;
-        if looks {
-            self.offer_calls(&root);
-        }
-        let Some((path, row)) = &at else {
-            let said = format!("{program} stopped outside the project: {why}");
-            return self.editor.echo_withheld_text(said);
-        };
-        let row = *row;
-        let (now, moved) = self.editor.line_since_built(path, row);
-        let name = path.file_name().unwrap_or_default().to_string_lossy();
-        let name = oso_dap::limits::shown(&name, MAX_NAME);
-        let near = if moved {
-            " or near it, as the file changed"
-        } else {
-            ""
-        };
-        let mut said = format!("{} stopped at {name}:{}{near}: {why}", program, now + 1);
-        if looks {
-            let column = VisitColumn::Chars(0);
-            (self.editor).request_visit_at_column(
-                path.clone(),
-                oso_core::load::UNASKED,
-                now + 1,
-                column,
-            );
-            self.serve_files();
-            if marks_tell(place.why, moved) {
-                self.show_debug_rows();
-                let starts = starts(&program);
-                return self.editor.clear_echo_saying(&starts);
-            }
-        } else {
-            said += " (C-c b has the debugger's keys)";
-        }
-        self.show_debug_rows();
-        self.editor.echo_withheld_text(said);
     }
 
     /// The session `at` is over: says how, shows its output if it failed, and lets it go.
@@ -527,11 +406,7 @@ impl App {
         text += &format!("\n{said}\n");
         self.editor.append_debug_output(live.output, &text);
         self.editor.set_debugging(live.output, false);
-        let over = Stack {
-            head: Head::Over(said.clone()),
-            ..Stack::default()
-        };
-        self.change_calls(live.root(), |stack| *stack = over);
+        self.calls_over(live.root(), Head::Over(said.clone()));
         if failed && !live.ending {
             self.show_debugged_output(live.output);
         }
@@ -553,38 +428,4 @@ fn order(by: DebugStep, thread: i64) -> Order {
 /// What is said as the program `name` starts.
 fn starts(name: &str) -> String {
     format!("Debugging {name}\u{2026}")
-}
-
-/// Whether the band, the arrow and the header say all there is of a stop the person looks at, so that no
-/// message covers the code at each step (ADR 0371).
-fn marks_tell(why: Why, moved: bool) -> bool {
-    !moved && matches!(why, Why::Breakpoint | Why::Step | Why::Pause | Why::Entry)
-}
-
-/// Why a program stands, for a person.
-fn words(why: Why) -> &'static str {
-    match why {
-        Why::Breakpoint => "breakpoint",
-        Why::Step => "step",
-        Why::Pause => "paused",
-        Why::Entry => "start",
-        Why::Exception => "it failed",
-        Why::Other => "the debugger does not say why",
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_stop_in_view_is_said_only_if_the_marks_leave_something_out() {
-        for why in [Why::Breakpoint, Why::Step, Why::Pause, Why::Entry] {
-            assert!(marks_tell(why, false), "{why:?}");
-            assert!(!marks_tell(why, true), "{why:?} on a line that moved");
-        }
-        for why in [Why::Exception, Why::Other] {
-            assert!(!marks_tell(why, false), "{why:?}");
-        }
-    }
 }
