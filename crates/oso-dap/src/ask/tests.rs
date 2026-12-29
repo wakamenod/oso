@@ -124,6 +124,31 @@ fn a_launch_is_the_program_and_osos_own_settings_alone() {
     );
 }
 
+#[cfg(unix)]
+#[test]
+fn rust_s_formatters_are_loaded_after_the_settings_and_osos_own_last() {
+    let enums = Path::new("/state/debug/rust/oso_rust_enums.py");
+    let with = |etc: &str| launch().with_rust(Path::new(etc), enums);
+    let told = |launch| said(&Ask::Launch(launch))["arguments"].clone();
+    let (plain, rust) = (told(launch()), told(with("/tool chain/it's/etc").unwrap()));
+    let (before, after) = (&plain["initCommands"], &rust["initCommands"]);
+    let before = before.as_array().unwrap();
+    let after = after.as_array().unwrap();
+    assert_eq!(after[..before.len()], before[..]);
+    assert_eq!(
+        after[before.len()..],
+        [
+            json!("command script import \"/tool chain/it's/etc/lldb_lookup.py\""),
+            json!("command source -s 0 \"/tool chain/it's/etc/lldb_commands\""),
+            json!("command script import \"/state/debug/rust/oso_rust_enums.py\""),
+        ]
+    );
+    for etc in ["/a\"b", "/a\\b", "/a`b`", "/a\nb", "relative"] {
+        assert!(with(etc).is_err(), "{etc:?}");
+    }
+    assert!(launch().with_rust(enums, Path::new("/a`b.py")).is_err());
+}
+
 #[test]
 fn what_goes_on_is_told() {
     let runs: Vec<&str> = all()

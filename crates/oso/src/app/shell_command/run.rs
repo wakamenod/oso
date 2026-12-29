@@ -385,7 +385,10 @@ fn program(what: &What, shell: Executable) -> Result<(Executable, Vec<OsString>)
 
 /// The program `name` on `PATH`, never one in the project that `trust` stands for, once that is
 /// still trusted.
-fn trusted_program(name: &str, trust: &TrustedRoot) -> Result<Executable, String> {
+pub(in crate::app) fn trusted_program(
+    name: &str,
+    trust: &TrustedRoot,
+) -> Result<Executable, String> {
     trust.check()?;
     match dev_tool(name) {
         Some(tool) => Ok(tool),
@@ -398,14 +401,15 @@ fn recipe_args(file: &Path, name: &str) -> Vec<OsString> {
     vec!["--justfile".into(), file.into(), name.into()]
 }
 
-/// A dev build's end-to-end flow's stand-in for `just`, `cargo`, `node` or `swift`, at the absolute path that
-/// `OSO_DEV_JUST`, `OSO_DEV_CARGO`, `OSO_DEV_NODE` or `OSO_DEV_SWIFT` names, as `PATH` is the platform's own and cannot
+/// A dev build's end-to-end flow's stand-in for `just`, `cargo`, `rustc`, `node` or `swift`, at the absolute path
+/// that `OSO_DEV_JUST`, `OSO_DEV_CARGO`, `OSO_DEV_RUSTC`, `OSO_DEV_NODE` or `OSO_DEV_SWIFT` names, as `PATH` is the platform's own and cannot
 /// be given to an instance.
 #[cfg(feature = "dev")]
 fn dev_tool(name: &str) -> Option<Executable> {
     let named = match name {
         "just" => "OSO_DEV_JUST",
         "cargo" => "OSO_DEV_CARGO",
+        "rustc" => "OSO_DEV_RUSTC",
         "node" => "OSO_DEV_NODE",
         "swift" => "OSO_DEV_SWIFT",
         _ => return None,

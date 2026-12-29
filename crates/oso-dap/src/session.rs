@@ -56,6 +56,8 @@ pub struct Found {
     pub root: PathBuf,
     /// The names of variables it takes from oso's environment, beyond the process module's allowlist.
     pub inherit: Vec<String>,
+    /// Variables it gets with these values.
+    pub set: Vec<(&'static str, &'static str)>,
     pub launch: Launch,
 }
 

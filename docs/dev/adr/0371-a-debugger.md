@@ -173,6 +173,14 @@ The author, 2026-12-28, took the proposal for each of the nine questions.
 wherever it is not sure of the variant. Until a trial has tested it, Rust's values are shown by the toolchain's formatters without
 the one for enums, so an enum shows its variants as raw parts, with none marked as the real one.
 
+**It is used since the trial of 2026-12-29** (below), beside the toolchain's own formatters:
+
+- For a `cargo run`, and for a program below a `Cargo.toml` of the project, oso asks the `rustc` on `PATH` where its toolchain is, once the build
+  is done. LLDB then loads that toolchain's formatters, and after them oso's own, which takes the place of theirs for enums. If a toolchain
+  comes that has no such place, no Rust formatter is used at all.
+- Without a toolchain, or with one inside the project, the program is debugged without them, and its output says so and why.
+- What LLDB repeats of a file of commands is left out of the output. What a command answered stays.
+
 The text for `security.md`, each start of a process, and the file for breakpoints go to the author when they are written.
 
 ### Steps
@@ -215,6 +223,9 @@ The text for `security.md`, each start of a process, and the file for breakpoint
     it was not seen directly. Other programs were not tried.
   - **What the setting costs in C++, Objective-C and Swift is not known yet.** A value there may show as its declared type where it showed
     as its real one before. That needs a trial of its own.
+- **A trial of oso's formatter for enums, on 2026-12-29,** with a Rust program of 50 values, Rust 1.96.0 and Xcode's `lldb-dap`, on the same Mac: 49 were
+  right, none was wrong, and one was "not known": a variant numbered -1 in an enum of `repr(i32)`, which LLDB names by another number than it holds. With the
+  one for enums left out, every enum was "(an enum)". A `u8` in an enum shows as a character, `First('\x01')`. Other versions were not tried.
 - An exit during a debugging session can take a second longer.
 - A file written with the same time, size and identity as before is taken for the same, as a save takes it.
 

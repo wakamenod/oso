@@ -235,6 +235,7 @@ impl core::marker::StructuralPartialEq for oso_dap::ask::FileBreakpoints
 pub struct oso_dap::ask::Launch(_)
 impl oso_dap::ask::Launch
 pub fn oso_dap::ask::Launch::lldb(&std::path::Path, &[alloc::string::String], &std::path::Path) -> core::result::Result<Self, oso_dap::ask::NoSuchName>
+pub fn oso_dap::ask::Launch::with_rust(self, &std::path::Path, &std::path::Path) -> core::result::Result<Self, oso_dap::ask::NoSuchName>
 impl core::clone::Clone for oso_dap::ask::Launch
 pub fn oso_dap::ask::Launch::clone(&self) -> oso_dap::ask::Launch
 impl core::cmp::PartialEq for oso_dap::ask::Launch
@@ -408,6 +409,7 @@ pub oso_dap::session::Found::cwd: std::path::PathBuf
 pub oso_dap::session::Found::inherit: alloc::vec::Vec<alloc::string::String>
 pub oso_dap::session::Found::launch: oso_dap::ask::Launch
 pub oso_dap::session::Found::root: std::path::PathBuf
+pub oso_dap::session::Found::set: alloc::vec::Vec<(&'static str, &'static str)>
 pub struct oso_dap::session::Report
 pub oso_dap::session::Report::errors: alloc::vec::Vec<alloc::string::String>
 pub oso_dap::session::Report::lost: usize

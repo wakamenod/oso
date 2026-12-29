@@ -61,6 +61,7 @@ fn found(dir: &Path, program: &str, args: &[&str]) -> Found {
         cwd: dir.to_owned(),
         root: dir.to_owned(),
         inherit: Vec::new(),
+        set: Vec::new(),
         launch: Launch::lldb(&dir.join("prog"), &["a b".into()], dir).unwrap(),
     }
 }

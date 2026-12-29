@@ -78,7 +78,9 @@ impl Running {
 
     fn spawn(&self, found: &Found) -> io::Result<Pipes> {
         let inherit: Vec<&str> = found.inherit.iter().map(String::as_str).collect();
-        let set: [(&str, &OsStr); 0] = [];
+        let set: Vec<(&str, &OsStr)> = (found.set.iter())
+            .map(|(name, value)| (*name, OsStr::new(value)))
+            .collect();
         let mut child = process::spawn(&Spawn {
             executable: &found.adapter,
             args: &found.args,

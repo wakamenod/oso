@@ -3,7 +3,7 @@
 //! failed; what the adapter gets of oso's environment and where it runs; and that nothing is left once the
 //! output's buffer is killed or oso quits; and what of a stop goes to a session, a fake one, by name. The adapter is the dev-only `fake-debug-adapter`,
 //! which a dev build takes from `OSO_DEV_LLDB_DAP` and then looks for no other, on every system: no real
-//! debugger and no program is started.
+//! debugger and no program is started. A script is `rustc`, by `OSO_DEV_RUSTC`, so that no toolchain is asked.
 //!
 //! Must not depend on: the app's internals, or what the tests of the client and the editor check.
 
@@ -92,6 +92,7 @@ impl Flow {
         // What macOS would find if the fake were not taken, so that it is never a real one.
         let other = scratch.write("dev/usr/bin/lldb-dap", b"#!/bin/sh\nexit 1\n");
         set_mode(&other, 0o755);
+        no_toolchain_is_real(&scratch);
         let config = scratch.write("conf/config.toml", b"");
         let record = scratch.write("conf/trusted-projects", record_line(&root).as_bytes());
         set_mode(&scratch.path().join("conf"), 0o700);
@@ -113,9 +114,11 @@ impl Flow {
     /// As [`Flow::start`], with `more` in its environment.
     fn start_with(&self, more: &[(&str, &OsStr)]) -> App {
         let (fake, dev) = (self.at("fake/lldb-dap"), self.at("dev"));
+        let rustc = self.at("bin/rustc");
         assert!(fake.is_file() && dev.join("usr/bin/lldb-dap").is_file());
         let mut set = vec![
             ("OSO_DEV_LLDB_DAP", fake.as_os_str()),
+            ("OSO_DEV_RUSTC", rustc.as_os_str()),
             ("DEVELOPER_DIR", dev.as_os_str()),
             ("GITHUB_TOKEN", "seen-token".as_ref()),
             ("CLAUDE_CODE_SESSION_ID", "seen-session".as_ref()),
@@ -181,6 +184,48 @@ fn prompt(app: &mut App, wanted: &str) {
     app.wait_for("the prompt", |state| {
         (state["prompts"][0]["prompt"].as_str()).is_some_and(|label| label.starts_with(wanted))
     });
+}
+
+/// Writes a `rustc` that says it is of the toolchain made beside it, or fails once the file `no-toolchain` is
+/// there.
+fn no_toolchain_is_real(scratch: &Scratch) {
+    for file in ["lldb_lookup.py", "lldb_providers.py", "lldb_commands"] {
+        scratch.write(&format!("tool/lib/rustlib/etc/{file}"), b"");
+    }
+    let at = scratch.path().display();
+    let script = format!(
+        "#!/bin/sh\necho \"$(/bin/pwd) $RUSTUP_AUTO_INSTALL $*\" >> '{at}/located'\n\
+         [ -e '{at}/no-toolchain' ] && exit 1\necho '{at}/tool'\n"
+    );
+    let rustc = scratch.write("bin/rustc", script.as_bytes());
+    set_mode(&rustc, 0o755);
+}
+
+/// The commands that the start `launch` gives LLDB after oso's settings.
+fn loaded(launch: &Value) -> Vec<String> {
+    let commands = launch["initCommands"].as_array().unwrap().iter();
+    let commands = commands.map(|of| of.as_str().unwrap().to_owned());
+    commands
+        .filter(|command| !command.starts_with("settings set "))
+        .collect()
+}
+
+/// The start `launch` loads the toolchain's formatters and then oso's own, which is there and not empty.
+fn shows_rust(flow: &Flow, launch: &Value) {
+    let etc = fs::canonicalize(flow.at("tool/lib/rustlib/etc")).unwrap();
+    let commands = loaded(launch);
+    assert_eq!(commands.len(), 3, "{commands:?}");
+    let etc = etc.display();
+    let lookup = format!("command script import \"{etc}/lldb_lookup.py\"");
+    assert_eq!(commands[0], lookup);
+    let source = format!("command source -s 0 \"{etc}/lldb_commands\"");
+    assert_eq!(commands[1], source);
+    let own = commands[2].strip_prefix("command script import \"");
+    let own = Path::new(own.unwrap().strip_suffix('"').unwrap());
+    assert!(own.ends_with("debug/rust/oso_rust_enums.py"), "{own:?}");
+    let text = fs::read_to_string(own).unwrap();
+    assert!(text.contains("def __lldb_init_module("));
+    assert!(flow.read("env").contains("PYTHONDONTWRITEBYTECODE=1"));
 }
 
 /// The start `launch` tells LLDB not to look for a value's real type, which hung a program (ADR 0371).
@@ -256,6 +301,9 @@ fn a_program_is_built_stops_at_a_breakpoint_steps_and_its_failure_shows_the_outp
     assert!(env.contains("DEVELOPER_DIR="), "{env}");
     assert!(!env.contains("seen-"), "{env}");
     assert!(!env.contains("OSO_"), "{env}");
+    // Not a Rust program: no toolchain is asked, and nothing is loaded.
+    assert!(!flow.at("located").exists() && loaded(launch).is_empty());
+    assert!(!env.contains("PYTHON"), "{env}");
     let cwd = flow.read("cwd");
     let cwd = Path::new(cwd.trim());
     assert!(cwd.ends_with("debug/empty"), "{cwd:?}");
@@ -725,13 +773,18 @@ fn a_cargo_run_is_built_and_its_program_starts_where_a_shell_would_run_it() {
     assert_eq!(flow.read("built"), built);
     let launch = &flow.asked("launch")[0];
     keeps_real_types_unasked(launch);
+    shows_rust(&flow, launch);
+    let located = format!("{} 0 --print sysroot\n", place.display());
+    assert_eq!(flow.read("located"), located);
     assert_eq!(launch["program"], json!(flow.root.join("prog")));
     assert_eq!(launch["args"], json!(["--port", "80"]));
     assert_eq!(launch["cwd"], json!(place));
     assert_eq!(flow.asked("setBreakpoints").len(), 1);
 
     // Cargo compiled nothing, and the program is known from the first start: no question but the one about
-    // the session that goes on. The project's program is a row, taken to add an argument.
+    // the session that goes on. The project's program is a row, taken to add an argument. With no toolchain it
+    // starts as well, with nothing loaded.
+    flow.scratch.write("no-toolchain", b"");
     debug_row(&mut app, "cargo run --bin shop", "-- 81");
     prompt(&mut app, "prog is being debugged here");
     app.send_keys("y");
@@ -744,6 +797,7 @@ fn a_cargo_run_is_built_and_its_program_starts_where_a_shell_would_run_it() {
     let second = flow.adapter();
     let launch = &flow.asked("launch")[1];
     assert_eq!(launch["args"], json!(["81"]));
+    assert_eq!(loaded(launch), [""; 0]);
     assert_eq!(launch["cwd"], json!(flow.root));
     app.send_keys(&format!("M-x {} RET", typing("debug-quit")));
     is_gone(second);

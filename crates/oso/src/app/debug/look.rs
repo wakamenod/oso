@@ -2,7 +2,7 @@
 //! texts were kept, and whether there is an adapter; the directory that an adapter runs in; and the files
 //! of a stop's calls.
 //!
-//! Must not depend on: the editor's state or a process.
+//! Must not depend on: the editor's state or a process, but for the one that `rust` runs.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -19,6 +19,7 @@ use oso_platform::process::Executable;
 use super::find;
 use super::made::Sources;
 use super::program::{self, Named, Program};
+use super::rust::{self, Formatters};
 use super::settings;
 use super::stack::Call;
 use crate::git::TrustedRoot;
@@ -26,6 +27,9 @@ use crate::loader::watch::state_of;
 
 /// The variables of oso's environment that `lldb-dap` gets beyond the process module's.
 const VARIABLES: [&str; 1] = ["DEVELOPER_DIR"];
+
+/// Has Python write no file beside what the adapter loads, as in the toolchain. The program gets it too.
+const NO_FILES: (&str, &str) = ("PYTHONDONTWRITEBYTECODE", "1");
 
 /// A look, for the start of this number.
 #[derive(Debug)]
@@ -41,6 +45,9 @@ pub struct Looked {
     pub(super) files: Vec<(BuiltFile, DiskState)>,
     /// Where the adapter is, or that there is none, for a person.
     pub(super) adapter: Result<PathBuf, String>,
+    /// What shows a Rust program's values, or why nothing does, for a person; `None` before the look that
+    /// a start follows, and for another program.
+    pub(super) rust: Option<Result<Formatters, String>>,
 }
 
 /// What a look is to look at.
@@ -72,6 +79,25 @@ pub(super) fn look(start: u64, root: &Path, wanted: &Wanted, files: Vec<BuiltFil
             })
             .collect(),
         adapter: find::adapter(root).map(|found| found.path().to_owned()),
+        rust: None,
+    }
+}
+
+impl Looked {
+    /// Finds what shows the values of the program if it is a Rust one, for the project `trust` stands for.
+    /// `env` names the variables that a build gets.
+    pub(super) fn find_formatters(&mut self, trust: &TrustedRoot, wanted: &Wanted, env: &[String]) {
+        let Some(Ok(program)) = &self.program else {
+            return;
+        };
+        let root = trust.path();
+        let runs_in = (wanted.by_cargo)
+            .then(|| program::directory(root, &wanted.below).ok())
+            .flatten();
+        self.rust = rust::place(root, runs_in.as_deref(), &program.path).map(|place| {
+            let state = oso_platform::privacy::state_dir();
+            rust::formatters(trust, &place, env, state.as_deref())
+        });
     }
 }
 
@@ -104,8 +130,14 @@ pub(super) fn directory(state: &Path) -> Result<PathBuf, String> {
     }
 }
 
-/// What is looked at just before the adapter starts, on the session's thread.
-pub(super) fn gate(trust: TrustedRoot, named: Named, built: Program, adapter: PathBuf) -> Gate {
+/// What is looked at just before the adapter starts, on the session's thread. `rust` has it show Rust's values.
+pub(super) fn gate(
+    trust: TrustedRoot,
+    named: Named,
+    built: Program,
+    adapter: PathBuf,
+    rust: Option<Formatters>,
+) -> Gate {
     Box::new(move || {
         let root = trust.path().to_owned();
         let state = oso_platform::privacy::state_dir()
@@ -120,8 +152,16 @@ pub(super) fn gate(trust: TrustedRoot, named: Named, built: Program, adapter: Pa
             ));
         }
         let runs_in = program::directory(&root, &named.below)?;
-        let launch = Launch::lldb(&program.path, &named.args, &runs_in)
+        let mut launch = Launch::lldb(&program.path, &named.args, &runs_in)
             .map_err(|_| "The program's path is not UTF-8".to_owned())?;
+        let mut set = Vec::new();
+        if let Some(rust) = rust {
+            // Looked at again, as without oso's own a wrong variant could be shown.
+            let enums = rust::enums(&state)?;
+            launch = (launch.with_rust(&rust.etc, &enums))
+                .map_err(|_| "The debugger cannot be told the formatters' path".to_owned())?;
+            set.push(NO_FILES);
+        }
         // Last, as near to the start as can be.
         trust.check()?;
         Ok(Found {
@@ -130,6 +170,7 @@ pub(super) fn gate(trust: TrustedRoot, named: Named, built: Program, adapter: Pa
             cwd,
             root,
             inherit: VARIABLES.map(str::to_owned).into(),
+            set,
             launch,
         })
     })

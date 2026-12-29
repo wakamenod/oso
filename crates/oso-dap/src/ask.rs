@@ -4,7 +4,8 @@
 //!
 //! - oso claims neither `runInTerminal` nor `startDebugging`, so an adapter may ask for neither.
 //! - Nothing here works out an expression, changes the program, or is a command for the debugger, but
-//!   for the settings that [`Launch::lldb`] makes, which no caller can add to.
+//!   for the settings that [`Launch::lldb`] makes and the formatters that [`Launch::with_rust`] loads. A
+//!   caller adds no other.
 
 use std::path::Path;
 
@@ -60,7 +61,7 @@ pub enum Ask {
     Disconnect,
 }
 
-/// A path that is not UTF-8, or not absolute: the protocol cannot name the file.
+/// A path that is not UTF-8, or not absolute, or that a command cannot hold: the file cannot be named.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NoSuchName;
 
@@ -89,6 +90,25 @@ impl Launch {
                 "settings set target.prefer-dynamic-value no-dynamic-values",
             ],
         })))
+    }
+
+    /// The same start, in which LLDB also loads, after its settings and before the program, what shows Rust's
+    /// values: the formatters in `etc`, a toolchain's `lib/rustlib/etc`, and then oso's own for enums, the
+    /// file `enums`, which takes the place of theirs. Each is Python that LLDB runs.
+    ///
+    /// # Errors
+    ///
+    /// [`NoSuchName`] if a path is not absolute UTF-8, or holds what LLDB reads as more than a path.
+    pub fn with_rust(mut self, etc: &Path, enums: &Path) -> Result<Self, NoSuchName> {
+        let (etc, enums) = (quotable(etc)?, quotable(enums)?);
+        if let Some(Value::Array(commands)) = self.0.get_mut("initCommands") {
+            commands.extend([
+                json!(format!("command script import \"{etc}/lldb_lookup.py\"")),
+                json!(format!("command source -s 0 \"{etc}/lldb_commands\"")),
+                json!(format!("command script import \"{enums}\"")),
+            ]);
+        }
+        Ok(self)
     }
 }
 
@@ -127,6 +147,14 @@ impl FileBreakpoints {
 fn name(path: &Path) -> Result<&str, NoSuchName> {
     let absolute = path.is_absolute().then_some(path).ok_or(NoSuchName)?;
     absolute.to_str().ok_or(NoSuchName)
+}
+
+/// A path that stands between double quotes in a command of LLDB's as it is. There a quote ends it, a
+/// backslash changes what follows, and backquotes work an expression out.
+fn quotable(path: &Path) -> Result<&str, NoSuchName> {
+    let special = |c: char| matches!(c, '"' | '\\' | '`') || c.is_control();
+    let name = name(path)?;
+    (!name.contains(special)).then_some(name).ok_or(NoSuchName)
 }
 
 impl Ask {
