@@ -1,6 +1,6 @@
 # 0375. Haskell
 
-- Status: Accepted (the author, 2026-12-29), with the answers below. Steps 1 to 3 are built.
+- Status: Accepted (the author, 2026-12-29), with the answers below. Steps 1 to 4 are built.
 - Date: 2026-12-29
 
 ## Context
@@ -37,7 +37,7 @@ What is said here of the grammar and the server was read in their sources on 202
 - **`DEL` in the indentation goes one place outwards, as in Python.** ADR 0347's answer to its Q7 (the author, 2026-12-23) said "in Python only".
   This widens it to Haskell, and to no other language (the author, 2026-12-29).
 - **Colours by the tree-sitter grammar, if it passes a trial:** the report above, long comments and declarations, the files of GHC's `base`, and its size. If it does not, the author is asked again.
-- **The server starts when a file is opened, in a trusted project alone,** as every server. Whether oso has an entry for it is decided after a trial. That step says in `security.md` what trust then allows.
+- **The server starts when a file is opened, in a trusted project alone,** as every server. oso has an entry for it since step 4, after a trial. `security.md` says what trust then allows.
 - **Runs and tests** as [ADR 0361](0361-running-builds-and-tests.md) has them, for Cabal and Stack.
 
 ### Steps
@@ -57,7 +57,8 @@ All by the author, 2026-12-29.
 - **Colours:** the tree-sitter grammar if the trial passes.
 - **Width:** two columns.
 - **`.cabal` files:** a small mode, later.
-- **The server:** starts when a file is opened in a trusted project.
+- **The server:** starts when a file is opened in a trusted project. After the trial: oso has an entry for it, though it takes 1.3 GB for each worktree and runs the project's code.
+- **Style hints:** on, as the server has them. We recommended off, as 79 of them came with one file of `containers`, in the same list as errors; the author chose on. `docs/user/daily-use.md` says how to turn them off.
 - **The icon:** the language's logo in violet, as its own.
 - **The trial's programs** may be fetched, Stack among them.
 
@@ -92,6 +93,21 @@ All by the author, 2026-12-29.
 - **No line with text is moved** by `RET`, a typed closer, `C-M-\` or a save. A `where` typed at the wrong place stays there until `TAB`.
 - **Not followed:** `if |`, and a block that ends in the middle of a line by GHC's rule for errors, but for one in a bracket. `TAB` has then a place too many or too few.
 - **In Org blocks** of Haskell, `RET` and `TAB` go by the same rules; `TAB` there gives the first place.
+
+## Step 4 as built (2026-12-29)
+
+- **The entry** is `haskell-language-server-wrapper --lsp`, from `PATH` alone. This differs from the design, which had `~/.ghcup/bin` after it: the wrapper looks for `ghc` and for the server's build for it on `PATH`,
+  which is oso's own, so one found elsewhere would find neither.
+- **Its settings:** `checkProject = false`, so that only open files are checked, for less memory; and `plugin.eval.globalOn = false`, as it offers to run the code in a comment.
+- **Not for `.hsc`,** which is no Haskell until `hsc2hs` has read it. `.hs-boot` is served.
+- **When no build of the server fits the project's GHC,** the wrapper says so in a question with a button to try again. oso shows its text and takes none of its choices, as for every server
+  ([ADR 0138](0138-language-servers.md)); after a mend, `M-x lsp-restart` tries again.
+- **The trial** was on macOS (arm64) with 2.15.0.0 and GHC 9.12.4, in a sandbox with no network:
+  - Errors, the outline, `M-.` and descriptions worked with Cabal, and errors, the outline and `M-.` with Stack.
+  - Memory: 1.3 GB for a file of four lines, 1.7 GB at most for `containers`, and 5.5 GB for a moment with the programs it ran.
+  - Template Haskell and a command in `hie.yaml` ran on opening a file, with no question. No setting that stops it was found.
+  - It left no program behind when it was asked to end.
+  - In oso itself, with a file of its own `hie.yaml`: a type error and a style hint were shown, `M-.` on a library's function said that there is no definition, and with no build of the server for the GHC, oso showed the server's words.
 
 ## Alternatives considered
 

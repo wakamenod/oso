@@ -150,6 +150,7 @@ pub(super) fn builtin() -> Vec<Entry> {
         docker_langserver(),
         jdtls(),
         kotlin_lsp(),
+        haskell_language_server(),
     ]
 }
 
@@ -271,6 +272,44 @@ fn kotlin_lsp() -> Entry {
             "kotlin-lsp",
             &[Mode::Kotlin],
             &["kotlin-lsp", "--stdio", "--data-sharing=none"],
+        )
+    }
+}
+
+/// haskell-language-server for Haskell (ADR 0375), by its wrapper, which starts the build of it for the
+/// project's GHC. It runs the project's build and code of its files, which security.md says.
+fn haskell_language_server() -> Entry {
+    Entry {
+        // Where the person's compilers, packages and settings are.
+        env: [
+            "GHCUP_INSTALL_BASE_PREFIX",
+            "GHCUP_USE_XDG_DIRS",
+            "CABAL_DIR",
+            "CABAL_CONFIG",
+            "STACK_ROOT",
+            "STACK_XDG",
+            "HIE_BIOS_CACHE_DIR",
+            "XDG_CACHE_HOME",
+            "XDG_CONFIG_HOME",
+            "XDG_DATA_HOME",
+            "XDG_STATE_HOME",
+        ]
+        .map(str::to_owned)
+        .to_vec(),
+        section: Some("haskell".into()),
+        // hlint's hints stay on, as the server has them (the author, 2026-12-29).
+        options: Some(json!({
+            // Only what is open: the whole project would take more memory still.
+            "checkProject": false,
+            // It offers to run the code in a comment.
+            "plugin": {"eval": {"globalOn": false}},
+        })),
+        skips: Skips::Hsc,
+        watches: true,
+        ..entry(
+            "haskell-language-server",
+            &[Mode::Haskell],
+            &["haskell-language-server-wrapper", "--lsp"],
         )
     }
 }

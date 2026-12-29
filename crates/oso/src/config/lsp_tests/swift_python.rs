@@ -50,6 +50,7 @@ fn sourcekit_lsp_takes_a_trusted_project_s_settings() {
         "just-lsp",
         "jdtls",
         "kotlin-lsp",
+        "haskell-language-server",
     ];
     for entry in others {
         assert!(!entry.xcode, "{}", entry.name);

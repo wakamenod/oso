@@ -147,6 +147,8 @@ pub enum Skips {
     /// zsh's: `.zsh` files, ignoring ASCII case, zsh's own start-up files, and a file whose
     /// shebang runs zsh, which Bash's mode holds but ShellCheck refuses.
     Zsh,
+    /// `.hsc` files, which are Haskell only once `hsc2hs` has read them (ADR 0375).
+    Hsc,
 }
 
 /// The names of zsh's start-up files, compared exactly, as `Mode::for_path` does.
@@ -162,6 +164,7 @@ impl Skips {
     ) -> bool {
         match self {
             Self::Nothing => false,
+            Self::Hsc => path.extension().is_some_and(|extension| extension == "hsc"),
             Self::Zsh => {
                 let named = path
                     .file_name()
