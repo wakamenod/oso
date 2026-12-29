@@ -87,15 +87,17 @@ impl App {
         }
         let free = self.composer_free(key);
         self.editor.refill_wraps();
-        if let Some(native) = self.hosting.natives.map.get_mut(&key) {
-            end(&mut self.editor, native, free);
+        let back = (self.hosting.natives.map.get_mut(&key))
+            .is_some_and(|native| end(&mut self.editor, native, free));
+        if back {
+            self.composer_returns(key);
         }
     }
 }
 
 /// `native`'s process ended: what was being sent is a note, and what goes back is in its composer,
-/// if that is `free`.
-fn end(editor: &mut Editor, native: &mut Native, free: bool) {
+/// if that is `free`. Whether something went back.
+fn end(editor: &mut Editor, native: &mut Native, free: bool) -> bool {
     let composer = native.composing.buffer.filter(|_| free);
     let back = match (composer, native.rows.sending_back()) {
         (Some(composer), Some(text)) => {
@@ -106,6 +108,7 @@ fn end(editor: &mut Editor, native: &mut Native, free: bool) {
     };
     let changes = native.rows.sending_ended(back);
     draw(editor, native, changes);
+    back
 }
 
 #[cfg(test)]

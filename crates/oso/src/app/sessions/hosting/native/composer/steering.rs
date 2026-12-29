@@ -290,6 +290,7 @@ impl App {
             return false;
         }
         self.set_composer_text(key, text);
+        self.composer_returns(key);
         true
     }
 

@@ -159,6 +159,12 @@ fn a_secret_composer_gives_the_history_nothing() {
     app.send_keys("C-c C-r");
     let state = app.state();
     assert_eq!(state["prompts"], json!([]), "{state}");
+    // Hidden, nothing of it shows; its pill has a unit test, as the state leaves it out.
+    app.send_keys("C-g");
+    let state = app.wait_for("the conversation", |state| {
+        state["buffer"]["name"] == "*claude: proj*"
+    });
+    assert!(!state.to_string().contains("TOKEN"), "{state}");
     // The exit writes what waits.
     let _ = app.exchange("exit", None);
     let kept = file(&flow, &flow.project, |kept| kept.contains("\"one\""));

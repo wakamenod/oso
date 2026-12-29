@@ -14,7 +14,7 @@ use oso_core::minibuffer::Third;
 pub const COMMANDS: &[Command] = &[
     Command {
         name: "keyboard-quit",
-        doc: "Cancel what is in progress, one thing at a time.\n\nA pending prefix key or prefix argument goes first, in the key resolver. Then the region is hidden, then the innermost prompt or question closes, and runs nothing, and then isearch takes away a failing part, or else ends where it began. On a web page whose keys go to a field, it leaves the field. In a git status or its log, it also stops what git runs there. With nothing else to do, it cancels an exit or an `oso-restart` that waits.",
+        doc: "Cancel what is in progress, one thing at a time.\n\nA pending prefix key or prefix argument goes first, in the key resolver. Then the region is hidden, then the innermost prompt or question closes, and runs nothing, and then isearch takes away a failing part, or else ends where it began. On a web page whose keys go to a field, it leaves the field. In a git status or its log, it also stops what git runs there. With nothing else to do, it cancels an exit or an `oso-restart` that waits, and at last hides a native session's composer, its text kept.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: keyboard_quit,
@@ -43,7 +43,7 @@ const NAMED: usize = 3;
 /// The most characters of a command a question names.
 const MAX_NAMED_COMMAND: usize = 60;
 
-fn keyboard_quit(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+fn keyboard_quit(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
     // Whatever else it does, a person's `C-g` drops a search for cursors (ADR 0091).
     ctx.editor.drop_cursor_search();
     // A review comment's draft that holds text goes to the kill ring, which is said in place
@@ -135,9 +135,19 @@ fn keyboard_quit(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
         ctx.request_redraw();
         return Ok(());
     }
+    // Last of all, in a native session's composer, it hides that (ADR 0308, as amended), but not a
+    // `C-g` that ends an argument begun.
+    if quit == Quit::Nothing && args.raw().is_none() && composes(ctx) {
+        return super::agent_sessions::hide_composer(ctx);
+    }
     log::debug!("Quit");
     ctx.editor.echo_done("Quit");
     Ok(())
+}
+
+/// Whether the keys go to a native session's composer.
+fn composes(ctx: &Ctx<'_>) -> bool {
+    ctx.editor.current().1.mode() == Mode::Composer
 }
 
 /// What quitting says of the shell commands that run in `shells`, which end with oso as

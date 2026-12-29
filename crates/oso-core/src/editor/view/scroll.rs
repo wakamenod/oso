@@ -42,7 +42,8 @@ impl Editor {
         if moved {
             self.wheel_pair(id, false);
         }
-        if moved && rows > 0 && !cursors_stay {
+        // Also where nothing moves: a hidden composer may have uncovered the last row (ADR 0308).
+        if rows > 0 && !cursors_stay {
             self.reach_native_end(index);
             // At the end under the composer's float, its last row shows above it (ADR 0308).
             if self.end_room(index) > 0 {
@@ -50,6 +51,33 @@ impl Editor {
             }
         }
         moved
+    }
+
+    /// Lays the frame out again as a composer's float comes over window `host`, if any. Scrolled
+    /// back, its view stays where the person reads: the cursor goes to the last row above the
+    /// float if it was under it, as the wheel leaves it. Following the end the view gives the
+    /// float its rows, and with a region or more cursors, which stay, it shows the cursor (ADR
+    /// 0308, "Called and put away, as amended").
+    pub(in crate::editor) fn lay_out_under_float(&mut self, host: Option<WindowId>) {
+        let heights = self.row_heights();
+        let reads = (host.and_then(|id| self.tiled_window_index(id))).filter(|&index| {
+            let selections = &self.windows[index].selections;
+            let placed = selections.mark_active().is_active() || selections.len() > 1;
+            !placed && !self.at_native_end(index) && !self.cursors_stay(index)
+        });
+        let top = reads.map(|index| {
+            let window = &self.windows[index];
+            window.top_px(&self.shown(window).drawn(), heights)
+        });
+        self.lay_out(self.frame.size());
+        if let Some((index, top)) = reads.zip(top) {
+            self.above_float(index, |editor| {
+                let (window, buffer) = editor.window_mut(index);
+                let display = buffer.drawn();
+                window.set_top_px(top, &display, heights);
+                window.realize_view(&display);
+            });
+        }
     }
 
     /// Scrolls the view of the window at `index` by `rows`, as the wheel does, its cursors

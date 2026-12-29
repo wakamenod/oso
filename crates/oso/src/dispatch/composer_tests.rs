@@ -50,6 +50,39 @@ fn the_composer_takes_typing_and_its_own_keys() {
     );
 }
 
+/// `C-g` ends what is nearer first, one thing at a time, and hides the composer once nothing is, its
+/// text kept (ADR 0308, as amended).
+#[test]
+fn c_g_ends_what_is_nearer_first_and_then_hides_the_composer() {
+    let (mut d, mut editor) = (Dispatcher::new(), Editor::default());
+    composer(&mut editor, "");
+    send(&mut d, &mut editor, "h i");
+    for (nearer, what) in [
+        ("C-SPC C-b C-g", "a region"),
+        ("M-x C-g", "a prompt"),
+        ("C-s h C-g", "a search"),
+        ("C-u 4 C-g", "an argument"),
+        ("C-x C-g", "a prefix"),
+        ("<f3> C-g", "a macro being recorded"),
+    ] {
+        send(&mut d, &mut editor, nearer);
+        assert_eq!(actions(&mut editor), [], "{what}");
+    }
+    editor.set_quit_when_idle(true);
+    send(&mut d, &mut editor, "C-g");
+    assert_eq!(actions(&mut editor), [], "an exit that waits");
+    assert!(!editor.quit_when_idle());
+
+    send(&mut d, &mut editor, "C-g");
+    assert_eq!(actions(&mut editor), [NativeAction::Hide]);
+    assert_eq!(text(&editor), "hi");
+    // In the transcript it is the usual `C-g`, however often.
+    let transcript = editor.add_native_session_buffer("*claude: s*");
+    editor.show(transcript);
+    send(&mut d, &mut editor, "C-g C-g");
+    assert_eq!(actions(&mut editor), []);
+}
+
 /// `C-u C-c C-o` hides the composer, `C-u C-c C-c` sends now (ADR 0308, Q5).
 #[test]
 fn a_prefix_hides_the_composer_as_it_goes_back_and_sends_now() {
@@ -77,11 +110,12 @@ fn the_transcripts_letters_go_to_the_composer_and_act_on_a_queued_message() {
     send(
         &mut d,
         &mut editor,
-        "i e d a M-<up> M-<down> C-c C-q C-c C-k C-c C-s",
+        "a i e d + M-<up> M-<down> C-c C-q C-c C-k C-c C-s",
     );
     assert_eq!(
         actions(&mut editor),
         [
+            NativeAction::Compose,
             NativeAction::Compose,
             NativeAction::EditQueued,
             NativeAction::DropQueued,

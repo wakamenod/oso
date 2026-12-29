@@ -685,3 +685,60 @@ fn a_hidden_composer_leaves_a_row_for_its_pill_only_with_a_draft() {
     editor.set_dock_hidden(id, DockSlot::Composer, false);
     assert_eq!(blank(&editor), 4);
 }
+
+/// Scrolled back, the view stays as the person hides the composer and shows it again: it covers and
+/// uncovers the lowest rows, the cursor is on none under it, and nothing makes the window follow,
+/// also where hiding it shows the last row (ADR 0308, "Called and put away, as amended").
+#[test]
+fn a_reader_is_not_moved_as_the_composer_is_hidden_and_shown() {
+    for (back, draft) in [(-20, ""), (-20, "one\ntwo\nthree"), (-2, "")] {
+        let (mut editor, id) = following(60);
+        let window = editor.window().id();
+        let composer = floating(&mut editor, id, draft);
+        assert!(editor.scroll_view(window, back));
+        let before = top(&editor, window);
+        editor.set_dock_hidden(id, DockSlot::Composer, true);
+        assert_eq!(top(&editor, window), before, "hidden, {back}");
+        assert!(!at_end(&editor, window), "{back}");
+        // With it hidden the wheel leaves the cursor on the last row, which it covers next.
+        if back == -20 {
+            editor.scroll_view(window, -5);
+        }
+        let before = top(&editor, window);
+        editor.set_dock_hidden(id, DockSlot::Composer, false);
+        assert_eq!(top(&editor, window), before, "shown, {back}");
+        let float = editor.frame().floated(composer).unwrap().row;
+        assert!(cursor_frame_row(&editor, window) < float, "{back}");
+        editor.select_window(composer);
+        for hidden in [false, true] {
+            editor.set_dock_hidden(id, DockSlot::Composer, hidden);
+            add(&mut editor, id, "one more\n");
+            assert_eq!(top(&editor, window), before, "a row came, {back}");
+        }
+        // At the end it follows, hidden and shown.
+        editor.scroll_view(window, 100);
+        for hidden in [false, true, false] {
+            editor.set_dock_hidden(id, DockSlot::Composer, hidden);
+            add(&mut editor, id, "one more\n");
+            assert!(at_end(&editor, window), "{back}");
+        }
+    }
+}
+
+/// A region the person set stays as the composer comes over its end, and the view shows it.
+#[test]
+fn a_region_stays_as_the_composer_comes_over_it() {
+    let (mut editor, id) = following(60);
+    let window = editor.window().id();
+    let composer = floating(&mut editor, id, "");
+    editor.set_dock_hidden(id, DockSlot::Composer, true);
+    editor.scroll_view(window, -20);
+    let selections = &mut editor.current_mut().0.selections;
+    selections.push_primary_mark(selections.primary().cursor);
+    selections.set_mark_active(MarkActive::Active);
+    let at = cursor(&editor, window);
+    editor.set_dock_hidden(id, DockSlot::Composer, false);
+    assert_eq!(cursor(&editor, window), at);
+    let float = editor.frame().floated(composer).unwrap().row;
+    assert_eq!(cursor_frame_row(&editor, window), float - 1);
+}

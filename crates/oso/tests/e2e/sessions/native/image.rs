@@ -31,7 +31,8 @@ fn copy_png(app: &mut App, bytes: &[u8]) {
 
 /// `C-c C-y` where point is, and the state once it said something.
 fn yank(app: &mut App) -> Value {
-    app.run_command("keyboard-quit", None).unwrap();
+    // Out of what was said before; with nothing to end, `C-g` would hide the composer.
+    app.send_keys("C-SPC C-g");
     let quit = echo(&app.state());
     app.send_keys("C-c C-y");
     app.wait_for("what the yank said", |state| {

@@ -128,6 +128,17 @@ fn row(app: &mut App, step: &str, words: &str) {
     until(app, step, &|state| text(state).contains(&line));
 }
 
+/// Hides the composer with `C-g` and shows it again with `a`: it still begins with `words`.
+fn hidden_and_back(app: &mut App, words: &str) {
+    app.send_keys("C-g");
+    app.wait_for("the composer hidden", |state| {
+        state["composer"]["hidden"] == true && !in_composer(state)
+    });
+    app.send_keys("a");
+    let state = app.wait_for("the composer again", in_composer);
+    assert!(text(&state).starts_with(words), "{state}");
+}
+
 /// Goes to the running command's row at the conversation's end.
 fn to_running_row(app: &mut App) {
     app.send_keys("C-c C-o");
@@ -178,6 +189,9 @@ fn a_typed_command_runs_at_once_and_one_brought_back_at_the_second_press() {
     let state = app.state();
     assert!(text(&state).starts_with("! echo once"), "{state}");
     assert_eq!(ran(), 1, "the first press runs nothing");
+    // `C-g` hides it and keeps both the line and the press.
+    hidden_and_back(&mut app, "! echo once");
+    assert_eq!(ran(), 1, "nor does hiding it");
     app.send_keys("C-c C-c");
     emptied(&mut app);
     app.send_keys("C-c C-o");
@@ -233,7 +247,7 @@ fn a_typed_command_runs_at_once_and_one_brought_back_at_the_second_press() {
 }
 
 /// An output goes with the next message, once; `d` takes it out, one that may hold a secret waits for
-/// `a`, and a message taken out of the queue gives its own back.
+/// `+`, and a message taken out of the queue gives its own back.
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
 fn an_output_goes_with_the_next_message_and_comes_back_with_one_that_did_not_go() {
@@ -246,15 +260,20 @@ fn an_output_goes_with_the_next_message_and_comes_back_with_one_that_did_not_go(
     app.send_keys("C-c C-o");
     row(&mut app, "ended", "goes next · d takes it out");
     app.send_keys("M-> C-p d");
-    row(&mut app, "d", "not sent · a sends it");
+    row(&mut app, "d", "not sent · + sends it");
     until(&mut app, "nothing goes", &|state| {
         state["composer"].is_object() && state["composer"]["goes"].is_null()
     });
-    app.send_keys("M-> C-p a");
-    row(&mut app, "a", "goes next · d takes it out");
+    app.send_keys("M-> C-p +");
+    row(&mut app, "+", "goes next · d takes it out");
     run(&mut app, "echo password=hunter");
     app.send_keys("C-c C-o");
-    row(&mut app, "held", "may hold a secret · a sends it");
+    row(&mut app, "held", "may hold a secret · + sends it");
+    // `a` on its row writes a message, and sends nothing of it.
+    app.send_keys("M-> C-p a");
+    app.wait_for("the composer by a", in_composer);
+    app.send_keys("C-c C-o");
+    row(&mut app, "still held", "may hold a secret · + sends it");
 
     to_composer(&mut app);
     app.send_keys(&keys("why?"));
@@ -330,7 +349,7 @@ fn an_output_that_waits_goes_over_a_restart_and_one_that_may_hold_a_secret_does_
     row(&mut old, "waits", "goes next · d takes it out");
     run(&mut old, "echo password=hunter");
     old.send_keys("C-c C-o");
-    row(&mut old, "held", "may hold a secret · a sends it");
+    row(&mut old, "held", "may hold a secret · + sends it");
 
     // A reader that does not say it takes them gets no state, and no word of the command.
     let refused = old.exchange("export-state", None);

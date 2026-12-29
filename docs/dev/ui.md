@@ -2791,9 +2791,9 @@ a switch made with its command stands until that setting changes in the file
   and drawn as the same two arrows (ADR 0355), `starting…`, `interrupting…` or `⠹ compacting 12s`, and `done 42 s · $0.23` from a turn's end to the
   next message; nothing while a request waits. Scrolled up, the mark of the rows below says it first,
   `⠹ 1m 32s · ↓ 37 rows · M->`; where the composer does not float, the header says `working 3m`.
-  Empty, it says `Write to Claude`, or `Write to opencode` in a session on opencode. `i` goes there and `C-c C-o` back;
-  `C-u C-c C-o` goes back and hides it, and a draft hidden leaves a pill over the transcript's
-  last row, `✎ draft · "its first words" · N chars · i`, that a click brings it back by. A
+  Empty, it says `Write to Claude`, or `Write to opencode` in a session on opencode. `a` or `i` goes there and `C-c C-o` back;
+  `C-g`, with nothing else to end, goes back and hides it, as `C-u C-c C-o` does, and a draft hidden leaves a pill over the transcript's
+  last row, `✎ draft · "its first words" · N chars · a`, that a click brings it back by. A
   window too short for it hides it too. `C-c C-c` sends (at most
   64 KiB), and `M-p`/`M-n` walk the messages
   sent from any native session, kept over restarts, and give the draft back past the newest;

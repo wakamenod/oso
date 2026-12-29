@@ -21,6 +21,7 @@
   above the float, and the footer stays in it, and in place on 2026-12-25: a questions' title no longer
   says its key. What the composer's chords allow is read without a wait, by 0315's "A going takes no wait, as
   amended" (2026-12-25); their own quiet wait stays.
+  Q5 by "Called and put away, as amended" (2026-12-29), below.
 - Date: 2026-12-13
 
 ## Context
@@ -682,3 +683,37 @@ The author's choices of 2026-12-19. To read back while writing, point had to lea
 `editor/windows/step.rs` in oso-core carries it out. `Editor::next_window` is the window the
 `-other-window` commands act on, no longer always the one `C-x o` selects, and
 `Editor::conversation_scrolled` is new.
+
+## Called and put away, as amended
+
+A conversation is read more than it is written in, and the composer lies over its last rows all the while. So it
+comes when it is called and goes with the key that ends things. What is marked so is the author's, 2026-12-29; the
+rest is this design's.
+
+- **`a` in the conversation shows the composer and selects it, and `i` does the same** (the author). Typing any other
+  letter does not bring it, as single keys are commands there. The pill names `a`.
+- **`C-g` in the composer hides it and goes to the conversation, its text kept** (the author), with the draft's pill,
+  as `C-u C-c C-o` does. That key stays (Q5), and so does `C-c C-o`, which leaves the composer in sight.
+- **`C-g` ends what is nearer first** (the author): a composition, a pending key or argument, a completion or another
+  float, a region, a prompt, a search. It hides the composer after all else that `C-g` does: also after it stopped an
+  `M-!`, cancelled an exit or a restart that waits, or dropped a macro being recorded. So nothing it did before is lost.
+- **It touches nothing of the session's.** A turn goes on, and so do a queued message's edit, a send that waits for a
+  dictation's fix, and what the first press on a `!` line was told ([ADR 0374](0374-a-shell-command-from-the-composer.md)).
+  In the conversation `C-g` is the usual one, however often it is pressed.
+- **After a message is sent the composer stays** (the author).
+- **Only the person shows it again:** by `a`, `i` or a click on the pill; by `C-c C-s`, which did nothing with a hidden
+  composer before; by a dictation begun in the conversation, which takes no text and gives it to the composer; and by
+  what else puts text there and shows it, such as `C-c C-y` or a message taken out of the queue.
+- **What goes by itself does not.** A request answered or withdrawn, a to-do strip whose list is done, a plan's edit and
+  a report that closes each took point to the composer, and showed it. Point now goes there only if it shows, and else
+  to the conversation. So nothing an agent does shows a composer that the person put away.
+- **One exception: a message of the person's that Claude did not take** goes back to the composer, and that shows, but
+  point stays. While a request waits it stays hidden, as it would cover rows that are being read, and the pill says it.
+- **`native-command-output` moves from `a` to `+`** (that it moves is the author's choice, the key this design's), so
+  that nobody who means to write lets a held output go.
+- **Scrolled back, the view stays where it is** as the composer is hidden and shown: it covers and uncovers the lowest
+  rows, and hiding it starts no following. If the cursor was on a row it covers, the cursor goes to the last row above
+  it, as the wheel leaves it. A region or more cursors stay, and the view shows the primary cursor. New rows
+  move nothing, and turn the arrow above the composer blue. A send goes to the end, and the window follows again.
+  So does the wheel down once the last row is in view, also where hiding the composer uncovered that row and the view
+  has nowhere to go.

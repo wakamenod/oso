@@ -273,11 +273,48 @@ fn the_composer_scrolls_its_conversation_and_c_x_o_comes_back_to_it() {
     let _ = app.exchange("exit", None);
 }
 
+/// Scrolled back, `C-g` and `a` move no row, new rows neither, and the mark of the rows below stays; a
+/// send goes to the end, which the window follows again (ADR 0308, "Called and put away").
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_reader_is_not_moved_as_the_composer_comes_and_goes() {
+    let (flow, mut app) = started("native-follow-reader");
+    say(&flow, &mut app, 1, "one");
+    super::end_turn(&flow, &mut app, "release.1");
+    shown_past(&mut app, 0);
+    say(&flow, &mut app, 2, "two");
+    wheel(&mut app, 8);
+    let away = top(&app.state());
+    app.send_keys("C-g");
+    let state = app.wait_for("the conversation alone", |state| {
+        in_conversation(state) && state["composer"]["hidden"] == true
+    });
+    assert_eq!(state["scroll"]["top"], away, "{state}");
+    // Further back, its cursor is on the last row, which the composer covers next.
+    app.send_keys("M-v");
+    let back = app.state()["scroll"]["top"].as_u64().unwrap_or(0);
+    super::end_turn(&flow, &mut app, "release.2");
+    let state = app.state();
+    assert_eq!(state["scroll"]["top"], back, "a row that came moved it");
+    app.send_keys("M-r M-r M-r");
+    app.send_keys("a");
+    let state = app.wait_for("the composer", in_composer);
+    assert_eq!(top(&state), back, "{state}");
+    assert!(state["composer"]["below"]["rows"].as_u64() > Some(0));
+
+    say(&flow, &mut app, 3, "three");
+    super::end_turn(&flow, &mut app, "release.3");
+    let shown = shown_past(&mut app, back + 60);
+    assert!(shown.contains("reply 3 line 60."), "{shown}");
+    let _ = app.exchange("exit", None);
+    app.wait_for_exit();
+}
+
 /// The composer floats over its transcript and says what its send key does: that it sends while
 /// the session is idle and queues a text while a turn runs, in its mark and in the row under its
 /// text, which says nothing of it with no text (ADR 0305, as amended).
 /// `C-u C-c C-o` hides it with its draft, which leaves a pill over the transcript; a click on the
-/// pill brings it back, as `i` does, its draft kept (ADR 0305, ADR 0308).
+/// pill brings it back, as `a` and `i` do, its draft kept, and `C-g` hides it too (ADR 0305, ADR 0308).
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
 fn the_composer_says_what_its_send_key_does_and_hides_leaving_a_pill() {
@@ -324,9 +361,9 @@ fn the_composer_says_what_its_send_key_does_and_hides_leaving_a_pill() {
     let pill = composer(&state)["pill"].clone();
     let said = pill["text"].as_str().unwrap_or_default();
     let narrowed = [
-        "✎ draft · \"zqv\" · 3 chars · i",
-        "✎ draft · 3 chars · i",
-        "✎ draft · i",
+        "✎ draft · \"zqv\" · 3 chars · a",
+        "✎ draft · 3 chars · a",
+        "✎ draft · a",
     ];
     assert!(narrowed.contains(&said), "{said}");
     let host = (state["windows"].as_array().into_iter().flatten())
@@ -338,14 +375,21 @@ fn the_composer_says_what_its_send_key_does_and_hides_leaving_a_pill() {
         "{state}"
     );
 
-    // `i` brings it back with its draft, and hides it again; then a click on the pill does.
-    app.send_keys("i");
+    // `a` brings it back with its draft. `C-g` ends a region first and then hides it; then a click
+    // on the pill brings it back.
+    app.send_keys("a");
     let state = app.wait_for("the composer back", |state| {
         in_composer(state) && composer(state)["hidden"] == false
     });
     assert!(composer(&state)["pill"].is_null());
     assert!(text(&state).contains("zqv"), "{state}");
-    app.send_keys("C-u C-c C-o");
+    app.send_keys("C-SPC C-b C-g");
+    let state = app.state();
+    assert!(
+        in_composer(&state) && composer(&state)["hidden"] == false,
+        "{state}"
+    );
+    app.send_keys("C-g");
     let state = app.wait_for("the pill again", |state| !composer(state)["pill"].is_null());
     let rect = &composer(&state)["pill"]["rect"];
     let at = json!({

@@ -50,6 +50,7 @@ pub const NATIVE: &[(&str, &str)] = &[
     ("]", "native-session-next-tool"),
     ("[", "native-session-previous-tool"),
     // The composer and the queue (ADR 0165, step 2): `RET` on a queued row takes it back.
+    ("a", "native-session-compose"),
     ("i", "native-session-compose"),
     ("C-c C-q", "native-session-queue"),
     // Interrupts the turn under way (step 2c): session mode leaves `C-c C-k` to a terminal,
@@ -57,8 +58,9 @@ pub const NATIVE: &[(&str, &str)] = &[
     ("C-c C-k", "native-session-interrupt"),
     ("e", "native-queued-edit"),
     ("d", "native-queued-drop"),
-    // A shell command's output with the next message, which `d` takes out (ADR 0374).
-    ("a", "native-command-output"),
+    // A shell command's output with the next message, which `d` takes out (ADR 0374): no letter, so
+    // that nobody who means to write sends a held one.
+    ("+", "native-command-output"),
     ("M-<up>", "native-queued-up"),
     ("M-<down>", "native-queued-down"),
     // The prompt suggestion into the composer (part 3f): session mode leaves `C-c C-s` to a

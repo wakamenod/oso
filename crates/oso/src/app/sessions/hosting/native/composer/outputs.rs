@@ -158,7 +158,7 @@ impl App {
         }
     }
 
-    /// `a` on a command's row at `offset` of native session `key`'s transcript lets its output go with
+    /// `+` on a command's row at `offset` of native session `key`'s transcript lets its output go with
     /// the next message, one that was held too.
     pub(super) fn output_in(&mut self, key: SessionKey, offset: Option<usize>) {
         let Some(number) = offset.and_then(|at| self.command_at(key, at)) else {

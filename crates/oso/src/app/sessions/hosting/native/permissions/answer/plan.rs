@@ -302,7 +302,7 @@ impl App {
         };
         self.answer_request(key, Answer::Plan(edited, approval));
         self.leave_edit(key, edit.buffer);
-        self.composer_go(key, true);
+        self.composer_back(key);
     }
 
     /// `C-c C-k` in session `key`'s plan's edit: the edit goes, and point to the plan's line, if
@@ -315,7 +315,7 @@ impl App {
         if self.plan_waits(key) && self.select_line(key) {
             self.note_current_request();
         } else {
-            self.composer_go(key, true);
+            self.composer_back(key);
         }
         self.request_redraw();
     }

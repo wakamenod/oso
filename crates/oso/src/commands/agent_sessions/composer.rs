@@ -2,7 +2,7 @@
 //! dock): `C-c C-c` sends, while a turn runs into it or in the queue (ADR 0303), `C-u C-u C-c C-c` queues, `C-u C-c C-c` sends at once, ahead of
 //! the queue, interrupting the turn, `C-c C-k` cancels a queued message's edit or else
 //! interrupts the turn, as the transcript's `C-c C-k` does (step 2c), `M-p`/`M-n` walk the messages sent, `C-c C-o` goes back to
-//! the transcript and `i` there to the composer, `C-c C-s` in either puts the session's prompt suggestion at the composer's end
+//! the transcript and `a` or `i` there to the composer, `C-g` with nothing else to end hides it, `C-c C-s` in either puts the session's prompt suggestion at the composer's end
 //! (part 3f); and on a queued message's row `e` edits it in
 //! its place, `d` drops it and `M-<up>`/`M-<down>` move it (`RET` takes it back, as the
 //! transcript's `RET` asks). Each asks the host, which keeps the queue. `/` as an empty
@@ -167,7 +167,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "native-session-compose",
-        doc: "Go from a native session's transcript to its composer.",
+        doc: "Go from a native session's transcript to its composer, shown again if it was hidden.\n\n`keyboard-quit` there, with nothing else to end, hides it.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: compose,
@@ -281,6 +281,16 @@ fn transcript(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
         NativeAction::Transcript
     };
     ask(ctx, action)
+}
+
+/// Hides the selected composer, its text kept, as `keyboard-quit` does there with nothing else to
+/// end.
+///
+/// # Errors
+///
+/// With a prompt open.
+pub fn hide(ctx: &mut Ctx<'_>) -> Result<(), CommandError> {
+    ask(ctx, NativeAction::Hide)
 }
 
 fn compose(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {

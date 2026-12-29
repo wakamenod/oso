@@ -40,7 +40,8 @@ pub(super) struct TodoStrip {
 
 impl App {
     /// Session `key`'s strip drawn as its list is now: docked while the list has an item, and
-    /// taken away once it has none, point going to the composer if it was there.
+    /// taken away once it has none, point going to the composer if it was there, or the
+    /// transcript if that is hidden.
     pub(super) fn draw_todo(&mut self, key: SessionKey) {
         let width = self.todo_width(key);
         let Some(native) = self.hosting.natives.map.get_mut(&key) else {
@@ -58,7 +59,7 @@ impl App {
             self.editor.set_dock(transcript, DockSlot::Strip, None);
             self.editor.set_internal_text(buffer, "");
             if was_in {
-                self.composer_go(key, true);
+                self.composer_back(key);
             }
             if shown {
                 self.request_redraw();

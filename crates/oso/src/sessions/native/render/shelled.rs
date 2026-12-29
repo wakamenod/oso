@@ -44,8 +44,8 @@ fn goes(goes: Goes) -> &'static str {
     match goes {
         Goes::No => "",
         Goes::Next => " · goes next · d takes it out",
-        Goes::Held => " · may hold a secret · a sends it",
-        Goes::Out => " · not sent · a sends it",
+        Goes::Held => " · may hold a secret · + sends it",
+        Goes::Out => " · not sent · + sends it",
     }
 }
 

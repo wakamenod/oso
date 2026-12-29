@@ -4,8 +4,10 @@
 //! Must not depend on: the window or the renderer; a frame's panes are read.
 
 use oso_core::buffer::{Buffer, BufferId, Mode, Replacement};
+use oso_core::display_map::TabWidth;
 use oso_core::editor::Editor;
 use oso_core::frame::{CellRect, FrameSize, PixelGrid};
+use oso_core::load::decode_all;
 use oso_core::window::DockSlot;
 use oso_render::{Layer, PaneId};
 
@@ -107,6 +109,14 @@ fn a_secret_drafts_pill_says_nothing_of_it() {
     let (text, _, count) = texts(true, Some("\"TOKEN=abc\""), Some("9 chars"), Some("i"));
     assert_eq!(text, "✎ draft · secret · i");
     assert_eq!(count, 5);
+    // One that holds a secret, hidden.
+    let mut secret = Buffer::visiting(std::path::PathBuf::from("/tmp/.env"));
+    secret.apply_load(decode_all(b"", TabWidth::default()));
+    secret.set_mode(Mode::Composer);
+    let (mut editor, host, natives) = drafted((30, 120), secret, "TOKEN=abc");
+    editor.set_dock_hidden(host, DockSlot::Composer, true);
+    let said = shown(&editor, &natives).into_iter().next();
+    assert_eq!(said.map(|(text, _)| text).as_deref(), Some(&*text));
 }
 
 /// A host too short for the composer's float leaves the pill as the person's hiding does.

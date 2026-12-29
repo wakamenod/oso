@@ -375,7 +375,7 @@ impl App {
             self.editor.kill_buffer(report);
         }
         if composer && selected && self.editor.prompt().is_none() {
-            self.composer_go(key, true);
+            self.composer_back(key);
         }
     }
 
