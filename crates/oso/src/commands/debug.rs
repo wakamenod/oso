@@ -162,12 +162,13 @@ pub(crate) fn prompt_label(editor: &Editor, name: &str) -> Option<String> {
 }
 
 fn start(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    // First, so that what may be secret is refused as such on every system.
+    let line = answer(ctx)?;
     if cfg!(windows) {
         return Err(CommandError::new(
             "The debugger is not supported on Windows yet",
         ));
     }
-    let line = answer(ctx)?;
     if line.trim().is_empty() {
         return Err(CommandError::new("No program was named"));
     }
