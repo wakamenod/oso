@@ -81,6 +81,9 @@ impl Session {
                     // Each document is asked about again (ADR 0192, step 4).
                     "workspace/diagnostic/refresh" => self.pull_all(run, now),
                     "workspace/inlayHint/refresh" => self.reporter.hints_changed(),
+                    // Its choices are not offered, but its text may be all that says why the server
+                    // does nothing.
+                    "window/showMessageRequest" => self.show_message(&params, now),
                     _ => {}
                 }
             }
@@ -159,6 +162,14 @@ impl Session {
         Ok(())
     }
 
+    /// Shows and logs the text of a message or a question of the server's.
+    fn show_message(&mut self, params: &Value, now: Instant) {
+        if let Some((severity, text)) = protocol::message(params) {
+            self.reporter.log(format!("message: {text}"));
+            self.reporter.show(severity, text.to_owned(), true, now);
+        }
+    }
+
     /// A notification from the server.
     pub(super) fn notification(
         &mut self,
@@ -174,12 +185,7 @@ impl Session {
                     self.reporter.state(run.state());
                 }
             }
-            "window/showMessage" => {
-                if let Some((severity, text)) = protocol::message(params) {
-                    self.reporter.log(format!("message: {text}"));
-                    self.reporter.show(severity, text.to_owned(), true, now);
-                }
-            }
+            "window/showMessage" => self.show_message(params, now),
             "window/logMessage" => {
                 if let Some((_, text)) = protocol::message(params) {
                     self.reporter.log(format!("log: {text}"));
