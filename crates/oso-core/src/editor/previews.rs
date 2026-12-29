@@ -97,6 +97,10 @@ pub enum PreviewRequest {
     Stop,
     /// Save the chosen one's picture to the new file at this path.
     SavePicture(String),
+    /// Delete the simulator oso made for previews, after a question.
+    DeleteSimulator,
+    /// That question's `y`.
+    ConfirmDeleteSimulator,
 }
 
 /// A file's named preview.

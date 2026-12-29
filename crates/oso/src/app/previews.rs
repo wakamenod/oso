@@ -71,6 +71,8 @@ mod search;
 mod shelf;
 mod shown;
 #[cfg(target_os = "macos")]
+mod simulator;
+#[cfg(target_os = "macos")]
 mod steps;
 #[cfg_attr(not(target_os = "macos"), path = "previews/none_swift.rs")]
 mod swift;
@@ -88,6 +90,8 @@ enum What {
     Drew(draws::Drew),
     Quick(draws::Quick),
     Searched(owns::Searched),
+    #[cfg(target_os = "macos")]
+    Deleted(simulator::Deleted),
 }
 
 /// The list, once `preview-open` was run.
@@ -95,6 +99,8 @@ enum What {
 pub(in crate::app) struct Previews {
     list: Option<List>,
     draws: Draws,
+    #[cfg(target_os = "macos")]
+    simulator: simulator::Simulator,
 }
 
 struct List {
@@ -170,6 +176,12 @@ impl App {
                 PreviewRequest::Scheme(scheme) => self.agree_to_draw(Some(&scheme)),
                 PreviewRequest::Stop => self.stop_drawing(),
                 PreviewRequest::SavePicture(path) => self.save_preview(path),
+                #[cfg(target_os = "macos")]
+                PreviewRequest::DeleteSimulator => self.ask_to_delete_simulator(),
+                #[cfg(target_os = "macos")]
+                PreviewRequest::ConfirmDeleteSimulator => self.delete_simulator(),
+                #[cfg(not(target_os = "macos"))]
+                PreviewRequest::DeleteSimulator | PreviewRequest::ConfirmDeleteSimulator => {}
             }
         }
         self.note_previews(true);
@@ -189,6 +201,8 @@ impl App {
             What::Drew(drew) => self.preview_drew(drew),
             What::Quick(quick) => self.preview_quick(quick),
             What::Searched(searched) => self.owns_searched(searched),
+            #[cfg(target_os = "macos")]
+            What::Deleted(deleted) => self.simulator_deleted(deleted),
         }
     }
 

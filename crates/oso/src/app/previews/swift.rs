@@ -138,6 +138,7 @@ pub(in crate::app) fn sweep_after_start() {
         if let Some(state) = oso_platform::privacy::state_dir() {
             BUILDS.sweep(&state, SystemTime::now());
         }
+        super::simulator::shut_down_left();
     };
     if let Err(e) = (thread::Builder::new().name("oso-preview-sweep".into())).spawn(sweep) {
         log::warn!("old build folders of the previews stay: {e}");

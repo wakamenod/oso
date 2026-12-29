@@ -54,7 +54,9 @@ These hold for every step:
   oso says what is missing, and step 1's stills still work.
 - **No port, no download and no Accessibility permission.** oso and the helper talk over pipes and shared memory.
 - **Opening a file or a project boots nothing.** A boot is always the person's command.
-- **oso never erases, creates or deletes a device,** and changes no runtime.
+- **oso never erases, creates or deletes a device of the person's,** and changes no runtime. For previews it makes one
+  simulator of its own, in a device set of its own, which this pane never shows
+  ([ADR 0360](0360-previews-beside-the-code.md)).
 - **What a device shows is outside text and may be private.** It goes to no log, and to disk only as "The picture's
   file" says or where the person saves it.
 - **The commands are there on macOS only.**

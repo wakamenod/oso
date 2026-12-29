@@ -40,7 +40,7 @@ mod made_up;
 mod paste;
 mod picture;
 mod shown;
-mod simctl;
+pub(in crate::app) mod simctl;
 mod stills;
 mod touch;
 mod words;

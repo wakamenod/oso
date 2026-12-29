@@ -1035,7 +1035,7 @@ features beyond the browser (T11).
   wait; 4 MiB is read of a list and 64 KiB of what another call says. Past it, and at oso's exit, oso
   ends its own child's group. A boot goes on in the system's simulator service. oso shuts a device down
   only after a question, and at an exit it does not wait for that. It never erases, creates or deletes
-  one. A dev build may name a stand-in for each program, `OSO_DEV_SIMCTL` and `OSO_DEV_DEVICE_HELPER`; a
+  one of the person's. A dev build may name a stand-in for each program, `OSO_DEV_SIMCTL` and `OSO_DEV_DEVICE_HELPER`; a
   release has neither.
 - `xcrun devicectl` (ADR 0357, step 3), which also comes with Xcode, starts the same way and only for the
   person's `device-rotate`, with `device orientation set --device`, the device's UDID and `portrait` or
@@ -1253,6 +1253,18 @@ features beyond the browser (T11).
   itself left running is ended too, also a server that a build step started on purpose. One that lost its parent
   between two looks is not known, and stays. What the tools write is outside text: an error is cleaned and cut. At
   most 64 KiB is kept of what a tool other than the build wrote, and 16 MiB of the compiler's answer in a quick build.
+- **oso's own simulator for previews** ([ADR 0360](adr/0360-previews-beside-the-code.md), step 7a; no picture is taken in it
+  yet, so nothing makes it yet) is in a device set of its own, `previews/simulator/devices` in the state directory, in a
+  folder that is `0700`. `xcrun simctl` starts for it as for the device pane, and **each call names that set** (`--set`). The
+  calls that make and delete a device exist for this set alone, so oso cannot run them on the person's devices. It
+  names the kind and the iOS from `simctl`'s own list, and takes only plain words from it.
+
+  One is made only after the person's `y`. All that is in the set counts as oso's. `preview-delete-simulator`
+  (`Reach::Person`) shuts it down and deletes it, after a question. 30 s after its start, oso shuts down what an oso that is
+  gone left on in the set, with no question; if oso never made the set, it starts nothing. One oso at a time uses the
+  set, by a lock on a file beside it, and another does nothing to it. Each call has 10 s, a start 180 s, and the making
+  and the deletion 60 s each. The system's simulator service does the work and may go on after a call was ended; what it
+  made then is in the set's list.
 - A language server starts only for a trusted project, on its own thread: before each start
   and restart, that thread checks again that the trust was not taken back and that the root
   is still the directory trusted, then finds the program. It runs in a process group of its

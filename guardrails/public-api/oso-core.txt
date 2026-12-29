@@ -3727,7 +3727,9 @@ pub fn oso_core::editor::PreviewAt::fmt(&self, &mut core::fmt::Formatter<'_>) ->
 impl core::marker::Copy for oso_core::editor::PreviewAt
 impl core::marker::StructuralPartialEq for oso_core::editor::PreviewAt
 pub enum oso_core::editor::PreviewRequest
+pub oso_core::editor::PreviewRequest::ConfirmDeleteSimulator
 pub oso_core::editor::PreviewRequest::Dark
+pub oso_core::editor::PreviewRequest::DeleteSimulator
 pub oso_core::editor::PreviewRequest::Draw
 pub oso_core::editor::PreviewRequest::Open
 pub oso_core::editor::PreviewRequest::Refresh

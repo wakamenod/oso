@@ -9,9 +9,10 @@
 //! - A text for a pasteboard goes in on standard input, never as an argument, and nothing that call
 //!   writes is kept or said: it could be the text.
 //! - The boot is the system's simulator service's: a wait that ends leaves it going on.
+//! - **Nothing here makes or deletes a device.** `own_set` does, in a set of oso's own alone.
 
 use std::ffi::{OsStr, OsString};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
@@ -20,6 +21,8 @@ use oso_platform::process::{self, Child, Executable, Sink, Source, Spawn};
 use serde_json::Value;
 
 use crate::git::{Ender, Long, Next, printable};
+
+pub(in crate::app) mod own_set;
 
 /// The program, by its path: it finds the tools of the Xcode chosen.
 const PROGRAM: &str = "/usr/bin/xcrun";
@@ -47,7 +50,7 @@ const RUNTIME: &str = "com.apple.CoreSimulator.SimRuntime.";
 
 /// A device's UDID: a UUID as `simctl` writes one, and nothing else.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub(super) struct Udid(String);
+pub(in crate::app) struct Udid(String);
 
 impl Udid {
     pub(super) fn parse(text: &str) -> Option<Self> {
@@ -65,7 +68,7 @@ impl Udid {
 
 /// Whether a device is on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Power {
+pub(in crate::app) enum Power {
     On,
     Booting,
     Off,
@@ -73,12 +76,12 @@ pub(super) enum Power {
 
 /// A simulator of the list.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct Device {
-    pub(super) udid: Udid,
+pub(in crate::app) struct Device {
+    pub(in crate::app) udid: Udid,
     /// Its name and its system, `iOS 26.5`, cleaned.
-    pub(super) name: String,
-    pub(super) system: String,
-    pub(super) power: Power,
+    pub(in crate::app) name: String,
+    pub(in crate::app) system: String,
+    pub(in crate::app) power: Power,
 }
 
 /// How a device is held.
@@ -91,7 +94,7 @@ pub(super) enum Way {
 
 /// Why a call did not do what it was asked.
 #[derive(Debug, PartialEq, Eq)]
-pub(super) enum Failed {
+pub(in crate::app) enum Failed {
     /// Why nothing ran.
     NotStarted(String),
     /// The person or oso's exit stopped it.
@@ -114,19 +117,19 @@ impl std::fmt::Display for Failed {
 
 /// How the UI thread ends the call that runs.
 #[derive(Default)]
-pub(super) struct Handle {
+pub(in crate::app) struct Handle {
     stopped: AtomicBool,
     ender: Mutex<Option<Ender>>,
 }
 
 impl Handle {
     /// Stops it: `SIGTERM` to its group, then `SIGKILL`.
-    pub(super) fn stop(&self) {
+    pub(in crate::app) fn stop(&self) {
         self.stopped.store(true, Ordering::SeqCst);
     }
 
     /// Ends its group at oso's exit, waiting for nothing.
-    pub(super) fn end(&self) {
+    pub(in crate::app) fn end(&self) {
         self.stop();
         let ender = self.ender.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(ender) = &*ender {
@@ -134,7 +137,7 @@ impl Handle {
         }
     }
 
-    pub(super) fn stopped(&self) -> bool {
+    pub(in crate::app) fn stopped(&self) -> bool {
         self.stopped.load(Ordering::SeqCst)
     }
 
@@ -154,12 +157,14 @@ pub(super) enum Kind {
 
 /// `xcrun simctl`, as each call starts it.
 #[derive(Clone, Debug)]
-pub(super) struct Simctl {
+pub(in crate::app) struct Simctl {
     program: Executable,
     /// Its first argument, `simctl`; a test's is a script of its own.
     first: OsString,
     /// The same for a turn, `devicectl`.
     turns: OsString,
+    /// The folder of a device set of oso's own, which every call then names. None for the person's.
+    set: Option<PathBuf>,
     limit: Duration,
     boot_limit: Duration,
 }
@@ -179,7 +184,7 @@ impl Simctl {
     /// # Errors
     ///
     /// That `xcrun` is not there.
-    pub(super) fn find() -> Result<Self, Failed> {
+    pub(in crate::app) fn find() -> Result<Self, Failed> {
         let program = dev_program().unwrap_or_else(|| PROGRAM.into());
         let program =
             Executable::absolute(program).map_err(|e| Failed::NotStarted(e.to_string()))?;
@@ -187,6 +192,7 @@ impl Simctl {
             program,
             first: "simctl".into(),
             turns: "devicectl".into(),
+            set: None,
             limit: LIMIT,
             boot_limit: BOOT_LIMIT,
         })
@@ -194,11 +200,12 @@ impl Simctl {
 
     /// A test's: `/bin/sh` runs `script`, and each call has `limit`.
     #[cfg(test)]
-    pub(super) fn fake(script: &Path, limit: Duration) -> Self {
+    pub(in crate::app) fn fake(script: &Path, limit: Duration) -> Self {
         Self {
             program: Executable::absolute("/bin/sh").expect("every Mac has a shell"),
             first: script.into(),
             turns: script.into(),
+            set: None,
             limit,
             boot_limit: limit,
         }
@@ -390,7 +397,9 @@ impl Simctl {
 
     /// Starts the tool for `call`, with no shell, in a process group of its own and at the root.
     fn spawn(&self, call: &Call, stdout: Sink) -> Result<Child, Failed> {
+        let set = (self.set.iter()).flat_map(|set| ["--set".into(), set.clone().into_os_string()]);
         let args: Vec<OsString> = std::iter::once(self.first.clone())
+            .chain(set)
             .chain(call.args.iter().cloned())
             .collect();
         let text = [(UTF8.0, OsStr::new(UTF8.1))];
@@ -455,6 +464,12 @@ fn judge((done, wrote): (bool, Vec<u8>)) -> Result<(), Failed> {
 /// The devices of `simctl list -j devices`: those on first, then by system, the newest first,
 /// and name. One with no name, or an identifier that is no UUID, is left out.
 fn parse(list: &[u8]) -> Option<Vec<Device>> {
+    let all = parse_all(list)?.into_iter();
+    Some((all.filter_map(|(device, usable)| usable.then_some(device))).collect())
+}
+
+/// The same with those whose system is gone, and whether each can be used.
+fn parse_all(list: &[u8]) -> Option<Vec<(Device, bool)>> {
     let list: Value = serde_json::from_slice(list).ok()?;
     let mut devices = Vec::new();
     for (runtime, of) in list.get("devices")?.as_object()? {
@@ -465,23 +480,22 @@ fn parse(list: &[u8]) -> Option<Vec<Device>> {
             else {
                 continue;
             };
-            if device.get("isAvailable").and_then(Value::as_bool) == Some(false) {
-                continue;
-            }
+            let usable = device.get("isAvailable").and_then(Value::as_bool) != Some(false);
             let power = match text("state") {
                 Some("Booted") => Power::On,
                 Some("Booting") => Power::Booting,
                 _ => Power::Off,
             };
-            devices.push(Device {
+            let device = Device {
                 udid,
                 name: printable(name, MAX_NAME),
                 system: system.clone(),
                 power,
-            });
+            };
+            devices.push((device, usable));
         }
     }
-    devices.sort_by(|a, b| {
+    devices.sort_by(|(a, _), (b, _)| {
         let key = |device: &Device| (device.power != Power::On, version(&device.system));
         let ((a_off, a_version), (b_off, b_version)) = (key(a), key(b));
         (a_off, b_version, &a.name, &a.udid.0).cmp(&(b_off, a_version, &b.name, &b.udid.0))
