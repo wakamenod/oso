@@ -5,9 +5,11 @@
 use std::time::{Duration, Instant};
 
 use super::{
-    ELEMENTS, Element, FIRST, Fault, Found, Frame, Id, Service, WHOLE, Wait, role, search, still,
-    subrole, traits,
+    ELEMENTS, Element, FIRST, Fault, Found, Frame, Id, Says, Service, WHOLE, Wait, role, search,
+    still, subrole, traits,
 };
+
+mod names;
 
 /// What the made-up app does as its time goes on.
 type Changes = Box<dyn FnMut(&mut Vec<(Id, Element)>, Duration) + Send>;
@@ -30,6 +32,11 @@ struct MadeUp {
     first: Duration,
     asked: usize,
     changes: Changes,
+    /// The names and values of its elements, and which were asked for: with the value or not.
+    words: Vec<(Id, &'static str, &'static str)>,
+    said: Vec<(Id, bool)>,
+    /// The one whose value goes on.
+    cut: Option<Id>,
 }
 
 fn id(object: u64) -> Id {
@@ -72,6 +79,9 @@ impl MadeUp {
             first: Duration::ZERO,
             asked: 0,
             changes: Box::new(|_, _| {}),
+            words: Vec::new(),
+            said: Vec::new(),
+            cut: None,
         }
     }
 
@@ -135,6 +145,17 @@ impl Service for MadeUp {
         self.asks(wait)?;
         let mut all = self.all.iter().chain(&self.apart);
         Ok(all.find(|(its, _)| *its == id).map(|(_, it)| it.clone()))
+    }
+
+    fn says(&mut self, id: Id, value: bool, wait: Wait<'_>) -> Result<Says, Fault> {
+        self.asks(wait)?;
+        self.said.push((id, value));
+        let its = self.words.iter().find(|(its, ..)| *its == id);
+        Ok(its.map_or_else(Says::default, |(_, name, its)| Says {
+            name: (*name).to_owned(),
+            values: value.then(|| (*its).to_owned()).into_iter().collect(),
+            cut: value && self.cut == Some(id),
+        }))
     }
 
     fn at(&mut self, x: f64, y: f64, wait: Wait<'_>) -> Result<Option<Id>, Fault> {

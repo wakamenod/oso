@@ -6,10 +6,10 @@
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
-use oso_device::message::{Asked, NoElements, PART_PLACES, Part, Told};
+use oso_device::message::{Asked, NamesPart, NoElements, PART_PLACES, Part, Told};
 
 use super::{Finger, Now, Oso, picture, upright};
-use crate::search::{Element, Fault, Frame, Id, Service, Wait, role};
+use crate::search::{Element, Fault, Frame, Id, Says, Service, Wait, role};
 
 /// So many buttons one below the other. Each question first says so, and waits for word if it is to.
 struct Buttons {
@@ -77,11 +77,26 @@ impl Service for Buttons {
         }))
     }
 
+    fn says(&mut self, id: Id, _: bool, wait: Wait<'_>) -> Result<Says, Fault> {
+        self.asks(wait)?;
+        Ok(Says {
+            name: format!("button {}", id.object),
+            ..Says::default()
+        })
+    }
+
     fn at(&mut self, _: f64, y: f64, wait: Wait<'_>) -> Result<Option<Id>, Fault> {
         self.asks(wait)?;
         let on = |object: &u64| (frame(*object).y..frame(*object).y + 10.0).contains(&y);
         Ok((0..self.count).find(on).map(id))
     }
+}
+
+/// A device that takes touches, before which oso asks for no search: the screen is there then.
+fn ready() -> Oso {
+    let oso = Oso::new(Now::Nothing);
+    oso.takes(true);
+    oso
 }
 
 impl Oso {
@@ -97,7 +112,7 @@ impl Oso {
 
 #[test]
 fn what_was_found_is_told_in_parts_and_looked_at_until_it_is_left() {
-    let oso = Oso::new(Now::Nothing);
+    let oso = ready();
     let count = PART_PLACES as u64 + 3;
     oso.has(buttons(count).0);
     oso.asks(Asked::Elements { search: 7 });
@@ -177,9 +192,83 @@ fn a_search_that_hangs_holds_nothing_up_and_the_next_one_ends_it() {
     assert!(oso.did(1).contains(&super::Did::Touch(Finger::Down, 1)));
 }
 
+/// What a look tells, to its last part.
+fn told_of(oso: &Oso, look: u32) -> (Vec<String>, NamesPart) {
+    let mut all = Vec::new();
+    loop {
+        match oso.told() {
+            Told::Names {
+                look: its,
+                part: NamesPart::One(named),
+            } if its == look => all.push(named.name.as_str().to_owned()),
+            Told::Names { look: its, part } if its == look => return (all, part),
+            other => panic!("not of the look: {other:?}"),
+        }
+    }
+}
+
+#[test]
+fn a_look_tells_names_and_leaves_what_the_persons_search_found() {
+    let oso = ready();
+    oso.has(buttons(2).0);
+    oso.asks(Asked::Elements { search: 1 });
+    assert!(matches!(oso.told(), Told::Elements { .. }));
+    oso.has(buttons(3).0);
+    oso.asks(Asked::Names { look: 1 });
+    let (all, last) = told_of(&oso, 1);
+    assert_eq!(all, ["button 0", "button 1", "button 2"]);
+    let whole = NamesPart::Last {
+        whole: true,
+        moved: false,
+    };
+    assert_eq!(last, whole);
+    oso.asks(Asked::Still { search: 1, at: 1 });
+    let there = Some(true);
+    let (search, at) = (1, 1);
+    assert_eq!(oso.told(), Told::Still { search, at, there });
+    // There is no service for this one.
+    oso.asks(Asked::Names { look: 2 });
+    let missing = NamesPart::None(NoElements::Missing);
+    assert_eq!(told_of(&oso, 2), (Vec::new(), missing));
+}
+
+#[test]
+fn the_persons_search_and_their_look_end_an_agents() {
+    let oso = ready();
+    oso.has(buttons(2).0);
+    oso.asks(Asked::Elements { search: 1 });
+    assert!(matches!(oso.told(), Told::Elements { .. }));
+    let first = [
+        Asked::Still { search: 1, at: 0 },
+        Asked::Elements { search: 2 },
+        Asked::LeaveNames { look: 2 },
+    ];
+    for (look, person) in (0..).zip(first) {
+        let (mut hangs, asked) = buttons(3);
+        let (go, waits) = channel();
+        hangs.waits = Some(waits);
+        oso.has(hangs);
+        oso.asks(Asked::Names { look });
+        asked.recv_timeout(Duration::from_secs(20)).unwrap();
+        oso.has(buttons(2).0);
+        oso.asks(person);
+        // The key after it says that it was read.
+        oso.key(5);
+        assert_eq!(oso.told(), Told::Typed);
+        go.send(()).unwrap();
+        assert_eq!(told_of(&oso, look), (Vec::new(), NamesPart::Stopped));
+        assert!(asked.recv().is_err(), "it asked nothing more");
+        match person {
+            Asked::Still { .. } => assert!(matches!(oso.told(), Told::Still { .. })),
+            Asked::Elements { .. } => assert!(matches!(oso.told(), Told::Elements { .. })),
+            _ => {}
+        }
+    }
+}
+
 #[test]
 fn the_helper_ends_with_its_channel_while_a_search_hangs() {
-    let oso = Oso::new(Now::Nothing);
+    let oso = ready();
     let (mut hangs, asked) = buttons(3);
     let (_go, waits) = channel();
     hangs.waits = Some(waits);
@@ -207,6 +296,10 @@ impl Service for Falls {
         Err(Fault::Silent)
     }
 
+    fn says(&mut self, _: Id, _: bool, _: Wait<'_>) -> Result<Says, Fault> {
+        Err(Fault::Silent)
+    }
+
     fn at(&mut self, _: f64, _: f64, _: Wait<'_>) -> Result<Option<Id>, Fault> {
         Err(Fault::Silent)
     }
@@ -214,7 +307,7 @@ impl Service for Falls {
 
 #[test]
 fn a_fault_in_the_search_ends_the_channel_with_its_reason_whatever_the_others_do() {
-    let oso = Oso::new(Now::Nothing);
+    let oso = ready();
     let ((asks, asked), (falls, waits)) = (channel(), channel());
     oso.has(Falls(asks, waits));
     oso.asks(Asked::Elements { search: 1 });

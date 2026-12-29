@@ -46,7 +46,7 @@ use oso_device::message::{
 };
 use oso_platform::shared_map::SharedMapWriter;
 
-use crate::elements::{self, Current, Job};
+use crate::elements::{self, Counts, Job};
 use crate::search::Service;
 
 /// How long the screen has to let go of its device once the channel ended.
@@ -182,14 +182,14 @@ fn serve_with(
     // How often oso took the keys back, as the channel's reader has seen it.
     let forgets = Arc::new(AtomicU64::new(0));
     let forgot = Arc::clone(&forgets);
-    let current = Current::default();
+    let counts = Counts::default();
     let tells = Arc::downgrade(&serving);
     let says = move |told: &Told| {
         if let Some(serving) = tells.upgrade() {
             lock(&serving).says(told);
         }
     };
-    let searches = elements::start(current.clone(), says, searches_fall);
+    let searches = elements::start(counts.clone(), says, searches_fall);
     let does = searches.and_then(|searches| {
         std::thread::Builder::new().spawn(move || {
             let _falls = its_fall;
@@ -218,19 +218,15 @@ fn serve_with(
     }
     // Whatever those threads wait for, the end is seen here.
     while let Ok((asked, fd)) = reader.asked() {
-        match asked {
-            Asked::Forget => {
-                forgets.fetch_add(1, Ordering::Release);
-            }
-            Asked::Elements { search } => current.is_now(search),
-            Asked::Leave { search } => current.leaves(search),
-            _ => {}
+        if asked == Asked::Forget {
+            forgets.fetch_add(1, Ordering::Release);
         }
+        counts.hears(asked);
         // It fails only once the thread is gone, which ends the channel too.
         let _ = ask.send((asked, fd, forgets.load(Ordering::Relaxed)));
     }
     oso_left.store(true, Ordering::Relaxed);
-    current.ends();
+    counts.ends();
     drop(ask);
     match gone.recv_timeout(LEAVE) {
         Err(mpsc::RecvTimeoutError::Disconnected) => Err(io::Error::other("a thread fell")),
@@ -536,6 +532,10 @@ impl Serving {
             Asked::Elements { search } => {
                 let screen = self.screen.as_mut().filter(|_| !self.over)?;
                 Some(Job::Search(search, screen.elements()))
+            }
+            Asked::Names { look } => {
+                let screen = self.screen.as_mut().filter(|_| !self.over)?;
+                Some(Job::Names(look, screen.elements()))
             }
             Asked::Still { search, at } => Some(Job::Look { search, at }),
             Asked::Leave { search } => Some(Job::Leave(search)),

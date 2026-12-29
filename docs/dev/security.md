@@ -1101,12 +1101,14 @@ features beyond the browser (T11).
 - **Hint letters on a device** (ADR 0357, step 5): at the person's `f` in a live device's buffer
   (`Reach::Person`), the helper asks the simulator's own accessibility service where the front app has something
   to press. It asks for places and kinds only, never for a label, a value or a name, so this step asks for no
-  text of the screen, and none reaches oso. The Mac's Accessibility permission is not asked for. The questions
-  and answers are objects of a private framework of macOS's, which the helper loads from the system's own
-  folder, that only the system can write. An answer comes from the simulator and is not trusted: one over 1 MiB
-  is refused unread, the rest is unarchived in Apple's secure way for its one class, in the helper and never in
-  oso, and oso takes at most 500 places, each a part of the picture. Before each tap the helper looks whether
-  the thing is still there. The buffer counts as one that has handed the keys over, as under "Typing on a
+  text of the screen, and none reaches oso. The helper can answer a second question, with names (step 7), which
+  no part of oso asks yet: of a password field it asks the kind and place alone, and the value of another field stays in
+  the helper, to leave out each name on, in or around the field that holds it or a part of it. The Mac's Accessibility
+  permission is not asked for. The questions and answers are objects of a private framework of macOS's, which the
+  helper loads from the system's own folder, that only the system can write. An answer comes from the simulator and is
+  not trusted: one over 1 MiB is refused unread, the rest is unarchived in Apple's secure way for its one class, in the
+  helper and never in oso, and oso takes at most 500 places, each a part of the picture. Before each tap the helper
+  looks whether the thing is still there. The buffer counts as one that has handed the keys over, as under "Typing on a
   device", from `f` until the search ends, and from the last letter of a text field on: what is typed during the
   search may be text for a field, and shows nowhere, not in the echo area either. Letters typed after it show in
   the echo area to the person alone, not to an agent or the dev socket, as they can tell which numbers of a

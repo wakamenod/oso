@@ -1,4 +1,4 @@
-//! What oso and the device helper say to each other (ADR 0357, steps 2 to 5), and its bytes.
+//! What oso and the device helper say to each other (ADR 0357, steps 2 to 7), and its bytes.
 //!
 //! Must not depend on: `channel` or `client`; plain data.
 //!
@@ -20,9 +20,16 @@
 //! - Each [`Asked::Elements`] has a number, the search's, and each word of either side about it
 //!   names that. The places come in parts, [`Told::Elements`], until one that is the last. The
 //!   helper keeps what it found until [`Asked::Leave`] or another search.
+//! - A look of an agent's, [`Asked::Names`], is a search of its own, with numbers of its own, which only
+//!   that asks for names. Its answer comes in [`Told::Names`], one thing a message. The person comes
+//!   first: a search or a look before a tap ends it, and the helper says so.
 //! - Reading takes any bytes: what is not a whole, known message is an error, never a panic.
 
 use crate::limits::{Layout, MAX_WORDS};
+
+mod names;
+
+pub use names::{Kind, MAX_NAME, Name, Named, NamesPart};
 
 /// The most bytes of a message after its length.
 pub const MAX_MESSAGE: usize = 256;
@@ -30,7 +37,7 @@ pub const MAX_MESSAGE: usize = 256;
 /// The version of these messages, which [`Told::Hello`] carries. Raise it with any change to a
 /// message's bytes or meaning: an oso and a helper of different builds then part plainly, as
 /// after an install that replaced the helper beside a running oso.
-pub const PROTOCOL_VERSION: u32 = 4;
+pub const PROTOCOL_VERSION: u32 = 5;
 
 /// What the helper tells oso.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -62,6 +69,8 @@ pub enum Told {
         at: u16,
         there: Option<bool>,
     },
+    /// A part of what the look of this number found, with names.
+    Names { look: u32, part: NamesPart },
 }
 
 /// A part of the answer to a search.
@@ -268,6 +277,10 @@ pub enum Asked {
     Still { search: u32, at: u16 },
     /// This search is over, whether it has an answer or not.
     Leave { search: u32 },
+    /// What is on the screen, with names, in a look of this number. One before it is over.
+    Names { look: u32 },
+    /// This look is over, whether it has an answer or not.
+    LeaveNames { look: u32 },
 }
 
 /// Words of the helper's: at most [`MAX_WORDS`] bytes, with no control character.
@@ -332,6 +345,7 @@ impl Told {
                 let head = [&search.to_le_bytes()[..], &at.to_le_bytes(), &[there]];
                 (11, head.concat())
             }
+            Self::Names { look, part } => (12, [&look.to_le_bytes()[..], &part.bytes()].concat()),
         };
         framed(tag, &fields)
     }
@@ -369,6 +383,10 @@ impl Told {
                 at: read.take().map(u16::from_le_bytes)?,
                 there: read.one_of([Some(false), Some(true), None])?,
             },
+            12 => Self::Names {
+                look: read.u32()?,
+                part: read.names()?,
+            },
             _ => return Err(Error::Unknown),
         };
         read.end()?;
@@ -394,6 +412,8 @@ impl Asked {
                 framed(8, &[&search.to_le_bytes()[..], &at.to_le_bytes()].concat())
             }
             Self::Leave { search } => framed(9, &search.to_le_bytes()),
+            Self::Names { look } => framed(10, &look.to_le_bytes()),
+            Self::LeaveNames { look } => framed(11, &look.to_le_bytes()),
         }
     }
 
@@ -432,6 +452,8 @@ impl Asked {
             9 => Self::Leave {
                 search: read.u32()?,
             },
+            10 => Self::Names { look: read.u32()? },
+            11 => Self::LeaveNames { look: read.u32()? },
             _ => return Err(Error::Unknown),
         };
         read.end()?;
@@ -512,29 +534,33 @@ impl<'a> Reader<'a> {
                     moved,
                 }
             }
-            2 => Part::None(self.one_of([
-                NoElements::Missing,
-                NoElements::Silent,
-                NoElements::Busy,
-            ])?),
+            2 => Part::None(self.no_elements()?),
             _ => return Err(Error::Unknown),
         })
+    }
+
+    fn no_elements(&mut self) -> Result<NoElements, Error> {
+        self.one_of([NoElements::Missing, NoElements::Silent, NoElements::Busy])
+    }
+
+    /// Where a thing is.
+    fn edges(&mut self) -> Result<Place, Error> {
+        let mut side = || self.take().map(u16::from_le_bytes);
+        let (left, top, right, bottom) = (side()?, side()?, side()?, side()?);
+        let (from, to) = (
+            Point { x: left, y: top },
+            Point {
+                x: right,
+                y: bottom,
+            },
+        );
+        Place::new(from, to, self.one_of([false, true])?).ok_or(Error::Bounds)
     }
 
     fn places(&mut self) -> Result<Vec<Place>, Error> {
         let mut places = Vec::new();
         while !self.0.is_empty() {
-            let mut side = || self.take().map(u16::from_le_bytes);
-            let from = Point {
-                x: side()?,
-                y: side()?,
-            };
-            let to = Point {
-                x: side()?,
-                y: side()?,
-            };
-            let field = self.one_of([false, true])?;
-            places.push(Place::new(from, to, field).ok_or(Error::Bounds)?);
+            places.push(self.edges()?);
         }
         if places.len() > PART_PLACES {
             return Err(Error::Long);

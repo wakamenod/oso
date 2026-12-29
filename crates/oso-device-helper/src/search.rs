@@ -1,10 +1,11 @@
-//! Finding what can be pressed on a device's screen (ADR 0357, step 5): down from the app in front,
-//! then point by point, then a second look at each thing found.
+//! Finding what can be pressed on a device's screen (ADR 0357, step 5), or, in [`names()`], what is
+//! on it (step 7): down from the app in front, then point by point, then a second look at each thing
+//! found.
 //!
 //! Must not depend on: how the device is asked, which way round it lies, or what is said to oso. A
 //! [`Service`] answers one question at a time, in points of the screen as a person sees it.
 //!
-//! - It asks for places and kinds, never for words.
+//! - A search asks for places and kinds, never for words: only [`names()`] does.
 //! - The points find what the way down does not, such as a part that another process draws. They are
 //!   [`APART`], so nothing that wide and high is missed, and every second row and column comes
 //!   first: a search cut short is coarse everywhere, and not blind at the bottom.
@@ -17,7 +18,11 @@
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use oso_device::message::{MAX_PLACES, Place, Point};
+use oso_device::message::{Kind, MAX_PLACES, Place, Point};
+
+mod names;
+
+pub use names::{Names, Says, names};
 
 /// How long the app in front may take to say its first word: the first question to an app can take
 /// longer than all those after it. The whole ends then too.
@@ -93,7 +98,10 @@ pub mod subrole {
 pub mod traits {
     pub const BUTTON: u64 = 1;
     pub const LINK: u64 = 1 << 1;
+    pub const PICTURE: u64 = 1 << 2;
+    pub const CHOSEN: u64 = 1 << 3;
     pub const KEYBOARD_KEY: u64 = 1 << 5;
+    pub const TEXT: u64 = 1 << 6;
     pub const NOT_ENABLED: u64 = 1 << 8;
 }
 
@@ -131,6 +139,13 @@ pub trait Service: Send {
     /// What it says of `id`, or `None` if that is no more.
     fn element(&mut self, id: Id, wait: Wait<'_>) -> Result<Option<Element>, Fault>;
 
+    /// What it says of `id` in words: its name, and its value too if `value`. Nothing if that is no
+    /// more.
+    fn says(&mut self, id: Id, value: bool, wait: Wait<'_>) -> Result<Says, Fault>;
+
+    /// Waits until it owes no answer, up to `until`.
+    fn settles(&mut self, _until: Instant) {}
+
     /// What is on top at this point, if anything.
     fn at(&mut self, x: f64, y: f64, wait: Wait<'_>) -> Result<Option<Id>, Fault>;
 }
@@ -147,14 +162,32 @@ pub struct Found {
     pub moved: bool,
 }
 
-/// Something to press.
+/// Something that was looked for.
 struct Thing {
     id: Id,
+    kind: Kind,
+    chosen: bool,
+    disabled: bool,
     /// All of it, and what is on the screen of it.
     frame: Frame,
     shown: Frame,
     place: Place,
 }
+
+/// What is looked for.
+#[derive(Clone, Copy)]
+struct Wants {
+    /// What an element is, if it is looked for.
+    kind: fn(&Element) -> Option<Kind>,
+    /// Of two at one place the first is enough.
+    one_a_place: bool,
+}
+
+/// What can be pressed.
+const PRESSED: Wants = Wants {
+    kind: |element| element.presses().then(|| element.kind()),
+    one_a_place: true,
+};
 
 /// An element that was asked.
 struct Seen {
@@ -224,15 +257,15 @@ fn point(x: f64, y: f64) -> Point {
 }
 
 impl Element {
-    /// Whether it can be pressed, and then whether it takes text.
-    fn presses(&self) -> Option<bool> {
+    /// Whether it can be pressed or typed in.
+    fn presses(&self) -> bool {
         let has = |bits: u64| self.traits & bits != 0;
         if !self.enabled
             || self.remote
             || self.role == role::SLIDER
             || has(traits::NOT_ENABLED | traits::KEYBOARD_KEY)
         {
-            return None;
+            return false;
         }
         if matches!(self.role, role::TEXT_FIELD | role::TEXT_AREA)
             || matches!(
@@ -240,14 +273,13 @@ impl Element {
                 subrole::SEARCH_FIELD | subrole::SECURE_TEXT_FIELD
             )
         {
-            return Some(true);
+            return true;
         }
-        let is = matches!(
+        matches!(
             self.role,
             role::BUTTON | role::CHECK_BOX | role::LINK | role::RADIO_BUTTON | role::POP_UP_BUTTON
         ) || matches!(self.subrole, subrole::TAB_BUTTON | subrole::SWITCH)
-            || has(traits::BUTTON | traits::LINK);
-        is.then_some(false)
+            || has(traits::BUTTON | traits::LINK)
     }
 }
 
@@ -255,6 +287,13 @@ impl Found {
     /// Where the things are.
     pub fn places(&self) -> Vec<Place> {
         self.things.iter().map(|thing| thing.place).collect()
+    }
+
+    /// The things, from the top to the bottom, which are not in it any more.
+    fn take_sorted(&mut self) -> Vec<Thing> {
+        let mut things = std::mem::take(&mut self.things);
+        things.sort_by_key(|thing| (thing.place.corner().y, thing.place.corner().x));
+        things
     }
 
     /// Whether `id` is the thing, or in it.
@@ -279,14 +318,7 @@ impl Found {
 ///
 /// If the service did not answer before anything was found for sure, or it was stopped.
 pub fn search(service: &mut dyn Service, stopped: &dyn Fn() -> bool) -> Result<Found, Fault> {
-    let last = service.now() + FIRST;
-    let waits = Wait {
-        until: last,
-        stopped,
-    };
-    if let Some(app) = service.front(waits)? {
-        service.element(app, waits)?;
-    }
+    let last = first_word(service, stopped)?;
     let start = service.now();
     let until = last.min(start + WHOLE);
     let finds = |from: Instant| from + (until - from) * 2 / 3;
@@ -300,6 +332,16 @@ pub fn search(service: &mut dyn Service, stopped: &dyn Fn() -> bool) -> Result<F
         Err(Fault::Stopped) => Err(Fault::Stopped),
         _ => Ok(first),
     }
+}
+
+/// Waits for the first word of the app in front. When the whole ends at the latest.
+fn first_word(service: &mut dyn Service, stopped: &dyn Fn() -> bool) -> Result<Instant, Fault> {
+    let until = service.now() + FIRST;
+    let wait = Wait { until, stopped };
+    if let Some(app) = service.front(wait)? {
+        service.element(app, wait)?;
+    }
+    Ok(until)
 }
 
 /// Whether the thing `at` this place of `found` is where it was, with nothing over it.
@@ -324,13 +366,10 @@ pub fn still(
 /// One time through the whole. Nothing new is looked for after `finds`.
 fn round(service: &mut dyn Service, finds: Instant, wait: Wait<'_>) -> Result<Found, Fault> {
     let mut found = Found::default();
-    let all = walk(service, &mut found, finds, wait)? && points(service, &mut found, finds, wait)?;
+    let all = walk(service, &mut found, PRESSED, finds, wait)?
+        && points(service, &mut found, PRESSED, finds, wait)?;
     found.whole = all;
-    let mut things = std::mem::take(&mut found.things);
-    things.sort_by(|one, two| {
-        let at = |thing: &Thing| (thing.place.corner().y, thing.place.corner().x);
-        at(one).cmp(&at(two))
-    });
+    let things = found.take_sorted();
     let mut there = Vec::new();
     for thing in things {
         if service.now() >= wait.until {
@@ -357,6 +396,7 @@ fn round(service: &mut dyn Service, finds: Instant, wait: Wait<'_>) -> Result<Fo
 fn walk(
     service: &mut dyn Service,
     found: &mut Found,
+    wants: Wants,
     finds: Instant,
     wait: Wait<'_>,
 ) -> Result<bool, Fault> {
@@ -379,7 +419,7 @@ fn walk(
             let children = element.children.iter().rev();
             waits.extend(children.map(|&child| (child, Some(id), deep + 1)));
         }
-        note(found, id, parent, &element, service.size());
+        note(found, wants, id, parent, &element, service.size());
     }
     Ok(true)
 }
@@ -388,6 +428,7 @@ fn walk(
 fn points(
     service: &mut dyn Service,
     found: &mut Found,
+    wants: Wants,
     finds: Instant,
     wait: Wait<'_>,
 ) -> Result<bool, Fault> {
@@ -401,7 +442,9 @@ fn points(
     let first = all().filter(|&(row, at, ..)| coarse(row, at));
     let then = all().filter(|&(row, at, ..)| !coarse(row, at));
     for (_, _, x, y) in first.chain(then) {
-        if found.things.iter().any(|thing| thing.shown.has((x, y))) {
+        // What is of no kind may hold others.
+        let there = |thing: &Thing| thing.kind != Kind::Other && thing.shown.has((x, y));
+        if found.things.iter().any(there) {
             continue;
         }
         if service.now() >= finds {
@@ -413,7 +456,7 @@ fn points(
         if !found.seen.contains_key(&id)
             && let Some(element) = service.element(id, wait)?
         {
-            note(found, id, None, &element, size);
+            note(found, wants, id, None, &element, size);
         }
     }
     Ok(true)
@@ -430,8 +473,15 @@ fn stops(side: f64) -> Vec<f64> {
     stops
 }
 
-/// Keeps the element, and what there is to press of it.
-fn note(found: &mut Found, id: Id, parent: Option<Id>, element: &Element, size: (f64, f64)) {
+/// Keeps the element, and as a thing if it is looked for.
+fn note(
+    found: &mut Found,
+    wants: Wants,
+    id: Id,
+    parent: Option<Id>,
+    element: &Element,
+    size: (f64, f64),
+) {
     let (frame, role) = (element.frame, element.role);
     found.seen.insert(
         id,
@@ -441,16 +491,19 @@ fn note(found: &mut Found, id: Id, parent: Option<Id>, element: &Element, size: 
             parent,
         },
     );
-    let Some((field, shown)) = element.presses().zip(frame.on(size)) else {
+    let Some((kind, shown)) = (wants.kind)(element).zip(frame.on(size)) else {
         return;
     };
     let same = |thing: &Thing| thing.shown.is_near(shown, 0.5);
-    if found.things.len() >= MAX_PLACES || found.things.iter().any(same) {
+    if found.things.len() >= MAX_PLACES || (wants.one_a_place && found.things.iter().any(same)) {
         return;
     }
-    if let Some(place) = shown.place(size, field) {
+    if let Some(place) = shown.place(size, kind.is_field()) {
         found.things.push(Thing {
             id,
+            kind,
+            chosen: element.traits & traits::CHOSEN != 0,
+            disabled: !element.enabled || element.traits & traits::NOT_ENABLED != 0,
             frame,
             shown,
             place,

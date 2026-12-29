@@ -6,8 +6,8 @@
 use proptest::prelude::*;
 
 use super::{
-    Asked, Button, Error, Finger, MAX_MESSAGE, NoElements, PART_PLACES, Part, Place, Point, Told,
-    Typed, Words, body_len,
+    Asked, Button, Error, Finger, Kind, MAX_MESSAGE, MAX_NAME, Name, Named, NamesPart, NoElements,
+    PART_PLACES, Part, Place, Point, Told, Typed, Words, body_len,
 };
 use crate::limits::{Layout, MAX_WORDS, PLACES};
 
@@ -39,6 +39,49 @@ fn part() -> impl Strategy<Value = Part> {
     ]
 }
 
+fn names() -> impl Strategy<Value = NamesPart> {
+    let kinds = vec![
+        Kind::Button,
+        Kind::Field,
+        Kind::PasswordField,
+        Kind::Text,
+        Kind::Other,
+    ];
+    let one = (
+        place(),
+        prop::sample::select(kinds),
+        any::<String>(),
+        any::<(Option<bool>, bool, bool)>(),
+    );
+    let one = one.prop_map(|(place, kind, name, (on, chosen, disabled))| {
+        let (from, to) = (
+            Point {
+                x: place.left,
+                y: place.top,
+            },
+            Point {
+                x: place.right,
+                y: place.bottom,
+            },
+        );
+        NamesPart::One(Named {
+            place: Place::new(from, to, kind.is_field()).unwrap(),
+            kind,
+            name: Name::new(&name),
+            on,
+            chosen,
+            disabled,
+        })
+    });
+    let why = vec![NoElements::Missing, NoElements::Silent, NoElements::Busy];
+    prop_oneof![
+        one,
+        any::<(bool, bool)>().prop_map(|(whole, moved)| NamesPart::Last { whole, moved }),
+        prop::sample::select(why).prop_map(NamesPart::None),
+        Just(NamesPart::Stopped),
+    ]
+}
+
 fn told() -> impl Strategy<Value = Told> {
     prop_oneof![
         any::<u32>().prop_map(|version| Told::Hello { version }),
@@ -56,6 +99,7 @@ fn told() -> impl Strategy<Value = Told> {
             at,
             there
         }),
+        (any::<u32>(), names()).prop_map(|(look, part)| Told::Names { look, part }),
     ]
 }
 
@@ -79,6 +123,8 @@ fn asked() -> impl Strategy<Value = Asked> {
         any::<u32>().prop_map(|search| Asked::Elements { search }),
         any::<(u32, u16)>().prop_map(|(search, at)| Asked::Still { search, at }),
         any::<u32>().prop_map(|search| Asked::Leave { search }),
+        any::<u32>().prop_map(|look| Asked::Names { look }),
+        any::<u32>().prop_map(|look| Asked::LeaveNames { look }),
     ]
 }
 
@@ -173,6 +219,58 @@ fn the_most_places_fit_a_message_and_more_or_empty_ones_are_errors() {
 }
 
 #[test]
+fn a_name_is_one_line_of_160_bytes_and_says_when_it_was_cut() {
+    let name = Name::new(" \u{1b}Add\nto\tcart\u{7f} ");
+    assert_eq!((name.as_str(), name.is_cut()), ("Add to cart", false));
+    let most = "a".repeat(MAX_NAME);
+    assert!(!Name::new(&most).is_cut());
+    let long = Name::new(&"あ".repeat(100));
+    assert_eq!((long.as_str().len(), long.is_cut()), (159, true));
+    assert_eq!(format!("{long:?}"), "Name(..)", "it may be private");
+}
+
+#[test]
+fn the_longest_name_fits_a_message_and_what_no_helper_writes_is_an_error() {
+    let place = Place::new(Point { x: 1, y: 1 }, Point { x: 9, y: 9 }, false).unwrap();
+    let told = Told::Names {
+        look: u32::MAX,
+        part: NamesPart::One(Named {
+            place,
+            kind: Kind::Button,
+            name: Name::new(&"a".repeat(MAX_NAME)),
+            on: Some(true),
+            chosen: true,
+            disabled: true,
+        }),
+    };
+    let bytes = told.encode();
+    assert!(bytes.len() <= 4 + MAX_MESSAGE);
+    assert_eq!(Told::decode(&bytes[4..]), Ok(told));
+    let more = [&bytes[4..], b"a"].concat();
+    assert_eq!(Told::decode(&more), Err(Error::Long));
+    // The tag, the look, the part and the place's edges come before whether it takes text.
+    let with = |at: usize, byte| {
+        let mut body = bytes[4..].to_vec();
+        body[at] = byte;
+        Told::decode(&body)
+    };
+    assert_eq!(with(5, 4), Err(Error::Unknown), "a fifth part");
+    assert_eq!(with(14, 1), Err(Error::Bounds), "a button that takes text");
+    assert_eq!(with(15, 9), Err(Error::Bounds), "a tenth kind");
+    assert_eq!(with(16, 3), Err(Error::Bounds), "neither on nor off");
+    assert_eq!(with(20, 0xff), Err(Error::Text));
+    // Its control characters go when it is read, too.
+    let Ok(Told::Names {
+        part: NamesPart::One(named),
+        ..
+    }) = with(21, 0x1b)
+    else {
+        panic!("not read");
+    };
+    assert!(!named.name.as_str().contains(char::is_control));
+}
+
+#[test]
 fn only_the_keys_oso_knows_with_the_modifiers_it_knows_are_read() {
     let key = |code, held| Asked::decode(&[5, code, held]);
     for code in [4, 30, 49, 51, 56, 58, 69, 73, 82, 104, 115] {
@@ -226,7 +324,7 @@ fn a_reason_is_cut_at_a_characters_edge_and_its_escapes_go() {
 #[ignore = "long"]
 fn fuzz_the_protocol() {
     let mut runner = proptest::test_runner::TestRunner::new(ProptestConfig::with_cases(5_000_000));
-    let bytes = (0u8..13, prop::collection::vec(any::<u8>(), 0..64));
+    let bytes = (0u8..14, prop::collection::vec(any::<u8>(), 0..64));
     runner
         .run(&bytes, |(tag, mut bytes)| {
             bytes.insert(0, tag);

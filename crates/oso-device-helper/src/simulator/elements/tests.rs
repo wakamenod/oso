@@ -7,16 +7,18 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use objc2::msg_send;
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
+use objc2::{AnyThread, msg_send};
 use objc2_foundation::{
     NSArray, NSData, NSDictionary, NSKeyedArchiver, NSKeyedUnarchiver, NSNumber, NSPoint, NSRect,
     NSSize, NSString, NSValue,
 };
 
 use super::super::xpc::{Answer, Message, Object, peer::Peer};
-use super::{ALL, AT, ATTRIBUTES, CLASS, Classes, FRONT, LARGEST, Lies, PAYLOAD, Reach, new};
+use super::{
+    ALL, AT, ATTRIBUTES, CLASS, Classes, FRONT, LARGEST, Lies, NAME, PAYLOAD, Reach, VALUES, new,
+};
 use crate::search::{Fault, Frame, Id, Service, Wait, search};
 use crate::turn::Turn;
 
@@ -25,6 +27,10 @@ const PATIENCE: Duration = Duration::from_secs(20);
 
 /// What the service was asked: the kind, the element's number, and the point.
 type Asked = Arc<Mutex<Vec<(u64, u64, Option<(f64, f64)>)>>>;
+
+/// The kinds of a question for a name, and for a name and a value.
+const NAMED: u64 = 100;
+const VALUED: u64 = 101;
 
 /// An element of the framework's with this number.
 fn element(classes: Classes, number: u64) -> Object {
@@ -104,7 +110,13 @@ fn read(classes: Classes, asked: &Answer<'_>) -> (u64, u64, Option<(f64, f64)>) 
                 .to_vec()
                 .into_iter()
                 .map(|one| one.downcast::<NSNumber>().unwrap());
-            assert_eq!(all.map(|one| one.as_i32()).collect::<Vec<_>>(), ALL);
+            let all: Vec<_> = all.map(|one| one.as_i32()).collect();
+            // A question for words is told by another number for its kind.
+            if all != ALL {
+                let kind = if all == [NAME] { NAMED } else { VALUED };
+                assert!(kind == NAMED || all == [NAME, VALUES[0], VALUES[1], VALUES[2]]);
+                return (kind, number, None);
+            }
         } else {
             let display = of("displayId").unwrap().downcast::<NSNumber>().unwrap();
             assert_eq!(display.as_i32(), 0);
@@ -188,6 +200,65 @@ fn an_element_comes_with_its_place_its_kind_and_what_is_in_it() {
         (AT, 0, Some((30.0, 40.0))),
     ];
     assert_eq!(*asked.lock().unwrap(), all);
+}
+
+#[test]
+fn words_come_as_text_whatever_they_are_and_the_value_only_if_it_is_asked_for() {
+    let classes = Classes::load().unwrap();
+    let asked = Asked::default();
+    let its = Arc::clone(&asked);
+    let peer = Peer::answering(Box::new(move |message, answer| {
+        let what = read(classes, message);
+        let result = match what {
+            (FRONT, ..) => Some(element(classes, 1)),
+            (NAMED | VALUED, 1, _) => {
+                // The half of a pair in the name, a number, and what is no words.
+                let half = [0x41_u16, 0xd83d, 0x42];
+                // SAFETY: the pointer is to so many units, which are copied.
+                let name = unsafe {
+                    NSString::initWithCharacters_length(
+                        NSString::alloc(),
+                        std::ptr::NonNull::from(&half).cast(),
+                        half.len(),
+                    )
+                };
+                let keys = [NAME, VALUES[0], VALUES[1]].map(NSNumber::new_i32);
+                let (value, none) = (NSNumber::new_i32(1), NSArray::<NSNumber>::new());
+                let values: [&AnyObject; 3] = [&name, &value, &none];
+                let dictionary: Retained<NSDictionary<NSNumber, AnyObject>> =
+                    NSDictionary::from_slices(&keys.each_ref().map(|key| &**key), &values);
+                Some(Retained::into_super(Retained::into_super(
+                    dictionary.into_erased(),
+                )))
+            }
+            _ => None,
+        };
+        its.lock().unwrap().push(what);
+        let inner = answer.another();
+        Some(says(answer, inner, &archived(classes, result.as_deref())))
+    }));
+    let (_reach, mut service) = asking(&peer, Turn::None);
+    patient(|wait| {
+        assert_eq!(service.front(wait), Ok(Some(id(1))));
+        let name = service.says(id(1), false, wait).ok().unwrap();
+        assert_eq!((name.name.as_str(), name.values.len()), ("A\u{fffd}B", 0));
+        let both = service.says(id(1), true, wait).ok().unwrap();
+        assert_eq!((both.values, both.cut), (vec!["1".to_owned()], false));
+        let none = service.says(id(9), true, wait).ok().unwrap();
+        assert!(
+            none.name.is_empty() && none.values.is_empty(),
+            "never given"
+        );
+    });
+    let kinds: Vec<_> = asked.lock().unwrap().iter().map(|what| what.0).collect();
+    assert_eq!(kinds, [FRONT, NAMED, VALUED]);
+}
+
+#[test]
+fn a_text_longer_than_is_read_says_that_it_goes_on() {
+    let text = |len: usize| super::words(&NSString::from_str(&"a".repeat(len)), 9).unwrap();
+    assert_eq!(text(9), ("a".repeat(9), false));
+    assert_eq!(text(10), ("a".repeat(9), true));
 }
 
 #[test]
