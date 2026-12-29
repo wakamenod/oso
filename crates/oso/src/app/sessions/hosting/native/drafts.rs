@@ -27,11 +27,14 @@ use oso_core::window::DockSlot;
 use crate::app::App;
 use crate::app::sessions::{empty_composer, withheld_draft};
 use crate::carry::native_drafts::{Draft, NativeDraft};
+use crate::carry::native_outputs::CarriedOutput;
 
-/// The drafts a restart's state carries, until they are put back.
+/// What a restart's state carries of the composers, until it is put back.
 #[derive(Debug, Default)]
 pub(super) struct Coming {
     drafts: Vec<(NativeDraft, Rope)>,
+    /// And the output of their shell commands (ADR 0374).
+    pub(super) outputs: Vec<CarriedOutput>,
 }
 
 /// `offset` moved to the start of the display cluster it is in, or the end.
@@ -70,6 +73,7 @@ impl App {
         if !self.hosting.adopting.recalled && self.sessions.is_some() {
             return;
         }
+        self.put_native_outputs_back();
         let drafts = std::mem::take(&mut self.hosting.natives.resuming.drafts.drafts);
         if drafts.is_empty() {
             return;

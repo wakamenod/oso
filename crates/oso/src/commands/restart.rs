@@ -91,7 +91,24 @@ fn question(editor: &Editor, carries: bool) -> Option<String> {
             format!("background work in {named}")
         });
     }
+    what.extend(outputs_held(editor));
     (!what.is_empty()).then(|| format!("{}; restart anyway?", what.join(", and ")))
+}
+
+/// What is said of the output of a session's shell commands that a restart does not carry, as it may hold a
+/// secret (ADR 0374): how many and where, never the command. An agent's restart that asks says it too.
+pub(crate) fn outputs_held(editor: &Editor) -> Option<String> {
+    let (sessions, counts): (Vec<BufferId>, Vec<usize>) = editor.sessions_outputs_held().unzip();
+    let named = super::session::names(editor, &sessions);
+    match counts.iter().sum() {
+        0 => None,
+        1 => Some(format!(
+            "1 output that may hold a secret in {named} is not kept"
+        )),
+        n => Some(format!(
+            "{n} outputs that may hold a secret in {named} are not kept"
+        )),
+    }
 }
 
 #[cfg(test)]
@@ -108,6 +125,26 @@ mod tests {
         assert_eq!(
             question(&editor, true).as_deref(),
             Some("a Flutter app runs in *flutter: app*; restart anyway?")
+        );
+    }
+
+    #[test]
+    fn a_restart_says_how_many_outputs_it_does_not_keep() {
+        let mut editor = editor("text");
+        let first = editor.add_native_session_buffer("*claude: a*");
+        let second = editor.add_native_session_buffer("*claude: b*");
+        assert_eq!(question(&editor, true), None);
+        editor.set_session_outputs_held(second, 1);
+        assert_eq!(
+            question(&editor, true).as_deref(),
+            Some("1 output that may hold a secret in *claude: b* is not kept; restart anyway?")
+        );
+        editor.set_session_outputs_held(first, 2);
+        assert_eq!(
+            question(&editor, true).as_deref(),
+            Some(
+                "3 outputs that may hold a secret in *claude: a*, *claude: b* are not kept; restart anyway?"
+            )
         );
     }
 

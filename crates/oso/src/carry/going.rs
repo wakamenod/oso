@@ -77,6 +77,8 @@ pub struct Hello {
     /// It takes the drafts of native sessions' composers: it said `native_drafts: 1` (ADR 0165,
     /// "Drafts across `oso-restart`"). Anything else, or nothing, is no.
     pub native_drafts: bool,
+    /// It takes the output of their shell commands: it said `native_outputs: 1` (ADR 0374).
+    pub native_outputs: bool,
     /// It says whether it could attach the hosts it is asked about: it said `host_looks: 1` (ADR
     /// 0312, "The hosts looked at before a restart, as amended"). Anything else, or nothing, is
     /// no.
@@ -164,6 +166,7 @@ fn order(here: &mut impl Here, there: &mut impl There) -> Ended {
         native_pipes: hello.native_pipes,
         session_hosts: hello.session_hosts,
         native_drafts: hello.native_drafts,
+        native_outputs: hello.native_outputs,
     }) {
         Ok(exported) => exported,
         Err(why) => return Ended::Stopped(format!("cannot restart: {why}")),

@@ -111,12 +111,21 @@ impl App {
         let native_drafts = (std::mem::take(&mut state.native_drafts).into_iter())
             .map(|draft| take(draft.item).map(|text| (draft, text.text().clone())))
             .collect::<Result<Vec<_>, _>>()?;
+        let native_outputs = (std::mem::take(&mut state.native_outputs).into_iter())
+            .map(|output| {
+                let texts = split(take(output.item)?.text(), &output.lengths)?;
+                output
+                    .with(&texts)
+                    .ok_or_else(|| "an output does not read".to_owned())
+            })
+            .collect::<Result<Vec<_>, String>>()?;
         // Where the floating terminal shows, kept as the instance before kept it (ADR 0202).
         if let Some(at) = (state.float_at.as_deref()).and_then(FloatAt::from_name) {
             self.terminals.float_at = at;
         }
         // Whether agents' restarts ask, and whose restart this is (ADR 0230).
         self.agent_restarts_carried(state.agent_restarts_ask, state.restarted_by.as_deref());
+        self.outputs_left_behind(state.native_outputs_held, state.restarted_by.as_deref());
         let remote_off = std::mem::replace(&mut state.native_remote_off, Ok(Vec::new()));
         let wakes = std::mem::take(&mut state.wakes);
         let letters = std::mem::take(&mut state.letters);
@@ -263,6 +272,7 @@ impl App {
         self.take_view(&named, state);
         // Into their composers, once the windows are in (ADR 0165, "Drafts across `oso-restart`").
         self.native_drafts_carried(native_drafts);
+        self.native_outputs_carried(native_outputs);
         // After spaces are on or off as they were: the floating terminals of no space's side
         // are known now, a space's once the spaces are read (ADR 0297).
         self.resolve_carried_floats();

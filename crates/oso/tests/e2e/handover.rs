@@ -224,3 +224,39 @@ fn the_order_of_the_buffers_moves_to_a_new_instance() {
     );
     let _ = new.stop_and_read_log();
 }
+
+/// The output of a session's shell command that comes over a restart without its session (ADR 0374): it is
+/// said to be lost, and neither what is said nor the log quotes it or its command.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn an_output_whose_session_did_not_come_back_is_said_to_be_lost() {
+    let scratch = Scratch::new("carry-lost-output");
+    let mut old = App::start(None, scratch.path());
+    old.wait_until_ready();
+    let mut state = old.call("export-state", None);
+    let parts = ["make pelican", "done", UNSAVED];
+    let items = state["items"].as_array_mut().expect("a list of items");
+    let item = items.len();
+    let text = parts.concat();
+    items.push(json!(text.len()));
+    state["native_outputs"] = json!([{
+        "id": "0123abcd-0000-4000-8000-000000000001",
+        "item": item,
+        "lengths": parts.map(str::len),
+        "well": true,
+        "millis": 3,
+        "more": false,
+    }]);
+    let mut new = App::start(None, scratch.path());
+    new.wait_until_ready();
+    let piece = json!({ "export": state["export"], "item": item, "offset": 0, "text": text });
+    new.call("import-text", Some(piece));
+    new.call("import-state", Some(json!({ "state": state })));
+    let lost = "the output of 1 shell command(s) is lost: the session did not come back";
+    let shown = new.wait_for("the loss said", |state| {
+        (state["echo"].as_str()).is_some_and(|echo| echo.contains(lost))
+    });
+    assert!(!shown.to_string().contains(UNSAVED), "{shown}");
+    let log = new.stop_and_read_log();
+    assert!(!log.contains(UNSAVED) && !log.contains("pelican"), "{log}");
+}

@@ -29,7 +29,7 @@ fn a_modified_file_is_carried_with_what_was_known_of_it_and_no_text_in_the_state
         "it may hand over, not be closed"
     );
     let (state, exported) =
-        super::super::export(&editor, &[], None, &[], 7, None, &[], None).unwrap();
+        super::super::export(&editor, &[], None, &[], 7, None, &[], None, &[]).unwrap();
     assert!(
         !state.to_string().contains(TYPED),
         "the state names lengths only"

@@ -3247,6 +3247,9 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   - A program may write words meant to steer the model. Its output stands in a fence longer than any run of backticks in it, after a line
     of oso's that says whose words they are, with the characters that do not show spelled out and each `@` escaped as above. oso's
     words on it stand outside every fence (`send/output.rs`). This lowers the risk, and does not remove it.
+  - Over `oso-restart` an output that goes with the next message is in the restart's state, with its command, which goes only over the
+    restart's pair or the dev socket, never to a file, the log or the agent channel (`carry/native_outputs.rs`). One that may hold a
+    secret and that the person did not let go is not in it; its number is.
 - The agent channel's `diagnostics` (ADR 0138, step 11) gives the servers' text to the agent
   escaped as above, the messages, sources and codes and the paths a server names alike, at most
   500 entries and 40 KiB, made off the UI thread. It refuses a buffer that may hold secrets or

@@ -47,6 +47,9 @@ pub(super) struct Commands {
     next: u64,
     /// Those with no row yet, in the order they began.
     live: Vec<Live>,
+    /// Some came back after a restart, and the session's earlier turns, which their rows stand below, are
+    /// still to be read: a stopped session's are read only once its buffer is shown.
+    before_past: bool,
     /// The buffers of all of them that are kept, by their numbers, the oldest first.
     buffers: Vec<(u64, BufferId)>,
     /// The draft that a press that ran nothing told, and what told it.
@@ -75,6 +78,32 @@ impl Commands {
     /// Whether command `number` still runs.
     pub(super) fn runs(&self, number: u64) -> bool {
         (self.live.iter()).any(|live| live.shown.number == number && !live.shown.ended())
+    }
+
+    /// Command `number` as it stands at the transcript's end, if it has no row yet.
+    pub(super) fn at_the_end(&self, number: u64) -> Option<&Shelled> {
+        let live = self.live.iter().find(|live| live.shown.number == number);
+        live.map(|live| &live.shown)
+    }
+
+    /// Takes `command`, which ended before a restart, as its newest, and gives its number. It gets its row as
+    /// one that ended here does.
+    pub(super) fn comes_back(&mut self, command: Shelled) -> u64 {
+        self.next += 1;
+        let shown = Shelled {
+            number: self.next,
+            ..command
+        };
+        let began = Instant::now();
+        self.live.push(Live { shown, began });
+        (self.stale, self.before_past) = (true, true);
+        self.next
+    }
+
+    /// The session's earlier turns are in, or will not be: rows can stand below them.
+    fn past_is_in(&mut self) {
+        self.before_past = false;
+        self.stale = true;
     }
 
     /// Command `number` has no row yet: what stands for it says whether its output `goes`.
@@ -107,6 +136,11 @@ impl Commands {
 }
 
 impl Composing {
+    /// The session's earlier turns are in, or will not be: its commands' rows can stand below them.
+    pub(in crate::app::sessions::hosting::native) fn commands_past_is_in(&mut self) {
+        self.shell.past_is_in();
+    }
+
     /// The buffers of its session's commands.
     pub(in crate::app::sessions::hosting::native) fn command_buffers(&self) -> Vec<BufferId> {
         self.shell.buffers.iter().map(|(_, id)| *id).collect()
@@ -345,6 +379,7 @@ impl App {
             if let Some((number, output)) = number.zip(output) {
                 let goes = shell.output_waits(number, &output, native.driver);
                 shell.shows_goes(number, goes);
+                (self.editor).set_session_outputs_held(native.buffer, shell.held());
             }
             shell.stale = true;
         }
@@ -366,6 +401,7 @@ impl App {
             }
             // Its earlier turns come before.
             let waits = native.composing.busy
+                || shell.before_past
                 || native.notes_after_past.is_some()
                 || native.rows.sending().len() > 0;
             let ended: Vec<Shelled> = match waits {

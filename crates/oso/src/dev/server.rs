@@ -278,6 +278,8 @@ fn version() -> Value {
         "native_pipes": crate::carry::native_carried::native_pipes(),
         // Whether it takes the drafts of native sessions' composers (ADR 0165).
         "native_drafts": crate::carry::native_drafts::native_drafts(),
+        // And the output of their shell commands (ADR 0374).
+        "native_outputs": crate::carry::native_outputs::native_outputs(),
         // The drivers whose native sessions it knows (ADR 0341).
         "native_drivers": crate::carry::natives::NATIVE_DRIVERS,
     })

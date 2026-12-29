@@ -356,6 +356,7 @@ fn parse_carry(method: &str, params: &Map<String, Value>) -> Result<UiOp, String
             // `oso dev`'s order ends and resumes the sessions a host runs (ADR 0312, step 5).
             session_hosts: false,
             native_drafts: params.get("native_drafts").and_then(Value::as_bool) == Some(true),
+            native_outputs: params.get("native_outputs").and_then(Value::as_bool) == Some(true),
         }));
     }
     let (first, count) = carry::native_carried::batch(params)?;
@@ -1184,6 +1185,7 @@ mod tests {
                 native_pipes: true,
                 session_hosts: false,
                 native_drafts: false,
+                native_outputs: false,
             })
         );
         assert_eq!(
@@ -1193,6 +1195,7 @@ mod tests {
                 native_pipes: false,
                 session_hosts: false,
                 native_drafts: true,
+                native_outputs: false,
             })
         );
         assert_eq!(
@@ -1233,6 +1236,7 @@ mod tests {
                 native_pipes: false,
                 session_hosts: false,
                 native_drafts: false,
+                native_outputs: false,
             })
         };
         assert_eq!(parsed(r#"{"method": "export-state"}"#).method, export(None));

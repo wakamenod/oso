@@ -52,6 +52,9 @@ pub struct Standing<'a> {
     /// git's runs and native sessions' background work, which the restart would end, named:
     /// "git's run in *magit: x*, and background work in *claude: a*".
     pub ending: Option<&'a str>,
+    /// What the restart would not keep, said whole (ADR 0374): "1 output that may hold a secret in
+    /// *claude: a* is not kept". Only a question that is asked anyway says it.
+    pub left: Option<&'a str>,
 }
 
 /// How an agent's restart goes.
@@ -82,7 +85,8 @@ pub fn goes(standing: &Standing<'_>) -> Goes {
 }
 
 /// The question: `caller` restarts oso, into a new build or the same one, ending what
-/// `standing.ending` names and applying what `standing.changed` does.
+/// `standing.ending` names, not keeping what `standing.left` says and applying what
+/// `standing.changed` does.
 pub fn question(caller: &str, standing: &Standing<'_>) -> String {
     let into = if standing.new_binary {
         "into the build installed in its place"
@@ -92,6 +96,9 @@ pub fn question(caller: &str, standing: &Standing<'_>) -> String {
     let mut said = format!("let session {} restart oso {into}?", quoted(caller));
     if let Some(ending) = standing.ending {
         said.push_str(&format!(" It ends {ending}."));
+    }
+    if let Some(left) = standing.left {
+        said.push_str(&format!(" {left}."));
     }
     if !standing.changed.is_empty() {
         said.push_str(&format!(
@@ -108,6 +115,8 @@ pub trait Host {
     fn refused(&self) -> Option<String>;
     /// What the restart would end that `oso-restart` asks about, named.
     fn would_end(&self) -> Option<String>;
+    /// What the restart would not keep, as `oso-restart`'s question says it.
+    fn would_leave(&self) -> Option<String>;
     /// Why the person is busy, if they are: a change an agent makes waits then.
     fn busy(&self) -> Option<String>;
     /// Whether another agent's question waits for the person.
@@ -151,13 +160,14 @@ pub fn decide(
     if let Some(why) = host.refused() {
         return Decision::Refused(why);
     }
-    let ending = host.would_end();
+    let (ending, left) = (host.would_end(), host.would_leave());
     let standing = Standing {
         allowed,
         caller: origin,
         new_binary: found.new_binary,
         changed: found.changed,
         ending: ending.as_deref(),
+        left: left.as_deref(),
     };
     match goes(&standing) {
         Goes::Refused => Decision::Refused(ending_refused(ending.as_deref().unwrap_or_default())),

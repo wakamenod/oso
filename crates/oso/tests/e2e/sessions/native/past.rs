@@ -28,7 +28,7 @@ const RECORDED: &str =
 
 /// The recorded transcript written as session `id`'s, run in the flow's project as it
 /// resolves, as the CLI writes it.
-fn write_transcript(flow: &Flow, id: &str) -> PathBuf {
+pub(super) fn write_transcript(flow: &Flow, id: &str) -> PathBuf {
     write_lines(flow, id, RECORDED)
 }
 
@@ -47,7 +47,7 @@ fn write_lines(flow: &Flow, id: &str, lines: &str) -> PathBuf {
 }
 
 /// The transcript in front, whole: its first turns may be above what the window shows.
-fn whole(app: &mut App) -> String {
+pub(super) fn whole(app: &mut App) -> String {
     let text = app.call("get-text", Some(json!({ "start_row": 0, "rows": 1000 })));
     let rows = text["rows"].as_array().expect("rows");
     let rows: Vec<&str> = rows.iter().filter_map(|row| row.as_str()).collect();

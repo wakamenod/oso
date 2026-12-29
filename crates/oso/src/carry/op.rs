@@ -28,12 +28,13 @@ pub enum Op {
     /// those a host runs, and only then does the exit let those hosts go (ADR 0312, step 5);
     /// `oso dev`'s order never says so. With `native_drafts`, it said it takes the drafts of
     /// native sessions' composers, and only then may the state carry them (ADR 0165, "Drafts
-    /// across `oso-restart`").
+    /// across `oso-restart`"). With `native_outputs`, the same of their shell commands' output (ADR 0374).
     ExportState {
         library: Option<String>,
         native_pipes: bool,
         session_hosts: bool,
         native_drafts: bool,
+        native_outputs: bool,
     },
     /// Report the hosts of the native sessions this instance would leave to them, for the new
     /// instance to look at before the export (ADR 0312, "The hosts looked at before a restart, as

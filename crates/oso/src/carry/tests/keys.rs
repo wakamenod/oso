@@ -39,6 +39,7 @@ use super::super::format::page::add as add_pages;
 use super::super::letters::{self, CarriedLetter};
 use super::super::native_carried::{self, CarriedAsk, NativeCarried, Turn};
 use super::super::native_drafts::{self, Draft};
+use super::super::native_outputs;
 use super::super::native_windows::{self, Shown};
 use super::super::natives::{self, NativeResume, RemoteResume};
 use super::super::reviews::{self, ReviewEntry};
@@ -69,7 +70,8 @@ pub(super) fn every_key() -> Value {
         height: 600,
     };
     let carried = Some((&[terminal][..], 0));
-    let (mut state, _) = export(&editor, &[], Some(frame), &[], 1, carried, &[], None).unwrap();
+    let (mut state, _) =
+        export(&editor, &[], Some(frame), &[], 1, carried, &[], None, &[]).unwrap();
     // What the app adds, in its order (`App::export_texts`, `export_done`, `export_state`).
     add_browser(&mut state, &pages);
     add_device(&mut state);
@@ -77,6 +79,7 @@ pub(super) fn every_key() -> Value {
     add_natives(&mut state, &editor, scratch);
     add_native_carried(&mut state);
     add_native_draft(&mut state);
+    add_native_output(&mut state);
     add_float_at(&mut state, "bottom");
     add_float_last(
         &mut state,
@@ -403,6 +406,28 @@ fn add_native_draft(state: &mut Value) {
     entries[0]["item"] = Value::from(items.len());
     items.push(Value::from(texts[0].len()));
     native_drafts::add(state, entries);
+}
+
+/// Adds the output of a session's shell command that waits, and how many stay behind (ADR 0374), its item
+/// after the others.
+fn add_native_output(state: &mut Value) {
+    let output = native_outputs::CarriedOutput {
+        id: SESSION.to_owned(),
+        command: "ls".to_owned(),
+        said: "done".to_owned(),
+        well: true,
+        millis: 3,
+        block: "It wrote: a".to_owned(),
+        lines: vec!["a".to_owned()],
+        more: false,
+    };
+    let mut texts = Vec::new();
+    let mut entries = native_outputs::entries(&[output], &mut texts).unwrap();
+    let items = state["items"].as_array_mut().unwrap();
+    entries[0]["item"] = Value::from(items.len());
+    items.push(Value::from(texts[0].len()));
+    native_outputs::add(state, entries);
+    native_outputs::add_held(state, 1);
 }
 
 /// Adds a review of each scope, with its slot and the window below it.

@@ -287,6 +287,10 @@ impl App {
                 // Loaded turns come as `Out::Past`.
                 #[cfg(unix)]
                 Own::Replayed => {
+                    // Those read later go above what the log told.
+                    if let Some(native) = self.hosting.natives.map.get_mut(&key) {
+                        native.composing.commands_past_is_in();
+                    }
                     self.read_earlier(key);
                     continue;
                 }

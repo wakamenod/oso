@@ -48,7 +48,7 @@ fn draft(id: &str, composer: BufferId) -> Draft {
 
 /// `editor`'s exported state, with `drafts` carried if the new instance takes them.
 fn export(editor: &Editor, drafts: Option<&[Draft]>) -> Result<Value, String> {
-    carry::export(editor, &[], None, &[], 1, None, &[], drafts).map(|(state, _)| state)
+    carry::export(editor, &[], None, &[], 1, None, &[], drafts, &[]).map(|(state, _)| state)
 }
 
 #[test]

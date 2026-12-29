@@ -71,6 +71,7 @@ pub mod letters;
 mod look;
 pub mod native_carried;
 pub mod native_drafts;
+pub mod native_outputs;
 pub mod native_windows;
 pub mod natives;
 pub mod notice;
@@ -148,7 +149,8 @@ fn holds_no_text(buffer: &oso_core::buffer::Buffer) -> bool {
 /// `terminals` are the running terminals the state carries, in its terminals' order, and the
 /// bytes their states take, which kills may not use; the caller adds them (ADR 0120, step 11).
 /// Without them a running terminal holds the export. `drafts` are the native sessions' composers
-/// whose drafts go, if the new instance takes them (ADR 0165, "Drafts across `oso-restart`").
+/// whose drafts go, if the new instance takes them (ADR 0165, "Drafts across `oso-restart`"), and
+/// `outputs` those of their commands (ADR 0374).
 #[expect(
     clippy::too_many_arguments,
     reason = "the export's inputs, each the app's own"
@@ -162,11 +164,9 @@ pub fn export(
     terminals: Option<(&[BufferId], usize)>,
     reviews: &[reviews::Shown],
     drafts: Option<&[native_drafts::Draft]>,
+    outputs: &[native_outputs::CarriedOutput],
 ) -> Result<(Value, Exported), String> {
-    let (terminals, reserved) = match terminals {
-        Some((carried, reserved)) => (Some(carried), reserved),
-        None => (None, 0),
-    };
+    let (terminals, reserved) = terminals.map_or((None, 0), |(ids, room)| (Some(ids), room));
     if shows_judged_secret(editor) {
         return Err(SECRET_SHOWN.into());
     }
@@ -174,6 +174,7 @@ pub fn export(
     carried_bytes(editor, |id| native_drafts::carries(drafts, id))?;
     // The drafts' texts first: their entries go in `native_drafts`.
     let (native_drafts, mut items) = native_drafts::entries(editor, drafts)?;
+    let native_outputs = native_outputs::entries(outputs, &mut items)?;
     let mut buffers = Vec::new();
     // A file the agent channel is still opening goes with its open: the next instance would
     // hold it as an ordinary buffer, unchecked (ADR 0094).
@@ -257,6 +258,7 @@ pub fn export(
     }
     add_reviews(editor, &mut state, reviews);
     native_drafts::add(&mut state, native_drafts);
+    native_outputs::add(&mut state, native_outputs);
     fits(&state)?;
     Ok((state, Exported::new(number, items)))
 }
@@ -591,7 +593,7 @@ fn export_value(
     restore: Option<&Restore>,
 ) -> Reply {
     let restores = restore.map(std::slice::from_ref).unwrap_or_default();
-    export(editor, pending, frame, restores, 1, None, &[], None).map(|(state, _)| state)
+    export(editor, pending, frame, restores, 1, None, &[], None, &[]).map(|(state, _)| state)
 }
 
 #[cfg(test)]

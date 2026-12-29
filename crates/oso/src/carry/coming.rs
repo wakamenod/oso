@@ -87,6 +87,7 @@ pub(in crate::carry) fn hello(hosts: bool) -> Value {
         "native_pipes": super::native_carried::native_pipes(),
         "session_hosts": hosts.then_some(1),
         "native_drafts": super::native_drafts::native_drafts(),
+        "native_outputs": super::native_outputs::native_outputs(),
         "host_looks": hosts.then_some(1),
         "native_drivers": super::natives::NATIVE_DRIVERS,
     })

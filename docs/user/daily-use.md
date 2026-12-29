@@ -2420,7 +2420,8 @@ session still asks you for its own permissions, as your Claude Code settings say
 
 A session oso hosts can restart oso through its `restart` tool, after it installed a build: it
 runs `M-x oso-restart`'s path, with the same refusals, checks and waits, and carries the same
-terminals, sessions and unsaved text. It asks you first, naming the work it would end and any
+terminals, sessions and unsaved text. It asks you first, naming the work it would end, how many
+outputs of your shell commands that may hold a secret it would not keep, and any
 setting of `config.toml` that would apply only from a start and has changed since this one, such
 as `[agent-channel] start`. `agents_restart_without_asking` lets a session you started restart
 oso without asking, once a new build is in place and no such setting has changed; otherwise it
@@ -2614,6 +2615,9 @@ sends the output alone. Once the command has ended, `d` on it takes the output o
 for that `a`; some secrets do not look like one, so read before you send. Of a long output the first 4 KiB and the last 20 KiB go, and the
 message says what was left out. In the conversation the sent output is one line under your message, which `TAB` opens. The output of a command
 that still runs goes with a later message, once it has ended.
+
+`oso-restart` keeps the outputs that wait for your next message, but not one that may hold a secret. It asks first and says how many of those
+there are; after a restart that asked you nothing, such as one of a session's, the echo area says it. When you quit oso, every output you have not sent is gone, and oso does not ask about it.
 
 oso runs at one press only what you typed. If the `!` was pasted, dictated, or brought back by `M-p`, an undo or a restart, the first
 `C-c C-c` runs nothing and says what would run and where; press it again to run it. The same goes for a command that the composer does

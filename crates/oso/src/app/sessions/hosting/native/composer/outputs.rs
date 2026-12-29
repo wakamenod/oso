@@ -10,6 +10,8 @@
 //! - What a command wrote is kept here as it ended, whatever becomes of its buffer.
 //! - A slash command, a side question and another shell command take none.
 
+mod carried;
+
 use super::shell::Commands;
 use super::{Composing, SessionKey};
 use crate::app::App;
@@ -47,6 +49,12 @@ impl Commands {
             stands,
         });
         stands
+    }
+
+    /// How many wait for the person to let them go, as they may hold a secret.
+    pub(super) fn held(&self) -> usize {
+        let held = self.outputs.iter().filter(|it| it.stands == Goes::Held);
+        held.count()
     }
 
     /// The outputs that go with the next message, in the order the commands ended.
@@ -129,6 +137,7 @@ impl App {
             return;
         };
         waiting.stands = to;
+        (self.editor).set_session_outputs_held(native.buffer, shell.held());
         shell.shows_goes(number, to);
         let change = native.rows.shelled_goes(number, to);
         draw(&mut self.editor, native, change);
