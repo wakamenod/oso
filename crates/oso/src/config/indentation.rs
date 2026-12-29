@@ -63,7 +63,15 @@ impl ModeIndent {
 }
 
 /// `[modes]`: each mode's, in the order of [`MODES`].
-pub type Modes = [ModeIndent; MODE_COUNT];
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Modes(pub [ModeIndent; MODE_COUNT]);
+
+/// By hand, as an array has a default only up to 32 entries.
+impl Default for Modes {
+    fn default() -> Self {
+        Self([ModeIndent::default(); MODE_COUNT])
+    }
+}
 
 /// `[indent]`.
 pub(super) fn indent(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Indent {
@@ -92,7 +100,7 @@ pub(super) fn modes(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Modes {
             unknown(found, name.span().start, key, "[modes]");
             continue;
         };
-        modes[index] = mode(value, &format!("[modes.{key}]"), found);
+        modes.0[index] = mode(value, &format!("[modes.{key}]"), found);
     }
     modes
 }

@@ -76,6 +76,8 @@ pub enum Mode {
     Groovy,
     /// Objective-C source, and Objective-C++ (ADR 0364).
     ObjectiveC,
+    /// Haskell source (ADR 0375).
+    Haskell,
     /// A Makefile, whose recipe lines keep the TAB they start with (ADR 0349).
     Makefile,
     /// A Dockerfile or a Containerfile (ADR 0349).
@@ -311,6 +313,7 @@ impl Mode {
             Self::Kotlin => "Kotlin",
             Self::Groovy => "Groovy",
             Self::ObjectiveC => "Objective-C",
+            Self::Haskell => "Haskell",
             Self::Makefile => "Makefile",
             Self::Dockerfile => "Dockerfile",
             Self::Just => "Just",
@@ -678,6 +681,28 @@ mod tests {
         }
         assert_eq!(Mode::Groovy.name(), "Groovy");
         assert_eq!(Mode::Groovy.default_indent(), Mode::Java.default_indent());
+    }
+
+    #[test]
+    fn haskell_files_have_their_mode() {
+        let mode = |path: &str| Mode::for_path(Path::new(path));
+        for (path, expected) in [
+            ("/p/app/Main.hs", Mode::Haskell),
+            ("/p/MAIN.HS", Mode::Haskell),
+            ("/p/src/A.hs-boot", Mode::Haskell),
+            ("/p/src/Bits.hsc", Mode::Haskell),
+            ("/p/.ghci", Mode::Fundamental),
+            ("/p/hs", Mode::Fundamental),
+            // Text around the code, and other languages: ADR 0375's later steps.
+            ("/p/src/A.lhs", Mode::Fundamental),
+            ("/p/a.cabal", Mode::Fundamental),
+            ("/p/cabal.project", Mode::Fundamental),
+            ("/p/stack.yaml", Mode::Yaml),
+        ] {
+            assert_eq!(mode(path), expected, "{path}");
+        }
+        assert_eq!(Mode::Haskell.name(), "Haskell");
+        assert_eq!(Mode::Haskell.default_indent(), Mode::Dart.default_indent());
     }
 
     #[test]

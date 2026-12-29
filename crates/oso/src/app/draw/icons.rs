@@ -68,6 +68,7 @@ pub(in crate::app) fn of_file(path: &str) -> (Icon, Face) {
         Mode::Kotlin => (Icon::Kotlin, Face::IconMagenta),
         Mode::Groovy => (Icon::Groovy, Face::IconCyan),
         Mode::ObjectiveC => (Icon::ObjectiveC, Face::IconBlue),
+        Mode::Haskell => (Icon::Haskell, Face::IconMagenta),
         Mode::Dockerfile => (Icon::Docker, Face::IconSky),
         Mode::EmacsLisp => (Icon::Emacs, Face::IconMagenta),
         Mode::Lua => (Icon::Lua, Face::IconBlue),
@@ -104,6 +105,7 @@ mod tests {
         assert_eq!(icon("Jenkinsfile"), Icon::Groovy);
         assert_eq!(icon("main.m"), Icon::ObjectiveC);
         assert_eq!(icon("Bridge.mm"), Icon::ObjectiveC);
+        assert_eq!(icon("Main.hs"), Icon::Haskell);
         assert_eq!(icon("Info.plist"), Icon::Xml);
         assert_eq!(icon("App.vue"), Icon::Vue);
         assert_eq!(icon("index.php"), Icon::Php);

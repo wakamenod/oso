@@ -106,6 +106,7 @@ fn language_id(mode: Mode, path: &std::path::Path) -> &'static str {
         Mode::Groovy => "groovy",
         Mode::ObjectiveC if is("m") => "objective-c",
         Mode::ObjectiveC => "objective-cpp",
+        Mode::Haskell => "haskell",
         Mode::Makefile => "makefile",
         Mode::Dockerfile => "dockerfile",
         Mode::Just => "just",

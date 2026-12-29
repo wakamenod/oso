@@ -58,6 +58,7 @@ every_mode!(
     Php,
     Blade,
     ObjectiveC,
+    Haskell,
     CopyList,
     CopyView,
     Brief,

@@ -38,6 +38,7 @@ fn each_mode_command_sets_the_current_buffers_mode_and_says_so() {
         ("kotlin-mode", Mode::Kotlin),
         ("groovy-mode", Mode::Groovy),
         ("objc-mode", Mode::ObjectiveC),
+        ("haskell-mode", Mode::Haskell),
         ("makefile-mode", Mode::Makefile),
         ("dockerfile-mode", Mode::Dockerfile),
         ("just-mode", Mode::Just),

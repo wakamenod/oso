@@ -103,6 +103,7 @@ Tarball `devicon-2.18.0.tgz`, npm integrity
 | `docker-plain` | Dockerfiles |
 | `emacs-original` | Emacs Lisp |
 | `go-plain` | Go |
+| `haskell-plain` | Haskell |
 | `html5-plain` | HTML |
 | `java-plain` | Java |
 | `javascript-plain` | JavaScript |

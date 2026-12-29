@@ -562,14 +562,14 @@ indent-size = 4
     let settings = &loaded.settings;
     assert_eq!(settings.indent.electric, Some(false));
     assert_eq!(
-        settings.modes[0],
+        settings.modes.0[0],
         ModeIndent {
             indent_size: Some(2),
             style: Some(Style::Tabs),
             tab_width: Some(4),
         }
     );
-    assert_eq!(settings.modes[1], ModeIndent::default());
+    assert_eq!(settings.modes.0[1], ModeIndent::default());
 }
 
 #[test]
@@ -587,7 +587,7 @@ fn an_indentation_width_in_another_form_is_reported_and_not_used() {
         ]
     );
     assert_eq!(
-        loaded.settings.modes,
+        loaded.settings.modes.0,
         [super::indentation::ModeIndent::default(); super::MODE_COUNT]
     );
 }

@@ -380,7 +380,7 @@ impl InForce {
             ),
             org_link_descriptive: or(settings.org.link_descriptive, compiled.org_link_descriptive),
             mode_indents: std::array::from_fn(|index| {
-                let mode = settings.modes[index];
+                let mode = settings.modes.0[index];
                 (mode.over(compiled.mode_indents[index].0), mode.origins())
             }),
             sessions: settings.sessions.clone(),

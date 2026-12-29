@@ -17,6 +17,7 @@
 mod above;
 mod ends;
 mod finder;
+mod haskell;
 mod lines;
 mod ranges;
 
@@ -276,6 +277,9 @@ impl<'a> ByLines<'a> {
             if !code {
                 return Ok(None);
             }
+        }
+        if table == Table::Haskell && !self.starts_declaration(line, text, budget)? {
+            return Ok(None);
         }
         Ok(Some(Found {
             line: line.start,

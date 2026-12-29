@@ -309,8 +309,8 @@ inside a string, comment or heredoc. `C-z` takes the `end` back with the line br
 Brackets and quotes go in pairs, as with Emacs's `electric-pair-mode` or smartparens: typing `(`
 gives `(|)` with the cursor between, typing `)` there steps over the closer, and `DEL` between an
 empty pair deletes both. With a region shown, `(` or `"` wraps it. `'` pairs only in languages
-whose strings or characters it quotes (not Rust, not prose), and `` ` `` in Markdown, Go,
-JavaScript, TypeScript, Ruby and shell scripts, and in commit, pull request and review messages,
+whose strings or characters it quotes (not Rust, not Haskell, not prose), and `` ` `` in Markdown, Go,
+JavaScript, TypeScript, Ruby, Haskell and shell scripts, and in commit, pull request and review messages,
 a session's composer and a brief, which are read as Markdown. Nothing pairs before a letter or a digit, or a
 quote inside a string. It is on by default; turn it off with:
 

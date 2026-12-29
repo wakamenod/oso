@@ -104,6 +104,7 @@ fn each_mode_comments_with_its_markers() {
         (Mode::Dockerfile, "# a\n"),
         (Mode::Just, "# a\n"),
         (Mode::Sql, "-- a\n"),
+        (Mode::Haskell, "-- a\n"),
         (Mode::Bash, "# a\n"),
         (Mode::Toml, "# a\n"),
         (Mode::Yaml, "# a\n"),

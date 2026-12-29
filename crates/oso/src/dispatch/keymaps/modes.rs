@@ -387,6 +387,7 @@ impl Modes {
             | Mode::Kotlin
             | Mode::Groovy
             | Mode::ObjectiveC
+            | Mode::Haskell
             | Mode::Makefile
             | Mode::Dockerfile
             | Mode::Just
