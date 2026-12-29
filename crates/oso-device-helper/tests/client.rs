@@ -34,12 +34,15 @@ mod unix {
 
     /// What the UDID of a device begins with whose touches go to the file the rest names.
     const TOUCHED: &str = "touched ";
+    /// The same of a device that takes [`SLOW_TOUCH`] for each.
+    const SLOW: &str = "slow ";
+    const SLOW_TOUCH: Duration = Duration::from_secs(1);
 
     const PATIENCE: Duration = Duration::from_secs(20);
 
-    /// How long the made-up device takes for a touch, and the moves that take it 1.5 s.
+    /// How long the made-up device takes for a touch, and the moves that take it 3.6 s.
     const TOUCH: Duration = Duration::from_millis(30);
-    const MOVES: u16 = 50;
+    const MOVES: u16 = 120;
 
     /// How many pictures the moving screen shows before it stays.
     const PICTURES: u32 = 500;
@@ -71,9 +74,14 @@ mod unix {
     struct MadeUp(Arc<Mutex<(Now, u32)>>, String, bool);
 
     impl MadeUp {
+        /// The file that gets a line for each touch.
+        fn log(&self) -> Option<&str> {
+            (self.1.strip_prefix(TOUCHED)).or_else(|| self.1.strip_prefix(SLOW))
+        }
+
         /// Writes what the device got into the file its UDID names, if it does.
         fn notes(&self, line: &str) {
-            if let Some(path) = self.1.strip_prefix(TOUCHED) {
+            if let Some(path) = self.log() {
                 let log = std::fs::File::options()
                     .create(true)
                     .append(true)
@@ -122,12 +130,16 @@ mod unix {
 
         fn hands(&mut self) -> Option<bool> {
             // The others say nothing of it.
-            self.1.strip_prefix(TOUCHED).map(|_| true)
+            self.log().map(|_| true)
         }
 
         fn touch(&mut self, finger: Finger, at: Point) {
             // Slower than oso's end of it.
-            std::thread::sleep(TOUCH);
+            std::thread::sleep(if self.1.starts_with(SLOW) {
+                SLOW_TOUCH
+            } else {
+                TOUCH
+            });
             self.notes(&format!("{finger:?} {}", at.x));
         }
 
@@ -337,8 +349,8 @@ mod unix {
             let ms = took.as_millis();
             let _ = writeln!(std::io::stderr(), "{udid}: gone {ms} ms after oso");
             assert!(good, "{udid}");
-            // Half a second at most, and room for a loaded machine.
-            assert!(took < Duration::from_secs(5), "{udid}: {took:?}");
+            // 3 s at most, and room for a loaded machine.
+            assert!(took < Duration::from_secs(10), "{udid}: {took:?}");
         }
     }
 
@@ -362,10 +374,11 @@ mod unix {
                 std::thread::sleep(Duration::from_millis(5));
             }
         };
-        // Left down, and lifted at the last moment: either way the device sees its end.
-        for lifts in [false, true] {
+        // Left down, and lifted at the last moment, also with a helper that needs a second for it, as
+        // on a busy Mac: each time the device sees its end.
+        for (udid, lifts) in [(TOUCHED, false), (TOUCHED, true), (SLOW, false)] {
             let _ = std::fs::remove_file(&log);
-            let live = oso.live(&format!("{TOUCHED}{}", log.display()));
+            let live = oso.live(&format!("{udid}{}", log.display()));
             oso.until(&live, "touches", |live| live.hands() == Some(true));
             assert!(live.touch(Finger::Down, Point { x: 7, y: 0 }));
             comes_to("Down 7\n");
@@ -405,7 +418,7 @@ mod unix {
             }
             drop(oso);
             let (took, good) = ends(&mut child, "killed");
-            assert!(good && took < Duration::from_secs(5), "{took:?}");
+            assert!(good && took < Duration::from_secs(10), "{took:?}");
             let touched = std::fs::read_to_string(&log).unwrap();
             assert!(touched.ends_with(&format!("\nUp {MOVES}\n")), "{touched}");
             assert!(!touched.contains("Home") && !touched.contains("Down 7"));
