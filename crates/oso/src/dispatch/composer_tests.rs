@@ -77,7 +77,7 @@ fn the_transcripts_letters_go_to_the_composer_and_act_on_a_queued_message() {
     send(
         &mut d,
         &mut editor,
-        "i e d M-<up> M-<down> C-c C-q C-c C-k C-c C-s",
+        "i e d a M-<up> M-<down> C-c C-q C-c C-k C-c C-s",
     );
     assert_eq!(
         actions(&mut editor),
@@ -85,6 +85,7 @@ fn the_transcripts_letters_go_to_the_composer_and_act_on_a_queued_message() {
             NativeAction::Compose,
             NativeAction::EditQueued,
             NativeAction::DropQueued,
+            NativeAction::SendOutput,
             NativeAction::MoveQueued(-1),
             NativeAction::MoveQueued(1),
             NativeAction::Queue,

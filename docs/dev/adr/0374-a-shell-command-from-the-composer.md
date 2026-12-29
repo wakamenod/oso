@@ -70,15 +70,22 @@ sends its output with the person's next message** (the author). It is the same f
 ### 4. What goes to the model
 
 - **The output goes with the next message, once** (the author). The composer's row says so before the press, as for a reference. `d` on the
-  command's row takes it out, and `a` puts it in. An empty composer's send sends the output alone.
+  command's row takes it out, and `a` puts it in. An empty composer's send sends the output alone, unless a paused queue goes on with it.
+- **A send goes only with what the person was told,** as for a reference ([ADR 0373](0373-references-in-a-composers-message.md)). If the
+  row has not shown what goes, or it changed since, the first press sends nothing and says it.
+- **An output comes back with a message that did not go:** one taken out of the queue, dropped, or never read by the agent. It goes with the next.
+  A queued message that is edited keeps its own outputs, and takes no other.
+- **Over 64 KiB with the outputs, nothing is sent,** and the row says so. None is left out in silence: `d` takes one out.
 - **What a command that still runs wrote so far does not go, in this build.** The message leaves without it and the row says so. It goes with a later
   message, once the command has ended or was stopped.
-- A slash command and `/btw` take no output.
+- A slash command, `/btw` and another shell command take no output.
 - **Output that may hold a secret is held whole until `a` allows it** (the author). It is held when a line of it or the command looks like one, or
-  the command names a file that may hold them. Some secrets have no such look, and pass.
+  the command names a file that may hold them. A file's name in the output is no secret. Some secrets have no such look, and pass.
+- What is judged is what would go, and 4 KiB beside each cut, so that a cut parts no secret from its name.
 - **Of a long output the first and last parts go, and the message says what was left out** (the author). At most 24 KiB go for a command, 4 of
   its start and 20 of its end (the author). oso writes no output to a file.
 - It goes in a fence of its own under a line that says it is a command's output and not the person's words, escaped as all text oso composes.
+  How the command ended and what was left out stand outside every fence, so that no program can write them.
 - **The message sent shows it as one line that opens** (the author), as the output stands above it already.
 
 ### 5. What an agent can learn beside the message

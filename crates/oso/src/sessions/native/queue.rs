@@ -41,13 +41,25 @@ pub const MAX_QUEUED: usize = 20;
 pub struct Message {
     pub text: String,
     typed: Option<String>,
+    /// The person's shell commands whose output is in it, by their numbers (ADR 0374).
+    pub outputs: Vec<u64>,
 }
 
 impl Message {
     /// `text`, which `typed` in the composer stands for.
     pub fn new(text: String, typed: &str) -> Self {
         let typed = (text != typed).then(|| typed.to_owned());
-        Self { text, typed }
+        Self {
+            text,
+            typed,
+            outputs: Vec::new(),
+        }
+    }
+
+    /// It, with the outputs of the commands `outputs` in its text.
+    pub fn with_outputs(mut self, outputs: Vec<u64>) -> Self {
+        self.outputs = outputs;
+        self
     }
 
     /// What the person typed.
@@ -63,7 +75,11 @@ impl Message {
 
 impl From<String> for Message {
     fn from(text: String) -> Self {
-        Self { text, typed: None }
+        Self {
+            text,
+            typed: None,
+            outputs: Vec::new(),
+        }
     }
 }
 
@@ -440,13 +456,18 @@ impl Queue {
         self.paused = (!self.waiting.is_empty()).then_some(Pause::Ended);
     }
 
-    /// Takes message `id` out, as typed, for the composer.
-    pub fn take_back(&mut self, id: u64) -> Option<String> {
+    /// The message the person edits, as it waits.
+    pub fn edited(&self) -> Option<&Message> {
+        self.at(self.editing?).map(|at| &self.waiting[at].message)
+    }
+
+    /// Takes message `id` out: it goes back to the composer as typed, or is dropped.
+    pub fn take_back(&mut self, id: u64) -> Option<Message> {
         let at = self.at(id)?;
         if self.editing == Some(id) {
             self.editing = None;
         }
-        (self.waiting.remove(at)).map(|queued| queued.message.into_typed())
+        (self.waiting.remove(at)).map(|queued| queued.message)
     }
 
     /// Message `id`'s text as typed, for the composer to edit while it keeps its place.
@@ -459,11 +480,6 @@ impl Queue {
     /// The edit is given up: the message stays as it was.
     pub fn give_up_edit(&mut self) {
         self.editing = None;
-    }
-
-    /// Drops message `id`. Whether it waited.
-    pub fn drop_one(&mut self, id: u64) -> bool {
-        self.take_back(id).is_some()
     }
 
     /// Moves message `id` one place, as far as an end. Its place now, from 0, if it moved.

@@ -57,6 +57,8 @@ pub const NATIVE: &[(&str, &str)] = &[
     ("C-c C-k", "native-session-interrupt"),
     ("e", "native-queued-edit"),
     ("d", "native-queued-drop"),
+    // A shell command's output with the next message, which `d` takes out (ADR 0374).
+    ("a", "native-command-output"),
     ("M-<up>", "native-queued-up"),
     ("M-<down>", "native-queued-down"),
     // The prompt suggestion into the composer (part 3f): session mode leaves `C-c C-s` to a

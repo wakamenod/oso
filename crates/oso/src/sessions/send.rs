@@ -515,6 +515,7 @@ fn hint(text: &str) -> bool {
 mod escape;
 mod expanded;
 mod names;
+pub mod output;
 pub mod shell;
 
 pub use escape::{

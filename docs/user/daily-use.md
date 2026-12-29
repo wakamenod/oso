@@ -2100,7 +2100,8 @@ output in the order written.
 - When a command ends, a dired listing of its directory is listed again.
 - `C-x C-c` and `oso-restart` name the commands that run, and end them. A command that asks for
   a password fails at once, as there is no terminal to ask on: run it in `M-x terminal`.
-- Agents never run a shell command through oso, nor read its output buffers.
+- Agents never run a shell command through oso, nor read its output buffers. Only a session's `!` command's output goes to
+  that session, with your message.
 - Not on Windows yet.
 
 ## Running a build or tests
@@ -2588,8 +2589,14 @@ stands for, the message stops and says so.
 To run a shell command beside the conversation, type `!` first, as in `! cargo test`. The composer's edge turns pink, and the row under your
 text says `shell` and where the command runs. `C-c C-c` runs it with your shell, as `M-&` does
 (see [Shell commands](#shell-commands)), in the directory the session started in, at once even while Claude works. The conversation shows the
-command, the last lines it wrote and how it ended. On it, `RET` shows all it wrote and `d` stops it; a second `d` kills it at once. Neither the
-command nor its output goes to Claude, whose permissions are not asked either.
+command, the last lines it wrote and how it ended. On it, `RET` shows all it wrote and `d` stops it; a second `d` kills it at once. Claude's
+permissions are not asked.
+
+The output goes to Claude with your next message, once, and the row under your text says so before you send. `C-c C-c` in an empty composer
+sends the output alone. Once the command has ended, `d` on it takes the output out and `a` puts it in. An output that may hold a secret waits
+for that `a`; some secrets do not look like one, so read before you send. Of a long output the first 4 KiB and the last 20 KiB go, and the
+message says what was left out. In the conversation the sent output is one line under your message, which `TAB` opens. The output of a command
+that still runs goes with a later message, once it has ended.
 
 oso runs at one press only what you typed. If the `!` was pasted, dictated, or brought back by `M-p`, an undo or a restart, the first
 `C-c C-c` runs nothing and says what would run and where; press it again to run it. The same goes for a command that the composer does

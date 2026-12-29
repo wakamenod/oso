@@ -8,7 +8,7 @@
 //! out.
 //!
 //! - What the composer holds is measured before it is copied: nothing longer than
-//!   [`MAX_MESSAGE`] is copied out of it, and nothing is sent from a buffer that is no longer
+//!   `MAX_MESSAGE` is copied out of it, and nothing is sent from a buffer that is no longer
 //!   in `Composer` mode or that a yank turned secret.
 //! - The queue goes from one place, `queued`'s `send_waiting_queues`, after each event.
 //! - What holds it is logged by `queue_log`, counts and flags only, under its own target.
@@ -26,6 +26,7 @@
 mod composed;
 mod held;
 mod hidden;
+mod outputs;
 mod past;
 mod placeholder;
 mod queue_log;
@@ -52,7 +53,7 @@ use super::interrupting::Interrupted;
 use crate::app::App;
 use crate::app::sessions::withheld_draft;
 use crate::sessions::native::letters::Letters;
-use crate::sessions::native::queue::{MAX_MESSAGE, Message, Queue, Refusal, Sent, Turn};
+use crate::sessions::native::queue::{Message, Queue, Refusal, Sent, Turn};
 use crate::sessions::native::steering::Steering;
 use crate::sessions::state::Target;
 use crate::sessions::stream::NotSent;
@@ -245,6 +246,7 @@ impl App {
             NativeAction::CycleMode => self.native_cycle_mode(key),
             NativeAction::Open if self.shell_row_opens(key, offset) => {}
             NativeAction::DropQueued if self.shell_row_stops(key, offset) => {}
+            NativeAction::SendOutput => self.output_in(key, offset),
             NativeAction::Open => match offset.and_then(|at| self.queued_at(key, at)) {
                 Some(id) => self.queued_take_back(key, id),
                 None => return false,
@@ -313,25 +315,11 @@ impl App {
     /// or puts an edited queued message back in its place, as the queue's rules say, or as `way`
     /// has it. With `held`, a send that waited for a fix, its names stand for what they did then.
     pub(super) fn composer_send(&mut self, key: SessionKey, way: Way, held: Option<Stood>) {
-        let Some(id) = self.composer(key) else {
-            return;
+        let (id, typed) = match self.composer_draft(key) {
+            Some(Ok(draft)) => draft,
+            Some(Err(why)) => return self.editor.message(why),
+            None => return,
         };
-        let Some(buffer) = self.editor.buffer(id) else {
-            return;
-        };
-        if buffer.mode() != Mode::Composer {
-            return self.editor.message("This buffer is no longer the composer");
-        }
-        // A yank of a secret entry turns the message secret: it stays here, as a review
-        // message's does (ADR 0122).
-        if buffer.is_secret() {
-            return self.editor.message(SECRET);
-        }
-        // Measured before it is copied.
-        if buffer.text().len() > MAX_MESSAGE {
-            return self.editor.message(TOO_LONG);
-        }
-        let typed = buffer.text().to_string();
         if self.command_from_composer(key, id, &typed, held.is_some()) {
             return;
         }
@@ -349,14 +337,19 @@ impl App {
         if self.slash_refused(key, &message) || self.set_from_composer(key, &message) {
             return;
         }
-        let (Some(turn), Some(native)) = (self.turn(key), self.hosting.natives.map.get_mut(&key))
-        else {
+        let Some(turn) = self.turn(key) else {
             return;
         };
         let taken = message.typed().to_owned();
+        let outputs = message.outputs.clone();
+        self.outputs_went(key, &outputs, false);
+        let Some(native) = self.hosting.natives.map.get_mut(&key) else {
+            return;
+        };
         let (sent, why) = steering::decided(native, message, turn, way);
         // Sent or queued: the window it was written in follows again.
         let mut went = true;
+        let back = matches!(sent, Sent::PutBack);
         match sent {
             Sent::Now(text) if self.deliver(key, &text) => self.sent_from_composer(key, &taken),
             // The person's text stays in the composer, and the queue waits for the person.
@@ -395,6 +388,9 @@ impl App {
                 went = false;
                 self.editor.message(not_queued(why));
             }
+        }
+        if !went && !back {
+            self.outputs_went(key, &outputs, true);
         }
         self.draw_queue(key);
         if went {
@@ -568,7 +564,7 @@ impl App {
 /// Why a message that holds secret text stays in the composer.
 const SECRET: &str = "The message holds secret text, which is not sent: C-x k drops it";
 
-/// Why a message past [`MAX_MESSAGE`] is not sent.
+/// Why a message past `MAX_MESSAGE` is not sent.
 const TOO_LONG: &str = "The message is over 64 KiB";
 
 /// What `C-c C-c` says as the queue refuses a message.

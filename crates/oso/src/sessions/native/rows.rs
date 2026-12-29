@@ -70,7 +70,7 @@ use changes::{ends, grow};
 pub use joined::Unread;
 pub use sent::Sending;
 use sent::Sent;
-pub use shelled::{How, Shelled};
+pub use shelled::{Goes, How, Shelled};
 pub use turns::{TurnPictures, Worked};
 
 /// The width a session's rows are drawn for before a window shows it, in cells.
@@ -395,9 +395,9 @@ impl Rows {
         );
         let gap = !joins && self.gap_next();
         self.rows.push(Row {
+            folded: folded || shelled::holds_outputs(&kind),
             kind,
             depth,
-            folded,
             gap,
             hidden: false,
             worked: None,

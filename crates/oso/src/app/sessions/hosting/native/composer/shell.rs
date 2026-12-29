@@ -22,6 +22,7 @@ use oso_core::editor::Editor;
 use oso_core::window::WindowId;
 
 use super::Composing;
+use super::outputs::Waiting;
 use crate::app::App;
 use crate::app::sessions::hosting::native::{Native, draw, put_tail};
 use crate::app::shell_command::text::{End, row_end};
@@ -29,8 +30,9 @@ use crate::commands::shell_command::in_background;
 use crate::sessions::driver::event::command::may_hold_secret;
 use crate::sessions::native::point::first_line;
 use crate::sessions::native::render::{Rendered, shelled_rows};
-use crate::sessions::native::rows::{How, Kind, Shelled};
+use crate::sessions::native::rows::{Goes, How, Kind, Shelled};
 use crate::sessions::native::tail::Part;
+use crate::sessions::send::output::Output;
 use crate::sessions::send::shell::{Press, SIGN, command, hides, spelled};
 use crate::sessions::worker::SessionKey;
 
@@ -55,6 +57,8 @@ pub(super) struct Commands {
     gap: bool,
     /// Where each is there.
     places: Vec<(u64, Range<usize>)>,
+    /// What they wrote, on its way to the session.
+    pub(super) outputs: Vec<Waiting>,
 }
 
 #[derive(Debug)]
@@ -68,16 +72,26 @@ impl Commands {
         (self.buffers.iter()).find_map(|(of, id)| (*of == number).then_some(*id))
     }
 
+    /// Whether command `number` still runs.
+    pub(super) fn runs(&self, number: u64) -> bool {
+        (self.live.iter()).any(|live| live.shown.number == number && !live.shown.ended())
+    }
+
+    /// Command `number` has no row yet: what stands for it says whether its output `goes`.
+    pub(super) fn shows_goes(&mut self, number: u64, goes: Goes) {
+        if let Some(live) = (self.live.iter_mut()).find(|live| live.shown.number == number) {
+            live.shown.goes = goes;
+            self.stale = true;
+        }
+    }
+
     /// Takes the buffers past what is kept out of it: the oldest of those that ended, but one that a
     /// window shows.
     fn let_go(&mut self, editor: &Editor) -> Vec<BufferId> {
-        let runs = |number| {
-            (self.live.iter()).any(|live| live.shown.number == number && !live.shown.ended())
-        };
         let size = |id| editor.buffer(id).map_or(0, |buffer| buffer.text().len());
         let (mut count, mut bytes, mut gone) = (0, 0, Vec::new());
         for &(number, id) in self.buffers.iter().rev() {
-            if runs(number) {
+            if self.runs(number) {
                 continue;
             }
             count += 1;
@@ -312,17 +326,25 @@ impl App {
             let Some(live) = live else {
                 continue;
             };
+            let buffer = self.editor.buffer(buffer);
             // Killed, it shows what it last did.
-            if let Some(buffer) = self.editor.buffer(buffer) {
+            if let Some(buffer) = buffer {
                 live.shown.wrote(last_lines(buffer));
             }
+            let mut output = None;
             if let Some(end) = end {
                 let (well, said) = row_end(end);
+                // A buffer killed took what goes with it.
+                output = buffer.map(|it| Output::of(&live.shown.command, it.text(), said.clone()));
                 live.shown.how = How::Ended {
                     well,
                     said,
                     millis: u64::try_from(live.began.elapsed().as_millis()).unwrap_or(u64::MAX),
                 };
+            }
+            if let Some((number, output)) = number.zip(output) {
+                let goes = shell.output_waits(number, &output, native.driver);
+                shell.shows_goes(number, goes);
             }
             shell.stale = true;
         }
@@ -383,7 +405,7 @@ impl App {
     }
 
     /// The number of the command whose lines byte `offset` of native session `key`'s transcript is on.
-    fn command_at(&self, key: SessionKey, offset: usize) -> Option<u64> {
+    pub(super) fn command_at(&self, key: SessionKey, offset: usize) -> Option<u64> {
         command_on(self.hosting.natives.map.get(&key)?, offset)
     }
 
@@ -402,13 +424,18 @@ impl App {
         true
     }
 
-    /// `d` on a command's row stops it, and a second one kills it. Whether point is on one.
+    /// `d` on a command's row stops it, and a second one kills it; of one that ended, it takes the output
+    /// out of the next message. Whether point is on one.
     pub(super) fn shell_row_stops(&mut self, key: SessionKey, offset: Option<usize>) -> bool {
         let Some(number) = offset.and_then(|at| self.command_at(key, at)) else {
             return false;
         };
         let shell =
             (self.hosting.natives.map.get_mut(&key)).map(|native| &mut native.composing.shell);
+        if shell.as_ref().is_none_or(|shell| !shell.runs(number)) {
+            self.output_out(key, number);
+            return true;
+        }
         let Some((shell, buffer)) = shell.and_then(|s| s.buffer(number).map(|id| (s, id))) else {
             self.editor.message("The command ended");
             return true;

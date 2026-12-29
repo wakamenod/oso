@@ -7,7 +7,7 @@ use std::ops::Range;
 
 use super::{Face, Rendered, blank_mark};
 use crate::sessions::native::doing::took;
-use crate::sessions::native::rows::{How, Shelled};
+use crate::sessions::native::rows::{Goes, How, Shelled};
 
 /// Puts `shelled`'s lines.
 pub(super) fn shelled_row(out: &mut Rendered, shelled: &Shelled) {
@@ -26,14 +26,27 @@ pub(super) fn shelled_row(out: &mut Rendered, shelled: &Shelled) {
         out.put(&format!("{before}{line}\n"), Some(Face::Dim));
     }
     let (said, face) = match &shelled.how {
-        How::Running => ("running · d stops it".to_owned(), Face::Running),
+        How::Running => (
+            "running · d stops it · output goes later".to_owned(),
+            Face::Running,
+        ),
         How::Stopping => ("stopping · d kills it".to_owned(), Face::Running),
         How::Ended { well, said, millis } => (
-            format!("{said} · {}", took(*millis)),
+            format!("{said} · {}{}", took(*millis), goes(shelled.goes)),
             if *well { Face::Dim } else { Face::Error },
         ),
     };
     out.put(&format!("  {said}\n"), Some(face));
+}
+
+/// What is said of an output that goes to the session, or may.
+fn goes(goes: Goes) -> &'static str {
+    match goes {
+        Goes::No => "",
+        Goes::Next => " · goes next · d takes it out",
+        Goes::Held => " · may hold a secret · a sends it",
+        Goes::Out => " · not sent · a sends it",
+    }
 }
 
 /// The lines of `commands`, which stand at the transcript's end, the first after a blank line if
@@ -74,7 +87,7 @@ mod tests {
         let twelve: String = (9..=20).map(|n| format!("  {n}\n")).collect();
         let first = format!(
             "\n! for f in *; do\n    echo $f\n  done\n  … RET shows all it wrote\n{twelve}  \
-             running · d stops it\n"
+             running · d stops it · output goes later\n"
         );
         assert_eq!(&out.text[places[0].1.clone()], first);
         assert_eq!(

@@ -82,6 +82,15 @@ pub struct Attaches {
 }
 
 impl Attaches {
+    /// A send would stop, for the reason `why`.
+    pub fn warning(why: &str) -> Self {
+        Self {
+            forms: vec![why.to_owned()],
+            telling: 0,
+            warns: true,
+        }
+    }
+
     /// The longest that fits in `columns` cells, else the shortest.
     pub fn at(&self, columns: usize) -> &str {
         let fits = self.forms.iter().find(|form| cells_of(form) <= columns);
@@ -120,13 +129,7 @@ impl Attaches {
 
 /// What is said of `draft`, whose names stand for `stands`; nothing without names.
 pub fn attaches(stands: &Stands, draft: &Draft<'_>) -> Option<Attaches> {
-    let warns = |why: &str| {
-        Some(Attaches {
-            forms: vec![why.to_owned()],
-            telling: 0,
-            warns: true,
-        })
-    };
+    let warns = |why: &str| Some(Attaches::warning(why));
     let mut goes = Vec::with_capacity(stands.len());
     for (_, stands) in stands {
         match stands {
@@ -294,6 +297,46 @@ struct Label<'a> {
     mixed: bool,
     /// The variables' names are said beside how many go.
     names: bool,
+}
+
+/// `row`, what is said of the names in a draft, with the outputs of the commands `names` that go with it
+/// too (ADR 0374), in all `bytes` with the draft.
+pub fn with_outputs(row: Option<Attaches>, names: &[String], bytes: usize) -> Option<Attaches> {
+    if names.is_empty() || row.as_ref().is_some_and(|row| row.warns) {
+        return row;
+    }
+    let count = names.len();
+    let (what, verb) = if count == 1 {
+        ("output", "goes")
+    } else {
+        ("outputs", "go")
+    };
+    let whole = format!("{what} of {} {verb} with it", names.join(", "));
+    if bytes > MAX_MESSAGE {
+        return Some(Attaches::warning(&format!(
+            "Over 64 KiB with the {what} of {}: d on a command's row takes one out",
+            names.join(", ")
+        )));
+    }
+    // Each command's own row says that it goes, so their number tells it.
+    let short = format!("{count} {what} {verb} with it");
+    let Some(row) = row else {
+        return Some(Attaches {
+            forms: vec![whole, short],
+            telling: 2,
+            warns: false,
+        });
+    };
+    let telling = row.telling + 1;
+    let first = format!("{} · {whole}", row.whole());
+    let forms = std::iter::once(first)
+        .chain(row.forms.iter().map(|form| format!("{form} · {short}")))
+        .collect();
+    Some(Attaches {
+        forms,
+        telling,
+        warns: false,
+    })
 }
 
 /// What each of `goes` is, with the directories before a file's name cut if `short`.
@@ -682,5 +725,57 @@ mod tests {
         assert_eq!(said(&stands, &refuses), ["No region in a.rs"]);
         assert!(!long.tells(200), "a reason tells no place");
         assert_eq!(attaches(&vec![], &plain()), None);
+    }
+
+    /// The outputs are said after the names, and their number alone tells what goes, as each command's
+    /// row says it too.
+    #[test]
+    fn outputs_are_named_and_counted_where_they_do_not_fit() {
+        let names = |count: usize| vec!["! ls".to_owned(); count];
+        let one = with_outputs(None, &names(1), 10).unwrap();
+        assert_eq!(one.whole(), "output of ! ls goes with it");
+        assert_eq!(one.at(20), "1 output goes with it");
+        assert!(one.tells(21) && !one.tells(20));
+        let two = with_outputs(None, &names(2), 10).unwrap();
+        assert_eq!(two.whole(), "outputs of ! ls, ! ls go with it");
+        let named = attaches(&vec![lines("/w/src/a.rs", &[(3, 5)])], &plain()).unwrap();
+        let whole = named.whole().to_owned();
+        let both = with_outputs(Some(named.clone()), &names(2), 10).unwrap();
+        assert_eq!(
+            both.whole(),
+            format!("{whole} · outputs of ! ls, ! ls go with it")
+        );
+        assert!(
+            both.at(cells_of(&whole) + 25)
+                .ends_with(" · 2 outputs go with it")
+        );
+        // A narrow form that no longer tells the place does not with an output either.
+        assert_eq!(named.tells(12), both.tells(12 + 25));
+        assert_eq!(with_outputs(Some(named.clone()), &[], 10), Some(named));
+        assert!(
+            with_outputs(None, &names(1), MAX_MESSAGE + 1)
+                .unwrap()
+                .warns
+        );
+        let stops = with_outputs(Some(Attaches::warning("No file")), &names(1), 10);
+        assert_eq!(stops.unwrap().whole(), "No file");
+    }
+
+    #[test]
+    fn an_output_is_said_after_the_files_the_session_reads() {
+        let files = [named("/work/a.rs", Ok(Some(10)))];
+        let draft = Draft {
+            files: &files,
+            ..plain()
+        };
+        let read = attaches(&vec![], &draft).unwrap();
+        let both = with_outputs(Some(read.clone()), &["! ls".to_owned()], 10).unwrap();
+        assert_eq!(
+            both.whole(),
+            format!("{} · output of ! ls goes with it", read.whole())
+        );
+        assert!(both.tells(cells_of(both.whole())));
+        // Where the file's name does not fit, neither tells what goes.
+        assert_eq!(read.tells(9), both.tells(9 + 24));
     }
 }

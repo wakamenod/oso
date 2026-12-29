@@ -11,6 +11,7 @@ use oso_core::minibuffer::{cells_of, cut_to};
 
 use super::one_line;
 use crate::sessions::native::queue::{Pause, Queue};
+use crate::sessions::send::output::{outputs_of, parted};
 
 /// Between the heading's parts.
 const APART: &str = " · ";
@@ -101,9 +102,15 @@ pub fn queue_rows(queue: &Queue, keys: &QueueKeys, on_rows: bool, width: usize) 
     }
     let _ = writeln!(text, "{}", parts.join(APART));
     for (at, queued) in queue.waiting().enumerate() {
+        // Of a command's output sent alone, what it is of (ADR 0374).
+        let alone = (parted(&queued.message.text)).filter(|(wrote, _)| wrote.is_empty());
+        let of = alone.map(|(_, outputs)| outputs_of(outputs));
         let first = queued.message.text.lines().next().unwrap_or("");
-        let mut shown = one_line(first);
-        if first.len() < queued.message.text.trim_end().len() && !shown.ends_with('…') {
+        let mut shown = one_line(of.as_deref().unwrap_or(first));
+        if of.is_none()
+            && first.len() < queued.message.text.trim_end().len()
+            && !shown.ends_with('…')
+        {
             shown.push('…');
         }
         let editing = if queue.editing() == Some(queued.id) {

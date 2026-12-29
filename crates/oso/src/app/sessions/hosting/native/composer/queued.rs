@@ -319,9 +319,11 @@ impl App {
         let Some(native) = self.hosting.natives.map.get_mut(&key) else {
             return;
         };
-        let Some(mut taken) = native.composing.queue.take_back(id) else {
+        let Some(message) = native.composing.queue.take_back(id) else {
             return;
         };
+        self.outputs_went(key, &message.outputs, true);
+        let mut taken = message.into_typed();
         if !empty {
             taken.push_str("\n\n");
         }
@@ -356,7 +358,9 @@ impl App {
                 self.composer_go(key, true);
             }
             NativeAction::DropQueued => {
-                queue.drop_one(id);
+                let dropped = queue.take_back(id);
+                let outputs = dropped.map(|message| message.outputs).unwrap_or_default();
+                self.outputs_went(key, &outputs, true);
                 self.draw_queue(key);
             }
             NativeAction::MoveQueued(count) => {

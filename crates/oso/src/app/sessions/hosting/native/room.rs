@@ -28,7 +28,7 @@ use super::Native;
 use super::pictures::set_row_blocks;
 use crate::app::App;
 use crate::app::draw::{BARE_ROOM, SAID_ROOM};
-use crate::sessions::native::render::{self, sending_rows};
+use crate::sessions::native::render::{self, persons_lines, sending_rows};
 use crate::sessions::native::rows::{Kind, Row, RowChange};
 use crate::sessions::native::tail::Part;
 
@@ -75,7 +75,7 @@ pub(super) fn of_message(native: &Native, at: usize, first: usize) -> Vec<Block>
         return Vec::new();
     };
     // As `render` draws it: a blank line if it is set apart, then its lines, one at least.
-    let lines = text.lines().count().max(1);
+    let lines = persons_lines(text, row.folded);
     let gap = usize::from(row.gap);
     let said = |line| native.room.block(line, SAID_POINTS, SAID_ROOM);
     let above = row.gap.then(|| said(first));
