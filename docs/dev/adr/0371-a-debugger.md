@@ -50,6 +50,8 @@ design: it starts the program, can work out expressions in it, and may ask the e
   request from an adapter is refused. A step that needs one changes this, in this ADR.
 - **oso sends no expression by itself,** and none as a command for the debugger, which could be a shell's.
 - LLDB is told to take no script from a program's debug information. The person's own `~/.lldbinit` is read.
+- **LLDB is told to show a value as its declared type** and not to look for its real one (the author, 2026-12-29), in every program. With that
+  look, opening another thread's variables could leave the program hanging, as the third trial below says.
 - What an adapter sends is outside text: bounded, cleaned as a run's output, and never logged. A path opens by
   itself only if it is a regular file under the root.
 
@@ -203,6 +205,14 @@ The text for `security.md`, each start of a process, and the file for breakpoint
   A quit of oso, which then signalled the adapter, `debugserver` and the program at once, left the program's entry, dead
   but never waited for, twice in two cases. At a breakpoint the program also died of the breakpoint, with a crash report. That the
   debugger was gone before it let go of the program is read from oso's code, not proven, so a quit now asks first.
+- **A third trial, on 2026-12-29,** by oso itself with a C program in which three threads wait for a signal: nine starts, on the same Mac.
+  - With another thread's variables asked for as oso did until then, the program hung after `continue` in 3 of 3 starts: two of the threads never
+    got the signal, which had been sent. With the question kept from LLDB, it hung in 0 of 3. With the question asked and
+    `target.prefer-dynamic-value no-dynamic-values` set, it hung in 0 of 3, and the thread's variables showed as well.
+  - The likely reason is that LLDB lets the program run for a moment to learn a value's real type. The number of signals that LLDB counted fits that, but
+    it was not seen directly. Other programs were not tried.
+  - **What the setting costs in C++, Objective-C and Swift is not known yet.** A value there may show as its declared type where it showed
+    as its real one before. That needs a trial of its own.
 - An exit during a debugging session can take a second longer.
 - A file written with the same time, size and identity as before is taken for the same, as a save takes it.
 
