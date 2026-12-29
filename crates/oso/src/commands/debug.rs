@@ -9,7 +9,7 @@
 use oso_core::buffer::{BufferId, Mode};
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
 use oso_core::editor::{DebugRequest, DebugStep, Editor};
-use oso_core::minibuffer::KeyAnswer;
+use oso_core::minibuffer::{KeyAnswer, PromptId};
 
 use super::shell_command::PLACE_CELLS;
 
@@ -41,7 +41,7 @@ const SECRET: &str = "What may be secret is not given to a debugger";
 pub const COMMANDS: &[Command] = &[
     Command {
         name: DEBUG,
-        doc: "Run a program of this buffer's project under the debugger: `lldb-dap`, for Rust, C, C++, Objective-C and Swift.\n\nIt asks for the program with its arguments, such as `target/debug/shop --port 0`, which no shell reads, and then for the build that makes it. A line that begins with `cargo run`, such as `cargo run --bin shop -- --port 0`, needs no build named: oso builds it with full debug information and debugs the program that cargo names. The build runs first, as `compile` does, and the program starts only if it passed. It stops at the breakpoints that `debug-toggle-breakpoint` set. Where oso did not see the program built, it asks once whether it was built from the files as they are now, as breakpoints would stop at wrong lines otherwise.\n\nOnly in a project you trust, and only a program under its root. The variables of your shell are not passed to it. One goes on for a project, and two in all. Agents never see what it prints or where it stops.",
+        doc: "Run a program of this buffer's project under the debugger: `lldb-dap`, for Rust, C, C++, Objective-C and Swift.\n\nIt asks for the program with its arguments, such as `target/debug/shop --port 0`, which no shell reads, and then for the build that makes it. A line that begins with `cargo run`, such as `cargo run --bin shop -- --port 0`, needs no build named: oso builds it with full debug information and debugs the program that cargo names. In a project you trust, the prompt lists such a line for each of its Rust programs, those of this file's package first; `TAB` takes one to add arguments. The build runs first, as `compile` does, and the program starts only if it passed. It stops at the breakpoints that `debug-toggle-breakpoint` set. Where oso did not see the program built, it asks once whether it was built from the files as they are now, as breakpoints would stop at wrong lines otherwise.\n\nOnly in a project you trust, and only a program under its root. The variables of your shell are not passed to it. One goes on for a project, and two in all. Agents never see what it prints or where it stops.",
         args: ArgSpec::Text {
             prompt: "Debug: ",
             history: "debug",
@@ -207,6 +207,15 @@ pub(crate) fn prompt_label(editor: &Editor, name: &str) -> Option<String> {
     let root = editor.run_root(editor.tiled().0.buffer());
     let shown = super::shown_place(&root, editor.home(), PLACE_CELLS);
     Some(format!("Debug in {shown}: "))
+}
+
+/// Asks the host for the project's programs in `prompt`, if the person trusts the project.
+pub(crate) fn prompt_opened(editor: &mut Editor, prompt: PromptId) {
+    let buffer = editor.tiled().0.buffer();
+    let root = editor.run_root(buffer);
+    if !cfg!(windows) && !editor.shows_secret() && editor.is_trusted_root(&root) {
+        editor.request_debug(DebugRequest::Offer { buffer, prompt });
+    }
 }
 
 fn start(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {

@@ -2446,6 +2446,9 @@ pub oso_core::editor::DebugRequest::Go
 pub oso_core::editor::DebugRequest::Go::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::DebugRequest::Go::by: oso_core::editor::DebugStep
 pub oso_core::editor::DebugRequest::Made(bool)
+pub oso_core::editor::DebugRequest::Offer
+pub oso_core::editor::DebugRequest::Offer::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::DebugRequest::Offer::prompt: oso_core::minibuffer::PromptId
 pub oso_core::editor::DebugRequest::Quit
 pub oso_core::editor::DebugRequest::Quit::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::DebugRequest::Replace

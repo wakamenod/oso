@@ -16,6 +16,7 @@ use super::Editor;
 use super::runs::in_root;
 use super::shell_command::MAX_ASYNC_OUTPUT;
 use crate::buffer::{Buffer, BufferId, Mode, Unplaced};
+use crate::minibuffer::PromptId;
 
 mod handed;
 mod marks;
@@ -33,6 +34,8 @@ pub enum DebugRequest {
     /// Debug the program that `line` names with its arguments, in the project `buffer` is in, once the
     /// build is known.
     Start { buffer: BufferId, line: String },
+    /// The prompt for that line opened from `buffer`, in a trusted project: list the project's programs.
+    Offer { buffer: BufferId, prompt: PromptId },
     /// Run `command` first for the program that waits for it, or nothing if it is empty.
     Build { command: String },
     /// The person said whether the program that waits was built from the files as they are.

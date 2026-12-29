@@ -40,6 +40,8 @@ design: it starts the program, can work out expressions in it, and may ask the e
 - **A line that begins with `cargo run`** (the author, 2026-12-29) is understood where the program is asked for. oso runs `cargo build` with the same words
   itself, and debugs the program that cargo names, in the directory where a shell would run it. A word it does not know is refused, never
   dropped. A runner and variables in the project's settings of cargo are not used, and the output says so.
+- **The prompt lists the project's Rust programs** as such lines, those of the buffer's own package first, only in a trusted project. oso reads the
+  project's `Cargo.toml` files and the names of the files beside them; cargo is not run for it. No row is chosen until the person moves to it.
 - The program's words are split without a shell, as in [ADR 0343](0343-dart-and-flutter.md), and the program is a
   regular file under the project's root, links followed.
 - One session a root, two in all. A restart of oso cannot carry one: it is named and asked about, as a run is.
