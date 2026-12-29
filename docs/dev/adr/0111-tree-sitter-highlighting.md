@@ -6,8 +6,8 @@
   0359 (Kotlin); amended 2026-12-18 (a size limit of
   12 MiB, see "Amendment (2026-12-18)"), 2026-12-24 (a query's longest call, see "Amendment
   (2026-12-24)"), 2026-12-25 (two readings of a text, see "Amendment (2026-12-25)"), 2026-12-26
-  (definitions directly in the file, see "Amendment (2026-12-26)") and 2026-12-26 (a slow block of code, see
-  "Amendment (2026-12-26)")
+  (definitions directly in the file, see "Amendment (2026-12-26)"), 2026-12-26 (a slow block of code,
+  see "Amendment (2026-12-26)") and 2026-12-29 (a paused parse, see "Amendment (2026-12-29)")
 - Date: 2026-11-12
 
 ## Context
@@ -1154,3 +1154,23 @@ What holds now, of this ADR's passages:
   only if no block of code took most of it.
 - Q1's "a Markdown piece widens to the whole of each fence it meets": to one large fence at most.
 - Q6's "stops the document as too slow" and "only crafted text gets there": as above.
+
+## Amendment (2026-12-29): a paused parse
+
+A parse that a slice stopped and the next call went on with could end in another tree than the same
+text parsed in one call, and so in other colours. The author, on 2026-12-29, asked for the mend; oso's
+copy of tree-sitter has one more change for it.
+
+- **The cause:** three things were lost at a pause: the token the parser had in hand, with its place
+  among the readings of a text; the ranges that changed since the old tree, for a text whose parts
+  have a tree each (ADR 0366, ADR 0367, ADR 0372); and how far the balancing of the finished tree had
+  come, which left some nodes with a wrong end.
+- **The change:** the parser keeps them, and goes on from the step it was in. It pauses at the same
+  places as before, so slices and time limits are as they were. The copy and its change are described
+  in `patches/README.md`.
+- **The trees are the same,** node by node, hidden ones too, over 738 files in 11 languages, whole,
+  with a piece cut out, after an edit and after a change of ranges, paused at every 1st, 2nd, 3rd, 5th,
+  17th and 101st time the parser asks. Before, 19 of 4,428 whole parses differed, 154 cut ones, 123
+  after an edit and 1,832 after a change of ranges.
+- **What does not change:** a parse after an edit may still differ from a fresh one where the text
+  holds an error, as tree-sitter promises no more.

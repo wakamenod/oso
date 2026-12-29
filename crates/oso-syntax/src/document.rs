@@ -150,6 +150,9 @@ pub struct Document {
     max_piece: usize,
     /// What it tried to colour from small trees before its first parse was done (ADR 0278).
     first_screen: first_screen::Tried,
+    /// Every how many askings its parses pause too, in tests.
+    #[cfg(test)]
+    pause_every: Option<u32>,
 }
 
 impl Document {
@@ -191,6 +194,8 @@ impl Document {
             slow: slow::Slow::default(),
             max_piece: highlight::PIECE,
             first_screen: first_screen::Tried::default(),
+            #[cfg(test)]
+            pause_every: None,
         }
     }
 
@@ -377,7 +382,10 @@ impl Document {
         // The slice's end alone: a parse may pass its limit by one slice, which spares a thread
         // the system holds back a run of ever shorter calls as the limit nears (ADR 0172).
         let stopped = Cell::new(false);
-        let mut progress = until::<ParseState>(deadline, &stopped);
+        let progress = until::<ParseState>(deadline, &stopped);
+        #[cfg(test)]
+        let progress = pause_tests::or_every(self.pause_every, progress);
+        let mut progress = progress;
         let mut read = reader(&self.text, self.language.tail());
         let options = ParseOptions::new().progress_callback(&mut progress);
         let tree = self
@@ -621,6 +629,8 @@ mod lisp_lua_tests;
 mod make_tests;
 #[cfg(test)]
 mod markdown_tests;
+#[cfg(test)]
+mod pause_tests;
 #[cfg(test)]
 mod php_tests;
 #[cfg(test)]

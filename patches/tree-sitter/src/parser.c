@@ -111,6 +111,16 @@ struct TSParser {
   bool has_scanner_error;
   bool canceled_balancing;
   bool has_error;
+  // oso: the step that a pause stopped, so that the parse goes on from the same place.
+  struct {
+    Subtree lookahead;
+    StackVersion version;
+    uint32_t last_position;
+    bool active;
+    bool did_reuse;
+    bool allow_node_reuse;
+    unsigned balance_step;
+  } paused;
 };
 
 typedef struct {
@@ -1608,8 +1618,23 @@ static bool ts_parser__advance(
   Subtree lookahead = NULL_SUBTREE;
   TableEntry table_entry = {.action_count = 0};
 
+  // oso: a step that a pause stopped goes on with the token it had.
+  bool resumed = self->paused.active;
+  if (resumed) {
+    lookahead = self->paused.lookahead;
+    did_reuse = self->paused.did_reuse;
+    ts_language_table_entry(
+      self->language,
+      state,
+      lookahead.ptr ? ts_subtree_leaf_symbol(lookahead) : ts_builtin_sym_end,
+      &table_entry
+    );
+    self->paused.lookahead = NULL_SUBTREE;
+  }
+  self->paused.active = false;
+
   // If possible, reuse a node from the previous syntax tree.
-  if (allow_node_reuse) {
+  if (allow_node_reuse && !resumed) {
     lookahead = ts_parser__reuse_node(
       self, version, &state, position, last_external_token, &table_entry
     );
@@ -1617,14 +1642,14 @@ static bool ts_parser__advance(
 
   // If no node from the previous syntax tree could be reused, then try to
   // reuse the token previously returned by the lexer.
-  if (!lookahead.ptr) {
+  if (!lookahead.ptr && !resumed) {
     did_reuse = false;
     lookahead = ts_parser__get_cached_token(
       self, state, position, last_external_token, &table_entry
     );
   }
 
-  bool needs_lex = !lookahead.ptr;
+  bool needs_lex = !lookahead.ptr && !resumed;
   for (;;) {
     // Otherwise, re-run the lexer.
     if (needs_lex) {
@@ -1647,7 +1672,10 @@ static bool ts_parser__advance(
 
     // If a progress callback was provided, then check every
     // time a fixed number of parse actions has been processed.
-    if (!ts_parser__check_progress(self, &lookahead, &position, 1)) {
+    if (!ts_parser__check_progress(self, NULL, &position, 1)) {
+      self->paused.lookahead = lookahead;
+      self->paused.did_reuse = did_reuse;
+      self->paused.active = true;
       return false;
     }
 
@@ -1934,25 +1962,31 @@ static bool ts_parser__balance_subtree(TSParser *self) {
       self->tree_pool.tree_stack.size - 1
     );
 
-    if (tree.ptr->repeat_depth > 0) {
+    // oso: a tree that a pause left half balanced goes on with the next smaller step. Its depths
+    // no longer say how many steps are left, and one too many tears a repetition's element apart.
+    unsigned step = 0;
+    if (self->paused.balance_step > 0) {
+      step = self->paused.balance_step / 2;
+    } else if (tree.ptr->repeat_depth > 0) {
       Subtree child1 = ts_subtree_children(tree)[0];
       Subtree child2 = ts_subtree_children(tree)[tree.ptr->child_count - 1];
       long repeat_delta = (long)ts_subtree_repeat_depth(child1) - (long)ts_subtree_repeat_depth(child2);
       if (repeat_delta > 0) {
-        unsigned n = (unsigned)repeat_delta;
+        step = (unsigned)repeat_delta / 2;
+      }
+    }
+    self->paused.balance_step = 0;
 
-        for (unsigned i = n / 2; i > 0; i /= 2) {
-          ts_subtree_compress(tree, i, self->language, &self->tree_pool.tree_stack);
-          n -= i;
+    for (; step > 0; step /= 2) {
+      ts_subtree_compress(tree, step, self->language, &self->tree_pool.tree_stack);
 
-          // We scale the operation count increment in `ts_parser__check_progress` proportionately to the compression
-          // size since larger values of i take longer to process. Shifting by 4 empirically provides good check
-          // intervals (e.g. 193 operations when i=3100) to prevent blocking during large compressions.
-          uint8_t operations = i >> 4 > 0 ? i >> 4 : 1;
-          if (!ts_parser__check_progress(self, NULL, NULL, operations)) {
-            return false;
-          }
-        }
+      // We scale the operation count increment in `ts_parser__check_progress` proportionately to the compression
+      // size since larger values of step take longer to process. Shifting by 4 empirically provides good check
+      // intervals (e.g. 193 operations when step=3100) to prevent blocking during large compressions.
+      uint8_t operations = step >> 4 > 0 ? step >> 4 : 1;
+      if (!ts_parser__check_progress(self, NULL, NULL, operations)) {
+        self->paused.balance_step = step;
+        return false;
       }
     }
 
@@ -1972,6 +2006,7 @@ static bool ts_parser__balance_subtree(TSParser *self) {
 static bool ts_parser_has_outstanding_parse(TSParser *self) {
   return (
     self->canceled_balancing ||
+    self->paused.active ||
     self->external_scanner_payload ||
     ts_stack_state(self->stack, 0) != 1 ||
     ts_stack_node_count_since_error(self->stack, 0) != 0
@@ -2113,6 +2148,12 @@ void ts_parser_reset(TSParser *self) {
     ts_subtree_release(&self->tree_pool, self->finished_tree);
     self->finished_tree = NULL_SUBTREE;
   }
+  if (self->paused.lookahead.ptr) {
+    ts_subtree_release(&self->tree_pool, self->paused.lookahead);
+    self->paused.lookahead = NULL_SUBTREE;
+  }
+  self->paused.active = false;
+  self->paused.balance_step = 0;
   self->accept_count = 0;
   self->has_scanner_error = false;
   self->has_error = false;
@@ -2138,15 +2179,14 @@ TSTree *ts_parser_parse(
   }
 
   ts_lexer_set_input(&self->lexer, input);
-  array_clear(&self->included_range_differences);
-  self->included_range_difference_index = 0;
-
   self->operation_count = 0;
 
   if (ts_parser_has_outstanding_parse(self)) {
     LOG("resume_parsing");
     if (self->canceled_balancing) goto balance;
   } else {
+    array_clear(&self->included_range_differences);
+    self->included_range_difference_index = 0;
     ts_parser__external_scanner_create(self);
     if (self->has_scanner_error) goto exit;
 
@@ -2171,15 +2211,17 @@ TSTree *ts_parser_parse(
     }
   }
 
-  uint32_t position = 0, last_position = 0, version_count = 0;
+  bool resumed = self->paused.active;
+  uint32_t position = 0, last_position = resumed ? self->paused.last_position : 0, version_count = 0;
   do {
     for (
-      StackVersion version = 0;
+      StackVersion version = resumed ? self->paused.version : 0;
       version_count = ts_stack_version_count(self->stack),
       version < version_count;
       version++
     ) {
-      bool allow_node_reuse = version_count == 1;
+      bool allow_node_reuse = resumed ? self->paused.allow_node_reuse : version_count == 1;
+      resumed = false;
       while (ts_stack_is_active(self->stack, version)) {
         LOG(
           "process version:%u, version_count:%u, state:%d, row:%u, col:%u",
@@ -2192,6 +2234,9 @@ TSTree *ts_parser_parse(
 
         if (!ts_parser__advance(self, version, allow_node_reuse)) {
           if (self->has_scanner_error) goto exit;
+          self->paused.version = version;
+          self->paused.last_position = last_position;
+          self->paused.allow_node_reuse = allow_node_reuse;
           return NULL;
         }
 
