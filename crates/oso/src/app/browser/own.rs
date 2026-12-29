@@ -385,7 +385,7 @@ impl App {
             return false;
         };
         let shown = self.editor.prompt().is_some_and(|open| open.id() == prompt);
-        shown && crate::app::browser_update::drops(at, Instant::now(), repeat)
+        shown && crate::app::input::drops(at, Instant::now(), repeat)
     }
 }
 

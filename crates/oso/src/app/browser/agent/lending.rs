@@ -309,7 +309,7 @@ impl App {
             .editor
             .prompt()
             .is_some_and(|open| open.id() == *prompt);
-        shown && crate::app::browser_update::drops(*at, Instant::now(), repeat)
+        shown && crate::app::input::drops(*at, Instant::now(), repeat)
     }
 
     /// Ends the loan of `buffer`'s page for `why`, said and logged, if it is lent: true if so.

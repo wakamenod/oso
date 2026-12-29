@@ -33,6 +33,7 @@ mod frames;
 mod hands;
 mod hints;
 mod keys;
+mod lending;
 mod letters;
 mod live;
 #[cfg(feature = "dev")]
@@ -70,6 +71,7 @@ pub(in crate::app) struct Devices {
     touch: touch::Touch,
     keys: keys::Keys,
     hints: hints::Hints,
+    lending: lending::Lending,
     pasting: Option<paste::Pasting>,
     /// The person agreed to it as they left.
     shut_down_at_exit: bool,
@@ -138,6 +140,10 @@ impl App {
                 DeviceRequest::Rotate(buffer) => self.turn_device(buffer),
                 DeviceRequest::HandOver(buffer) => self.hand_keys_over(buffer),
                 DeviceRequest::Hints(buffer) => self.start_device_hints(buffer),
+                DeviceRequest::Lend(buffer) => self.lend_device(buffer),
+                DeviceRequest::EndLoan(buffer) => self.stop_lending_device(buffer),
+                DeviceRequest::LendTo(row) => self.device_borrower_chosen(&row),
+                DeviceRequest::ConfirmLend => self.device_lend_confirmed(),
                 DeviceRequest::Key { buffer, key } => self.typed_at_device(buffer, key.0),
                 DeviceRequest::Paste { buffer, paste } => self.paste_to_device(buffer, paste),
                 DeviceRequest::SavePicture { buffer, path } => self.save_picture(buffer, path),
@@ -166,6 +172,7 @@ impl App {
             self.settle_paste();
             self.note_devices();
         }
+        self.settle_device_loans();
         let waits = self.devices.shown.iter().any(|shown| shown.boot.is_some());
         (self.editor).set_device_waits(waits || self.waits_for_simulator());
     }

@@ -1,6 +1,6 @@
-//! Whom the person can lend something of theirs to (ADR 0206, B6c): every agent the channel let
+//! Whom the person can lend something of theirs to (ADR 0206, B6c; ADR 0357, step 7): every agent the channel let
 //! in and every session that runs, in one order, and the prompt they choose from. What is lent,
-//! a page, is its caller's.
+//! a page or a device, is its caller's.
 //!
 //! Must not depend on: what is lent, or the channel's sockets.
 //!
@@ -15,6 +15,7 @@ use oso_core::editor::{CompletionStyle, Editor};
 use oso_core::window::Window;
 
 use crate::app::App;
+use crate::app::one_line::one_line;
 use crate::channel::Connection;
 use crate::channel::question;
 use crate::sessions::hosted::Hosted;
@@ -72,7 +73,7 @@ fn rows(mut found: Vec<(String, u64, Place, To)>) -> Vec<Borrower> {
     found.sort_by_key(|(_, changed, place, _)| (place.group(), std::cmp::Reverse(*changed)));
     let mut rows: Vec<Borrower> = Vec::new();
     for (name, _, place, to) in found {
-        let mut name = plain(&name);
+        let mut name = one_line(&name);
         if rows.iter().any(|row| row.name == name) {
             let number = match to {
                 To::Connected(connection) => connection.number,
@@ -83,7 +84,7 @@ fn rows(mut found: Vec<(String, u64, Place, To)>) -> Vec<Borrower> {
         let place = match place {
             Place::At | Place::Shown => Some("on the screen".to_owned()),
             Place::SpaceInFront => Some("this space".to_owned()),
-            Place::Elsewhere(space) => space.map(|space| format!("space {}", plain(&space))),
+            Place::Elsewhere(space) => space.map(|space| format!("space {}", one_line(&space))),
             Place::Outside => Some("not one of oso's sessions".to_owned()),
         };
         let unconnected =
@@ -96,11 +97,6 @@ fn rows(mut found: Vec<(String, u64, Place, To)>) -> Vec<Borrower> {
         });
     }
     rows
-}
-
-/// `text` on one plain line, as every name an agent or a session gave is shown.
-fn plain(text: &str) -> String {
-    crate::app::browser::names::one_line(text)
 }
 
 /// The windows of the frame that show something. A session's composer keeps a window of its own,

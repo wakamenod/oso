@@ -2,9 +2,11 @@
 //!
 //! Must not depend on: a window, or what the modeline's other parts say.
 
+use super::super::devices::LENT;
 use super::GAP;
 use super::cut::keep_middle_from;
 use crate::buffer::{Buffer, Mode};
+use crate::minibuffer::cells_of;
 
 /// `--`, or `**` once modified, with `%` in the first place for a read-only buffer, as Emacs
 /// marks them.
@@ -42,8 +44,12 @@ pub(super) fn push_name(
         // the name's start joins, as the span is drawn.
         match label {
             Some((what, of)) => {
-                out.push_str(what);
-                out.push_str("  ");
+                // Too wide, a device lent to an agent says that alone, where no cut takes it.
+                let fits = cells_of(what) + 2 + cells_of(of) <= cells;
+                if fits || !of.starts_with(LENT) {
+                    out.push_str(what);
+                    out.push_str("  ");
+                }
                 out.push_str(of);
             }
             None => out.push_str(buffer.name()),

@@ -16,6 +16,8 @@ use std::fmt::Write as _;
 use oso_core::buffer::{PageKeys, PageLine, PageMark, PageSecurity};
 use oso_core::display_map::cell::is_invisible;
 
+pub(in crate::app) use super::super::one_line::one_line;
+
 /// The name of a page buffer for `address`: `*web*` alone if the page is `withheld` from agents
 /// (ADR 0198), whatever it shows; else `*web: <extension>*` for a loaded extension's page (B5),
 /// else after its host, as [`buffer_name`] says.
@@ -122,33 +124,6 @@ pub(super) fn without_userinfo(address: &str) -> String {
         .map_or(authority, |(_, host)| host);
     format!("{scheme}://{host}{path}")
 }
-
-/// A site's text on one line, as a prompt's label shows it: no control, bidi or invisible
-/// character, white space folded, at most [`MOST_SAID`] characters, with `…` past them.
-pub(in crate::app) fn one_line(text: &str) -> String {
-    let mut out = String::new();
-    let mut count = 0;
-    for c in text.chars().filter(|&c| !is_invisible(c)) {
-        let c = if c.is_control() || c.is_whitespace() {
-            ' '
-        } else {
-            c
-        };
-        if c == ' ' && (out.is_empty() || out.ends_with(' ')) {
-            continue;
-        }
-        if count == MOST_SAID {
-            out.push('…');
-            break;
-        }
-        out.push(c);
-        count += 1;
-    }
-    out.trim_end().to_owned()
-}
-
-/// The most characters of a site's text a prompt's label shows.
-const MOST_SAID: usize = 300;
 
 /// The most bytes of a title a modeline is given, as of a terminal's (ADR 0120).
 const NOTE_BYTES: usize = 256;

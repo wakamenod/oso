@@ -1,7 +1,7 @@
 //! Installing a verified CEF build, or in a dist a verified newer dist (ADR 0212, step 3), and
 //! rolling one back (ADR 0206, step B7b), on the UI thread: asking the person, as "Updates and signing" says (the one question that opens from a
 //! background result, amending ADR 0072), only once oso's window has the keyboard and nothing
-//! was typed for [`IDLE`], with keys in its first [`DEAF`] and key repeats dropped; then the
+//! was typed for [`IDLE`], with keys in its first [`crate::app::input::DEAF`] and key repeats dropped; then the
 //! staging thread, `oso-browser-install`, and the restart that swaps the staged copy in. What
 //! the updater's thread found at start (a rollback, a build waiting) comes here too.
 //!
@@ -15,6 +15,7 @@ use oso_core::editor::BrowserRequest;
 use oso_core::minibuffer::{Kind, PromptId};
 
 use crate::app::browser::{Bundle, Told, read_bundle};
+use crate::app::input::drops;
 use crate::app::{App, UserEvent};
 use crate::commands::browser::INSTALL_ANSWER;
 
@@ -26,9 +27,6 @@ use offer::{Asked, Offer, named_installed};
 
 /// How long the person must have typed nothing before the question opens on its own.
 const IDLE: Duration = Duration::from_secs(3);
-/// How long after the question opens keys are dropped, so that typing under way answers
-/// nothing.
-const DEAF: Duration = Duration::from_millis(500);
 /// How long what the list said for the question stands before it is fetched again.
 const FRESH: Duration = Duration::from_secs(600);
 
@@ -558,12 +556,6 @@ impl Asking {
     }
 }
 
-/// Whether a key at `now` is dropped by the question opened at `opened`: in its first [`DEAF`],
-/// or a held key's repeat.
-pub(in crate::app) fn drops(opened: Instant, now: Instant, repeat: bool) -> bool {
-    repeat || now.saturating_duration_since(opened) < DEAF
-}
-
 /// What the updater's thread found in `browser` for this oso's bundle: at start, with `own`
 /// as [`update::own_identity`] read it then, the rollback of a build that never started and
 /// what waits; after a check, with `None`, the build that waits.
@@ -602,7 +594,8 @@ mod tests {
 
     use oso_browser::update::{AppBuild, Waiting};
 
-    use super::{Asked, Asking, DEAF, IDLE, Offer, drops, named_installed};
+    use super::{Asked, Asking, IDLE, Offer, drops, named_installed};
+    use crate::app::input::DEAF;
 
     #[test]
     fn a_question_and_a_rollback_name_a_cef_build_or_a_dist() {

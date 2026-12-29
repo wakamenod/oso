@@ -2505,13 +2505,17 @@ impl core::marker::Copy for oso_core::editor::DebugStep
 impl core::marker::StructuralPartialEq for oso_core::editor::DebugStep
 pub enum oso_core::editor::DeviceRequest
 pub oso_core::editor::DeviceRequest::Choose(alloc::string::String)
+pub oso_core::editor::DeviceRequest::ConfirmLend
 pub oso_core::editor::DeviceRequest::ConfirmShutDown
+pub oso_core::editor::DeviceRequest::EndLoan(oso_core::buffer::BufferId)
 pub oso_core::editor::DeviceRequest::HandOver(oso_core::buffer::BufferId)
 pub oso_core::editor::DeviceRequest::Hints(oso_core::buffer::BufferId)
 pub oso_core::editor::DeviceRequest::Home(oso_core::buffer::BufferId)
 pub oso_core::editor::DeviceRequest::Key
 pub oso_core::editor::DeviceRequest::Key::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::DeviceRequest::Key::key: oso_core::editor::TypedKey
+pub oso_core::editor::DeviceRequest::Lend(oso_core::buffer::BufferId)
+pub oso_core::editor::DeviceRequest::LendTo(alloc::string::String)
 pub oso_core::editor::DeviceRequest::Lock(oso_core::buffer::BufferId)
 pub oso_core::editor::DeviceRequest::Open
 pub oso_core::editor::DeviceRequest::Paste
@@ -5239,6 +5243,7 @@ impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::add_device(&mut self, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> oso_core::buffer::BufferId
 pub fn oso_core::editor::Editor::device_hinted(&self) -> core::option::Option<oso_core::buffer::BufferId>
 pub fn oso_core::editor::Editor::device_key_quoted(&self) -> bool
+pub fn oso_core::editor::Editor::device_log(&mut self, &str)
 pub fn oso_core::editor::Editor::device_reads_keys(&self) -> core::option::Option<oso_core::buffer::BufferId>
 pub fn oso_core::editor::Editor::device_typed_at(&self) -> core::option::Option<oso_core::buffer::BufferId>
 pub fn oso_core::editor::Editor::device_waits(&self) -> bool
@@ -5248,6 +5253,7 @@ pub fn oso_core::editor::Editor::give_device_keys(&mut self) -> bool
 pub fn oso_core::editor::Editor::hint_device(&mut self, bool) -> bool
 pub fn oso_core::editor::Editor::quote_device_key(&mut self, bool)
 pub fn oso_core::editor::Editor::request_device(&mut self, oso_core::editor::DeviceRequest)
+pub fn oso_core::editor::Editor::set_device_lent(&mut self, oso_core::buffer::BufferId, bool)
 pub fn oso_core::editor::Editor::set_device_waits(&mut self, bool)
 pub fn oso_core::editor::Editor::set_devices_turned_on(&mut self, alloc::vec::Vec<alloc::string::String>)
 pub fn oso_core::editor::Editor::settle_device_keys(&mut self) -> bool

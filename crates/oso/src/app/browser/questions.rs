@@ -467,7 +467,7 @@ impl App {
         };
         let shown = self.editor.prompt().is_some_and(|p| p.id() == open.prompt);
         let now = std::time::Instant::now();
-        shown && crate::app::browser_update::drops(open.at, now, repeat)
+        shown && crate::app::input::drops(open.at, now, repeat)
     }
 
     /// The host of the address `page` shows, in ASCII, or `the page`.

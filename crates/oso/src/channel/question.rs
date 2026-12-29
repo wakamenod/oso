@@ -9,7 +9,7 @@ use oso_platform::control::{Peer, PeerProcess};
 
 /// The most characters of a session's name a question shows: past them its middle goes, so
 /// that a question naming it fits a frame 800 pixels wide (the author, 2026-12-05).
-#[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+#[cfg(target_os = "macos")]
 pub const MOST_SESSION_NAME: usize = 24;
 
 /// A process as the system names it, with its pid.
@@ -51,7 +51,7 @@ pub fn connection(peer: &Peer) -> String {
 /// the connection's question named, as `"claude" (pid 812)`, the process that started
 /// `oso mcp` rather than the bridge itself, or `oso mcp (pid 815)` when it has no parent
 /// that counts; `None` if the system named no process.
-#[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+#[cfg(target_os = "macos")]
 pub fn agent(peer: &Peer) -> Option<String> {
     let process = peer.process.as_ref()?;
     Some(if peer.runs_this_program {
@@ -63,7 +63,7 @@ pub fn agent(peer: &Peer) -> Option<String> {
 
 /// What a question names a session oso hosts by: `session NAME`, the name's middle going past
 /// [`MOST_SESSION_NAME`] characters; `*Agent*` keeps the whole name from its connection.
-#[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+#[cfg(target_os = "macos")]
 pub fn session(name: &str) -> String {
     let count = name.chars().count();
     if count <= MOST_SESSION_NAME {
@@ -139,7 +139,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    #[cfg(target_os = "macos")]
     fn the_agent_is_named_as_the_connection_question_named_it() {
         use super::agent;
         let bridge = Peer {
@@ -175,7 +175,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    #[cfg(target_os = "macos")]
     fn a_long_session_name_loses_its_middle() {
         use super::{MOST_SESSION_NAME, session};
         assert_eq!(session("oso-2"), "session oso-2");
