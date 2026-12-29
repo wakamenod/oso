@@ -1155,6 +1155,14 @@ features beyond the browser (T11).
   the search tap at once if they name one thing (the author, 2026-12-29), so an early letter can press what the
   person has not seen. The screen can also change between that last look and the tap. oso writes no setting in
   the device, and asking turned none of its accessibility settings on, tried once on one kind of phone.
+- **Lending a device** (ADR 0357, step 7) is the person's alone: `device-lend`, `Reach::Person`, after a `y` to a
+  question that names the agent and the device, cleaned, and says that it sees all the device shows, accounts signed in
+  there and what is typed there included, also while its window is not shown. The question drops keys in its first
+  500 ms, is not asked if the window would cut it, and at the `y` oso looks again whether the agent is connected and the
+  device live. The loan is of one device to one connection, which has one at a time. It ends when the person ends it,
+  the buffer is killed, the device goes off, the agent leaves, the channel stops, and at a restart. Each loan and its
+  end is a row in `*Device log*`, withheld from agents, with the agent's name, the device's, and nothing of what it
+  shows. An agent cannot ask for a loan. **A loan gives nothing yet:** no tool of an agent's looks at a device.
 - **Pasting to a device** (ADR 0357, step 4) runs only by the person's `device-paste`. It reads the newest
   kill, or the Mac's clipboard if another app wrote it later. oso reads the clipboard only then, and only its text.
   macOS gives a text only whole; oso keeps one of at most 1 MiB, and lets a longer one go at once and refuses the

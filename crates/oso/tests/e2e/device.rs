@@ -237,7 +237,7 @@ impl Flow {
 }
 
 /// The rows in view, as one line.
-fn text(state: &Value) -> String {
+pub(super) fn text(state: &Value) -> String {
     let rows = state["text"]["rows"].as_array().into_iter().flatten();
     rows.filter_map(Value::as_str).collect()
 }

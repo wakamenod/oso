@@ -5,6 +5,8 @@
 //! files. Input changes the editor and asks for a frame; what a key does is
 //! decided by the keymaps.
 
+#[cfg(target_os = "macos")]
+use std::time::Duration;
 use std::time::Instant;
 
 use oso_core::buffer::BufferId;
@@ -26,6 +28,18 @@ pub(super) const WHEEL_ROWS: f64 = 3.0;
 /// Columns one notch of a sideways wheel scrolls: about as far as the rows, since a
 /// cell is about half as wide as it is high.
 pub(super) const WHEEL_COLUMNS: f64 = 6.0;
+
+/// How long after a question of oso's own opens keys are dropped, so that typing under way answers
+/// nothing.
+#[cfg(target_os = "macos")]
+pub(super) const DEAF: Duration = Duration::from_millis(500);
+
+/// Whether a key at `now` is dropped by the question opened at `opened`: in its first [`DEAF`],
+/// or a held key's repeat.
+#[cfg(target_os = "macos")]
+pub(super) fn drops(opened: Instant, now: Instant, repeat: bool) -> bool {
+    repeat || now.saturating_duration_since(opened) < DEAF
+}
 
 /// Wheel and trackpad scrolling not yet worth a whole row or column, and the window it is
 /// for: a wheel over another window starts anew (ADR 0112).
@@ -202,10 +216,14 @@ impl App {
         }
     }
 
-    /// Whether the question to install a CEF build, or a page's question, just opened on its
-    /// own, drops a key or text: in its first moments, or a held key's repeat (ADR 0206, steps
-    /// B7b and B4e).
+    /// Whether the question to install a CEF build, a page's question, or the one to lend a device,
+    /// drops a key or text: in its first moments, or a held key's repeat (ADR 0206, steps B7b and
+    /// B4e; ADR 0357, step 7).
     pub(super) fn install_question_drops(&self, repeat: bool) -> bool {
+        #[cfg(target_os = "macos")]
+        if self.device_question_drops(repeat) {
+            return true;
+        }
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
         return self.browser_answer_dropped(repeat);
         #[cfg(not(all(feature = "browser", target_os = "macos", target_arch = "aarch64")))]

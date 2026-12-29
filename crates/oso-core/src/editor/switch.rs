@@ -233,7 +233,7 @@ impl Editor {
 
     /// Whether a person goes to `buffer`: one of the user's, or the internal buffers a person
     /// reads, `*Messages*`, the list of emergency copies, `*Agent*` (ADR 0088), `*LSP*`
-    /// (ADR 0138) and `*Browser log*` (ADR 0206, B6a).
+    /// (ADR 0138), `*Browser log*` (ADR 0206, B6a) and `*Device log*` (ADR 0357, step 7).
     pub(super) fn listed(&self, id: BufferId, buffer: &Buffer) -> bool {
         // A docked window's buffer, as a session's composer, is its host's (ADR 0170).
         if self.docked_buffer(id) {
@@ -245,6 +245,7 @@ impl Editor {
             || Some(id) == self.copies_buffer
             || Some(id) == self.agent_log_buffer()
             || Some(id) == self.browser_log_buffer()
+            || Some(id) == self.device_log_buffer()
             || Some(id) == self.server_log_buffer()
     }
 

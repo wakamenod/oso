@@ -57,6 +57,8 @@ mod log_gate;
 mod migemo;
 mod motion;
 mod notice;
+#[cfg(target_os = "macos")]
+mod one_line;
 mod opener;
 mod org;
 mod other_window;

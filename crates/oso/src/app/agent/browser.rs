@@ -43,7 +43,7 @@ impl App {
     /// a session oso hosts, else the process its connection's question named, as `"claude"
     /// (pid 123)` for the one that started `oso mcp` (B6c, `channel::question::agent`). A name
     /// is a process's or a session's text, for the caller to clean.
-    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    #[cfg(target_os = "macos")]
     pub(in crate::app) fn agents_named(&self) -> Vec<(String, Connection)> {
         let mut named = Vec::new();
         for &connection in &self.agent.connected {

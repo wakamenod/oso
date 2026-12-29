@@ -311,6 +311,11 @@ impl Shown {
         }
     }
 
+    /// Its picture is live, as its header says.
+    pub(super) fn is_live(&self) -> bool {
+        self.moving && matches!(self.state, State::On(_))
+    }
+
     /// Its picture is live, and it takes no touch.
     pub(super) fn refuses(&self) -> bool {
         self.moving && self.hands == Some(false)

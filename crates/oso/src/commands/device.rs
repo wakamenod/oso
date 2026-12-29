@@ -1,6 +1,6 @@
 //! The device pane's commands (ADR 0357): showing a simulator, a new still, saving one, shutting
-//! a device down, and who has the person's keys (step 4). They only ask: the host runs `simctl` on
-//! a thread of its own.
+//! a device down, who has the person's keys (step 4), and lending one to an agent (step 7). They
+//! only ask: the host runs `simctl` on a thread of its own.
 //!
 //! Must not depend on: processes, the file system or `bindings`; a command asks the host through
 //! the editor.
@@ -20,6 +20,13 @@ pub(crate) const CHOOSE_COMMAND: &str = "device-choose";
 /// The `y` of the question before the host shuts a device down.
 pub(crate) const SHUT_DOWN_COMMAND: &str = "device-shutdown-confirm";
 
+/// The prompt of which agent to lend a device to runs this with the row chosen.
+pub(crate) const LEND_ANSWER: &str = "device-lend-to";
+/// What that prompt says.
+pub(crate) const LEND_PROMPT: &str = "Lend this device to: ";
+/// The `y` of the question whether to lend a device.
+pub(crate) const LEND_YES: &str = "device-lend-confirm";
+
 const TOO_LARGE: &str = "Too large to paste into a device: over 1 MiB";
 
 /// Whether the prompt over `list` shows its rows in the order given: the devices that are on
@@ -33,7 +40,7 @@ pub(super) fn listed_in_given_order(list: &str) -> bool {
 pub(super) const COMMANDS: &[Command] = &[
     Command {
         name: "device-open",
-        doc: "Show an iOS simulator beside the code: a still picture, about two seconds behind.\n\nIt asks which one, those that are on first, and turns one on that is off, which takes most of a minute the first time. No Apple window opens. The device shows in the other window, in the buffer `*device: NAME*`, and the selection stays where it is. With one window, that is split, to the right if it has 80 columns or more, else below.\n\nA new still comes 2 seconds after the last one, while a window shows the device and oso has the focus. There, `g` takes one now, `s` saves one, `k` shuts the device down and `q` closes the window. While its picture is live, the mouse touches it: a click is a tap, a drag a drag, and the wheel a drag under the pointer. `h` presses its home button and `l` its lock button. `o` turns it on its side and back. `f` puts letters on what can be pressed. `i` or `RET` gives it your keys, `C-g` takes them back, and `M-v` pastes into it. oso asks before it shuts down what it turned on: when the buffer is killed and when you leave oso.\n\n`flutter-run` takes the simulator shown here when its package has no device of its own. It runs `xcrun simctl`, and `xcrun devicectl` to turn a device, which come with Xcode.",
+        doc: "Show an iOS simulator beside the code: a still picture, about two seconds behind.\n\nIt asks which one, those that are on first, and turns one on that is off, which takes most of a minute the first time. No Apple window opens. The device shows in the other window, in the buffer `*device: NAME*`, and the selection stays where it is. With one window, that is split, to the right if it has 80 columns or more, else below.\n\nA new still comes 2 seconds after the last one, while a window shows the device and oso has the focus. There, `g` takes one now, `s` saves one, `k` shuts the device down and `q` closes the window. While its picture is live, the mouse touches it: a click is a tap, a drag a drag, and the wheel a drag under the pointer. `h` presses its home button and `l` its lock button. `o` turns it on its side and back. `f` puts letters on what can be pressed. `a` lends it to an agent. `i` or `RET` gives it your keys, `C-g` takes them back, and `M-v` pastes into it. oso asks before it shuts down what it turned on: when the buffer is killed and when you leave oso.\n\n`flutter-run` takes the simulator shown here when its package has no device of its own. It runs `xcrun simctl`, and `xcrun devicectl` to turn a device, which come with Xcode.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: open,
@@ -157,6 +164,53 @@ pub(super) const COMMANDS: &[Command] = &[
         args: ArgSpec::CountAndClipboard,
         reach: Reach::Person,
         run: paste,
+        state: None,
+    },
+    Command {
+        name: "device-lend",
+        doc: "Lend the device in this window to an agent the agent channel let in; on a lent device, end its loan.\n\nA prompt reads which when there are several: the session on the screen first, then those of this space, of other spaces, and agents from outside oso. A running session that has not connected its tools yet is listed too, and choosing it lends nothing and says what to do. oso asks first, y or n. The loan lets that agent see all the device shows, accounts signed in there and what you type there, also while its window is not shown; it cannot touch or type. In this version of oso no tool of an agent's looks at a device yet.\n\nThe device must be live, as its header says. An agent has one device at a time, and the header says `lent` meanwhile. The loan ends when the buffer is killed, the device goes off, the agent leaves, at a restart and with `device-lend-end`; `*Device log*` lists each loan and its end.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: |ctx, _| {
+            let buffer = shown(ctx)?;
+            ask(ctx, DeviceRequest::Lend(buffer))
+        },
+        state: None,
+    },
+    Command {
+        name: "device-lend-end",
+        doc: "End the loan of the device in this window to an agent.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: |ctx, _| {
+            let buffer = shown(ctx)?;
+            ask(ctx, DeviceRequest::EndLoan(buffer))
+        },
+        state: None,
+    },
+    Command {
+        name: LEND_ANSWER,
+        doc: "Lend a device to the agent chosen, which `device-lend` reads when there are several.\n\nRun by itself, it reads the agent with no completion; oso asks y or n first.",
+        args: ArgSpec::Text {
+            prompt: LEND_PROMPT,
+            history: "",
+        },
+        reach: Reach::Person,
+        run: |ctx, _| {
+            let row = ctx.answer().unwrap_or_default().trim().to_owned();
+            if row.is_empty() {
+                return Err(CommandError::new("No agent was read"));
+            }
+            ask(ctx, DeviceRequest::LendTo(row))
+        },
+        state: None,
+    },
+    Command {
+        name: LEND_YES,
+        doc: "Say yes to lending a device to an agent, as `y` to `device-lend`'s question does; `n` and `C-g` say no.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: |ctx, _| ask(ctx, DeviceRequest::ConfirmLend),
         state: None,
     },
     Command {
@@ -327,6 +381,11 @@ mod tests {
         run(&mut editor, "device-home", Args::NONE).0.unwrap();
         run(&mut editor, "device-lock", Args::NONE).0.unwrap();
         run(&mut editor, "device-rotate", Args::NONE).0.unwrap();
+        run(&mut editor, "device-lend", Args::NONE).0.unwrap();
+        run(&mut editor, "device-lend-end", Args::NONE).0.unwrap();
+        run(&mut editor, "device-lend-confirm", Args::NONE)
+            .0
+            .unwrap();
         run(&mut editor, "device-shutdown", Args::NONE).0.unwrap();
         run(&mut editor, "device-open", Args::NONE).0.unwrap();
         assert_eq!(
@@ -336,6 +395,9 @@ mod tests {
                 DeviceRequest::Home(id),
                 DeviceRequest::Lock(id),
                 DeviceRequest::Rotate(id),
+                DeviceRequest::Lend(id),
+                DeviceRequest::EndLoan(id),
+                DeviceRequest::ConfirmLend,
                 DeviceRequest::ShutDown(id),
                 DeviceRequest::Open
             ]
@@ -451,7 +513,7 @@ mod tests {
         let commands: Vec<_> = (super::COMMANDS.iter())
             .map(|command| (command.name, command.reach))
             .collect();
-        assert!(commands.len() >= 16);
+        assert!(commands.len() >= 20);
         for (name, reach) in commands {
             assert_eq!(reach, super::Reach::Person, "{name}");
         }

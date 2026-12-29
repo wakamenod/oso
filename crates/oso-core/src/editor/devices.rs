@@ -1,6 +1,7 @@
 //! What commands ask of the host for a device pane (ADR 0357, step 1), what the host notes of the
 //! devices for the commands and the headers: each one's buffer and label, those oso turned on, and
-//! whether one is waited for; and which device has the person's keys (step 4).
+//! whether one is waited for; which device has the person's keys (step 4); and which are lent to an
+//! agent, with `*Device log*` (step 7).
 //!
 //! Must not depend on: `command` or `keymap`, or the host's threads, files or processes; the
 //! host runs `simctl` and draws the picture.
@@ -18,6 +19,8 @@
 use std::fmt;
 
 use super::Editor;
+use super::agent::MAX_AGENT_LOG;
+use super::messages::Keep;
 use crate::buffer::{Buffer, BufferId, Mode, Verdict};
 use crate::key::KeyPress;
 use crate::window::WindowId;
@@ -31,6 +34,11 @@ pub const DEVICE_KEYS: &str = "live · keys: device";
 pub const OSO_KEYS: &str = "live · keys: oso";
 /// What it says while its screen is searched for what can be pressed.
 pub const DEVICE_LOOKING: &str = "live · looking";
+
+/// What the header of a device lent to an agent says before its name, as a page's does.
+pub(super) const LENT: &str = "lent  ";
+/// The loans of devices, and what ended them.
+const DEVICE_LOG: &str = "*Device log*";
 
 /// What a command asks of the host for a device.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -66,6 +74,14 @@ pub enum DeviceRequest {
     Key { buffer: BufferId, key: TypedKey },
     /// Paste into the device `buffer` shows, as its own Command-V does.
     Paste { buffer: BufferId, paste: Paste },
+    /// Lend the device `buffer` shows to an agent, after a question, or end its loan.
+    Lend(BufferId),
+    /// End the loan of the device `buffer` shows.
+    EndLoan(BufferId),
+    /// Ask whether to lend to the agent whose row the host's prompt gave.
+    LendTo(String),
+    /// The `y` of the host's question: lend the device it named to the agent it named.
+    ConfirmLend,
 }
 
 /// A key for a device. Printed for debugging it says not which.
@@ -96,11 +112,15 @@ impl fmt::Debug for Paste {
 #[derive(Debug, Default)]
 pub(super) struct Devices {
     requests: Vec<DeviceRequest>,
-    /// Each device's buffer, and its name and system as its header says them.
+    /// Each device's buffer, and its name and system as its header says them, after [`LENT`].
     labels: Vec<(BufferId, String)>,
+    /// The buffers of those lent to an agent.
+    lent: Vec<BufferId>,
     /// The names of those oso turned on and may shut down.
     turned_on: Vec<String>,
     waits: bool,
+    /// `*Device log*`, once something was logged there.
+    log: Option<BufferId>,
     /// The window and the buffer of the device that has the person's keys.
     keys: Option<(WindowId, BufferId)>,
     /// The window and the buffer of the device whose hint letters read the keys.
@@ -129,7 +149,8 @@ impl Editor {
         }
         let there: Vec<BufferId> = self.buffers.iter().map(|(id, _)| *id).collect();
         self.devices.labels.retain(|(of, _)| there.contains(of));
-        self.devices.labels.push((id, label.into()));
+        self.devices.lent.retain(|of| there.contains(of));
+        (self.devices.labels).push((id, format!("{LENT}{}", label.into())));
         id
     }
 
@@ -137,7 +158,40 @@ impl Editor {
     pub(super) fn device_label(&self, buffer: BufferId) -> Option<&str> {
         (self.devices.labels.iter())
             .find(|(id, _)| *id == buffer)
-            .map(|(_, label)| label.as_str())
+            .map(|(_, label)| match self.devices.lent.contains(&buffer) {
+                true => label.as_str(),
+                false => &label[LENT.len()..],
+            })
+    }
+
+    /// Notes whether the device `buffer` shows is lent to an agent, which its header says.
+    pub fn set_device_lent(&mut self, buffer: BufferId, lent: bool) {
+        self.devices.lent.retain(|of| *of != buffer);
+        if lent {
+            self.devices.lent.push(buffer);
+        }
+    }
+
+    /// Adds a row to `*Device log*`, which is made the first time, withheld from agents. It keeps as
+    /// many rows as `*Agent*`. `row` is one line, which the host builds: never what a device showed.
+    pub fn device_log(&mut self, row: &str) {
+        let id = match self.devices.log {
+            Some(id) if self.buffer(id).is_some() => id,
+            _ => {
+                let mut buffer = Buffer::internal(DEVICE_LOG);
+                buffer.withhold_from_agents();
+                let id = self.add_buffer(buffer);
+                self.devices.log = Some(id);
+                id
+            }
+        };
+        let row = row.replace(char::is_control, " ");
+        self.add_row(id, &row, Keep::Rows(MAX_AGENT_LOG));
+    }
+
+    /// The buffer `*Device log*`, once something was logged there.
+    pub(super) fn device_log_buffer(&self) -> Option<BufferId> {
+        self.devices.log
     }
 
     /// Notes the names of the devices oso turned on, which an exit asks about.
@@ -285,7 +339,10 @@ pub(super) fn still_of(buffer: &Buffer) -> &'static str {
 
 #[cfg(test)]
 mod tests {
-    use super::{DEVICE_KEYS, DEVICE_STILL, DeviceRequest, OSO_KEYS, Paste, TypedKey};
+    use super::{
+        DEVICE_KEYS, DEVICE_LOG, DEVICE_STILL, DeviceRequest, MAX_AGENT_LOG, OSO_KEYS, Paste,
+        TypedKey,
+    };
     use std::str::FromStr;
 
     use crate::buffer::Mode;
@@ -475,6 +532,70 @@ mod tests {
             assert_eq!(status.device_keys, note == DEVICE_KEYS);
             assert_eq!((status.still, status.state.as_str()), ("", note));
         }
+    }
+
+    #[test]
+    fn its_header_says_that_it_is_lent_before_its_name() {
+        let mut editor = Editor::default();
+        // A device may be called what the header says of one that is lent.
+        for name in ["iPhone 17", "lentil", "lent  a"] {
+            let id = editor.add_device("*device*", name);
+            editor.show(id);
+            let said = |editor: &Editor| {
+                let mut status = Status::default();
+                editor.status_into(editor.window().id(), &mut status);
+                status.name_parts().1.to_owned()
+            };
+            for _ in 0..2 {
+                editor.set_device_lent(id, true);
+                assert_eq!(said(&editor), format!("device  lent  {name}"));
+            }
+            for _ in 0..2 {
+                editor.set_device_lent(id, false);
+                assert_eq!(said(&editor), format!("device  {name}"));
+            }
+        }
+    }
+
+    #[test]
+    fn a_narrow_header_cuts_the_devices_name_and_never_that_it_is_lent() {
+        let mut editor = Editor::default();
+        let id = editor.add_device("*device*", "iPhone 17 Pro Max · iOS 26.5");
+        editor.show(id);
+        editor.set_device_lent(id, true);
+        for columns in [80, 45, 40, 30, 24, 20] {
+            editor.set_frame_size(crate::frame::FrameSize { rows: 20, columns });
+            let mut status = Status::default();
+            editor.status_into(editor.window().id(), &mut status);
+            let name = status.name_parts().1;
+            let starts = match columns {
+                80 => "device  lent  iPhone",
+                _ => "lent  iPh",
+            };
+            assert!(name.starts_with(starts), "{columns}: {name}");
+        }
+    }
+
+    #[test]
+    fn the_device_log_is_one_row_each_and_withheld_from_agents() {
+        let mut editor = Editor::default();
+        editor.device_log("+00:01  iPhone 17\u{7}\nlent to session a");
+        let id = editor.buffer_named(DEVICE_LOG).unwrap();
+        editor.device_log("+00:02  iPhone 17  the loan ended");
+        assert_eq!(editor.buffer_named(DEVICE_LOG), Some(id));
+        let buffer = editor.buffer(id).unwrap();
+        assert!(buffer.withheld_from_agents() && buffer.read_only().is_some());
+        assert!(editor.listed(id, buffer));
+        assert_eq!(
+            buffer.text().to_string(),
+            "+00:01  iPhone 17  lent to session a\n+00:02  iPhone 17  the loan ended\n"
+        );
+        for row in 0..MAX_AGENT_LOG {
+            editor.device_log(&row.to_string());
+        }
+        let text = editor.buffer(id).unwrap().text().to_string();
+        assert_eq!(text.lines().count(), MAX_AGENT_LOG);
+        assert!(text.starts_with("0\n"));
     }
 
     #[test]

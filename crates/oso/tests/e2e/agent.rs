@@ -19,7 +19,7 @@ use super::handover::hand_over;
 use super::harness::{App, FAKE_SECRET, Scratch};
 
 /// How long the channel waits after the person's last key, and a moment more.
-const AFTER_TYPING: Duration = Duration::from_millis(1200);
+pub(super) const AFTER_TYPING: Duration = Duration::from_millis(1200);
 
 /// An agent on the channel's socket.
 pub(super) struct Agent {

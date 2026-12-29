@@ -998,6 +998,7 @@ finger is. A click on the black frame only selects the window.
 | `o` | turn it on its side, or upright again | `device-rotate` |
 | `s` | save a picture as a new PNG file, without the frame | `device-save-picture` |
 | `f` | put letters on what can be pressed, and tap by them | `device-hints` |
+| `a` | lend the device to an agent, after a question, or end the loan | `device-lend` |
 | `i`, `RET` | give the device your keys | `device-hand-over` |
 | `C-g` | take them back | `device-take-back` |
 | `M-v` | paste into the device | `device-paste` |
@@ -1037,7 +1038,10 @@ device are orange. oso cannot tell whether a field is for a password.
   nothing is asked. `oso-restart` keeps the buffer and asks nothing.
 - When the device is turned off elsewhere or removed, the picture goes and the window says so, within
   about ten seconds.
-- Agents cannot see the device or run these commands through oso.
+- Agents cannot see the device or run these commands through oso. `a` lends the device to one agent, and the header
+  says `lent` until you press `a` again, the device goes off, its buffer is killed, the agent leaves or oso restarts.
+  `*Device log*` lists the loans. An agent has one device at a time. In this version an agent has no tool yet that
+  looks at the device.
 
 Vue files (`.vue`) are read by TypeScript's own server, from TypeScript 7.1 on. The project needs the package
 `@vue/content-mapper`, named in its `tsconfig.json`:

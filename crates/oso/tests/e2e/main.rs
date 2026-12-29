@@ -28,6 +28,8 @@ mod device;
 mod device_hints;
 #[cfg(target_os = "macos")]
 mod device_keys;
+#[cfg(target_os = "macos")]
+mod device_lend;
 mod dictation;
 mod diff_mode;
 mod dired;

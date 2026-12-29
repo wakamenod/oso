@@ -1,7 +1,7 @@
 # 0357. A device pane: the iOS Simulator in a window
 
-- Status: Accepted (the author, 2026-12-25), steps 1 to 6 built, of step 7 only the helper's part and the protocol, step
-  8 not yet
+- Status: Accepted (the author, 2026-12-25), steps 1 to 6 built, of step 7 the helper's part, the protocol and
+  the loan, not yet the look, step 8 not yet
 - Date: 2026-12-25
 
 ## Context

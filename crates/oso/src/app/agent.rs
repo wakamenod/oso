@@ -26,8 +26,7 @@ use oso_platform::control::Peer;
 
 mod admit;
 mod away;
-// Its first caller is the browser: another that lends widens this.
-#[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+#[cfg(target_os = "macos")]
 pub(super) mod borrowers;
 mod browser;
 mod code;
@@ -313,6 +312,8 @@ impl App {
         self.orphan_questions(Some(connection));
         self.drop_agent_opens(Some(connection));
         self.agent_browser_gone(Some(connection));
+        #[cfg(target_os = "macos")]
+        self.device_borrower_gone(Some(connection));
         if self
             .agent
             .asking

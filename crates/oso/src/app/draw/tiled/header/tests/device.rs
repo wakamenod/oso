@@ -36,3 +36,22 @@ fn a_device_that_has_the_keys_has_an_orange_pill_and_note() {
         assert_ne!(header(&status, 80).pill_face, Face::HeaderDevice);
     }
 }
+
+/// However narrow its window is, the header of a device lent to an agent says so (ADR 0357, step 7).
+#[test]
+fn a_lent_device_says_so_in_a_header_of_any_width() {
+    let mut editor = Editor::default();
+    let id = editor.add_device("*device: iPhone 17*", "iPhone 17 Pro Max · iOS 26.5");
+    editor.show(id);
+    editor.set_mode_note(id, "live \u{b7} keys: oso".to_owned());
+    for columns in 20..=80 {
+        editor.set_frame_size(FrameSize { rows: 10, columns });
+        for lent in [true, false] {
+            editor.set_device_lent(id, lent);
+            let status = status_of(&editor);
+            let laid = header(&status, columns);
+            let said: String = faces(&laid).iter().map(|(text, _)| *text).collect();
+            assert_eq!(said.contains("lent"), lent, "{columns}: {said}");
+        }
+    }
+}

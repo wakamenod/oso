@@ -407,12 +407,13 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
 - **The device pane** (`app/device.rs` and `app/device/`, [ADR 0357](adr/0357-a-device-pane.md)) is on macOS only. The
   thread `oso-devices` (`worker.rs`) does what `simctl` is asked for (`simctl.rs`, `stills.rs`). `shown.rs` decides,
   with no editor or thread in it, when a still is due, when the live picture runs, and what the header and the text say.
-  `choose.rs` is the prompt, `asked.rs` lists and turns on simulators for the Flutter commands, `picture.rs` draws, and `carried.rs` takes the buffers over a restart. The thread
-  `oso-device-frames` (`live.rs`) owns `oso-device`'s `Lives`: it looks for the helper and the Xcode, starts and stops
-  the helpers, and writes each newest frame into a buffer of the GPU's (`oso_render::LiveFrames`). The UI thread
-  (`frames.rs`) gets a handle to it, copies no pixel, and asks for a frame at every second refresh
-  ([ADR 0258](adr/0258-frames-paced-by-the-display.md)). Each start has a number, its run, by which a frame that comes
-  after its device was hidden is known and dropped.
+  `choose.rs` is the prompt, `asked.rs` lists and turns on simulators for the Flutter commands, `picture.rs` draws, and
+  `carried.rs` takes the buffers over a restart. `lending.rs` holds the loans to agents: whom, by `agent/borrowers.rs`
+  as for a page, the question, and each end. The thread `oso-device-frames` (`live.rs`) owns `oso-device`'s `Lives`: it
+  looks for the helper and the Xcode, starts and stops the helpers, and writes each newest frame into a buffer of the
+  GPU's (`oso_render::LiveFrames`). The UI thread (`frames.rs`) gets a handle to it, copies no pixel, and asks for a
+  frame at every second refresh ([ADR 0258](adr/0258-frames-paced-by-the-display.md)). Each start has a number, its run,
+  by which a frame that comes after its device was hidden is known and dropped.
 - **enghi** (`app/enghi.rs`, [ADR 0191](adr/0191-local-tools-and-services.md), step 4) is the
   client of the person's local wiki and GTD server. `app/enghi/api.rs` holds the calls of the first
   milestone and what an answer is taken to say; `app/enghi/route.rs` the pages oso opens. The

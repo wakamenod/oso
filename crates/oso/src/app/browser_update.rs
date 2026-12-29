@@ -29,7 +29,6 @@ mod asks;
 mod extensions;
 mod install;
 mod shown;
-pub(super) use install::drops;
 
 use app::{AppChecked, Failure};
 use asks::Asks;
