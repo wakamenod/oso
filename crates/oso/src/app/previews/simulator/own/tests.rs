@@ -1,0 +1,171 @@
+//! Tests of oso's own simulator's life, against a script that keeps its simulators as files in the
+//! set it is given.
+//!
+//! Must not depend on: Xcode or a real simulator.
+
+use std::fs;
+use std::path::PathBuf;
+
+use super::*;
+
+/// A device is a file in the set, named by its UDID, that holds its state. `gone` beside the script
+/// says that its system is, and `none` that there is no system.
+const SIMCTL: &str = r#"
+here=$(dirname "$0"); echo "$3 $4" >> "$here/log"
+[ "$1" = --set ] || exit 9
+cd "$2" || exit 9; shift 2
+case "$1 $3" in
+"list runtimes") [ -e "$here/none" ] && { echo '{"runtimes":[]}'; exit; }
+    echo '{"runtimes":[{"platform":"iOS","name":"iOS 26.5","identifier":"R","supportedDeviceTypes":[{"name":"iPhone 17","identifier":"K"}]}]}' ;;
+"list devices") can=true; [ -e "$here/gone" ] && can=false; comma=
+    printf '{"devices":{"R":['
+    for of in *; do [ -f "$of" ] || continue
+        printf '%s{"udid":"%s","name":"n","state":"%s","isAvailable":%s}' "$comma" "$of" "$(cat "$of")" $can; comma=,
+    done; echo ']}}' ;;
+create*) rm -f "$here/gone"; echo Shutdown > 0A1B2C3D-0000-4000-8000-00000000000A; echo 0A1B2C3D-0000-4000-8000-00000000000A ;;
+boot*) [ "$1" = bootstatus ] && exit; [ "$(cat "$2")" = Booted ] && { echo "already on" >&2; exit 1; }; echo Booted > "$2" ;;
+shutdown*) [ "$(cat "$2")" = Booted ] || { echo "already off" >&2; exit 1; }; echo Shutdown > "$2" ;;
+delete*) rm "$2" ;;
+esac
+"#;
+
+struct Place(PathBuf);
+
+impl Place {
+    fn new(name: &str) -> Self {
+        let dir = fs::canonicalize(std::env::temp_dir())
+            .unwrap()
+            .join(format!("oso-own-simulator-{}-{name}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("simctl"), SIMCTL).unwrap();
+        Self(dir)
+    }
+
+    fn state(&self) -> PathBuf {
+        self.0.join("state")
+    }
+
+    fn simctl(&self) -> Simctl {
+        Simctl::fake(&self.0.join("simctl"), Duration::from_secs(60))
+    }
+
+    fn take(&self) -> Result<Own, Not> {
+        Own::take(&self.state(), self.simctl())
+    }
+
+    fn existing(&self) -> Result<Option<Own>, Not> {
+        Own::existing(&self.state(), self.simctl())
+    }
+
+    /// The states of what is in the set.
+    fn devices(&self) -> Vec<String> {
+        let set = fs::read_dir(self.state().join(FOLDER).join(SET)).unwrap();
+        set.map(|of| fs::read_to_string(of.unwrap().path()).unwrap())
+            .collect()
+    }
+
+    fn log(&self) -> String {
+        fs::read_to_string(self.0.join("log")).unwrap_or_default()
+    }
+}
+
+impl Drop for Place {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn made(own: &Own) -> Udid {
+    let handle = Handle::default();
+    let model = own.model(&handle).unwrap();
+    assert_eq!((&*model.name, &*model.system), ("iPhone 17", "iOS 26.5"));
+    assert!(
+        question(&model).starts_with("Make a simulator for previews, iPhone 17 with iOS 26.5? ")
+    );
+    own.make(&model, &handle).unwrap()
+}
+
+#[test]
+fn it_is_made_once_and_found_again() {
+    let (place, handle) = (Place::new("again"), Handle::default());
+    let own = place.take().unwrap();
+    assert_eq!(own.made(&handle), Ok(None));
+    let udid = made(&own);
+    own.turn_on(&udid, &handle).unwrap();
+    // On already, which is as good.
+    own.turn_on(&udid, &handle).unwrap();
+    assert_eq!(place.devices(), ["Booted\n"]);
+    own.shut_down(&handle).unwrap();
+    assert_eq!(place.devices(), ["Shutdown\n"]);
+    drop(own);
+    let own = place.take().unwrap();
+    assert_eq!(own.made(&handle), Ok(Some(udid)));
+}
+
+#[test]
+fn another_oso_has_none_until_the_first_lets_go() {
+    let place = Place::new("two");
+    let first = place.take().unwrap();
+    assert_eq!(place.existing().err(), Some(Not::InUse));
+    assert_eq!(place.take().err(), Some(Not::InUse));
+    let before = place.log();
+    drop(first);
+    assert!(place.existing().unwrap().is_some());
+    assert_eq!(before, "", "the one that waited called nothing");
+}
+
+/// With no folder there was never one, and looking for it makes none and calls nothing.
+#[test]
+fn looking_for_one_that_was_never_made_leaves_nothing() {
+    let place = Place::new("never");
+    assert!(place.existing().unwrap().is_none());
+    assert!(!place.state().exists());
+    assert_eq!(place.log(), "");
+}
+
+#[test]
+fn one_that_was_left_on_is_shut_down_and_one_that_is_off_is_let_be() {
+    let (place, handle) = (Place::new("left"), Handle::default());
+    let own = place.take().unwrap();
+    let udid = made(&own);
+    own.turn_on(&udid, &handle).unwrap();
+    // As after a crash.
+    drop(own);
+    for _ in 0..2 {
+        place
+            .existing()
+            .unwrap()
+            .unwrap()
+            .shut_down(&handle)
+            .unwrap();
+        assert_eq!(place.devices(), ["Shutdown\n"]);
+    }
+    assert_eq!(place.log().matches("shutdown").count(), 1);
+}
+
+#[test]
+fn a_deletion_shuts_it_down_first_and_says_whether_there_was_one() {
+    let (place, handle) = (Place::new("delete"), Handle::default());
+    let own = place.take().unwrap();
+    assert_eq!(own.delete(&handle), Ok(false));
+    let udid = made(&own);
+    own.turn_on(&udid, &handle).unwrap();
+    assert_eq!(own.delete(&handle), Ok(true));
+    assert!(place.devices().is_empty());
+    assert_eq!(own.made(&handle), Ok(None));
+}
+
+#[test]
+fn one_whose_system_is_gone_gives_way_to_a_new_one() {
+    let (place, handle) = (Place::new("gone"), Handle::default());
+    let own = place.take().unwrap();
+    made(&own);
+    fs::write(place.0.join("gone"), "").unwrap();
+    assert_eq!(own.made(&handle), Ok(None));
+    let udid = made(&own);
+    assert_eq!(own.made(&handle), Ok(Some(udid)));
+    assert_eq!(place.log().matches("delete").count(), 1);
+    fs::write(place.0.join("none"), "").unwrap();
+    assert_eq!(own.model(&handle), Err(Not::NoSystem));
+}

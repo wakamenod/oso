@@ -736,6 +736,10 @@ mod tests {
         "preview-dark",
         "preview-draw-project",
         "preview-use-scheme",
+        #[cfg(target_os = "macos")]
+        "preview-delete-simulator",
+        #[cfg(target_os = "macos")]
+        "preview-delete-simulator-confirm",
         // `je`, which jejeje runs, and the system's opener (ADR 0191).
         "jejeje-browse-problem",
         "jejeje-info",

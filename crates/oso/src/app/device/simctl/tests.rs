@@ -20,10 +20,10 @@ const LIST: &str = r#"{"devices":{
  "com.apple.CoreSimulator.SimRuntime.iOS-26-10":[
   {"udid":"0A1B2C3D-0000-4000-8000-00000000000D","name":"iPhone 18","state":"Booting","isAvailable":true}]}}"#;
 
-struct Scratch(PathBuf);
+pub(super) struct Scratch(pub(super) PathBuf);
 
 impl Scratch {
-    fn new(name: &str, script: &str) -> Self {
+    pub(super) fn new(name: &str, script: &str) -> Self {
         let dir = fs::canonicalize(std::env::temp_dir())
             .unwrap()
             .join(format!("oso-simctl-{}-{name}", std::process::id()));
@@ -33,7 +33,7 @@ impl Scratch {
         Self(dir)
     }
 
-    fn simctl(&self, limit: Duration) -> Simctl {
+    pub(super) fn simctl(&self, limit: Duration) -> Simctl {
         Simctl::fake(&self.0.join("fake"), limit)
     }
 }
@@ -44,9 +44,9 @@ impl Drop for Scratch {
     }
 }
 
-const LONG: Duration = Duration::from_secs(60);
+pub(super) const LONG: Duration = Duration::from_secs(60);
 
-fn phone() -> Udid {
+pub(super) fn phone() -> Udid {
     Udid::parse(PHONE).unwrap()
 }
 

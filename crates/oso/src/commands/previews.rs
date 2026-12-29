@@ -26,6 +26,9 @@ pub const DRAW_COMMAND: &str = "preview-draw-project";
 /// file, and the list it completes over.
 pub const SCHEME_COMMAND: &str = "preview-use-scheme";
 pub const SCHEMES_LIST: &str = "preview-schemes";
+/// What the question before the simulator is deleted runs with `y`.
+#[cfg(target_os = "macos")]
+pub const DELETE_SIMULATOR_COMMAND: &str = "preview-delete-simulator-confirm";
 
 /// Whether the prompt over `list` shows its rows as they come, the likeliest first, and takes other
 /// text too: a scheme Xcode made by itself has no file.
@@ -98,6 +101,18 @@ pub(super) const COMMANDS: &[Command] = &[
         run: save_picture,
         state: None,
     },
+    #[cfg(target_os = "macos")]
+    command(
+        "preview-delete-simulator",
+        "Delete the simulator that oso made for previews, after a question.\n\nIt is oso's own: the simulators you made in Xcode are never touched. While another oso is using it, it stays.",
+        |ctx, _| ask(ctx, PreviewRequest::DeleteSimulator),
+    ),
+    #[cfg(target_os = "macos")]
+    command(
+        DELETE_SIMULATOR_COMMAND,
+        "Delete the simulator that a question asked about.\n\nThe `y` of `preview-delete-simulator`'s question. It does nothing when nothing waits.",
+        |ctx, _| ask(ctx, PreviewRequest::ConfirmDeleteSimulator),
+    ),
 ];
 
 fn open(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {

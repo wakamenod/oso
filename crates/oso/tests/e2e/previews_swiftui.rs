@@ -339,3 +339,75 @@ fn d_shows_the_dark_picture_and_goes_back() {
         (state["echo"].as_str()).is_some_and(|echo| echo.contains("There is no dark picture"))
     });
 }
+
+/// `simctl` for a set of oso's own: a device is a file in the set, named by its UDID, that says its state.
+const SIMCTL: &str = r#"#!/bin/sh
+[ $# = 0 ] && exit
+echo "$*" >> "$(dirname "$0")/calls"
+[ "$2" = --set ] && cd "$3" || exit 9
+case $4 in
+list) printf '{"devices":{"R":['
+    for of in *; do [ -f "$of" ] && printf '{"udid":"%s","name":"n","state":"%s"}' "$of" "$(cat "$of")"; done
+    echo ']}}' ;;
+shutdown) echo Shutdown > "$5" ;;
+delete) rm "$5" ;;
+esac
+"#;
+
+/// `preview-delete-simulator` asks, shuts down what is on in oso's own set and deletes it. With no such set it
+/// starts nothing.
+#[test]
+#[ignore = "opens a window; run with `just e2e`"]
+#[cfg(target_os = "macos")]
+fn the_simulator_for_previews_is_deleted_after_a_question() {
+    const ID: &str = "0A1B2C3D-0000-4000-8000-00000000000A";
+    let scratch = Scratch::new("previews-simulator");
+    let simctl = scratch.write("simctl", SIMCTL.as_bytes());
+    set_mode(&simctl, 0o755);
+    started_once(&simctl);
+    let state = scratch.path().join("state");
+    let env = [
+        ("OSO_DEV_SIMCTL", simctl.as_os_str()),
+        ("OSO_STATE_DIR", state.as_os_str()),
+    ];
+    set_mode(scratch.path(), 0o700);
+    let config = scratch.write("conf/config.toml", b"[lsp]\nstart = \"manual\"\n");
+    set_mode(&scratch.path().join("conf"), 0o700);
+    set_mode(&config, 0o644);
+    let mut app = App::start_with_config_and_env(scratch.path(), &config, &env);
+    app.wait_until_ready();
+    let delete = |app: &mut App, answer: &str, said: &str| {
+        app.run_command("preview-delete-simulator", None).unwrap();
+        asks(app, "Delete the simulator that oso made for previews");
+        app.send_keys(answer);
+        app.wait_for(said, |state| {
+            (state["echo"].as_str()).is_some_and(|echo| echo.contains(said))
+        });
+    };
+    let calls = || fs::read_to_string(scratch.path().join("calls")).unwrap_or_default();
+    delete(&mut app, "y", "oso has made no simulator for previews");
+    assert_eq!(calls(), "");
+
+    let set = state.join("previews/simulator/devices");
+    for folder in [
+        "previews",
+        "previews/simulator",
+        "previews/simulator/devices",
+    ] {
+        fs::create_dir_all(state.join(folder)).unwrap();
+        set_mode(&state.join(folder), 0o700);
+    }
+    fs::write(set.join(ID), "Booted").unwrap();
+    delete(&mut app, "y", "Deleted the simulator for previews");
+    assert!(!set.join(ID).exists());
+    let named = format!(
+        "simctl --set {} ",
+        fs::canonicalize(&set).unwrap().display()
+    );
+    let calls = calls();
+    assert!(
+        calls.lines().all(|call| call.starts_with(&named)),
+        "{calls}"
+    );
+    assert!(calls.contains(&format!("shutdown {ID}")), "{calls}");
+}

@@ -341,10 +341,18 @@ is no different, and without the note the next number is far above all before it
 
 - **One, in a device set of its own** in oso's state directory. Every call for it names that set, so the person's
   simulators are never touched, and the device pane ([ADR 0357](0357-a-device-pane.md)) does not list it.
+- **It is the plain iPhone of the newest iOS that is installed,** as an iPhone 17 (the author, 2026-12-29). Other devices
+  come with step 8b. It stays that one until it is deleted, also if a newer iOS is installed. If its own iOS is gone, the
+  next question is for a new one, which takes its place.
+- **`i` shows the list's SwiftUI previews as on the iPhone,** and `i` again as on the Mac. An app that does not build for the
+  Mac goes to the simulator by itself, after the one question (the author, 2026-12-29). Both come with step 7b.
+- **One oso at a time uses it** (the author, 2026-12-29). Every oso of a person shares the state directory, and so the
+  simulator. The one that uses it holds a lock, from before the start until after the shutdown. Another says that it is
+  in use, and starts, shuts down and deletes nothing. A crash lets go of the lock.
 - **It starts at the first iOS drawing,** never at `preview-open` alone or for a Mac preview, and with no window.
 - **It is shut down** 10 minutes after the last drawing, when the last preview window closes, and at oso's exit. After a
   crash, oso's next start shuts it down.
-- `M-x preview-delete-simulator` (`Person`) deletes it, after a question.
+- `M-x preview-delete-simulator` (`Person`) deletes it, after a question, and shuts it down first.
 - **One trace stays outside:** the runtime's "last used" time, which all device sets share.
 
 ### Compose's drawing (step 5)
@@ -402,9 +410,10 @@ Before step 6 or 7 lands, `security.md` gets what that step starts, writes and s
 | 4 | The finder for Kotlin | step 3 of ADR 0359 |
 | 5 | Compose pictures | 3 and 4; the rest of its section here |
 | 6 | SwiftUI pictures, on the Mac | 3 |
-| 7 | SwiftUI pictures, in a simulator | 6 |
+| 7a | oso's own simulator: made, started, shut down and deleted | 6 |
+| 7b | SwiftUI pictures in it, and `i` | 7a |
 | 8a | Dark mode for SwiftUI on the Mac | 6 |
-| 8b | Text size and device for SwiftUI: on the Mac a text ignores its size setting | 7 |
+| 8b | Text size and device for SwiftUI: on the Mac a text ignores its size setting | 7b |
 
 Step 5 and steps 6 and 7 do not wait for each other. Step 8 was one step, and was divided when it came before step 7 (the
 author, 2026-12-29).
@@ -414,6 +423,7 @@ author, 2026-12-29).
 - [ADR 0190](0190-emacs-motion-by-expressions-defuns-paragraphs-and-sentences.md): a preview counts as a definition
   for `imenu`, `C-M-a`, `C-M-e` and `C-M-h`.
 - [ADR 0350](0350-code-outlines-and-symbol-places-for-agents.md): the outline names previews.
+- [ADR 0357](0357-a-device-pane.md): "oso never erases, creates or deletes a device" is about the person's devices.
 
 ## Consequences
 

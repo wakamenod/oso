@@ -2260,6 +2260,8 @@ steps 3 to 6) and draws the chosen one below the list.
 - **`d` shows the SwiftUI previews of the list in dark mode,** marked `dark · d goes back`, and `d` again the light ones.
   Nothing is drawn for it. For Compose it names the annotation to write, `@PreviewLightDark`.
 - `s` saves the picture that is shown as a new PNG file.
+- `M-x preview-delete-simulator`, on macOS, deletes the simulator that oso made for previews, after a question. It never
+  touches the person's own.
 - There is one list. Run in another file, `preview-open` lists that one. A restart does not bring it back.
 - Agents do not see it.
 
