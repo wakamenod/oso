@@ -61,7 +61,7 @@ struct Test {
 
 #[derive(Debug)]
 pub(in crate::app) struct Reader {
-    /// The package's directory.
+    /// The package's directory, as [`slashes`] gives it.
     at: String,
     calls: [Option<Regex>; 2],
     files: HashMap<u64, String>,
@@ -94,10 +94,26 @@ fn number(of: &Value) -> Option<usize> {
     usize::try_from(of.as_u64()?).ok().filter(|of| *of > 0)
 }
 
+/// `path` with `/` alone between its names, by the rules of Windows (`windows`) or of Unix. The package's
+/// directory, an address and the tool itself each write a path in another way on Windows.
+fn slashes(path: &str, windows: bool) -> String {
+    if !windows {
+        return path.to_owned();
+    }
+    (path.strip_prefix(r"\\?\").unwrap_or(path)).replace('\\', "/")
+}
+
+/// What `path` is from the directory `at`, both as [`slashes`] gives them, if it is below that.
+fn below<'a>(path: &'a str, at: &str, windows: bool) -> Option<&'a str> {
+    let (before, rest) = path.split_at_checked(at.len())?;
+    let same = before == at || windows && before.eq_ignore_ascii_case(at);
+    rest.strip_prefix('/').filter(|_| same)
+}
+
 impl Reader {
     pub(super) fn new(at: &str) -> Self {
         Self {
-            at: at.trim_end_matches('/').to_owned(),
+            at: slashes(at, cfg!(windows)).trim_end_matches('/').to_owned(),
             calls: [DART_CALL, DART_FRAME].map(|call| Regex::new(call).ok()),
             files: HashMap::new(),
             tests: HashMap::new(),
@@ -152,8 +168,8 @@ impl Reader {
             return None;
         }
         let path = file_of(named).filter(|path| !path.contains(char::is_control))?;
-        let below = path.strip_prefix(&*self.at);
-        let below = below.and_then(|below| below.strip_prefix('/'));
+        let path = slashes(&path, cfg!(windows));
+        let below = below(&path, &self.at, cfg!(windows));
         Some(cut(below.unwrap_or(&path)).to_owned())
     }
 
@@ -358,4 +374,44 @@ impl Reader {
 /// Where a test begins, as a line in the form of the tool's calls ([`DART_CALL`]).
 fn begins_at((file, line, column): &Place) -> String {
     format!("{file} {line}:{}  (the test)", column.unwrap_or(1))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{below, slashes};
+
+    /// Each system's rules, on every system.
+    #[test]
+    fn a_file_is_known_from_the_package_s_directory() {
+        let from = |path: &str, at: &str, windows| {
+            let (path, at) = (slashes(path, windows), slashes(at, windows));
+            below(&path, at.trim_end_matches('/'), windows).map(str::to_owned)
+        };
+        let own = Some("test/a b_test.dart".to_owned());
+        for at in [r"\\?\C:\w", r"C:\w", "c:/W/"] {
+            for path in [r"C:\w\test\a b_test.dart", "C:/w/test/a b_test.dart"] {
+                assert_eq!(from(path, at, true), own, "{path} {at}");
+            }
+            for path in [
+                r"C:\w2\a.dart",
+                r"D:\w\a.dart",
+                r"test\a.dart",
+                r"C:\w",
+                "é",
+            ] {
+                assert_eq!(from(path, at, true), None, "{path} {at}");
+            }
+        }
+        assert_eq!(
+            from(r"C:\a.dart", r"\\?\C:\", true).as_deref(),
+            Some("a.dart")
+        );
+        assert_eq!(slashes(r"test\a.dart", true), "test/a.dart");
+        assert_eq!(from("/w/test/a b_test.dart", "/w", false), own);
+        assert_eq!(from("/a.dart", "/", false).as_deref(), Some("a.dart"));
+        for path in ["/W/a.dart", "/w2/a.dart", r"/w\a.dart", "test/a.dart"] {
+            assert_eq!(from(path, "/w", false), None, "{path}");
+        }
+        assert_eq!(slashes(r"a\b.dart", false), r"a\b.dart");
+    }
 }

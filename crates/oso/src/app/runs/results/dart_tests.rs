@@ -15,6 +15,15 @@ use crate::app::runs::ended::{failures, tested};
 use crate::app::runs::view::view;
 use crate::app::shell_command::text::End;
 
+/// The package's directory, as the system gives a path that was looked up.
+const AT: &str = if cfg!(windows) { r"\\?\C:\w" } else { "/w" };
+
+/// The address of the file at `path` from the disk's root: on Windows it has a drive.
+fn address(path: &str) -> String {
+    let drive = if cfg!(windows) { "/C:" } else { "" };
+    format!("file://{drive}/{path}")
+}
+
 /// The events of a run of `test/a_test.dart`, after its beginning, with `end` as the last if it is one.
 fn run(events: &[Value], end: Option<Value>) -> String {
     let mut text = String::new();
@@ -38,7 +47,7 @@ fn loaded() -> Value {
 }
 
 fn start(id: u64, name: &str, line: u64) -> Value {
-    let test = json!({"id": id, "name": name, "suiteID": 0, "line": line, "column": 3, "url": "file:///w/test/a_test.dart"});
+    let test = json!({"id": id, "name": name, "suiteID": 0, "line": line, "column": 3, "url": address("w/test/a_test.dart")});
     json!({"test": test, "type": "testStart", "time": 2})
 }
 
@@ -51,7 +60,7 @@ fn error(id: u64, words: &str, trace: &str) -> Value {
 }
 
 fn read(text: &str) -> (Results, String) {
-    let mut reader = TestTool::Dart { at: "/w".into() }.reader();
+    let mut reader = TestTool::Dart { at: AT.into() }.reader();
     let mut shown = String::new();
     reader.read(text, &mut |piece, _| shown.push_str(piece));
     let (results, rest) = reader.finish();
@@ -134,8 +143,16 @@ fn a_failure_goes_to_its_own_file_else_to_where_the_test_begins() {
     let own = "test/a_test.dart:5";
     let [shown, _] = of(TRACE);
     assert_eq!(shown, [own]);
-    let whole = "#0      fail (package:matcher/src/x.dart:149:31)\n#1      main.<anonymous closure> (file:///w/test/a_test.dart:5:7)\n<asynchronous suspension>\n";
-    assert_eq!(of(whole)[0], ["/w/test/a_test.dart:5"]);
+    let whole = format!(
+        "#0      fail (package:matcher/src/x.dart:149:31)\n#1      main.<anonymous closure> ({}:5:7)\n<asynchronous suspension>\n",
+        address("w/test/a_test.dart")
+    );
+    let path = if cfg!(windows) {
+        r"C:\w\test\a_test.dart"
+    } else {
+        "/w/test/a_test.dart"
+    };
+    assert_eq!(of(&whole)[0], [format!("{path}:5")]);
     let begins = "test/a_test.dart:4";
     for trace in ["", "test/help.dart 3:5  check\n", "dart:async  f\n"] {
         assert_eq!(of(trace), [[begins], [begins]], "{trace}");
@@ -164,7 +181,7 @@ fn a_test_that_a_helper_makes_begins_in_its_file() {
     let mut started = start(2, "a", 9);
     for (key, value) in [
         ("url", json!("package:help/help.dart")),
-        ("root_url", json!("file:///w/test/a_test.dart")),
+        ("root_url", json!(address("w/test/a_test.dart"))),
         ("root_line", json!(6)),
         ("root_column", json!(1)),
     ] {
@@ -175,6 +192,18 @@ fn a_test_that_a_helper_makes_begins_in_its_file() {
         Some(json!(false)),
     );
     assert_eq!(gone_to(&text)[0], ["test/a_test.dart:6"]);
+}
+
+#[test]
+fn a_test_that_begins_outside_the_package_is_gone_to_by_its_whole_path() {
+    let mut started = start(2, "a", 9);
+    started["test"]["url"] = json!(address("else/b_test.dart"));
+    let text = run(
+        &[loaded(), started, done(2, "failure", false)],
+        Some(json!(false)),
+    );
+    let drive = if cfg!(windows) { "C:" } else { "" };
+    assert_eq!(gone_to(&text)[0], [format!("{drive}/else/b_test.dart:9")]);
 }
 
 /// Tried again, a test may pass after an error; and one may fail after it had passed.

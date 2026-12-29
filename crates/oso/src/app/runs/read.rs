@@ -56,8 +56,9 @@ pub(super) const JEST_CALL: &str = concat!(
 );
 
 /// A call as Dart's `test` writes it, `test/a_test.dart 5:7  main.<fn>`: none in a package or in Dart itself,
-/// whose names have a colon.
-pub(super) const DART_CALL: &str = r"^\s*(\S[^:]*\.dart) ([0-9]{1,7}):([0-9]{1,7}) {2,}\S";
+/// whose names have a colon. On Windows a path outside the package has its drive.
+pub(super) const DART_CALL: &str =
+    r"^\s*((?:[A-Za-z]:[/\\])?[^\s:][^:]*\.dart) ([0-9]{1,7}):([0-9]{1,7}) {2,}\S";
 
 /// A call as Dart itself writes it: `#0      main.<anonymous closure> (file:///w/a_test.dart:5:7)`.
 pub(super) const DART_FRAME: &str =

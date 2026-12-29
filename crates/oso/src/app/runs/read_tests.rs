@@ -56,14 +56,22 @@ fn each_pattern_is_one_the_crate_takes() {
 /// None in a package or in Dart itself is a place, and prose that ends as one is none.
 #[test]
 fn dart_s_calls_are_places_in_files_alone() {
-    let whole = "#1      main.<anonymous closure> (file:///w/a%20b_test.dart:5:10)";
+    let (whole, path) = if cfg!(windows) {
+        let whole = "#1      main.<anonymous closure> (file:///C:/w/a%20b_test.dart:5:10)";
+        (whole, r"C:\w\a b_test.dart")
+    } else {
+        let whole = "#1      main.<anonymous closure> (file:///w/a%20b_test.dart:5:10)";
+        (whole, "/w/a b_test.dart")
+    };
     for (call, path) in [
         ("test/a_test.dart 5:10  main.<fn>", "test/a_test.dart"),
         (
             "  a b/(c)_test.dart 5:10       (the test)",
             "a b/(c)_test.dart",
         ),
-        (whole, "/w/a b_test.dart"),
+        (whole, path),
+        (r"C:\a b\c_test.dart 5:10  main.<fn>", r"C:\a b\c_test.dart"),
+        ("  C:/a/c_test.dart 5:10  (the test)", "C:/a/c_test.dart"),
     ] {
         assert_eq!(named(call), one(path, 5, Some(10), Error), "{call}");
     }

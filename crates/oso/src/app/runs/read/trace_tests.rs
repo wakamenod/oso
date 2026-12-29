@@ -209,7 +209,7 @@ proptest! {
                 Just("    at f (a.js:1:2)"),
                 Just("\tfrom a.rb:3:in `run'"),
                 Just("goroutine 1 [running]:"),
-                Just("#0      f (file:///w/a.dart:1:2)"),
+                Just("#0      f (file:///C:/w/a.dart:1:2)"),
                 Just("  test/a.dart 5:7  main.<fn>"),
                 Just("package:matcher  expect"),
                 Just("stack backtrace:"),
