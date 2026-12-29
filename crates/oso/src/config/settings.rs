@@ -67,6 +67,8 @@ pub struct Settings {
     pub flutter: super::flutter::Flutter,
     /// `[sql]` (ADR 0348).
     pub sql: super::sql::Sql,
+    /// `[run]` (ADR 0361).
+    pub run: super::run::RunSettings,
     /// `[projects]` (ADR 0197).
     pub projects: super::projects::Projects,
     /// `[browser]`: the CEF updater's daily look, and how many hidden pages stay open (ADR 0206).

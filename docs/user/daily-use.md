@@ -2086,7 +2086,7 @@ session's worktree, so you can check what an agent wrote. `C-c c` opens a menu o
 | Key | What it does |
 |---|---|
 | `C-c c c`, `C-x p c` | Run a command, typed or picked among those that ran here before; an empty answer runs the last one, `C-u` runs it in the buffer's own directory |
-| `C-c c t` | Run the test at the cursor, or the one above it, in a Rust or Go file |
+| `C-c c t` | Run the test at the cursor, or the one above it |
 | `C-c c f`, `C-c c a` | Run the tests of the file, or all of them |
 | `C-c c r` | Run the last command again; with `C-u`, edit it first |
 | `C-c c k` | Stop the run; asked twice, kill it at once |
@@ -2117,6 +2117,7 @@ session's worktree, so you can check what an agent wrote. `C-c c` opens a menu o
   **vitest also runs other files whose path holds this file's path,** as `sub/a.test.js` for `a.test.js`; the end says how many files ran.
 - **Dart's tests** run by `dart test` of the SDK that Dart's server uses, and a Flutter package's by its `flutter test`. Both may get the
   package's dependencies first, as the prompt says. Files in `integration_test/` are not run: oso says so, and `C-c c c` runs a command.
+- **Your own commands** can take the place of these: see [Your own test commands](#your-own-test-commands).
 - **A test whose name is made as it runs,** such as `it "each #{n}"`, is not run at the cursor: oso says so, and `C-c c f` runs the file.
 - **When tests end,** `*tests: NAME*` takes the output's place: how many failed and passed, and of each test that failed its name,
   its place and the first 8 lines of why. There `n` and `p` go by the tests, and the code beside follows; `RET` goes to the code,
@@ -2146,6 +2147,37 @@ session's worktree, so you can check what an agent wrote. `C-c c` opens a menu o
 - `C-x C-c` and `oso-restart` name a run that goes on, and end it. The last command is forgotten when oso ends.
 - Agents never start a run through oso, nor read what it wrote. A run has your rights: what an agent wrote runs as your
   own code does.
+
+### Your own test commands
+
+In `config.toml` you can say what runs the tests of a language or of one project, and what builds it:
+
+```toml
+[run]
+env = ["JAVA_HOME"]               # more variables that every run gets from oso, by name
+
+[run.tests.python]                # in place of oso's own command
+at-point = ["pytest", "-x", "{file}::{test}"]
+file = ["pytest", "{file}"]
+all = ["pytest"]
+reads = "pytest"                  # whose output it is, so that oso can count
+
+[run.projects."~/src/shop"]       # one project and its worktrees; it goes before the language's
+compile = "just ci"               # as you type it; a row in the prompt of `C-c c c`
+all = ["just", "test"]
+```
+
+- Name only what you want to change. The languages have the names of `[modes]`, such as `rust`, `go`, `typescript` or `java`.
+- `{file}` is the file's path from the project's root, where the command runs. `{test}` is the test's name with the modules or classes
+  around it in the file, such as `Sums::test_adds`. `at-point` needs a `{test}` and `file` a `{file}`.
+- `C-c c t` works in the languages whose tests oso finds: Rust, Go, Python, Ruby, JavaScript, TypeScript and Dart. In others `C-c c f` and
+  `C-c c a` do.
+- The words go to the program as they are, with no shell. The program is a name on `PATH` or a whole path outside the project, not
+  `./gradlew`. It runs only in a project you trust, and oso shows it the first time.
+- **`reads`** is `cargo`, `unittest`, `pytest`, `rspec` or `minitest`, with its usual output, for `unittest` with `-v`. Without it `` C-x ` `` still
+  goes to the errors and oso says how the run ended, but it does not count the tests or list those that failed.
+- **A variable in `env` goes to the tests of every project you trust,** and to what you type at `C-c c c`. Name no secret there that
+  they should not see.
 
 ## Debugging a program
 

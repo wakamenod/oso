@@ -15,7 +15,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use oso_core::buffer::{Buffer, BufferId};
+use oso_core::buffer::{Buffer, BufferId, Mode};
 use oso_core::complete::Candidate;
 use oso_core::editor::{NamedTest, TestsAsked};
 use oso_core::minibuffer::PromptId;
@@ -26,15 +26,23 @@ use super::program::Program;
 use super::results::TestTool;
 use super::test_command::{Not, TestCommand, Which, test_command};
 use super::{App, Asked, NOT_TRUSTED, UserEvent};
-use super::{dart, node, python, ruby};
+use super::{dart, node, own, python, ruby};
 use crate::commands::runs::COMPILE;
-use crate::config::Flutter;
+use crate::config::{Flutter, OwnCommand, RunSettings};
+
+/// A project, and the tool whose command was shown there and run, or the person's own command as `[run]`
+/// has it.
+type Agreed = (PathBuf, Program, Option<OwnCommand>);
+
+fn agreed(root: &Path, row: &Row) -> Agreed {
+    (root.to_path_buf(), row.program.clone(), row.own.clone())
+}
 
 /// What the host keeps of tests.
 #[derive(Debug, Default)]
 pub(super) struct Testing {
     /// The projects and the tools whose command was shown and run.
-    agreed: HashSet<(PathBuf, Program)>,
+    agreed: HashSet<Agreed>,
     /// The test command that ran last, by its root.
     last: HashMap<PathBuf, Row>,
     /// The command that a prompt shows now.
@@ -44,9 +52,8 @@ pub(super) struct Testing {
 impl Testing {
     /// Notes that `row` runs for `root`, if it runs tests.
     pub(super) fn ran(&mut self, root: &Path, row: &Row) {
-        if row.tests.is_some() {
-            self.agreed
-                .insert((root.to_path_buf(), row.program.clone()));
+        if row.tests.is_some() || row.own.is_some() {
+            self.agreed.insert(agreed(root, row));
             self.last.insert(root.to_path_buf(), row.clone());
         }
     }
@@ -114,9 +121,13 @@ impl App {
         let file = path.unwrap_or_else(|| self.editor.process_directory(buffer).join("-"));
         let trusted = self.trusted_roots();
         let flutter = self.configuration.flutter().clone();
+        let run = self.configuration.run().clone();
+        let mode = (self.editor.buffer(buffer)).map_or(Mode::Fundamental, Buffer::mode);
         self.look_on_thread(move |_, _| {
             let found = match trust.check() {
-                Ok(()) => found(&root, &file, &wanted, (&flutter, &trusted)).map_err(why),
+                Ok(()) => {
+                    found(&root, (&file, mode), &wanted, (&run, &flutter, &trusted)).map_err(why)
+                }
                 Err(_) => Err(NOT_TRUSTED.to_owned()),
             };
             UserEvent::RunTests(TestFound {
@@ -169,7 +180,7 @@ impl App {
             Ok(row) => row,
             Err(why) => return self.editor.echo(why),
         };
-        if !show && (self.runs.testing.agreed).contains(&(root.clone(), row.program.clone())) {
+        if !show && (self.runs.testing.agreed).contains(&agreed(&root, &row)) {
             return self.run_row(root, row);
         }
         // The person went on: a prompt now would take keys meant for something else.
@@ -230,12 +241,13 @@ fn at_point(tests: &[NamedTest], cursor: usize) -> Option<usize> {
         .checked_sub(1)
 }
 
-/// The command for `wanted` from `file`, under `root`, as a row; `flutter` is `[flutter]`.
+/// The command for `wanted` from `file`, of `mode`, under `root`, as a row: the person's own of `run`, else
+/// oso's. `flutter` is `[flutter]`.
 fn found(
     root: &Path,
-    file: &Path,
+    (file, mode): (&Path, Mode),
     wanted: &Wanted,
-    (flutter, trusted): (&Flutter, &[PathBuf]),
+    (run, flutter, trusted): (&RunSettings, &Flutter, &[PathBuf]),
 ) -> Result<Row, Not> {
     let real = root.canonicalize().map_err(|_| Not::Package)?;
     let which = match wanted {
@@ -252,6 +264,11 @@ fn found(
         } else {
             Not::Language
         });
+    }
+    if let Some(row) = own::row(run, (root, file, mode), which, trusted) {
+        let mut row = row?;
+        row.one = one_of(wanted, row.tests.as_ref());
+        return Ok(row);
     }
     let is_of = |end: &str| file.extension().is_some_and(|of| of == end);
     let line = match wanted {
@@ -278,13 +295,18 @@ fn found(
             (command, tests)
         }
     };
-    let one = match wanted {
-        Wanted::One(test, _) => Some(named(test, &tests)),
-        Wanted::File(_) | Wanted::All => None,
-    };
+    let one = one_of(wanted, Some(&tests));
     let mut row = Row::of_tests(root, command, tests).ok_or(Not::Unclear)?;
     row.one = one;
     Ok(row)
+}
+
+/// The one test that `wanted` is, as `tool` says it.
+fn one_of(wanted: &Wanted, tool: Option<&TestTool>) -> Option<String> {
+    match wanted {
+        Wanted::One(test, _) => tool.map(|tool| named(test, tool)),
+        Wanted::File(_) | Wanted::All => None,
+    }
 }
 
 /// `test`, with what is around it, as `tool` or a person would say it.

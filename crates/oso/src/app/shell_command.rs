@@ -321,12 +321,18 @@ impl App {
         };
         let id = self.shells.next;
         self.shells.next += 1;
+        let mut settings = self.terminal_settings();
+        if compiling.is_some() {
+            settings
+                .env
+                .extend(self.configuration.run().env.iter().cloned());
+        }
         let start = Start {
             run: id,
             what,
             directory: directory.clone(),
             project,
-            settings: self.terminal_settings(),
+            settings,
             streamed: sync.is_none(),
             read: compiling.is_some(),
         };

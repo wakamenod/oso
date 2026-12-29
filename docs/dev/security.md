@@ -878,7 +878,7 @@ features beyond the browser (T11).
     oso does not look for them.
 - **A run of a project's build or tests** ([ADR 0361](adr/0361-running-builds-and-tests.md)) is a command the person typed,
   so it runs in any project, trusted or not, as `M-!`, `M-&` and a terminal do: by the person's shell, with an `M-&`'s
-  environment, no input and no terminal. `compile`, `recompile` and every other command of it are `Person`, and nothing
+  environment and the variables that `[run] env` names, no input and no terminal. `compile`, `recompile` and every other command of it are `Person`, and nothing
   runs by itself: not when a file or project opens, nor on a save. The log has the number of arguments alone.
   **What a project's own files offer to run** (a justfile's recipes, a makefile's targets, `package.json`'s scripts, and the
   build and tests of cargo, go and swift) is listed in `compile`'s prompt only in a trusted project. In another, no file is
@@ -984,6 +984,22 @@ features beyond the browser (T11).
   A path runs nothing if it has another sign than letters, digits, blanks and `_ - . ~ + @ , = ( )`; one that begins with `-` gets
   `./` before it. A test's name stands in a pattern as for Node. **What `dart` and `flutter` get over the network was read in
   their source, not tried:** the trials had none.
+
+  **The person's own commands** of `[run]` in `config.toml` take the place of those that oso makes for tests. Nothing in a repository sets
+  one. They are under the rules for `cargo` and `go` above: only in a trusted project, looked at again just before the start, with no
+  shell, and shown the first time; one that is written differently since shows again. The program is a name that `PATH` finds
+  outside the project, or an absolute path; one that is in the project, or whose links lead there, does not run. oso checks no owner
+  of it, as of no program from `PATH`. A command that stands for a project counts in its worktrees too, if the person trusts
+  the main repository and it records the worktree back. A project's own `compile` there is only a row in `compile`'s prompt, in
+  a trusted project, and goes to the person's shell once they take it.
+
+  A file's path and a test's name are put into the words once, and never read again for what they hold. A path that begins with `-`,
+  `@` or `+` gets `./` before it, and a name that begins so at the start of a word runs nothing, nor does one with a control
+  character. **What this does not stop:** what else a program reads in such a word, such as a pattern, is between the person's
+  command and that program.
+
+  **A variable that `[run] env` names goes to every run,** so to the tests of every trusted project, **a secret too,** and to the commands
+  that the person types in any project. `PATH` and the loader's variables cannot be named. The log never has a value.
 
   Before it starts, `y` to a question saves the project's unsaved files, as `C-x s` does; that question too is the person's alone.
 
