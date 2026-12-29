@@ -1174,8 +1174,8 @@ features beyond the browser (T11).
   service whether it answers, with a message that presses nothing. Each private call of an object is made only
   after the object was asked for it and its type, so one that a new Xcode changed is a reason in words. A function
   of `libxpc` can be asked only whether it is there: were its type another one day, the helper might fall.
-  Started with no channel it ends at once, before it loads anything. It ends when its channel closes, within
-  half a second, also while a call of the framework's hangs.
+  Started with no channel it ends at once, before it loads anything. It ends when its channel closes, at once unless it
+  still lifts a finger, and within 3 s also while a call of the framework's hangs.
 - `flutter run` ([ADR 0343](adr/0343-dart-and-flutter.md)) builds and runs the project's code, so it
   starts only by `flutter-run` (`Reach::Person`), for a trusted project, checked again just before,
   from the same SDK by absolute path, in the package's directory, with no shell and the same

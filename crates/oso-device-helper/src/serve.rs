@@ -49,8 +49,9 @@ use oso_platform::shared_map::SharedMapWriter;
 use crate::elements::{self, Counts, Job};
 use crate::search::Service;
 
-/// How long the screen has to let go of its device once the channel ended.
-const LEAVE: Duration = Duration::from_millis(500);
+/// How long the screen has to let go of its device once the channel ended. A little less than the 3 s
+/// after which oso kills the helper.
+const LEAVE: Duration = Duration::from_millis(2800);
 /// How long the finger is up before a key is pressed. On a real simulator the keys right behind a
 /// tap were lost, and those 100 ms after it arrived (ADR 0357, step 5).
 const SETTLES: Duration = Duration::from_millis(300);

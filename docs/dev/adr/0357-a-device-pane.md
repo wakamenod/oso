@@ -364,11 +364,11 @@ The author chose, on 2026-12-28, through the orchestrator:
 
 **A finger that went down always comes up,** where it was last: when the button does, when oso loses the focus or holds
 input, as for a prompt, when another window is selected, when the device turns, is hidden or its buffer killed, and when
-oso exits or restarts. If oso goes without a word, the helper lifts it in the half second it has left, and
-the moves that still wait only say where. **A finger's down and a button that the device did not get by then are left
-out,** so that nothing begins in it once oso is gone or the device is hidden: a tap or a press of the last few
-milliseconds before that may be lost. When oso was killed outright under a held finger, the finger came up at once. If
-the helper itself dies, or its call for the finger hangs for that long, what the device makes of the finger is **not
+oso exits or restarts. If oso goes without a word, the helper lifts it in the 3 s it has left at most (the author,
+2026-12-29), and the moves that still wait only say where. **A finger's down and a button that the device did not get by
+then are left out,** so that nothing begins in it once oso is gone or the device is hidden: a tap or a press of the last
+few milliseconds before that may be lost. When oso was killed outright under a held finger, the finger came up at once.
+If the helper itself dies, or its call for the finger hangs for that long, what the device makes of the finger is **not
 known**; the next helper gets nothing of it.
 
 **How it goes to the device**
@@ -379,8 +379,9 @@ known**; the next helper gets nothing of it.
 - **oso sends nothing before the helper said that the device takes it,** and keeps nothing for later.
 - **The UI thread only queues.** The frames' thread sends. Of moves that wait together only the last goes; a finger's
   down and up, and a press, are never left out.
-- **A helper whose device takes touches gets 0.5 s to end by itself** when its device is hidden, so that it can lift the
-  finger. Any other is killed at once, as before.
+- **A helper whose device takes touches gets 3 s to end by itself** when its device is hidden, so that it can lift the
+  finger also on a busy Mac (the author, 2026-12-29; it was 0.5 s). It ends as soon as it is done. Any other is killed
+  at once, as before.
 - **Agents have no way to any of it.** The commands are `Person`, and the agent channel has no key and no mouse.
 - **The helper finds the simulator's input service through CoreSimulator** and speaks to it over XPC. Three functions do
   what no documented way does: one makes an endpoint of a port in a simulator, one a connection of that, and one lets the

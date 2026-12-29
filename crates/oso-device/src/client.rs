@@ -115,8 +115,9 @@ type Tell = dyn Fn(&str) + Send + Sync;
 /// channel. A test's helper is a thread, and has no process.
 type Launch = dyn Fn(&str, &OsStr) -> io::Result<(Option<Child>, ControlStream)> + Send + Sync;
 
-/// How long a helper that may hold a finger down has to lift it once oso closed its channel.
-const GRACE: Duration = Duration::from_millis(500);
+/// How long a helper that may hold a finger down has to lift it once oso closed its channel: long, as
+/// it may get no time on a busy Mac. It goes by itself a little before that.
+const GRACE: Duration = Duration::from_secs(3);
 
 /// A helper's times, which a test shortens.
 #[derive(Debug, Clone, Copy)]
