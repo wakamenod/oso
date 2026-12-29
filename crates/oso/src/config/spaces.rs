@@ -9,8 +9,10 @@ use toml::de::DeValue;
 
 use super::paths::user_path;
 use super::problems::{Found, cut, quoted};
+use super::session_driver::for_orchestrators;
 use super::settings::switch;
 use super::{table, type_name, unknown};
+use crate::sessions::driver::Driver;
 use crate::sessions::native::stand_in::{KIND_PREFIX, Listed, Rules};
 
 /// The longest `[spaces] root`, in bytes.
@@ -59,6 +61,9 @@ pub struct Spaces {
     /// Either key was given a value oso does not take: no orchestrator answers until it is
     /// fixed, as the person's list may have meant to deny more.
     pub answers_refused: bool,
+    /// `orchestrator-driver`: what new orchestrators run on (ADR 0341, step 9.5). One on opencode acts by
+    /// other rules, so it applies from oso's start only.
+    pub orchestrators: Driver,
 }
 
 impl Spaces {
@@ -139,6 +144,10 @@ pub(super) fn spaces(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Spaces 
             "orchestrator-answers-deny" => match deny_patterns(value, found) {
                 Some(patterns) => spaces.answers_deny = patterns,
                 None => spaces.answers_refused = true,
+            },
+            "orchestrator-driver" => match for_orchestrators(value, found) {
+                Some(driver) => spaces.orchestrators = driver,
+                None => unknown(found, name.span().start, "orchestrator-driver", "[spaces]"),
             },
             other => unknown(found, name.span().start, other, "[spaces]"),
         }

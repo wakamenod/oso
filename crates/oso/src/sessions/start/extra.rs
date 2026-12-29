@@ -14,6 +14,18 @@ use super::SpaceStart;
 pub(super) struct Extra {
     pub(super) add_dirs: Vec<PathBuf>,
     pub(super) system_prompt: Option<String>,
+    /// What an orchestrator on opencode is told, instead of the prompt.
+    pub(super) orders: Option<Orders>,
+}
+
+/// What an orchestrator on opencode is told, and the space it is of.
+#[derive(Debug)]
+pub(super) struct Orders {
+    pub(super) space_id: String,
+    /// The long text with the space's instructions.
+    pub(super) text: String,
+    /// The space's header, which changes with its repositories.
+    pub(super) space: String,
 }
 
 /// An orchestrator's directory checked again, just before it starts, and its `--add-dir`s and
@@ -54,15 +66,31 @@ pub(super) fn space_extra(
         }
         None => String::new(),
     };
-    let mut prompt = space.prompt.clone();
+    let told = &space.told;
+    let mut left_out = String::new();
     if !gone.is_empty() {
         let roots: Vec<String> = gone.iter().map(|root| root.display().to_string()).collect();
-        prompt.push_str(&format!(
+        left_out.push_str(&format!(
             "\nNot added after all, as each is no longer the directory the space recorded: {}\n",
             orchestrator::plain(&roots.join(", "))
         ));
     }
-    prompt.push_str(&orchestrator::instructions_section(&instructions));
+    let instructions = orchestrator::instructions_section(&instructions);
+    let (text, header, removes) = (told.text, &told.header, told.removes);
+    let (prompt, orders) = match &told.files_of {
+        None => (
+            format!("{text}{header}{removes}{left_out}{instructions}"),
+            None,
+        ),
+        Some(id) => (
+            String::new(),
+            Some(Orders {
+                space_id: id.clone(),
+                text: format!("{text}{removes}{instructions}"),
+                space: format!("{header}{left_out}"),
+            }),
+        ),
+    };
     // A session in the space's directory that is not its orchestrator gets the checks alone.
     let mut add_dirs: Vec<PathBuf> = kept.into_iter().map(|member| member.root).collect();
     let (reads, left) = reads_checked(&space.reads, state);
@@ -71,6 +99,7 @@ pub(super) fn space_extra(
     let extra = Extra {
         add_dirs,
         system_prompt: (!prompt.is_empty()).then_some(prompt),
+        orders,
     };
     Ok((extra, notes))
 }

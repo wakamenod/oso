@@ -15,9 +15,10 @@ use oso_core::jump::Keys;
 
 use super::Settings;
 use super::launch_only::{
-    AgentStarts, agent_drivers, launch_switch, launch_value, permissions, spelled,
+    AgentStarts, agent_drivers, launch_switch, launch_value, orchestrators, permissions, spelled,
 };
 use super::session_driver::AgentDrivers;
+use crate::sessions::driver::Driver;
 
 /// How long a jump reads its string after the last key where `[jump] timeout` says nothing,
 /// as avy's `avy-timeout-seconds`.
@@ -77,6 +78,10 @@ pub struct Changes {
     pub agent_drivers: Option<AgentDrivers>,
     /// What to say of `[sessions] agent_drivers`: not applied, or applying from the next start.
     pub agent_drivers_later: Option<String>,
+    /// The driver new orchestrators run on, from the launch's look only (ADR 0341).
+    pub orchestrators: Option<Driver>,
+    /// What to say of `[spaces] orchestrator-driver`: not applied, or applying from the next start.
+    pub orchestrators_later: Option<String>,
     /// Whether oso starts with spaces off, from the launch's look only (ADR 0194).
     pub spaces_off: bool,
     /// What to say of a changed `[spaces] enabled`, which applies from the next start.
@@ -455,6 +460,7 @@ impl InForce {
         );
         let (opencode_own, opencode_own_later) = self.opencode_own(before, look, name);
         let (agent_drivers, agent_drivers_later) = agent_drivers(self, before, look, name);
+        let (orchestrators, orchestrators_later) = orchestrators(self, before, look, name);
         let (read_sites, read_sites_refused) = self.read_sites(before, look, name);
         // The state at oso's start; a later change never switches the frame under the person,
         // and a restart's state carries its own (ADR 0194).
@@ -484,6 +490,8 @@ impl InForce {
             opencode_own_later,
             agent_drivers,
             agent_drivers_later,
+            orchestrators,
+            orchestrators_later,
             spaces_off,
             spaces_later,
             read_sites,
@@ -586,6 +594,7 @@ impl InForce {
 
 #[cfg(test)]
 mod tests {
+    use crate::sessions::driver::Driver;
     use oso_core::buffer::Mode;
     use oso_core::editor::{IndentOnSave, TrimOnSave, VisualAids};
     use oso_core::indent;
@@ -841,6 +850,8 @@ mod tests {
             opencode_own_later: None,
             agent_drivers: None,
             agent_drivers_later: None,
+            orchestrators: None,
+            orchestrators_later: None,
             spaces_off: false,
             spaces_later: None,
             read_sites: None,
@@ -859,6 +870,7 @@ mod tests {
                 agent_removals: Some(false),
                 opencode_own: Some(false),
                 agent_drivers: Some(AgentDrivers::Own),
+                orchestrators: Some(Driver::Claude),
                 read_sites: Some(Vec::new()),
                 ..none
             }
@@ -1113,6 +1125,34 @@ mod tests {
         assert_eq!(
             none.changed(&all),
             ["[sessions] agent_drivers = [\"claude\", \"opencode\"]"]
+        );
+    }
+
+    #[test]
+    fn the_orchestrators_driver_applies_only_from_the_launch_and_never_from_a_group_s_file() {
+        let claude = InForce::compiled(THEMES);
+        let mut opencode = claude.clone();
+        opencode.spaces.orchestrators = Driver::Opencode;
+        let of = |now: &InForce, before: &InForce, look| {
+            let changes = changes(now, before, look);
+            (changes.orchestrators, changes.orchestrators_later)
+        };
+        let key = "config.toml: [spaces] orchestrator-driver";
+        assert_eq!(
+            of(&opencode, &claude, LAUNCH),
+            (Some(Driver::Opencode), None)
+        );
+        let later = |to: &str| Some(format!("{key} = \"{to}\" applies from the next start"));
+        assert_eq!(of(&opencode, &claude, LATER), (None, later("opencode")));
+        assert_eq!(of(&claude, &opencode, LATER), (None, later("claude")));
+        let group = Look {
+            group_writes: true,
+            ..LAUNCH
+        };
+        let refused = format!("{key} not applied: other users in a group can change it");
+        assert_eq!(
+            of(&opencode, &claude, group),
+            (Some(Driver::Claude), Some(refused))
         );
     }
 

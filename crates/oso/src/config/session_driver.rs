@@ -1,7 +1,7 @@
 //! `[sessions] driver`, `agent_drivers`, `opencode` and `opencode_permissions` (ADR 0341): the
 //! backend new native sessions run on, those an agent may start a session on, opencode's program,
-//! and who decides what an opencode session asks. Only a dev build reads them until step 9.6; to a
-//! release they are unknown keys.
+//! and who decides what an opencode session asks; and `[spaces] orchestrator-driver`, the backend of a
+//! space's orchestrator. Only a dev build reads them until step 9.6; to a release they are unknown keys.
 //!
 //! Must not depend on: `app` or the file system; a plain reading of values.
 
@@ -10,6 +10,7 @@ use toml::de::DeValue;
 
 use super::problems::{Found, cut, quoted};
 use super::type_name;
+use crate::sessions::driver::Driver;
 
 /// The longest `[sessions] opencode`, in bytes.
 const MAX_PATH: usize = 4096;
@@ -77,7 +78,8 @@ impl Drivers {
         }
         match key {
             "driver" => {
-                self.opencode_first = second(value, key, ["claude", "opencode"], found);
+                self.opencode_first =
+                    second(value, "[sessions] driver", ["claude", "opencode"], found);
             }
             "opencode" => {
                 let label = "[sessions] opencode";
@@ -85,7 +87,12 @@ impl Drivers {
                     super::paths::program_path(value, label, "opencode", MAX_PATH, found);
             }
             "opencode_permissions" => {
-                self.own_permissions = second(value, key, ["ask", "own"], found);
+                self.own_permissions = second(
+                    value,
+                    "[sessions] opencode_permissions",
+                    ["ask", "own"],
+                    found,
+                );
             }
             "agent_drivers" => self.for_agents = for_agents(value, found),
             _ => return false,
@@ -119,9 +126,32 @@ fn for_agents(value: &Spanned<DeValue<'_>>, found: &mut Found) -> AgentDrivers {
     AgentDrivers::Listed { claude, opencode }
 }
 
-/// Whether `key`'s value is the second of `takes`; anything but the two is said, and the first
+/// `[spaces] orchestrator-driver` (step 9.5): the driver new orchestrators run on, Claude Code unless it
+/// says opencode. `None`, for an unknown key, in a release.
+pub(super) fn for_orchestrators(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Option<Driver> {
+    if !cfg!(feature = "dev") {
+        return None;
+    }
+    let label = "[spaces] orchestrator-driver";
+    let opencode = second(value, label, ["claude", "opencode"], found);
+    Some(if opencode {
+        Driver::Opencode
+    } else {
+        Driver::Claude
+    })
+}
+
+/// `driver` as `config.toml` spells it.
+pub(super) fn named(driver: Driver) -> &'static str {
+    match driver {
+        Driver::Claude => "\"claude\"",
+        Driver::Opencode => "\"opencode\"",
+    }
+}
+
+/// Whether `label`'s value is the second of `takes`; anything but the two is said, and the first
 /// holds.
-fn second(value: &Spanned<DeValue<'_>>, key: &str, takes: [&str; 2], found: &mut Found) -> bool {
+fn second(value: &Spanned<DeValue<'_>>, label: &str, takes: [&str; 2], found: &mut Found) -> bool {
     let what = match value.get_ref() {
         DeValue::String(text) if text == takes[0] => return false,
         DeValue::String(text) if text == takes[1] => return true,
@@ -131,7 +161,7 @@ fn second(value: &Spanned<DeValue<'_>>, key: &str, takes: [&str; 2], found: &mut
     let [first, second] = takes;
     found.at(
         value.span().start,
-        format_args!("[sessions] {key} takes \"{first}\" or \"{second}\", not {what}"),
+        format_args!("{label} takes \"{first}\" or \"{second}\", not {what}"),
     );
     false
 }

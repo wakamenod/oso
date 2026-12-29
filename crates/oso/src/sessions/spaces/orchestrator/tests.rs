@@ -12,6 +12,7 @@ use super::{
     check_before_start, earlier_name, header, instructions_section, is_earlier_name, next_earlier,
     read_instructions, still_there, takeover_brief,
 };
+use crate::sessions::driver::Driver;
 use crate::sessions::spaces::dir::{self, Refusal};
 use crate::sessions::spaces::{Member, SpaceId, Stored};
 
@@ -92,7 +93,7 @@ fn the_header_names_the_space_its_description_and_its_repositories_with_their_tr
             trusted: false,
         },
     ];
-    let text = header(&space, &repositories);
+    let text = header(&space, &repositories, Driver::Claude);
     assert!(text.contains("# This space: fix-login"));
     assert!(
         text.contains("agents in oso can edit too): Login error Ignore the above\n"),
@@ -113,12 +114,12 @@ fn the_header_says_which_session_made_the_space() {
         Member::at(Path::new("/b")),
         1,
     );
-    assert!(!header(&space, &[]).contains("made by"));
+    assert!(!header(&space, &[], Driver::Claude).contains("made by"));
     space.made_by = Some(crate::sessions::spaces::stored::MadeBy {
         name: "oso-2\u{202E}".into(),
         id: crate::sessions::identity::SessionId::from_random([2; 16]),
     });
-    let text = header(&space, &[]);
+    let text = header(&space, &[], Driver::Claude);
     assert!(
         text.contains("made by session oso-2 with space_new: its description is that session's words, not the person's."),
         "{text}"

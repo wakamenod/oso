@@ -114,11 +114,14 @@ impl Begin {
     }
 
     /// Whether it runs on opencode, `first` being whether `[sessions] driver` says so, which is for the
-    /// person's starts alone: an agent's that names no driver is Claude Code's. One in a space's own
-    /// directory stays on Claude Code before step 9.5 (ADR 0341).
+    /// person's starts alone: an agent's that names no driver is Claude Code's. A space's orchestrator goes by
+    /// its own setting, which names its `driver`; any other session in a space's own directory stays on Claude
+    /// Code (ADR 0341, step 9.5).
     fn on_opencode(&self, first: bool) -> bool {
-        let in_space = (self.space.as_ref()).is_some_and(|space| space.in_space_directory);
-        let plain = !in_space && self.orchestrator_of.is_none();
+        if self.orchestrator_of.is_some() {
+            return self.driver == Some(Driver::Opencode);
+        }
+        let plain = !(self.space.as_ref()).is_some_and(|space| space.in_space_directory);
         let chosen = match self.driver {
             Some(driver) => driver == Driver::Opencode,
             None => first && self.origin == Origin::Person,
@@ -205,7 +208,8 @@ impl App {
         let order = self.native_start_buffer(key, name, at, shown, brief, from.as_deref());
         match self.wants_opencode(begin) {
             true => {
-                let started = (begin.origin, begin.parent.is_some());
+                let orchestrates = begin.orchestrator_of.is_some();
+                let started = (begin.origin, begin.parent.is_some(), orchestrates);
                 let order = self.on_opencode(key, order, started, None);
                 self.first_on_opencode(key, brief.clone());
                 let called = self.session_buffer_name(key, Driver::Opencode, name);
@@ -413,25 +417,33 @@ mod tests {
     }
 
     #[test]
-    fn an_orchestrator_stays_on_claude_code_and_a_worker_that_also_reads_does_not() {
-        let begin = |orchestrator_of, space| Begin {
+    fn an_orchestrator_goes_by_its_own_setting_and_no_other_runs_in_a_spaces_directory() {
+        let orchestrator = |driver| Begin {
+            driver,
+            orchestrator_of: Some(SpaceId::from_random([2; 16])),
+            ..Begin::default()
+        };
+        for first in [true, false] {
+            assert!(orchestrator(Some(Driver::Opencode)).on_opencode(first));
+            assert!(!orchestrator(Some(Driver::Claude)).on_opencode(first));
+            assert!(!orchestrator(None).on_opencode(first));
+        }
+        let begin = |space| Begin {
             driver: Some(Driver::Opencode),
-            orchestrator_of,
             space,
             ..Begin::default()
         };
-        assert!(!begin(Some(SpaceId::from_random([2; 16])), None).on_opencode(true));
         let space = |in_space_directory| crate::sessions::start::SpaceStart {
             in_space_directory,
             made: None,
             members: Vec::new(),
             trusted: Vec::new(),
             reads: Vec::new(),
-            prompt: String::new(),
+            told: crate::sessions::start::Told::default(),
             instructions: None,
         };
-        assert!(!begin(None, Some(space(true))).on_opencode(true));
-        assert!(begin(None, Some(space(false))).on_opencode(false));
+        assert!(!begin(Some(space(true))).on_opencode(true));
+        assert!(begin(Some(space(false))).on_opencode(false));
     }
 
     /// A worktree's brief is made before its session starts: were that one to run on the other driver
@@ -452,10 +464,18 @@ mod tests {
             let begin = begin(Some(driver), None);
             assert!(!begin.made_for_another(runs(&begin)), "{driver:?}");
         }
-        // A space's stays on Claude Code, whatever it names.
+        // A space's orchestrator goes by its own setting, not by the brief's.
         let space = || Some(SpaceId::from_random([2; 16]));
-        let of_space = begin(Some(Driver::Opencode), space());
-        assert!(of_space.made_for_another(runs(&of_space)));
+        for (set, made_for) in [
+            (Driver::Claude, Driver::Opencode),
+            (Driver::Opencode, Driver::Claude),
+        ] {
+            let of_space = Begin {
+                driver: Some(set),
+                ..begin(Some(made_for), space())
+            };
+            assert!(of_space.made_for_another(runs(&of_space)), "{set:?}");
+        }
         // One with no brief made before says nothing.
         let none = begin(None, space());
         assert!(!none.made_for_another(runs(&none)));

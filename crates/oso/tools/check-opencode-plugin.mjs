@@ -326,6 +326,20 @@ try {
   tell("one of oso's own", await runs("oso_look", {}), 0);
   tell("one with no input", await runs("db_drop", undefined), 1);
   tell("one that has the name of opencode's", await runs("grep", {}), 1);
+  // oso's tools that only read are free where a policy allows them, and by that name no other tool is.
+  for (const name of ["session_list", "session_state", "space_status", "worktree_list", "session_report_read"]) {
+    const id = `oso_${name}`;
+    list.push({ id, name, input: plain, options: { namespace: "oso" } });
+    tell(`${id}, oso's own`, await runs(id, {}), 0);
+    tell(`${id} with a policy`, await outcome(added.judge, { action: id, resources: ["*"], sessionID: "ses_1" }), "allow");
+    const denied = { action: id, resources: ["*"], sessionID: "ses_1", effect: "ask" };
+    tell(`${id} with none`, await outcome(added.judge, denied), "ask");
+    list.pop();
+    list.push({ id, name: id, input: plain });
+    tell(`${id}, another plugin's`, await runs(id, {}), 1);
+    list.pop();
+  }
+  tell("another of oso's with a policy", await outcome(added.judge, { action: "oso_look", resources: ["*"], sessionID: "ses_1" }), "ask");
   tell("one that another hook named", await runs("db_drop", {}, { info: list[0] }), 1);
   tell("one that is not there", await runs("none", {}), 0);
   tell("an input that is too long", await runs("db_drop", { a: "x".repeat(60000) }), "refused");

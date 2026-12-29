@@ -179,15 +179,17 @@ impl Watch {
 impl App {
     /// Has `order`, of native session `key`, run on opencode, new or in the `conversation` it has: with
     /// the person's own rules only for one the person started, `origin`, and opencode's own tools only
-    /// for such a one with no parent (`has_parent`).
+    /// for such a one with no parent (`has_parent`). Neither for one that `orchestrates` a space, now or before.
     pub(in crate::app::sessions::hosting) fn on_opencode(
         &mut self,
         key: SessionKey,
         order: NativeOrder,
-        (origin, has_parent): (Origin, bool),
+        (origin, has_parent, orchestrates): (Origin, bool, bool),
         conversation: Option<String>,
     ) -> NativeOrder {
-        let permissions = Permissions::of(origin, self.configuration.opencode_own_permissions());
+        // An orchestrator acts on what other agents write, so oso's rules always hold for it (step 9.5).
+        let own = self.configuration.opencode_own_permissions() && !orchestrates;
+        let permissions = Permissions::of(origin, own);
         // Before the process is started, so that its plugin never comes first.
         let plugins = &mut self.hosting.natives.permissions.plugins;
         plugins.wait_for(key, permissions == Permissions::Ask);
@@ -204,8 +206,7 @@ impl App {
             program: (self.configuration.session_opencode()).map(std::path::Path::to_path_buf),
             socket: self.sessions_socket(),
             permissions,
-            // No space's orchestrator starts on it.
-            tools: Tools::of(origin, has_parent, false),
+            tools: Tools::of(origin, has_parent, orchestrates),
             conversation,
             earlier: false,
         };

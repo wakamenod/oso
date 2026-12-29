@@ -32,6 +32,11 @@ impl super::Configuration {
         self.launched.agent_drivers
     }
 
+    /// What new orchestrators run on, `[spaces] orchestrator-driver`, as oso's start had it.
+    pub(in crate::app) fn orchestrators(&self) -> crate::sessions::driver::Driver {
+        self.launched.orchestrators
+    }
+
     /// `[sessions] host` in force: whether a new native session starts through a host, true
     /// unless the file says `false` (ADR 0312, step 7b).
     pub(in crate::app) fn session_host(&self) -> bool {

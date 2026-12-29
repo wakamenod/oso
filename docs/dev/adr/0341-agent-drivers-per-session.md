@@ -403,8 +403,8 @@ no side questions"), and nothing of it is drawn. There is no emulation at first,
   is off (`OPENCODE_CONFIG_PROJECT_DISABLE` and `OPENCODE_DISABLE_PROJECT_CONFIG`, both, as the first
   counts alone once it is set, even to `0`) whatever section 5's setting says, as `claude` gets
   `--setting-sources=user`. `AGENTS.md` is then not read either, unless oso names it in
-  `instructions`. **Until step 9 no opencode session starts there,** and oso gives an opencode
-  session no instructions of its own; step 9 passes them by `instructions` (the author, 2026-12-24).
+  `instructions`. oso passes its own by `instructions` (the author, 2026-12-24), as step 9.5 says; only
+  one that orchestrates the space, or did, starts there.
 - **In a project that is not trusted** it does not start, and the refusal names `trust-project`. It
   has no terminal to fall back to, and Claude is not started in its place (the author, 2026-12-24).
 - oso reads none of opencode's files, database or keys, and passes no key. A key in the environment
@@ -1526,7 +1526,7 @@ until step 9.2.
 ## As built, step 9.2 (2026-12-28)
 
 An agent's start runs on opencode, in a project. A session that a space's orchestrator starts came with step 9.4.
-An agent's `session_resume` came with step 9.3. Not yet: an orchestrator on opencode (9.5).
+An agent's `session_resume` came with step 9.3. An orchestrator on opencode came with step 9.5.
 
 - **A worktree the person makes from a session** follows `[sessions] driver`, as their other starts do.
 - **oso's rules always hold for a session an agent started,** also on the person's `y`. `opencode_permissions = "own"`
@@ -1575,7 +1575,7 @@ Until then only the person did.
 ## As built, step 9.4 (2026-12-28)
 
 A space's worker runs on opencode: one its orchestrator starts, one another of its sessions starts, and a worktree the person
-makes from one. The orchestrator stays on Claude Code (step 9.5).
+makes from one. An orchestrator on opencode came with step 9.5.
 
 - **A worker reads the directories its start names unasked** (the author, question 3). They are those that Claude Code would
   get with `--add-dir`: each a trusted repository of the space or a worktree of one, checked again with git just before the
@@ -1594,6 +1594,44 @@ makes from one. The orchestrator stays on Claude Code (step 9.5).
 - Measured with opencode 2.6.7, a stand-in model and one run of each case: also for subagents, which opencode ran in the
   background each time, and after `session/load` and `session/resume`. Not measured: a subagent in the foreground, a subagent's
   own subagent, and a file that becomes a link between the look and the read.
+
+## As built, step 9.5, first part (2026-12-28)
+
+A space's orchestrator runs on opencode where the person's setting says so. How it is woken, asks for a review, is
+succeeded and writes to a worker on Claude Code is the second part.
+
+- **`[spaces] orchestrator-driver`** is `"claude"`, the default, or `"opencode"` (the author, 2026-12-28). It is read
+  at oso's start only and never from a file that a group can change; an agent's restart names a change of it. It
+  counts for each new orchestrator, one that an agent's `space_new` makes too. A resume keeps the driver its session
+  has. Only a dev build reads it before step 9.6.
+- **oso's rules always hold for it** (the author, 2026-12-28), whatever `opencode_permissions` says, as it acts on
+  what other agents write. That narrows the answer of 2026-12-27, by which `"own"` counts for each session the person
+  starts. opencode's own tools for sessions are off in it. Both are so too for one that orchestrated a space before.
+- **In a space's directory** only a session that orchestrates it, or did, runs on opencode, under the space's gate
+  ([ADR 0176](0176-native-orchestrators.md)). The directory gives no configuration (section 6): both variables that
+  say so are set.
+- **What it is told is in two files,** `opencode-space/ID/orders.md` and `space.md` in oso's state directory, named in
+  `instructions`: the text with the space's instructions, and the space's header with its repositories. opencode tells
+  the agent a changed file whole again at the next message, as measured, so a repository added repeats the short one
+  alone.
+  - oso writes them before each start and resume, for this user alone, whole and then renamed into place. One that is
+    right stays as it is.
+  - opencode says nothing of a file that is not there. So the session does not start, and oso says why, where a write
+    is refused, something else than a file is in a file's place, a link among it, or a file does not read back as
+    written.
+  - They go when the space is deleted.
+- **The text** is the one an orchestrator on Claude Code has, but for how it writes to a worker (`session_message`),
+  hears of one (`session_report_read`) and has its requests answered: by the person alone.
+- **It reads the space's trusted repositories unasked** (the author, 2026-12-28), by the rule of step 9.4, with its
+  limits.
+- **Five of oso's tools go unasked in it,** those that only read (the author, 2026-12-28): `session_list`,
+  `session_state`, `space_status`, `worktree_list` and `session_report_read`. The policies allow them for an
+  orchestrator alone, and the plugin lets through what they allow. A tool that another plugin adds under one of these
+  names is asked about: a question of oso's own always asks.
+- **Each write to `handoff.md` asks,** as any edit (the author, 2026-12-28), to be looked at again after a trial.
+
+**What it cannot promise:** that the agent follows the text. Another process of this user can change the files after
+oso read them back.
 
 ## Changes to accepted ADRs
 

@@ -671,6 +671,8 @@ mod opencode_images;
 #[cfg(target_os = "macos")]
 mod opencode_options;
 #[cfg(target_os = "macos")]
+mod opencode_orchestrator;
+#[cfg(target_os = "macos")]
 mod opencode_questions;
 #[cfg(target_os = "macos")]
 mod opencode_requests;

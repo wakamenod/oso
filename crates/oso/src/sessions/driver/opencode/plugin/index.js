@@ -29,8 +29,9 @@ const MOST = 5000
 const LOOK = 2000
 
 // What may run unasked: reading, searching, the agent's questions, and starting a subagent, whose
-// own requests are judged in turn. Every other request that opencode would allow is asked.
-const FREE = new Set(["read", "glob", "grep", "question", "subagent"])
+// own requests are judged in turn; and those of oso's tools that only read, which the policies allow a space's
+// orchestrator alone. Every other request that opencode would allow is asked.
+const FREE = new Set(["read", "glob", "grep", "question", "subagent", "oso_session_list", "oso_session_state", "oso_space_status", "oso_worktree_list", "oso_session_report_read"])
 // A file whose reading asks; and a search's path or file filter, which may be a pattern: ".env*".
 const SECRET = /(^|\/)[^/]*\.env(\.[^/]*)?$/i
 const NAMED = /\.env(?![a-z])/i
@@ -300,8 +301,8 @@ const imitates = ({ metadata }) =>
 async function decide(ctx, reads, request) {
   const ours = marks.delete(request.metadata?.oso)
   if (!ours && imitates(request)) throw new Error("oso did not make this request")
-  // A tool that has the name of one of opencode's is not free by it.
-  if (ours && OWN.has(request.action) && request.effect === "allow") request.effect = "ask"
+  // A tool that has the name of a free one, of opencode's or of oso's, is not free by it.
+  if (ours && request.effect === "allow") request.effect = "ask"
   await judge(request, ctx.location, reads, ctx.tool.list)
   const it = rewritten.get(at(request.sessionID, request.source?.id))
   if (!ours && it && request.effect === "ask") await tell(ctx, it)

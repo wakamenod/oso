@@ -43,7 +43,7 @@ impl App {
             members: Vec::new(),
             trusted: Vec::new(),
             reads,
-            prompt: String::new(),
+            told: crate::sessions::start::Told::default(),
             instructions: None,
         })
     }

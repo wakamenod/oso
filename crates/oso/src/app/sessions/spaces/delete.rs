@@ -13,6 +13,7 @@ use oso_core::minibuffer::PromptId;
 
 use super::printable;
 use crate::app::App;
+use crate::sessions::driver::opencode::orders;
 use crate::sessions::spaces::delete::disk::{self, Look, Looked, Moved};
 use crate::sessions::spaces::delete::{self, Row};
 use crate::sessions::spaces::stored::now_ms;
@@ -111,6 +112,8 @@ impl App {
                 identity: stored.directory_identity,
                 instructions: (state.as_deref())
                     .map(|state| probe::instructions_path(state, stored.id.as_str())),
+                orders: (state.as_deref())
+                    .map(|state| orders::directory(state, stored.id.as_str())),
             };
             if refused.is_none() {
                 self.send_space_job(SpaceJob::LookAside {

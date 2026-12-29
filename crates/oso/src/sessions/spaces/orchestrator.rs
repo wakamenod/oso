@@ -20,6 +20,9 @@ use oso_core::project::DirIdentity;
 
 use super::dir::{self, Refusal};
 use super::stored::{Member, Stored, is_plain};
+use crate::sessions::driver::Driver;
+
+pub mod on_opencode;
 
 /// The longest the fixed text is, in bytes.
 pub const MAX_TEXT: usize = 4096;
@@ -187,8 +190,8 @@ pub struct Repository<'a> {
 }
 
 /// The space's header: its name, description and repositories. The description is kept in a
-/// record agents in oso can write too, and says so.
-pub fn header(space: &Stored, repositories: &[Repository<'_>]) -> String {
+/// record agents in oso can write too, and says so. What it says of a trusted one is so on `driver`.
+pub fn header(space: &Stored, repositories: &[Repository<'_>], driver: Driver) -> String {
     let mut out = String::new();
     out.push_str(&format!("\n\n# This space: {}\n", space.name));
     if !space.description.is_empty() {
@@ -204,7 +207,10 @@ pub fn header(space: &Stored, repositories: &[Repository<'_>]) -> String {
     out.push_str("\nIts repositories:\n");
     for repository in repositories {
         let trust = if repository.trusted {
-            "added to your working directories"
+            match driver {
+                Driver::Claude => "added to your working directories",
+                Driver::Opencode => "you read it without being asked",
+            }
         } else {
             "not trusted in oso yet: no worktree or session can start there until it is"
         };

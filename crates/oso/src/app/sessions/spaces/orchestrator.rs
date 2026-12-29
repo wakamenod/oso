@@ -8,10 +8,13 @@ use std::path::Path;
 
 use crate::app::App;
 use crate::app::sessions::hosting::{Begin, Then};
+use crate::sessions::driver::Driver;
+use crate::sessions::identity::SessionId;
+use crate::sessions::spaces::orchestrator::on_opencode::TEXT_ON_OPENCODE;
 use crate::sessions::spaces::orchestrator::{REMOVES_UNASKED, Repository, TEXT, header};
 use crate::sessions::spaces::stored::{now_ms, same};
 use crate::sessions::spaces::{Member, SpaceId};
-use crate::sessions::start::SpaceStart;
+use crate::sessions::start::{SpaceStart, Told};
 use crate::sessions::worker::{Job, SessionKey, SpaceJob};
 
 /// The orchestrator of the space in front, as a review that talks to it sees it (ADR 0163).
@@ -95,7 +98,8 @@ impl App {
         // A space an agent made starts its orchestrator as that agent's start (ADR 0265).
         let made = (self.watch.spaces().stored(at))
             .and_then(|stored| self.hosting.spaces.agent_made.remove(&stored.id));
-        let space = match self.orchestrator_start(at) {
+        let driver = self.configuration.orchestrators();
+        let space = match self.orchestrator_start(at, driver) {
             Ok(space) => space,
             Err(why) => {
                 if let Some(made) = made {
@@ -124,6 +128,7 @@ impl App {
             brief,
             space: Some(space),
             orchestrator_of: Some(id.clone()),
+            driver: Some(driver),
             behind,
             ..Begin::default()
         };
@@ -222,12 +227,13 @@ impl App {
             return Ok(None);
         };
         let (id, directory) = (session.id.clone(), session.directory.clone());
+        let driver = session.driver;
         let spaces = self.watch.spaces();
         let at = spaces
             .iter()
             .position(|space| space.stored.orchestrator.as_ref() == Some(&id));
         match at {
-            Some(at) => self.orchestrator_start(at).map(Some),
+            Some(at) => self.orchestrator_start(at, driver).map(Some),
             None => Ok(self
                 .space_checks(&directory)
                 .or_else(|| self.reads_again(key))),
@@ -247,15 +253,15 @@ impl App {
             made: stored.directory_identity,
             members: stored.members.clone(),
             trusted: Vec::new(),
-            prompt: String::new(),
+            told: crate::sessions::start::Told::default(),
             instructions: None,
         })
     }
 
     /// What space `at`'s orchestrator starts with, the repositories it is given kept so that
     /// none is offered to it again.
-    fn orchestrator_start(&mut self, at: usize) -> Result<SpaceStart, String> {
-        let start = self.orchestrator_start_of(at)?;
+    fn orchestrator_start(&mut self, at: usize, driver: Driver) -> Result<SpaceStart, String> {
+        let start = self.orchestrator_start_of(at, driver)?;
         if let Some(stored) = self.watch.spaces().stored(at) {
             let given = start.trusted.iter().map(|member| member.root.clone());
             (self.hosting.spaces.given).insert(stored.id.clone(), given.collect());
@@ -265,8 +271,8 @@ impl App {
 
     /// What space `at`'s orchestrator starts with: the fixed text, the space's header, its
     /// repositories trusted by path and identity, as oso trusts a project, and its
-    /// instructions' file.
-    fn orchestrator_start_of(&self, at: usize) -> Result<SpaceStart, String> {
+    /// instructions' file; for opencode with a text of its own, in files.
+    fn orchestrator_start_of(&self, at: usize, driver: Driver) -> Result<SpaceStart, String> {
         let stored = self.watch.spaces().stored(at).ok_or("No such space")?;
         if stored.archived {
             return Err("The space is closed: space-reopen opens it again".to_owned());
@@ -296,7 +302,16 @@ impl App {
         } else {
             ""
         };
-        let prompt = format!("{TEXT}{}{removes}", header(stored, &repositories));
+        let (text, files_of) = match driver {
+            Driver::Claude => (TEXT, None),
+            Driver::Opencode => (TEXT_ON_OPENCODE, Some(stored.id.as_str().to_owned())),
+        };
+        let told = Told {
+            text,
+            header: header(stored, &repositories, driver),
+            removes,
+            files_of,
+        };
         let instructions = self.hosting.state_directory().map(|state| {
             crate::sessions::spaces::probe::instructions_path(&state, stored.id.as_str())
         });
@@ -306,7 +321,7 @@ impl App {
             made: stored.directory_identity,
             members: stored.members.clone(),
             trusted: trusted_members,
-            prompt,
+            told,
             instructions,
         })
     }
@@ -339,6 +354,13 @@ impl App {
         Some(match self.orchestrator_of(at) {
             Some(key) => Orchestrator::Stopped { name, key },
             None => Orchestrator::NoTerminal { name },
+        })
+    }
+
+    /// Whether a space has session `id` as its orchestrator, now or before.
+    pub(in crate::app) fn orchestrates(&self, id: &SessionId) -> bool {
+        (self.watch.spaces().iter()).any(|space| {
+            space.stored.orchestrator.as_ref() == Some(id) || space.stored.earlier.contains(id)
         })
     }
 
