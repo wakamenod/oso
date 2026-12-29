@@ -9,12 +9,12 @@
 //!   once its connection has ended, for [`STATUS_WAIT`] at most.
 
 use std::fmt;
-use std::io::{self, ErrorKind};
+use std::io::{self, ErrorKind, Read, Write};
 use std::os::unix::process::ExitStatusExt as _;
 use std::process::ExitStatus;
 use std::sync::Mutex;
 use std::thread;
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
 use oso_platform::control::ControlStream;
 use oso_platform::process::Child;
@@ -22,6 +22,10 @@ use oso_session_host::wire::{Claude, FromHost, read_frame};
 
 use super::{lock, since_epoch};
 
+/// How long a host just started has to take its start and say its hello. macOS checks a new host
+/// file as it first runs, before any line of the host's: over 10 s have been seen on a busy Mac.
+/// So this is longer than `QUIET_PEER`, which bounds what a host already running says.
+pub(super) const HELLO_WAIT: Duration = Duration::from_secs(15);
 /// How long a host whose connection ended may take to end, for its exit status.
 const STATUS_WAIT: Duration = Duration::from_millis(500);
 const STATUS_POLL: Duration = Duration::from_millis(5);
@@ -125,8 +129,48 @@ impl From<io::Error> for Failed {
     }
 }
 
+/// A connection every read and write of which ends by one time. The connection's own timeouts
+/// bound each call alone, so a frame that goes over in parts would have each of them again.
+pub(super) struct Until<'a> {
+    connection: &'a mut ControlStream,
+    until: Instant,
+}
+
+impl<'a> Until<'a> {
+    pub(super) fn new(connection: &'a mut ControlStream, until: Instant) -> Self {
+        Self { connection, until }
+    }
+
+    /// What is left, never zero, which would be no timeout.
+    fn left(&self) -> io::Result<Duration> {
+        let left = self.until.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return Err(ErrorKind::TimedOut.into());
+        }
+        Ok(left)
+    }
+}
+
+impl Read for Until<'_> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        self.connection.set_read_timeout(Some(self.left()?))?;
+        self.connection.read(buf)
+    }
+}
+
+impl Write for Until<'_> {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        self.connection.set_write_timeout(Some(self.left()?))?;
+        self.connection.write(buf)
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        self.connection.flush()
+    }
+}
+
 /// The host's hello: its `claude`'s id and when it started, if it runs.
-pub(super) fn hello(from: &mut ControlStream) -> Result<(u32, SystemTime), Failed> {
+pub(super) fn hello(from: &mut impl Read) -> Result<(u32, SystemTime), Failed> {
     let body = read_frame(from)?.ok_or_else(|| io::Error::from(ErrorKind::UnexpectedEof))?;
     match FromHost::from_body(&body)? {
         FromHost::Hello(hello) => match hello.claude {

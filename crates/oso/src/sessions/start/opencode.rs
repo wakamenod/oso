@@ -31,7 +31,7 @@ use std::time::Duration;
 use oso_platform::process::{self, Executable, Sink, Source, Spawn};
 
 use super::extra::Extra;
-use super::runs::Run;
+use super::runs::{Gated, Run};
 #[cfg(unix)]
 use super::runs::{Through, start_blob, through_host};
 use super::{Kind, NativeOrder, Order, Started};
@@ -183,7 +183,7 @@ pub(super) fn start(
     (directory, project): (&Path, Option<&Path>),
     set: &[(String, OsString)],
     brief: Option<String>,
-    given: NativeOrder,
+    (given, gated): (NativeOrder, Gated<'_>),
 ) -> std::io::Result<Run> {
     // opencode is told it in JSON: another spelling could be another directory.
     let told = (directory.to_str()).ok_or_else(|| {
@@ -234,7 +234,7 @@ pub(super) fn start(
         return Err(std::io::Error::other(why));
     }
     #[cfg(unix)]
-    let no_host = match hosted.or_without() {
+    let no_host = match hosted.or_without(gated)? {
         Ok(connected) => {
             let stream = Stream::through(talk, connected, None, out)?;
             return Ok(Run {
@@ -246,7 +246,7 @@ pub(super) fn start(
         Err(no_host) => no_host,
     };
     #[cfg(not(unix))]
-    let no_host = None;
+    let (_, no_host) = (gated, None);
     let child = process::spawn(&Spawn {
         executable: &launch.program,
         args: &launch.args,

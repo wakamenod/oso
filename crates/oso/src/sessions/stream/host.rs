@@ -6,7 +6,7 @@
 //!
 //! - A session starts through its host unless `[sessions] host` is false (step 7b), on macOS,
 //!   and only if the host is beside oso's executable ([`wanted`]). Otherwise, or if the
-//!   host refuses its start, says nothing within [`QUIET_PEER`] or goes, the session starts as
+//!   host refuses its start, says nothing within [`HELLO_WAIT`] or goes, the session starts as
 //!   before, `claude` oso's own child, and the person is told why (`no_host`).
 //! - The host is oso's child, in a session of its own, with one end of a pair as its
 //!   descriptor 3, its standard streams closed or discarded. It runs in `/`, and the session's
@@ -17,7 +17,7 @@
 //!   [`HOST_WRITE`] closes the connection, which ends the stream.
 //! - `oso-native-read` reads the host's frames into events, as the pipe's reader reads lines.
 //!   It never waits for the batcher: a host drops an owner that does not read within its
-//!   [`QUIET_PEER`]. What waits for the batcher is bounded by the host's log instead, as the log
+//!   `QUIET_PEER`. What waits for the batcher is bounded by the host's log instead, as the log
 //!   holds `claude` back past its bound until lines are acked, and the batcher acks each line
 //!   only once it was handed on. Each line the reader keeps is pinned in the log.
 //! - `oso-native-write` writes the person's messages as before, each line as one input frame.
@@ -46,11 +46,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Sender};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
 use oso_platform::control::{ControlStream, Rereading};
 use oso_platform::process::{self, Child, Executable, PassedFd, Signal, Sink, Source, Spawn};
-use oso_session_host::limits::{LOOK_AGAIN, QUIET_PEER};
+use oso_session_host::limits::LOOK_AGAIN;
 use oso_session_host::wire::{
     FromHost, Kind, Signal as HostSignal, Spec, StateDir, ToHost, VERSIONS, read_frame, write_frame,
 };
@@ -58,7 +58,7 @@ use oso_session_host::wire::{
 use floor::{Floor, set_floor};
 use frames::{pin_all, write_frames};
 use input::Input;
-use no_host::{hello, told_apart};
+use no_host::{HELLO_WAIT, Until, hello, told_apart};
 use replay::{Before, Replay, Settled};
 
 use super::kept::Kept;
@@ -142,9 +142,19 @@ impl Host {
     }
 }
 
-/// Starts `host`, then `claude` through it as `claude` says, and reads its hello. On any
-/// error the host is sent `SIGTERM`, and nothing was started that runs on.
+/// Starts `host`, then `claude` through it as `claude` says, and reads its hello, for
+/// [`HELLO_WAIT`] at most. On any error the host is sent `SIGTERM`, and nothing was started that
+/// runs on.
 pub fn connect(host: &Executable, claude: &ClaudeStart<'_>) -> Result<Connected, Failed> {
+    connect_within(host, claude, HELLO_WAIT)
+}
+
+/// [`connect`], the start written and the hello read within `wait` in all.
+fn connect_within(
+    host: &Executable,
+    claude: &ClaudeStart<'_>,
+    wait: Duration,
+) -> Result<Connected, Failed> {
     let unprepared = |e| NoHost::NotPrepared.with(e);
     let spec = spec(claude).map_err(unprepared)?;
     let (mut ours, theirs) = ControlStream::pair().map_err(unprepared)?;
@@ -168,11 +178,10 @@ pub fn connect(host: &Executable, claude: &ClaudeStart<'_>) -> Result<Connected,
     drop(theirs);
     let host = Arc::new(Mutex::new(child));
     reap(&host).map_err(unprepared)?;
-    let hello = (ours.set_read_timeout(Some(QUIET_PEER)))
-        .and_then(|()| ours.set_write_timeout(Some(QUIET_PEER)))
-        .and_then(|()| write_frame(&mut ours, &ToHost::Start(spec).to_bytes()))
+    let mut timed = Until::new(&mut ours, Instant::now() + wait);
+    let hello = write_frame(&mut timed, &ToHost::Start(spec).to_bytes())
         .map_err(Failed::from)
-        .and_then(|()| hello(&mut ours))
+        .and_then(|()| hello(&mut timed))
         .and_then(|pid| {
             ours.set_read_timeout(None)?;
             ours.set_write_timeout(Some(HOST_WRITE))?;

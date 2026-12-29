@@ -17,7 +17,7 @@ use super::super::past;
 use super::super::stream::host::{Connected, Failed, NoHost};
 use super::super::stream::{Out, Stream, leads};
 use super::opencode;
-use super::{NativeOrder, Runs, SPAWN_WAIT, Started};
+use super::{NOT_STARTED, NativeOrder, Runs, SPAWN_WAIT, Started};
 
 /// Claude Code's switch for its `Artifact` tools, which send a page to claude.ai: `claude -p` lists
 /// them only with it (measured on CLI 2.1.358). It is not documented: a CLI that does not know it
@@ -45,14 +45,28 @@ pub(super) struct Run {
     pub(super) no_host: Option<&'static str>,
 }
 
+/// The start thread's look at what gates a native session, done again once a host failed: that
+/// may be long after the last.
+pub(super) type Gated<'a> = &'a dyn Fn() -> Result<(), String>;
+
+/// Why a session did not start: `e`, or what [`Gated`] says, which says so already.
+fn not_started(e: &std::io::Error) -> String {
+    let why = e.to_string();
+    if why.starts_with(NOT_STARTED) {
+        why
+    } else {
+        format!("{NOT_STARTED}{why}")
+    }
+}
+
 /// Starts the session as `runs` says: in its terminal, or a native session's `claude -p`.
 pub(super) fn start_runs(
     runs: Runs,
     launch: &Launch,
-    directory: &Path,
-    project: Option<&Path>,
+    (directory, project): (&Path, Option<&Path>),
     set: Vec<(String, OsString)>,
     brief: Option<String>,
+    gated: Gated<'_>,
 ) -> Result<Run, String> {
     match runs {
         Runs::Terminal(given) => {
@@ -83,13 +97,13 @@ pub(super) fn start_runs(
             })
         }
         Runs::Native(given) if given.opencode.is_some() => {
-            opencode::start(launch, (directory, project), &set, brief, given)
-                .map_err(|e| format!("The session did not start: {e}"))
+            opencode::start(launch, (directory, project), &set, brief, (given, gated))
+                .map_err(|e| not_started(&e))
         }
         Runs::Native(given) => {
             let set = with_artifacts(set, std::env::var_os(ARTIFACT_VARIABLE));
-            start_native(launch, directory, project, &set, brief, given)
-                .map_err(|e| format!("The session did not start: {e}"))
+            start_native(launch, (directory, project), &set, brief, (given, gated))
+                .map_err(|e| not_started(&e))
         }
     }
 }
@@ -101,11 +115,10 @@ pub(super) fn start_runs(
 /// before, and says why.
 fn start_native(
     launch: &Launch,
-    directory: &Path,
-    project: Option<&Path>,
+    (directory, project): (&Path, Option<&Path>),
     set: &[(String, OsString)],
     brief: Option<String>,
-    given: NativeOrder,
+    (given, gated): (NativeOrder, Gated<'_>),
 ) -> std::io::Result<Run> {
     let names = launch::inherit(&given.settings.env, &given.env);
     let inherit: Vec<&str> = names.iter().map(String::as_str).collect();
@@ -124,7 +137,7 @@ fn start_native(
         given.host,
     );
     #[cfg(unix)]
-    let (mut out, no_host) = match hosted.or_without() {
+    let (mut out, no_host) = match hosted.or_without(gated)? {
         Ok(connected) => {
             if let Some(ask) = &given.past {
                 out(Out::Past(Box::new(past::read(ask, directory))));
@@ -139,7 +152,7 @@ fn start_native(
         Err(no_host) => (out, no_host),
     };
     #[cfg(not(unix))]
-    let no_host = None;
+    let (_, no_host) = (gated, None);
     let child = process::spawn(&Spawn {
         executable: &launch.program,
         args: &launch.args,
@@ -218,15 +231,23 @@ pub(super) enum Through {
 impl Through {
     /// The host that started it; else why it has none, in words for the person, `None` if none
     /// was meant.
-    pub(super) fn or_without(self) -> Result<Connected, Option<&'static str>> {
-        match self {
+    ///
+    /// # Errors
+    ///
+    /// The host failed, and what gated the session no longer does: it does not start.
+    pub(super) fn or_without(
+        self,
+        gated: Gated<'_>,
+    ) -> std::io::Result<Result<Connected, Option<&'static str>>> {
+        Ok(match self {
             Self::Host(connected) => Ok(*connected),
             Self::NoHost(why) => Err(why.map(NoHost::reason)),
             Self::Failed(failed) => {
-                log::warn!("the session's host did not start it, so oso does: {failed}");
+                log::warn!("the session's host did not start it: {failed}");
+                gated().map_err(std::io::Error::other)?;
                 Err(Some(failed.why.reason()))
             }
-        }
+        })
     }
 }
 
@@ -319,7 +340,8 @@ mod tests {
             program: Executable::absolute("/bin/sh").unwrap(),
             args: vec!["-c".into(), script.into(), found.clone().into()],
         };
-        let started = super::start_runs(runs, &launch, &dir, None, Vec::new(), None).unwrap();
+        let started =
+            super::start_runs(runs, &launch, (&dir, None), Vec::new(), None, &|| Ok(())).unwrap();
         let until = Instant::now() + Duration::from_secs(20);
         while !found.exists() && Instant::now() < until {
             std::thread::sleep(Duration::from_millis(5));
@@ -383,7 +405,14 @@ mod tests {
             args: Vec::new(),
         };
         let dir = std::env::temp_dir();
-        let run = super::start_runs(Runs::Native(given), &launch, &dir, None, Vec::new(), None);
+        let run = super::start_runs(
+            Runs::Native(given),
+            &launch,
+            (&dir, None),
+            Vec::new(),
+            None,
+            &|| Ok(()),
+        );
         run.unwrap().no_host
     }
 
@@ -410,13 +439,34 @@ mod tests {
         use super::{Failed, NoHost, Through};
         let error = std::io::Error::other("/a/path: \"NAME\" may not be passed");
         let why = NoHost::NotSpawned;
-        let said = Through::Failed(Failed { why, error }).or_without();
-        let reason = said.unwrap_err().unwrap();
+        let said = Through::Failed(Failed { why, error }).or_without(&|| Ok(()));
+        let reason = said.unwrap().unwrap_err().unwrap();
         assert_eq!(
             super::super::without_host(None, reason),
             "This session will not survive an oso crash: its host did not start (the system did \
              not start it)"
         );
+    }
+
+    /// Trust taken back while a host was waited for: oso does not start the session itself, and says why
+    /// once.
+    #[cfg(unix)]
+    #[test]
+    fn a_session_whose_trust_went_while_its_host_failed_does_not_start() {
+        use super::{Failed, NoHost, Through, not_started};
+        let failed = || {
+            Through::Failed(Failed {
+                why: NoHost::Late,
+                error: std::io::ErrorKind::TimedOut.into(),
+            })
+        };
+        let why = super::super::still_gated(true, None, None, None).unwrap_err();
+        let refused = failed().or_without(&|| Err(why.clone())).unwrap_err();
+        assert_eq!(not_started(&refused), why);
+        assert_eq!(why.matches(super::NOT_STARTED).count(), 1);
+        assert!(matches!(failed().or_without(&|| Ok(())), Ok(Err(Some(_)))));
+        let other = not_started(&std::io::Error::other("no room"));
+        assert_eq!(other, "The session did not start: no room");
     }
 
     /// The variable reaches the process of a native session on Claude Code, and no terminal's or opencode's.

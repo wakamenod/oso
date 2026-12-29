@@ -438,7 +438,12 @@ mod looks {
 
     /// The start thread's last look.
     fn last(admitted: Admitted, order: &Order) -> Result<(), String> {
-        still_gated(&order.runs, None, Some(admitted), order.trusted.as_ref())
+        still_gated(
+            order.runs.native(),
+            None,
+            Some(&admitted),
+            order.trusted.as_ref(),
+        )
     }
 
     #[test]
