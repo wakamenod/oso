@@ -419,24 +419,47 @@ Built on 2026-12-29. Nothing runs them yet, and in a Dart file the keys for test
 
 ## Step 6b, as built: the tests of a plain Dart package
 
-Built on 2026-12-29, **from the tool's source and its protocol's description alone: no `dart` was run.** The author, 2026-12-29: the
+Built on 2026-12-29 from the tool's source, and tried the same day with Dart 3.13.2 and `test` 1.31.1, in a sandbox with no network, on
+a copy of the SDK. The author, 2026-12-29: the
 test at the cursor runs by its whole name; files in `integration_test/` run nothing; and the tool gets packages itself, which the first
-prompt says. The first two are not what ADR 0343 planned. A trial with a real SDK is to come, and mends what it shows.
+prompt says. The first two are not what ADR 0343 planned.
 
 - **The program** is the SDK's own `dart`, found as Dart's server is, and looked for again right before the start. If it is at another
   path by then, nothing runs. The prompt shows its path, and beside it `pubspec.yaml, may get packages`.
 - **The command** runs in the nearest directory with a `pubspec.yaml`: `dart test --reporter=json '--name=^outer adds$' test/a_test.dart`.
   Two tests of one whole name both run.
-- **A Flutter package** is one whose `pubspec.yaml` has `sdk: flutter` for a dependency, read by lines. oso says that it does not run
-  its tests yet, and names `C-c c c`; so it does for a file in `integration_test/` of any package.
+- **A Flutter package** is one whose `pubspec.yaml` has `sdk: flutter` for a dependency, read by lines. Its tests came
+  with step 6c. For a file in `integration_test/` of any package oso runs nothing, and names `C-c c c`.
 - **A path** has a command only if it holds letters, digits, blanks and `_ - . ~ + @ , = ( )`: the tool reads it as an address.
 - **The output shown** is the text in the events, with a line `error in NAME` before each error, which oso adds.
 - **How a test ended counts,** not that an error was told: one tried again may pass. An error after a test had passed makes it a failed one.
 - **A run passed only if** the tool said so in its last event and ended with 0. Without that event it is `ended early`. Code 79 is `No test ran`.
 - **A failure's place** is the first call in the test's own file, else where the test begins, which oso adds as a line `(the test)`.
-- **What rests on the source alone:** the form of the calls in a trace, the events and their fields, code 79, how a path and a name are read,
-  that packages are got first, and how a file that does not compile is told.
+- **What the trial showed** is as the source said, but for one thing: Dart widens the first blank in a line of a trace to set the calls
+  below each other, also one in a file's name, and tells no line for a test of such a file. So a failure in `a b_test.dart` went nowhere.
+  oso puts the name right, only where it is the test's own file. `[ ] { } & ; ! : *` in a path work, and oso still refuses them.
 - **Not done:** a call in `package:NAME/…` is no place to go to, and nothing runs on Windows.
+
+## Step 6c, as built: the tests of a Flutter package
+
+Built on 2026-12-29 from the tool's source, then tried the same day with a copy of Flutter 3.47.2, in a sandbox with no network.
+
+- **The program** is `bin/flutter` of the same SDK, found and looked for again as Dart's. It is a script: after an upgrade of the SDK it
+  first builds its own tool, over the network, as it does for `flutter run`.
+- **The command** is `flutter --suppress-analytics --no-version-check test --machine '--name=^outer adds(?: \(variant: .*\))?$' FILE`: a
+  widget test that runs in variants has the variant after its name, so all of them run.
+- **Its variables** are Dart's, `FLUTTER_STORAGE_BASE_URL`, and those that `[flutter] env` names. Those that `flutter run` gets for Android,
+  Java, Ruby and Xcode are not given: these tests build no app.
+- **The output** is read as Dart's. The line in which Flutter tells of the program that runs the tests is not shown.
+- **A failed widget test** has an error with no words and no place of its own: Flutter printed both before it. They are its words, and the
+  first call in the test's own file there is its place. What a test prints itself is no place.
+- **The trial** agreed with the source but for one thing: before the first error of a file that does not compile, Flutter puts words of its
+  own on the same line. oso sets them on a line apart, so the first error is gone to and not the second.
+- **Asked to end, `flutter` ends with 0,** with a last event that says the run did not go well (`"success":false`). Its programs had all
+  ended 5 s later.
+- **That event of `dart test` and `flutter test` alone counts so:** with it a run failed, whatever its code. It never makes a failed run a
+  passed one: a run passed only if the program ended with 0 too, and no failure was read.
+- **What rests on the source alone:** what it gets over the network, and that it builds its own tool after an upgrade.
 
 ## Changes to accepted ADRs
 

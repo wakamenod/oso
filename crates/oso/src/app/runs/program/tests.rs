@@ -7,7 +7,8 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
-use super::{Dart, Package, Program, Python};
+use super::{Dart, Package, Program, Python, SdkTool};
+use crate::config::Flutter;
 
 /// A main repository and a worktree of it, as git leaves them.
 struct Trees {
@@ -208,19 +209,38 @@ fn a_package_s_program_runs_only_where_it_passes_the_check() {
 fn a_dart_at_another_path_than_the_one_shown_does_not_start() {
     let trees = Trees::new("dart");
     let sdk = |name: &str| {
-        let bin = trees.base.join(name).join("bin/cache/dart-sdk/bin");
-        fs::create_dir_all(&bin).unwrap();
-        fs::write(bin.join("dart"), "").unwrap();
-        mode(&bin.join("dart"), 0o755);
-        trees.base.join(name).display().to_string()
+        let base = trees.base.join(name);
+        fs::create_dir_all(base.join("bin/cache/dart-sdk/bin")).unwrap();
+        for program in ["bin/cache/dart-sdk/bin/dart", "bin/flutter"] {
+            fs::write(base.join(program), "").unwrap();
+            mode(&base.join(program), 0o755);
+        }
+        base.display().to_string()
     };
     let (one, two) = (sdk("one"), sdk("two"));
-    let shown = Dart::of(&trees.main, &trees.main, Some(&one), &[]).unwrap();
-    assert!(shown.executable(&trees.main, &[]).is_ok());
-    let now = Dart {
-        sdk: Some(two),
-        ..shown
+    let flutter = Flutter {
+        sdk: Some(one.clone()),
+        env: vec!["HTTPS_PROXY".into()],
+        ..Flutter::default()
     };
-    let why = now.executable(&trees.main, &[]).unwrap_err();
-    assert!(why.contains("another one now"), "{why}");
+    let main = &trees.main;
+    for (tool, program) in [
+        (SdkTool::Dart, "bin/cache/dart-sdk/bin/dart"),
+        (SdkTool::Flutter, "bin/flutter"),
+    ] {
+        let shown = Dart::of(main, main, tool, (&flutter, &[])).unwrap();
+        assert_eq!(shown.path, Path::new(&one).join(program));
+        assert!(shown.executable(main, &[]).is_ok());
+        let now = Dart {
+            sdk: Some(two.clone()),
+            ..shown
+        };
+        let why = now.executable(main, &[]).unwrap_err();
+        assert!(why.contains("another one now"), "{why}");
+        let mut variables = vec!["PUB_CACHE", "PUB_HOSTED_URL"];
+        if tool == SdkTool::Flutter {
+            variables.extend(["FLUTTER_STORAGE_BASE_URL", "HTTPS_PROXY"]);
+        }
+        assert_eq!(now.variables(), variables);
+    }
 }

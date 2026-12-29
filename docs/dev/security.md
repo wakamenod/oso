@@ -967,19 +967,23 @@ features beyond the browser (T11).
   one that begins with `-` gets `./` before it. A test's name stands in a pattern as for Node. This was tried with vitest
   5.1.2 and jest 30.5.2 on macOS.
 
-  **A plain Dart package's tests** run by the `dart` program of the SDK that Dart's server uses, found and checked in the same way
-  (above, "Dart's server comes from"), so a link in the project can choose among the SDKs that the version manager has installed, and no
-  other. It is looked for as the command is made, and again right before each start: if it is then at another path than the
-  one the prompt showed, nothing runs. `[flutter] sdk` counts there as it was when the command was made. `pubspec.yaml` tells whether the package is Flutter's, whose tests run nothing yet; it is only read.
+  **A Dart package's tests** run by the `dart` program of the SDK that Dart's server uses, and a Flutter package's by its
+  `flutter`, found and checked in the same way (above, "Dart's server comes from"), so a link in the project can choose among the
+  SDKs that the version manager has installed, and no other. It is looked for as the command is made, and again right before each
+  start: if it is then at another path than the one the prompt showed, nothing runs. `[flutter] sdk` and `env` count there as they
+  were when the command was made. `pubspec.yaml` tells whether the package is Flutter's; it is only read. `flutter` is a script of
+  the SDK, which first downloads and builds what the SDK lacks, as after an upgrade.
   Nothing runs for a file in `integration_test/`, nor on Windows.
 
-  **A run may reach the network:** `dart test` gets the package's dependencies first if they are not up to date, and may then change
-  `pubspec.lock`. The prompt of the first time says `may get packages`. It gets the variables that `M-&` does, and `PUB_CACHE` and
-  `PUB_HOSTED_URL`. **What this does not stop:** the tests, the packages and `dart_test.yaml` are the project's code or choose what
-  runs, with the person's rights.
+  **A run may reach the network:** both get the package's dependencies first if they are not up to date, and may then change
+  `pubspec.lock`. The prompt of the first time says `may get packages`. They get the variables that `M-&` does, and `PUB_CACHE`
+  and `PUB_HOSTED_URL`; `flutter` also `FLUTTER_STORAGE_BASE_URL` and those that the person names in `[flutter] env`. **What this
+  does not stop:** the tests, the packages and `dart_test.yaml` are the project's code or choose what runs, with the person's
+  rights.
 
-  A path runs nothing if it has another sign than letters, digits, blanks and `_ - . ~ + @ , = ( )`; one that begins with `-` gets `./`
-  before it. A test's name stands in a pattern as for Node. **What is said here of `dart` was read in its source, not tried.**
+  A path runs nothing if it has another sign than letters, digits, blanks and `_ - . ~ + @ , = ( )`; one that begins with `-` gets
+  `./` before it. A test's name stands in a pattern as for Node. **What `dart` and `flutter` get over the network was read in
+  their source, not tried:** the trials had none.
 
   Before it starts, `y` to a question saves the project's unsaved files, as `C-x s` does; that question too is the person's alone.
 

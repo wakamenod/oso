@@ -266,7 +266,7 @@ impl Reader {
                 return true;
             }
         }
-        if is_in_node(line) {
+        if is_in_node(line) || is_in_dart(line) {
             return true;
         }
         if let Some((path, row, column)) = vitest_call(line, &self.file) {
@@ -412,6 +412,12 @@ pub(super) fn file_of(text: &str) -> Option<String> {
 fn is_in_node(line: &str) -> bool {
     (line.trim_start().strip_prefix("at "))
         .is_some_and(|call| call.starts_with("node:") || call.contains(" (node:"))
+}
+
+/// Whether `line` is a call as Dart itself writes it, in a package or in Dart's own code: no file from here.
+fn is_in_dart(line: &str) -> bool {
+    line.trim_start().starts_with('#')
+        && [" (package:", " (dart:"].iter().any(|of| line.contains(of))
 }
 
 /// Takes what lies before `at`, a line's start, out of `text`, with its places.

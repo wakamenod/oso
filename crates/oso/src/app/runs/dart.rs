@@ -1,26 +1,31 @@
-//! The command that runs the tests of a plain Dart package (ADR 0361, step 6).
+//! The command that runs the tests of a Dart or Flutter package (ADR 0361, step 6).
 //!
 //! Must not depend on: the editor, threads or processes. It looks at the disk under the root and for the
 //! SDK, so it is called off the UI thread.
 //!
 //! - It runs where the nearest `pubspec.yaml` is, no higher than the root, by the `dart` program of the SDK
-//!   that Dart's server is of. A Flutter package's tests need `flutter`, which oso does not run for them yet.
+//!   that Dart's server is of, or by its `flutter` for a Flutter package.
 //! - `dart test` reads a file's path as an address, in which `?`, `#` and `%` mean something else. So only
 //!   the signs in [`path`] are given to it.
-//! - What is said here of `dart test` was read in its source, and not tried.
+//! - `flutter test` writes a file's path into a program of its own, between `'`: what [`path`] takes has
+//!   none, nor a `$`. That was read in its source, and paths with each sign that is taken were tried.
 
 use std::path::{Path, PathBuf};
 
 use super::named::MAX_BYTES;
 use super::node::pattern;
 use super::offered::bytes_of;
-use super::program::{Dart, Program};
+use super::program::{Dart, Program, SdkTool};
 use super::python::above;
 use super::results::TestTool;
 use super::test_command::{Not, TestCommand, Which, below, is_plain};
+use crate::config::Flutter;
 
 /// The directory of the tests that build an app and start it on a device.
 const ON_DEVICE: &str = "integration_test";
+
+/// What `testWidgets` adds to the name of a test that runs in variants, which only running it tells.
+const VARIANT: &str = r"(?: \(variant: .*\))?";
 
 /// Whether `file` is one of Dart's.
 pub(super) fn is_dart(file: &Path) -> bool {
@@ -36,31 +41,32 @@ pub(super) fn project<'a>(root: &Path, file: &'a Path) -> Option<&'a Path> {
 }
 
 /// The command for `which` tests of `file` under `root`, whose real path is `real`, and what reads its
-/// output. `sdk` is `[flutter] sdk`, and `trusted` the roots that the person trusts.
+/// output. `flutter` is `[flutter]`, and `trusted` the roots that the person trusts.
 pub(super) fn command(
     root: &Path,
     real: &Path,
     file: &Path,
     which: Which<'_>,
-    (sdk, trusted): (Option<&str>, &[PathBuf]),
+    given: (&Flutter, &[PathBuf]),
 ) -> Result<(TestCommand, TestTool), Not> {
     let said = |why: &str| Err(Not::Said(why.to_owned()));
     if matches!(which, Which::File([])) {
         return Err(Not::Tests);
     }
     let directory = project(root, file).ok_or(Not::Package)?;
-    let mut words = ["test", "--reporter=json"].map(str::to_owned).to_vec();
+    let mut after = Vec::new();
+    let mut name = None;
     if let Which::One(test) = which {
         let names = test.modules.iter().chain([&test.name]);
         let names: Vec<&str> = names.map(String::as_str).collect();
-        words.push(format!("--name={}", pattern(&names, " ")?));
+        name = Some(pattern(&names, " ")?);
     }
     if !matches!(which, Which::All) {
         let parts = below(file, directory).ok_or(Not::Unclear)?;
         if parts.first() == Some(&ON_DEVICE) {
             return said("files in integration_test/ run on a device; C-c c c runs a command");
         }
-        words.push(path(&parts)?);
+        after.push(path(&parts)?);
     }
     let pubspec = bytes_of(&directory.join("pubspec.yaml"), real)
         .filter(|bytes| bytes.len() <= MAX_BYTES)
@@ -68,10 +74,24 @@ pub(super) fn command(
     let Some(pubspec) = pubspec else {
         return said("pubspec.yaml cannot be read, or is over 1 MiB");
     };
-    if is_flutter(&pubspec) {
-        return said("oso does not run a Flutter package's tests yet; C-c c c runs a command");
-    }
-    let dart = Dart::of(real, directory, sdk, trusted).map_err(Not::Said)?;
+    let (tool, words): (_, &[&str]) = if is_flutter(&pubspec) {
+        name = name.map(|name| format!("{}{VARIANT}$", name.strip_suffix('$').unwrap_or(&name)));
+        (
+            SdkTool::Flutter,
+            &[
+                "--suppress-analytics",
+                "--no-version-check",
+                "test",
+                "--machine",
+            ],
+        )
+    } else {
+        (SdkTool::Dart, &["test", "--reporter=json"])
+    };
+    let words = words.iter().map(|word| (*word).to_owned());
+    let name = name.map(|name| format!("--name={name}"));
+    let words = words.chain(name).chain(after).collect();
+    let dart = Dart::of(real, directory, tool, given).map_err(Not::Said)?;
     let at = directory.canonicalize().map_err(|_| Not::Package)?;
     let command = TestCommand {
         program: Program::Dart(dart),

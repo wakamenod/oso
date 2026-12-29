@@ -72,7 +72,7 @@ mod view;
 mod visit;
 
 use choose::Choosing;
-use ended::{counted, failures, is_early, is_notice, tested};
+use ended::{counted, failures, is_no_good, is_notice, tested};
 use list::Listing;
 pub(crate) use list::RunListed;
 use moved::At;
@@ -413,8 +413,8 @@ impl App {
         let results = results.map(|results| results.of_one(one));
         let tested = results.as_ref().and_then(|results| tested(results, end));
         // The usual end line tells of a good end only.
-        let early = (results.as_ref()).is_some_and(|results| is_early(results, end));
-        if let Some(said) = tested.as_ref().filter(|_| early) {
+        let no_good = (results.as_ref()).is_some_and(|results| is_no_good(results, end));
+        if let Some(said) = tested.as_ref().filter(|_| no_good) {
             text.text.push_str(said);
             text.text.push('\n');
         }
@@ -422,7 +422,7 @@ impl App {
         self.editor.append_run_text(run.buffer, text);
         self.editor.run_told(run.buffer, SystemTime::now());
         let failed = match end {
-            End::Code(code) => *code != 0 || early,
+            End::Code(code) => *code != 0 || no_good,
             End::Signal(_) => true,
             End::Stopped | End::Cut | End::Failed(_) => false,
         };
@@ -436,7 +436,7 @@ impl App {
         });
         self.editor.set_run_state(run.buffer, state);
         if let Some(start) = of.asked.debug {
-            self.debug_build_ended(start, matches!(end, End::Code(0)) && !early);
+            self.debug_build_ended(start, matches!(end, End::Code(0)) && !no_good);
         }
         // A buffer the person killed ends its run, and what was to follow it.
         if let Some(then) = &of.then

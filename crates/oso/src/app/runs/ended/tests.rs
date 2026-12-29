@@ -4,7 +4,7 @@
 
 use super::super::End;
 use super::super::results::{Failure, Results};
-use super::tested;
+use super::{is_no_good, tested};
 
 fn results(passed: usize, failed: usize, ignored: usize) -> Results {
     let failure = |at| Failure {
@@ -58,6 +58,18 @@ fn how_the_program_ended_comes_first() {
     ] {
         assert_eq!(tested(&of, &end), None, "{end:?}");
     }
+}
+
+/// `flutter` ends with 0 when it is asked to end, and says itself that the run did not go well.
+#[test]
+fn a_run_that_its_tool_calls_no_good_one_failed_whatever_its_code() {
+    let of = |failed| Results {
+        no_good: true,
+        ..results(3, failed, 0)
+    };
+    assert_eq!(said(&of(1), 0).as_deref(), Some("1 failed, 3 passed"));
+    assert!(is_no_good(&of(1), &End::Code(0)) && !is_no_good(&results(3, 1, 0), &End::Code(0)));
+    assert_eq!(tested(&of(1), &End::Stopped), None);
 }
 
 /// `cargo` ends with 0 also where a test called `exit(0)`, which is no pass.

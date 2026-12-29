@@ -61,7 +61,12 @@ impl Project {
     }
 
     fn row(&self, file: &str, wanted: &Wanted) -> Result<Row, Not> {
-        found(&self.0, &self.0.join(file), wanted, (None, &[]))
+        found(
+            &self.0,
+            &self.0.join(file),
+            wanted,
+            (&crate::config::Flutter::default(), &[]),
+        )
     }
 }
 

@@ -1,0 +1,10 @@
+{"protocolVersion":"0.1.1","runnerVersion":"1.31.1","pid":1,"type":"start","time":0}
+{"suite":{"id":0,"platform":"vm","path":"odd/a b_test.dart"},"type":"suite","time":0}
+{"test":{"id":1,"name":"loading odd/a b_test.dart","suiteID":0,"groupIDs":[],"metadata":{"skip":false,"skipReason":null},"line":null,"column":null,"url":null},"type":"testStart","time":0}
+{"count":1,"time":4,"type":"allSuites"}
+{"testID":1,"result":"success","skipped":false,"hidden":true,"type":"testDone","time":180}
+{"group":{"id":2,"suiteID":0,"parentID":null,"name":"","metadata":{"skip":false,"skipReason":null},"testCount":1,"line":null,"column":null,"url":null},"type":"group","time":181}
+{"test":{"id":3,"name":"in it","suiteID":0,"groupIDs":[2],"metadata":{"skip":false,"skipReason":null},"line":null,"column":null,"url":"unparsed"},"type":"testStart","time":182}
+{"testID":3,"error":"Expected: <2>\n  Actual: <1>\n","stackTrace":"package:matcher  expect\nodd/a            b_test.dart 1:68  main.<fn>\n","isFailure":true,"type":"error","time":192}
+{"testID":3,"result":"failure","skipped":false,"hidden":false,"type":"testDone","time":192}
+{"success":false,"type":"done","time":195}

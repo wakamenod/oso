@@ -12,3 +12,6 @@ crates/oso/src/sessions/driver/opencode/plugin/index.js text eol=lf
 crates/oso-core/src/org/tangle/fixtures/*/** -text
 # Claude Code's recorded screens are compared row by row, line ends included (ADR 0121).
 crates/oso/src/sessions/screens/** text eol=lf
+# What `dart test` and `flutter test` wrote, read line by line in tests (ADR 0361).
+crates/oso/src/app/runs/results/dart*.jsonl text eol=lf
+crates/oso/src/app/runs/results/flutter*.jsonl text eol=lf

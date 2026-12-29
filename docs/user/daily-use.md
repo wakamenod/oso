@@ -2114,8 +2114,8 @@ session's worktree, so you can check what an agent wrote. `C-c c` opens a menu o
   more in the script, oso says that it does not know it, and `C-c c c` runs it. If it is `node --test` with files, `C-c c a` runs
   nothing. vitest and jest are the project's own, in `node_modules/.bin`; if others can change one, oso says so and runs nothing.
   **vitest also runs other files whose path holds this file's path,** as `sub/a.test.js` for `a.test.js`; the end says how many files ran.
-- **Dart's tests** run by `dart test` of the SDK that Dart's server uses. It may get the package's dependencies first, as the prompt says.
-  The tests of a Flutter package and files in `integration_test/` are not run: oso says so, and `C-c c c` runs a command.
+- **Dart's tests** run by `dart test` of the SDK that Dart's server uses, and a Flutter package's by its `flutter test`. Both may get the
+  package's dependencies first, as the prompt says. Files in `integration_test/` are not run: oso says so, and `C-c c c` runs a command.
 - **A test whose name is made as it runs,** such as `it "each #{n}"`, is not run at the cursor: oso says so, and `C-c c f` runs the file.
 - **When tests end,** `*tests: NAME*` takes the output's place: how many failed and passed, and of each test that failed its name,
   its place and the first 8 lines of why. There `n` and `p` go by the tests, and the code beside follows; `RET` goes to the code,
