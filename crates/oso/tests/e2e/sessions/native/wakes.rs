@@ -112,7 +112,7 @@ pub(super) fn compose(app: &mut crate::harness::App, message: &str) {
 }
 
 /// Sends `message` from the composer of the session whose transcript is `transcript`.
-fn compose_in(app: &mut crate::harness::App, transcript: &str, message: &str) {
+pub(super) fn compose_in(app: &mut crate::harness::App, transcript: &str, message: &str) {
     select(app, transcript);
     app.send_keys("i");
     app.wait_for("the composer", in_composer);

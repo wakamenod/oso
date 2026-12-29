@@ -14,8 +14,9 @@ use toml::de::DeTable;
 use super::checked::{Unread, read};
 use super::in_force::{InForce, Look};
 use super::problems::Found;
-use super::session_driver::AgentDrivers;
+use super::session_driver::{AgentDrivers, named};
 use super::{Settings, settings, tear_down};
+use crate::sessions::driver::Driver;
 use crate::sessions::tools::StartLimit;
 
 /// What the next start would apply, as `file` is now: with the file's checks, a file that is
@@ -40,6 +41,7 @@ fn of_text(text: &str, group_writes: bool) -> LaunchOnly {
                 }
                 "sessions" => read.sessions = super::sessions::sessions(value, &mut found),
                 "browser" => read.browser = super::browser::browser(value, &mut found),
+                "spaces" => read.spaces = super::spaces::spaces(value, &mut found),
                 _ => {}
             }
         }
@@ -94,6 +96,8 @@ pub struct LaunchOnly {
     pub opencode_own: bool,
     /// `[sessions] agent_drivers`, from a file no group can change (ADR 0341).
     pub agent_drivers: AgentDrivers,
+    /// `[spaces] orchestrator-driver`, from a file no group can change (ADR 0341).
+    pub orchestrators: Driver,
     /// `[browser] agent_read_sites`, from a file no group can change (ADR 0293): what the
     /// person is asked about at the start, if it is wider than what they said `y` to.
     pub read_sites: Vec<String>,
@@ -119,6 +123,11 @@ impl LaunchOnly {
                 AgentDrivers::Own
             } else {
                 in_force.sessions.drivers.for_agents
+            },
+            orchestrators: if group_writes {
+                Driver::default()
+            } else {
+                in_force.spaces.orchestrators
             },
             read_sites: if group_writes {
                 Vec::new()
@@ -159,6 +168,10 @@ impl LaunchOnly {
         if self.agent_drivers != next.agent_drivers {
             let list = next.agent_drivers.spelled();
             changed.push(format!("[sessions] agent_drivers = {list}"));
+        }
+        if self.orchestrators != next.orchestrators {
+            let driver = named(next.orchestrators);
+            changed.push(format!("[spaces] orchestrator-driver = {driver}"));
         }
         if self.read_sites != next.read_sites {
             let sites: Vec<String> = (next.read_sites.iter())
@@ -202,6 +215,17 @@ pub(super) fn agent_drivers(
         look,
         name,
     )
+}
+
+/// `[spaces] orchestrator-driver` on `look`, by [`launch_value`]'s rules (ADR 0341).
+pub(super) fn orchestrators(
+    now: &InForce,
+    before: &InForce,
+    look: Look,
+    name: &str,
+) -> (Option<Driver>, Option<String>) {
+    let values = (now.spaces.orchestrators, before.spaces.orchestrators);
+    launch_value("[spaces] orchestrator-driver", values, named, look, name)
 }
 
 /// [`launch_switch`] for a setting whose values `config.toml` spells as `spelled` does. Any but the
@@ -342,6 +366,32 @@ mod tests {
         assert_eq!(
             own.changed(&asks),
             ["[sessions] opencode_permissions = \"ask\""]
+        );
+    }
+
+    #[cfg(feature = "dev")]
+    #[test]
+    fn the_orchestrators_driver_is_never_a_group_s_file_s_and_a_restart_names_it() {
+        use crate::sessions::driver::Driver;
+        let text = "[spaces]\norchestrator-driver = \"opencode\"\n";
+        for group_writes in [false, true] {
+            assert_eq!(
+                of_text(text, group_writes),
+                as_launched(text, group_writes),
+                "{group_writes}"
+            );
+        }
+        let opencode = of_text(text, false);
+        assert_eq!(opencode.orchestrators, Driver::Opencode);
+        assert_eq!(of_text(text, true).orchestrators, Driver::Claude);
+        let claude = LaunchOnly::default();
+        assert_eq!(
+            claude.changed(&opencode),
+            ["[spaces] orchestrator-driver = \"opencode\""]
+        );
+        assert_eq!(
+            opencode.changed(&claude),
+            ["[spaces] orchestrator-driver = \"claude\""]
         );
     }
 

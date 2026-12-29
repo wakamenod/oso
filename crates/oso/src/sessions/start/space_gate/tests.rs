@@ -167,7 +167,7 @@ fn checks(
         members: Vec::new(),
         trusted: Vec::new(),
         reads: Vec::new(),
-        prompt: String::new(),
+        told: crate::sessions::start::Told::default(),
         instructions: None,
     }
 }

@@ -83,9 +83,9 @@ impl App {
         if let Some(why) = refused_on(std::env::consts::OS) {
             return Some(why);
         }
-        // A start there would run under the space's rules, which are for Claude Code's line.
-        if self.is_space_directory(&session.directory) {
-            return Some("a session on opencode runs in no space's directory");
+        // Its space's gate then judges it.
+        if self.is_space_directory(&session.directory) && !self.orchestrates(&session.id) {
+            return Some("on opencode, only a space's orchestrator runs in its directory");
         }
         // A terminal's resume is Claude Code's.
         if !closed && !self.hosting.natives.has(session.key) {
@@ -115,7 +115,8 @@ impl App {
         let Some(session) = session.filter(|session| session.driver == Driver::Opencode) else {
             return order;
         };
-        let started = (session.origin, session.parent.is_some());
+        let orchestrates = self.orchestrates(&session.id);
+        let started = (session.origin, session.parent.is_some(), orchestrates);
         let conversation = session.conversation.clone();
         // Its notes wait for its earlier turns only where its rows hold none of them.
         let earlier = (self.hosting.natives.map.get(&key))

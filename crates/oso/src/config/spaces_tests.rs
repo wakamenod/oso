@@ -236,3 +236,39 @@ fn enabled_starts_spaces_on_unless_false_and_a_bad_value_is_said() {
         "a bad value starts as by default"
     );
 }
+
+#[cfg(feature = "dev")]
+#[test]
+fn orchestrators_run_on_claude_code_unless_the_file_names_opencode() {
+    use crate::sessions::driver::Driver;
+    let f = Fixture::new();
+    for (line, driver) in [
+        ("", Driver::Claude),
+        ("orchestrator-driver = \"claude\"", Driver::Claude),
+        ("orchestrator-driver = \"opencode\"", Driver::Opencode),
+    ] {
+        let loaded = f.parse(&format!("[spaces]\n{line}\n"));
+        assert_eq!(messages(&loaded), Vec::<String>::new());
+        assert_eq!(loaded.settings.spaces.orchestrators, driver);
+    }
+    for (value, what) in [("\"Opencode\"", "\"Opencode\""), ("true", "true or false")] {
+        let loaded = f.parse(&format!("[spaces]\norchestrator-driver = {value}\n"));
+        let said = messages(&loaded);
+        assert_eq!(said.len(), 1);
+        let takes = "[spaces] orchestrator-driver takes \"claude\" or \"opencode\", not ";
+        assert!(said[0].ends_with(&format!("{takes}{what}")), "{}", said[0]);
+        assert_eq!(loaded.settings.spaces.orchestrators, Driver::Claude);
+    }
+}
+
+#[cfg(not(feature = "dev"))]
+#[test]
+fn a_release_knows_no_driver_for_orchestrators() {
+    let f = Fixture::new();
+    let loaded = f.parse("[spaces]\norchestrator-driver = \"opencode\"\n");
+    assert_eq!(messages(&loaded).len(), 1);
+    assert_eq!(
+        loaded.settings.spaces.orchestrators,
+        crate::sessions::driver::Driver::Claude
+    );
+}

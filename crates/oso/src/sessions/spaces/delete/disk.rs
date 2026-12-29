@@ -44,6 +44,8 @@ pub struct Look {
     pub identity: Option<DirIdentity>,
     /// Its instructions' file in oso's state directory, made or not; none without one.
     pub instructions: Option<PathBuf>,
+    /// The directory of what its orchestrator on opencode was told, made or not (ADR 0341, step 9.5).
+    pub orders: Option<PathBuf>,
 }
 
 /// Where a space's directory goes.
@@ -114,12 +116,22 @@ pub fn look(look: &Look, today: &str) -> Looked {
     }
 }
 
-/// Moves `look`'s space's directory aside `today`, then copies its instructions there.
+/// Moves `look`'s space's directory aside `today`, then copies its instructions there. What its
+/// orchestrator was told goes: oso made it of its own text and the space's record.
 ///
 /// # Errors
 ///
 /// Why the directory may not be moved, for the plan: nothing was done.
 pub fn move_aside(look: &Look, today: &str) -> Result<Moved, String> {
+    let moved = moved_aside(look, today)?;
+    if let Some(orders) = &look.orders {
+        crate::sessions::driver::opencode::orders::forget(orders);
+    }
+    Ok(moved)
+}
+
+/// [`move_aside`], but for what the orchestrator was told.
+fn moved_aside(look: &Look, today: &str) -> Result<Moved, String> {
     let Some(path) = &look.directory else {
         return Ok(Moved {
             to: None,

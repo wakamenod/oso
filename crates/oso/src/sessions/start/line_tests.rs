@@ -85,7 +85,7 @@ fn line(
 }
 
 /// A start of `kind` in `runs`, by the person.
-fn order(kind: Kind, runs: Runs) -> Order {
+pub(super) fn order(kind: Kind, runs: Runs) -> Order {
     // Not a POSIX shell, so `claude` runs directly: any executable file stands in for both.
     let exe = std::env::current_exe().unwrap();
     Order {

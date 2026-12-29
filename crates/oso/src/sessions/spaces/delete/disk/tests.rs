@@ -49,6 +49,7 @@ fn space(scratch: &Scratch, name: &str, text: &str) -> Look {
         directory: Some(path),
         identity,
         instructions: Some(file),
+        orders: None,
     }
 }
 
@@ -111,6 +112,7 @@ fn a_space_with_no_directory_moves_nothing() {
         directory: None,
         identity: None,
         instructions: None,
+        orders: None,
     };
     assert_eq!(look(&none, "20261212").place, Place::None);
     assert_eq!(move_aside(&none, "20261212").unwrap().to, None);

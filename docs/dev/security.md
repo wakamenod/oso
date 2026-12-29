@@ -1979,6 +1979,21 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
       them asks, and so does a directory that moved or became a link since the start. Writes, edits and commands there ask. What
       was given holds until opencode ends, also if the person takes the trust back meanwhile; the next resume does not give it
       again. An `AGENTS.md` in such a directory can reach the model unasked.
+    - **A space's orchestrator reads the space's trusted repositories unasked** (step 9.5), by the same rule and with the same limits.
+  - **A space's orchestrator** (step 9.5) runs on opencode only where `[spaces] orchestrator-driver` says so, which
+    oso reads at its start and never from a file that a group can change. It starts in its space's directory, under
+    the gate of a native one there; no other session on opencode does. The project's configuration is off there, and
+    oso's rules hold for it, also if it only orchestrated a space before: `opencode_permissions = "own"` does not
+    count, and opencode's tools for sessions are off.
+    - What it is told is in two files, `opencode-space/ID/` in oso's state directory (`0700`, the files `0600`). oso
+      writes each whole and renames it into place, before each start and resume. If a write is refused, a link or
+      something else is in a file's place or a file reads back otherwise, the session does not start, and oso says
+      why. An agent's shell can still change them while the session runs, as it can any file of the person's; opencode
+      then tells the agent the changed text.
+    - Five of oso's tools go unasked in it, which change nothing: `session_list`, `session_state`, `space_status`,
+      `worktree_list` and `session_report_read`. Policies allow them for an orchestrator alone. A tool of a plugin's
+      with such a name is asked about. What they return is other agents' text and names too, which may hold bad words.
+      Every other tool of oso's asks.
   - **A tool that oso does not know as opencode's own asks before it runs,** by oso's plugin, whoever calls it: the agent, a
     script or a subagent. In opencode each tool asks by itself, and oso's plugin asks beside it. An MCP server's asks by itself,
     and a plugin's that does so too asks twice. With no answer it does not run.

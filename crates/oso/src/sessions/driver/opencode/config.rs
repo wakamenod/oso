@@ -65,6 +65,16 @@ impl Permissions {
 /// What may run unasked. The plugin's text has the same list, as a test checks.
 pub const FREE: [&str; 5] = ["read", "glob", "grep", "question", "subagent"];
 
+/// oso's tools that only read, by the names opencode gives them: a space's orchestrator calls them unasked
+/// (ADR 0341, step 9.5). They are in the plugin's list too, which frees nothing that no policy allows.
+pub const READS_OF_OSO: [&str; 5] = [
+    "oso_session_list",
+    "oso_session_state",
+    "oso_space_status",
+    "oso_worktree_list",
+    "oso_session_report_read",
+];
+
 /// The plugins of opencode's that bring its own tools for sessions, worktrees and automations. Those
 /// tools do not ask, and no policy shuts them.
 const TOOLS: [&str; 4] = [
@@ -109,6 +119,11 @@ pub struct Parts<'a> {
     /// The directories it also reads unasked, by their real paths (step 9.4). Heard only where oso decides
     /// what asks.
     pub reads: &'a [PathBuf],
+    /// Whether it runs in a space's own directory, which then gives no configuration.
+    pub in_space: bool,
+    /// What a space's orchestrator is told, in files, by their whole paths; `None` for any other session. With
+    /// them [`READS_OF_OSO`] go unasked.
+    pub orders: Option<&'a [PathBuf; 2]>,
 }
 
 /// A path that JSON cannot hold.
@@ -121,10 +136,14 @@ pub struct NotUtf8;
 ///
 /// A path of `parts` is not UTF-8.
 pub fn variables(parts: &Parts<'_>) -> Result<Vec<(String, OsString)>, NotUtf8> {
-    Ok(vec![
+    let mut set = vec![
         (CONTENT_VARIABLE.to_owned(), content(parts)?.into()),
         (NO_UPDATE_VARIABLE.to_owned(), "1".into()),
-    ])
+    ];
+    if parts.in_space {
+        set.extend(NO_PROJECT_VARIABLES.map(|name| (name.to_owned(), "1".into())));
+    }
+    Ok(set)
 }
 
 /// Keep opencode from reading the project's own configuration. It has two names for this, and the first, once it
@@ -204,10 +223,14 @@ fn content(parts: &Parts<'_>) -> Result<String, NotUtf8> {
     if hook {
         let reads = (parts.reads.iter()).map(|dir| text(dir));
         let reads = reads.collect::<Result<Vec<String>, NotUtf8>>()?;
-        config["policies"] = policies(&reads);
+        config["policies"] = policies(&reads, parts.orders.is_some());
         if !reads.is_empty() {
             config["plugins"][0]["options"]["reads"] = reads.into();
         }
+    }
+    if let Some(orders) = parts.orders {
+        let orders = orders.iter().map(|file| text(file));
+        config["instructions"] = orders.collect::<Result<Vec<String>, NotUtf8>>()?.into();
     }
     if hook && parts.tools == Tools::Off {
         let off = TOOLS.map(|name| Value::from(format!("-{name}")));
@@ -220,12 +243,16 @@ fn content(parts: &Parts<'_>) -> Result<String, NotUtf8> {
 }
 
 /// Nothing is allowed unasked but [`FREE`], and what the plugin's hook lets through below `reads`: a policy
-/// takes a path as a pattern and as it is written, so it alone would allow more. No approval is saved or used.
-fn policies(reads: &[String]) -> Value {
+/// takes a path as a pattern and as it is written, so it alone would allow more. One that `orchestrates` has
+/// [`READS_OF_OSO`] too. No approval is saved or used.
+fn policies(reads: &[String], orchestrates: bool) -> Value {
     let rule = |action: &str, resource: &str, effect: &str| json!({ "action": action, "resource": resource, "effect": effect });
     let auto = "experimental.tool.auto";
     let mut rules = vec![rule(auto, "*", "deny")];
     rules.extend(FREE.map(|name| rule(auto, &format!("{name}:*"), "allow")));
+    if orchestrates {
+        rules.extend(READS_OF_OSO.map(|name| rule(auto, &format!("{name}:*"), "allow")));
+    }
     let outside = |dir: &String| rule(auto, &format!("external_directory:{dir}/*"), "allow");
     rules.extend(reads.iter().map(outside));
     rules.push(rule("experimental.permission.save", "*", "deny"));
@@ -239,9 +266,9 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::{
-        ARGUMENTS, CONTENT_VARIABLE, DIRECTORY_VARIABLE, FILE_VARIABLE, FLAGS_VARIABLE,
+        ARGUMENTS, CONTENT_VARIABLE, DIRECTORY_VARIABLE, FILE_VARIABLE, FLAGS_VARIABLE, FREE,
         NO_CLAUDE_VARIABLE, NO_MODELS_VARIABLE, NO_PROJECT_VARIABLES, NO_UPDATE_VARIABLE, Parts,
-        Permissions, SET, Tools, flags, reading, variables,
+        Permissions, READS_OF_OSO, SET, Tools, flags, reading, variables,
     };
     use crate::sessions::identity::{Origin, SessionId};
 
@@ -301,6 +328,8 @@ mod tests {
             permissions,
             tools,
             reads,
+            in_space: false,
+            orders: None,
         })
         .unwrap()
     }
@@ -447,6 +476,53 @@ mod tests {
         assert_eq!(made[1].1, "1");
     }
 
+    /// Only a space's orchestrator is told its orders and has oso's reading tools unasked; whoever runs in the
+    /// space's directory takes no configuration of it.
+    #[test]
+    fn an_orchestrator_is_told_its_orders_and_calls_the_tools_that_only_read_unasked() {
+        let session = SessionId::from_random([7; 16]);
+        let orders = ["/state/a/orders.md", "/state/a/space.md"].map(PathBuf::from);
+        let of = |in_space, orders| {
+            let set = variables(&Parts {
+                oso: Path::new("/oso"),
+                oso_pid: 1,
+                session: &session,
+                plugin: Path::new("/plugin"),
+                socket: Path::new("/socket"),
+                permissions: Permissions::Ask,
+                tools: Tools::Off,
+                reads: &[],
+                in_space,
+                orders,
+            })
+            .unwrap();
+            let content: Value = serde_json::from_str(set[0].1.to_str().unwrap()).unwrap();
+            let names: Vec<String> = set.into_iter().skip(2).map(|(name, _)| name).collect();
+            (content, names)
+        };
+        let allowed = |content: &Value| -> Vec<String> {
+            let rules = content["policies"].as_array().unwrap().iter();
+            let free = rules.filter(|rule| rule["effect"] == "allow");
+            free.map(|rule| rule["resource"].as_str().unwrap().to_owned())
+                .collect()
+        };
+        let named = |names: &[&str]| -> Vec<String> {
+            names.iter().map(|name| format!("{name}:*")).collect()
+        };
+        let (plain, set) = of(false, None);
+        assert_eq!((&plain["instructions"], set.len()), (&Value::Null, 0));
+        assert_eq!(allowed(&plain), named(&FREE));
+        let (before, set) = of(true, None);
+        assert_eq!(before, plain, "one that orchestrated before");
+        assert_eq!(set, NO_PROJECT_VARIABLES);
+        let (now, set) = of(true, Some(&orders));
+        assert_eq!(set, NO_PROJECT_VARIABLES);
+        assert_eq!(now["instructions"], json!(orders));
+        assert_eq!(allowed(&now), [named(&FREE), named(&READS_OF_OSO)].concat());
+        // Nothing is allowed after a rule that denies all: the later one counts.
+        assert_eq!(now["policies"][0]["effect"], "deny");
+    }
+
     #[cfg(unix)]
     #[test]
     fn a_path_that_is_not_utf_8_is_refused() {
@@ -462,9 +538,12 @@ mod tests {
             permissions: Permissions::Ask,
             tools: Tools::On,
             reads: &[],
+            in_space: false,
+            orders: None,
         };
         assert!(variables(&good).is_ok());
         let odd_read = [PathBuf::from(odd)];
+        let odd_orders = [PathBuf::from("/orders"), PathBuf::from(odd)];
         for parts in [
             Parts { oso: odd, ..good },
             Parts {
@@ -477,6 +556,10 @@ mod tests {
             },
             Parts {
                 reads: &odd_read,
+                ..good
+            },
+            Parts {
+                orders: Some(&odd_orders),
                 ..good
             },
         ] {

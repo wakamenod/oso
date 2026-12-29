@@ -40,6 +40,8 @@ impl App {
             (changes.agent_removals, changes.agent_removals_later.take());
         let (opencode_own, own_later) = (changes.opencode_own, changes.opencode_own_later.take());
         let (drivers, drivers_later) = (changes.agent_drivers, changes.agent_drivers_later.take());
+        let (orchestrators, orchestrators_later) =
+            (changes.orchestrators, changes.orchestrators_later.take());
         let name = self.configuration.name.clone();
         let mut said = Vec::new();
         if let Some(starts) = agent_starts {
@@ -76,6 +78,7 @@ impl App {
         }
         said.extend(own_later);
         said.extend(drivers_later);
+        said.extend(orchestrators_later);
         if let Some(starts) = agent_starts {
             self.configuration.launched = crate::config::LaunchOnly {
                 channel_start,
@@ -84,6 +87,7 @@ impl App {
                 removes: removals.unwrap_or(false),
                 opencode_own: opencode_own.unwrap_or(false),
                 agent_drivers: drivers.unwrap_or_default(),
+                orchestrators: orchestrators.unwrap_or_default(),
                 read_sites: Vec::new(),
             };
         }

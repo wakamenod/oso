@@ -149,10 +149,23 @@ pub struct SpaceStart {
     /// For a worker, the directories it also reads, each with its repository's trust: each is
     /// checked again here, with git, as the tool's job checked it (ADR 0136, step 4b).
     pub reads: Vec<(crate::sessions::worktree::jobs::Trust, PathBuf)>,
-    /// The fixed text and the space's header, for `--append-system-prompt`.
-    pub prompt: String,
+    /// What an orchestrator is told; nothing for another session.
+    pub told: Told,
     /// The space's instructions, read here and added to the prompt.
     pub instructions: Option<PathBuf>,
+}
+
+/// What a space's orchestrator is told, for `--append-system-prompt`, or on opencode in two files.
+#[derive(Debug, Clone, Default)]
+pub struct Told {
+    /// The fixed text.
+    pub text: &'static str,
+    /// The space's header.
+    pub header: String,
+    /// What it is told of removing worktrees unasked; nothing where it may not.
+    pub removes: &'static str,
+    /// The space's id where it runs on opencode, which names the files' directory.
+    pub files_of: Option<String>,
 }
 
 /// What a session runs in.
@@ -453,7 +466,7 @@ fn launched(
     gated: bool,
 ) -> Result<(Launch, Vec<(String, OsString)>), String> {
     match order.runs.opencode() {
-        Some(opencode) => opencode::launch_of(order, opencode, id, shell, (gated, &extra.add_dirs)),
+        Some(opencode) => opencode::launch_of(order, opencode, id, shell, (gated, extra)),
         None => line::launch_of(order, id, shell, extra, gated).map(|launch| (launch, Vec::new())),
     }
 }
