@@ -21,6 +21,9 @@ use super::state::{Reason, Target};
 
 /// The question dialog as Claude Code 2.1.358 draws it.
 mod ask;
+/// The plan approval as Claude Code 2.1.358 draws it.
+mod plan;
+mod words;
 
 const IDLE: Target = Target::Idle { visible: false };
 

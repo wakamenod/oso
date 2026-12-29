@@ -10,3 +10,5 @@ crates/oso/src/sessions/driver/opencode/plugin/index.js text eol=lf
 # The Org tangle golden fixtures are the bytes Emacs read and wrote, line endings included
 # (ADR 0228); Git on Windows would otherwise check them out with CRLF.
 crates/oso-core/src/org/tangle/fixtures/*/** -text
+# Claude Code's recorded screens are compared row by row, line ends included (ADR 0121).
+crates/oso/src/sessions/screens/** text eol=lf
