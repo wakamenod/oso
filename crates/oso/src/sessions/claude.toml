@@ -1,8 +1,10 @@
 # The rules that tell a hosted Claude Code session's state from its screen (ADR 0121).
 # Written against the TUI of Claude Code 2.1.322 and the screens in `screens/`, the startup dialogs
-# (`mcp-server-approval`, `onboarding-theme`) against 2.1.346, `ask` and `plan-ready` against 2.1.358;
-# the format is in docs/dev/agent-rules.md. A rule in agent-rules/claude.toml, in oso's configuration
-# directory, replaces the one here of the same name, and `disable = true` there removes one.
+# (`mcp-server-approval`, `onboarding-theme`) against 2.1.346. `ask`, `plan-ready` and the second
+# choices of `permission` and the viewer are against 2.1.358 and the screens with a line
+# `=== COLUMNSxROWS`. The format is in docs/dev/agent-rules.md. A rule in agent-rules/claude.toml, in
+# oso's configuration directory, replaces the one here of the same name, and `disable = true` there
+# removes one.
 #
 # Needs input is strict: only a rule that knows a dialog sets it. An unknown prompt is idle.
 # Every hold rule ranks below every needs-input rule, so that no view hides a dialog.
@@ -62,13 +64,12 @@ state = "needs_input"
 reason = "permission"
 priority = 940
 region = "after_last_rule"
-contains = ["esc to cancel"]
 line_regex = ['^\s*(?:❯\s*)?1\.\s+Yes\b']
 any = [
-    { line_regex = ['(?i)^\s*do you want to\b.*\?\s*$'] },
+    { contains = ["esc to cancel"], line_regex = ['(?i)^\s*do you want to\b.*\?\s*$'] },
     { regex = [
         '(?im)^\s*do\s+you\s+want\s+to\s(?:[^\n]*\n){0,4}?[^\n]*\?\s*\n\s*(?:❯\s*)?1\.\s+Yes[\s,]',
-        '(?i)\n\s*esc\s+to\s+cancel(?:\s[^\n⏺❯]*)?(?:\n[^\n⏺❯]*){0,2}\z',
+        '(?i)\n\s*(?:esc\s+to\s+cancel(?:\s[^\n⏺❯]*)?(?:\n[^\n⏺❯]*){0,2}|tab\s+to\s+amend\s+·\s+esc\s+to\s+cancel\s*)\z',
     ] },
 ]
 recap = '(?i)^\s*(do you want to\b.*\?)\s*$'
@@ -180,13 +181,19 @@ recap = '^\s*(Choose the text style that looks best with your terminal)\s*$'
 # below the screen's last rule. It does not say which dialog. The footer is over 90 columns long, and
 # wrapped, its first words are not in the last row: so the rule reads all that is below the rule, and
 # the footer must begin there and end the screen, with none of the TUI's `⏺` or `❯` in its rows.
+# Claude Code 2.1.358 does not wrap the viewer's footer but cuts it, with a `…`. The second choice of
+# both viewer rules is that row alone, cut anywhere up to `ctrl+o`; a later cut is the first one's.
+# With nothing waiting, `verbose` follows the `…`, its last letter on a row of its own in the narrowest.
 [[rule]]
 name = "transcript-viewer-dialog"
 state = "needs_input"
 reason = "dialog"
 priority = 890
 region = "after_last_rule"
-regex = ['\A\s*dialog\s+waiting\s+·\s+Showing\s+detailed\s+transcript\s+·\s+ctrl\+o\s[^\n⏺❯]*(?:\n[^\n⏺❯]*){0,4}\z']
+any = [
+    { regex = ['\A\s*dialog\s+waiting\s+·\s+Showing\s+detailed\s+transcript\s+·\s+ctrl\+o\s[^\n⏺❯]*(?:\n[^\n⏺❯]*){0,4}\z'] },
+    { regex = ['\A {2}dialog waiting · (?:S?[howing]{0,6}…\s*\z|Showing (?:d[etail]{0,6})?…\s*\z|Showing detailed(?: | t[ranscip]{0,8}t?| transcript (?:· ?)?| transcript · c[trl+o]{0,5})?…\s*\z)'] },
+]
 
 # Full-screen views: keep the state they were opened in.
 
@@ -195,7 +202,10 @@ name = "transcript-viewer"
 state = "hold"
 priority = 850
 region = "after_last_rule"
-regex = ['\A\s*(?:dialog\s+waiting\s+·\s+)?Showing\s+detailed\s+transcript\s+·\s+ctrl\+o\s[^\n⏺❯]*(?:\n[^\n⏺❯]*){0,4}\z']
+any = [
+    { regex = ['\A\s*(?:dialog\s+waiting\s+·\s+)?Showing\s+detailed\s+transcript\s+·\s+ctrl\+o\s[^\n⏺❯]*(?:\n[^\n⏺❯]*){0,4}\z'] },
+    { regex = ['\A {2}Showing (?:d[etail]{0,6}|detailed(?: | t[ranscip]{0,8}t?| transcript (?:· ?)?| transcript · c[trl+o]{0,5})?)…verbos(?:\s*\n\s+)?e\s*\z'] },
+]
 
 # A turn under way.
 
