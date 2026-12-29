@@ -95,6 +95,8 @@ pub struct ThemeSetting {
     pub default: Option<String>,
     /// `pair`: the two themes `toggle-theme` switches between.
     pub pair: Option<[String; 2]>,
+    /// `font`: whether the text is drawn in the font a theme names (ADR 0376).
+    pub font: Option<bool>,
 }
 
 /// `[aids]`: the visual aids at start (ADR 0097).
@@ -120,6 +122,7 @@ pub(super) fn theme(
         match name.get_ref().as_ref() {
             "default" => theme.default = theme_name(value, "default", themes, found),
             "pair" => theme.pair = pair(value, themes, found),
+            "font" => theme.font = switch(value, "[theme]", "font", found),
             other => unknown(found, name.span().start, other, "[theme]"),
         }
     }

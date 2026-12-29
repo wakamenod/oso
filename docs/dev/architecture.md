@@ -742,8 +742,9 @@ null text system: the cursor is drawn on the grid, and no text. See
   (`App::sync_font`, [ADR 0324](adr/0324-font-size-line-height-and-zoom.md)): the editor holds the
   size, configured or zoomed to, and the host follows it after each event. Fallback for CJK and
   emoji is the OS's cascade list, for what the primary font lacks. The font is the first
-  installed of the families `[ui] font` names, then SF Mono, then Menlo, each tried alone so that
-  the one used is known, at `[ui] font_size`, 13 pt by default. A family named that is missing,
+  installed of the families the theme names, unless `[theme] font` is off
+  (`Theme::fonts`, [ADR 0376](adr/0376-themes-from-free-palettes.md)), then of those `[ui] font`
+  names, then SF Mono, then Menlo, each tried alone so that the one used is known, at `[ui] font_size`, 13 pt by default. A family named that is missing,
   or is not monospaced (`TextSystem::monospaced`), is said once (`App::say_font`,
   [ADR 0337](adr/0337-the-font-is-a-setting.md)). A family `set-font` chose is tried before
   them, until the setting changes or the next start; its prompt's rows are listed on a thread

@@ -80,6 +80,23 @@ pub enum Used {
     Nothing,
 }
 
+impl Used {
+    /// The family's name, if one was used.
+    pub fn family(&self) -> Option<&str> {
+        match self {
+            Used::Named { family, .. } => Some(family),
+            Used::Default(family) => Some(family),
+            Used::Nothing => None,
+        }
+    }
+}
+
+/// Whether `families` names `family`, case ignored.
+pub fn names(families: &Families, family: &str) -> bool {
+    let mut families = families.iter().flat_map(|families| families.iter());
+    families.any(|name| name.eq_ignore_ascii_case(family))
+}
+
 /// Loads `font`. Where text cannot be drawn (no backend on this OS, or no font),
 /// the grid still exists and nothing is drawn on it.
 ///
@@ -152,33 +169,29 @@ pub fn load_both(font: &Font) -> (Box<dyn TextSystem>, Box<dyn TextSystem>, Used
     (base, load(&font.at(font.scale() * HEADING_SCALE)), used)
 }
 
-/// What to say of `used` once the font of `families` loaded with it, if anything: a family
-/// named that is not installed, or not monospaced (ADR 0337).
-pub fn said(families: &Families, used: &Used) -> Option<String> {
-    let families = families.as_deref()?;
-    match used {
-        Used::Named {
-            family,
-            monospaced: false,
-        } => Some(format!(
-            "[ui] font: {family:?} is not monospaced; each character is centered in cells as \
-             wide as its M"
-        )),
-        Used::Named { .. } | Used::Nothing => None,
-        Used::Default(default) => {
-            let quoted: Vec<String> = families
-                .iter()
-                .map(|family| format!("{family:?}"))
-                .collect();
-            Some(match &quoted[..] {
-                [one] => format!("[ui] font: {one} is not installed; using {default}"),
-                more => format!(
-                    "[ui] font: none of {} is installed; using {default}",
-                    more.join(", ")
-                ),
-            })
-        }
+/// What to say of the `families` that `by` names, `[ui] font` or a theme, once a font loaded
+/// that they were tried for, if anything: that none is installed, or the one used is not
+/// monospaced (ADR 0337).
+pub fn said(by: &str, families: &Families, used: &Used) -> Option<String> {
+    let named = families.as_deref()?;
+    let family = used.family()?;
+    if names(families, family) {
+        let proportional = matches!(used, Used::Named { monospaced, .. } if !monospaced);
+        return proportional.then(|| {
+            format!(
+                "{by}: {family:?} is not monospaced; each character is centered in cells as \
+                 wide as its M"
+            )
+        });
     }
+    let quoted: Vec<String> = named.iter().map(|family| format!("{family:?}")).collect();
+    Some(match &quoted[..] {
+        [one] => format!("{by}: {one} is not installed; using {family}"),
+        more => format!(
+            "{by}: none of {} is installed; using {family}",
+            more.join(", ")
+        ),
+    })
 }
 
 #[cfg(test)]
@@ -243,7 +256,7 @@ mod tests {
         let monospaced = true;
         let family = "Monaco".to_owned();
         assert_eq!(used, Used::Named { family, monospaced });
-        assert_eq!(said(&families, &used), None);
+        assert_eq!(said("[ui] font", &families, &used), None);
         let default = load(&Font::new(None, 130, None, 2.0)).metrics();
         assert_ne!(
             monaco.metrics(),
@@ -269,17 +282,36 @@ mod tests {
             panic!("{used:?}");
         };
         assert_eq!(
-            said(&families, &used).unwrap(),
+            said("[ui] font", &families, &used).unwrap(),
             format!("[ui] font: \"No Such Font oso\" is not installed; using {default}")
         );
         let (_, used, families) = load_named(&["No Such Font oso", "Nor This oso"]);
         assert_eq!(
-            said(&families, &used).unwrap(),
+            said("[ui] font", &families, &used).unwrap(),
             format!(
                 "[ui] font: none of \"No Such Font oso\", \"Nor This oso\" is installed; \
                  using {default}"
             )
         );
+    }
+
+    /// A theme's font missing, `[ui] font`'s is drawn in, and named (ADR 0376).
+    #[test]
+    fn a_missing_font_of_a_theme_says_what_is_used_instead() {
+        let named = |families: &[&str]| -> Families {
+            Some(families.iter().map(|&family| family.to_owned()).collect())
+        };
+        let used = Used::Named {
+            family: "Monaco".to_owned(),
+            monospaced: true,
+        };
+        let theme = named(&["One", "Two"]);
+        assert_eq!(
+            said("dracula's font", &theme, &used).unwrap(),
+            "dracula's font: none of \"One\", \"Two\" is installed; using Monaco"
+        );
+        assert_eq!(said("dracula's font", &named(&["monaco"]), &used), None);
+        assert_eq!(said("dracula's font", &theme, &Used::Nothing), None);
     }
 
     #[cfg(target_os = "macos")]
@@ -290,7 +322,7 @@ mod tests {
         let family = "Helvetica".to_owned();
         assert_eq!(used, Used::Named { family, monospaced });
         assert_eq!(
-            said(&families, &used).unwrap(),
+            said("[ui] font", &families, &used).unwrap(),
             "[ui] font: \"Helvetica\" is not monospaced; each character is centered in cells \
              as wide as its M"
         );
@@ -321,11 +353,11 @@ mod tests {
     #[test]
     fn the_defaults_say_nothing() {
         for used in [Used::Default("Menlo"), Used::Nothing] {
-            assert_eq!(said(&None, &used), None);
+            assert_eq!(said("[ui] font", &None, &used), None);
         }
         let named: Families = Some(Arc::from(["Go Mono Square UD".to_owned()]));
         assert_eq!(
-            said(&named, &Used::Nothing),
+            said("[ui] font", &named, &Used::Nothing),
             None,
             "no text is drawn at all"
         );

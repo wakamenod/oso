@@ -3045,7 +3045,8 @@ zoomed to.
 
 ## The font
 
-The text is drawn in SF Mono where it is installed, and in Menlo otherwise. Name another font
+The text is drawn in the font the theme names, if it names one ([Themes](#themes)). Otherwise it is
+drawn in SF Mono where it is installed, and in Menlo if not. Name another font
 family in `config.toml`, or a list tried in order:
 
 ```toml
@@ -3080,10 +3081,10 @@ so it uses the font's narrow forms of them if it has any (the OpenType feature `
 with no such form is cut at its edges.
 
 To try a font without editing `config.toml`, `M-x set-font` lists the installed monospaced
-families, those `[ui] font` names first, then the rest from A to Z, and draws in the one you pick
-at once. It stays through a zoom and a restart of oso's own, until oso starts again or `[ui] font`
-changes; picking the family `[ui] font` uses goes back to it. oso does not write the choice to
-`config.toml`: the echo area shows the line that keeps it. A font with no Latin letters, such as
+families, those the theme and `[ui] font` name first, then the rest from A to Z, and draws in the
+one you pick at once. It stays through a zoom, a change of theme and a restart of oso's own, until
+oso starts again or `[ui] font` changes. Picking the family used before goes back to the settings.
+oso does not write the choice to `config.toml`: the echo area shows the lines that keep it. A font with no Latin letters, such as
 one of symbols, is not listed.
 
 Unlike in Emacs, `M--` and `M-0` begin no numeric argument: use `C-u -` and `C-u 0`. `M-1` to `M-9`
@@ -3126,6 +3127,31 @@ own colours, some of them fainter than in oso's own themes:
 | `cyberdream` | dark | cyberdream, by Scott McKendry | MIT |
 | `flexoki-light` | light | Flexoki light, by Steph Ango | MIT |
 | `everforest-dark-hard` | dark | Everforest, dark hard, by sainnhe, with lighter comments | MIT |
+
+Every theme but `dark`, `light` and `dusk` names a font, and it goes before the one `[ui] font` names.
+oso comes with none of them: it uses the first one here that you have installed. If you have none, it
+says so once and uses your own font. The first of each has Japanese too, two characters wide.
+
+| Theme | Fonts |
+|---|---|
+| `amber`, `kanagawa-dragon`, `flexoki-light` | Go Mono Square UD, Go Mono |
+| `dracula`, `alucard`, `catppuccin-mocha` | JB Mono Square, JetBrains Mono |
+| `tokyo-night`, `moonfly`, `vague` | OpenMono Square, OpenMono |
+| `rose-pine` | Commit Mono Square, Commit Mono |
+| `gruvbox-dark-hard` | Pencil Mono Square, PT Mono |
+| `oxocarbon` | Oxo Mono Square, IBM Plex Mono |
+| `cyberdream` | Geist Mono Square, Geist Mono |
+| `everforest-dark-hard` | BIZ UDGothic |
+
+To keep your own font in every theme:
+
+```toml
+[theme]
+font = false  # true by default
+```
+
+A change applies at once. While you look through `load-theme`'s list, only the colours change: the font
+follows on `RET`.
 
 ## Windows as cards
 

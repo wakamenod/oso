@@ -474,7 +474,6 @@ pub(super) struct View {
     /// The family they loaded in, and the families named when that was last said of
     /// (ADR 0337).
     pub(super) font_used: text::Used,
-    pub(super) font_said: text::Families,
     /// When the window was requested, until the first frame is presented.
     started: Option<Instant>,
     /// The cells behind the text, kept from frame to frame.

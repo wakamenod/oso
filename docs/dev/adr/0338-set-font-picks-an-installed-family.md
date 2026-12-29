@@ -1,6 +1,7 @@
 # 0338. `set-font` picks an installed family
 
-- Status: Accepted (the author, 2026-12-21)
+- Status: Accepted (the author, 2026-12-21), amended by 0376 (picking the font the theme names
+  goes back to the settings)
 - Date: 2026-12-21
 
 ## Context

@@ -1,6 +1,7 @@
 # 0376. Themes from freely licensed palettes, and a theme's font
 
-- Status: Accepted (the author, 2026-12-29); "What the eleven others needed, as amended" (the author, 2026-12-30)
+- Status: Accepted (the author, 2026-12-29); "What the eleven others needed, as amended" (the author, 2026-12-30);
+  "A theme's font, as built" (the author, 2026-12-30)
 - Date: 2026-12-29
 
 ## Context
@@ -26,21 +27,21 @@ proposed by the session that built it). **This undoes ADR 0027 and ADR 0089 on t
 
 Fourteen beside `dark`, `light` and `dusk`:
 
-| Name | Kind | Palette | Licence | Font it names |
+| Name | Kind | Palette | Licence | Fonts it names, in order |
 |---|---|---|---|---|
-| `amber` | dark | oso's own | oso's | Go Mono Square UD |
-| `dracula` | dark | Dracula Classic | MIT | JetBrains Mono |
-| `alucard` | light | Alucard Classic | MIT | JetBrains Mono |
-| `tokyo-night` | dark | Tokyo Night | Apache-2.0 | OpenMono Square |
-| `catppuccin-mocha` | dark | Catppuccin Mocha | MIT | JetBrains Mono |
-| `kanagawa-dragon` | dark | Kanagawa Dragon | MIT | Go Mono Square UD |
-| `rose-pine` | dark | Rosé Pine | MIT | Commit Mono |
-| `gruvbox-dark-hard` | dark | Gruvbox, dark hard | MIT | PT Mono |
-| `moonfly` | dark | moonfly | MIT | OpenMono Square |
-| `oxocarbon` | dark | oxocarbon | MIT | IBM Plex Mono |
-| `vague` | dark | vague | MIT | OpenMono Square |
-| `cyberdream` | dark | cyberdream | MIT | Geist Mono |
-| `flexoki-light` | light | Flexoki light | MIT | Go Mono Square UD |
+| `amber` | dark | oso's own | oso's | Go Mono Square UD, Go Mono |
+| `dracula` | dark | Dracula Classic | MIT | JB Mono Square, JetBrains Mono |
+| `alucard` | light | Alucard Classic | MIT | JB Mono Square, JetBrains Mono |
+| `tokyo-night` | dark | Tokyo Night | Apache-2.0 | OpenMono Square, OpenMono |
+| `catppuccin-mocha` | dark | Catppuccin Mocha | MIT | JB Mono Square, JetBrains Mono |
+| `kanagawa-dragon` | dark | Kanagawa Dragon | MIT | Go Mono Square UD, Go Mono |
+| `rose-pine` | dark | Rosé Pine | MIT | Commit Mono Square, Commit Mono |
+| `gruvbox-dark-hard` | dark | Gruvbox, dark hard | MIT | Pencil Mono Square, PT Mono |
+| `moonfly` | dark | moonfly | MIT | OpenMono Square, OpenMono |
+| `oxocarbon` | dark | oxocarbon | MIT | Oxo Mono Square, IBM Plex Mono |
+| `vague` | dark | vague | MIT | OpenMono Square, OpenMono |
+| `cyberdream` | dark | cyberdream | MIT | Geist Mono Square, Geist Mono |
+| `flexoki-light` | light | Flexoki light | MIT | Go Mono Square UD, Go Mono |
 | `everforest-dark-hard` | dark | Everforest, dark hard | MIT | BIZ UDGothic |
 
 - **`amber` is oso's own warm palette,** and keeps every rule of oso's own themes.
@@ -111,6 +112,21 @@ keep every number.
 - **On a review's bands** the lowest is no longer `dracula`'s: `rose-pine`'s keywords, 3.4:1 on the background, are 2.5:1 there, and
   `flexoki-light`'s comments 2.85:1.
 
+### 8. A theme's font, as built
+
+*Accepted, 2026-12-30.*
+
+- **A theme names a list of families** (the author, 2026-12-29), tried in order, as `[ui] font` may: first a family with Japanese at exactly two
+  cells, made from the Latin font, then that Latin font. The table in section 1 has them.
+- **Which font follows the theme kept,** not the one `load-theme` previews, and `<f5>` changes it with the theme.
+- **What is said, and when.** When none of a theme's families is installed, oso names them and the family it uses instead, once for each theme until
+  the next start. When the first is missing and a later one is there, it says nothing. What is wrong with `[ui] font`'s families is said when they are
+  tried, so not while a theme's font is drawn.
+- **`set-font`** lists the theme's families first, then those of `[ui] font`. Picking the family drawn in without a choice goes back to the settings,
+  as ADR 0338 has it for `[ui] font`'s. Picking another in a theme that names a font says that `[theme] font = false` and `[ui] font` keep it, since
+  `[ui] font` alone would not.
+- **`[theme] font`** is `true` unless the file says `false`. A change applies at once, and does not drop a family chosen.
+
 ## Changes to accepted ADRs
 
 **[ADR 0027](0027-theme.md)** (Theme):
@@ -128,6 +144,9 @@ keep every number.
 
 **[ADR 0337](0337-the-font-is-a-setting.md)** (The font is a setting): "SF Mono, then Menlo, are tried after the families named". The theme's family is
 tried before those named, unless `[theme] font = false`.
+
+**[ADR 0338](0338-set-font-picks-an-installed-family.md)** (`set-font` picks an installed family): picking "the family `[ui] font` uses" goes back to the
+setting. Where the theme names a font, it is the theme's that does.
 
 ## Consequences
 

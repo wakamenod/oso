@@ -30,7 +30,6 @@ impl View {
             render_state,
             font,
             font_used,
-            font_said: None,
             started: Some(started),
             cells: Cells::default(),
             theme: None,

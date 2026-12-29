@@ -6,8 +6,9 @@
 //!
 //! [`parse`] and the files under it do no I/O: text in, a finished value out, so they run on any
 //! thread and their tests need no files. `watch` is the thread that reads the file, at start and
-//! when it changes, and parses it. `outcome` and `in_force` say what that comes to. `trust` reads
-//! and writes the record of trusted projects beside it, as `watch` reads the file (ADR 0114).
+//! when it changes, and parses it. `outcome`, `in_force` and `changes` say what that comes to.
+//! `trust` reads and writes the record of trusted projects beside it, as `watch` reads the file
+//! (ADR 0114).
 //! `agent_rules` reads the local agent rules file beside it on the same thread (ADR 0121).
 //! `checked` reads each of them, and a file the configuration names (migemo's dictionary,
 //! ADR 0116), with ADR 0108's checks.
@@ -19,6 +20,7 @@
 
 mod agent_rules;
 mod browser;
+mod changes;
 mod checked;
 mod claude_settings;
 mod defaults;
@@ -75,12 +77,13 @@ pub use browser::{Browser, BrowserStart, OwnExtension};
 pub use browser::{EVERY_SITE, read_site_entry};
 #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
 pub(crate) use browser::{is_id, is_package};
+pub use changes::{Changes, Look};
 pub use checked::read_checked;
 pub use dictation::Dictation;
 pub use enghi::Enghi;
 pub use flutter::Flutter;
 pub use git::GitSettings;
-pub use in_force::{Changes, InForce, JUMP_TIMEOUT, Look};
+pub use in_force::{InForce, JUMP_TIMEOUT};
 pub(crate) use jejeje::typed_run;
 pub use jejeje::{Jejeje, RunCommand};
 pub use key_list::{DELAY as KEY_LIST_DELAY, KeyList};

@@ -101,6 +101,7 @@ C-z = false
 [theme]
 default = "dusk"
 pair = ["dusk", "light"]
+font = false
 
 [aids]
 whitespace = true
@@ -134,6 +135,7 @@ timeout = 0.3
         ThemeSetting {
             default: Some("dusk".to_owned()),
             pair: Some(["dusk".to_owned(), "light".to_owned()]),
+            font: Some(false),
         }
     );
     assert_eq!(

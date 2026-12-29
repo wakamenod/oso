@@ -11,8 +11,9 @@ use std::path::Path;
 
 use toml::de::DeTable;
 
+use super::changes::Look;
 use super::checked::{Unread, read};
-use super::in_force::{InForce, Look};
+use super::in_force::InForce;
 use super::problems::Found;
 use super::session_driver::{AgentDrivers, named};
 use super::{Settings, settings, tear_down};

@@ -4,6 +4,7 @@
 //! Must not depend on: `atlas`, `grid`, `rows`, `scene`, `shape`, `text` or the GPU.
 
 use super::faces::faces;
+use super::fonts;
 use super::palettes::{
     Name, alucard, amber, catppuccin_mocha, cyberdream, dark, dracula, dusk, everforest_dark_hard,
     flexoki_light, gruvbox_dark_hard, kanagawa_dragon, light, moonfly, oxocarbon, rose_pine,
@@ -19,6 +20,14 @@ pub(crate) struct Source {
     pub(super) palette: fn(Name) -> Color,
     pub(super) faces: fn(Face) -> (Name, Name),
     pub(super) text: TextGamma,
+    pub(super) fonts: &'static [&'static str],
+}
+
+impl Source {
+    /// This theme, naming `fonts` for its text.
+    const fn drawn_in(self, fonts: &'static [&'static str]) -> Self {
+        Self { fonts, ..self }
+    }
 }
 
 /// `name`'s theme, with text gamma off until its strength is picked beside the OS's text.
@@ -29,6 +38,7 @@ const fn source(name: &'static str, kind: Kind, palette: fn(Name) -> Color) -> S
         palette,
         faces,
         text: TextGamma { strength: 0.0 },
+        fonts: &[],
     }
 }
 
@@ -37,18 +47,18 @@ pub(super) const SOURCES: [Source; 17] = [
     source("dark", Kind::Dark, dark),
     source("light", Kind::Light, light),
     source("dusk", Kind::Dark, dusk),
-    source("amber", Kind::Dark, amber),
-    source("dracula", Kind::Dark, dracula),
-    source("alucard", Kind::Light, alucard),
-    source("tokyo-night", Kind::Dark, tokyo_night),
-    source("catppuccin-mocha", Kind::Dark, catppuccin_mocha),
-    source("kanagawa-dragon", Kind::Dark, kanagawa_dragon),
-    source("rose-pine", Kind::Dark, rose_pine),
-    source("gruvbox-dark-hard", Kind::Dark, gruvbox_dark_hard),
-    source("moonfly", Kind::Dark, moonfly),
-    source("oxocarbon", Kind::Dark, oxocarbon),
-    source("vague", Kind::Dark, vague),
-    source("cyberdream", Kind::Dark, cyberdream),
-    source("flexoki-light", Kind::Light, flexoki_light),
-    source("everforest-dark-hard", Kind::Dark, everforest_dark_hard),
+    source("amber", Kind::Dark, amber).drawn_in(fonts::GO),
+    source("dracula", Kind::Dark, dracula).drawn_in(fonts::JETBRAINS),
+    source("alucard", Kind::Light, alucard).drawn_in(fonts::JETBRAINS),
+    source("tokyo-night", Kind::Dark, tokyo_night).drawn_in(fonts::OPEN),
+    source("catppuccin-mocha", Kind::Dark, catppuccin_mocha).drawn_in(fonts::JETBRAINS),
+    source("kanagawa-dragon", Kind::Dark, kanagawa_dragon).drawn_in(fonts::GO),
+    source("rose-pine", Kind::Dark, rose_pine).drawn_in(fonts::COMMIT),
+    source("gruvbox-dark-hard", Kind::Dark, gruvbox_dark_hard).drawn_in(fonts::PENCIL),
+    source("moonfly", Kind::Dark, moonfly).drawn_in(fonts::OPEN),
+    source("oxocarbon", Kind::Dark, oxocarbon).drawn_in(fonts::OXO),
+    source("vague", Kind::Dark, vague).drawn_in(fonts::OPEN),
+    source("cyberdream", Kind::Dark, cyberdream).drawn_in(fonts::GEIST),
+    source("flexoki-light", Kind::Light, flexoki_light).drawn_in(fonts::GO),
+    source("everforest-dark-hard", Kind::Dark, everforest_dark_hard).drawn_in(fonts::BIZ),
 ];

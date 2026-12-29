@@ -1,8 +1,8 @@
 # 0337. The font is a setting
 
 - Status: Accepted (the author, 2026-12-21), amended by 0338 (a family `set-font` chose
-  goes first, and a restart carries it), 0339 (ligatures are a setting)
-  and 0344 (the font's one-cell forms are drawn)
+  goes first, and a restart carries it), 0339 (ligatures are a setting),
+  0344 (the font's one-cell forms are drawn) and 0376 (a theme's font goes before those named)
 - Date: 2026-12-21
 
 ## Context

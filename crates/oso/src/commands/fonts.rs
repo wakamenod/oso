@@ -18,8 +18,8 @@ pub const FONT_HISTORY: &str = "font";
 /// The longest family name taken, in bytes: longer is no installed family's.
 const MOST_BYTES: usize = 256;
 
-/// Whether the prompt over `list` shows its rows in the order given: the configured families
-/// first, then the rest A to Z.
+/// Whether the prompt over `list` shows its rows in the order given: the theme's and the
+/// configured families first, then the rest A to Z.
 pub fn listed_in_given_order(list: &str) -> bool {
     list == FONTS_LIST
 }
@@ -27,7 +27,7 @@ pub fn listed_in_given_order(list: &str) -> bool {
 /// The command for fonts. The person's, as the theme is: it changes how everything looks.
 pub const COMMANDS: &[Command] = &[Command {
     name: "set-font",
-    doc: "Draw the frame's text in a font family picked from the installed monospaced ones.\n\nThe prompt opens at once and completes over the families once they are listed: those `[ui] font` in config.toml names come first, then the rest from A to Z. The family chosen is used at once, at the size in force, and stays through a zoom and oso's restart, until the next start or until `[ui] font` changes. Picking the family `[ui] font` uses goes back to the setting. config.toml is not written: `[ui] font` keeps a family.",
+    doc: "Draw the frame's text in a font family picked from the installed monospaced ones.\n\nThe prompt opens at once and completes over the families once they are listed: those the theme names come first, then those `[ui] font` in config.toml names, then the rest from A to Z. The family chosen is used at once, at the size in force, and stays through a zoom and oso's restart, until the next start or until `[ui] font` changes. Picking the family drawn in without a choice goes back to the settings. config.toml is not written: `[ui] font` keeps a family, with `[theme] font = false` where the theme names one.",
     args: ArgSpec::Listed {
         list: FONTS_LIST,
         prompt: "Font: ",

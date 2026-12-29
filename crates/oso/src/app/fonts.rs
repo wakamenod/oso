@@ -1,58 +1,108 @@
 //! The fonts the window draws with: loaded in the family `set-font` chose (ADR 0338), then those
-//! `[ui] font` names (ADR 0337), for the text's size and line height in force and the display's
-//! scale, with or without ligatures (ADR 0339), and loaded again when one of them changes
-//! (ADR 0324). What is wrong with the families named is said once, and what came of a choice when
-//! it is made. `listing` lists the families `set-font` offers.
+//! the theme names (ADR 0376), then those `[ui] font` names (ADR 0337), for the text's size and
+//! line height in force and the display's scale, with or without ligatures (ADR 0339), and
+//! loaded again when one of them changes (ADR 0324). What is wrong with the families named is
+//! said once, and what came of a choice when it is made. `listing` lists the families `set-font`
+//! offers.
 //!
-//! Must not depend on: key presses or commands; a command changes the editor's size and chosen
-//! family, and this follows them.
+//! Must not depend on: key presses or commands; a command changes the editor's size, theme and
+//! chosen family, and this follows them.
 
 use super::App;
 use crate::config::Look;
-use crate::text::{self, Font, Used};
+use crate::text::{self, Families, Font};
 
 mod listing;
 
-/// The families the frame's text is drawn in, made again only when the choice or `[ui] font`
-/// changes, so that comparing the font in force with the one loaded stays a pointer's
-/// comparison; and what has been seen of the choice.
+/// The families the settings give, with no family chosen: the theme's, then `[ui] font`'s.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+struct Settled {
+    theme: Families,
+    configured: Families,
+}
+
+impl Settled {
+    /// The family tried first, if any is named.
+    fn first(&self) -> Option<&str> {
+        let mut named = [&self.theme, &self.configured].into_iter().flatten();
+        named.find_map(|families| families.first().map(String::as_str))
+    }
+}
+
+/// The families the frame's text is drawn in, made again only when the choice, the theme's font
+/// or `[ui] font` changes, so that comparing the font in force with the one loaded stays a
+/// pointer's comparison; and what has been seen of the choice.
 #[derive(Debug, Default)]
 pub(super) struct Fonts {
+    /// The families each theme names, by its index among the renderer's.
+    themes: Vec<Families>,
     /// `[ui] font`'s families as a look last gave them: a change drops the choice.
-    configured: text::Families,
-    /// The family chosen and the configured families it was put before, with the families
-    /// that makes: it, then those of them that are not it.
-    chosen: Option<(String, text::Families, text::Families)>,
+    configured: Families,
+    /// The family chosen and the settled families it was put before, with the families that
+    /// makes, each once.
+    made: Option<(Option<String>, Settled, Families)>,
     /// The choice as this last followed it, so that a new one is said once.
     seen: Option<String>,
-    /// The family `[ui] font` came to when the fonts were last loaded with no choice: picking
-    /// it goes back to the setting.
-    configured_used: Option<String>,
+    /// The family the settings came to when the fonts were last loaded with no choice, and the
+    /// settings then: picking it goes back to them.
+    settled_used: Option<(Settled, String)>,
+    /// `[ui] font`'s families as last tried, so that what is wrong with them is said once.
+    configured_said: Families,
+    /// The themes whose missing font was said, by index: each once.
+    themes_said: Vec<usize>,
     /// The listing of the families `set-font`'s prompt offers.
     listing: listing::Listing,
 }
 
 impl Fonts {
-    /// The families to try: `chosen`, if any, then `configured`.
-    fn families(&mut self, chosen: Option<&str>, configured: text::Families) -> text::Families {
-        let Some(chosen) = chosen else {
-            return configured;
+    /// No font chosen or configured, with those the renderer's `themes` name.
+    pub(super) fn named_by(themes: &[oso_render::theme::Theme]) -> Self {
+        let families = |theme: &oso_render::theme::Theme| -> Families {
+            let named = theme.fonts();
+            (!named.is_empty()).then(|| named.iter().map(|&family| family.to_owned()).collect())
         };
-        if let Some((name, before, families)) = &self.chosen
-            && name == chosen
-            && *before == configured
+        Self {
+            themes: themes.iter().map(families).collect(),
+            ..Self::default()
+        }
+    }
+
+    /// The families to try: `chosen`, if any, then the `settled` ones.
+    fn families(&mut self, chosen: Option<&str>, settled: Settled) -> Families {
+        match (chosen, &settled.theme, &settled.configured) {
+            (None, None, _) => return settled.configured,
+            (None, _, None) => return settled.theme,
+            _ => {}
+        }
+        if let Some((name, before, families)) = &self.made
+            && name.as_deref() == chosen
+            && *before == settled
         {
             return families.clone();
         }
-        let rest = configured.iter().flat_map(|families| families.iter());
-        let rest = rest.filter(|family| !family.eq_ignore_ascii_case(chosen));
-        let families: text::Families = Some(
-            std::iter::once(chosen.to_owned())
-                .chain(rest.cloned())
-                .collect(),
-        );
-        self.chosen = Some((chosen.to_owned(), configured, families.clone()));
+        let mut made: Vec<String> = chosen.map(str::to_owned).into_iter().collect();
+        for family in [&settled.theme, &settled.configured]
+            .into_iter()
+            .flatten()
+            .flat_map(|families| families.iter())
+        {
+            if !made.iter().any(|name| name.eq_ignore_ascii_case(family)) {
+                made.push(family.clone());
+            }
+        }
+        let families: Families = Some(made.into());
+        self.made = Some((chosen.map(str::to_owned), settled, families.clone()));
         families
+    }
+
+    /// Whether choosing `family` goes back to the `settled` families: it is the one they came
+    /// to, or, where no font was loaded for them yet, the first they name.
+    fn goes_back(&self, family: &str, settled: &Settled) -> bool {
+        let used = match &self.settled_used {
+            Some((before, used)) if before == settled => Some(used.as_str()),
+            _ => settled.first(),
+        };
+        used.is_some_and(|used| used.eq_ignore_ascii_case(family))
     }
 }
 
@@ -83,11 +133,24 @@ impl App {
         self.sync_font();
     }
 
-    /// The font in force for a window at `scale`: the family chosen, then `[ui] font`'s, the
-    /// size zoomed to, else `[ui] font_size`, `[ui] line_height` and `[ui] ligatures`.
+    /// The families the settings give: those of the theme kept, not of one `load-theme` only
+    /// previews, unless `[theme] font` is off (ADR 0376), and `[ui] font`'s.
+    fn settled_fonts(&self) -> Settled {
+        let theme = (self.configuration.theme_font())
+            .then(|| self.fonts.themes.get(self.editor.theme()).cloned())
+            .flatten()
+            .flatten();
+        let configured = self.configuration.font().0;
+        Settled { theme, configured }
+    }
+
+    /// The font in force for a window at `scale`: the family chosen, then the theme's and `[ui]
+    /// font`'s, the size zoomed to, else `[ui] font_size`, `[ui] line_height` and `[ui]
+    /// ligatures`.
     pub(super) fn font_at(&mut self, scale: f64) -> Font {
-        let (configured, _, line_height, ligatures) = self.configuration.font();
-        let families = self.fonts.families(self.editor.chosen_font(), configured);
+        let (_, _, line_height, ligatures) = self.configuration.font();
+        let settled = self.settled_fonts();
+        let families = self.fonts.families(self.editor.chosen_font(), settled);
         Font::new(families, self.editor.text_size(), line_height, scale).with_ligatures(ligatures)
     }
 
@@ -105,12 +168,12 @@ impl App {
         }
     }
 
-    /// Follows the family chosen, the families, the text's size and line height: where one
-    /// changed since the fonts were loaded, loads them again, and lays the frame out on the new
-    /// cells, of which the window holds another count. Called after every event, before what
-    /// places pages and sizes terminals by the cells, and costs a comparison when none changed.
-    /// Does nothing before the window is open. Then lists the families for `set-font`'s prompt
-    /// if it just opened.
+    /// Follows the family chosen, the theme's font, the families, the text's size and line
+    /// height: where one changed since the fonts were loaded, loads them again, and lays the
+    /// frame out on the new cells, of which the window holds another count. Called after every
+    /// event, before what places pages and sizes terminals by the cells, and costs a comparison
+    /// when none changed. Does nothing before the window is open. Then lists the families for
+    /// `set-font`'s prompt if it just opened.
     pub(super) fn sync_font(&mut self) {
         let Some(view) = &self.view else {
             return;
@@ -127,7 +190,7 @@ impl App {
             view.redraw_if(redraw);
             self.update_frame_size();
         }
-        self.note_configured_used();
+        self.note_settled_used();
         if let Some(chosen) = chosen {
             self.say_chosen(&chosen);
         }
@@ -135,7 +198,7 @@ impl App {
         self.sync_font_listing();
     }
 
-    /// The family newly chosen, if any. One `[ui] font` uses goes back to the setting at once.
+    /// The family newly chosen, if any. One the settings come to goes back to them at once.
     fn take_choice(&mut self) -> Option<String> {
         let chosen = self.editor.chosen_font();
         if chosen == self.fonts.seen.as_deref() {
@@ -143,25 +206,25 @@ impl App {
         }
         self.fonts.seen = chosen.map(str::to_owned);
         let chosen = self.fonts.seen.clone()?;
-        let configured = self.fonts.configured_used.as_deref();
-        if configured.is_some_and(|family| family.eq_ignore_ascii_case(&chosen)) {
+        if self.fonts.goes_back(&chosen, &self.settled_fonts()) {
             self.editor.choose_font(None);
             self.fonts.seen = None;
         }
         Some(chosen)
     }
 
-    /// Notes the family `[ui] font` came to, while no family is chosen.
-    fn note_configured_used(&mut self) {
-        let Some(view) = &self.view else {
+    /// Notes the family the settings came to, while no family is chosen.
+    fn note_settled_used(&mut self) {
+        let Some(used) = self.view.as_ref().and_then(|view| view.font_used.family()) else {
             return;
         };
-        if self.editor.chosen_font().is_none() {
-            self.fonts.configured_used = match &view.font_used {
-                Used::Named { family, .. } => Some(family.clone()),
-                Used::Default(family) => Some((*family).to_owned()),
-                Used::Nothing => None,
-            };
+        if self.editor.chosen_font().is_some() {
+            return;
+        }
+        let settled = self.settled_fonts();
+        let noted = &self.fonts.settled_used;
+        if !(noted.as_ref()).is_some_and(|(before, family)| *before == settled && family == used) {
+            self.fonts.settled_used = Some((settled, used.to_owned()));
         }
     }
 
@@ -170,17 +233,24 @@ impl App {
         let Some(view) = &self.view else {
             return;
         };
-        let used = match &view.font_used {
-            Used::Named { family, .. } => Some(family.as_str()),
-            Used::Default(family) => Some(*family),
-            Used::Nothing => None,
-        };
+        let used = view.font_used.family();
+        let theme = self.settled_fonts().theme;
         let said = if self.editor.chosen_font().is_none() {
-            format!("Font: {family}, as configured")
+            match self.editor.theme_name() {
+                Some(name) if text::names(&theme, family) => {
+                    format!("Font: {family}, as the theme {name} names it")
+                }
+                _ => format!("Font: {family}, as configured"),
+            }
         } else if used.is_some_and(|used| used.eq_ignore_ascii_case(family)) {
-            format!("Font: {family} until the next start; [ui] font = {family:?} keeps it")
+            let keeps = if theme.is_some() {
+                format!("[theme] font = false and [ui] font = {family:?} keep it")
+            } else {
+                format!("[ui] font = {family:?} keeps it")
+            };
+            format!("Font: {family} until the next start; {keeps}")
         } else {
-            // Gone since it was listed: the setting's families are drawn in.
+            // Gone since it was listed: the settings' families are drawn in.
             self.editor.choose_font(None);
             self.fonts.seen = None;
             format!("Font: {family:?} is not installed")
@@ -188,17 +258,33 @@ impl App {
         self.editor.message(said);
     }
 
-    /// Says what is wrong with the families `[ui] font` names, once the fonts loaded in them:
-    /// once for each value it takes, and not again at a zoom or a display's scale (ADR 0337).
+    /// Says what is wrong with the families the theme names, once for each theme, and with
+    /// those `[ui] font` names, once for each value it takes, when the fonts loaded came to
+    /// them; not again at a zoom or a display's scale (ADR 0337, ADR 0376).
     fn say_font(&mut self) {
-        let Some(view) = &mut self.view else {
+        let Some(view) = &self.view else {
             return;
         };
-        if view.font_said == view.font.families {
+        // The family chosen is drawn in: the settings' were not tried.
+        if self.editor.chosen_font().is_some() {
             return;
         }
-        view.font_said = view.font.families.clone();
-        if let Some(said) = crate::text::said(&view.font.families, &view.font_used) {
+        let used = &view.font_used;
+        let (settled, index) = (self.settled_fonts(), self.editor.theme());
+        let by_theme = (used.family()).is_some_and(|used| text::names(&settled.theme, used));
+        let mut said = Vec::new();
+        if settled.theme.is_some() && !self.fonts.themes_said.contains(&index) {
+            let by = format!("{}'s font", self.editor.theme_name().unwrap_or("the theme"));
+            if let Some(wrong) = text::said(&by, &settled.theme, used) {
+                self.fonts.themes_said.push(index);
+                said.push(wrong);
+            }
+        }
+        if !by_theme && self.fonts.configured_said != settled.configured {
+            said.extend(text::said("[ui] font", &settled.configured, used));
+            self.fonts.configured_said = settled.configured;
+        }
+        for said in said {
             log::info!("{said}");
             self.editor.message(said);
         }
@@ -209,38 +295,99 @@ impl App {
 mod tests {
     use std::sync::Arc;
 
-    use super::Fonts;
+    use super::{Fonts, Settled};
     use crate::text::Families;
 
     fn named(families: &[&str]) -> Families {
         Some(families.iter().map(|&family| family.to_owned()).collect())
     }
 
+    fn settled(theme: &[&str], configured: &[&str]) -> Settled {
+        let families = |names: &[&str]| (!names.is_empty()).then(|| named(names)).flatten();
+        Settled {
+            theme: families(theme),
+            configured: families(configured),
+        }
+    }
+
+    fn same(one: &Families, other: &Families) -> bool {
+        Arc::ptr_eq(one.as_ref().unwrap(), other.as_ref().unwrap())
+    }
+
     #[test]
-    fn with_no_choice_the_configured_families_are_tried_as_they_are() {
-        let configured = named(&["Monaco"]);
-        let families = Fonts::default().families(None, configured.clone());
-        assert!(Arc::ptr_eq(
-            families.as_ref().unwrap(),
-            configured.as_ref().unwrap()
-        ));
+    fn with_one_list_and_no_choice_the_families_are_tried_as_they_are() {
+        for only in [settled(&[], &["Monaco"]), settled(&["Monaco"], &[])] {
+            let families = Fonts::default().families(None, only.clone());
+            assert!(same(&families, &only.theme.or(only.configured)));
+        }
+        assert_eq!(Fonts::default().families(None, Settled::default()), None);
     }
 
     #[test]
     fn the_chosen_family_goes_first_once_and_is_made_again_only_on_a_change() {
         let mut fonts = Fonts::default();
-        let configured = named(&["monaco", "Menlo"]);
+        let configured = settled(&[], &["monaco", "Menlo"]);
         let first = fonts.families(Some("Monaco"), configured.clone());
         assert_eq!(first, named(&["Monaco", "Menlo"]));
         let again = fonts.families(Some("Monaco"), configured.clone());
-        assert!(Arc::ptr_eq(
-            first.as_ref().unwrap(),
-            again.as_ref().unwrap()
-        ));
+        assert!(same(&first, &again));
         assert_eq!(
             fonts.families(Some("Menlo"), configured),
             named(&["Menlo", "monaco"])
         );
-        assert_eq!(fonts.families(Some("Menlo"), None), named(&["Menlo"]));
+        assert_eq!(
+            fonts.families(Some("Menlo"), Settled::default()),
+            named(&["Menlo"])
+        );
+    }
+
+    /// ADR 0376: the choice, the theme's, `[ui] font`'s.
+    #[test]
+    fn the_themes_families_go_between_the_choice_and_the_configured_ones() {
+        let mut fonts = Fonts::default();
+        let both = settled(&["PT Mono", "Monaco"], &["monaco", "Courier"]);
+        let first = fonts.families(None, both.clone());
+        assert_eq!(first, named(&["PT Mono", "Monaco", "Courier"]));
+        assert!(same(&first, &fonts.families(None, both.clone())));
+        assert_eq!(
+            fonts.families(Some("Courier"), both),
+            named(&["Courier", "PT Mono", "Monaco"])
+        );
+    }
+
+    #[test]
+    fn choosing_what_the_settings_came_to_goes_back_to_them() {
+        let mut fonts = Fonts::default();
+        let (dracula, dark) = (
+            settled(&["Missing", "PT Mono"], &["Menlo"]),
+            settled(&[], &["Menlo"]),
+        );
+        fonts.settled_used = Some((dracula.clone(), "PT Mono".to_owned()));
+        assert!(fonts.goes_back("pt mono", &dracula));
+        assert!(!fonts.goes_back("Missing", &dracula));
+        assert!(
+            !fonts.goes_back("Menlo", &dracula),
+            "the theme's goes before it"
+        );
+        // The theme changed while a family was chosen: what dracula came to says nothing of dark.
+        assert!(!fonts.goes_back("PT Mono", &dark));
+        assert!(fonts.goes_back("Menlo", &dark));
+    }
+
+    #[test]
+    fn every_theme_of_the_renderer_has_the_font_it_names() {
+        let themes = oso_render::theme::themes();
+        let fonts = Fonts::named_by(&themes);
+        assert_eq!(fonts.themes.len(), themes.len());
+        for (theme, families) in themes.iter().zip(&fonts.themes) {
+            let own = ["dark", "light", "dusk"].contains(&theme.name());
+            assert_eq!(families.is_none(), own, "{}", theme.name());
+            assert_eq!(
+                families.as_deref().unwrap_or_default(),
+                theme.fonts(),
+                "{}",
+                theme.name()
+            );
+        }
     }
 }

@@ -1596,8 +1596,8 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
   `amber` (near-black under warm text). Thirteen with a palette of others, two of them light:
   the guide's table names them ([ADR 0376](adr/0376-themes-from-free-palettes.md)).
 - `M-x load-theme` picks one through a completion. It opens on the current theme and draws the
-  frame in the theme selected; `RET` keeps it, and any other way out draws the theme from
-  before ([ADR 0291](adr/0291-load-theme-previews-the-selected-theme.md)). `<f5>`
+  frame in the theme selected; `RET` keeps it, with the font it names, and any other way out draws
+  the theme from before ([ADR 0291](adr/0291-load-theme-previews-the-selected-theme.md)). `<f5>`
   (`toggle-theme`) switches between `dark` and `light`, or the pair `[theme] pair` names in
   `config.toml`.
 - The choice is remembered across starts, and wins over `[theme] default` until that name
