@@ -875,7 +875,8 @@ As built:
   last `system/init` left out `interrupt_receipt_v1`. Before the first `system/init`, which
   comes with the first turn's start, the answer is enough, as the request has its own
   fallback; the control layer starts with the start's order, as the answer may come before
-  the start thread says the process started. An error, or no answer within 10 s, leaves the
+  the start thread says the process started. An error, or no answer within 10 s (counted since
+  2026-12-29 from when the start thread says so, as a host may take 15 s, ADR 0312), leaves the
   session on tier 1; a success that comes later still turns tier 2 on. Why tier 2
   is off is logged once a process, the CLI's words escaped. Of an answer only its id, its
   success and its error, cut to 256 bytes, are read; what `initialize` answers otherwise is

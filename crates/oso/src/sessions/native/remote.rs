@@ -221,7 +221,7 @@ impl Remote {
         if self.phase == Phase::Off || self.phase == Phase::Ended || self.begun {
             return None;
         }
-        if !self.initialized && control.deadline().is_some() {
+        if !self.initialized && control.initializing() {
             return None;
         }
         let why = match random().map(|random| self.begin(control, random, now)) {

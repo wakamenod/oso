@@ -455,7 +455,7 @@ impl ModeState {
             return Ok(Then::Request(id, mode));
         }
         // Whether the request goes is not known until `initialize` is answered.
-        if control.deadline().is_some() {
+        if control.initializing() {
             return Err(Refusal::Starting);
         }
         self.respawn(mode, process)

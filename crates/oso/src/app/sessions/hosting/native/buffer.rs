@@ -122,7 +122,7 @@ impl App {
     }
 
     /// The start thread's order for native session `key`, shown in `buffer`: its variables,
-    /// and where its stream's batches go. Its control layer starts now: the process's
+    /// and where its stream's batches go. Its control layer is there from now: the process's
     /// `initialize` may be answered before the start thread says it started (step 2c).
     pub(super) fn native_order(
         &mut self,
@@ -135,7 +135,7 @@ impl App {
         let connect = connect.or_else(|| self.remote_at_startup(key));
         let at_startup = at_startup && connect.is_some();
         if let Some(native) = self.hosting.natives.map.get_mut(&key) {
-            native.control = Some(Control::started(std::time::Instant::now()));
+            native.control = Some(Control::ordered());
             native.interrupt = Interrupt::new(interrupting::SIGNALS);
             native.commands.new_process();
             native.cli_id = None;
@@ -177,14 +177,13 @@ impl App {
         }
     }
 
-    /// Native session `key`'s control layer as if its process started now: its start waited
-    /// for the configuration's first look, and its `initialize` is not yet written (ADR 0173).
-    pub(in crate::app::sessions::hosting) fn native_control_from_now(&mut self, key: SessionKey) {
+    /// Native session `key`'s process runs, as the start thread says: its `initialize` has its
+    /// time from now, however long its host took to start it (ADR 0312).
+    pub(super) fn native_process_started(&mut self, key: SessionKey) {
+        self.set_native_state(key, NativeState::Running);
         let native = self.hosting.natives.map.get_mut(&key);
-        // opencode has none.
-        let native = native.filter(|native| native.opencode.is_none());
         if let Some(control) = native.and_then(|native| native.control.as_mut()) {
-            *control = Control::started(std::time::Instant::now());
+            control.process_started(std::time::Instant::now());
         }
     }
 
