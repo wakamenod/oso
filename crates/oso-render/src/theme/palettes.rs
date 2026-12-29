@@ -1,4 +1,4 @@
-//! The built-in themes' palettes (ADR 0027, ADR 0089): every name a face map refers to, and
+//! The built-in themes' palettes (ADR 0027, ADR 0089, ADR 0376): every name a face map refers to, and
 //! the colour each theme gives it.
 //!
 //! Must not depend on: `atlas`, `grid`, `rows`, `scene`, `shape`, `text` or the GPU.
@@ -6,8 +6,14 @@
 use super::{Color, rgb, rgba};
 
 mod ages;
+mod alucard;
+mod amber;
+mod dracula;
 mod org;
 use ages::{DARK_AGES, DUSK_AGES, LIGHT_AGES, age};
+pub(super) use alucard::alucard;
+pub(super) use amber::amber;
+pub(super) use dracula::dracula;
 use org::{DARK_ORG_LEVELS, DUSK_ORG_LEVELS, LIGHT_ORG_LEVELS, org_level};
 
 /// The names of a palette's colours. A face map refers to these, and each theme's palette

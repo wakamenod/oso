@@ -1,5 +1,5 @@
-//! The built-in themes (ADR 0027, ADR 0089): each a palette of named colours, the faces mapped
-//! to those names, a float's panel style and the strength of its text gamma. Also the measures
+//! The built-in themes (ADR 0027, ADR 0089, ADR 0376): each a palette of named colours, the faces
+//! mapped to those names, a float's panel style and the strength of its text gamma. Also the measures
 //! the contrast tests check them by.
 //!
 //! Must not depend on: `atlas`, `grid`, `rows`, `scene`, `shape`, `text` or the GPU. It reads
@@ -7,6 +7,8 @@
 
 use crate::pane::{Face, FloatFill};
 
+#[cfg(test)]
+mod borrowed;
 mod edges;
 mod faces;
 mod order;
@@ -14,7 +16,7 @@ mod palettes;
 
 use faces::faces;
 use order::{FACES, index};
-use palettes::{Name, dark, dusk, light};
+use palettes::{Name, alucard, amber, dark, dracula, dusk, light};
 
 /// Whether a theme is drawn on a dark background or a light one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -526,10 +528,13 @@ const fn source(name: &'static str, kind: Kind, palette: fn(Name) -> Color) -> S
 }
 
 /// The built-in themes, the default first (ADR 0089).
-const SOURCES: [Source; 3] = [
+const SOURCES: [Source; 6] = [
     source("dark", Kind::Dark, dark),
     source("light", Kind::Light, light),
     source("dusk", Kind::Dark, dusk),
+    source("amber", Kind::Dark, amber),
+    source("dracula", Kind::Dark, dracula),
+    source("alucard", Kind::Light, alucard),
 ];
 
 /// The built-in themes, the default first, in linear colours. The renderer makes them once and
@@ -1305,6 +1310,7 @@ pub(crate) mod tests {
         let mut table = String::from("| Face | On | Ratio | Floor |\n|---|---|---|---|\n");
         for face in FACES {
             for &(behind, floor) in pairs(face) {
+                let floor = borrowed::floor(theme, face, behind, floor);
                 let ink = over(theme.foreground(face), theme.background(behind));
                 let ratio = contrast(ink, theme.background(behind));
                 let short = if ratio < floor { " **short**" } else { "" };
@@ -1577,6 +1583,7 @@ pub(crate) mod tests {
                 let dim = theme.inactive_cap(face).min(INACTIVE_DIM_MOST);
                 let ink = unfocused_ink(theme.foreground(face), theme.background(face), dim);
                 for &(behind, floor) in pairs(face) {
+                    let floor = borrowed::floor(theme, face, behind, floor);
                     let paper = theme.background(behind);
                     let before = contrast(over(theme.foreground(face), paper), paper);
                     let ratio = contrast(over(ink, paper), paper);
@@ -1598,6 +1605,7 @@ pub(crate) mod tests {
         let mut short = Vec::new();
         for face in FACES {
             for &(behind, floor) in pairs(face) {
+                let floor = borrowed::floor(theme, face, behind, floor);
                 let ink = over(theme.foreground(face), theme.background(behind));
                 let ratio = contrast(ink, theme.background(behind));
                 if ratio < floor {
@@ -1627,7 +1635,10 @@ pub(crate) mod tests {
             [
                 ("dark", Kind::Dark),
                 ("light", Kind::Light),
-                ("dusk", Kind::Dark)
+                ("dusk", Kind::Dark),
+                ("amber", Kind::Dark),
+                ("dracula", Kind::Dark),
+                ("alucard", Kind::Light)
             ]
         );
     }
@@ -1655,7 +1666,14 @@ pub(crate) mod tests {
         let backgrounds: Vec<_> = themes().iter().map(Theme::float_background).collect();
         assert_eq!(
             backgrounds,
-            [[0x18, 0x1a, 0x22], [0xef, 0xf0, 0xf5], [0x47, 0x49, 0x59]]
+            [
+                [0x18, 0x1a, 0x22],
+                [0xef, 0xf0, 0xf5],
+                [0x47, 0x49, 0x59],
+                [0x18, 0x14, 0x0c],
+                [0x32, 0x34, 0x3f],
+                [0xf0, 0xec, 0xdb]
+            ]
         );
     }
 
@@ -2280,13 +2298,20 @@ pub(crate) mod tests {
                 for behind in [Face::Text, Face::CurrentLine, Face::DiffHunkHeader] {
                     let paper = theme.background(behind);
                     let ratio = contrast(theme.faded(face), paper);
+                    let plain = contrast(theme.foreground(face), paper);
+                    // A palette of others may have a colour under 4.5:1 on a band (ADR 0376): it is
+                    // not faded further.
+                    if borrowed::of(theme).is_some() && plain < 5.5 {
+                        assert!(ratio >= plain.min(4.5) - 1e-3, "{}: {face:?}", theme.name());
+                        continue;
+                    }
                     assert!(
                         ratio >= 4.5,
                         "{}: {face:?} faded on {behind:?} {ratio:.2}",
                         theme.name()
                     );
                     // Faded is dimmer than it was, so it reads as faded.
-                    assert!(ratio < contrast(theme.foreground(face), paper));
+                    assert!(ratio < plain);
                 }
             }
         }
@@ -2589,7 +2614,8 @@ pub(crate) mod tests {
             for n in [1, 2, 3, 4, 5, 6, 9, 10, 11, 12, 13, 14] {
                 let face = TERMINAL[n];
                 let ratio = contrast(over(theme.foreground(face), behind), behind);
-                assert!(ratio >= 7.0, "{}: {face:?} {ratio:.2}", theme.name());
+                let floor = borrowed::floor(theme, face, Face::Text, 7.0);
+                assert!(ratio >= floor, "{}: {face:?} {ratio:.2}", theme.name());
             }
         }
     }

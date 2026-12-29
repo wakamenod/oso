@@ -98,6 +98,10 @@ mod tests {
                 (names[index].0, is_dark(&editor))
             })
             .collect();
-        assert_eq!(drawn, [("dark", true), ("light", false), ("dusk", true)]);
+        assert_eq!(
+            drawn[..3],
+            [("dark", true), ("light", false), ("dusk", true)]
+        );
+        assert!(drawn.contains(&("alucard", false)));
     }
 }

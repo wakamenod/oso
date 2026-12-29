@@ -110,12 +110,10 @@ impl App {
         let mut engine = self.browser.engine.borrow_mut();
         let super::super::Engine { pages, dress, .. } = &mut *engine;
         let dressed = page_dress(&self.editor, (&self.statuses, view.frame_cells()));
-        let Some(theme) = oso_render::theme::themes()
-            .get(self.editor.drawn_theme())
-            .copied()
-        else {
-            return;
-        };
+        // The frame's own: `draw` gives the renderer the theme (`draw::theme::take`) before it builds
+        // the frame, and dresses the pages after it, so a page follows a preview in the same frame
+        // (ADR 0291, ADR 0376).
+        let theme = view.render_state.theme();
         let grid = view.render_state.pixel_grid();
         let fill = theme.face_srgb(Face::Float).1;
         let ink = |face: Face| theme.face_srgb(face).0;
@@ -139,7 +137,7 @@ impl App {
             let wanted = Dressed {
                 tells: [chip(false), chip(true)],
                 ask: (shown.and_then(|dress| dress.ask.as_ref()))
-                    .and_then(|ask| ask_chip(ask, grid, &theme, font.clone())),
+                    .and_then(|ask| ask_chip(ask, grid, theme, font.clone())),
                 lifts: lifts.map(|lift| lift.unwrap_or(Lift::NONE)),
             };
             // A page's overlay is made only while the window has the focus: made while it had
