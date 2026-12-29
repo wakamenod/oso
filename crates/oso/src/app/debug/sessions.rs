@@ -102,6 +102,11 @@ impl Live {
         self.chosen.or(stand.stopped.thread)
     }
 
+    /// The stop whose calls of the thread looked at are known, and the one that a step was asked at.
+    pub(super) fn known_and_left(&self) -> (Option<u64>, Option<u64>) {
+        (self.known, self.left)
+    }
+
     /// The person looks at `thread` until the program stands anew.
     pub(super) fn look_at_thread(&mut self, thread: i64) {
         self.chosen = Some(thread);
@@ -255,7 +260,8 @@ impl App {
             (State::Standing(stand), by) => match live.thread(stand) {
                 Some(thread) => {
                     live.left = Some(stand.number);
-                    return live.session.order(stand.number, order(by, thread));
+                    live.session.order(stand.number, order(by, thread));
+                    return self.hand_stop_over(&root);
                 }
                 None => "The debugger did not say which thread stopped".into(),
             },
@@ -370,7 +376,7 @@ impl App {
                 News::Moved(placed) => live.fates.moved(&placed),
             }
         }
-        let output = live.output;
+        let (output, root) = (live.output, live.root().to_owned());
         self.editor.append_debug_output(output, &text);
         let live = &mut self.debugger.live[at];
         let ran = matches!(live.state, State::Running);
@@ -388,6 +394,7 @@ impl App {
             State::Running if !ran => self.debugger.live[at].goes = Some(Instant::now()),
             State::Starting | State::Running | State::Ending(_) => {}
         }
+        self.hand_stop_over(&root);
         if let Some(why) = failed {
             self.editor
                 .echo_withheld_text(format!("The debugger did not do it: {why}"));

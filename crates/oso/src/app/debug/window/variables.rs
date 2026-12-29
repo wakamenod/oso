@@ -231,6 +231,7 @@ impl App {
         if let Some(live) = (self.debugger.live.iter_mut()).find(|live| live.root() == root) {
             live.look_at_thread(thread);
         }
+        self.hand_stop_over(root);
         self.ask_for(root, [Order::Frames { thread, from: 0 }]);
     }
 }

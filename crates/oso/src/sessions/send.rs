@@ -30,7 +30,7 @@ use std::path::Path;
 
 use oso_core::diagnostic::first_line;
 use oso_core::display_map::cell::is_invisible;
-use oso_core::editor::{SendDiagnostic, SendExcerpt, SendPart};
+use oso_core::editor::{SendDiagnostic, SendExcerpt, SendPart, SendStopped};
 
 use crate::channel::diagnostics::server_text;
 
@@ -112,6 +112,7 @@ pub fn compose(parts: &[SendPart], to: To<'_>) -> Result<String, TooLarge> {
                 push_excerpt(&mut out, around, to);
                 out.push_str("\n\nFix this error.");
             }
+            SendPart::Stopped(stopped) => push_stopped(&mut out, stopped, to),
         }
         if out.len() > MAX_BYTES {
             return Err(TooLarge { bytes: out.len() });
@@ -131,6 +132,24 @@ fn push_excerpt(out: &mut String, excerpt: &SendExcerpt, to: To<'_>) {
             out.push('\n');
         }
         out.push_str(&fence);
+    }
+}
+
+/// Pushes what a debugger told, in a fence: a program's names and values are no words of the person's.
+fn push_stopped(out: &mut String, stopped: &SendStopped, to: To<'_>) {
+    let _ = write!(out, "The {}", stopped.what);
+    if let Some(at) = &stopped.place {
+        let _ = write!(out, " at {}", place(at, to));
+    }
+    out.push_str(match stopped.what {
+        "stack" => ", the innermost call first, with lines as built:",
+        _ => ", as the debugger told:",
+    });
+    if let Some(text) = &stopped.text {
+        let text: Vec<String> = text.lines().map(escaped).collect();
+        let text = text.join("\n");
+        let fence = fence(&text);
+        let _ = write!(out, "\n{fence}\n{text}\n{fence}");
     }
 }
 
@@ -172,7 +191,7 @@ pub fn fence(text: &str) -> String {
 }
 
 /// `text` with each control, bidirectional or invisible character written as `\u{…}`.
-fn escaped(text: &str) -> String {
+pub fn escaped(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for c in text.chars() {
         if c.is_control() || is_invisible(c) {

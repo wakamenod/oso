@@ -15,7 +15,7 @@
 
 use std::ops::Range;
 
-use super::Editor;
+use super::{Editor, HandedStop};
 use crate::buffer::{Buffer, BufferId};
 use crate::sum_tree::Bias;
 use crate::window::Window;
@@ -31,6 +31,9 @@ pub struct Source<'a> {
     pub cursor: usize,
     /// The active regions, none of them empty, in the buffer's order.
     pub regions: Vec<Range<usize>>,
+    /// What may go of the program debugged in the buffer's project, or why nothing, with the number of its
+    /// last change (ADR 0371).
+    pub stopped: Option<(u64, &'a Result<HandedStop, &'static str>)>,
 }
 
 impl std::fmt::Debug for Source<'_> {
@@ -62,6 +65,7 @@ impl Editor {
                 buffer,
                 cursor: buffer.text().clip_offset(cursor, Bias::Left),
                 regions,
+                stopped: self.debugged_beside(buffer),
             })
         })
     }

@@ -93,9 +93,9 @@ design: it starts the program, can work out expressions in it, and may ask the e
 - `state` and `screen` tell no breakpoint, stop or value. A picture for an agent leaves out the marks, and paints over a
   code window while values stand in it.
 - An agent can still see which file is in view and where its cursor is.
-- **Later, the person hands a stop to an agent** (the author, 2026-12-29), by names in the composer such as `@stack` and `@variables`,
-  in the way of [ADR 0373](0373-references-in-a-composers-message.md): what goes is shown before the send. Variables may hold
-  secrets, and what goes reaches the model's maker. Agents still see nothing by themselves and do not step. That is thought of
+- **The person hands a stop to an agent** (the author, 2026-12-29), by the names `@stack` and `@variables` in the composer,
+  in the way of [ADR 0373](0373-references-in-a-composers-message.md): what goes is told before the send, a value by its name.
+  Variables may hold secrets, and what goes reaches the model's maker. Agents still see nothing by themselves and do not step. That is thought of
   only if this is not enough.
 
 ### Where the code goes
@@ -156,6 +156,8 @@ The author, 2026-12-28, took the proposal for each of the nine questions.
 - Neighbouring calls outside the project are one row, which `RET` opens.
 - A value that changed since the last stop has a yellow `*` before its name.
 - While the program runs, the rows of the last stop stay, dim, until the next one.
+- Values that are late never leave those of another call in their place: the window names the call looked at and says `asking…`. In a trial of
+  2026-12-29 with Apple's `lldb-dap`, another thread's values were not there after 0.7 s.
 
 **Rust's enums** (the author, 2026-12-28, after the trial below): a small formatter of oso's own shows them, and says "not known"
 wherever it is not sure of the variant. Until a trial has tested it, Rust's values are shown by the toolchain's formatters without

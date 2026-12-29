@@ -1,5 +1,5 @@
-//! `@cursor`, `@region` and `@diagnostics` in a native session's composer (ADR 0373): what they stand
-//! for, worked out before each frame for the row that says it, and at the send, which puts it in.
+//! `@cursor`, `@region`, `@diagnostics`, `@stack` and `@variables` in a native session's composer (ADR 0373): what
+//! they stand for, worked out before each frame for the row that says it, and at the send, which puts it in.
 //!
 //! Must not depend on: key presses or how a frame is drawn.
 //!
@@ -149,6 +149,8 @@ fn sendable(buffer: &Buffer) -> Result<String, &'static str> {
 struct Stop {
     why: String,
     at: Option<(BufferId, usize)>,
+    /// It may name what a debugger told, which no agent and no log gets (ADR 0371).
+    withheld: bool,
 }
 
 impl Stop {
@@ -156,13 +158,18 @@ impl Stop {
         Self {
             why: why.into(),
             at: Some((id, at)),
+            withheld: false,
         }
     }
 }
 
 impl From<String> for Stop {
     fn from(why: String) -> Self {
-        Self { why, at: None }
+        Self {
+            why,
+            at: None,
+            withheld: false,
+        }
     }
 }
 
@@ -283,7 +290,17 @@ impl App {
     /// back: nothing for a draft without names. Else the send stops, and says why, or what would go.
     /// With `held`, a send that waited since then, the names stand for that.
     pub(super) fn names_agreed(&mut self, key: SessionKey, held: Option<Stood>) -> Option<Stood> {
-        let agreed = self.names_or_stop(key, held);
+        let agreed = self.names_or_stop(key, held).map_err(|stop| {
+            let native = self.hosting.natives.map.get(&key);
+            let read = native.and_then(|native| native.composing.referring.read.as_ref());
+            let debugged = read.is_some_and(|read| {
+                (read.names.named.iter()).any(|named| named.reference.is_debugged())
+            });
+            Stop {
+                withheld: debugged,
+                ..stop
+            }
+        });
         self.or_stopped(agreed)
     }
 
@@ -295,7 +312,11 @@ impl App {
                 if let Some((id, at)) = stop.at {
                     self.point_in_composer(id, at);
                 }
-                self.editor.message(stop.why);
+                if stop.withheld {
+                    self.editor.echo_withheld_text(stop.why);
+                } else {
+                    self.editor.message(stop.why);
+                }
                 None
             }
         }
@@ -397,6 +418,7 @@ impl App {
         let text = text.map_err(|_| Stop {
             why: "The message is over 64 KiB with what goes with it".to_owned(),
             at: (native.composing.buffer).zip(read.names.named.first().map(|it| it.range.start)),
+            withheld: false,
         })?;
         Ok(Message::new(text, typed))
     }

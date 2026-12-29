@@ -54,6 +54,11 @@ impl Calls {
         self.buffer
     }
 
+    /// The calls and the values that it shows.
+    pub(super) fn shows(&self) -> (&Stack, &Values) {
+        (&self.stack, &self.values)
+    }
+
     /// The row to show as chosen.
     pub(super) fn chosen(&self) -> Option<usize> {
         self.chosen
@@ -138,7 +143,7 @@ impl App {
         let calls = &mut self.debugger.windows[at];
         let on = calls.on_values(&self.editor);
         if !change(calls) {
-            return;
+            return self.hand_stop_over(root);
         }
         let mut shown = calls.stack.shown();
         calls.values.rows(&mut shown);
@@ -154,6 +159,7 @@ impl App {
                 self.editor.put_on_debug_row(window, row);
             }
         }
+        self.hand_stop_over(root);
     }
 
     /// Has the windows say of each program that runs for longer than a step takes that it does, so that
