@@ -297,9 +297,7 @@ impl<R: Reader> Table<R> {
         for open in &open {
             if let Ok(at) = self.starting_at(open.range().start) {
                 let mut was = self.definitions[at].clone();
-                if !open.name().is_empty() {
-                    was.name_mut().clone_from(open.name());
-                }
+                name_from(&mut was, open, end);
                 pass.definitions.push(was);
             }
         }
@@ -345,7 +343,7 @@ impl<R: Reader> Table<R> {
         };
         let after = start + pass.points.len();
         self.points.splice(start..stop, pass.points);
-        rename(&mut self.points[after..], open);
+        rename(&mut self.points[after..], open, end);
         if self.points.is_empty() {
             self.points.push(Point::start());
         }
@@ -353,16 +351,29 @@ impl<R: Reader> Table<R> {
     }
 }
 
-/// Gives the points past a pass the names it read for the definitions in `open`, as far as the same
-/// ones are open.
-fn rename<R: Reader>(points: &mut [Point<R>], mut open: Vec<R::Definition>) {
+/// Gives `was`, a definition read before, the name that a pass which stopped at `end` read for it
+/// in `open`: up to there only, as the lines past it may go on with the name, or name it anew.
+fn name_from<D: Definition>(was: &mut D, open: &D, end: usize) {
+    let (name, read) = (was.name_mut(), open.name());
+    if read.is_empty() || name.start >= end {
+        return;
+    }
+    name.start = read.start;
+    if name.end <= end {
+        name.end = read.end;
+    }
+}
+
+/// Gives the points past a pass, which stopped at `end`, the names it read for the definitions in
+/// `open`, as far as the same ones are open.
+fn rename<R: Reader>(points: &mut [Point<R>], mut open: Vec<R::Definition>, end: usize) {
     open.retain(|open| !open.name().is_empty());
     for point in points {
         let mut any = false;
         for theirs in &mut point.open {
             let start = theirs.range().start;
             if let Ok(at) = open.binary_search_by_key(&start, |open| open.range().start) {
-                theirs.name_mut().clone_from(open[at].name());
+                name_from(theirs, &open[at], end);
                 any = true;
             }
         }

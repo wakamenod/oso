@@ -155,6 +155,21 @@ fn what_nothing_ends_keeps_its_name_through_an_edit() {
     }
 }
 
+/// A pass stops at a point between an `id` and the `name` that names the element in its place.
+#[test]
+fn a_name_past_a_point_stays_through_an_edit_before_it() {
+    let blanks = "\n".repeat(2 * STRIDE);
+    let mut document = highlighted(
+        Language::Xml,
+        &format!("<a id=\"b\"{blanks}name=\"c\">\n</a>\n"),
+    );
+    for (at, old_len, new) in [(7, 0, "d"), (2, 0, " "), (8, 1, "")] {
+        edit(&mut document, at, old_len, new);
+        settle(&mut document);
+        assert_as_fresh(&document);
+    }
+}
+
 /// What edits put in: what opens and closes things.
 fn pieces() -> impl Strategy<Value = String> {
     let piece = prop::sample::select(vec![

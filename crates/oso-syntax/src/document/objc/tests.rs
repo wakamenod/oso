@@ -169,6 +169,30 @@ fn an_enum_in_a_type_does_not_name_it() {
     assert_eq!(names(&document).as_deref(), Some("D"));
 }
 
+/// A pass stops at a point between two parts of a method's name.
+#[test]
+fn a_name_over_a_point_stays_whole_through_an_edit_before_it() {
+    // With its second part the name fits in the 200 bytes of one, or does only after the edit.
+    for first in [1, 150] {
+        let head = format!(
+            "//{}\n@implementation A\n- (void){}:(int)b\n",
+            "/".repeat(STRIDE - 60 - first),
+            "a".repeat(first)
+        );
+        let blanks = "\n".repeat(STRIDE);
+        let text = format!("{head}{}:(int)d\n{{\n}}\n@end\n{blanks}", "c".repeat(180));
+        let mut document = highlighted(Language::ObjectiveC, &text);
+        let points = document.lines.as_ref().unwrap().points();
+        assert!(points.contains(&head.len()), "{points:?}");
+        let name = head.find("a:").unwrap() + 1 - first;
+        for (at, old_len, new) in [(name, first - 1, ""), (name, 0, "e"), (name - 1, 0, " ")] {
+            edit(&mut document, at, old_len, new);
+            settle(&mut document);
+            assert_as_fresh(&document);
+        }
+    }
+}
+
 /// What edits put in: what opens and closes things.
 fn pieces() -> impl Strategy<Value = String> {
     let piece = prop::sample::select(vec![

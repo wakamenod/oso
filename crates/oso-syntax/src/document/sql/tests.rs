@@ -238,6 +238,35 @@ fn a_deletion_that_starts_at_a_point_is_read_past() {
     }
 }
 
+/// A pass stops at a point inside a name, of which it has read a part only.
+#[test]
+fn a_name_over_a_point_stays_whole_through_an_edit_before_it() {
+    let lines = "b\n".repeat(STRIDE);
+    let mut document = highlighted(Language::Sql, &format!("CREATE TABLE \"{lines}\";"));
+    for (at, old_len, new) in [(14, 1, ""), (14, 0, "cc"), (7, 0, " ")] {
+        edit(&mut document, at, old_len, new);
+        settle(&mut document);
+        let fresh = highlighted(Language::Sql, &document.text.to_string());
+        assert_eq!(definitions(&document), definitions(&fresh));
+    }
+}
+
+/// A name goes on in the next line, but not past an empty one: with that one gone, it does.
+#[test]
+fn a_name_goes_on_past_a_point_once_the_empty_line_before_it_is_gone() {
+    let first = format!("CREATE TABLE \"{}\n", "a".repeat(STRIDE - 40));
+    let mut document = highlighted(
+        Language::Sql,
+        &format!("{first}\n{}\";", "b".repeat(STRIDE)),
+    );
+    let points = document.lines.as_ref().unwrap().points();
+    assert!(points.contains(&(first.len() + 1)), "{points:?}");
+    edit(&mut document, first.len() - 1, 1, "");
+    settle(&mut document);
+    let fresh = highlighted(Language::Sql, &document.text.to_string());
+    assert_eq!(definitions(&document), definitions(&fresh));
+}
+
 /// What edits put in: what opens and closes things, and what ends a statement.
 fn pieces() -> impl Strategy<Value = String> {
     let piece = prop::sample::select(vec![

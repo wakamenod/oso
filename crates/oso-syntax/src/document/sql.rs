@@ -36,7 +36,7 @@ impl line_reader::Reader for State {
 }
 
 impl line_reader::Definition for Definition {
-    type Kind = Defines;
+    type Kind = (Defines, bool);
 
     fn range(&self) -> &Range<usize> {
         &self.range
@@ -54,8 +54,8 @@ impl line_reader::Definition for Definition {
         &mut self.name
     }
 
-    fn kind(&self) -> Defines {
-        self.defines
+    fn kind(&self) -> Self::Kind {
+        self.read_so_far()
     }
 
     fn listed(self) -> Option<Self> {
