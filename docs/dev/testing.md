@@ -17,7 +17,8 @@
   `scripts.rs`'s tests check oso's calls against the same list. Without node
   the check only says so, except on CI, where it fails.
   `opencode-plugin` does the same for oso's plugin for opencode: node runs its
-  hook with a stand-in for opencode, and checks which reads it makes a question.
+  hook with a stand-in for opencode, and checks which reads it makes a question and
+  which requests about a script's calls it answers.
 
 ## Test pyramid
 

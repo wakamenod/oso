@@ -78,6 +78,7 @@ pub fn request(mut object: Map<String, Value>) -> Option<Request> {
             None | Some(Value::Bool(false))
         ),
         classifier: body.get("decision_reason_type").and_then(Value::as_str) == Some("classifier"),
+        passing: false,
         task: None,
     }))
 }

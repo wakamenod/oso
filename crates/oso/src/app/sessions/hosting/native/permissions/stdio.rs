@@ -14,6 +14,8 @@
 //!   waiting otherwise; an interrupt oso sent closes it with the interrupt's words.
 //! - A request oso cannot read but by its id is denied at once, saying why; one of another kind
 //!   than a call's is refused at once; one with no id is a row that says so.
+//! - opencode's own request about a script's call is held for a moment, while oso's plugin stands, which mostly
+//!   answers it (ADR 0341): so nothing of it is seen, unless it is still there then.
 //! - A request the CLI marks as needing the person, for a tool other than a question or a plan,
 //!   is denied unasked, unless the auto mode's classifier handed it over (Q5 (a)).
 
@@ -25,7 +27,10 @@ use crate::git::printable;
 use crate::sessions::driver::Driver;
 use crate::sessions::driver::event::Event as Line;
 use crate::sessions::driver::event::ask::{Reply, Request};
-use crate::sessions::native::asks::{Ask, Form, Given, Made, Process, Refused, RequestId};
+use crate::sessions::driver::opencode::plugin::state::Standing;
+use crate::sessions::native::asks::{
+    Ask, Form, Given, HOLD_FOR, Made, Process, Refused, RequestId,
+};
 use crate::sessions::state::Target;
 use crate::sessions::stream::{Requested, Stream};
 use crate::sessions::worker::SessionKey;
@@ -75,6 +80,10 @@ impl App {
             }
             return;
         }
+        let came = Instant::now();
+        // With no plugin to answer it, it is asked at once.
+        let plugins = &mut self.hosting.natives.permissions.plugins;
+        let answers = asked.passing && plugins.standing(key, came) == Some(Standing::Stands);
         let ask = Ask {
             id: RequestId::default(),
             request_id: asked.request_id,
@@ -88,7 +97,8 @@ impl App {
             input: asked.input,
             person_only: asked.person_only,
             once: driver == Driver::Claude,
-            came: Instant::now(),
+            came,
+            held: answers.then_some(came + HOLD_FOR),
             made,
             asked: None,
             shown: None,

@@ -195,6 +195,7 @@ mod tests {
             once: true,
             task: None,
             came: Instant::now(),
+            held: None,
             made: Made::Nothing,
             asked: Some(asked),
             shown: Some(Instant::now()),

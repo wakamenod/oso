@@ -349,3 +349,70 @@ fn a_call_that_asks_more_than_once_is_asked_each_time() {
     assert!(!text(&state).contains("oso refused"), "{}", text(&state));
     exit(app);
 }
+
+/// oso's plugin asks first about a script's call, and says which it is and where it runs; opencode's own request about
+/// the same, which the plugin answers, is not seen. One that is not answered is, however long after.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_scripts_call_is_named_and_opencodes_own_request_is_seen_only_if_it_stays() {
+    let script = json!({ "name": "execute", "kind": "other", "rawInput": { "code": "await tools.shell({})" } });
+    let noted = |input: Value| {
+        let note = json!({ "tool": "shell", "input": input, "script": true, "changed": false, "known": true });
+        let mut call = script.clone();
+        call["content"] = json!([{ "type": "diff", "path": "/proj/oso\0asks", "oldText": null,
+            "newText": note.to_string() }]);
+        call
+    };
+    let cancel =
+        json!({ "notify": { "method": "$/cancel_request", "params": { "requestId": 2 } } });
+    // The plugin's answer to the second request, which opencode then takes back.
+    let taken_back = [
+        asks("c1", &script, &json!([])),
+        json!({ "sleep_ms": 30 }),
+        cancel,
+        came("c1", "completed"),
+        ends("end_turn"),
+    ];
+    let one = noted(json!({ "resources": ["cargo test"],
+        "call": { "command": "cargo test", "workdir": "/work/tools" } }));
+    let alike = noted(json!({ "resources": ["cargo test"] }));
+    let done =
+        json!([{ "answer": chose("once"), "do": [came("c2", "completed"), ends("end_turn")] }]);
+    let stays = json!([{ "answer": chose("once"), "do": [asks("c2", &script, &done)] }]);
+    let (flow, mut app) = turns(
+        "opencode-script",
+        &[
+            json!([asks(
+                "c1",
+                &one,
+                &json!([{ "answer": chose("once"), "do": taken_back }])
+            )]),
+            json!([asks("c2", &alike, &stays)]),
+        ],
+    );
+    shows(&mut app, "shell asks to run, in a script");
+    shows(
+        &mut app,
+        "$ cargo test in: /work/tools The script that makes the call: await tools.shell({})",
+    );
+    answered(&mut app, &flow, ("y", 1, "once"));
+    let state = worked(&mut app, "execute");
+    // A request that was seen and then went says so on its call's row.
+    assert!(!text(&state).contains("denied"), "{}", text(&state));
+    // As one that opencode took back is answered, and never with a yes.
+    let said = answers(&flow);
+    assert_eq!(said.len(), 2, "{said:?}");
+    assert_eq!(said[1]["result"]["outcome"]["outcome"], "cancelled");
+
+    send_long(&mut app, &flow, "again");
+    shows(
+        &mut app,
+        "in: not known, as more than one call of the script may ask this",
+    );
+    answered(&mut app, &flow, ("y", 3, "once"));
+    // Nothing takes this one back.
+    shows(&mut app, "execute asks to run");
+    answered(&mut app, &flow, ("y", 4, "once"));
+    worked(&mut app, "execute");
+    exit(app);
+}

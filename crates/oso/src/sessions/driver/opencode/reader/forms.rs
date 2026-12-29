@@ -73,6 +73,7 @@ fn asked(form: &Form) -> Option<Asked> {
         input: serde_json::Value::Null,
         person_only: true,
         classifier: false,
+        passing: false,
         task: None,
     })
 }

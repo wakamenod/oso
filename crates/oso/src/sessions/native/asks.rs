@@ -18,18 +18,22 @@
 //! - A request whose call has not shown within [`FIND_WITHIN`] is denied unasked, and so is one
 //!   whose call stopped waiting, as it got its result, before it was asked. One shown whose call
 //!   got its result leaves too, as the CLI stopped waiting for the person's answer.
+//! - One that its driver's side may answer by itself in a moment is held for [`HOLD_FOR`], as one whose call is not
+//!   found yet, so that nothing counts, shows or tells it; if it is not taken back by then it is asked as any other,
+//!   by the clock alone (ADR 0341).
 //! - Each request taken gets an id of oso's own, [`RequestId`], by which a space's orchestrator
 //!   names the one it answers (ADR 0186): never the call's own id, which the session chose.
+
+mod form;
 
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
+pub use self::form::Form;
 use super::plan::Approving;
-use super::render::Rendered;
 use super::request::questions::{self, Asking, Unasked};
-use super::request::reading::{Reading, View};
 use super::request::{Block, COMPARE_WITHIN, Request, Subagent};
 use crate::channel::protocol::permission::Call;
 use crate::sessions::driver::event::ask::{About, Acts, Row};
@@ -39,6 +43,9 @@ use crate::sessions::worker::SessionKey;
 /// How long a request waits for its call to show in its session's stream: the CLI writes the
 /// call's message before it asks, as measured (ADR 0165, step 2).
 pub const FIND_WITHIN: Duration = Duration::from_secs(2);
+
+/// How long a request is held that its driver's side may answer by itself, which it does within some milliseconds.
+pub const HOLD_FOR: Duration = Duration::from_millis(300);
 
 /// How many answered calls are kept, so that a request for one again is refused.
 const MAX_ANSWERED: usize = 64;
@@ -170,114 +177,14 @@ pub struct Ask {
     /// Its agent asks about a call once, so that another request for the same call is refused.
     pub once: bool,
     pub came: Instant,
+    /// Until when it is held, as its driver's side may answer it.
+    pub held: Option<Instant>,
     /// Its block or blocks, until it is asked.
     pub made: Made,
     /// What the person is asked, once the call was found.
     pub asked: Option<Form>,
     /// When it was shown, once it was.
     pub shown: Option<Instant>,
-}
-
-/// What the person is asked: one form for one request. What answers one never answers another, so each
-/// place that tells them apart names all three.
-#[derive(Debug)]
-pub enum Form {
-    /// A call, by its block in the conversation and its line.
-    Request(Box<Request>),
-    /// A call's questions, by the block of all of them, its line, and the float they are answered
-    /// in (ADR 0310).
-    Questions(Box<Asking>),
-    /// A plan, by its block in the conversation and its line (ADR 0353).
-    Plan(Box<Approving>),
-}
-
-/// What a request shows in the conversation, whatever it asks: to draw it and to say what of it was
-/// read, and never to answer by.
-#[derive(Debug, Clone, Copy)]
-pub struct InBlock<'a> {
-    pub block: &'a Block,
-    /// Its text under its title.
-    pub body: &'a Rendered,
-    pub reading: &'a Reading,
-}
-
-impl Request {
-    fn in_block(&self) -> InBlock<'_> {
-        InBlock {
-            block: &self.block,
-            body: self.block.body(),
-            reading: &self.reading,
-        }
-    }
-}
-
-impl Form {
-    fn in_block(&self) -> InBlock<'_> {
-        match self {
-            Self::Request(request) => request.in_block(),
-            Self::Questions(asking) => asking.request().in_block(),
-            Self::Plan(plan) => InBlock {
-                block: plan.block(),
-                body: plan.plan().text(),
-                reading: plan.plan().reading(),
-            },
-        }
-    }
-}
-
-impl Ask {
-    /// What it shows in the conversation, once its call was found.
-    pub fn in_block(&self) -> Option<InBlock<'_>> {
-        self.asked.as_ref().map(Form::in_block)
-    }
-
-    /// As [`Reading::look`], at what it shows.
-    pub fn look(&mut self, view: &View, presented: bool) -> bool {
-        match &mut self.asked {
-            Some(Form::Request(request)) => request.reading.look(view, presented),
-            Some(Form::Questions(asking)) => asking.request_mut().reading.look(view, presented),
-            Some(Form::Plan(plan)) => plan.plan_mut().look(view, presented),
-            None => false,
-        }
-    }
-
-    /// The call it asks to allow, if it asks that: never questions or a plan.
-    pub fn to_allow(&self) -> Option<&Request> {
-        match self.asked.as_ref()? {
-            Form::Request(request) => Some(request),
-            Form::Questions(_) | Form::Plan(_) => None,
-        }
-    }
-
-    /// The plan it asks to approve, if it asks that.
-    pub fn plan(&self) -> Option<&Approving> {
-        match self.asked.as_ref()? {
-            Form::Plan(plan) => Some(plan),
-            Form::Request(_) | Form::Questions(_) => None,
-        }
-    }
-
-    pub fn plan_mut(&mut self) -> Option<&mut Approving> {
-        match self.asked.as_mut()? {
-            Form::Plan(plan) => Some(plan),
-            Form::Request(_) | Form::Questions(_) => None,
-        }
-    }
-
-    /// Its questions, if it asks some in the conversation.
-    pub fn asking(&self) -> Option<&Asking> {
-        match self.asked.as_ref()? {
-            Form::Questions(asking) => Some(asking),
-            Form::Request(_) | Form::Plan(_) => None,
-        }
-    }
-
-    pub fn asking_mut(&mut self) -> Option<&mut Asking> {
-        match self.asked.as_mut()? {
-            Form::Questions(asking) => Some(asking),
-            Form::Request(_) | Form::Plan(_) => None,
-        }
-    }
 }
 
 /// What the app finds of a request's call.
@@ -441,11 +348,11 @@ impl Asks {
             .map(|answered| answered.by)
     }
 
-    /// When the first request whose call has not shown is denied, if one waits.
+    /// When the first request that is held is to be asked, or one whose call has not shown is denied, if one waits.
     pub fn deadline(&self) -> Option<Instant> {
         (self.waiting.iter())
             .filter(|ask| ask.asked.is_none())
-            .map(|ask| ask.came + FIND_WITHIN)
+            .map(|ask| ask.held.unwrap_or(ask.came + FIND_WITHIN))
             .min()
     }
 
@@ -469,7 +376,9 @@ impl Asks {
                 continue;
             }
             let found = ask.asked.is_some();
+            ask.held = ask.held.filter(|until| now < *until);
             let denied = match find(&ask) {
+                Look::Made(_) if ask.held.is_some() => None,
                 Look::Made(subagent) if !found => match std::mem::take(&mut ask.made) {
                     Made::Call(block) => {
                         let block = match subagent {

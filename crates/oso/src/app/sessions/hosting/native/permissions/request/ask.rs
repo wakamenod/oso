@@ -216,6 +216,7 @@ mod tests {
                 once: false,
                 task: None,
                 came: now,
+                held: None,
                 made: Made::Call(Box::new(Block::call("Bash", None, now))),
                 asked: None,
                 shown: None,

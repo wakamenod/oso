@@ -75,6 +75,7 @@ fn a_can_use_tool_reads_its_call_and_nothing_of_the_clis_words() {
             input: bash()["input"].clone(),
             person_only: false,
             classifier: false,
+            passing: false,
             task: None,
         }
     );

@@ -7,7 +7,7 @@ use serde_json::json;
 
 use super::body::{BASE, MAX_LINES, NO_BREAK, SPACE};
 use super::*;
-use crate::sessions::driver::event::ask::{Leads, Shown, Target};
+use crate::sessions::driver::event::ask::{Leads, Shown, Target, Where};
 use crate::sessions::native::render::Face;
 
 /// A deadline no test reaches.
@@ -484,5 +484,66 @@ fn a_path_says_where_it_leads() {
     assert_eq!(
         row(Leads::To(to("/a b/c ", None))),
         r#"A link: it leads to "/a b/c ", outside the project"#
+    );
+}
+
+/// A script's call is named in the title, and what it asks stands before the script (ADR 0341).
+#[test]
+fn a_scripts_call_says_what_it_asks_and_where_before_the_script() {
+    let of = |mut parts: Vec<Part>, inside: Inside| {
+        parts.insert(0, Part::Inside(inside));
+        parts.push(Part::Script(Some("a()\nb()".into())));
+        Block::of_call("execute", call::Kind::Other, Some(&parts), later())
+    };
+    let says = |block: &Block| (title(block), block.body().text.clone());
+    let script = "The script that makes the call:\n  a()\n  b()";
+    let runs = |place: Where| {
+        let parts = vec![Part::Command("cargo test".into()), Part::In(place)];
+        says(&of(parts, Inside::Runs("shell".into())))
+    };
+    let shell = "⚠ shell asks to run, in a script".to_owned();
+    for (place, said) in [
+        (
+            Where::Directory("/work/app/tools".into()),
+            "/work/app/tools",
+        ),
+        (Where::Session, "the session's directory"),
+        (
+            Where::Unknown,
+            "not known, as more than one call of the script may ask this",
+        ),
+        // What the script wrote is never taken for oso's words.
+        (
+            Where::Directory("the session's directory".into()),
+            "\"the session's directory\"",
+        ),
+        (Where::Directory("a\nin: b".into()), "\"a\\nin: b\""),
+    ] {
+        let body = format!("$ cargo test\nin: {said}\n{script}");
+        assert_eq!(runs(place), (shell.clone(), body));
+    }
+    let outside = of(vec![Part::File("/work/notes/*".into())], Inside::Outside);
+    let asks = "⚠ A script asks to reach outside the project".to_owned();
+    assert_eq!(says(&outside), (asks, format!("  /work/notes/*\n{script}")));
+    let change = Part::Change {
+        old: "a\n".into(),
+        new: "b\n".into(),
+    };
+    let edit = of(
+        vec![Part::File("/work/list.txt".into()), change],
+        Inside::Changes("edit".into()),
+    );
+    assert_eq!(
+        edit.body().text,
+        format!("  /work/list.txt\n- a\n+ b\n{script}")
+    );
+    assert!(title(&edit).starts_with("⚠ edit asks to change a file, in a script"));
+    // Any other tool's whole name is in the block, and a subagent's script is said to be one.
+    let other = of(Vec::new(), Inside::Runs("db_drop".into()));
+    assert_eq!(other.body().text, format!("  db_drop\n{script}"));
+    let subagents = other.of_subagent(&Subagent { task: None });
+    assert_eq!(
+        title(&subagents),
+        "⚠ db_drop asks to run, in a subagent's script"
     );
 }

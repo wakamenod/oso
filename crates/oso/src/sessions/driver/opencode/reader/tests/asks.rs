@@ -6,7 +6,7 @@
 use super::*;
 use crate::sessions::driver::acp::MAX_NAME;
 use crate::sessions::driver::acp::fields::MAX_RAW;
-use crate::sessions::driver::event::ask::{About, Part, Shown};
+use crate::sessions::driver::event::ask::{About, Inside, Part, Shown, Where};
 
 fn asks(id: &Value, call: &Value) -> Value {
     json!({ "id": id, "method": "session/request_permission", "params": {
@@ -360,9 +360,14 @@ fn a_note_that_cannot_be_read_leaves_only_a_denial() {
     let content = two["params"]["toolCall"]["content"].as_array_mut().unwrap();
     content.push(content[0].clone());
     assert_eq!(says(&two), None);
-    // What the plugin never says: of a tool of opencode's that nothing is changed, or a change within a script.
+    // What the plugin never says: of a tool of opencode's that nothing is changed, a change within a script, or a
+    // script's call of a tool that is no script.
     refused(&note("db_drop", &input, &["known"]));
-    refused(&note("db_drop", &input, &["known", "script"]));
+    refused(&note(
+        "shell",
+        &json!({ "resources": ["ls"] }),
+        &["known", "script"],
+    ));
     refused(&note("db_drop", &input, &["known", "changed", "script"]));
     refused(&note("db_drop", &input, &["changed", "script"]));
 }
@@ -551,4 +556,188 @@ fn a_turn_is_interrupted_only_where_oso_sent_a_cancel() {
     assert_eq!(ends(cancel, &done), (How::Done, 0, false));
     // One that went on after the refusal, as a script may, and ended by itself.
     assert_eq!(ends(refuse, &done), (How::Done, 2, false));
+}
+
+const CODE: &str = "await tools.shell({ command })";
+
+/// What the request shows that oso's plugin makes about a script's call, which asks for `action`, as `says` says it.
+fn inside(action: &str, says_it: &Value) -> Option<Vec<Part>> {
+    let note = note(action, says_it, &["known", "script"]);
+    let mut shown = says(&noted("execute", &json!({ "code": CODE }), &note))?;
+    assert_eq!(shown.pop(), Some(Part::Script(Some(CODE.to_owned()))));
+    Some(shown)
+}
+
+fn runs(action: &str) -> Part {
+    Part::Inside(Inside::Runs(action.to_owned()))
+}
+
+/// oso's plugin says which call of a script asks, and where it runs (ADR 0341).
+#[test]
+fn a_scripts_command_shows_what_runs_and_where_before_the_script() {
+    let command = |text: &str| Part::Command(text.to_owned());
+    let shown = |call: Value, resources: &[&str]| {
+        let mut all = inside("shell", &json!({ "resources": resources, "call": call })).unwrap();
+        assert_eq!(all.remove(0), runs("shell"));
+        all
+    };
+    let place = |path: &str| Part::In(Where::Directory(path.to_owned()));
+    let call = json!({ "command": "cargo test", "workdir": "/work/tools", "timeout": 5 });
+    let timeout = Part::Field("timeout".to_owned(), Shown::Json("5".to_owned()));
+    assert_eq!(
+        shown(call, &["cargo test"]),
+        [command("cargo test"), place("/work/tools"), timeout]
+    );
+    // Each command of a line is judged by itself, and the line is what runs.
+    let line = json!({ "command": "ls && rm a" });
+    let session = Part::In(Where::Session);
+    assert_eq!(
+        shown(line, &["ls", "rm a"]),
+        [command("ls && rm a"), session.clone()]
+    );
+    let cwd = json!({ "command": "ls", "cwd": "sub" });
+    assert_eq!(shown(cwd, &["ls"]), [command("ls"), place("sub")]);
+    // What it would run is not in what the script gave: both are shown.
+    let other = json!({ "command": "ls" });
+    assert_eq!(
+        shown(other, &["rm a"]),
+        [command("rm a"), session, text("command", "ls")]
+    );
+    // A directory that is no text.
+    let odd = json!({ "command": "ls", "workdir": 5 });
+    let odd_place = Part::Field("workdir".to_owned(), Shown::Json("5".to_owned()));
+    assert_eq!(shown(odd, &["ls"]), [command("ls"), odd_place]);
+
+    // More than one call may have asked, so what the script gave it is not known.
+    let alike = inside(
+        "shell",
+        &json!({ "resources": ["ls"], "metadata": { "a": "b" } }),
+    );
+    let unknown = Part::In(Where::Unknown);
+    assert_eq!(
+        alike,
+        Some(vec![runs("shell"), command("ls"), unknown, text("a", "b")])
+    );
+}
+
+#[test]
+fn a_scripts_call_shows_a_change_a_directory_and_any_other_tools_input() {
+    let file = |path: &str| Part::File(path.to_owned());
+    let change = |old: &str, new: &str| Part::Change {
+        old: old.to_owned(),
+        new: new.to_owned(),
+    };
+    let edit = |file: &str, patch: &str| {
+        let files = json!([{ "file": file, "patch": patch, "status": "modified", "additions": 1, "deletions": 1 }]);
+        let mut all = inside(
+            "edit",
+            &json!({ "resources": ["list.txt"], "metadata": { "files": files } }),
+        )
+        .unwrap();
+        assert_eq!(
+            all.remove(0),
+            Part::Inside(Inside::Changes("edit".to_owned()))
+        );
+        all
+    };
+    let patch = "--- a\n+++ b\n@@ -1,2 +1,2 @@\n one\n-two\n+three\n";
+    let path = "/work/notes/list.txt";
+    let one = change("one\ntwo\n", "one\nthree\n");
+    assert_eq!(edit(path, patch), [file(path), one.clone()]);
+    let two = format!("{patch}@@ -9 +9 @@\n--- x\n+++ y\n\\ No newline at end of file\n");
+    assert_eq!(
+        edit(path, &two),
+        [
+            Part::Nth(1, 2),
+            file(path),
+            one,
+            Part::Nth(2, 2),
+            file(path),
+            change("-- x\n", "++ y")
+        ]
+    );
+    // One that is about another file than its patch says so, and one that cannot be read is shown as it is.
+    let named = edit("/work/other.txt", patch);
+    assert_eq!(named[2..], [Part::Call, text("for", "list.txt")]);
+    for patch in [
+        "",
+        "one",
+        "@@ -1 +1 @@\n-a\n",
+        "@@ -1 +1 @@\n-a\n+b\n+c\n",
+        "@@ -1 +1 @@\n*a\n",
+    ] {
+        let shown = edit(path, patch);
+        assert!(
+            matches!(&shown[..], [_, Part::Field(name, Shown::Json(all))] if name == "files" && all.contains(path)),
+            "{patch:?}: {shown:?}"
+        );
+    }
+    let added = json!([{ "file": path, "patch": "@@ -0,0 +1 @@\n+a\n", "status": "added" }]);
+    let shown = inside(
+        "edit",
+        &json!({ "resources": [path], "metadata": { "files": added } }),
+    );
+    assert_eq!(
+        shown.unwrap()[1..],
+        [file(path), text("status", "added"), change("", "a\n")]
+    );
+
+    let call = json!({ "command": "ls /notes" });
+    let outside = json!({ "resources": ["/notes/*"], "metadata": call, "call": call });
+    let shown = [
+        Part::Inside(Inside::Outside),
+        file("/notes/*"),
+        text("command", "ls /notes"),
+    ];
+    assert_eq!(inside("external_directory", &outside).unwrap(), shown);
+
+    let gave = json!({ "name": "a" });
+    let tool = json!({ "resources": ["*"], "metadata": { "input": gave }, "call": gave });
+    assert_eq!(
+        inside("db_drop", &tool).unwrap(),
+        [runs("db_drop"), text("name", "a")]
+    );
+    let page =
+        json!({ "resources": ["https://example.com"], "call": { "url": "https://example.com" } });
+    let shown = [runs("webfetch"), text("url", "https://example.com")];
+    assert_eq!(inside("webfetch", &page).unwrap(), shown);
+    // Two that are alike: nothing is known but what opencode says.
+    let alike = json!({ "resources": ["*"] });
+    assert_eq!(
+        inside("db_drop", &alike).unwrap(),
+        [runs("db_drop"), text("for", "*")]
+    );
+
+    for odd in [
+        json!({}),
+        json!({ "resources": "ls" }),
+        json!({ "resources": [5] }),
+        json!({ "resources": ["ls"], "call": "ls" }),
+        json!({ "resources": ["ls"], "metadata": [] }),
+        json!({ "resources": ["ls"], "more": 1 }),
+    ] {
+        assert_eq!(inside("shell", &odd), None, "{odd}");
+    }
+}
+
+/// oso's plugin mostly answers opencode's own request about a script's call, so it need not be seen at once; with
+/// nothing that could answer it, it is.
+#[test]
+fn opencodes_own_request_about_a_scripts_call_may_pass() {
+    let script = json!({ "code": CODE });
+    let plain = asks(
+        &json!(1),
+        &json!({ "toolCallId": "c", "name": "execute", "rawInput": script }),
+    );
+    let passing =
+        |hooked: bool, line: &Value| asked(&give(&mut reader().hooked(hooked), line)).passing;
+    assert!(passing(true, &plain));
+    assert!(!passing(false, &plain));
+    assert!(!passing(true, &shell(1)));
+    let note = note(
+        "shell",
+        &json!({ "resources": ["ls"] }),
+        &["known", "script"],
+    );
+    assert!(!passing(true, &noted("execute", &script, &note)));
 }

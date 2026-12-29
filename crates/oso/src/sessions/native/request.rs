@@ -42,7 +42,7 @@ use self::body::{Count, Hidden};
 use self::reading::Reading;
 pub use self::subagent::Subagent;
 use super::render::Rendered;
-use crate::sessions::driver::event::ask::{Choices, Part};
+use crate::sessions::driver::event::ask::{Choices, Inside, Part};
 use crate::sessions::driver::event::call;
 
 /// How long a call's changes may be compared, all of them together, off the UI thread.
@@ -115,6 +115,17 @@ pub struct Block {
     hidden: Hidden,
     /// It is a subagent's call.
     subagent: bool,
+    /// What the call of a script asks for that it is about, if it is about one.
+    script: Option<Asks>,
+}
+
+/// What a script's call asks for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Asks {
+    /// To run, or to change files, as the block's kind says.
+    Tool,
+    /// To reach a directory outside the project.
+    Outside,
 }
 
 impl Block {
@@ -128,10 +139,41 @@ impl Block {
         parts: Option<&[Part]>,
         deadline: Instant,
     ) -> Self {
+        let inside = parts.and_then(|parts| match parts.first() {
+            Some(Part::Inside(inside)) => Some((inside, parts)),
+            _ => None,
+        });
+        if let Some((inside, parts)) = inside {
+            return Self::inside(inside, parts, deadline);
+        }
         Self::with(tool, does, |name| match parts {
             Some(parts) => body::body(name, parts, deadline),
             None => body::not_shown(name),
         })
+    }
+
+    /// The block of a script's call, which asks for `inside` as `parts` say (ADR 0341).
+    fn inside(inside: &Inside, parts: &[Part], deadline: Instant) -> Self {
+        let (tool, does) = match inside {
+            Inside::Runs(tool) => (tool.as_str(), call::Kind::Other),
+            Inside::Changes(tool) => (tool.as_str(), call::Kind::Edit),
+            Inside::Outside => {
+                let block =
+                    Self::with("", call::Kind::Other, |_| body::body(None, parts, deadline));
+                return Self {
+                    tool: "A script".to_owned(),
+                    script: Some(Asks::Outside),
+                    ..block
+                };
+            }
+        };
+        // Any title but the narrowest says these whole.
+        let short = matches!(tool, "shell" | "edit" | "webfetch");
+        let made = |name: Option<&str>| body::body(name.filter(|_| !short), parts, deadline);
+        Self {
+            script: Some(Asks::Tool),
+            ..Self::with(tool, does, made)
+        }
     }
 
     /// The block of a call of `tool` whose request does not say what would run: only a denial
@@ -158,6 +200,7 @@ impl Block {
             body: body::unended(body),
             hidden,
             subagent: false,
+            script: None,
         }
     }
 
@@ -186,6 +229,7 @@ impl Block {
             body: Rendered::default(),
             hidden: Hidden::Nothing,
             subagent: false,
+            script: None,
         })
     }
 
@@ -204,6 +248,7 @@ impl Block {
             body: Rendered::default(),
             hidden: Hidden::Nothing,
             subagent: false,
+            script: None,
         }
     }
 
@@ -264,6 +309,17 @@ impl Block {
     /// What it asks, in oso's words after the tool's name.
     fn asks(&self) -> Cow<'static, str> {
         match self.kind {
+            Kind::Call { changes } if self.script.is_some() => {
+                let outside = self.script == Some(Asks::Outside);
+                Cow::Borrowed(match (outside, changes, self.subagent) {
+                    (true, _, false) => "asks to reach outside the project",
+                    (true, _, true) => "asks to reach outside the project, for a subagent",
+                    (false, true, false) => "asks to change a file, in a script",
+                    (false, true, true) => "asks to change a file, in a subagent's script",
+                    (false, false, false) => "asks to run, in a script",
+                    (false, false, true) => "asks to run, in a subagent's script",
+                })
+            }
             Kind::Call { changes } if self.subagent => Cow::Borrowed(match changes {
                 true => "asks to change a file, for a subagent",
                 false => "asks to run, for a subagent",
