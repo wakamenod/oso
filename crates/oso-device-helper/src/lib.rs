@@ -5,11 +5,16 @@
 //!
 //! - `simulator`: a simulator's screen and its input, through a private framework. All of the crate's `unsafe`
 //!   is there, and it is built only with the feature `helper`, on macOS.
+//! - `elements`: the searches oso asks for, on a thread of their own.
+//! - `search`: what can be pressed on a device's screen, over any service that answers.
 //! - `serve`: the helper's life, over any screen that gives its pictures.
 //! - `turn`: a turned device's picture, set right as it is copied.
 
 #![deny(unsafe_code)]
 
+#[cfg(unix)]
+mod elements;
+pub mod search;
 #[cfg(unix)]
 pub mod serve;
 #[cfg(all(target_os = "macos", feature = "helper"))]

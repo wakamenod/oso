@@ -86,6 +86,16 @@ fn serving(shared: &Shared, stream: ControlStream, first: Instant) -> io::Result
             Told::Hands(takes) => shared.change(|seen| seen.hands = Some(takes)),
             // One too many, which no key waits for, is nothing.
             Told::Typed => shared.change(|seen| seen.keys = seen.keys.saturating_sub(1)),
+            Told::Elements { search, part } => {
+                if shared.found(search, part).is_err() {
+                    return Ok(Turn::Again(Why::Wrong));
+                }
+            }
+            Told::Still { search, at, there } => {
+                if shared.looked(search, at, there).is_err() {
+                    return Ok(Turn::Again(Why::Wrong));
+                }
+            }
             Told::Off => return Ok(Turn::Over(End::Off)),
             Told::Gone => return Ok(Turn::Over(End::Gone)),
             Told::Missing(name) => return Ok(Turn::Over(End::Missing(name))),

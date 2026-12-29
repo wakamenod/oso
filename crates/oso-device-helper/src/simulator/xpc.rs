@@ -1,4 +1,4 @@
-//! The calls of the system's `libxpc` that reach a service inside a simulator (ADR 0357, step 3).
+//! The calls of the system's `libxpc` that reach a service inside a simulator (ADR 0357, steps 3 and 5).
 //!
 //! Must not depend on: which service that is, what is said to it, or when.
 //!
@@ -31,7 +31,11 @@ type SetText = unsafe extern "C" fn(*const AnyObject, *const c_char, *const c_ch
 type SetCount = unsafe extern "C" fn(*const AnyObject, *const c_char, u64);
 type SetPart = unsafe extern "C" fn(*const AnyObject, *const c_char, f64);
 type SetIs = unsafe extern "C" fn(*const AnyObject, *const c_char, bool);
+type SetData = unsafe extern "C" fn(*const AnyObject, *const c_char, *const c_void, usize);
 type SetValue = unsafe extern "C" fn(*const AnyObject, *const c_char, *const AnyObject);
+type GetText = unsafe extern "C" fn(*const AnyObject, *const c_char) -> *const c_char;
+type GetData = unsafe extern "C" fn(*const AnyObject, *const c_char, *mut usize) -> *const c_void;
+type GetValue = unsafe extern "C" fn(*const AnyObject, *const c_char) -> *mut AnyObject;
 type Kind = unsafe extern "C" fn(*const AnyObject) -> *const c_void;
 type Hears = unsafe extern "C" fn(*const AnyObject, *const Handler);
 type OnQueue = unsafe extern "C" fn(*const AnyObject, *const DispatchQueue);
@@ -49,7 +53,11 @@ pub(super) struct Xpc {
     set_count: SetCount,
     set_part: SetPart,
     set_is: SetIs,
+    set_data: SetData,
     set_value: SetValue,
+    get_text: GetText,
+    get_data: GetData,
+    get_value: GetValue,
     kind: Kind,
     /// What `kind` gives for a dictionary. An error is of another.
     dictionary: *const c_void,
@@ -112,7 +120,11 @@ impl Xpc {
                 set_count: function(of, c"xpc_dictionary_set_uint64")?,
                 set_part: function(of, c"xpc_dictionary_set_double")?,
                 set_is: function(of, c"xpc_dictionary_set_bool")?,
+                set_data: function(of, c"xpc_dictionary_set_data")?,
                 set_value: function(of, c"xpc_dictionary_set_value")?,
+                get_text: function(of, c"xpc_dictionary_get_string")?,
+                get_data: function(of, c"xpc_dictionary_get_data")?,
+                get_value: function(of, c"xpc_dictionary_get_value")?,
                 kind: function(of, c"xpc_get_type")?,
                 dictionary: of.symbol(c"_xpc_type_dictionary")?.as_ptr(),
                 hears: function(of, c"xpc_connection_set_event_handler")?,
@@ -163,7 +175,13 @@ pub(super) struct Message<'a> {
     object: Object,
 }
 
-impl Message<'_> {
+impl<'x> Message<'x> {
+    /// Another one, with nothing in it.
+    #[cfg(test)]
+    pub(super) fn another(&self) -> Message<'x> {
+        self.xpc.message().unwrap()
+    }
+
     pub(super) fn text(self, key: &CStr, text: &CStr) -> Self {
         // SAFETY: the object is a dictionary, and both strings are copied.
         unsafe { (self.xpc.set_text)(&raw const *self.object, key.as_ptr(), text.as_ptr()) };
@@ -188,11 +206,62 @@ impl Message<'_> {
         self
     }
 
+    pub(super) fn data(self, key: &CStr, data: &[u8]) -> Self {
+        let (at, from) = (&raw const *self.object, data.as_ptr().cast());
+        // SAFETY: as in `count`; so many bytes are there, and are copied.
+        unsafe { (self.xpc.set_data)(at, key.as_ptr(), from, data.len()) };
+        self
+    }
+
     pub(super) fn with(self, key: &CStr, message: &Message<'_>) -> Self {
         let (into, value) = (&raw const *self.object, &raw const *message.object);
         // SAFETY: both are dictionaries, and the one that takes the other counts it.
         unsafe { (self.xpc.set_value)(into, key.as_ptr(), value) };
         self
+    }
+}
+
+/// A dictionary that came as an answer, for as long as its handler runs.
+pub(super) struct Answer<'a> {
+    xpc: &'a Xpc,
+    object: &'a AnyObject,
+}
+
+impl<'a> Answer<'a> {
+    /// `object`, if it is a dictionary.
+    ///
+    /// # Safety
+    ///
+    /// It is null or an XPC object that lives as long as `'a`.
+    unsafe fn new(xpc: &'a Xpc, object: *const AnyObject) -> Option<Self> {
+        // SAFETY: as the caller says; a null pointer is no dictionary.
+        let object = unsafe { object.as_ref() }.filter(|_| xpc.is_dictionary(object))?;
+        Some(Self { xpc, object })
+    }
+
+    pub(super) fn text(&self, key: &CStr) -> Option<&CStr> {
+        // SAFETY: the object is a dictionary. What this gives is null, if there is no such string, or
+        // lives as long as the dictionary, and ends in a zero byte.
+        unsafe {
+            let text = (self.xpc.get_text)(self.object, key.as_ptr());
+            (!text.is_null()).then(|| CStr::from_ptr(text))
+        }
+    }
+
+    /// The dictionary in it.
+    pub(super) fn part(&self, key: &CStr) -> Option<Answer<'_>> {
+        // SAFETY: as in `text`; what is in a dictionary is not counted anew.
+        unsafe { Answer::new(self.xpc, (self.xpc.get_value)(self.object, key.as_ptr())) }
+    }
+
+    /// The bytes in it, which are not copied.
+    pub(super) fn data(&self, key: &CStr) -> Option<&[u8]> {
+        let mut len = 0;
+        // SAFETY: as in `text`; it writes how many bytes there are.
+        let from = unsafe { (self.xpc.get_data)(self.object, key.as_ptr(), &raw mut len) };
+        // SAFETY: so many bytes are there, and live as long as the dictionary, in which nothing
+        // changes.
+        (!from.is_null()).then(|| unsafe { std::slice::from_raw_parts(from.cast(), len) })
     }
 }
 
@@ -204,6 +273,8 @@ pub(super) struct Connection {
 
 // SAFETY: XPC's connections may be used from any thread, and are counted as any object is.
 unsafe impl std::marker::Send for Connection {}
+// SAFETY: as above, also from two at once.
+unsafe impl Sync for Connection {}
 
 impl Connection {
     /// Opens `object`, a connection just made. `lost` is told each time that the other end went.
@@ -237,16 +308,20 @@ impl Connection {
         unsafe { (self.xpc.send)(&raw const *self.object, &raw const *message.object) };
     }
 
-    /// Sends `message`, and tells `answered` on `queue` whether the other end answered.
+    /// Sends `message`, and tells `answered` on `queue` what the other end answered, or that it
+    /// went.
     pub(super) fn ask(
         &self,
         message: &Message<'_>,
         queue: &DispatchQueue,
-        answered: impl Fn(bool) + std::marker::Send + 'static,
+        answered: impl Fn(Option<Answer<'_>>) + std::marker::Send + 'static,
     ) {
         let its = Arc::clone(&self.xpc);
         let answered: RcBlock<dyn Fn(*mut AnyObject)> =
-            RcBlock::new(move |answer: *mut AnyObject| answered(its.is_dictionary(answer)));
+            RcBlock::new(move |answer: *mut AnyObject| {
+                // SAFETY: XPC gives an object that lives until this handler ends.
+                answered(unsafe { Answer::new(&its, answer) });
+            });
         let (at, message) = (&raw const *self.object, &raw const *message.object);
         // SAFETY: as in `send`; the queue and the handler are counted too, and the handler holds
         // only what may cross threads.
@@ -271,8 +346,8 @@ pub(super) mod peer {
     use dispatch2::DispatchRetained;
 
     use super::{
-        AnyObject, Arc, CStr, Connect, DispatchQueue, Does, Hears, Library, Object, OnQueue, Path,
-        RcBlock, Retained, SYSTEM, Send, Xpc, c_char, function, ptr,
+        Answer, AnyObject, Arc, CStr, Connect, DispatchQueue, Does, Hears, Library, Message,
+        Object, OnQueue, Path, RcBlock, Retained, SYSTEM, Send, Xpc, c_char, function, ptr,
     };
 
     type Create = unsafe extern "C" fn(*const c_char, *const DispatchQueue) -> *mut AnyObject;
@@ -286,6 +361,14 @@ pub(super) mod peer {
     /// What a message said: its kind and its service, whether it asks for an answer, and what is in
     /// it, written as `down 0.25 0.5`.
     pub(in super::super) type Said = (String, String, bool, String);
+
+    /// Makes an answer of a message and of one with nothing in it, if it answers.
+    pub(in super::super) type Answering =
+        dyn for<'a> Fn(&Answer<'_>, Message<'a>) -> Option<Message<'a>> + std::marker::Send + Sync;
+    /// Gives what to answer, if anything.
+    type Answers = dyn Fn(&Calls, &Xpc, *const AnyObject, &Sender<Said>) -> Option<Object>
+        + std::marker::Send
+        + Sync;
 
     struct Calls {
         reply: Gives,
@@ -352,6 +435,35 @@ pub(super) mod peer {
         /// One that takes this long for each message, and answers what asks for an answer; or one
         /// that never does.
         pub(in super::super) fn new(answers: Option<Duration>) -> Self {
+            Self::made(Box::new(move |calls, _, message, says| {
+                std::thread::sleep(answers.unwrap_or_default());
+                let said = calls.read(message);
+                let asks = said.2;
+                let _ = says.send(said);
+                // SAFETY: the message asks for an answer, which is a new object.
+                (asks && answers.is_some())
+                    .then(|| unsafe { Retained::from_raw((calls.reply)(message)).unwrap() })
+            }))
+        }
+
+        /// One that says what `answers` makes of a message and an answer with nothing in it, if that
+        /// is anything.
+        pub(in super::super) fn answering(answers: Box<Answering>) -> Self {
+            Self::made(Box::new(move |calls, xpc, message, _| {
+                // SAFETY: the message lives until the handler that got it ends, and asks for an
+                // answer, which is a new object.
+                let (asked, object) = unsafe {
+                    let object = Retained::from_raw((calls.reply)(message)).unwrap();
+                    (Answer::new(xpc, message).unwrap(), object)
+                };
+                // Letting it go unsent would say that there is no answer: it is kept for good.
+                std::mem::forget(object.clone());
+                answers(&asked, Message { xpc, object }).map(|answer| answer.object)
+            }))
+        }
+
+        fn made(answers: Box<Answers>) -> Self {
+            let answers = Arc::new(answers);
             let library = Library::open(Path::new(SYSTEM)).unwrap();
             let of = &library;
             // SAFETY: each type is what the headers of XPC declare for the function of that name.
@@ -393,20 +505,15 @@ pub(super) mod peer {
                     }
                     let (calls, xpc, says) = (Arc::clone(&its), Arc::clone(&xpc), says.clone());
                     let at = end as usize;
+                    let answers = Arc::clone(&answers);
                     let hears: RcBlock<dyn Fn(*mut AnyObject)> =
                         RcBlock::new(move |message: *mut AnyObject| {
                             if !xpc.is_dictionary(message) {
                                 return;
                             }
-                            std::thread::sleep(answers.unwrap_or_default());
-                            let said = calls.read(message);
-                            let asks = said.2;
-                            let _ = says.send(said);
-                            if asks && answers.is_some() {
-                                // SAFETY: the message asks for an answer, which is a new object, and
-                                // goes back on the connection it came on.
+                            if let Some(reply) = answers(&calls, &xpc, message, &says) {
+                                // SAFETY: it goes back on the connection the message came on.
                                 unsafe {
-                                    let reply = Retained::from_raw((calls.reply)(message)).unwrap();
                                     (calls.send)(at as *const AnyObject, &raw const *reply);
                                 }
                             }

@@ -218,10 +218,13 @@ limits
 
 [oso-device-helper]
 # The device helper (ADR 0357): `simulator` gets a simulator's picture, in the program alone, for
-# `serve`, its life over any screen that gives pictures. `turn` sets a turned one right.
+# `serve`, its life over any screen that gives pictures. `turn` sets a turned one right. `elements`
+# is the thread of the searches for what can be pressed, and `search` how one goes.
 crate
 simulator
 serve
+elements
+search
 turn
 
 [oso-device]

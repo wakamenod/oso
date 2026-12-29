@@ -1,10 +1,12 @@
-//! The device helper's life (ADR 0357, steps 2 to 4): its hello, the size of the frames, the
+//! The device helper's life (ADR 0357, steps 2 to 5): its hello, the size of the frames, the
 //! memory oso gives for them, which places are free, each frame written into one, the finger that
 //! touches the screen, and the end.
 //!
 //! Must not depend on: how a frame is got, or how a touch gets to the device. A [`Screen`] does
 //! both, and says when to look again.
 //!
+//! - What can be pressed is searched for on one more thread, [`elements`]' own. The screen only gives
+//!   it a way to ask the device, so a search holds nothing up here.
 //! - Two threads come here: one that does what oso asks, and the one the [`Screen`] tells its news
 //!   on. Each looks at the screen and does what is due, one at a time. A third gets the screen at
 //!   the start and is gone then.
@@ -34,9 +36,14 @@ use std::time::Duration;
 
 use oso_device::channel::Channel;
 use oso_device::limits::{Layout, PLACES};
-use oso_device::message::{Asked, Button, Finger, PROTOCOL_VERSION, Point, Told, Typed, Words};
+use oso_device::message::{
+    Asked, Button, Finger, NoElements, PROTOCOL_VERSION, Point, Told, Typed, Words,
+};
 use oso_platform::control::ControlStream;
 use oso_platform::shared_map::SharedMapWriter;
+
+use crate::elements::{self, Current, Job};
+use crate::search::Service;
 
 /// How long the screen has to let go of its device once the channel ended.
 const LEAVE: Duration = Duration::from_millis(500);
@@ -94,6 +101,13 @@ pub trait Screen: Send {
     /// Presses the key with what is held down with it, and lets all of it go. It waits for
     /// nothing.
     fn key(&mut self, key: Typed);
+
+    /// A way to ask the device what is on its screen as that lies now, for another thread.
+    ///
+    /// # Errors
+    ///
+    /// If this Mac has not what it takes.
+    fn elements(&mut self) -> Result<Box<dyn Service>, NoElements>;
 }
 
 /// Tells the helper to look at its screen again. It may be called on any thread, at any time, but
@@ -141,7 +155,7 @@ pub fn serve(
             reader.stream().try_clone()?,
         ))
     };
-    let (its_fall, starts_fall) = (falls()?, falls()?);
+    let (its_fall, starts_fall, searches_fall) = (falls()?, falls()?, falls()?);
     let starts = Arc::downgrade(&serving);
     let ((ask, asks), (say_gone, gone)) = (mpsc::channel(), mpsc::channel());
     let oso_left = Arc::new(AtomicBool::new(false));
@@ -149,26 +163,27 @@ pub fn serve(
     // How often oso took the keys back, as the channel's reader has seen it.
     let forgets = Arc::new(AtomicU64::new(0));
     let forgot = Arc::clone(&forgets);
-    let does = std::thread::Builder::new().spawn(move || {
-        let _falls = its_fall;
-        for (asked, fd, of) in asks {
-            let mut serving = lock(&serving);
-            if left.load(Ordering::Relaxed) {
-                serving.late(asked);
-            } else if let Asked::Key(key) = asked {
-                serving.key(key, || forgot.load(Ordering::Acquire) == of);
-            } else {
-                serving.asked(asked, fd);
-            }
+    let current = Current::default();
+    let tells = Arc::downgrade(&serving);
+    let says = move |told: &Told| {
+        if let Some(serving) = tells.upgrade() {
+            lock(&serving).says(told);
         }
-        let mut ended = lock(&serving);
-        ended.over = true;
-        ended.lift();
-        let screen = ended.screen.take();
-        // Its end may wait for news under way, which waits for the lock: so not under it.
-        drop(ended);
-        drop(screen);
-        let _ = say_gone.send(());
+    };
+    let searches = elements::start(current.clone(), says, searches_fall);
+    let does = searches.and_then(|searches| {
+        std::thread::Builder::new().spawn(move || {
+            let _falls = its_fall;
+            does_what_is_asked(&serving, asks, &searches, &left, &forgot);
+            let mut ended = lock(&serving);
+            ended.over = true;
+            ended.lift();
+            let screen = ended.screen.take();
+            // Its end may wait for news under way, which waits for the lock: so not under it.
+            drop(ended);
+            drop(screen);
+            let _ = say_gone.send(());
+        })
     });
     let does = does.and_then(|_| {
         std::thread::Builder::new().spawn(move || {
@@ -190,17 +205,47 @@ pub fn serve(
     }
     // Whatever those threads wait for, the end is seen here.
     while let Ok((asked, fd)) = reader.asked() {
-        if asked == Asked::Forget {
-            forgets.fetch_add(1, Ordering::Release);
+        match asked {
+            Asked::Forget => {
+                forgets.fetch_add(1, Ordering::Release);
+            }
+            Asked::Elements { search } => current.is_now(search),
+            Asked::Leave { search } => current.leaves(search),
+            _ => {}
         }
         // It fails only once the thread is gone, which ends the channel too.
         let _ = ask.send((asked, fd, forgets.load(Ordering::Relaxed)));
     }
     oso_left.store(true, Ordering::Relaxed);
+    current.ends();
     drop(ask);
     match gone.recv_timeout(LEAVE) {
         Err(mpsc::RecvTimeoutError::Disconnected) => Err(io::Error::other("a thread fell")),
         _ => Ok(()),
+    }
+}
+
+/// Does what oso asks, in its order, until the channel ends. With each comes how often oso had taken
+/// the keys back by then, and `forgot` says how often it has by now.
+fn does_what_is_asked(
+    serving: &Mutex<Serving>,
+    asks: mpsc::Receiver<(Asked, Option<OwnedFd>, u64)>,
+    searches: &mpsc::Sender<Job>,
+    left: &AtomicBool,
+    forgot: &AtomicU64,
+) {
+    for (asked, fd, of) in asks {
+        let mut serving = lock(serving);
+        if left.load(Ordering::Relaxed) {
+            serving.late(asked);
+        } else if let Asked::Key(key) = asked {
+            serving.key(key, || forgot.load(Ordering::Acquire) == of);
+        } else if let Some(job) = serving.search(asked) {
+            // It fails only once the thread is gone, which ends the channel too.
+            let _ = searches.send(job);
+        } else {
+            serving.asked(asked, fd);
+        }
     }
 }
 
@@ -377,9 +422,9 @@ impl Serving {
                 }
                 return;
             }
-            // The channel gives no memory without its descriptor. The keys are seen to where they
+            // The channel gives no memory without its descriptor. The others are seen to where they
             // are read.
-            (Asked::Memory { .. }, None) | (Asked::Key(_) | Asked::Forget, _) => return,
+            _ => return,
         }
         self.look();
     }
@@ -414,6 +459,19 @@ impl Serving {
         self.tell(&Told::Typed);
     }
 
+    /// What `asked` is for the thread that searches, if it is.
+    fn search(&mut self, asked: Asked) -> Option<Job> {
+        match asked {
+            Asked::Elements { search } => {
+                let screen = self.screen.as_mut().filter(|_| !self.over)?;
+                Some(Job::Search(search, screen.elements()))
+            }
+            Asked::Still { search, at } => Some(Job::Look { search, at }),
+            Asked::Leave { search } => Some(Job::Leave(search)),
+            _ => None,
+        }
+    }
+
     /// What still waited when oso went. Only the finger that is down is seen to: nothing new
     /// begins, and moves would take the time it needs to come up, so they say only where it is.
     fn late(&mut self, asked: Asked) {
@@ -437,6 +495,13 @@ impl Serving {
     fn ends(&mut self, last: &Told) {
         self.tell(last);
         self.over = true;
+    }
+
+    /// Tells it, unless the last word was said.
+    fn says(&mut self, told: &Told) {
+        if !self.over {
+            self.tell(told);
+        }
     }
 
     fn tell(&mut self, told: &Told) {

@@ -1,4 +1,4 @@
-//! oso's side of the live pictures (ADR 0357, steps 2 to 4): one [`Live`] a device, however
+//! oso's side of the live pictures (ADR 0357, steps 2 to 5): one [`Live`] a device, however
 //! many ask for it, each with a thread, `oso-device-live`, that starts the helper, checks what it
 //! says, copies its frames out and keeps the newest.
 //!
@@ -33,7 +33,10 @@ use crate::channel::Channel;
 use crate::limits::{EARLY, EARLY_ENDS, FIRST_FRAME, Layout};
 use crate::message::{Asked, Button, Finger, Point, Typed, Words};
 
+mod elements;
 mod serve;
+
+pub use elements::{Elements, Found, Look};
 
 /// A whole frame of a device's.
 #[derive(Debug)]
@@ -286,6 +289,9 @@ struct Seen {
     hands: Option<bool>,
     /// How many keys the helper that runs is not done with.
     keys: u64,
+    /// The search of its screen that is not over, and the number of the last one.
+    search: Option<elements::Search>,
+    searches: u32,
     /// The newest version given, also when its frame is gone.
     version: u64,
     /// News was told, and nobody has looked yet.
@@ -303,6 +309,8 @@ impl Default for Seen {
             newest: None,
             hands: None,
             keys: 0,
+            search: None,
+            searches: 0,
             version: 0,
             told: false,
             closed: false,
@@ -359,12 +367,13 @@ impl Shared {
         changed
     }
 
-    /// Sends the helper `asked`, if the device takes it. Whether it was sent. Keys are forgotten
-    /// also by a helper whose device takes none any more, as it may take some again.
+    /// Sends the helper `asked`, if the device takes it. Whether it was sent. Keys and a search are
+    /// forgotten also by a helper whose device takes no touch any more, as it may take some again.
     fn ask(&self, asked: Asked) -> bool {
         let stream = {
             let mut seen = self.seen();
-            let takes = seen.hands == Some(true) || asked == Asked::Forget;
+            let ends = matches!(asked, Asked::Forget | Asked::Leave { .. });
+            let takes = ends || seen.hands == Some(true);
             let running = seen.running.as_ref().filter(|_| takes);
             let stream = running.and_then(|running| running.stream.try_clone().ok());
             // Counted first, as the helper may be done with it before the write returns.
@@ -454,6 +463,7 @@ fn turn(shared: &Shared, xcode: &OsStr, started: Instant) -> Turn {
         let mut seen = shared.seen();
         let touches = seen.hands.take() == Some(true);
         seen.keys = 0;
+        seen.search = None;
         (seen.running.take(), seen.closed, touches)
     };
     if let Some(mut running) = running {

@@ -1075,6 +1075,21 @@ features beyond the browser (T11).
   header and a ring around the device show who has the keys. **What is left:** the person may type a password
   while oso has the keys, where letters run the buffer's commands; they reach no log and show as `<hidden>`
   too. macOS's own report of a crash could hold the code of one key.
+- **Hint letters on a device** (ADR 0357, step 5; not built yet): at the person's `f` in a live device's buffer
+  (`Reach::Person`), the helper asks the simulator's own accessibility service where the front app has something
+  to press. It asks for places and kinds only, never for a label, a value or a name, so this step asks for no
+  text of the screen, and none reaches oso. The Mac's Accessibility permission is not asked for. The questions
+  and answers are objects of a private framework of macOS's, which the helper loads from the system's own
+  folder, that only the system can write. An answer comes from the simulator and is not trusted: one over 1 MiB
+  is refused unread, the rest is unarchived in Apple's secure way for its one class, in the helper and never in
+  oso, and oso takes at most 500 places, each a part of the picture. Before each tap the helper looks whether
+  the thing is still there. The buffer counts as one that has handed the keys over, as under "Typing on a
+  device", from `f` until the search ends, and from the last letter of a text field on: what is typed during the
+  search may be text for a field, and shows nowhere, not in the echo area either. Letters typed after it show in
+  the echo area, are in no log, and are `<hidden>` in the recent keys. **What is left:** letters typed during
+  the search tap at once if they name one thing (the author, 2026-12-29), so an early letter can press what the
+  person has not seen. The screen can also change between that last look and the tap. oso writes no setting in
+  the device; whether asking turns the device's own accessibility on is not known yet.
 - **Pasting to a device** (ADR 0357, step 4) runs only by the person's `device-paste`. It reads the newest
   kill, or the Mac's clipboard if another app wrote it later. oso reads the clipboard only then, and only its text.
   macOS gives a text only whole; oso keeps one of at most 1 MiB, and lets a longer one go at once and refuses the

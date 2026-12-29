@@ -215,7 +215,7 @@ impl Hands {
         );
         connection.ask(&question, &self.queue, move |answered| {
             let (its, news) = (Arc::clone(&its), Arc::clone(&news));
-            if answered {
+            if answered.is_some() {
                 later(&queue, SETTLES, move || {
                     its.answered.store(true, Ordering::Release);
                     news();

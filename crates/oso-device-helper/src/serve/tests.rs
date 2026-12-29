@@ -10,11 +10,16 @@ use std::time::{Duration, Instant};
 
 use oso_device::channel::Channel;
 use oso_device::limits::Layout;
-use oso_device::message::{Asked, Button, Finger, PROTOCOL_VERSION, Point, Told, Typed, Words};
+use oso_device::message::{
+    Asked, Button, Finger, NoElements, PROTOCOL_VERSION, Point, Told, Typed, Words,
+};
 use oso_platform::control::ControlStream;
 use oso_platform::shared_map::SharedMap;
 
 use super::{News, NoScreen, Now, Screen, serve};
+use crate::search::Service;
+
+mod elements;
 
 /// What the made-up screen shows, which the test changes, and its picture's number.
 type Shown = Arc<Mutex<(Now, u64)>>;
@@ -30,7 +35,10 @@ enum Did {
 /// Whether it takes touches, and what it was asked.
 type Hands = Arc<Mutex<(Option<bool>, Vec<Did>)>>;
 
-struct MadeUp(Shown, Hands);
+/// What a search asks next, if this Mac has what it takes.
+type Asks = Arc<Mutex<Option<Box<dyn Service>>>>;
+
+struct MadeUp(Shown, Hands, Asks);
 
 impl Screen for MadeUp {
     fn now(&mut self) -> Now {
@@ -64,6 +72,10 @@ impl Screen for MadeUp {
     fn key(&mut self, key: Typed) {
         self.1.lock().unwrap().1.push(Did::Key(key.code()));
     }
+
+    fn elements(&mut self) -> Result<Box<dyn Service>, NoElements> {
+        (self.2.lock().unwrap().take()).ok_or(NoElements::Missing)
+    }
 }
 
 fn picture(layout: Layout) -> Now {
@@ -87,6 +99,7 @@ struct Oso {
     channel: Channel,
     shown: Shown,
     hands: Hands,
+    service: Asks,
     news: News,
     ended: Receiver<()>,
 }
@@ -96,12 +109,14 @@ impl Oso {
     fn new(now: Now) -> Self {
         let shown = Arc::new(Mutex::new((now, 1)));
         let hands = Hands::default();
-        let screen = MadeUp(Arc::clone(&shown), Arc::clone(&hands));
+        let service = Asks::default();
+        let screen = MadeUp(Arc::clone(&shown), Arc::clone(&hands), Arc::clone(&service));
         let (channel, news, ended) = start(|| Ok(Box::new(screen)));
         Self {
             channel,
             shown,
             hands,
+            service,
             news,
             ended,
         }
@@ -329,7 +344,7 @@ fn why_there_is_no_screen_is_told() {
 fn the_helper_ends_with_its_channel_while_its_screen_is_still_awaited() {
     let (goes_on, waits) = channel::<()>();
     let shown = Arc::new(Mutex::new((picture(upright()), 1)));
-    let late = MadeUp(Arc::clone(&shown), Hands::default());
+    let late = MadeUp(Arc::clone(&shown), Hands::default(), Asks::default());
     let (ours, news, ended) = start(move || {
         let _ = waits.recv();
         Ok(Box::new(late))

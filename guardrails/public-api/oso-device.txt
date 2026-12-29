@@ -13,6 +13,18 @@ pub fn oso_device::channel::Channel::told(&self, core::option::Option<std::time:
 impl core::fmt::Debug for oso_device::channel::Channel
 pub fn oso_device::channel::Channel::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub mod oso_device::client
+pub enum oso_device::client::Elements
+pub oso_device::client::Elements::Found(alloc::sync::Arc<oso_device::client::Found>)
+pub oso_device::client::Elements::Looking
+pub oso_device::client::Elements::None(oso_device::message::NoElements)
+impl core::clone::Clone for oso_device::client::Elements
+pub fn oso_device::client::Elements::clone(&self) -> oso_device::client::Elements
+impl core::cmp::Eq for oso_device::client::Elements
+impl core::cmp::PartialEq for oso_device::client::Elements
+pub fn oso_device::client::Elements::eq(&self, &oso_device::client::Elements) -> bool
+impl core::fmt::Debug for oso_device::client::Elements
+pub fn oso_device::client::Elements::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_device::client::Elements
 pub enum oso_device::client::End
 pub oso_device::client::End::Broken(oso_device::client::Why)
 pub oso_device::client::End::Gone
@@ -28,6 +40,18 @@ pub fn oso_device::client::End::eq(&self, &oso_device::client::End) -> bool
 impl core::fmt::Debug for oso_device::client::End
 pub fn oso_device::client::End::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_device::client::End
+pub enum oso_device::client::Look
+pub oso_device::client::Look::Looked(core::option::Option<bool>)
+pub oso_device::client::Look::Looking
+impl core::clone::Clone for oso_device::client::Look
+pub fn oso_device::client::Look::clone(&self) -> oso_device::client::Look
+impl core::cmp::Eq for oso_device::client::Look
+impl core::cmp::PartialEq for oso_device::client::Look
+pub fn oso_device::client::Look::eq(&self, &oso_device::client::Look) -> bool
+impl core::fmt::Debug for oso_device::client::Look
+pub fn oso_device::client::Look::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_device::client::Look
+impl core::marker::StructuralPartialEq for oso_device::client::Look
 pub enum oso_device::client::State
 pub oso_device::client::State::Ended(oso_device::client::End)
 pub oso_device::client::State::Live
@@ -54,6 +78,16 @@ pub fn oso_device::client::Why::eq(&self, &oso_device::client::Why) -> bool
 impl core::fmt::Debug for oso_device::client::Why
 pub fn oso_device::client::Why::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_device::client::Why
+pub struct oso_device::client::Found
+pub oso_device::client::Found::moved: bool
+pub oso_device::client::Found::places: alloc::vec::Vec<oso_device::message::Place>
+pub oso_device::client::Found::whole: bool
+impl core::cmp::Eq for oso_device::client::Found
+impl core::cmp::PartialEq for oso_device::client::Found
+pub fn oso_device::client::Found::eq(&self, &oso_device::client::Found) -> bool
+impl core::fmt::Debug for oso_device::client::Found
+pub fn oso_device::client::Found::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_device::client::Found
 pub struct oso_device::client::Frame
 impl oso_device::client::Frame
 pub fn oso_device::client::Frame::layout(&self) -> oso_device::limits::Layout
@@ -73,6 +107,12 @@ pub fn oso_device::client::Live::press(&self, oso_device::message::Button) -> bo
 pub fn oso_device::client::Live::state(&self) -> oso_device::client::State
 pub fn oso_device::client::Live::touch(&self, oso_device::message::Finger, oso_device::message::Point) -> bool
 pub fn oso_device::client::Live::udid(&self) -> &str
+impl oso_device::client::Live
+pub fn oso_device::client::Live::elements(&self, u32) -> core::option::Option<oso_device::client::Elements>
+pub fn oso_device::client::Live::find_elements(&self) -> core::option::Option<u32>
+pub fn oso_device::client::Live::leave_elements(&self, u32)
+pub fn oso_device::client::Live::look(&self, u32) -> core::option::Option<oso_device::client::Look>
+pub fn oso_device::client::Live::look_at(&self, u32, u16) -> bool
 impl core::clone::Clone for oso_device::client::Live
 pub fn oso_device::client::Live::clone(&self) -> oso_device::client::Live
 pub struct oso_device::client::Lives
@@ -109,13 +149,20 @@ pub const oso_device::limits::MESSAGE_TIME: core::time::Duration
 pub const oso_device::limits::PLACES: u8
 pub mod oso_device::message
 pub enum oso_device::message::Asked
+pub oso_device::message::Asked::Elements
+pub oso_device::message::Asked::Elements::search: u32
 pub oso_device::message::Asked::Forget
 pub oso_device::message::Asked::Free
 pub oso_device::message::Asked::Free::place: u8
 pub oso_device::message::Asked::Key(oso_device::message::Typed)
+pub oso_device::message::Asked::Leave
+pub oso_device::message::Asked::Leave::search: u32
 pub oso_device::message::Asked::Memory
 pub oso_device::message::Asked::Memory::len: u32
 pub oso_device::message::Asked::Press(oso_device::message::Button)
+pub oso_device::message::Asked::Still
+pub oso_device::message::Asked::Still::at: u16
+pub oso_device::message::Asked::Still::search: u32
 pub oso_device::message::Asked::Touch
 pub oso_device::message::Asked::Touch::at: oso_device::message::Point
 pub oso_device::message::Asked::Touch::finger: oso_device::message::Finger
@@ -171,7 +218,38 @@ impl core::fmt::Debug for oso_device::message::Finger
 pub fn oso_device::message::Finger::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_device::message::Finger
 impl core::marker::StructuralPartialEq for oso_device::message::Finger
+pub enum oso_device::message::NoElements
+pub oso_device::message::NoElements::Busy
+pub oso_device::message::NoElements::Missing
+pub oso_device::message::NoElements::Silent
+impl core::clone::Clone for oso_device::message::NoElements
+pub fn oso_device::message::NoElements::clone(&self) -> oso_device::message::NoElements
+impl core::cmp::Eq for oso_device::message::NoElements
+impl core::cmp::PartialEq for oso_device::message::NoElements
+pub fn oso_device::message::NoElements::eq(&self, &oso_device::message::NoElements) -> bool
+impl core::fmt::Debug for oso_device::message::NoElements
+pub fn oso_device::message::NoElements::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_device::message::NoElements
+impl core::marker::StructuralPartialEq for oso_device::message::NoElements
+pub enum oso_device::message::Part
+pub oso_device::message::Part::Last
+pub oso_device::message::Part::Last::moved: bool
+pub oso_device::message::Part::Last::places: alloc::vec::Vec<oso_device::message::Place>
+pub oso_device::message::Part::Last::whole: bool
+pub oso_device::message::Part::More(alloc::vec::Vec<oso_device::message::Place>)
+pub oso_device::message::Part::None(oso_device::message::NoElements)
+impl core::clone::Clone for oso_device::message::Part
+pub fn oso_device::message::Part::clone(&self) -> oso_device::message::Part
+impl core::cmp::Eq for oso_device::message::Part
+impl core::cmp::PartialEq for oso_device::message::Part
+pub fn oso_device::message::Part::eq(&self, &oso_device::message::Part) -> bool
+impl core::fmt::Debug for oso_device::message::Part
+pub fn oso_device::message::Part::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_device::message::Part
 pub enum oso_device::message::Told
+pub oso_device::message::Told::Elements
+pub oso_device::message::Told::Elements::part: oso_device::message::Part
+pub oso_device::message::Told::Elements::search: u32
 pub oso_device::message::Told::Failed(oso_device::message::Words)
 pub oso_device::message::Told::Frame
 pub oso_device::message::Told::Frame::place: u8
@@ -182,6 +260,10 @@ pub oso_device::message::Told::Hello::version: u32
 pub oso_device::message::Told::Missing(oso_device::message::Words)
 pub oso_device::message::Told::Off
 pub oso_device::message::Told::Size(oso_device::limits::Layout)
+pub oso_device::message::Told::Still
+pub oso_device::message::Told::Still::at: u16
+pub oso_device::message::Told::Still::search: u32
+pub oso_device::message::Told::Still::there: core::option::Option<bool>
 pub oso_device::message::Told::Typed
 impl oso_device::message::Told
 pub fn oso_device::message::Told::decode(&[u8]) -> core::result::Result<Self, oso_device::message::Error>
@@ -194,6 +276,21 @@ pub fn oso_device::message::Told::eq(&self, &oso_device::message::Told) -> bool
 impl core::fmt::Debug for oso_device::message::Told
 pub fn oso_device::message::Told::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_device::message::Told
+pub struct oso_device::message::Place
+impl oso_device::message::Place
+pub fn oso_device::message::Place::corner(self) -> oso_device::message::Point
+pub fn oso_device::message::Place::is_field(self) -> bool
+pub fn oso_device::message::Place::middle(self) -> oso_device::message::Point
+pub fn oso_device::message::Place::new(oso_device::message::Point, oso_device::message::Point, bool) -> core::option::Option<Self>
+impl core::clone::Clone for oso_device::message::Place
+pub fn oso_device::message::Place::clone(&self) -> oso_device::message::Place
+impl core::cmp::Eq for oso_device::message::Place
+impl core::cmp::PartialEq for oso_device::message::Place
+pub fn oso_device::message::Place::eq(&self, &oso_device::message::Place) -> bool
+impl core::fmt::Debug for oso_device::message::Place
+pub fn oso_device::message::Place::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_device::message::Place
+impl core::marker::StructuralPartialEq for oso_device::message::Place
 pub struct oso_device::message::Point
 pub oso_device::message::Point::x: u16
 pub oso_device::message::Point::y: u16
@@ -235,7 +332,9 @@ impl core::marker::StructuralPartialEq for oso_device::message::Words
 pub const oso_device::message::COMMAND: u8
 pub const oso_device::message::CONTROL: u8
 pub const oso_device::message::MAX_MESSAGE: usize
+pub const oso_device::message::MAX_PLACES: usize
 pub const oso_device::message::OPTION: u8
+pub const oso_device::message::PART_PLACES: usize
 pub const oso_device::message::PROTOCOL_VERSION: u32
 pub const oso_device::message::SHIFT: u8
 pub fn oso_device::message::body_len([u8; 4]) -> core::result::Result<usize, oso_device::message::Error>
