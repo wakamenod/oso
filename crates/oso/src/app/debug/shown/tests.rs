@@ -4,6 +4,11 @@
 
 use super::*;
 
+/// The file of the breakpoints, with a drive on Windows, where a path without one is not absolute.
+fn file() -> PathBuf {
+    PathBuf::from(if cfg!(windows) { "C:/w/a.c" } else { "/w/a.c" })
+}
+
 fn placed(id: i64, verified: bool, row: Option<u32>, words: Option<&str>) -> answer::Placed {
     answer::Placed {
         id: Some(id),
@@ -15,13 +20,13 @@ fn placed(id: i64, verified: bool, row: Option<u32>, words: Option<&str>) -> ans
 
 fn fates(rows: &[u32], told: Result<Vec<answer::Placed>, String>) -> Fates {
     let mut fates = Fates::default();
-    let file = FileBreakpoints::new(Path::new("/w/a.c"), rows).unwrap();
+    let file = FileBreakpoints::new(&file(), rows).unwrap();
     fates.placed(&file, &told);
     fates
 }
 
 fn why(fates: &Fates, row: usize) -> Option<String> {
-    fates.refused(&Editor::default(), Path::new("/w/a.c"), row)
+    fates.refused(&Editor::default(), &file(), row)
 }
 
 #[test]

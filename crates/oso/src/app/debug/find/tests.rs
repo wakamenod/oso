@@ -21,5 +21,17 @@ fn the_first_place_with_one_that_can_be_run_is_taken() {
     }
     assert_eq!(first(&places).unwrap().path(), places[2]);
     assert!(first(&places[..2]).is_none());
+    // Where the system has no place of its own, as on Linux, the one on `PATH` is taken.
+    let on_path = || Executable::absolute(&places[3]).ok();
+    let path = |found: Option<Executable>| found.map(|found| found.path().to_owned());
+    assert_eq!(path(find(None, &[], on_path)).as_ref(), Some(&places[3]));
+    assert_eq!(
+        path(find(None, &places, on_path)).as_ref(),
+        Some(&places[2])
+    );
+    // A stand-in is the only one, even one that is not there.
+    let only = |only: usize| path(find(Some(&places[only]), &places[2..], on_path));
+    assert_eq!(only(3).as_ref(), Some(&places[3]));
+    assert_eq!(only(0), None);
     fs::remove_dir_all(&dir).unwrap();
 }

@@ -1,8 +1,9 @@
 //! The debugger in the running app (ADR 0371): `debug` asks for the program and its build, starts it by the
 //! adapter with the breakpoints, goes to the line where it stops, steps, and shows what it printed once it
 //! failed; what the adapter gets of oso's environment and where it runs; and that nothing is left once the
-//! output's buffer is killed or oso quits. The adapter is the dev-only `fake-debug-adapter`, as the
-//! `lldb-dap` of a developer directory of the flow's own: no real debugger and no program is started.
+//! output's buffer is killed or oso quits. The adapter is the dev-only `fake-debug-adapter`,
+//! which a dev build takes from `OSO_DEV_LLDB_DAP` and then looks for no other, on every system: no real
+//! debugger and no program is started.
 //!
 //! Must not depend on: the app's internals, or what the tests of the client and the editor check.
 
@@ -19,8 +20,8 @@ use super::typing;
 
 const SOURCE: &[u8] = b"int main(void) {\n  int a = 1;\n  a += 1;\n  a += 2;\n  return a;\n}\n";
 
-/// A trusted project with a source, plain text so that no language server starts, and a program, and a
-/// developer directory with the fake.
+/// A trusted project with a source, plain text so that no language server starts, and a program, the
+/// fake, and a developer directory whose own adapter only fails.
 struct Flow {
     scratch: Scratch,
     root: PathBuf,
@@ -65,7 +66,7 @@ impl Flow {
         let at = scratch.path().display();
         let fake = bin(env!("CARGO_BIN_EXE_fake-debug-adapter"));
         let adapter = scratch.write(
-            "dev/usr/bin/lldb-dap",
+            "fake/lldb-dap",
             format!(
                 "#!/bin/sh\n/usr/bin/env > '{at}/env'\n/bin/pwd > '{at}/cwd'\necho $$ > '{at}/pid'\n\
                  exec '{}' '{at}/script.json' 2>> '{at}/asked'\n",
@@ -74,6 +75,9 @@ impl Flow {
             .as_bytes(),
         );
         set_mode(&adapter, 0o755);
+        // What macOS would find if the fake were not taken, so that it is never a real one.
+        let other = scratch.write("dev/usr/bin/lldb-dap", b"#!/bin/sh\nexit 1\n");
+        set_mode(&other, 0o755);
         let config = scratch.write("conf/config.toml", b"");
         let record = scratch.write("conf/trusted-projects", record_line(&root).as_bytes());
         set_mode(&scratch.path().join("conf"), 0o700);
@@ -89,14 +93,14 @@ impl Flow {
     /// Starts oso at the source, with a breakpoint at its third line, and a token and a session's variables
     /// in its environment.
     fn start(&self) -> App {
-        // Without it the app would find a real debugger, which no flow may start.
-        assert!(self.at("dev/usr/bin/lldb-dap").is_file());
-        let dev = self.at("dev");
+        let (fake, dev) = (self.at("fake/lldb-dap"), self.at("dev"));
+        assert!(fake.is_file() && dev.join("usr/bin/lldb-dap").is_file());
         let mut app = App::start_with_file_config_and_env(
             &self.root.join("main.txt"),
             self.scratch.path(),
             &self.config,
             &[
+                ("OSO_DEV_LLDB_DAP", fake.as_os_str()),
                 ("DEVELOPER_DIR", dev.as_os_str()),
                 ("GITHUB_TOKEN", "seen-token".as_ref()),
                 ("CLAUDE_CODE_SESSION_ID", "seen-session".as_ref()),

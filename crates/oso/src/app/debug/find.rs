@@ -4,6 +4,7 @@
 //! Must not depend on: the editor's state, or a process: nothing is run to find one.
 //!
 //! - `PATH` is read without the project and the current directory, so no file of a project is one.
+//! - An end-to-end flow's stand-in, in a dev build, is the only one looked at: no flow comes to a real one.
 
 use std::path::{Path, PathBuf};
 
@@ -18,10 +19,32 @@ const NAME: &str = "lldb-dap";
 ///
 /// For a person, if there is none.
 pub(super) fn adapter(root: &Path) -> Result<Executable, String> {
-    first(&places()).map_or_else(
-        || Executable::from_path(NAME, Some(root)).map_err(|_| none()),
-        Ok,
-    )
+    let on_path = || Executable::from_path(NAME, Some(root)).ok();
+    find(stand_in().as_deref(), &places(), on_path).ok_or_else(none)
+}
+
+/// The adapter: `only` if it is given, else the first of `places`, else the one `on_path`.
+fn find(
+    only: Option<&Path>,
+    places: &[PathBuf],
+    on_path: impl FnOnce() -> Option<Executable>,
+) -> Option<Executable> {
+    match only {
+        Some(only) => Executable::absolute(only).ok(),
+        None => first(places).or_else(on_path),
+    }
+}
+
+/// A flow's stand-in, which `OSO_DEV_LLDB_DAP` names on every system, as an instance cannot be given a
+/// `PATH`.
+#[cfg(feature = "dev")]
+fn stand_in() -> Option<PathBuf> {
+    std::env::var_os("OSO_DEV_LLDB_DAP").map(PathBuf::from)
+}
+
+#[cfg(not(feature = "dev"))]
+fn stand_in() -> Option<PathBuf> {
+    None
 }
 
 /// Where the system keeps one, the likelier first.
