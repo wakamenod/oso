@@ -147,3 +147,53 @@ fn a_haskell_definition_ends_as_its_node_with_other_comments() {
         assert_eq!(texts(&document), expected, "{end:?}");
     }
 }
+
+/// Every text of four lines, each an equation of one of two functions, another declaration or a
+/// comment, and every change of one of its lines: the outline is as read anew, at the file's top and
+/// in a class between two functions.
+#[test]
+fn a_changed_haskell_line_joins_and_parts_the_functions_around_it() {
+    let top = ("", "", ["f 0 = 1\n", "g 0 = 1\n", "data D = E\n", "-- f\n"]);
+    let class = (
+        "f 0 = 1\nclass K a where\n",
+        "f 0 = 1\n",
+        ["  f 0 = 1\n", "  g 0 = 1\n", "  type T a\n", "  -- f\n"],
+    );
+    // Compiled once: most of the time of so many texts.
+    let mut queries = Queries::new();
+    let mut read = |document: &mut Document| {
+        document.highlight(&mut queries, &[], LONG, wall);
+        texts(document)
+    };
+    for (head, tail, kinds) in [top, class] {
+        for drawn in 0..256 {
+            let lines: [usize; 4] = std::array::from_fn(|line| drawn >> (2 * line) & 3);
+            let from = format!("{head}{}{tail}", lines.map(|kind| kinds[kind]).concat());
+            for (line, to) in (0..4).flat_map(|line| (0..4).map(move |to| (line, to))) {
+                let mut changed = lines;
+                changed[line] = to;
+                let to = format!("{head}{}{tail}", changed.map(|kind| kinds[kind]).concat());
+                let same = |(a, b): &(u8, u8)| a == b;
+                let start = from.bytes().zip(to.bytes()).take_while(same).count();
+                let most = from.len().min(to.len()) - start;
+                let end = (from.bytes().rev().zip(to.bytes().rev()))
+                    .take(most)
+                    .take_while(same)
+                    .count();
+                let splice = Splice {
+                    start,
+                    old_len: from.len() - end - start,
+                    new_len: to.len() - end - start,
+                };
+                let mut document =
+                    Document::with_long_lines(Language::Haskell, Rope::from(from.as_str()));
+                read(&mut document);
+                document.edit(&[splice], &Rope::from(to.as_str()));
+                let edited = read(&mut document);
+                let mut anew =
+                    Document::with_long_lines(Language::Haskell, Rope::from(to.as_str()));
+                assert_eq!(edited, read(&mut anew), "{from:?} to {to:?}");
+            }
+        }
+    }
+}

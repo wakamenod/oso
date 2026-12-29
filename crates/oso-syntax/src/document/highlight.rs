@@ -212,8 +212,7 @@ impl Document {
                 Piece::Done(runs, blocks, defuns) => {
                     self.highlights.replace(piece.clone(), runs);
                     if let Some(found) = defuns {
-                        let at = defuns::place(self.language, &piece, &found);
-                        self.defuns.replace(at, found);
+                        defuns::put(self.language, &mut self.defuns, &piece, found);
                     }
                     self.changes += 1;
                     self.pending.remove(piece.clone());

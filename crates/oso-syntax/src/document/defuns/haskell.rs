@@ -6,7 +6,7 @@
 //! - Comments, pragmas and the preprocessor's lines may stand between them.
 //! - Each node finds the whole function, so that a piece that starts in its middle gives it whole.
 //! - What stands between two nodes makes them one function or two, so a piece finds the functions just
-//!   before and after it too, and what it found takes the place of all it covers ([`covered`]).
+//!   before and after it too, and they take the place of what was where they are ([`reaching_out`]).
 //! - At most [`MOST_EQUATIONS`] of one name are joined, before a node and after it.
 
 use std::ops::Range;
@@ -86,7 +86,8 @@ pub(super) fn end_of(text: &Rope, node: Node) -> usize {
 }
 
 /// The functions next to `piece` in the tree of `root`, before it and after it, in each list of
-/// declarations that holds the piece's end on that side.
+/// declarations that holds the piece's end on that side. Where a declaration holds that end, they are
+/// the ones next to it: an edit within it may have parted it from them, or them from each other.
 pub(super) fn beside(text: &Rope, root: Node, piece: &Range<usize>) -> Vec<Defun> {
     let mut found = Vec::new();
     for (at, before) in [(piece.start, true), (piece.end, false)] {
@@ -94,13 +95,15 @@ pub(super) fn beside(text: &Rope, root: Node, piece: &Range<usize>) -> Vec<Defun
         loop {
             let next = within.first_child_for_byte(at);
             let holds = next.filter(|next| next.start_byte() < at);
-            if holds.is_none() && is_list(within) {
+            if is_list(within) {
                 let beside = if before {
                     let last = within.child_count();
                     next.map_or_else(
                         || within.child(last.saturating_sub(1)),
                         |next| next.prev_sibling(),
                     )
+                } else if let Some(holds) = holds {
+                    holds.next_sibling()
                 } else {
                     next
                 };
@@ -120,15 +123,18 @@ pub(super) fn beside(text: &Rope, root: Node, piece: &Range<usize>) -> Vec<Defun
     found
 }
 
-/// What `found`, the defuns of `piece`, takes the place of: the piece, and the whole of each function
-/// it meets or is next to.
-pub(super) fn covered(piece: &Range<usize>, found: &[Defun]) -> Range<usize> {
+/// Where the functions of `found`, the defuns of `piece`, are that it does not hold whole: `found` takes
+/// the place of what was there too. What stands between one and the piece stays, as a class's other
+/// methods do before the function after it.
+pub(super) fn reaching_out(
+    piece: &Range<usize>,
+    found: &[Defun],
+) -> impl Iterator<Item = Range<usize>> {
     found
         .iter()
         .filter(|defun| matches!(defun.kind, DefunKind::Function | DefunKind::Method))
-        .fold(piece.clone(), |covered, defun| {
-            covered.start.min(defun.range.start)..covered.end.max(defun.range.end)
-        })
+        .map(|defun| defun.range.clone())
+        .filter(|range| range.start < piece.start || piece.end < range.end)
 }
 
 /// The node before `node`, or the one after it.
