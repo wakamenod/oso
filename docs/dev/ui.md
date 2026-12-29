@@ -1593,8 +1593,8 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
 [ADR 0089](adr/0089-built-in-themes-switched-at-run-time.md):
 
 - Four themes of oso's own: `dark` (near-black, the default), `light`, `dusk` (dark grey) and
-  `amber` (near-black under warm text). Two with a palette of others: `dracula`, dark, and
-  `alucard`, light ([ADR 0376](adr/0376-themes-from-free-palettes.md)).
+  `amber` (near-black under warm text). Thirteen with a palette of others, two of them light:
+  the guide's table names them ([ADR 0376](adr/0376-themes-from-free-palettes.md)).
 - `M-x load-theme` picks one through a completion. It opens on the current theme and draws the
   frame in the theme selected; `RET` keeps it, and any other way out draws the theme from
   before ([ADR 0291](adr/0291-load-theme-previews-the-selected-theme.md)). `<f5>`

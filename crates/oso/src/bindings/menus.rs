@@ -118,7 +118,7 @@ const THEME_LABEL: &str = "theme";
 /// that a theme changed while the menu is open, as a reload of `config.toml` may, keeps the
 /// note's width and does not lay the menu out again (ADR 0117, step 2); the theme head itself
 /// closes the menu. A test keeps it in step with the renderer's themes.
-const THEME_NOTE_CELLS: usize = 7;
+const THEME_NOTE_CELLS: usize = 20;
 
 /// The toggles: the visual aids, line numbers, truncation, highlighting, the theme pair,
 /// whitespace cleanup, and spaces (ADR 0194). Each toggling command has a `state`, so its head

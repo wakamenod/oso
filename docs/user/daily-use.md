@@ -3108,6 +3108,17 @@ own colours, some of them fainter than in oso's own themes:
 |---|---|---|---|
 | `dracula` | dark | Dracula Classic, by Dracula Theme, with lighter comments | MIT |
 | `alucard` | light | Alucard Classic, by Dracula Theme | MIT |
+| `tokyo-night` | dark | Tokyo Night, by Folke Lemaitre, after the theme by Enkia, with lighter comments | Apache-2.0 |
+| `catppuccin-mocha` | dark | Catppuccin Mocha, by Catppuccin | MIT |
+| `kanagawa-dragon` | dark | Kanagawa Dragon, by Tommaso Laurenzi, with lighter comments | MIT |
+| `rose-pine` | dark | Rosé Pine, by Rosé Pine | MIT |
+| `gruvbox-dark-hard` | dark | Gruvbox, dark hard, by morhetz, from the port by NpX, with lighter comments | MIT |
+| `moonfly` | dark | moonfly, by vim-moonfly-colors authors | MIT |
+| `oxocarbon` | dark | oxocarbon, by Riccardo Mazzarini, with lighter comments | MIT |
+| `vague` | dark | vague, by Alberto Hernandez, with lighter comments | MIT |
+| `cyberdream` | dark | cyberdream, by Scott McKendry | MIT |
+| `flexoki-light` | light | Flexoki light, by Steph Ango | MIT |
+| `everforest-dark-hard` | dark | Everforest, dark hard, by sainnhe, with lighter comments | MIT |
 
 ## Windows as cards
 
