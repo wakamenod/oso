@@ -98,6 +98,31 @@ fn an_initialize_refused_or_unanswered_is_said_once_and_a_late_success_still_cou
     assert_eq!(control.due(late), None);
 }
 
+/// A host may take longer than [`INIT_WAIT`] to start the process: that is no `initialize` left
+/// unanswered.
+#[test]
+fn the_wait_for_initialize_starts_with_the_process_not_with_its_order() {
+    let ordered = Instant::now();
+    let mut control = Control::ordered();
+    let started = ordered + INIT_WAIT * 2;
+    assert_eq!(control.deadline(), None);
+    assert_eq!(control.due(started), None);
+    assert!(control.initializing() && control.waits(), "still to come");
+    control.process_started(started);
+    assert_eq!(control.deadline(), Some(started + INIT_WAIT));
+    assert_eq!(control.due(started), None);
+    let said = control.due(started + INIT_WAIT);
+    assert_eq!(said.as_deref(), Some("initialize was not answered"));
+    assert!(!control.initializing());
+
+    // Answered before the start is known: it stays answered.
+    let mut control = Control::ordered();
+    control.answered(&ok(INITIALIZE));
+    control.process_started(started);
+    assert_eq!(control.deadline(), None);
+    assert!(control.has(Request::GetUsage));
+}
+
 #[test]
 fn an_answer_goes_to_the_request_that_waits_by_its_id_once() {
     let now = Instant::now();

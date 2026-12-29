@@ -178,9 +178,10 @@ impl Side {
         }
         let control = control.ok_or(Refusal::NoControl)?;
         if !control.has(Request::SideQuestion) {
-            return Err(match control.deadline() {
-                Some(_) => Refusal::Starting,
-                None => Refusal::NoControl,
+            return Err(if control.initializing() {
+                Refusal::Starting
+            } else {
+                Refusal::NoControl
             });
         }
         let id = control.ask(Request::SideQuestion);

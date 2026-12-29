@@ -9,8 +9,8 @@
 //!   with success; a request is then sent unless `system/init` says the CLI lacks it, as
 //!   [`RECEIPT`] does for `interrupt`. Until the first `system/init`, which comes with the
 //!   first turn's start, the answer is enough: the request has its own fallback. An error, or
-//!   no answer within [`INIT_WAIT`], leaves the session on tier 1; a success that comes later
-//!   still turns tier 2 on.
+//!   no answer within [`INIT_WAIT`] of the process's start, leaves the session on tier 1; a
+//!   success that comes later still turns tier 2 on.
 //! - Why tier 2 is off is a log line, said once a process; why one request fell back is its
 //!   own module's to say.
 //! - An answer whose id is no request of oso's that waits is no answer, and neither is an
@@ -22,7 +22,8 @@ use std::time::{Duration, Instant};
 use crate::sessions::driver::claude::wire::control::{Answer, INITIALIZE};
 use crate::sessions::driver::request::Request;
 
-/// How long `initialize` has to be answered.
+/// How long `initialize` has to be answered, from when its process is known to have started: a host
+/// may take longer than this to start it (ADR 0312).
 pub const INIT_WAIT: Duration = Duration::from_secs(10);
 /// What `system/init`'s capabilities say when the CLI answers an interrupt.
 pub const RECEIPT: &str = "interrupt_receipt_v1";
@@ -44,8 +45,9 @@ pub struct Control {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Initialize {
-    /// Written, to be answered by then.
-    Waiting(Instant),
+    /// Written as the process starts, to be answered by then; `None` until it is known to have
+    /// started.
+    Waiting(Option<Instant>),
     Answered,
     Refused,
 }
@@ -68,12 +70,27 @@ pub enum Answered {
 impl Control {
     /// The control layer of a process started at `now`, whose `initialize` was written.
     pub fn started(now: Instant) -> Self {
+        let mut control = Self::ordered();
+        control.process_started(now);
+        control
+    }
+
+    /// That of a process whose start is ordered: its `initialize` may be answered before it is
+    /// known to have started, and is given up only [`INIT_WAIT`] after that.
+    pub fn ordered() -> Self {
         Self {
-            initialize: Initialize::Waiting(now + INIT_WAIT),
+            initialize: Initialize::Waiting(None),
             receipt: None,
             last_id: INITIALIZE,
             waiting: Vec::new(),
             said: false,
+        }
+    }
+
+    /// The process ordered is known to have started, at `now`.
+    pub fn process_started(&mut self, now: Instant) {
+        if self.initialize == Initialize::Waiting(None) {
+            self.initialize = Initialize::Waiting(Some(now + INIT_WAIT));
         }
     }
 
@@ -104,7 +121,7 @@ impl Control {
     /// Whether a request of oso's waits for its answer, `initialize` too: what a process
     /// carried over `oso-restart` cannot take with it (ADR 0281, section 3).
     pub fn waits(&self) -> bool {
-        !self.waiting.is_empty() || matches!(self.initialize, Initialize::Waiting(_))
+        !self.waiting.is_empty() || self.initializing()
     }
 
     /// Whether `request` goes as a request now: else it falls back to tier 1.
@@ -192,17 +209,22 @@ impl Control {
         }
     }
 
-    /// When `initialize`'s wait ends, while it waits.
+    /// Whether `initialize` still waits for its answer: what the CLI speaks is not known yet.
+    pub fn initializing(&self) -> bool {
+        matches!(self.initialize, Initialize::Waiting(_))
+    }
+
+    /// When `initialize`'s wait ends, while it waits and its process is known to have started.
     pub fn deadline(&self) -> Option<Instant> {
         match self.initialize {
-            Initialize::Waiting(by) => Some(by),
+            Initialize::Waiting(by) => by,
             Initialize::Answered | Initialize::Refused => None,
         }
     }
 
     /// What is due at `now`: the log line of an `initialize` not answered in time.
     pub fn due(&mut self, now: Instant) -> Option<String> {
-        let Initialize::Waiting(by) = self.initialize else {
+        let Initialize::Waiting(Some(by)) = self.initialize else {
             return None;
         };
         if now < by {

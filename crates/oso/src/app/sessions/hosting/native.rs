@@ -415,7 +415,7 @@ impl App {
         // Its start thread saw its TUI's `claude` gone, if it had one (part 4d-2).
         session.tui_process = None;
         let name = session.name.clone();
-        self.set_native_state(key, NativeState::Running);
+        self.native_process_started(key);
         self.dirs_added_row(key, &added);
         self.native_resumed(key);
         self.editor.note_unlogged(format!(
