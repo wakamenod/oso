@@ -20,7 +20,10 @@ use crate::terminal::hosted::Terminals;
 
 /// An editor `columns` wide on a session's transcript with a composer holding `text`: the
 /// editor, the transcript, the composer's buffer and its window.
-fn composing(columns: usize, text: &str) -> (Editor, BufferId, BufferId, WindowId) {
+pub(in super::super) fn composing(
+    columns: usize,
+    text: &str,
+) -> (Editor, BufferId, BufferId, WindowId) {
     let mut editor = Editor::default();
     editor.set_frame_size(FrameSize { rows: 30, columns });
     let host = editor.add_native_session_buffer("*claude: s*");
@@ -33,7 +36,7 @@ fn composing(columns: usize, text: &str) -> (Editor, BufferId, BufferId, WindowI
     (editor, host, composer, window)
 }
 
-fn footer(mode: &str) -> Footer {
+pub(in super::super) fn footer(mode: &str) -> Footer {
     let said = Said {
         runs: true,
         mode: Some(mode),
@@ -43,16 +46,16 @@ fn footer(mode: &str) -> Footer {
 }
 
 /// A pane's text, by span, and each span's face.
-type Spans = Vec<(String, Face)>;
+pub(in super::super) type Spans = Vec<(String, Face)>;
 
 /// What a frame draws of composer `window`: the cells and spans of its row's left and right, those
 /// that say nothing left out; its panel's edge; its gutter's first row that says something; and
 /// its placeholder's text.
-struct Drawn {
-    left: Option<(CellRect, Spans)>,
-    right: Option<(CellRect, Spans)>,
-    edge: Face,
-    mark: Spans,
+pub(in super::super) struct Drawn {
+    pub(in super::super) left: Option<(CellRect, Spans)>,
+    pub(in super::super) right: Option<(CellRect, Spans)>,
+    pub(in super::super) edge: Face,
+    pub(in super::super) mark: Spans,
     placeholder: String,
 }
 
@@ -69,11 +72,20 @@ fn spans(content: &PaneContent<'_>) -> Vec<Spans> {
         .collect()
 }
 
-fn drawn(editor: &Editor, natives: &NativeSessions, window: WindowId) -> Drawn {
+pub(in super::super) fn drawn(
+    editor: &Editor,
+    natives: &NativeSessions,
+    window: WindowId,
+) -> Drawn {
     drawn_in(editor, natives, window, true)
 }
 
-fn drawn_in(editor: &Editor, natives: &NativeSessions, window: WindowId, focused: bool) -> Drawn {
+pub(in super::super) fn drawn_in(
+    editor: &Editor,
+    natives: &NativeSessions,
+    window: WindowId,
+    focused: bool,
+) -> Drawn {
     let (terminals, bands) = (Terminals::default(), SpaceBands::default());
     let mut statuses = Vec::new();
     statuses_into(editor, &mut statuses);
@@ -111,7 +123,7 @@ fn drawn_in(editor: &Editor, natives: &NativeSessions, window: WindowId, focused
     })
 }
 
-fn text(spans: &Spans) -> String {
+pub(in super::super) fn text(spans: &Spans) -> String {
     spans.iter().map(|(text, _)| text.as_str()).collect()
 }
 

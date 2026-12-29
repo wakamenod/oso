@@ -29,6 +29,7 @@ pub(in crate::app::draw) mod below;
 pub(in crate::app::draw) mod doing;
 pub(in crate::app::draw) mod pill;
 pub(in crate::app::draw) mod said;
+pub(super) mod shell;
 
 /// The composer's panel: over its host's panes and its card's edge, under every other float.
 pub(super) const PANEL: Layer = Layer(Layer::EDGE.0 + 1);
@@ -173,7 +174,7 @@ pub(super) fn panel_pane<'a>(
             selected: None,
             marked: None,
             fill: FloatFill::Composer,
-            edge: said::edge_face(editor, drawn.looks.focused, id),
+            edge: said::edge_face(editor, drawn.natives, drawn.looks.focused, id),
             chips: &[],
             inside: oso_render::Inside::NONE,
         }),

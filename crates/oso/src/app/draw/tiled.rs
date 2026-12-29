@@ -101,6 +101,8 @@ pub(super) struct WindowCells {
     bands: Vec<Option<numbers::Band>>,
     diagnostics: DiagnosticCells,
     signs: column::SignColumn,
+    /// Where a composer's `!` is in its colour (ADR 0374).
+    sign: Option<CellRect>,
     /// The bytes of `*Spaces*`' marks drawn as images, in a window that shows it (ADR 0231).
     marks: Vec<usize>,
     status: changes::Shown,

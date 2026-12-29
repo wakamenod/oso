@@ -90,9 +90,15 @@ pub(super) struct Prompts {
 }
 
 impl Prompts {
-    /// The message `count` before the one sent at `from`, as [`History::step`] says.
-    pub(super) fn step(&self, from: Option<u64>, count: isize) -> Step<'_> {
-        self.history.step(from, count)
+    /// The message `count` before the one sent at `from`, of those that `only` takes, as
+    /// [`History::step`] says.
+    pub(super) fn step(
+        &self,
+        from: Option<u64>,
+        count: isize,
+        only: impl Fn(&str) -> bool,
+    ) -> Step<'_> {
+        self.history.step(from, count, only)
     }
 
     pub(super) fn is_empty(&self) -> bool {

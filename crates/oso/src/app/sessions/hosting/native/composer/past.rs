@@ -7,6 +7,7 @@
 //! - A walk keeps the draft it started from, which `M-n` past the newest gives back. It ends
 //!   there, and as the composer's text changes another way: the next step then starts a walk
 //!   from that text, so that nothing written or put in meanwhile is lost.
+//! - A walk that starts from a draft that begins with `!` goes through shell commands only (ADR 0374).
 //! - A composer a yank turned secret takes no part: no draft of it is kept.
 
 use std::sync::Arc;
@@ -17,6 +18,7 @@ use super::composed::{refuses, too_much};
 use crate::app::App;
 use crate::sessions::native::queue::MAX_MESSAGE;
 use crate::sessions::prompt_history::Step;
+use crate::sessions::send::shell::command;
 use crate::sessions::worker::SessionKey;
 
 /// Where `M-p` is: when the message shown was sent, the composer and its revision as it was put
@@ -26,6 +28,8 @@ pub(super) struct Walk {
     buffer: BufferId,
     revision: u64,
     draft: String,
+    /// It goes through shell commands only.
+    commands: bool,
 }
 
 impl std::fmt::Debug for Walk {
@@ -83,8 +87,19 @@ impl App {
         if self.hosting.natives.prompts.is_empty() && from.is_none() {
             return Err("Nothing sent yet".to_owned());
         }
-        let to = match self.hosting.natives.prompts.step(from, count) {
+        let walk = (self.hosting.natives.map.get(&key)).and_then(|n| n.composing.walk.as_ref());
+        let commands = match walk {
+            Some(walk) => walk.commands,
+            None => (self.editor.buffer(id)).is_some_and(|draft| {
+                (draft.text().chunks().next()).is_some_and(|text| command(text).is_some())
+            }),
+        };
+        let only = |text: &str| !commands || command(text).is_some();
+        let to = match self.hosting.natives.prompts.step(from, count, only) {
             Step::Entry(entry) => Some((entry.sent, Arc::clone(&entry.text))),
+            Step::Start if commands && from.is_none() && count > 0 => {
+                return Err("No shell command sent yet".to_owned());
+            }
             Step::Start => None,
         };
         let walk = (self.hosting.natives.map.get_mut(&key)).and_then(|n| n.composing.walk.take());
@@ -113,6 +128,7 @@ impl App {
                 buffer: id,
                 revision,
                 draft,
+                commands,
             });
         }
         Ok(())

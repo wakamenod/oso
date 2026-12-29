@@ -31,7 +31,7 @@ const FOCUSED_EDGE: f32 = 1.5;
 /// [`FOCUSED_EDGE`] for the one that says where the keys go.
 pub(super) fn edge_width(face: Face, pt: f32) -> f32 {
     match face {
-        Face::PaneEdgeFocused => whole(FOCUSED_EDGE, pt),
+        Face::PaneEdgeFocused | Face::ComposerShell => whole(FOCUSED_EDGE, pt),
         _ => EDGE,
     }
 }

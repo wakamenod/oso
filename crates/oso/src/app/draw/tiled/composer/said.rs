@@ -8,6 +8,7 @@
 //!
 //! - What the row says at a width is [`Footer::band`]'s: here it only gets its faces and cells.
 //! - The two sides are panes of their own, side by side, so that neither is ever over the other.
+//! - A shell command's row is `shell`'s (ADR 0374).
 //! - What goes with the draft has the row above (ADR 0373). A float with no room for that says it in
 //!   place of what the send key does. While a name in the draft stops every send, the keys that send
 //!   are as faint as their words.
@@ -19,7 +20,7 @@ use oso_core::minibuffer::cells_of;
 use oso_core::window::WindowId;
 use oso_render::{Bands, Face, Lift, Pane, PaneContent, PaneRows, Rules, Span};
 
-use super::{OVER_TEXT, attached_of, band_of, is_composer};
+use super::{OVER_TEXT, attached_of, band_of, is_composer, shell};
 use crate::app::draw::tiled::{Part, WindowCells, footer, pane_id};
 use crate::app::sessions::{NativeSessions, Says};
 use crate::sessions::native::attaches::Attaches;
@@ -27,15 +28,15 @@ use crate::sessions::native::footer::{BETWEEN, Band, Footer, SIDE, Sends, warnin
 use crate::sessions::native::sends::{MarkKind, Outcome, Piece};
 
 /// What the row starts with: its words are in line with the composer's text.
-const INDENT: &str = "  ";
+pub(super) const INDENT: &str = "  ";
 /// The blank column after the row's words.
-const MARGIN: usize = 1;
+pub(super) const MARGIN: usize = 1;
 /// The spans the left takes: its indent, the mode, where it was set and its key, what is between,
 /// the side question's mark, what is between, and the model.
-const LEFT: usize = 8;
+pub(super) const LEFT: usize = 8;
 /// The most spans what the send key does takes: two parts of at most three pieces, and what is
 /// between them.
-const RIGHT: usize = 7;
+pub(super) const RIGHT: usize = 7;
 
 /// The row under a floating composer's text: the composer's window, and each side's cells and spans,
 /// the unused ones empty.
@@ -95,7 +96,7 @@ fn row<'a>(editor: &Editor, natives: &'a NativeSessions, id: WindowId) -> Option
         let shown = before && !after.is_empty();
         faint(if shown { BETWEEN } else { "" })
     };
-    let left = [
+    let mut left = [
         faint(INDENT),
         Span {
             text: parts.mode,
@@ -117,6 +118,11 @@ fn row<'a>(editor: &Editor, natives: &'a NativeSessions, id: WindowId) -> Option
     ];
     let goes = natives.attaches(host);
     let mut right = sends(&band, says, goes.is_some_and(|goes| goes.warns));
+    if says.outcome == Outcome::Runs {
+        left = shell::left(natives.side_unread(host));
+        let taken = left.iter().map(|span| cells_of(span.text)).sum();
+        right = shell::right(says, cells.columns, taken);
+    }
     let above = goes.and(attached_of(editor, host));
     let words = |goes: &'a Attaches, room| Span {
         text: goes.at(room),
@@ -238,7 +244,10 @@ pub(in crate::app::draw::tiled) fn footer(
     natives: &NativeSessions,
     host: BufferId,
 ) -> Option<String> {
-    let (_, band, _) = band(editor, natives, host)?;
+    let (_, band, says) = band(editor, natives, host)?;
+    if says.outcome == Outcome::Runs {
+        return Some(shell::WORD.to_owned());
+    }
     let parts = &band.left;
     let mode = format!("{}{}{}", parts.mode, parts.strayed, parts.then);
     let side = if band.side { SIDE } else { "" };
@@ -253,10 +262,18 @@ pub(in crate::app::draw::tiled) fn footer(
 /// The face of composer `id`'s float's edge: the card in use's while the keys go to it and oso has the
 /// `focus`, so that the side of the conversation they go to is plain to see; else a card's beside it
 /// (ADR 0308), also while they go to the request's line above it (ADR 0353). The mode's colour is its
-/// words' alone.
-pub(super) fn edge_face(editor: &Editor, focus: bool, id: WindowId) -> Face {
+/// words' alone; a shell command has an edge of its own in place of the card in use's (ADR 0374).
+pub(super) fn edge_face(
+    editor: &Editor,
+    natives: Option<&NativeSessions>,
+    focus: bool,
+    id: WindowId,
+) -> Face {
     if focus && editor.window().id() == id {
-        Face::PaneEdgeFocused
+        match shell::runs(editor, natives, id) {
+            true => Face::ComposerShell,
+            false => Face::PaneEdgeFocused,
+        }
     } else {
         Face::PaneEdge
     }
@@ -289,12 +306,14 @@ pub(in crate::app::draw) fn mark<'a>(
 }
 
 /// The spans of `says`' mark, the mark in the face of its kind and a space after it: a send's in
-/// the float's text, a queue's dim, a put back's as information (ADR 0308, Q4).
+/// the float's text, a queue's dim, a put back's as information (ADR 0308, Q4); a shell command's is a
+/// blank, as its own `!` says it.
 fn mark_spans(says: &Says) -> [Span<'static>; 2] {
     let face = match says.outcome.mark_kind() {
         MarkKind::Sends | MarkKind::Steers => Face::Float,
         MarkKind::Queues => Face::Prompt,
         MarkKind::PutsBack => Face::DiagnosticInfo,
+        MarkKind::Runs => Face::Text,
     };
     [
         Span {
@@ -308,14 +327,14 @@ fn mark_spans(says: &Says) -> [Span<'static>; 2] {
     ]
 }
 
-fn faint(text: &str) -> Span<'_> {
+pub(super) fn faint(text: &str) -> Span<'_> {
     Span {
         text,
         face: Face::SessionFaint,
     }
 }
 
-fn span(piece: &Piece) -> Span<'_> {
+pub(super) fn span(piece: &Piece) -> Span<'_> {
     let face = match piece {
         Piece::Key(_) => Face::Key,
         Piece::Words(_) => Face::SessionFaint,
@@ -336,4 +355,4 @@ fn unusable(piece: &Piece) -> Span<'_> {
 }
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;

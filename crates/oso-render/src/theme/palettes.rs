@@ -163,6 +163,8 @@ pub(super) enum Name {
     FgTool,
     FgInlineCode,
     FgRunning,
+    /// A shell command in a session's composer (ADR 0374): its edge, its `!` and its word.
+    FgShell,
     /// The bar beside what an agent wrote to start a session, and who it is from (ADR 0327).
     FgBriefMark,
     /// A badge and its chip, by what its tool does.
@@ -320,6 +322,7 @@ pub(super) fn dark(name: Name) -> Color {
         BgSaid => rgb(0x25262b),
         FgBriefMark => rgb(0xdcb6ff),
         FgTool => rgb(0xff9ccf),
+        FgShell => rgb(0xff74c4),
         FgInlineCode => rgb(0xa1a7eb),
         FgRunning => rgb(0xa8e03c),
         FgIconRead => rgb(0x8ab4ff),
@@ -427,6 +430,7 @@ pub(super) fn light(name: Name) -> Color {
         BgSaid => rgb(0xddddda),
         FgBriefMark => rgb(0x6a1b84),
         FgTool => rgb(0xbf1a5e),
+        FgShell => rgb(0xc4137f),
         FgInlineCode => rgb(0x3837c0),
         FgRunning => rgb(0x2e7a1c),
         FgIconRead => rgb(0x1a46ad),
@@ -539,6 +543,7 @@ pub(super) fn dusk(name: Name) -> Color {
         BgSaid => rgb(0x2a2a31),
         FgBriefMark => rgb(0xe4c0ff),
         FgTool => rgb(0xffaade),
+        FgShell => rgb(0xff8ed0),
         FgInlineCode => rgb(0xc4f2ff),
         FgRunning => rgb(0xa8f07c),
         FgIconRead => rgb(0xc4d4ff),

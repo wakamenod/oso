@@ -118,6 +118,7 @@ pub oso_render::Face::CompletionName
 pub oso_render::Face::CompletionNameMatch
 pub oso_render::Face::CompletionPrompt
 pub oso_render::Face::CompletionSelected
+pub oso_render::Face::ComposerShell
 pub oso_render::Face::CurrentLine
 pub oso_render::Face::Cursor
 pub oso_render::Face::DiagnosticError

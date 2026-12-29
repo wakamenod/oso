@@ -512,6 +512,9 @@ pub enum Face {
     /// The edge of the card in use (ADR 0298), and of a float the keys go to: its foreground, the
     /// accent, at 4.5:1 on the text's background (ADR 0326). Drawn wider than any other edge.
     PaneEdgeFocused,
+    /// A shell command in a session's composer (ADR 0374): its float's edge while the keys go to it,
+    /// its `!` and the word in the row under it.
+    ComposerShell,
     /// A place in a file that a run's output names (ADR 0361): in the informing blue, underlined.
     RunPlace,
     /// A header's pill and its name while what is typed goes to the device its window shows (ADR
