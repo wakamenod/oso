@@ -19,6 +19,9 @@ use super::rules::RuleSet;
 use super::screen::Evidence;
 use super::state::{Reason, Target};
 
+/// The question dialog as Claude Code 2.1.358 draws it.
+mod ask;
+
 const IDLE: Target = Target::Idle { visible: false };
 
 /// Each screen, its title, the verdict it must give and the rule that gives it.

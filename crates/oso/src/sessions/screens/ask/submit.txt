@@ -1,0 +1,108 @@
+=== 100x50
+❯ Ask me.
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  Ask  Colour   Shape   Submit
+
+  Colour:  Not answered
+  Shape:   Not answered
+
+  ❯ 1. Submit answers
+    2. Cancel
+
+  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel
+=== 60x50
+❯ Ask me.
+
+────────────────────────────────────────────────────────────
+  Ask  Colour   Shape   Submit
+
+  Colour:  Not answered
+  Shape:   Not answered
+
+  ❯ 1. Submit answers
+    2. Cancel
+
+  ←/→ to switch · enter to select · esc to cancel
+=== 56x50
+❯ Ask me.
+
+────────────────────────────────────────────────────────
+  Ask  Colour   Shape   Submit
+
+  Colour:  Not answered
+  Shape:   Not answered
+
+  ❯ 1. Submit answers
+    2. Cancel
+
+  ←/→ to switch · enter to select · esc to cancel
+=== 48x50
+❯ Ask me.
+
+────────────────────────────────────────────────
+  Ask  Colour   Shape   Submit
+
+  Colour:  Not answered
+  Shape:   Not answered
+
+  ❯ 1. Submit answers
+    2. Cancel
+
+  enter to select · esc to cancel
+=== 40x50
+❯ Ask me.
+
+────────────────────────────────────────
+  Ask  Colour   Shape   Submit
+
+  Colour:  Not answered
+  Shape:   Not answered
+
+  ❯ 1. Submit answers
+    2. Cancel
+
+  enter to select · esc to cancel
+=== 34x50
+❯ Ask me.
+
+──────────────────────────────────
+  Ask  Colour   Shape   Submit
+
+  Colour:  Not answered
+  Shape:   Not answered
+
+  ❯ 1. Submit answers
+    2. Cancel
+
+  esc to cancel
+=== 30x50
+❯ Ask me.
+
+──────────────────────────────
+  Ask  Colour   Shape
+   Submit
+
+  Colour:  Not answered
+  Shape:   Not answered
+
+  ❯ 1. Submit answers
+    2. Cancel
+
+  esc to cancel
+=== 24x50
+❯ Ask me.
+
+────────────────────────
+  Ask  Colour   Shape
+   Submit
+
+  Colour:
+  Not answered
+  Shape:
+  Not answered
+
+  ❯ 1. Submit answers
+    2. Cancel
+
+  esc to cancel

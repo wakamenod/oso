@@ -1,8 +1,8 @@
 # The rules that tell a hosted Claude Code session's state from its screen (ADR 0121).
 # Written against the TUI of Claude Code 2.1.322 and the screens in `screens/`, the startup dialogs
-# (`mcp-server-approval`, `onboarding-theme`) against 2.1.346; the format is in
-# docs/dev/agent-rules.md. A rule in agent-rules/claude.toml, in oso's configuration directory,
-# replaces the one here of the same name, and `disable = true` there removes one.
+# (`mcp-server-approval`, `onboarding-theme`) against 2.1.346 and `ask` against 2.1.358; the format
+# is in docs/dev/agent-rules.md. A rule in agent-rules/claude.toml, in oso's configuration
+# directory, replaces the one here of the same name, and `disable = true` there removes one.
 #
 # Needs input is strict: only a rule that knows a dialog sets it. An unknown prompt is idle.
 # Every hold rule ranks below every needs-input rule, so that no view hides a dialog.
@@ -79,6 +79,22 @@ any = [
 ]
 recap = '^\s*([^❯\s].*\?)\s*$'
 recap_region = "prompt_box"
+
+# The question dialog as Claude Code 2.1.358 draws it, also with several questions, their last page
+# and a question of many answers. A narrow pane drops hints from its footer, down to `esc to cancel`
+# alone, which says little. So the dialog is all that is below the last rule: its header `Ask` first,
+# an option at `❯`, and the footer's `esc to cancel` last, at a row's start or after a `·`. A row
+# that begins with `⏺` or `❯` is the transcript's: the dialog's are all indented.
+[[rule]]
+name = "ask"
+state = "needs_input"
+reason = "question"
+priority = 918
+region = "after_last_rule"
+line_regex = ['^\s+❯\s+\S']
+regex = ['\A {2}Ask(?: · |  )\S', '(?:·|\n)\s*esc\s+to\s+cancel\s*\z']
+not = [{ line_regex = ['^[⏺❯]'] }]
+recap = '^ {2}(?:│ )?([^❯│\s].*\?)\s*$'
 
 # Before the first prompt: a project's `.mcp.json` names servers the person has not answered for.
 # One server's footer is `enter to confirm · esc to reject`, several servers' `space to select ·
