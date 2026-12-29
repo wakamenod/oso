@@ -490,10 +490,13 @@ fn c_o_is_undefined_in_a_prompt_of_one_line() {
     assert_eq!(marked(&editor), "a|b");
 }
 
-/// `DEL` in a Python line's indentation goes back a level (ADR 0347), but not with a count or
+/// `DEL` in a Python or Haskell line's indentation goes back a level (ADR 0347, ADR 0375), but not with a count or
 /// another command's direction, in the text, or with a region shown, and undoes in one step.
 #[test]
-fn del_goes_back_a_level_in_python_only() {
+fn del_goes_back_a_level_in_python_and_haskell_only() {
+    let (mut dispatcher, mut editor) = at(Mode::Haskell, "f = do\n  if a\n    then b\n    |c");
+    send(&mut dispatcher, &mut editor, "DEL");
+    assert_eq!(marked(&editor), "f = do\n  if a\n    then b\n  |c");
     let text = "if a:\n    if b:\n        |c";
     let back = "if a:\n    if b:\n    |c";
     let one = "if a:\n    if b:\n       |c";

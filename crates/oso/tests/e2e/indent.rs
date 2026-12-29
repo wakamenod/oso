@@ -3,7 +3,8 @@
 //! typed `}` goes under its opener, and a keyboard macro that types code replays with the same
 //! indentation; `C-M-\` reindents a region, `C-x TAB`'s arrows shift one as one undo step, and
 //! `M-m` goes past a line's indentation. In a Dart file (ADR 0343), `RET`, `TAB` and a typed
-//! closer go by Dart's rules, at two spaces, and in a Swift file (ADR 0346) by Swift's, at four.
+//! closer go by Dart's rules, at two spaces, and in a Swift file (ADR 0346) by Swift's, at four. In a
+//! Haskell file (ADR 0375), `TAB` and `DEL` go through the places a line could take.
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test. The rules and
 //! each command's cases have their own tests.
@@ -159,4 +160,32 @@ fn ret_tab_and_a_typed_closer_indent_a_swift_file() {
     // A typed closer first on its line goes under its opener's line.
     app.send_keys("C-e C-j SPC SPC SPC SPC SPC }");
     assert_eq!(rows(&mut app, 7)[6], "}");
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn ret_tab_and_del_go_through_the_places_of_a_haskell_line() {
+    let scratch = Scratch::new("indent-haskell");
+    let file = scratch.write("Main.hs", b"");
+    let mut app = App::start(Some(&file), scratch.path());
+    app.wait_until_ready();
+
+    // After a `do`, and another item of it.
+    app.send_keys("f SPC = SPC d o RET a RET b RET");
+    // The `where` is typed at the items' column: `TAB` goes on to the next place, and round.
+    app.send_keys("w h e r e");
+    assert_eq!(
+        rows(&mut app, 4),
+        json!(["f = do", "  a", "  b", "  where"])
+    );
+    app.send_keys("TAB");
+    assert_eq!(rows(&mut app, 4)[3], "    where");
+    app.send_keys("TAB TAB");
+    assert_eq!(rows(&mut app, 4)[3], "  where");
+
+    // `DEL` in the indentation goes one place outwards, and in the text deletes a character.
+    app.send_keys("RET x M-m DEL");
+    assert_eq!(rows(&mut app, 5)[4], "  x");
+    app.send_keys("C-e DEL");
+    assert_eq!(rows(&mut app, 5)[4], "  ");
 }

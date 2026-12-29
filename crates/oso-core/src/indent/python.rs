@@ -22,11 +22,9 @@ mod words;
 pub(crate) use words::may_start_with_clause;
 use words::{Clause, LEAVING, Str, clause, lead, starts_statement, starts_with_any, string_end};
 
-use super::pass::{
-    self, Columns, Head, Lexer, MAX_COLUMN, MAX_DEPTH, is_word_byte, starts_with_word,
-};
-use super::{Answer, Budget, Settings};
-use crate::rope::Rope;
+use super::pass::{Columns, Head, Lexer, MAX_COLUMN, MAX_DEPTH, is_word_byte, starts_with_word};
+use super::places::Places;
+use super::{Answer, Settings};
 
 /// What a compound statement is, as far as the clauses after it care.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -431,7 +429,7 @@ impl Python {
     }
 
     /// What a line that starts with `head` could take, or none if the rules cannot tell.
-    fn places(&self, head: &[u8]) -> Option<Places> {
+    pub(super) fn places(&self, head: &[u8]) -> Option<Places> {
         if self.string.is_some() {
             return None;
         }
@@ -463,38 +461,4 @@ impl Python {
         }
         Some(places)
     }
-}
-
-/// The columns one line could take.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(crate) struct Places {
-    /// Those `TAB` cycles it through, the deepest first: one in a bracket or after a `\`.
-    pub(crate) stops: Vec<usize>,
-    /// Those `DEL` goes back through, whatever the line starts with.
-    pub(crate) levels: Vec<usize>,
-    /// If it starts with `else` or another clause's word, those of the blocks that can take it,
-    /// the nearest first.
-    pub(crate) clause: Vec<usize>,
-}
-
-/// The places of each of `rows`, ascending, in one pass: none inside a string, or past the
-/// reach or the budget.
-pub(super) fn places(
-    rope: &Rope,
-    settings: Settings,
-    rows: &[usize],
-    budget: &mut Budget,
-) -> Vec<Option<Places>> {
-    let mut pass = None;
-    rows.iter()
-        .map(|&row| {
-            let at = rope.line_start(row);
-            let mut reached =
-                pass::pass_at::<Python>(rope, settings, at, pass.take(), false, budget)?;
-            let head = reached.head(settings, budget);
-            let places = head.and_then(|head| reached.lexer.places(head.text()));
-            pass = Some(reached);
-            places
-        })
-        .collect()
 }
