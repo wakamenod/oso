@@ -125,7 +125,7 @@ pub(super) fn without_userinfo(address: &str) -> String {
 
 /// A site's text on one line, as a prompt's label shows it: no control, bidi or invisible
 /// character, white space folded, at most [`MOST_SAID`] characters, with `…` past them.
-pub(super) fn one_line(text: &str) -> String {
+pub(in crate::app) fn one_line(text: &str) -> String {
     let mut out = String::new();
     let mut count = 0;
     for c in text.chars().filter(|&c| !is_invisible(c)) {

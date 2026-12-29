@@ -19,22 +19,21 @@
 //! - The question names the agent as oso knows it, cleaned, and drops keys in its first
 //!   moments, as the install's does (B7b).
 
-use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use oso_browser::PageId;
 use oso_core::buffer::BufferId;
-use oso_core::complete::Candidate;
-use oso_core::editor::{BrowserRequest, CompletionStyle, Editor};
+use oso_core::editor::{BrowserRequest, Editor};
 use oso_core::minibuffer::PromptId;
 
 use super::super::super::App;
-use super::super::names::{host_of, one_line};
+use super::super::super::agent::borrowers::{Borrower, not_connected};
+use super::super::names::host_of;
 use super::super::pages::Page;
 use super::super::sites::Label;
 use super::lend_frames::Listing;
 use crate::channel::Connection;
-use crate::commands::browser::page::{LEND_ANSWER, LEND_YES};
+use crate::commands::browser::page::{LEND_ANSWER, LEND_PROMPT, LEND_YES};
 
 /// Said as a lending question has no room for all it says.
 const TOO_NARROW: &str =
@@ -67,8 +66,8 @@ pub(super) struct Lending {
 pub(super) enum Stage {
     /// The hosts of its frames are being listed, to name them in the question.
     Listing(Listing),
-    /// Several agents are connected: the person chooses one of these rows.
-    Choosing(Vec<(String, Connection)>),
+    /// Several can be lent to: the person chooses one of these rows.
+    Choosing(Vec<Borrower>),
     /// The question whether to lend to `connection`, called `name`, and when it opened.
     Asking {
         connection: Connection,
@@ -97,7 +96,7 @@ impl App {
     }
 
     /// `browser-lend-page`: ends the page's loan if it is lent; else asks whom to lend it to,
-    /// when several agents are connected, and whether to.
+    /// when there are several, connected or not, and whether to.
     fn lend_or_end(&mut self, buffer: BufferId) {
         if self.end_loan(buffer, "the person ended it") {
             return;
@@ -120,31 +119,18 @@ impl App {
             Ok(site) => site,
             Err(why) => return self.editor.echo(why),
         };
-        let agents = self.agents_to_lend_to();
-        match agents.as_slice() {
+        let borrowers = self.borrowers();
+        match borrowers.as_slice() {
             [] => self
                 .editor
                 .echo("No agent is connected: agent-channel-start lets one connect"),
-            [(name, connection)] => {
-                let (name, connection) = (name.clone(), *connection);
-                self.ask_to_lend(buffer, site, connection, name);
-            }
+            [borrower] => self.lend_to_borrower(buffer, site, borrower),
             _ => {
-                let items: Arc<[Candidate]> = (agents.iter())
-                    .map(|(name, _)| Candidate::new(name.as_str(), "", ""))
-                    .collect();
-                let style = CompletionStyle {
-                    given_order: true,
-                    ..CompletionStyle::default()
-                };
-                self.dispatcher
-                    .read_for_host(&mut self.editor, LEND_ANSWER, |editor| {
-                        editor.open_completion_as("Lend to agent: ", "", items, style)
-                    });
+                self.choose_borrower(LEND_PROMPT, LEND_ANSWER, &borrowers);
                 self.browser.agent.lending = Some(Lending {
                     buffer,
                     site,
-                    stage: Stage::Choosing(agents),
+                    stage: Stage::Choosing(borrowers),
                 });
             }
         }
@@ -152,22 +138,17 @@ impl App {
 
     /// The name the person knows `connection` by, on one plain line, as a lending names it.
     pub(super) fn agent_named(&self, connection: Connection) -> String {
-        (self.agents_to_lend_to().into_iter())
-            .find(|(_, held)| *held == connection)
-            .map_or_else(|| "an agent".to_owned(), |(name, _)| name)
+        (self.borrowers().into_iter())
+            .find(|borrower| self.borrower_connection(borrower) == Some(connection))
+            .map_or_else(|| "an agent".to_owned(), |borrower| borrower.name)
     }
 
-    /// The agents let in, each with a name unlike the others', on one plain line.
-    fn agents_to_lend_to(&self) -> Vec<(String, Connection)> {
-        let mut named: Vec<(String, Connection)> = Vec::new();
-        for (name, connection) in self.agents_named() {
-            let mut name = one_line(&name);
-            if named.iter().any(|(taken, _)| *taken == name) {
-                name = format!("{name} <{}>", connection.number);
-            }
-            named.push((name, connection));
+    /// Asks whether to lend to `borrower`, or says why it cannot be lent to now.
+    fn lend_to_borrower(&mut self, buffer: BufferId, site: String, borrower: &Borrower) {
+        match self.borrower_connection(borrower) {
+            Some(connection) => self.ask_to_lend(buffer, site, connection, borrower.name.clone()),
+            None => self.editor.echo(not_connected(&borrower.name)),
         }
-        named
     }
 
     /// The person chose the agent `row` names.
@@ -176,7 +157,7 @@ impl App {
             Some(Lending {
                 stage: Stage::Choosing(rows),
                 ..
-            }) => rows.iter().find(|(name, _)| name == row).cloned(),
+            }) => rows.iter().find(|chosen| chosen.name == row).cloned(),
             _ => {
                 return self
                     .editor
@@ -187,9 +168,7 @@ impl App {
             return;
         };
         match chosen {
-            Some((name, connection)) => {
-                self.ask_to_lend(lending.buffer, lending.site, connection, name);
-            }
+            Some(borrower) => self.lend_to_borrower(lending.buffer, lending.site, &borrower),
             None => self
                 .editor
                 .echo("No agent connected has that name: nothing was lent"),

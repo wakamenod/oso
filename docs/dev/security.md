@@ -3692,8 +3692,10 @@ and text. ADR 0206 decides what follows, and its steps B1 to B7 build it. Points
   download, so none of those follows an agent's act; what it types goes to the page only as a
   string argument. A person's page reaches an agent only while the person lends it (B6c,
   `browser-lend-page`, `Person`, after a `y` that names the agent and says it acts as them and
-  sees what the page shows), to one connection, for one host and port: the loan ends when the
-  page's main frame shows another, when the agent leaves or the channel stops, when the page
+  sees what the page shows), to one connection, for one host and port. The choice of whom also
+  lists running sessions that are not connected (`app/agent/borrowers.rs`): choosing one lends
+  nothing, and neither the list nor the choice connects or tells an agent anything. The loan ends
+  when the page's main frame shows another, when the agent leaves or the channel stops, when the page
   closes, at a restart and when the person ends it. Besides loans, every connection may read,
   and take the picture of, the person's pages on the sites `[browser] agent_read_sites` lists
   (ADR 0293), never act on them: the setting applies only from oso's start, from a file no group

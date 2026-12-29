@@ -25,7 +25,8 @@
   before `dlopen` (the author, 2026-12-17, "Loading"); a script of oso's before 1Password's
   service worker, and the kept service workers deleted when it changes (the author, 2026-12-22,
   "1Password's tabs"); a typed name is a host only under a top-level domain, from an embedded list
-  (the author, 2026-12-22, "Top-level domains" in B4a)
+  (the author, 2026-12-22, "Top-level domains" in B4a); whom a page can be lent to (the author,
+  2026-12-29, "B6c")
 - Date: 2026-11-30
 
 ## Context
@@ -2562,6 +2563,23 @@ page opens within a second of the agent's act is dismissed, not asked (Q5).
   name past 24 characters loses its middle (`session start-…end-of-name`); `*Agent*` keeps the
   whole name from the connection's row. A lending whose question the frame as it is would cut
   asks nothing and lends nothing, and the echo area says the window is too narrow to ask.
+  *Amended (whom the choice holds, 2026-12-29):* it held only connected agents, and one alone was
+  asked about with no choice. After a restart that could be another session than the one the person
+  talked with, which was not connected and could not be chosen. Now (`app/agent/borrowers.rs`):
+  - It holds every agent let in and every session that runs. A session whose oso tools are not
+    connected has its row with the reason; choosing it lends nothing, and the echo area says to
+    ask it to look at oso's browser pages and lend again (the author, 2026-12-29). There is no
+    loan that waits: a loan is to a connection only.
+  - With more than one it is always shown, also if only one is connected (the author,
+    2026-12-29). One alone goes straight to the question, which names it, or to that reason.
+  - A device is lent by the same rule (the author, 2026-12-29;
+    [ADR 0357](0357-a-device-pane.md), step 7).
+  - First comes the session the frame's tree's selected window shows, then those other windows
+    show, those of the space in front, those elsewhere, and agents from outside oso. In each
+    group the one that changed last is first. Each row says where it is.
+  - Nothing tells an agent that it could be lent to, or connects one. With the channel off there
+    is no choice, as no session can connect then: "No agent is connected: agent-channel-start
+    lets one connect" stays.
 - **A loan is of a site**, the host in ASCII, lowercased, and the port if the address names
   one (`127.0.0.1:8765`), not the scheme: stricter than Q4's host, as another port on a host is
   another service (the author's choice, 2026-12-02). It ends when the page's main frame shows another site (`Event::Address`),

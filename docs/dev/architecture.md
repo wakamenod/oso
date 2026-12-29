@@ -519,9 +519,10 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   on a node in an isolated world, never input events; and each act is a row of
   `*Browser log*`. A person's page lent to an agent (`agent/lending.rs`, B6c) keeps its
   `Page`, with a `Loan` of a connection and a site; the agent reaches it as its own, and each
-  act on it guards it in CEF for a second (`Cef::guard_page`, `Refusal::Guarded`). The
-  person's pages on the sites `[browser] agent_read_sites` lists are read, and pictured, by
-  every connection, unlent (`agent/readable.rs`, ADR 0293): the launch's list applies once the
+  act on it guards it in CEF for a second (`Cef::guard_page`, `Refusal::Guarded`).
+  `app/agent/borrowers.rs` says whom it can be lent to, sessions with no connection too, and
+  reads which; it knows nothing of pages. The person's pages on the sites
+  `[browser] agent_read_sites` lists are read, and pictured, by every connection, unlent (`agent/readable.rs`, ADR 0293): the launch's list applies once the
   person said `y` to it, kept by `agent/remembered.rs` as `browser/read-sites`. The person's
   own extensions (`own.rs`, ADR 0311) are asked about the same way, before CEF starts, which
   waits for the answer; those let in are kept as `browser/own-extensions` and given to
