@@ -90,7 +90,7 @@ mod tests {
 
     #[test]
     fn a_theme_is_dark_by_its_kind_not_its_name() {
-        let names = super::super::configuration::theme_names();
+        let names = super::super::configuration::theme_names(&themes());
         let mut editor = Editor::with_buffer(Buffer::from_text("a.txt", ""));
         let drawn: Vec<_> = (0..names.len())
             .map(|index| {

@@ -363,7 +363,8 @@ impl App {
             previews::sweep_after_start();
         }
         let mut editor = starting_editor();
-        let themes = configuration::theme_names();
+        let built_in = oso_render::theme::themes();
+        let themes = configuration::theme_names(&built_in);
         let configuration = configuration::Configuration::new(&themes);
         let remembered_theme = shown_theme::ShownTheme::first(configuration.default_theme());
         editor.set_themes(themes.clone(), 0);
@@ -428,7 +429,7 @@ impl App {
             theme_writer: theme_file::Writer::start(theme_directory.clone()),
             themes,
             remembered_theme,
-            fonts: fonts::Fonts::default(),
+            fonts: fonts::Fonts::named_by(&built_in),
             lister,
             dired: dired::Listings::default(),
             projects,

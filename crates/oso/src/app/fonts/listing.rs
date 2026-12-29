@@ -1,7 +1,8 @@
 //! The rows of `set-font`'s prompt (ADR 0338): as it opens, the installed monospaced families are
 //! listed on a thread of their own, `oso-font-list`, as reading each family's font takes tens of
 //! milliseconds; the prompt says it waits until they come, and what is typed meanwhile stays.
-//! The families `[ui] font` names come first, then the rest from A to Z.
+//! The families the theme names come first (ADR 0376), then `[ui] font`'s, then the rest from A
+//! to Z.
 //!
 //! Must not depend on: key presses or how a frame is drawn.
 
@@ -11,8 +12,9 @@ use oso_core::complete::Candidate;
 use oso_core::minibuffer::{Kind, PromptId};
 
 use super::super::{App, UserEvent};
+use super::Settled;
 use crate::commands::fonts::{FONT_HISTORY, FONTS_LIST};
-use crate::text::{Families, Used};
+use crate::text;
 
 /// What the listing for the prompt is at.
 #[derive(Debug, Default)]
@@ -23,13 +25,14 @@ pub(super) struct Listing {
     number: u64,
 }
 
-/// The rows for `families`, installed and monospaced: those of `configured` first, in its order,
-/// then the rest from A to Z, case ignored; `used`, the family drawn in, said to be so, and each
-/// configured one too.
-fn rows(families: &[String], configured: &Families, used: Option<&str>) -> Arc<[Candidate]> {
-    let configured: &[String] = configured.as_deref().unwrap_or_default();
-    let named = |family: &str| (configured.iter()).any(|name| name.eq_ignore_ascii_case(family));
-    let first = (configured.iter()).filter_map(|name| {
+/// The rows for `families`, installed and monospaced: those the theme names first, in its order,
+/// then `[ui] font`'s in its own, then the rest from A to Z, case ignored; `used`, the family
+/// drawn in, said to be so, and each one named too, with what names it.
+fn rows(families: &[String], settled: &Settled, used: Option<&str>) -> Arc<[Candidate]> {
+    let lists = [&settled.theme, &settled.configured];
+    let named = |family: &str| lists.iter().any(|list| text::names(list, family));
+    let first = (lists.iter().copied().flatten()).flat_map(|list| list.iter());
+    let first = first.filter_map(|name| {
         families
             .iter()
             .find(|family| family.eq_ignore_ascii_case(name))
@@ -44,14 +47,18 @@ fn rows(families: &[String], configured: &Families, used: Option<&str>) -> Arc<[
     }
     (rows.into_iter())
         .map(|family| {
-            let in_use = used.is_some_and(|used| used.eq_ignore_ascii_case(family));
-            let annotation = match (in_use, named(family)) {
-                (true, true) => "in use, [ui] font",
-                (true, false) => "in use",
-                (false, true) => "[ui] font",
-                (false, false) => "",
-            };
-            Candidate::new(family.as_str(), "", annotation)
+            let notes = [
+                (
+                    used.is_some_and(|used| used.eq_ignore_ascii_case(family)),
+                    "in use",
+                ),
+                (text::names(&settled.theme, family), "the theme's"),
+                (text::names(&settled.configured, family), "[ui] font"),
+            ];
+            let notes: Vec<&str> = (notes.into_iter())
+                .filter_map(|(is, note)| is.then_some(note))
+                .collect();
+            Candidate::new(family.as_str(), "", notes.join(", "))
         })
         .collect()
 }
@@ -111,12 +118,8 @@ impl App {
         let Some(prompt) = listing.asked else {
             return;
         };
-        let used = self.view.as_ref().and_then(|view| match &view.font_used {
-            Used::Named { family, .. } => Some(family.clone()),
-            Used::Default(family) => Some((*family).to_owned()),
-            Used::Nothing => None,
-        });
-        let items = rows(&families, &self.fonts.configured, used.as_deref());
+        let used = self.view.as_ref().and_then(|view| view.font_used.family());
+        let items = rows(&families, &self.settled_fonts(), used);
         self.editor.set_listed(FONTS_LIST, Arc::clone(&items));
         self.editor.give_rows(prompt, items, false);
         let innermost = self.editor.prompt().map(oso_core::minibuffer::Prompt::id);
@@ -129,14 +132,29 @@ impl App {
 
 #[cfg(test)]
 mod tests {
-    use super::rows;
+    use super::{Settled, rows};
     use crate::text::Families;
 
     fn texts(families: &[&str], configured: &[&str], used: Option<&str>) -> Vec<String> {
-        let families: Vec<String> = families.iter().map(|&family| family.to_owned()).collect();
-        let configured: Families = (!configured.is_empty())
-            .then(|| configured.iter().map(|&family| family.to_owned()).collect());
-        rows(&families, &configured, used)
+        themed(families, &[], configured, used)
+    }
+
+    fn themed(
+        families: &[&str],
+        theme: &[&str],
+        configured: &[&str],
+        used: Option<&str>,
+    ) -> Vec<String> {
+        let owned = |names: &[&str]| -> Vec<String> {
+            names.iter().map(|&family| family.to_owned()).collect()
+        };
+        let named =
+            |names: &[&str]| -> Families { (!names.is_empty()).then(|| owned(names).into()) };
+        let settled = Settled {
+            theme: named(theme),
+            configured: named(configured),
+        };
+        rows(&owned(families), &settled, used)
             .iter()
             .map(|row| format!("{} {}", row.text(), row.annotation()))
             .map(|row| row.trim_end().to_owned())
@@ -158,6 +176,23 @@ mod tests {
                 "andale Mono",
                 "Courier New",
                 "Menlo",
+            ]
+        );
+    }
+
+    #[test]
+    fn the_themes_families_come_before_the_configured_ones() {
+        assert_eq!(
+            themed(
+                &["Menlo", "Monaco", "PT Mono"],
+                &["Missing", "PT Mono"],
+                &["Monaco", "pt mono"],
+                Some("PT Mono")
+            ),
+            [
+                "PT Mono in use, the theme's, [ui] font",
+                "Monaco [ui] font",
+                "Menlo"
             ]
         );
     }

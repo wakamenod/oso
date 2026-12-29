@@ -139,6 +139,11 @@ impl Configuration {
         (ui.font.clone(), ui.font_size, ui.line_height, ui.ligatures)
     }
 
+    /// `[theme] font`: whether the font a theme names is used (ADR 0376).
+    pub(super) fn theme_font(&self) -> bool {
+        self.in_force.theme_font
+    }
+
     /// `[git]` in force, for the next run of git with hooks (ADR 0127, step 1b).
     pub(super) fn git(&self) -> &crate::config::GitSettings {
         &self.in_force.git
@@ -541,9 +546,11 @@ impl App {
     }
 }
 
-/// The renderer's themes, each a name and what it is, the default first (ADR 0089).
-pub(super) fn theme_names() -> Vec<(&'static str, &'static str)> {
-    oso_render::theme::themes()
+/// The renderer's `themes`, each a name and what it is, the default first (ADR 0089).
+pub(super) fn theme_names(
+    themes: &[oso_render::theme::Theme],
+) -> Vec<(&'static str, &'static str)> {
+    themes
         .iter()
         .map(|theme| {
             let kind = match theme.kind() {
@@ -576,6 +583,8 @@ fn plain_settings(editor: &mut Editor, in_force: &InForce) {
 
 #[cfg(test)]
 mod tests {
+    use oso_render::theme::themes;
+
     use super::{Configuration, theme_names};
     use crate::sessions::native::stand_in::Listed;
 
@@ -587,7 +596,7 @@ mod tests {
             (vec!["Read".to_owned()], vec![]),
             (vec![], vec![Listed::Edit]),
         ] {
-            let mut configuration = Configuration::new(&theme_names());
+            let mut configuration = Configuration::new(&theme_names(&themes()));
             configuration.in_force.spaces.answers = answers;
             configuration.in_force.spaces.answer_kinds = kinds;
             assert_eq!(configuration.take_stand_in(false), None);
@@ -596,7 +605,7 @@ mod tests {
             assert!(said.is_some_and(|said| said.contains("orchestrator-answers not applied")));
             assert!(configuration.stand_in().is_off());
         }
-        let mut none = Configuration::new(&theme_names());
+        let mut none = Configuration::new(&theme_names(&themes()));
         assert_eq!(none.take_stand_in(true), None, "nothing is listed");
     }
 }

@@ -11,6 +11,7 @@ use crate::pane::{Face, FloatFill};
 mod borrowed;
 mod edges;
 mod faces;
+mod fonts;
 mod order;
 mod palettes;
 mod sources;
@@ -161,6 +162,7 @@ pub struct Theme {
     terminal: TerminalPalette,
     /// A float's background in sRGB bytes, for the host's pictures drawn on it (ADR 0253).
     float_background: [u8; 3],
+    fonts: &'static [&'static str],
 }
 
 impl Theme {
@@ -171,6 +173,12 @@ impl Theme {
 
     pub fn kind(&self) -> Kind {
         self.kind
+    }
+
+    /// The font families it asks for its text, the first installed one to be used; none where
+    /// it leaves the font to the settings (ADR 0376).
+    pub fn fonts(&self) -> &'static [&'static str] {
+        self.fonts
     }
 
     /// Its colours as a terminal's engine is given them (ADR 0120).
@@ -293,6 +301,7 @@ impl Theme {
             text: source.text,
             terminal,
             float_background: bytes(Face::Float, |(_, bg)| bg),
+            fonts: source.fonts,
         }
     }
 }
