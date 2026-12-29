@@ -32,6 +32,7 @@ use oso_platform::process::{self, Executable, Sink, Source, Spawn};
 
 use super::text::{Decoder, End};
 use crate::app::runs::Results;
+use crate::app::runs::built::{self, Built};
 use crate::app::runs::program::{PYTHON, Program, outside};
 use crate::app::runs::read::{Reader, split_front};
 use crate::app::runs::results::{self, TestTool};
@@ -78,6 +79,8 @@ pub(crate) enum ShellEvent {
         end: End,
         text: RunText,
         results: Option<Results>,
+        /// The programs that cargo built, of a run that was asked to tell them.
+        built: Vec<Built>,
     },
 }
 
@@ -99,6 +102,9 @@ pub(in crate::app) enum What {
         words: Vec<String>,
         /// The tool whose tests it runs, by which its output is read.
         tests: Option<TestTool>,
+        /// The variable that is set to `true` for it, if it is cargo's build of a program to be debugged
+        /// (ADR 0371), whose lines for programs are read and not shown.
+        builds: Option<String>,
         trust: TrustedRoot,
         /// The roots that the person trusts as it starts, for a worktree's main repository.
         trusted: Vec<PathBuf>,
@@ -160,6 +166,7 @@ pub(in crate::app) fn run(
                 end: End::Failed(why),
                 text: RunText::default(),
                 results: None,
+                built: Vec::new(),
             });
             return;
         }
@@ -171,7 +178,7 @@ pub(in crate::app) fn run(
             long.kill();
         }
     }
-    let (status, (mut text, results), cut) = read(&mut long, start, controls, shared, send);
+    let (status, (mut text, results, built), cut) = read(&mut long, start, controls, shared, send);
     // What waits goes first, a piece at a time, so that no piece is past the limit.
     while start.streamed && text.text.len() > MAX_PIECE {
         send_piece(run, &mut text, shared, send);
@@ -187,8 +194,12 @@ pub(in crate::app) fn run(
         end,
         text,
         results,
+        built,
     });
 }
+
+/// The output not handed on yet, how the tests did, and what cargo built.
+type Told = (RunText, Option<Results>, Vec<Built>);
 
 /// Reads what `long` writes until it ends, as `controls` ask: how it ended, the output not
 /// handed on yet, and whether `M-!`'s passed its limit.
@@ -198,11 +209,7 @@ fn read(
     controls: &Receiver<Control>,
     shared: &Shared,
     send: Send<'_>,
-) -> (
-    Result<std::process::ExitStatus, String>,
-    (RunText, Option<Results>),
-    bool,
-) {
+) -> (Result<std::process::ExitStatus, String>, Told, bool) {
     let run = start.run;
     let started = Instant::now();
     let mut ticked = 0;
@@ -256,12 +263,14 @@ fn read(
         }
     };
     reading.add(&mut text, &decoder.finish());
-    let results = reading.finish(&mut text);
-    (status, (text, results), cut)
+    let (results, built) = reading.finish(&mut text);
+    (status, (text, results, built), cut)
 }
 
-/// What reads a command's output as it comes: a run's for its places, and one of tests for them too.
+/// What reads a command's output as it comes: a run's for its places, one of tests for them too, and
+/// cargo's build for what it built.
 struct Reading {
+    built: Option<built::Reader>,
     places: Option<Reader>,
     tests: Option<results::Reader>,
 }
@@ -272,7 +281,15 @@ impl Reading {
             What::Named { tests, .. } => tests.as_ref(),
             What::Shell(_) | What::Recipe { .. } => None,
         };
+        let builds = matches!(
+            &start.what,
+            What::Named {
+                builds: Some(_),
+                ..
+            }
+        );
         Self {
+            built: builds.then(built::Reader::default),
             places: start.read.then(Reader::default),
             tests: tests.map(TestTool::reader),
         }
@@ -280,6 +297,8 @@ impl Reading {
 
     /// Adds `piece`, whole cleaned lines, to `text`, as it is to be shown.
     fn add(&mut self, text: &mut RunText, piece: &str) {
+        let shown = (self.built.as_mut()).map(|built| built.shown(piece));
+        let piece = shown.as_deref().unwrap_or(piece);
         let places = &mut self.places;
         let mut show = |piece: &str, at: Option<&Arc<str>>| match places {
             Some(places) => places.read_in(piece, at, text),
@@ -291,11 +310,17 @@ impl Reading {
         }
     }
 
-    /// How the tests did, with what is left to show added to `text`.
-    fn finish(mut self, text: &mut RunText) -> Option<Results> {
-        let (results, rest) = self.tests.take()?.finish();
+    /// How the tests did, with what is left to show added to `text`, and what was built.
+    fn finish(mut self, text: &mut RunText) -> (Option<Results>, Vec<Built>) {
+        let built = self
+            .built
+            .take()
+            .map_or_else(Vec::new, built::Reader::finish);
+        let Some((results, rest)) = self.tests.take().map(results::Reader::finish) else {
+            return (None, built);
+        };
         self.add(text, &rest);
-        Some(results)
+        (Some(results), built)
     }
 }
 
@@ -329,6 +354,7 @@ fn program(what: &What, shell: Executable) -> Result<(Executable, Vec<OsString>)
             trust,
             trusted,
             tests: _,
+            builds: _,
         } => {
             trust.check()?;
             let program = match program {
@@ -400,10 +426,17 @@ fn spawn(start: &Start) -> Result<Long, String> {
         inherit.extend(dart.variables());
     }
     let inherit: Vec<&str> = inherit.iter().map(String::as_str).collect();
-    let set = [
+    let mut set = vec![
         ("SHELL", found.path.as_os_str()),
         ("TERM", OsStr::new("dumb")),
     ];
+    if let What::Named {
+        builds: Some(variable),
+        ..
+    } = &start.what
+    {
+        set.push((variable, OsStr::new("true")));
+    }
     let child = process::spawn(&Spawn {
         executable: &executable,
         args: &args,

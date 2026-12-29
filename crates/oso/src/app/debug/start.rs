@@ -6,21 +6,23 @@
 //!
 //! - The open files' texts are kept, and then looked at on the disk with the program, right before the
 //!   build's process starts, and looked at again once it ended.
+//! - For a `cargo run` oso runs the build itself, and cargo tells the program (`cargo`).
 //! - The program starts only if the build passed.
-//! - The texts are used only if that build made the program (`made`), or the person says that it was built
-//!   from the files as they are. Else no breakpoint is sent.
+//! - The texts are used only if that build made the program (`made`), as cargo says of its own, or the
+//!   person says that it was built from the files as they are. Else no breakpoint is sent.
 //! - A question left with `C-g` gives the start up. One start waits at a time: another takes its place.
 
 use oso_core::buffer::{BufferId, DiskState};
 use oso_core::editor::BuiltFile;
 use oso_core::minibuffer::PromptId;
 
-use super::look::{self, Looked};
+use super::cargo::{self, CargoRun};
+use super::look::{self, Looked, Wanted};
 use super::made::NoBuild;
 use super::program::{Named, Program};
 use super::{Done, MAX_SESSIONS};
 use crate::app::App;
-use crate::app::runs::Asked;
+use crate::app::runs::{Asked, Built};
 use crate::commands::debug::{BUILD, MADE, MADE_ANSWERS, REPLACE};
 use crate::git::TrustedRoot;
 
@@ -28,7 +30,12 @@ use crate::git::TrustedRoot;
 pub(super) struct Starting {
     number: u64,
     pub(super) trust: TrustedRoot,
-    named: Named,
+    /// The program, or `None` until cargo told which it is.
+    named: Option<Named>,
+    /// The `cargo run` that was typed, if it was one.
+    cargo: Option<CargoRun>,
+    /// Whether cargo compiled the program in this start's build, once it told.
+    compiled: Option<bool>,
     stage: Stage,
 }
 
@@ -59,6 +66,8 @@ struct Ready {
     /// The files whose texts were kept, as they were before the build and after it.
     files: Vec<(BuiltFile, DiskState, DiskState)>,
     now: Vec<(BuiltFile, DiskState)>,
+    /// What is not used of the project's settings of cargo.
+    unused: Vec<String>,
 }
 
 impl App {
@@ -67,9 +76,13 @@ impl App {
         if cfg!(windows) {
             return self.editor.echo("oso does not debug on Windows yet");
         }
-        let named = match Named::of(&line) {
-            Ok(named) => named,
-            Err(why) => return self.editor.echo(why),
+        let (named, cargo) = match CargoRun::of(&line) {
+            Ok(Some(run)) => (None, Some(run)),
+            Ok(None) => match Named::of(&line) {
+                Ok(named) => (Some(named), None),
+                Err(why) => return self.editor.echo(why),
+            },
+            Err(why) => return self.editor.echo_withheld_text(why),
         };
         let root = self.debug_root(buffer);
         let Some(trust) = self.run_trust(&root) else {
@@ -95,10 +108,12 @@ impl App {
             number,
             trust,
             named,
+            cargo,
+            compiled: None,
             stage,
         });
         if asks {
-            self.ask_for_build();
+            self.build_first();
         }
     }
 
@@ -119,7 +134,7 @@ impl App {
             .find(|live| live.root() == root)
         {
             Some(live) => live.end(),
-            None => self.ask_for_build(),
+            None => self.build_first(),
         }
     }
 
@@ -130,8 +145,26 @@ impl App {
             && !(self.debugger.live.iter())
                 .any(|live| Some(live.root()) == self.starting_root().as_deref())
         {
-            self.ask_for_build();
+            self.build_first();
         }
+    }
+
+    /// Runs cargo's build, or asks for the one of a program that was named.
+    fn build_first(&mut self) {
+        let Some(Starting {
+            number,
+            trust,
+            cargo: Some(run),
+            stage,
+            ..
+        }) = &mut self.debugger.starting
+        else {
+            return self.ask_for_build();
+        };
+        let build = (&*run.below, &*run.build, &*run.variable);
+        let asked = Asked::build_by_cargo(trust.path(), build, *number);
+        *stage = Stage::Before;
+        self.compile_for_debugger(asked);
     }
 
     fn starting_root(&self) -> Option<std::path::PathBuf> {
@@ -144,7 +177,7 @@ impl App {
             return;
         };
         let last = (self.editor.run_command(&root))
-            .filter(|(_, _, secret)| !secret)
+            .filter(|(_, _, secret)| !secret && !self.last_was_cargo_s(&root))
             .map(|(_, command, _)| command.to_owned());
         let Some(prompt) = self.open_host_prompt(BUILD) else {
             self.debugger.starting = None;
@@ -195,26 +228,48 @@ impl App {
         }
     }
 
-    /// The build of the start `number` ended.
-    pub(in crate::app) fn debug_build_ended(&mut self, number: u64, passed: bool) {
+    /// The build of the start `number` ended, and `built` what cargo told of, if it passed.
+    ///
+    /// # Errors
+    ///
+    /// For a person, if it passed and nothing is debugged after it.
+    pub(in crate::app) fn debug_build_ended(
+        &mut self,
+        number: u64,
+        built: Option<&[Built]>,
+    ) -> Result<(), String> {
         let starting = &mut self.debugger.starting;
         let Some(of) = starting.as_mut().filter(|of| of.number == number) else {
-            return;
+            return Ok(());
         };
-        let Stage::Running(before) = std::mem::replace(&mut of.stage, Stage::After(None)) else {
+        let stage = std::mem::replace(&mut of.stage, Stage::After(None));
+        // Of a build that did not pass, the run's own end says why.
+        let (Stage::Running(before), Some(built)) = (stage, built) else {
             *starting = None;
-            return;
+            return Ok(());
         };
-        if !passed {
-            // The run's own end says why.
-            *starting = None;
-            return;
+        if let Some(run) = &of.cargo {
+            let program = match cargo::only(built) {
+                Ok(program) => program,
+                Err(why) => {
+                    *starting = None;
+                    return Err(why);
+                }
+            };
+            let path = (program.path.strip_prefix(of.trust.path())).unwrap_or(&program.path);
+            of.named = Some(Named {
+                program: path.display().to_string(),
+                args: run.args.clone(),
+                below: run.below.clone(),
+            });
+            of.compiled = Some(program.compiled);
         }
         let files = (before.files.iter())
             .map(|(file, _)| file.clone())
             .collect();
         of.stage = Stage::After(Some(before));
         self.look_at_build(files);
+        Ok(())
     }
 
     /// Keeps the texts of the root's open files, and looks at them on the disk.
@@ -230,8 +285,13 @@ impl App {
             return;
         };
         let (number, root) = (starting.number, starting.trust.path().to_owned());
-        let named = starting.named.program.clone();
-        if !self.debug_on_thread(move || Done::Looked(look::look(number, &root, &named, files))) {
+        let cargo = starting.cargo.as_ref();
+        let wanted = Wanted {
+            program: starting.named.as_ref().map(|named| named.program.clone()),
+            below: cargo.map_or_else(String::new, |run| run.below.clone()),
+            by_cargo: cargo.is_some(),
+        };
+        if !self.debug_on_thread(move || Done::Looked(look::look(number, &root, &wanted, files))) {
             self.debugger.starting = None;
         }
     }
@@ -242,10 +302,11 @@ impl App {
         let Some(of) = starting.as_mut().filter(|of| of.number == looked.start) else {
             return;
         };
-        if let Err(why) = &looked.adapter {
+        let adapter = looked.adapter.as_ref().err();
+        if let Some(why) = adapter.or(looked.directory.as_ref().err()) {
             let why = why.clone();
             *starting = None;
-            return self.editor.echo(why);
+            return self.editor.echo_withheld_text(why);
         }
         match std::mem::replace(&mut of.stage, Stage::Ending) {
             Stage::Looking(asked) => {
@@ -260,11 +321,13 @@ impl App {
     /// Every look was made: starts the program, or asks whether it was built from the files.
     fn debug_built(&mut self, before: Option<Looked>, now: Looked) {
         let (program, adapter) = match (now.program, now.adapter) {
-            (Ok(program), Ok(adapter)) => (program, adapter),
-            (Err(why), _) | (_, Err(why)) => {
+            (Some(Ok(program)), Ok(adapter)) => (program, adapter),
+            (Some(Err(why)), _) | (_, Err(why)) => {
                 self.debugger.starting = None;
-                return self.editor.echo(why);
+                return self.editor.echo_withheld_text(why);
             }
+            // Cargo told of the program before this look.
+            (None, _) => return self.debugger.starting = None,
         };
         let Some(root) = self.starting_root() else {
             return;
@@ -273,8 +336,14 @@ impl App {
         let with_breakpoints = self.editor.breakpoints_as_built(&root);
         sources.retain(|path, _| with_breakpoints.iter().any(|(of, _)| of == path));
         let built = before.is_some();
-        let was = before.as_ref().map(|before| before.program.as_ref().ok());
-        let made = (self.debugger.known).is_made(was.ok_or(NoBuild), &program, &sources);
+        let was = (before.as_ref()).map(|before| before.program.as_ref()?.as_ref().ok());
+        let compiled = (self.debugger.starting.as_ref()).and_then(|starting| starting.compiled);
+        let known = &self.debugger.known;
+        let made = match compiled {
+            Some(true) => true,
+            Some(false) => known.is_known_copy(&program, &sources),
+            None => known.is_made(was.ok_or(NoBuild), &program, &sources),
+        };
         let files = match before {
             Some(before) => (before.files.into_iter().zip(&now.files))
                 .map(|((file, before), (_, after))| (file, before, *after))
@@ -288,6 +357,7 @@ impl App {
             adapter,
             files,
             now: now.files,
+            unused: now.unused,
         };
         if made {
             return self.start_debugging(ready, true);
@@ -295,8 +365,13 @@ impl App {
         let Some(starting) = &mut self.debugger.starting else {
             return;
         };
-        let named = oso_dap::limits::shown(&starting.named.program, 60);
-        let question = if built {
+        let named = starting.named.as_ref().map_or("", |named| &named.program);
+        let named = oso_dap::limits::shown(named, 60);
+        let question = if compiled.is_some() {
+            format!(
+                "Cargo did not compile {named} now. Was it built from the files as they are now?"
+            )
+        } else if built {
             format!(
                 "{named} was not written by this build. Was it built from the files as they are now?"
             )
@@ -336,11 +411,15 @@ impl App {
             self.editor.forget_built_texts(starting.trust.path());
             self.debugger.known.forget(&ready.program.path);
         }
+        let Some(named) = starting.named else {
+            return;
+        };
         self.start_debug_session(
             starting.trust,
-            starting.named,
+            named,
             ready.program,
             &ready.adapter,
+            &ready.unused,
         );
     }
 

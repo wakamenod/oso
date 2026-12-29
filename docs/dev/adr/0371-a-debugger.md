@@ -37,6 +37,9 @@ design: it starts the program, can work out expressions in it, and may ask the e
 - **Only at the person's command, and only in a trusted project,** looked at again on the session's thread just before
   the start. Taking trust back ends the session. Nothing starts by itself.
 - **No file of a project says what to debug or how.** Settings are the person's own.
+- **A line that begins with `cargo run`** (the author, 2026-12-29) is understood where the program is asked for. oso runs `cargo build` with the same words
+  itself, and debugs the program that cargo names, in the directory where a shell would run it. A word it does not know is refused, never
+  dropped. A runner and variables in the project's settings of cargo are not used, and the output says so.
 - The program's words are split without a shell, as in [ADR 0343](0343-dart-and-flutter.md), and the program is a
   regular file under the project's root, links followed.
 - One session a root, two in all. A restart of oso cannot carry one: it is named and asked about, as a run is.
@@ -69,6 +72,9 @@ design: it starts the program, can work out expressions in it, and may ask the e
   the two looks no breakpoint could be sent. `debug` asks for it with the program, and the program starts only if it passed.
   oso looks at the program file before and after it. The texts are used if the build wrote the file, or if it is a file known
   from an earlier start and the sources with breakpoints are as they were then.
+- **Of a program that cargo built,** the path is known only after the build. So cargo's word that it compiled the program in this build stands
+  for the look before it (the author, 2026-12-29). That the file is new proves nothing here, as cargo puts a copy in its place at every
+  build. For the same reason a program that cargo did not compile is known from an earlier start by its path, time and size alone.
 - **Else the person's word stands for the looks** (the author, 2026-12-28): oso asks once whether the program was built from the
   files as they are now, also when no build was given. With "no" the program
   starts too, and no breakpoint is sent, so both keys of this question run something ([ADR 0072](0072-floating-windows-the-minibuffer-and-questions.md)).

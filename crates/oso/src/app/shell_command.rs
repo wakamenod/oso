@@ -423,6 +423,7 @@ impl App {
                 end,
                 text,
                 results,
+                built,
             } => {
                 let Some(at) = self.shells.runs.iter().position(|r| r.id == run) else {
                     return;
@@ -432,7 +433,7 @@ impl App {
                 match (run.sync.take(), run.compiling.take()) {
                     (Some(sync), _) => self.shell_command_ended(&run, sync, &end, &text.text),
                     (None, Some(compiling)) => {
-                        self.compile_ended(&run, compiling, &end, (text, results))
+                        self.compile_ended(&run, compiling, &end, (text, results, &built))
                     }
                     (None, None) => self.async_shell_command_ended(&run, &end, &text.text),
                 }

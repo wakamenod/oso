@@ -647,3 +647,90 @@ fn an_unknown_program_gets_no_breakpoint_one_runs_a_project_and_trust_taken_back
     app.send_keys(&format!("M-x {} RET", typing("untrust-project")));
     is_gone(second);
 }
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_cargo_run_is_built_and_its_program_starts_where_a_shell_would_run_it() {
+    let flow = Flow::new("debug-cargo");
+    let at = flow.scratch.path().display();
+    flow.scratch.write("proj-debug/tools/x/main.rs", b"");
+    flow.scratch.write(
+        "proj-debug/.cargo/config.toml",
+        b"[env]\nA = \"1\"\n[target.x]\nrunner = \"wrap\"\n",
+    );
+    // The keys in cargo's own order: a line of its for programs is known by its first one.
+    let artifact = |name: &str| {
+        format!(
+            r#"{{"reason":"compiler-artifact","target":{{"kind":["bin"],"name":"{name}"}},"executable":"{}","fresh":false}}"#,
+            flow.root.join("prog").display()
+        )
+    };
+    // Its first build compiles the program, the next one does not, and one with no `--bin` has two.
+    let (one, two) = (artifact("shop"), artifact("other"));
+    let script = format!(
+        "#!/bin/sh\necho \"$(/bin/pwd) $CARGO_PROFILE_DEV_DEBUG $*\" >> '{at}/built'\n\
+         echo '{one}' | if [ -e '{at}/fresh' ]; then sed 's/\"fresh\":false/\"fresh\":true/'; else cat; fi\n\
+         : > '{at}/fresh'\ncase \"$*\" in *--bin=*) ;; *) echo '{two}' ;; esac\n"
+    );
+    let cargo = flow.scratch.write("bin/cargo", script.as_bytes());
+    set_mode(&cargo, 0o755);
+    let mut app = flow.start_with(&[("OSO_DEV_CARGO", cargo.as_os_str())]);
+    let debug = |app: &mut App, line: &str| {
+        app.send_keys("M-<");
+        app.send_keys(&format!("M-x {} RET", typing("debug")));
+        prompt(app, "Debug");
+        let words: Vec<String> = line.split(' ').map(typing).collect();
+        app.send_keys(&format!("{} RET", words.join(" SPC ")));
+    };
+
+    debug(&mut app, "cargo run --config x");
+    // What is said holds what the person typed, so it is withheld.
+    app.wait_for("the word refused", |state| {
+        state["prompts"].as_array().is_none_or(Vec::is_empty) && state.get("echo").is_none()
+    });
+    assert!(!flow.at("built").exists());
+
+    debug(&mut app, "cd tools/x && cargo run --bin shop -- --port 80");
+    flow.stands(&mut app, 2);
+    let first = flow.adapter();
+    let place = flow.root.join("tools/x");
+    let built = format!(
+        "{} true build --message-format=json-render-diagnostics --bin=shop\n",
+        place.display()
+    );
+    assert_eq!(flow.read("built"), built);
+    let launch = &flow.asked("launch")[0];
+    assert_eq!(launch["program"], json!(flow.root.join("prog")));
+    assert_eq!(launch["args"], json!(["--port", "80"]));
+    assert_eq!(launch["cwd"], json!(place));
+    assert_eq!(flow.asked("setBreakpoints").len(), 1);
+
+    // Cargo compiled nothing, and the program is known from the first start: no question but the one about
+    // the session that goes on.
+    debug(&mut app, "cd tools/x && cargo run --bin shop");
+    prompt(&mut app, "prog is being debugged here");
+    app.send_keys("y");
+    is_gone(first);
+    let started = Instant::now();
+    while flow.asked("setBreakpoints").len() < 2 {
+        assert!(started.elapsed() < Duration::from_secs(20), "none is sent");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let second = flow.adapter();
+    app.send_keys(&format!("M-x {} RET", typing("debug-quit")));
+    is_gone(second);
+
+    // Two programs: none is started, and no start waits any more.
+    debug(&mut app, "cargo run");
+    let started = Instant::now();
+    while flow.read("built").lines().count() < 3 {
+        assert!(started.elapsed() < Duration::from_secs(20), "no build");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    std::thread::sleep(Duration::from_secs(1));
+    app.send_keys(&format!("M-x {} RET", typing("debug-quit")));
+    app.wait_for("nothing to end", |state| {
+        state["echo"] == "No program is debugged here"
+    });
+    assert_eq!(flow.adapter(), second);
+}

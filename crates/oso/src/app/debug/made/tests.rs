@@ -81,3 +81,18 @@ fn a_program_is_known_once_and_can_be_forgotten() {
     known.forget(&new.path);
     assert!(!known.is_made(Err(NoBuild), &new, &none));
 }
+
+#[test]
+fn a_copy_of_a_known_program_is_known_by_its_time_and_size() {
+    let mut known = Known::default();
+    let then = sources(&[("/w/a.rs", 3)]);
+    known.keep(shop(5, 1), then.clone());
+    assert!(known.is_known_copy(&shop(5, 2), &then));
+    assert!(!known.is_known_copy(&shop(6, 1), &then), "another build");
+    assert!(!known.is_known_copy(&shop(5, 2), &sources(&[("/w/a.rs", 4)])));
+    let mut other = shop(5, 1);
+    other.path = "/w/other".into();
+    assert!(!known.is_known_copy(&other, &then));
+    known.forget(Path::new("/w/shop"));
+    assert!(!known.is_known_copy(&shop(5, 1), &then));
+}

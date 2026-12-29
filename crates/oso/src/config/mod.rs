@@ -300,7 +300,7 @@ fn apply(
 }
 
 /// Drops parsed tables a level at a time, so that deep nesting needs no deep stack.
-fn tear_down(root: DeTable<'_>) {
+pub(crate) fn tear_down(root: DeTable<'_>) {
     let mut values = vec![DeValue::Table(root)];
     while let Some(mut value) = values.pop() {
         let inner: Box<dyn Iterator<Item = &mut Spanned<DeValue<'_>>>> = match &mut value {

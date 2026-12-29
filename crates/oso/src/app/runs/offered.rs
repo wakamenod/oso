@@ -56,6 +56,9 @@ pub(super) struct Row {
     pub(super) one: Option<String>,
     /// The person's own command that it is, as `[run]` has it.
     pub(super) own: Option<OwnCommand>,
+    /// The variable, set to `true` for it alone, if it is a build of cargo's that tells its programs
+    /// (ADR 0371).
+    pub(super) builds: Option<String>,
     /// Where it runs, from the root: what the row says after `cd`.
     below: String,
 }
@@ -88,6 +91,7 @@ impl Row {
             tests: Some(tests),
             one: None,
             own: None,
+            builds: None,
             below: below.to_owned(),
         })
     }
@@ -103,7 +107,29 @@ impl Row {
             tests,
             one: None,
             own: Some(own),
+            builds: None,
             below: String::new(),
+        }
+    }
+
+    /// The row of cargo's build `words`, run `below` the root with `variable` set to `true`.
+    pub(super) fn of_build(below: &str, words: &[String], variable: &str) -> Self {
+        let command = format!("{variable}=true {}", shown("cargo", words));
+        let of = if below.is_empty() {
+            ""
+        } else {
+            &shown(below, &[])
+        };
+        Self {
+            text: in_directory(of, &command),
+            file: "Cargo.toml",
+            program: Program::Named("cargo"),
+            words: words.to_vec(),
+            tests: None,
+            one: None,
+            own: None,
+            builds: Some(variable.to_owned()),
+            below: below.to_owned(),
         }
     }
 
@@ -304,6 +330,7 @@ fn read_in(directory: &Path, real: &Path, below: &str, system: &str) -> Vec<Row>
             tests: None,
             one: None,
             own: None,
+            builds: None,
             below: below.to_owned(),
         });
     };
@@ -390,7 +417,7 @@ pub(super) fn inside(path: &Path, real: &Path) -> Option<PathBuf> {
 
 /// The bytes of the regular file `path` if it is [`inside`] `real`;
 /// one byte past [`MAX_BYTES`] at most, which no reader takes.
-pub(super) fn bytes_of(path: &Path, real: &Path) -> Option<Vec<u8>> {
+pub(in crate::app) fn bytes_of(path: &Path, real: &Path) -> Option<Vec<u8>> {
     let (file, _) = open_regular_here(&inside(path, real)?).ok()??;
     let mut bytes = Vec::new();
     let most = u64::try_from(MAX_BYTES).unwrap_or(u64::MAX) + 1;

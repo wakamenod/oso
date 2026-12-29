@@ -19,6 +19,7 @@ use oso_platform::process::Executable;
 use super::find;
 use super::made::Sources;
 use super::program::{self, Named, Program};
+use super::settings;
 use super::stack::Call;
 use crate::git::TrustedRoot;
 use crate::loader::watch::state_of;
@@ -30,19 +31,40 @@ const VARIABLES: [&str; 1] = ["DEVELOPER_DIR"];
 #[derive(Debug)]
 pub struct Looked {
     pub(super) start: u64,
-    /// The program, or why it cannot be debugged, for a person.
-    pub(super) program: Result<Program, String>,
+    /// The program, or why it cannot be debugged, for a person; `None` before cargo told which it is.
+    pub(super) program: Option<Result<Program, String>>,
+    /// Whether it can run where it is to, or why not, for a person.
+    pub(super) directory: Result<(), String>,
+    /// What is not used of the project's settings of cargo, a line each, for a person.
+    pub(super) unused: Vec<String>,
     /// Each file whose text was kept, as it is on disk.
     pub(super) files: Vec<(BuiltFile, DiskState)>,
     /// Where the adapter is, or that there is none, for a person.
     pub(super) adapter: Result<PathBuf, String>,
 }
 
-/// Looks at the program `named` of the project at `root`, and at `files`, for the start `start`.
-pub(super) fn look(start: u64, root: &Path, named: &str, files: Vec<BuiltFile>) -> Looked {
+/// What a look is to look at.
+pub(super) struct Wanted {
+    /// The program, once it is known.
+    pub program: Option<String>,
+    /// Where it runs, from the root.
+    pub below: String,
+    /// Whether cargo builds it.
+    pub by_cargo: bool,
+}
+
+/// Looks at the program `wanted` of the project at `root`, and at `files`, for the start `start`.
+pub(super) fn look(start: u64, root: &Path, wanted: &Wanted, files: Vec<BuiltFile>) -> Looked {
+    let directory = program::directory(root, &wanted.below);
+    let unused = match &directory {
+        Ok(directory) if wanted.by_cargo => settings::unused(root, directory),
+        _ => Vec::new(),
+    };
     Looked {
         start,
-        program: program::look(root, named),
+        program: (wanted.program.as_deref()).map(|named| program::look(root, named)),
+        directory: directory.map(|_| ()),
+        unused,
         files: (files.into_iter())
             .map(|file| {
                 let state = state_of(fs::symlink_metadata(&file.location));
@@ -97,7 +119,8 @@ pub(super) fn gate(trust: TrustedRoot, named: Named, built: Program, adapter: Pa
                 named.program
             ));
         }
-        let launch = Launch::lldb(&program.path, &named.args, &root)
+        let runs_in = program::directory(&root, &named.below)?;
+        let launch = Launch::lldb(&program.path, &named.args, &runs_in)
             .map_err(|_| "The program's path is not UTF-8".to_owned())?;
         // Last, as near to the start as can be.
         trust.check()?;
