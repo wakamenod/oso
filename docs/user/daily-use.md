@@ -978,8 +978,9 @@ finger is. A click on the black frame only selects the window.
 | `k` | shut the device down, after a question | `device-shutdown` |
 | `q` | close the window; the device stays on | `quit-window` |
 
-`f` searches the device's screen for buttons, fields and the like, which takes about a second, while the
-header says `looking`. Then each has a letter or more at its corner, and typing them taps it.
+`f` searches the device's screen for buttons, fields and the like, which takes about a second, or
+up to four the first time in an app, while the header says `looking`. Then each has a letter or more at its
+corner, and typing them taps it.
 
 - A text field gets your keys too, as after `i`: `f`, its letters, and then type. `C-g` takes them back.
 - You need not wait for the letters: what you type meanwhile counts. If it names one thing, that is tapped at

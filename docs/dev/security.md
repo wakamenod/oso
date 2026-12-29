@@ -1097,7 +1097,7 @@ features beyond the browser (T11).
   number pad are pressed; they are in no log, and are `<hidden>` in the recent keys. **What is left:** letters typed during
   the search tap at once if they name one thing (the author, 2026-12-29), so an early letter can press what the
   person has not seen. The screen can also change between that last look and the tap. oso writes no setting in
-  the device; whether asking turns the device's own accessibility on is not known yet.
+  the device, and asking turned none of its accessibility settings on, tried once on one kind of phone.
 - **Pasting to a device** (ADR 0357, step 4) runs only by the person's `device-paste`. It reads the newest
   kill, or the Mac's clipboard if another app wrote it later. oso reads the clipboard only then, and only its text.
   macOS gives a text only whole; oso keeps one of at most 1 MiB, and lets a longer one go at once and refuses the

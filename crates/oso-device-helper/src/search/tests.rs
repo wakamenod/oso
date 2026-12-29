@@ -5,7 +5,8 @@
 use std::time::{Duration, Instant};
 
 use super::{
-    ELEMENTS, Element, Fault, Found, Frame, Id, Service, Wait, role, search, still, subrole, traits,
+    ELEMENTS, Element, FIRST, Fault, Found, Frame, Id, Service, WHOLE, Wait, role, search, still,
+    subrole, traits,
 };
 
 /// What the made-up app does as its time goes on.
@@ -25,6 +26,8 @@ struct MadeUp {
     takes: Duration,
     /// The question of this number has no answer.
     silent: Option<usize>,
+    /// What the first question takes more than the others.
+    first: Duration,
     asked: usize,
     changes: Changes,
 }
@@ -66,6 +69,7 @@ impl MadeUp {
             now,
             takes: Duration::from_millis(1),
             silent: None,
+            first: Duration::ZERO,
             asked: 0,
             changes: Box::new(|_, _| {}),
         }
@@ -77,6 +81,9 @@ impl MadeUp {
         }
         self.asked += 1;
         self.now += self.takes;
+        if self.asked == 1 {
+            self.now += self.first;
+        }
         if self.silent == Some(self.asked) || self.now > wait.until {
             self.now = wait.until;
             return Err(Fault::Silent);
@@ -325,7 +332,7 @@ fn a_search_cut_short_says_so_and_is_coarse_everywhere() {
         corners(&found, app.size),
         [(0, 0, false), (256, 576, false)]
     );
-    assert!(app.now - app.start <= Duration::from_millis(1500));
+    assert!(app.now - app.start <= WHOLE + app.takes * 2);
 
     // So many that not each gets its second look.
     let all = (0..80).map(|at| button(f64::from(at % 5) * 64.0, f64::from(at / 5) * 40.0));
@@ -334,13 +341,13 @@ fn a_search_cut_short_says_so_and_is_coarse_everywhere() {
     let found = app.finds().unwrap();
     assert!(!found.whole && !found.moved);
     assert!(found.places().len() > 10 && found.places().len() < 80);
-    assert!(app.now - app.start <= Duration::from_millis(1500));
+    assert!(app.now - app.start <= WHOLE + app.takes * 2);
 }
 
 #[test]
 fn a_service_that_goes_silent_gives_nothing_or_what_was_sure_by_then() {
-    // The app in front, the app, the button, and then a point.
-    for silent in 1..=4 {
+    // The app in front and the app, both twice, the button, and then a point.
+    for silent in 1..=6 {
         let mut app = MadeUp::new(vec![button(10.0, 10.0)]);
         app.silent = Some(silent);
         assert_eq!(app.finds().err(), Some(Fault::Silent), "{silent}");
@@ -355,6 +362,34 @@ fn a_service_that_goes_silent_gives_nothing_or_what_was_sure_by_then() {
     let found = again.finds().unwrap();
     assert_eq!(corners(&found, again.size), [(10, 10, false)]);
     assert!(!found.whole);
+}
+
+#[test]
+fn an_app_that_is_slow_to_say_its_first_word_is_waited_for_and_then_searched_as_ever() {
+    let mut app = MadeUp::new(vec![button(10.0, 10.0)]);
+    app.first = Duration::from_millis(2400);
+    let found = app.finds().unwrap();
+    assert!(found.whole);
+    assert_eq!(corners(&found, app.size), [(10, 10, false)]);
+    // Its first word came late: the whole still ends in time, with what is found.
+    let mut app = MadeUp::new(vec![button(10.0, 10.0)]);
+    (app.first, app.takes) = (Duration::from_millis(3700), Duration::from_millis(16));
+    let found = app.finds().unwrap();
+    assert!(!found.whole);
+    assert!(app.now - app.start <= FIRST);
+    // One that never says any.
+    let mut app = MadeUp::new(vec![button(10.0, 10.0)]);
+    app.first = Duration::from_secs(9);
+    assert_eq!(app.finds().err(), Some(Fault::Silent));
+    assert_eq!((app.now - app.start, app.asked), (FIRST, 1));
+}
+
+#[test]
+fn an_app_that_went_silent_after_its_first_word_is_not_waited_for_longer() {
+    let mut app = MadeUp::new(vec![button(10.0, 10.0)]);
+    app.silent = Some(5);
+    assert_eq!(app.finds().err(), Some(Fault::Silent));
+    assert!(app.now - app.start <= WHOLE + app.takes * 2);
 }
 
 #[test]
@@ -405,7 +440,7 @@ fn a_screen_that_moved_once_is_searched_again() {
     let found = app.finds().unwrap();
     assert_eq!(corners(&found, app.size), [(10, 300, false)]);
     assert!(found.moved);
-    assert!(app.now - app.start <= Duration::from_millis(1500));
+    assert!(app.now - app.start <= WHOLE + app.takes * 2);
 }
 
 #[test]
