@@ -94,3 +94,56 @@ fn an_edit_between_haskell_equations_joins_and_parts_them() {
         assert_eq!(texts(&document), texts(&highlighted(Language::Haskell, to)));
     }
 }
+
+/// A block comment at the end, closed or not, is in no definition, whether a line break ends the text or
+/// not, and whether an edit cut the text off there or it is read anew.
+#[test]
+fn a_block_comment_at_the_end_is_in_no_haskell_definition() {
+    for definition in [
+        "class I a where",
+        "class I a where\n  j :: a",
+        "instance I B where",
+        "f = do\n  a",
+        "f = a\n  where\n    b = c",
+    ] {
+        for comment in ["{- d", "{- d -}", "{- {- d -}"] {
+            let ends = [
+                format!("{definition}\n{comment}"),
+                format!("{definition}\n{comment}\n"),
+            ];
+            for text in ends {
+                let whole = format!("{text}  k = l\n\nm = n\n");
+                let mut edited = highlighted(Language::Haskell, &whole);
+                let splice = Splice {
+                    start: text.len(),
+                    old_len: whole.len() - text.len(),
+                    new_len: 0,
+                };
+                edited.edit(&[splice], &Rope::from(text.as_str()));
+                edited.highlight(&mut Queries::new(), &[], LONG, wall);
+                let anew = highlighted(Language::Haskell, &text);
+                assert_eq!(texts(&edited)[0], definition, "edited: {text:?}");
+                assert_eq!(texts(&anew)[0], definition, "anew: {text:?}");
+            }
+        }
+    }
+}
+
+/// Other comments and pragmas are in a definition or not as the grammar says, also at the end.
+#[test]
+fn a_haskell_definition_ends_as_its_node_with_other_comments() {
+    let text = "class A b where\n  c :: b\n  -- d\n\nx = 1 -- e\n  + 2\n\ny = 3\n  -- f\n\n\
+                instance A B where\n  c = 4\n  {-# INLINE c #-}";
+    let expected = [
+        "class A b where\n  c :: b",
+        "c :: b",
+        "x = 1 -- e\n  + 2",
+        "y = 3",
+        "instance A B where\n  c = 4\n  {-# INLINE c #-}",
+        "c = 4",
+    ];
+    for end in ["", "\n"] {
+        let document = highlighted(Language::Haskell, &format!("{text}{end}"));
+        assert_eq!(texts(&document), expected, "{end:?}");
+    }
+}

@@ -101,7 +101,8 @@ impl Document {
                 if language == Language::Haskell
                     && let Some(node) = haskell::declaration(captures)
                 {
-                    let again = joined.start <= node.start_byte() && node.end_byte() <= joined.end;
+                    let again = joined.start <= node.start_byte()
+                        && haskell::end_of(&self.text, node) <= joined.end;
                     if !again && let Some(defun) = haskell::function(&self.text, node) {
                         joined = defun.range.clone();
                         found.push((defun, pattern));
@@ -117,7 +118,12 @@ impl Document {
                 let defun = captures.iter().find_map(|capture| {
                     let kind = (*prepared.kinds.get(capture.index as usize)?)?;
                     let node = capture.node;
-                    Some((after_annotations(node)..end_of(node), kind))
+                    let end = if language == Language::Haskell {
+                        haskell::end_of(&self.text, node)
+                    } else {
+                        end_of(node)
+                    };
+                    Some((after_annotations(node)..end, kind))
                 });
                 let Some((range, kind)) = defun else {
                     return;
