@@ -146,6 +146,16 @@ fn to_running_row(app: &mut App) {
     app.send_keys("M-> C-p");
 }
 
+/// Sends the message once the composer's row says that the output of `! sleep 600`, the third, goes too: one
+/// press sends only what the row has said, and that command ended just now.
+fn send_with_three_outputs(app: &mut App) {
+    until(app, "what goes", &|state| {
+        let goes = state["composer"]["goes"].as_str().unwrap_or_default();
+        goes == "3 outputs go with it" || goes.ends_with(", ! sleep 600 go with it")
+    });
+    app.send_keys("C-c C-c");
+}
+
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
 fn a_typed_command_runs_at_once_and_one_brought_back_at_the_second_press() {
@@ -224,8 +234,8 @@ fn a_typed_command_runs_at_once_and_one_brought_back_at_the_second_press() {
     assert!(!flow.scratch.path().join("sent.2").exists());
     to_composer(&mut app);
     app.send_keys(&keys(" ! echo no"));
-    app.send_keys("C-c C-c");
-    // With what the commands wrote, which the composer's row says first.
+    // With what the commands wrote.
+    send_with_three_outputs(&mut app);
     let sent = flow.wait_for_file("sent.2");
     let begins = format!("! echo no\\n\\n{PROGRAMS}");
     assert!(sent.trim_start().starts_with(&begins), "{sent}");
