@@ -1,10 +1,10 @@
 # The rules that tell a hosted Claude Code session's state from its screen (ADR 0121).
 # Written against the TUI of Claude Code 2.1.322 and the screens in `screens/`, the startup dialogs
-# (`mcp-server-approval`, `onboarding-theme`) against 2.1.346. `ask`, `plan-ready` and the second
-# choices of `permission` and the viewer are against 2.1.358 and the screens with a line
-# `=== COLUMNSxROWS`. The format is in docs/dev/agent-rules.md. A rule in agent-rules/claude.toml, in
-# oso's configuration directory, replaces the one here of the same name, and `disable = true` there
-# removes one.
+# (`mcp-server-approval`, `onboarding-theme`) against 2.1.346. `ask`, `plan-ready`, `permission-cut`
+# and the second choices of `permission` and the viewer are against 2.1.358 and the screens with a
+# line `=== COLUMNSxROWS`. The format is in docs/dev/agent-rules.md. A rule in
+# agent-rules/claude.toml, in oso's configuration directory, replaces the one here of the same name,
+# and `disable = true` there removes one.
 #
 # Needs input is strict: only a rule that knows a dialog sets it. An unknown prompt is idle.
 # Every hold rule ranks below every needs-input rule, so that no view hides a dialog.
@@ -117,6 +117,24 @@ line_regex = ['^\s+❯\s+\S']
 regex = ['\A {2}Ask(?: · |  )\S', '(?:·|\n)\s*esc\s+to\s+cancel\s*\z']
 not = [{ line_regex = ['^[⏺❯]'] }]
 recap = '^ {2}(?:│ )?([^❯│\s].*\?)\s*$'
+
+# A permission taller than its pane, as Claude Code 2.1.358 draws it: its top is cut, with its `─`
+# row, and a row says how much, right above the footer. It fills the pane, so a row that begins with
+# `⏺`, `❯` or `─` is another screen's. Without a rule's row, the mark and the footer must end the
+# screen: a prompt box, or the viewer's footer, below a quote of them makes it none.
+[[rule]]
+name = "permission-cut"
+state = "needs_input"
+reason = "permission"
+priority = 938
+region = "bottom(40)"
+line_regex = ['^\s+❯\s+\d\.\s+\S']
+regex = [
+    '(?im)^ do\s+you\s+want\s+to\s(?:[^\n]*\n){0,4}?[^\n]*\?\s*\n\s*(?:❯\s*)?1\.\s+Yes[\s,]',
+    '\n ↑ \d+ more lines?\n tab\s+to\s+amend\s+·\s+esc\s+to\s+cancel\s*\z',
+]
+not = [{ line_regex = ['^[⏺❯─]'] }]
+recap = '(?i)^\s*(do you want to\b.*\?)\s*$'
 
 # Before the first prompt: a project's `.mcp.json` names servers the person has not answered for.
 # One server's footer is `enter to confirm · esc to reject`, several servers' `space to select ·

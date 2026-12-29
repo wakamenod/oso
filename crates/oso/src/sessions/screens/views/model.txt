@@ -1,0 +1,163 @@
+=== 100x50
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Select model
+  Your pick is the default for new sessions. For other models, use --model.
+
+  ❯ 1. Default (recommended) ✔  Use the default model (currently Able 9.9) · $1/$11 per Mtok
+    2. Able                     Able 9.9 · For complex work and everyday tasks · $1/$11 per Mtok
+    3. Baker                    Baker 9.9 · For your toughest challenges · $1/$11 per Mtok
+    4. Carbon                   Carbon 9.9 · Most efficient for simpler tasks · $1/$11 per Mtok
+    5. Delta                    Delta 9.9 · Fastest for quick answers · $1.11/$1.11 per Mtok
+                                ($1.11/$1.11 for prompts over 100k)
+
+  ◐ Medium effort (default) ←/→ to adjust
+
+  ↑/↓ to navigate · s to use this session only · enter to save · esc to cancel
+=== 72x50
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Select model
+  Your pick is the default for new sessions. For other models, use
+  --model.
+
+  ❯ 1. Default (recommended) ✔  Use the default model (currently Able
+                                9.9) · $1/$11 per Mtok
+    2. Able                     Able 9.9 · For complex work and
+                                everyday tasks · $1/$11 per Mtok
+    3. Baker                    Baker 9.9 · For your toughest
+                                challenges · $1/$11 per Mtok
+    4. Carbon                   Carbon 9.9 · Most efficient for
+                                simpler tasks · $1/$11 per Mtok
+    5. Delta                    Delta 9.9 · Fastest for quick answers
+                                · $1.11/$1.11 per Mtok ($1.11/$1.11
+                                for prompts over 100k)
+
+  ◐ Medium effort (default) ←/→ to adjust
+
+  s to use this session only · enter to save · esc to cancel
+=== 56x50
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Select model
+  Your pick is the default for new sessions. For other
+  models, use --model.
+
+  ❯ 1. Default (recommended) ✔  Use the default model
+                                (currently Able 9.9)
+    2. Able                     Able 9.9
+    3. Baker                    Baker 9.9
+    4. Carbon                   Carbon 9.9
+    5. Delta                    Delta 9.9
+
+  $1/$11 per Mtok
+
+  ◐ Medium effort (default) ←/→ to adjust
+
+  s to use this session only · enter to save · esc to
+  cancel
+=== 48x50
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Select model
+  Your pick is the default for new sessions.
+  For other models, use --model.
+
+  ❯ 1. Default             ✔  Use the default
+       (recommended)          model (currently
+                              Able 9.9)
+    2. Able                   Able 9.9
+    3. Baker                  Baker 9.9
+    4. Carbon                 Carbon 9.9
+    5. Delta                  Delta 9.9
+
+  $1/$11 per Mtok
+
+  ◐ Medium effort (default) ←/→ to adjust
+
+  s to use this session only · enter to save ·
+  esc to cancel
+=== 34x50
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Select model
+  Your pick is the default for
+  new sessions. For other
+  models, use --model.
+
+  ❯ 1. Default (re ✔  Use the
+       commended)     default
+                      model
+                      (currently
+                      Able 9.9)
+    2. Able           Able 9.9
+    3. Baker          Baker 9.9
+    4. Carbon         Carbon 9.9
+    5. Delta          Delta 9.9
+
+  $1/$11 per Mtok
+
+  ◐ Medium effort (default) ←/→
+  to adjust
+
+  s to use this session only ·
+  enter to save · esc to cancel
+=== 24x50
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Select model
+  Your pick is the
+  default for new
+  sessions. For other
+  models, use --model.
+
+  ❯ 1. Defau ✔  Use
+       lt       the de
+       (reco    fault
+       mmend    model
+       ed)      (curre
+                ntly
+                Able
+                9.9)
+    2. Able     Able
+                9.9
+    3. Baker    Baker
+                9.9
+    4. Carbon   Carbon
+                9.9
+    5. Delta    Delta
+                9.9
+
+  $1/$11 per Mtok
+
+  ◐ Medium effort
+  (default) ←/→ to
+  adjust
+
+  s to use this
+  session only · enter
+  to save · esc to
+  cancel
+=== 100x12
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Select model
+  Your pick is the default for new sessions. For other models, use --model.
+
+  ❯ 1. Default (recommended) ✔  Use the default model (currently Able 9.9) · $1/$11 per Mtok
+    ↓ 4 more
+
+  ◐ Medium effort (default) ←/→ to adjust
+
+  ↑/↓ to navigate · s to use this session only · enter to save · esc to cancel
+=== 48x12
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Select model
+  Your pick is the default for new sessions.
+  For other models, use --model.
+
+  ❯ 1. Default             ✔  Use the default
+       (recommended)          model (currently
+                              Able 9.9)
+    ↓ 4 more
+                                               ↓
+=== 48x8
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Select model
+  Your pick is the default for new sessions.
+  For other models, use --model.
+
+  ❯ 1. Default             ✔  Use the default  ↓

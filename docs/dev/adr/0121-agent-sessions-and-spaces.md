@@ -20,7 +20,8 @@
   [0358](0358-a-sound-for-what-waits.md) (2026-12-25); the header's `⚠ 2` names who waits, by 0315's "A chip says what
   waits, as amended" (2026-12-25); "The question's new dialog, as amended" (2026-12-29);
   "The plan approval's new dialog, as amended" (2026-12-29);
-  "Permissions and the viewer in a narrow pane, as amended" (2026-12-29)
+  "Permissions and the viewer in a narrow pane, as amended" (2026-12-29);
+  "A permission taller than its pane, as amended" (2026-12-29)
 - Date: 2026-11-12
 
 ## Context
@@ -2390,4 +2391,24 @@ file's at 56 columns and less, a command's at 24), and the transcript viewer ove
   `─` row, cut anywhere up to its `ctrl+o`. With nothing waiting, `verbose` follows the `…`, and its last letter wraps
   at 34 columns and less.
 - **What still passes** is as for the question: such rows with a `─` row of their own, and nothing below them.
-- **A permission taller than its pane is not in this:** its top is cut, with its `─` row, and oso misses it at every width.
+- **A permission taller than its pane** is the next section's.
+
+## A permission taller than its pane, as amended
+
+2026-12-29. Claude Code 2.1.358 cuts the top of a permission that is taller than its pane, and says so in a row right
+above the footer: `↑ 44 more lines`. The `─` row above the dialog is cut too, and all rules for dialogs read what is
+below that row. So oso missed such a wait: a short permission in panes of 8 to 16 rows, and one that writes a file of
+80 lines also in a pane of 100 columns and 50 rows.
+
+- **A rule `permission-cut` knows it by that mark** (the author, 2026-12-29). It wants the question right above `1. Yes`,
+  an option at `❯`, the mark right above the footer `tab to amend · esc to cancel`, and that footer as the screen's last
+  words. As such a dialog fills its pane, no row may begin with `⏺`, `❯` or `─`.
+- **It is the one dialog rule of a running session that needs no `─` row.** A quote above a prompt box is refused, as the
+  box is below it, and one in the transcript viewer, as the viewer's footer is.
+- **Not chosen:** the dialog's dashed `╌` row in place of the `─` row, as a diff may have one and the cut may take it; the
+  question and the footer alone, as too much text has them; and leaving it.
+- **Open:** a screen that shows only these rows, and ends with them, is taken for a wait, such as a recording printed with
+  no prompt box below it.
+- **Open too:** a cut that takes the question and the option at `❯` as well is missed. One recorded pane has it, of 24
+  columns and 12 rows, where the options wrap onto most rows.
+- **It was recorded** in 22 panes, from 100 columns to 24 and from 50 rows to 8 (`screens/permission-cut/`).

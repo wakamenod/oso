@@ -1,0 +1,231 @@
+=== 100x50
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Help  General   Commands   Custom commands
+
+  Claude understands your codebase, makes edits with your permission, and runs commands — right
+  from your terminal.
+
+  New here? Run /powerup to learn the features most people miss.
+
+  Shortcuts
+  ! for shell mode        esc twice to clear input           ctrl+shift+_ to undo
+  / for commands          shift+tab to cycle modes           ctrl+z to suspend
+  @ for file paths        ctrl+o to see full transcript      ctrl+v to paste images
+  /btw for side question  ctrl+t to toggle tasks             opt+p to switch model
+  shift+← to select text  backslash (\) then enter to add a  ctrl+s to stash prompt
+  ctrl+] to open the      line                               ctrl+g to edit in $EDITOR
+  link at the cursor                                         /keybindings to customize
+
+  For more help: https://code.claude.com/docs/en/overview
+
+  ←/→ to switch · esc to close
+=== 72x50
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Help  General   Commands   Custom commands
+
+  Claude understands your codebase, makes edits with your permission,
+  and runs commands — right from your terminal.
+
+  New here? Run /powerup to learn the features most people miss.
+
+  Shortcuts
+  ! for shell mode   esc twice to clear input     ctrl+shift+_ to undo
+  / for commands     shift+tab to cycle modes     ctrl+z to suspend
+  @ for file paths   ctrl+o to see full           ctrl+v to paste
+  /btw for side      transcript                   images
+  question           ctrl+t to toggle tasks       opt+p to switch
+  shift+← to select  backslash (\) then enter to  model
+  text               add a line                   ctrl+s to stash
+  ctrl+] to open                                  prompt
+  the link at the                                 ctrl+g to edit in
+  cursor                                          $EDITOR
+                                                  /keybindings to
+                                                  customize
+
+  For more help: https://code.claude.com/docs/en/overview
+
+  ←/→ to switch · esc to close
+=== 56x50
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Help  General   Commands   Custom commands
+
+  Claude understands your codebase, makes edits with
+  your permission, and runs commands — right from your
+  terminal.
+
+  New here? Run /powerup to learn the features most
+  people miss.
+
+  Shortcuts
+  ! for shell    esc twice to clear    ctrl+shift+_ to
+  mode           input                 undo
+  / for          shift+tab to cycle    ctrl+z to
+  commands       modes                 suspend
+  @ for file     ctrl+o to see full    ctrl+v to paste
+  paths          transcript            images
+  /btw for side  ctrl+t to toggle      opt+p to switch
+  question       tasks                 model
+  shift+← to     backslash (\) then    ctrl+s to stash
+  select text    enter to add a line   prompt
+  ctrl+] to                            ctrl+g to edit
+  open the link                        in $EDITOR
+  at the                               /keybindings to
+  cursor                               customize
+
+  For more help:
+  https://code.claude.com/docs/en/overview
+
+  ←/→ to switch · esc to close
+=== 48x50
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Help  General   Commands   Custom commands
+
+  Claude understands your codebase, makes
+  edits with your permission, and runs
+  commands — right from your terminal.
+
+  New here? Run /powerup to learn the features
+  most people miss.
+
+  Shortcuts
+  ! for shell  esc twice to      ctrl+shift+_
+  mode         clear input       to undo
+  / for        shift+tab to      ctrl+z to
+  commands     cycle modes       suspend
+  @ for file   ctrl+o to see     ctrl+v to
+  paths        full transcript   paste images
+  /btw for     ctrl+t to toggle  opt+p to
+  side         tasks             switch model
+  question     backslash (\)     ctrl+s to
+  shift+← to   then enter to     stash prompt
+  select text  add a line        ctrl+g to
+  ctrl+] to                      edit in
+  open the                       $EDITOR
+  link at the                    /keybindings
+  cursor                         to customize
+
+  For more help:
+  https://code.claude.com/docs/en/overview
+
+  ←/→ to switch · esc to close
+=== 34x50
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Help  General   Commands
+        Custom commands
+
+  Claude understands your
+  codebase, makes edits with
+  your permission, and runs
+  commands — right from your
+  terminal.
+
+  New here? Run /powerup to
+  learn the features most people
+  miss.
+
+  Shortcuts
+  ! for    esc twice   ctrl+shif
+  shell    to clear    t+_ to
+  mode     input       undo
+  / for c  shift+tab   ctrl+z to
+  ommands  to cycle    suspend
+  @ for    modes       ctrl+v to
+  file     ctrl+o to   paste
+  paths    see full    images
+  /btw     transcript  opt+p to
+  for      ctrl+t to   switch
+  side qu  toggle      model
+  estion   tasks       ctrl+s to
+  shift+←  backslash   stash
+  to       (\) then    prompt
+  select   enter to    ctrl+g to
+  text     add a line  edit in
+  ctrl+]               $EDITOR
+  to open              /keybindi
+  the                  ngs to
+  link at              customize
+  the
+  cursor
+
+  For more help: https://code.cl
+  aude.com/docs/en/overview
+
+  ←/→ to switch · esc to close
+=== 24x50
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Help  General
+   Commands
+   Custom commands
+
+  Claude understands
+  your codebase, makes
+  edits with your
+  permission, and runs
+  commands — right
+  from your terminal.
+
+  New here? Run
+  /powerup to learn
+  the features most
+  people miss.
+
+  Shortcuts
+  !     esc      ctrl+
+  for   twice    shift
+  shel  to       +_ to
+  l     clear    undo
+  mode  input    ctrl+
+  /     shift+t  z to
+  for   ab to    suspe
+  comm  cycle    nd
+  ands  modes    ctrl+
+  @     ctrl+o   v to
+  for   to see   paste
+  file  full     imag
+  pat   transcr  es
+  hs    ipt      opt+p
+  /btw  ctrl+t   to s
+  for   to       witch
+        toggle
+  side  tasks    model
+        backsla  ctrl+
+  ques  sh (\)   s to
+  tion  then     stash
+  shif  enter    prom
+  t+←   to add   pt
+  to    a line   ctrl+
+  sele           g to
+  ct             edit
+  text           in $E
+  ctrl           DITOR
+  +]             /keyb
+  to             indin ↓
+=== 100x12
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Help  General   Commands   Custom commands
+
+  Claude understands your codebase, makes edits with your permission, and runs commands — right
+  from your terminal.
+  Shortcuts
+  ! for shell mode        esc twice to clear input           ctrl+shift+_ to undo
+  / for commands          shift+tab to cycle modes           ctrl+z to suspend
+  @ for file paths        ctrl+o to see full transcript      ctrl+v to paste images
+  /btw for side question  ctrl+t to toggle tasks             opt+p to switch model                 ↓
+=== 48x12
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Help  General   Commands   Custom commands
+
+  Claude understands your codebase, makes
+  edits with your permission, and runs
+  commands — right from your terminal.
+  Shortcuts
+  ! for shell  esc twice to      ctrl+shift+_
+  mode         clear input       to undo
+  / for        shift+tab to      ctrl+z to     ↓
+=== 48x8
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Help  General   Commands   Custom commands
+
+  Claude understands your codebase, makes
+  edits with your permission, and runs
+  commands — right from your terminal.         ↓
