@@ -260,16 +260,21 @@ impl App {
         (list.target.as_ref()).is_some_and(|target| only.contains(target))
     }
 
+    /// Why the previews of `list` cannot be drawn on an iPhone, if so.
+    pub(super) fn on_iphone(&self, list: &List) -> Result<(), &'static str> {
+        if (self.editor.buffer(list.of)).is_some_and(|file| file.mode() == Mode::Kotlin) {
+            return Err(NO_IPHONE);
+        }
+        self.drawn_for(list).map(|_| ())
+    }
+
     /// Shows the list's previews as on an iPhone, or as on the Mac again. Each has its own pictures, and the
     /// chosen one is drawn if it has none of the code as it is.
     pub(super) fn turn_iphone(&mut self) {
         let Some(list) = &self.previews.list else {
             return;
         };
-        if (self.editor.buffer(list.of)).is_some_and(|file| file.mode() == Mode::Kotlin) {
-            return self.editor.echo(NO_IPHONE);
-        }
-        if let Err(why) = self.drawn_for(list) {
+        if let Err(why) = self.on_iphone(list) {
             return self.editor.echo(why);
         }
         if self.is_iphone_only(list) {
@@ -308,7 +313,7 @@ impl App {
 
     /// The list is shown another way: ends a drawing for the way before, and draws the chosen preview if it
     /// has no picture this way of the code as it is.
-    fn draw_as_shown(&mut self) {
+    pub(super) fn draw_as_shown(&mut self) {
         let now = self.previews.list.as_ref().map(List::shown_as);
         let running = self.previews.draws.running.as_ref();
         if running.is_some_and(|running| Some(running.drawn_as) != now) {

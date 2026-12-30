@@ -14,6 +14,7 @@ const PATIENCE: Duration = Duration::from_secs(60);
 const IPHONE: As = As {
     on: On::IPhone,
     large: false,
+    model: None,
 };
 
 fn project(name: &str) -> Project {
@@ -163,6 +164,39 @@ fn the_text_size_is_set_before_a_drawing_that_needs_another() {
     assert_eq!(draws(false), ("large\n".into(), 5), "it was kept");
 }
 
+/// Only one is on, and the first stays on until the person has agreed to the other.
+#[test]
+fn a_picked_model_is_drawn_in_its_own_and_the_other_is_turned_off() {
+    let project = project("phone-model");
+    let plain = model(&project);
+    let all = project.place.phones.models(&project.tools.state).unwrap();
+    let picked = all[1].0.clone();
+    let draws = |picked: Option<&Model>, makes: Option<&Model>| {
+        let job = Job {
+            drawn_as: IPHONE,
+            picked: picked.cloned(),
+            makes: makes.cloned(),
+            ..project.job(CARD, 0)
+        };
+        job_drawn(&project, &job).0
+    };
+    let count = |of: &str| read(&project, "log").matches(of).count();
+    draws(None, Some(&plain)).unwrap();
+    let asks = draws(Some(&picked), Some(&plain));
+    assert_eq!(asks, Err(Failed::Asks(picked.clone())));
+    assert_eq!((count("create"), count("shutdown")), (1, 0));
+    draws(Some(&picked), Some(&picked)).unwrap();
+    assert_eq!((count("create"), count("shutdown")), (2, 1));
+    draws(None, None).unwrap();
+    assert_eq!((count("create"), count("shutdown")), (2, 2));
+    // The same one by its name.
+    draws(Some(&plain), None).unwrap();
+    assert_eq!((count("create"), count("shutdown")), (2, 2));
+    project.place.phones.shut_down().unwrap();
+    assert_eq!(project.place.phones.delete(&project.tools.state), Ok(true));
+    assert_eq!(count("delete"), 2);
+}
+
 /// A picture with the wrong size would not say so.
 #[test]
 fn without_the_text_size_nothing_is_drawn() {
@@ -216,7 +250,7 @@ fn one_that_hangs_or_is_stopped_is_ended_in_the_simulator_too() {
     };
     let phones = &project.place.phones;
     let turn = phones
-        .take(&project.tools.state, None, &project.handle.simctl)
+        .take(&project.tools.state, (None, None), &project.handle.simctl)
         .unwrap();
     let phone = turn.phone().unwrap();
     let hangs = |limit| {
@@ -267,7 +301,7 @@ fn a_start_that_was_stopped_is_begun_again() {
             }
             handle.stop();
         });
-        let stopped = phones.take(state, Some(&model), &handle).err();
+        let stopped = phones.take(state, (None, Some(&model)), &handle).err();
         assert_eq!(stopped, Some(Failed::Stopped));
     });
     drawn(&project, None).0.unwrap();
@@ -282,7 +316,7 @@ fn an_exit_shuts_it_down_without_waiting_for_the_drawing() {
     let phones = &project.place.phones;
     // A drawing has it.
     let _turn = phones
-        .take(&project.tools.state, None, &Handle::default())
+        .take(&project.tools.state, (None, None), &Handle::default())
         .unwrap();
     phones.leave();
     phones.leave();

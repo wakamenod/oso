@@ -1372,15 +1372,16 @@ features beyond the browser (T11).
   between two looks is not known, and stays. What the tools write is outside text: an error is cleaned and cut. At
   most 64 KiB is kept of what a tool other than the build wrote, and 16 MiB of the compiler's answer in a quick build.
 - **oso's own simulator for previews** ([ADR 0360](adr/0360-previews-beside-the-code.md), step 7) is in a device set of its own, `previews/simulator/devices` in the state directory, in a
-  folder that is `0700`. `xcrun simctl` starts for it as for the device pane, and **each call names that set** (`--set`). The
-  calls that make and delete a device exist for this set alone, so oso cannot run them on the person's devices. It
-  names the kind and the iOS from `simctl`'s own list, and takes only plain words from it.
+  folder that is `0700`. `xcrun simctl` starts for it as for the device pane, and **each call names that set** (`--set`), but for a list
+  of the installed systems while there is no set, which names no device. The calls that make and delete a device exist for this set
+  alone, so oso cannot run them on the person's devices. It names the kind and the iOS from `simctl`'s own list, and takes only plain words from it.
 
-  One is made only after the person's `y`. All that is in the set counts as oso's. `preview-delete-simulator`
-  (`Reach::Person`) shuts it down and deletes it, after a question. 30 s after its start, oso shuts down what an oso that is
+  One is made only after the person's `y`, one for each iPhone they picked, and one alone is on at a time. All that is in
+  the set counts as oso's. `preview-delete-simulator`
+  (`Reach::Person`) shuts down and deletes all of them, after a question. 30 s after its start, oso shuts down what an oso that is
   gone left on in the set, with no question; if oso never made the set, it starts nothing. One oso at a time uses the
-  set, by a lock on a file beside it, and another does nothing to it. Before a drawing oso may set the text size of that
-  simulator (`simctl ui`), to one of two fixed words. Each call has 10 s, a start 180 s, and the making
+  set, by a lock on a file beside it, and another does nothing to it but read its list, for the choice of an iPhone.
+  Before a drawing oso may set the text size of its simulator (`simctl ui`), to one of two fixed words. Each call has 10 s, a start 180 s, and the making
   and the deletion 60 s each. The system's simulator service does the work and may go on after a call was ended; what it
   made then is in the set's list. It is shut down 10 minutes after the last drawing, as soon as no window shows the list, and
   at oso's exit, which starts the shutdown and does not wait for it.

@@ -2302,11 +2302,14 @@ steps 3 to 7) and draws the chosen one below the list.
 - **`t` shows the iPhone's previews with the largest text size that iOS has,** marked `iPhone · largest text`, and `t` again
   with the usual one. Each preview is drawn once at each size. With the Mac's look it says to press `i` first, and for
   Compose it names the annotation to write, `@PreviewFontScale`.
+- **`m` picks another iPhone** from a list, by their number, and shows the previews on it, marked with its name, as `iPhone 17e ·
+  i goes back`. Each has a simulator of its own, made after the same question; `made` stands beside those that are there. Only
+  one is on at a time. iPads are not listed.
 - **An iPhone's are drawn in a simulator of oso's own,** which shows no window. Before oso makes it, it asks once, and says that
   it takes about 2 GB. While the drawing waits for it, the window says `Starting the simulator… C-g ends it`. It is shut down 10
   minutes after the last drawing, once no window shows the list, and at oso's exit.
 - `s` saves the picture that is shown as a new PNG file.
-- `M-x preview-delete-simulator`, on macOS, deletes the simulator that oso made for previews, after a question. It never
+- `M-x preview-delete-simulator`, on macOS, deletes every simulator that oso made for previews, after a question. It never
   touches the person's own.
 - There is one list. Run in another file, `preview-open` lists that one. A restart does not bring it back.
 - Agents do not see it.

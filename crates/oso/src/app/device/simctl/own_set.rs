@@ -4,10 +4,12 @@
 //! Must not depend on: the person's devices, the editor or the UI thread.
 //!
 //! - **Every call names the set,** by `--set` and its folder: [`OwnSet`] is made with one and has no way
-//!   to leave it out. So the person's devices are never made, started or deleted here.
+//!   to leave it out. So the person's devices are never made, started or deleted here. [`models_without_a_set`]
+//!   alone names none: it reads what systems are installed, and no device.
 //! - What is in the set was made by oso. So a device that a call made after its time was over is found
 //!   again, by the set's list.
 
+use std::cmp::Reverse;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -22,6 +24,8 @@ use oso_platform::process::Sink;
 const LONG: Duration = Duration::from_secs(60);
 /// How long an app's installation has.
 const INSTALL: Duration = Duration::from_secs(60);
+/// What each iPhone's name begins with.
+const IPHONE: &str = "iPhone ";
 /// iOS's usual text size and its largest, as `simctl ui` calls them.
 const USUAL_TEXT: &str = "large";
 const LARGEST_TEXT: &str = "accessibility-extra-extra-extra-large";
@@ -43,6 +47,37 @@ pub(in crate::app) struct Model {
     runtime: String,
 }
 
+impl Model {
+    /// The number of a plain iPhone, as 17 of `iPhone 17`.
+    fn plain(&self) -> Option<u32> {
+        self.name.strip_prefix(IPHONE)?.parse().ok()
+    }
+
+    /// The number that its name begins with, as 17 of `iPhone 17 Pro` too; 0 for one with none.
+    fn number(&self) -> u32 {
+        let past = self.name.strip_prefix(IPHONE).unwrap_or_default();
+        let end = past.bytes().take_while(u8::is_ascii_digit).count();
+        past[..end].parse().unwrap_or(0)
+    }
+}
+
+/// A device in the set.
+#[derive(Debug, PartialEq, Eq)]
+pub(in crate::app) struct Made {
+    pub(in crate::app) device: Device,
+    /// Not if its system is gone.
+    pub(in crate::app) usable: bool,
+    /// What `simctl` calls its kind.
+    kind: Option<String>,
+}
+
+impl Made {
+    /// Whether it is one, on whatever iOS.
+    pub(in crate::app) fn is_a(&self, model: &Model) -> bool {
+        self.kind.as_ref() == Some(&model.kind)
+    }
+}
+
 impl OwnSet {
     /// That in the folder `set`.
     pub(in crate::app) fn at(simctl: Simctl, set: PathBuf) -> Self {
@@ -52,29 +87,20 @@ impl OwnSet {
         })
     }
 
-    /// The plain iPhone of the newest iOS that is installed. `None` if there is none.
+    /// The iPhones that the newest iOS that is installed knows, by their number, the highest first.
+    pub(in crate::app) fn models(&self, handle: &Handle) -> Result<Vec<Model>, Failed> {
+        models_without_a_set(&self.0, handle)
+    }
+
+    /// The plain iPhone of that iOS, as `iPhone 17` is. `None` if there is none.
     pub(in crate::app) fn newest(&self, handle: &Handle) -> Result<Option<Model>, Failed> {
-        Ok(newest(&self.list("runtimes", &["available"], handle)?))
+        Ok(self.models(handle)?.into_iter().max_by_key(Model::plain))
     }
 
-    /// The devices in the set, and whether each can be used: the system of one may be gone.
-    pub(in crate::app) fn devices(&self, handle: &Handle) -> Result<Vec<(Device, bool)>, Failed> {
-        let list = self.list("devices", &[], handle)?;
-        parse_all(&list).ok_or_else(|| Failed::Said("simctl's list could not be read".into()))
-    }
-
-    fn list(&self, of: &str, more: &[&str], handle: &Handle) -> Result<Vec<u8>, Failed> {
-        let args = ["list", "-j", of].into_iter().chain(more.iter().copied());
-        // Its errors apart, so that no warning lands in the middle of the list.
-        let call = Call {
-            stderr: Sink::Null,
-            ..Call::new(args.map(OsString::from).collect())
-        };
-        let bounds = (self.0.limit, Some(MAX_LIST));
-        match self.0.run(call, bounds, (handle, &mut || {}))? {
-            (true, list) => Ok(list),
-            (false, _) => Err(Failed::Said(NO_LIST.into())),
-        }
+    /// The devices in the set.
+    pub(in crate::app) fn devices(&self, handle: &Handle) -> Result<Vec<Made>, Failed> {
+        let list = list(&self.0, "devices", &[], handle)?;
+        made(&list).ok_or_else(|| Failed::Said("simctl's list could not be read".into()))
     }
 
     /// Makes a device called `name`, which is off.
@@ -99,7 +125,7 @@ impl OwnSet {
     pub(in crate::app) fn start(&self, udid: &Udid, handle: &Handle) -> Result<(), Failed> {
         if let Err(failed) = self.0.boot(udid, handle) {
             // It would not: it may be on by now, or turning on.
-            let is_on = |(of, _): &(Device, bool)| of.udid == *udid && of.power != Power::Off;
+            let is_on = |of: &Made| of.device.udid == *udid && of.device.power != Power::Off;
             if matches!(failed, Failed::Stopped) || !self.devices(handle)?.iter().any(is_on) {
                 return Err(failed);
             }
@@ -177,38 +203,83 @@ impl OwnSet {
     }
 }
 
-/// The plain iPhone, as `iPhone 17` is, of the newest iOS in `simctl list -j runtimes`.
-fn newest(list: &[u8]) -> Option<Model> {
+/// [`OwnSet::models`] where there is no set yet.
+pub(in crate::app) fn models_without_a_set(
+    simctl: &Simctl,
+    handle: &Handle,
+) -> Result<Vec<Model>, Failed> {
+    Ok(models(&list(simctl, "runtimes", &["available"], handle)?))
+}
+
+fn list(simctl: &Simctl, of: &str, more: &[&str], handle: &Handle) -> Result<Vec<u8>, Failed> {
+    let args = ["list", "-j", of].into_iter().chain(more.iter().copied());
+    // Its errors apart, so that no warning lands in the middle of the list.
+    let call = Call {
+        stderr: Sink::Null,
+        ..Call::new(args.map(OsString::from).collect())
+    };
+    let bounds = (simctl.limit, Some(MAX_LIST));
+    match simctl.run(call, bounds, (handle, &mut || {}))? {
+        (true, list) => Ok(list),
+        (false, _) => Err(Failed::Said(NO_LIST.into())),
+    }
+}
+
+/// What `simctl list -j devices` tells, with the kind of each.
+fn made(list: &[u8]) -> Option<Vec<Made>> {
+    let all = parse_all(list)?;
     let list: Value = serde_json::from_slice(list).ok()?;
-    let text = |of: &Value, key: &str| of.get(key).and_then(Value::as_str).map(str::to_owned);
-    let runtimes = list.get("runtimes")?.as_array()?.iter();
-    let mut found: Vec<_> = runtimes
-        .filter(|runtime| text(runtime, "platform").as_deref() == Some("iOS"))
-        .filter(|runtime| runtime.get("isAvailable").and_then(Value::as_bool) != Some(false))
-        .filter_map(|runtime| {
-            let kinds = runtime.get("supportedDeviceTypes")?.as_array()?.iter();
-            let plain = kinds.filter_map(|kind| {
-                let name = text(kind, "name")?;
-                let number: u32 = name.strip_prefix("iPhone ")?.parse().ok()?;
-                Some((
-                    number,
-                    name,
-                    text(kind, "identifier").filter(|id| is_plain(id))?,
-                ))
-            });
-            let (_, name, kind) = plain.max()?;
-            let system = printable(&text(runtime, "name")?, MAX_NAME);
-            let model = Model {
-                name: printable(&name, MAX_NAME),
-                kind,
-                runtime: text(runtime, "identifier").filter(|id| is_plain(id))?,
-                system: system.clone(),
-            };
-            Some((version(&system), model))
+    let of = list.get("devices")?.as_object()?.values();
+    let kinds: Vec<_> = (of.flat_map(|of| of.as_array().into_iter().flatten()))
+        .filter_map(|device| {
+            let text = |key: &str| device.get(key).and_then(Value::as_str);
+            Some((Udid::parse(text("udid")?)?, text("deviceTypeIdentifier")?))
         })
         .collect();
-    found.sort_by(|a, b| a.0.cmp(&b.0));
-    found.pop().map(|(_, model)| model)
+    let made = all.into_iter().map(|(device, usable)| {
+        let kind = kinds.iter().find(|(udid, _)| *udid == device.udid);
+        Made {
+            usable,
+            kind: kind.map(|(_, kind)| (*kind).to_owned()),
+            device,
+        }
+    });
+    Some(made.collect())
+}
+
+/// The iPhones of the newest iOS in `simctl list -j runtimes` that has a plain one, as `iPhone 17` is.
+fn models(list: &[u8]) -> Vec<Model> {
+    let read = || {
+        let list: Value = serde_json::from_slice(list).ok()?;
+        let text = |of: &Value, key: &str| of.get(key).and_then(Value::as_str).map(str::to_owned);
+        let runtimes = list.get("runtimes")?.as_array()?.iter();
+        let found = runtimes
+            .filter(|runtime| text(runtime, "platform").as_deref() == Some("iOS"))
+            .filter(|runtime| runtime.get("isAvailable").and_then(Value::as_bool) != Some(false))
+            .filter_map(|system_of| {
+                let system = printable(&text(system_of, "name")?, MAX_NAME);
+                let runtime = text(system_of, "identifier").filter(|id| is_plain(id))?;
+                let kinds = system_of.get("supportedDeviceTypes")?.as_array()?.iter();
+                let mut models: Vec<_> = kinds
+                    .filter_map(|kind| {
+                        Some(Model {
+                            name: text(kind, "name").filter(|name| name.starts_with(IPHONE))?,
+                            kind: text(kind, "identifier").filter(|id| is_plain(id))?,
+                            runtime: runtime.clone(),
+                            system: system.clone(),
+                        })
+                    })
+                    .map(|model| Model {
+                        name: printable(&model.name, MAX_NAME),
+                        ..model
+                    })
+                    .collect();
+                models.sort_by_key(|model| Reverse(model.number()));
+                (models.iter().any(|model| model.plain().is_some())).then_some((system, models))
+            });
+        found.max_by_key(|(system, _)| version(system))
+    };
+    read().map(|(_, models)| models).unwrap_or_default()
 }
 
 /// Whether `identifier` is one word that no program takes for an option.

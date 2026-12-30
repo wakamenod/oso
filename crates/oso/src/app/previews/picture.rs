@@ -44,12 +44,15 @@ pub(super) struct As {
     pub(super) on: On,
     /// With the largest text size that iOS has, and not the usual one. On the Mac a text ignores it.
     pub(super) large: bool,
+    /// Which of the models that the person picked, if they did.
+    pub(super) model: Option<usize>,
 }
 
 impl As {
     pub(super) const MAC: Self = Self {
         on: On::Mac,
         large: false,
+        model: None,
     };
 }
 

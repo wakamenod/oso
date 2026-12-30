@@ -359,15 +359,16 @@ const SIMCTL: &str = r#"#!/bin/sh
 here=$(cd "$(dirname "$0")" && pwd); echo "$*" >> "$here/calls"
 [ "$2" = --set ] && cd "$3" || exit 9
 case $4 in
-create) echo Shutdown > 0A1B2C3D-0000-4000-8000-00000000000A; echo 0A1B2C3D-0000-4000-8000-00000000000A ;;
+create) of=0A1B2C3D-0000-4000-8000-00000000000A; [ "$6" = E ] && of=${of%A}B; echo "$5" > "$here/$of"; echo Shutdown > $of; echo $of ;;
 boot) echo Booted > "$5" ;;
 bootstatus) while [ -e "$here/boots" ]; do sleep 0.05; done ;;
 ui) echo "$7" > "$here/text" ;;
-launch) of=green; grep -q accessibility "$here/text" && of=blue; cp "$here/$of.bmp" "${11}" ;;
+launch) of=green; grep -q accessibility "$here/text" && of=blue; case $* in *0B\ *) of=red ;; esac; cp "$here/$of.bmp" "${11}" ;;
 list) [ "$6" = runtimes ] && { echo '{"runtimes":[{"platform":"iOS","name":"iOS 26.5","identifier":"R",
-        "supportedDeviceTypes":[{"name":"iPhone 17","identifier":"K"}]}]}'; exit; }
+        "supportedDeviceTypes":[{"name":"iPhone 17","identifier":"K"},{"name":"iPhone 17e","identifier":"E"}]}]}'; exit; }
     printf '{"devices":{"R":['
-    for of in *; do [ -f "$of" ] && printf '{"udid":"%s","name":"n","state":"%s"}' "$of" "$(cat "$of")"; done
+    c=; for of in *; do [ -f "$of" ] || continue; k=K; case $of in *B) k=E ;; esac
+        printf '%s{"udid":"%s","name":"%s","state":"%s","deviceTypeIdentifier":"%s"}' "$c" "$of" "$(cat "$here/$of")" "$(cat "$of")" $k; c=,; done
     echo ']}}' ;;
 shutdown) echo Shutdown > "$5" ;;
 delete) rm "$5" ;;
@@ -459,6 +460,38 @@ fn i_shows_the_iphones_look_and_goes_back() {
     assert_eq!(calls("shutdown"), 1);
 }
 
+/// `m` lists the iPhones, and the one that is picked gets a simulator of its own after the question. The first is
+/// turned off meanwhile and kept, and so is its picture.
+#[test]
+#[ignore = "opens a window; run with `just e2e`"]
+#[cfg(target_os = "macos")]
+fn m_picks_another_iphone() {
+    let flow = Flow::new("previews-model", &["Shop"]);
+    flow.mode("iphone");
+    let calls = |verb: &str| {
+        let calls = fs::read_to_string(flow.scratch.path().join("tool/calls")).unwrap_or_default();
+        (calls.lines())
+            .filter(|call| call.split(' ').nth(3) == Some(verb))
+            .count()
+    };
+    let mut app = flow.start();
+    app.run_command("preview-open", None).unwrap();
+    asks(&mut app, "oso builds its scheme Shop");
+    app.send_keys("y");
+    asks(&mut app, "previews, iPhone 17 with iOS 26.5?");
+    app.send_keys("y");
+    wait_for_colour(&mut app, GREEN);
+    app.send_keys("C-x o m");
+    asks(&mut app, "Show the previews on");
+    app.send_keys("1 7 e RET");
+    asks(&mut app, "previews, iPhone 17e with iOS 26.5?");
+    assert_eq!((calls("create"), calls("shutdown")), (1, 0));
+    app.send_keys("y");
+    wait_for_colour(&mut app, RED);
+    list_says(&mut app, "iPhone 17e");
+    assert_eq!((calls("create"), calls("shutdown")), (2, 1));
+}
+
 /// An app that does not build for the Mac is drawn as on the iPhone by itself, after the one question.
 #[test]
 #[ignore = "opens a window; run with `just e2e`"]
@@ -510,7 +543,7 @@ fn the_simulator_for_previews_is_deleted_after_a_question() {
     app.wait_until_ready();
     let delete = |app: &mut App, answer: &str, said: &str| {
         app.run_command("preview-delete-simulator", None).unwrap();
-        asks(app, "Delete the simulator that oso made for previews");
+        asks(app, "Delete every simulator that oso made for previews");
         app.send_keys(answer);
         app.wait_for(said, |state| {
             (state["echo"].as_str()).is_some_and(|echo| echo.contains(said))
@@ -530,7 +563,7 @@ fn the_simulator_for_previews_is_deleted_after_a_question() {
         set_mode(&state.join(folder), 0o700);
     }
     fs::write(set.join(ID), "Booted").unwrap();
-    delete(&mut app, "y", "Deleted the simulator for previews");
+    delete(&mut app, "y", "Deleted oso's simulators for previews");
     assert!(!set.join(ID).exists());
     let named = format!(
         "simctl --set {} ",

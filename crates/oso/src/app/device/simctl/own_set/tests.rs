@@ -25,7 +25,8 @@ const RUNTIMES: &str = r#"{"runtimes":[
 
 #[test]
 fn the_newest_is_the_plain_iphone_of_the_newest_ios_that_can_be_used() {
-    let model = newest(RUNTIMES.as_bytes()).unwrap();
+    let newest = |list: &str| models(list.as_bytes()).into_iter().max_by_key(Model::plain);
+    let model = newest(RUNTIMES).unwrap();
     assert_eq!(
         (model.name.as_str(), model.system.as_str()),
         ("iPhone 17", "iOS 26.10")
@@ -33,8 +34,46 @@ fn the_newest_is_the_plain_iphone_of_the_newest_ios_that_can_be_used() {
     assert!(model.kind.ends_with(".iPhone-17"), "{}", model.kind);
     assert!(model.runtime.ends_with(".iOS-26-10"), "{}", model.runtime);
     for none in ["", "{}", r#"{"runtimes":[]}"#] {
-        assert_eq!(newest(none.as_bytes()), None, "{none}");
+        assert_eq!(newest(none), None, "{none}");
     }
+}
+
+/// By the number in its name; one with none comes last. iPads, and what is no plain word, are not offered.
+#[test]
+fn the_iphones_of_the_newest_ios_are_listed_the_newest_first() {
+    let list = r#"{"runtimes":[{"platform":"iOS","name":"iOS 26.5","identifier":"R","supportedDeviceTypes":[
+        {"name":"iPhone SE (3rd generation)","identifier":"SE"},{"name":"iPhone 9","identifier":"A"},
+        {"name":"iPhone 17 Pro","identifier":"B"},{"name":"iPad (A16)","identifier":"C"},
+        {"name":"iPhone 17","identifier":"D"},{"name":"iPhone 99","identifier":"-x"}]}]}"#;
+    let names: Vec<_> = (models(list.as_bytes()).into_iter())
+        .map(|model| model.name)
+        .collect();
+    assert_eq!(
+        names,
+        [
+            "iPhone 17 Pro",
+            "iPhone 17",
+            "iPhone 9",
+            "iPhone SE (3rd generation)"
+        ]
+    );
+}
+
+#[test]
+fn a_device_in_the_set_is_known_by_its_kind() {
+    let list = r#"{"devices":{"R":[{"udid":"0A1B2C3D-0000-4000-8000-00000000000A","name":"one","state":"Shutdown",
+        "deviceTypeIdentifier":"com.apple.CoreSimulator.SimDeviceType.iPhone-17"}]}}"#;
+    let all = made(list.as_bytes()).unwrap();
+    let is_a = |name: &str| {
+        let known = r#"{"runtimes":[{"platform":"iOS","name":"iOS 26.5","identifier":"R","supportedDeviceTypes":[
+            {"name":"iPhone 17","identifier":"com.apple.CoreSimulator.SimDeviceType.iPhone-17"},
+            {"name":"iPhone 17e","identifier":"com.apple.CoreSimulator.SimDeviceType.iPhone-17e"}]}]}"#;
+        let models = models(known.as_bytes());
+        let model = models.iter().find(|model| model.name == name).unwrap();
+        all[0].is_a(model)
+    };
+    assert!(is_a("iPhone 17"));
+    assert!(!is_a("iPhone 17e"), "its name begins the same");
 }
 
 #[test]
@@ -96,7 +135,7 @@ fn a_making_that_fails_or_names_no_device_says_so() {
     ] {
         let scratch = Scratch::new(name, script);
         let set = OwnSet::at(scratch.simctl(TEST_LONG), "/set".into());
-        let model = newest(RUNTIMES.as_bytes()).unwrap();
+        let model = models(RUNTIMES.as_bytes()).remove(0);
         let made = set.create("one", &model, &Handle::default());
         assert_eq!(made, Err(Failed::Said(said.into())));
     }
@@ -114,7 +153,7 @@ fn a_device_whose_system_is_gone_is_in_the_sets_list() {
     let set = OwnSet::at(scratch.simctl(TEST_LONG), "/set".into());
     let devices = set.devices(&handle).unwrap();
     let said: Vec<_> = (devices.iter())
-        .map(|(device, usable)| (&device.udid, *usable))
+        .map(|made| (&made.device.udid, made.usable))
         .collect();
     assert_eq!(said, [(&phone(), false)]);
 }

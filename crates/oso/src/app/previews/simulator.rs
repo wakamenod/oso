@@ -25,19 +25,21 @@ use crate::app::device::simctl::{Handle, Simctl};
 use crate::app::user_event::UserEvent;
 use crate::commands::previews::{DELETE_SIMULATOR_COMMAND, MAKE_SIMULATOR_COMMAND};
 
+pub(super) mod models;
 pub(super) mod own;
 
 /// How long it stays on after the last drawing in it.
 const STAYS: Duration = Duration::from_secs(10 * 60);
 
-const QUESTION: &str = "Delete the simulator that oso made for previews, and all that is on it? A \
-                        later iPhone preview makes a new one";
+const QUESTION: &str = "Delete every simulator that oso made for previews, and all that is on them? \
+                        A later iPhone preview makes a new one";
 const NONE: &str = "oso has made no simulator for previews";
 
 #[derive(Default)]
 pub(super) struct Simulator {
     /// The question that is open, or has just closed.
     asked: Option<PromptId>,
+    pub(super) models: models::Models,
     deleting: bool,
     /// The question before it is made, and what the person agreed to.
     makes: Option<(PromptId, Model)>,
@@ -163,9 +165,9 @@ impl App {
     pub(super) fn simulator_deleted(&mut self, Deleted(deleted): Deleted) {
         self.previews.simulator.deleting = false;
         self.editor.echo(match deleted {
-            Ok(true) => "Deleted the simulator for previews".into(),
+            Ok(true) => "Deleted oso's simulators for previews".into(),
             Ok(false) => NONE.into(),
-            Err(why) => format!("The simulator was not deleted: {why}"),
+            Err(why) => format!("Not all of oso's simulators are deleted: {why}"),
         });
         self.request_redraw();
     }

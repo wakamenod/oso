@@ -34,6 +34,15 @@ pub const DELETE_SIMULATOR_COMMAND: &str = "preview-delete-simulator-confirm";
 #[cfg(target_os = "macos")]
 pub const MAKE_SIMULATOR_COMMAND: &str = "preview-make-simulator";
 
+/// The prompt the host opens over the iPhones there are, and that list.
+pub const MODEL_COMMAND: &str = "preview-use-model";
+pub const MODELS_LIST: &str = "preview-models";
+
+/// Whether the prompt over `list` shows its rows as they come: the schemes, and the iPhones by their number.
+pub(crate) fn listed_in_given_order(list: &str) -> bool {
+    lists_schemes(list) || list == MODELS_LIST
+}
+
 /// Whether the prompt over `list` shows its rows as they come, the likeliest first, and takes other
 /// text too: a scheme Xcode made by itself has no file.
 pub(crate) fn lists_schemes(list: &str) -> bool {
@@ -88,6 +97,26 @@ pub(super) const COMMANDS: &[Command] = &[
         |ctx, _| in_list(ctx, PreviewRequest::TextSize),
     ),
     command(
+        "preview-model",
+        "Pick the iPhone that the SwiftUI previews of the list are shown as on, by its name.\n\nThe iPhones are those of the newest iOS that Xcode has installed. Each that you pick is a simulator of its own, of about 2 GB, which oso makes after a question; `made` stands beside one that is there. Only one is on at a time. `preview-iphone` shows the Mac's look again.",
+        |ctx, _| in_list(ctx, PreviewRequest::Models),
+    ),
+    Command {
+        name: MODEL_COMMAND,
+        doc: "Show the previews as on the iPhone read in a prompt.\n\n`preview-model` opens the prompt. It does nothing when nothing waits.",
+        args: ArgSpec::Listed {
+            list: MODELS_LIST,
+            prompt: "Show the previews on: ",
+            history: "preview-model",
+        },
+        reach: Reach::Person,
+        run: |ctx, _| {
+            let name = ctx.answer().unwrap_or_default().to_owned();
+            ask(ctx, PreviewRequest::Model(name))
+        },
+        state: None,
+    },
+    command(
         DRAW_COMMAND,
         "Agree that this project's previews are drawn, as the question before its first drawing asks.\n\nThe question runs it with `y`; it does nothing when nothing waits.",
         |ctx, _| ask(ctx, PreviewRequest::Draw),
@@ -124,13 +153,13 @@ pub(super) const COMMANDS: &[Command] = &[
     #[cfg(target_os = "macos")]
     command(
         "preview-delete-simulator",
-        "Delete the simulator that oso made for previews, after a question.\n\nIt is oso's own: the simulators you made in Xcode are never touched. While another oso is using it, it stays.",
+        "Delete every simulator that oso made for previews, after a question.\n\nThey are oso's own: the simulators you made in Xcode are never touched. While another oso is using one, all stay.",
         |ctx, _| ask(ctx, PreviewRequest::DeleteSimulator),
     ),
     #[cfg(target_os = "macos")]
     command(
         DELETE_SIMULATOR_COMMAND,
-        "Delete the simulator that a question asked about.\n\nThe `y` of `preview-delete-simulator`'s question. It does nothing when nothing waits.",
+        "Delete the simulators that a question asked about.\n\nThe `y` of `preview-delete-simulator`'s question. It does nothing when nothing waits.",
         |ctx, _| ask(ctx, PreviewRequest::ConfirmDeleteSimulator),
     ),
 ];
@@ -204,6 +233,7 @@ mod tests {
             "preview-visit",
             "preview-refresh",
             "preview-text-size",
+            "preview-model",
             super::DRAW_COMMAND,
         ] {
             run(&mut editor, name, Args::NONE).0.unwrap();
@@ -218,6 +248,7 @@ mod tests {
                 PreviewRequest::Visit,
                 PreviewRequest::Refresh,
                 PreviewRequest::TextSize,
+                PreviewRequest::Models,
                 PreviewRequest::Draw,
             ]
         );

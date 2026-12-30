@@ -93,4 +93,14 @@ impl App {
 
     #[expect(clippy::unused_self, reason = "it is asked on every system")]
     pub(super) const fn simulator_due(&self, _: Instant) {}
+
+    /// `drawn_for` says why there is none.
+    pub(super) fn look_for_models(&mut self) {
+        if let Some(Err(why)) = (self.previews.list.as_ref()).map(|list| self.on_iphone(list)) {
+            self.editor.echo(why);
+        }
+    }
+
+    #[expect(clippy::unused_self, reason = "it is asked on every system")]
+    pub(super) const fn use_model(&self, _: &str) {}
 }

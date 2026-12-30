@@ -96,6 +96,7 @@ impl Project {
             scale: 2,
             edited: None,
             drawn_as: As::MAC,
+            picked: None,
             makes: None,
         }
     }
