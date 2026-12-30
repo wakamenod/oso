@@ -13,7 +13,7 @@ use serde_json::json;
 use super::live::Came;
 use super::picture::DEVICE_IDS;
 use super::shown::{State, Watch};
-use super::simctl::Udid;
+use super::which::{DeviceId, Udid};
 use super::worker::Told;
 use super::{App, Done, UserEvent};
 use crate::app::other_window::{ACROSS, other_or_split};
@@ -56,10 +56,10 @@ impl App {
         if self.view.is_none() {
             return Err("moving-picture needs oso's window, which is not there yet".into());
         }
-        let udid = Udid::parse(UDID).ok_or("not a UDID")?;
+        let device = DeviceId::Simulator(Udid::parse(UDID).ok_or("not a UDID")?);
         let window =
             other_or_split(&mut self.editor, Some(ACROSS)).map_err(|_| "no room for a window")?;
-        let of = (udid.clone(), "Made up".into(), "a benchmark's".into());
+        let of = (device.clone(), "Made up".into(), "a benchmark's".into());
         let buffer = self.add_shown("*device: Made up*", of);
         self.editor.show_in(window, buffer);
         if let Some(shown) = self.devices.of_buffer(buffer) {
@@ -91,7 +91,7 @@ impl App {
                     };
                     match written {
                         Ok(image) => {
-                            let told = Told::Live(udid.clone(), RUN, Came::Frame(image));
+                            let told = Told::Live(device.clone(), RUN, Came::Frame(image));
                             waker.send(UserEvent::Device(Done(told)))
                         }
                         Err(why) => {

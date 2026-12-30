@@ -12,6 +12,7 @@ use oso_device::message::{MAX_PLACES, Name, Place, Words};
 use super::super::frames::Live;
 use super::super::live::{AskKept, Does, Frames};
 use super::super::shown::Shown;
+use super::super::which::Udid;
 use super::*;
 
 fn of() -> Of {
@@ -165,9 +166,9 @@ fn an_answer_without_elements_says_why_and_one_without_a_picture_is_refused() {
 
 #[test]
 fn the_helper_drops_a_look_it_kept_that_no_act_can_count_by() {
-    let udid = Udid::parse("00000000-0000-0000-0000-000000000001").unwrap();
+    let id = DeviceId::Simulator(Udid::parse("00000000-0000-0000-0000-000000000001").unwrap());
     let buffer = Editor::default().add_device("*device*", "iPhone 17");
-    let mut shown = Shown::new((udid.clone(), "iPhone 17".into(), "iOS".into()), buffer);
+    let mut shown = Shown::new((id.clone(), "iPhone 17".into(), "iOS".into()), buffer);
     shown.watched(4, Instant::now());
     shown.framed_by(4, (400, 800));
     shown.told_hands(4, Some(true));
@@ -186,7 +187,7 @@ fn the_helper_drops_a_look_it_kept_that_no_act_can_count_by() {
     let all = || seen(vec![named(Kind::Button, "Buy")]);
     let drops = |run| {
         vec![AskKept {
-            udid: udid.clone(),
+            id: id.clone(),
             run,
             look: 9,
             does: Does::Leave,
@@ -202,10 +203,10 @@ fn the_helper_drops_a_look_it_kept_that_no_act_can_count_by() {
         assert_eq!((word, asked()), (None, drops(4)));
     }
     // The loan ended before the look was there.
-    devices.leaves_sight(&udid, &sight(Some(9), all()));
+    devices.leaves_sight(&id, &sight(Some(9), all()));
     assert_eq!(asked(), drops(4));
     // Nothing was kept.
-    devices.leaves_sight(&udid, &sight(None, all()));
+    devices.leaves_sight(&id, &sight(None, all()));
     let word = devices.keeps_look(buffer, (Some(4), None), &sight(None, all()));
     assert_eq!((word, asked()), (None, vec![]));
 }

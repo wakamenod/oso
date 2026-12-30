@@ -20,7 +20,10 @@ use std::time::{Duration, Instant};
 use oso_platform::process::{self, Child, Executable, Sink, Source, Spawn};
 use serde_json::Value;
 
+use super::which::{self, DeviceId, Way};
 use crate::git::{Ender, Long, Next, printable};
+
+pub(in crate::app) use super::which::{Power, Udid};
 
 pub(in crate::app) mod own_set;
 
@@ -48,32 +51,6 @@ const MAX_WHY: usize = 200;
 /// What a system's identifier begins with.
 const RUNTIME: &str = "com.apple.CoreSimulator.SimRuntime.";
 
-/// A device's UDID: a UUID as `simctl` writes one, and nothing else.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub(in crate::app) struct Udid(String);
-
-impl Udid {
-    pub(super) fn parse(text: &str) -> Option<Self> {
-        let digit = |(at, byte): (usize, u8)| match at {
-            8 | 13 | 18 | 23 => byte == b'-',
-            _ => byte.is_ascii_hexdigit(),
-        };
-        (text.len() == 36 && text.bytes().enumerate().all(digit)).then(|| Self(text.to_owned()))
-    }
-
-    pub(super) fn as_str(&self) -> &str {
-        &self.0
-    }
-}
-
-/// Whether a device is on.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::app) enum Power {
-    On,
-    Booting,
-    Off,
-}
-
 /// A simulator of the list.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(in crate::app) struct Device {
@@ -84,12 +61,15 @@ pub(in crate::app) struct Device {
     pub(in crate::app) power: Power,
 }
 
-/// How a device is held.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Way {
-    Upright,
-    /// Turned a quarter, with its top to the left.
-    Sideways,
+impl From<Device> for which::Device {
+    fn from(device: Device) -> Self {
+        Self {
+            id: DeviceId::Simulator(device.udid),
+            name: device.name,
+            system: device.system,
+            power: device.power,
+        }
+    }
 }
 
 /// Why a call did not do what it was asked.
@@ -498,7 +478,7 @@ fn parse_all(list: &[u8]) -> Option<Vec<(Device, bool)>> {
     devices.sort_by(|(a, _), (b, _)| {
         let key = |device: &Device| (device.power != Power::On, version(&device.system));
         let ((a_off, a_version), (b_off, b_version)) = (key(a), key(b));
-        (a_off, b_version, &a.name, &a.udid.0).cmp(&(b_off, a_version, &b.name, &b.udid.0))
+        (a_off, b_version, &a.name, &a.udid).cmp(&(b_off, a_version, &b.name, &b.udid))
     });
     devices.truncate(MAX_DEVICES);
     Some(devices)

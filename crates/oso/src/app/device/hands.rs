@@ -18,8 +18,8 @@ use oso_platform::window::{Position, Wheel};
 use oso_render::DeviceFrame;
 
 use super::shown::{Shown, State};
-use super::simctl::Udid;
 use super::touch::{Sent, Target, on_screen, point};
+use super::which::DeviceId;
 use super::worker::Job;
 use super::{App, Devices};
 use crate::app::cards::text_grid;
@@ -80,7 +80,7 @@ impl App {
     /// The finger's target if `shown`, in `window`, takes touches.
     fn target(shown: &Shown, window: WindowId) -> Option<Target> {
         Some(Target {
-            udid: shown.udid.clone(),
+            id: shown.id.clone(),
             run: shown.touchable()?,
             shape: shown.shape(),
             buffer: shown.buffer,
@@ -178,11 +178,11 @@ impl App {
         };
         let said = match shown.touchable() {
             Some(run) => {
-                let udid = shown.udid.clone();
+                let id = shown.id.clone();
                 // A finger on the screen would make another gesture of it.
                 self.lift_finger();
                 self.person_touches(buffer);
-                return self.devices.live.press(udid, run, button);
+                return self.devices.live.press(id, run, button);
             }
             None if shown.refuses() => takes_no_touch(&shown.name),
             None => format!("{} is not live, so its buttons do nothing", shown.name),
@@ -200,15 +200,20 @@ impl App {
             let said = format!("{} is not on, so it cannot be turned", shown.name);
             return self.editor.echo(said);
         }
-        let (udid, way) = (shown.udid.clone(), shown.turns());
+        let (id, way) = (shown.id.clone(), shown.turns());
         self.lift_finger();
         self.person_touches(buffer);
-        self.send_device(Job::Turn(udid, way));
+        self.send_device(Job::Turn(id, way));
     }
 
-    /// `udid` was turned, or why not.
-    pub(super) fn device_turned(&mut self, udid: &Udid, turned: Result<(), String>, now: Instant) {
-        let Some(shown) = self.devices.of_udid(udid) else {
+    /// `id` was turned, or why not.
+    pub(super) fn device_turned(
+        &mut self,
+        id: &DeviceId,
+        turned: Result<(), String>,
+        now: Instant,
+    ) {
+        let Some(shown) = self.devices.of_id(id) else {
             return;
         };
         shown.turned(turned.is_ok(), now);

@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 use oso_core::buffer::BufferId;
 use oso_core::editor::Editor;
 
+use super::super::which::Udid;
 use super::super::words::text;
 use super::*;
 
@@ -16,8 +17,8 @@ const SEEN: (bool, bool) = (true, true);
 
 fn shown() -> Shown {
     let buffer: BufferId = Editor::default().window().buffer();
-    let udid = Udid::parse("0A1B2C3D-0000-4000-8000-00000000000A").unwrap();
-    Shown::new((udid, "iPhone 17".into(), "iOS 26.5".into()), buffer)
+    let id = DeviceId::Simulator(Udid::parse("0A1B2C3D-0000-4000-8000-00000000000A").unwrap());
+    Shown::new((id, "iPhone 17".into(), "iOS 26.5".into()), buffer)
 }
 
 fn still() -> Result<File, Lost> {

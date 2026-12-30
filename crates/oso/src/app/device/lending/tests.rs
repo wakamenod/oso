@@ -8,7 +8,7 @@ use oso_core::buffer::BufferId;
 use oso_core::editor::{DeviceLent, Editor};
 
 use super::super::shown::Shown;
-use super::super::simctl::Udid;
+use super::super::which::{DeviceId, Udid};
 use super::{Asked, Devices, Lending, Loan, State, question};
 use crate::app::input::{DEAF, drops};
 use crate::channel::Connection;
@@ -44,8 +44,10 @@ fn a_loan_ends_with_its_buffer_or_when_its_device_is_off_or_gone_and_not_before(
     let mut wanted = Vec::new();
     for (number, (state, why)) in (0_u64..).zip(states) {
         let buffer = editor.add_device(format!("*device: {number}*"), "iPhone");
-        let udid = Udid::parse(&format!("0A1B2C3D-0000-4000-8000-00000000000{number}")).unwrap();
-        let mut shown = Shown::new((udid, "iPhone".into(), "iOS 26.5".into()), buffer);
+        let id = DeviceId::Simulator(
+            Udid::parse(&format!("0A1B2C3D-0000-4000-8000-00000000000{number}")).unwrap(),
+        );
+        let mut shown = Shown::new((id, "iPhone".into(), "iOS 26.5".into()), buffer);
         shown.state = state;
         devices.shown.push(shown);
         devices.lending.loans.push(loan(buffer, number));

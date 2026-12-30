@@ -27,7 +27,7 @@ fn looks_at(test: &Test, keep: bool) -> Option<u32> {
     test.is(State::Live, Some(1));
     test.picture.1.lock().unwrap().looks.says(seen());
     let ask = super::super::Ask {
-        udid: phone(),
+        id: phone(),
         number: 1,
         what: What::Elements,
         keep,
@@ -42,7 +42,7 @@ fn left(picture: &MadeUp) -> Vec<u32> {
 
 fn still(test: &Test, look: u32, run: u64) {
     let ask = Ask {
-        udid: phone(),
+        id: phone(),
         run,
         look,
         does: Does::Look { number: 7, at: 3 },
@@ -92,7 +92,7 @@ fn a_look_that_was_left_or_is_another_s_answers_for_no_thing() {
     still(&test, look + 1, 1);
     assert_eq!(came(&test), (7, None), "no such look");
     let leave = Ask {
-        udid: phone(),
+        id: phone(),
         run: 1,
         look,
         does: Does::Leave,
@@ -104,9 +104,9 @@ fn a_look_that_was_left_or_is_another_s_answers_for_no_thing() {
 }
 
 fn asks(test: &Test, look: u32, does: Does) {
-    let (udid, run) = (phone(), 1);
+    let (id, run) = (phone(), 1);
     let ask = Ask {
-        udid,
+        id,
         run,
         look,
         does,

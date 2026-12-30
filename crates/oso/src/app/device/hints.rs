@@ -75,7 +75,7 @@ impl App {
         }
         let Devices { hints, live, .. } = &mut self.devices;
         hints.searches += 1;
-        live.search(goes.udid.clone(), goes.run, hints.searches, Press::Find);
+        live.search(goes.id.clone(), goes.run, hints.searches, Press::Find);
         hints.on = Some(On {
             goes,
             shape,
@@ -102,11 +102,10 @@ impl App {
         self.settle_device_hints();
         let Devices { hints, .. } = &mut self.devices;
         let current = hints.searches == number;
-        let Some(udid) = (hints.on.as_ref().filter(|_| current)).map(|on| on.goes.udid.clone())
-        else {
+        let Some(id) = (hints.on.as_ref().filter(|_| current)).map(|on| on.goes.id.clone()) else {
             return;
         };
-        let name = self.devices.name_of(&udid);
+        let name = self.devices.name_of(&id);
         let Some(on) = &mut self.devices.hints.on else {
             return;
         };
@@ -144,7 +143,7 @@ impl App {
     fn search_goes_on(&self, press: Press) {
         let Devices { hints, live, .. } = &self.devices;
         if let Some(on) = &hints.on {
-            live.search(on.goes.udid.clone(), on.goes.run, hints.searches, press);
+            live.search(on.goes.id.clone(), on.goes.run, hints.searches, press);
         }
     }
 
@@ -158,7 +157,7 @@ impl App {
         self.person_touches(on.goes.buffer);
         for finger in [Finger::Down, Finger::Up] {
             self.devices.live.touch(Sent {
-                udid: on.goes.udid.clone(),
+                id: on.goes.id.clone(),
                 run: on.goes.run,
                 finger,
                 at: place.middle(),
@@ -208,16 +207,10 @@ impl App {
         if self.devices.hints.wakes().is_none_or(|until| now < until) {
             return;
         }
-        let Some(udid) = self
-            .devices
-            .hints
-            .on
-            .as_ref()
-            .map(|on| on.goes.udid.clone())
-        else {
+        let Some(id) = self.devices.hints.on.as_ref().map(|on| on.goes.id.clone()) else {
             return;
         };
-        let name = self.devices.name_of(&udid);
+        let name = self.devices.name_of(&id);
         if let Some(on) = &mut self.devices.hints.on {
             let next = on.letters.late(&name);
             self.hints_go_on(next);

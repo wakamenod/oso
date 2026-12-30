@@ -9,7 +9,8 @@ use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, channel};
 use std::time::Duration;
 
-use super::super::simctl::{Simctl, Udid};
+use super::super::simctl::Simctl;
+use super::super::which::{DeviceId, Udid};
 use super::*;
 
 const PHONE: &str = "0A1B2C3D-0000-4000-8000-00000000000A";
@@ -107,8 +108,8 @@ impl Drop for Fake {
     }
 }
 
-fn phone() -> Udid {
-    Udid::parse(PHONE).unwrap()
+fn phone() -> DeviceId {
+    DeviceId::Simulator(Udid::parse(PHONE).unwrap())
 }
 
 fn text(mut file: File) -> String {
@@ -125,7 +126,7 @@ fn a_boot_is_told_twice_and_the_other_jobs_go_on_meanwhile() {
         r#"while [ ! -f "$at/up" ]; do sleep 0.05; done"#,
     );
     fake.send(Job::Boot(phone()));
-    assert!(matches!(fake.told(), Told::TurnedOn(udid) if udid == phone()));
+    assert!(matches!(fake.told(), Told::TurnedOn(id) if id == phone()));
     fake.send(Job::List);
     assert!(matches!(fake.told(), Told::Listed(Ok(list)) if list.len() == 1));
     fake.does("up", "");

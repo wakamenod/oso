@@ -11,7 +11,7 @@ use oso_core::complete::Candidate;
 use oso_core::window::WindowId;
 
 use super::shown::{Shown, State};
-use super::simctl::{Device, Power, Udid};
+use super::which::{Device, DeviceId, Power};
 use super::worker::Job;
 use crate::app::App;
 use crate::app::other_window::{ACROSS, other_or_split};
@@ -22,7 +22,7 @@ const NONE: &str = "No simulator is installed (Xcode's settings, Components, add
 const NO_ROOM: &str = "There is no room for another window, so nothing was turned on";
 
 /// What each of `devices` reads as in the prompt, which is its answer: its name, with its system
-/// where two have one name, and its UDID where that does not tell them apart either.
+/// where two have one name, and its ID where that does not tell them apart either.
 fn rows(devices: &[Device]) -> Vec<String> {
     let alone = |text: &str, of: &dyn Fn(&Device) -> String| {
         devices.iter().filter(|device| of(device) == text).count() < 2
@@ -37,7 +37,7 @@ fn rows(devices: &[Device]) -> Vec<String> {
             } else if alone(&short[1], &with_system) {
                 short[1].clone()
             } else {
-                format!("{}  [{}]", device.name, device.udid.as_str())
+                format!("{}  [{}]", device.name, device.id.text())
             }
         })
         .collect()
@@ -127,7 +127,7 @@ impl App {
     ///
     /// That there is no room for a window, so nothing was turned on.
     pub(super) fn open_device(&mut self, device: &Device) -> Result<(), &'static str> {
-        let there = (self.devices.of_udid(&device.udid)).map(|shown| shown.buffer);
+        let there = (self.devices.of_id(&device.id)).map(|shown| shown.buffer);
         // The window first: with no room for one, nothing is turned on.
         let window = match there.filter(|buffer| self.device_seen(*buffer).0) {
             Some(_) => None,
@@ -151,9 +151,9 @@ impl App {
 
     /// Makes the buffer of `device`, which was not shown.
     fn add_device(&mut self, device: &Device) -> BufferId {
-        let (udid, name) = (device.udid.clone(), device.name.clone());
+        let (id, name) = (device.id.clone(), device.name.clone());
         let title = self.device_title(&name, &device.system);
-        self.add_shown(&title, (udid, name, device.system.clone()))
+        self.add_shown(&title, (id, name, device.system.clone()))
     }
 
     /// Its buffer's name, no other device's.
@@ -177,14 +177,14 @@ impl App {
             .unwrap_or(plain)
     }
 
-    /// Adds the buffer called `title` of the device that is `of`: its UDID, name and system.
-    pub(super) fn add_shown(&mut self, title: &str, of: (Udid, String, String)) -> BufferId {
+    /// Adds the buffer called `title` of the device that is `of`: its ID, name and system.
+    pub(super) fn add_shown(&mut self, title: &str, of: (DeviceId, String, String)) -> BufferId {
         let label = format!("{} · {}", of.1, of.2);
         let buffer = self.editor.add_device(title, label);
         let mut shown = Shown::new(of, buffer);
         // One that oso turned on before, whose buffer was killed and which stayed on.
         let left = &mut self.devices.left;
-        if let Some(at) = left.iter().position(|left| left.udid == shown.udid) {
+        if let Some(at) = left.iter().position(|left| left.id == shown.id) {
             left.remove(at);
             shown.turned_on = true;
         }
@@ -209,13 +209,13 @@ impl App {
             }
             return shown.wanted_again(now);
         }
-        self.boot_device(&device.udid, buffer);
+        self.boot_device(&device.id, buffer);
     }
 
-    /// Has `udid` turned on, which `buffer` shows, and waits for it.
-    pub(super) fn boot_device(&mut self, udid: &Udid, buffer: BufferId) {
+    /// Has `id` turned on, which `buffer` shows, and waits for it.
+    pub(super) fn boot_device(&mut self, id: &DeviceId, buffer: BufferId) {
         let now = Instant::now();
-        match self.send_device(Job::Boot(udid.clone())) {
+        match self.send_device(Job::Boot(id.clone())) {
             Some(handle) => {
                 if let Some(shown) = self.devices.of_buffer(buffer) {
                     shown.boots(handle, now);
@@ -232,12 +232,14 @@ impl App {
 
 #[cfg(test)]
 mod tests {
-    use super::super::simctl::{Device, Power, Udid};
+    use super::super::which::{Device, DeviceId, Power, Udid};
     use super::rows;
 
     fn device(last: char, name: &str, system: &str) -> Device {
         Device {
-            udid: Udid::parse(&format!("0A1B2C3D-0000-4000-8000-00000000000{last}")).unwrap(),
+            id: DeviceId::Simulator(
+                Udid::parse(&format!("0A1B2C3D-0000-4000-8000-00000000000{last}")).unwrap(),
+            ),
             name: name.into(),
             system: system.into(),
             power: Power::Off,

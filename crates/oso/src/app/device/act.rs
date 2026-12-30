@@ -236,7 +236,7 @@ impl Devices {
     fn ask_kept(&self, buffer: BufferId, (run, look): (u64, u32), does: Does) {
         if let Some(shown) = self.shown.iter().find(|shown| shown.buffer == buffer) {
             self.live.ask_kept(AskKept {
-                udid: shown.udid.clone(),
+                id: shown.id.clone(),
                 run,
                 look,
                 does,
@@ -460,7 +460,7 @@ impl App {
         };
         acting.stage = Stage::Hands(now + HANDS);
         if let Some(shown) = shown.iter().find(|its| its.buffer == acting.buffer) {
-            live.ask_handed(shown.udid.clone(), run, number);
+            live.ask_handed(shown.id.clone(), run, number);
         }
     }
 
@@ -483,7 +483,7 @@ impl App {
         let target = self.acted_run(buffer).ok().and_then(|run| {
             let shown = self.devices.shown.iter().find(|its| its.buffer == buffer)?;
             Some(Target {
-                udid: shown.udid.clone(),
+                id: shown.id.clone(),
                 run,
                 shape: shown.shape(),
                 buffer,
@@ -503,11 +503,11 @@ impl App {
         self.request_redraw();
         let live = &self.devices.live;
         match doing {
-            Doing::Home => live.press(target.udid, target.run, Button::Home),
+            Doing::Home => live.press(target.id, target.run, Button::Home),
             Doing::Tap(thing) | Doing::Type(thing) => {
                 for finger in [Finger::Down, Finger::Up] {
                     live.touch(Sent {
-                        udid: target.udid.clone(),
+                        id: target.id.clone(),
                         run: target.run,
                         finger,
                         at: thing.place.middle(),

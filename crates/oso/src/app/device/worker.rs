@@ -15,8 +15,9 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::Duration;
 
 use super::live::{Blind, Came, Sight};
-use super::simctl::{Device, Failed, Handle, Kind, Power, Simctl, Udid, Way};
+use super::simctl::{Failed, Handle, Kind, Simctl};
 use super::stills::Stills;
+use super::which::{Device, DeviceId, Power, Udid, Way};
 use crate::channel::Reply;
 use crate::saver::save_new;
 
@@ -29,15 +30,15 @@ pub(super) enum Job {
     /// Read the list of the simulators.
     List,
     /// Turn it on, if it is off, and wait until it is on.
-    Boot(Udid),
+    Boot(DeviceId),
     /// Take a still to show.
-    Still(Udid),
+    Still(DeviceId),
     /// Take a still, and write it to the new file at this path.
-    Save(Udid, PathBuf),
-    ShutDown(Udid),
-    Turn(Udid, Way),
+    Save(DeviceId, PathBuf),
+    ShutDown(DeviceId),
+    Turn(DeviceId, Way),
     /// Put the text on its pasteboard.
-    Paste(Udid, Pasted),
+    Paste(DeviceId, Pasted),
 }
 
 /// A text for a device's pasteboard, which printed for debugging says nothing.
@@ -71,22 +72,22 @@ pub(super) enum Lost {
 pub(in crate::app) enum Told {
     Listed(Result<Vec<Device>, String>),
     /// oso asked for its boot, which goes on: it was off.
-    TurnedOn(Udid),
+    TurnedOn(DeviceId),
     /// The wait for a boot ended: it is on, or the wait was stopped or took too long, or why it
     /// did not turn on.
-    Up(Udid, Result<bool, String>),
-    Still(Udid, Result<File, Lost>),
+    Up(DeviceId, Result<bool, String>),
+    Still(DeviceId, Result<File, Lost>),
     /// The picture was saved here, or why not.
     Saved(PathBuf, Result<(), String>),
-    Down(Udid, Result<(), String>),
+    Down(DeviceId, Result<(), String>),
     /// It is turned, or why not.
-    Turned(Udid, Result<(), String>),
+    Turned(DeviceId, Result<(), String>),
     /// A text is on its pasteboard, or why not, in oso's words alone.
-    Pasted(Udid, Result<(), &'static str>),
+    Pasted(DeviceId, Result<(), &'static str>),
     /// What came of the device's live picture of this run, which the frames' thread tells.
-    Live(Udid, u64, Came),
+    Live(DeviceId, u64, Came),
     /// What an agent's look of this number saw of the device, which that thread tells too.
-    Looked(Udid, u64, Result<Sight, Blind>),
+    Looked(DeviceId, u64, Result<Sight, Blind>),
     /// The answer to the look of this number is made.
     Answer(u64, Reply),
 }
@@ -159,6 +160,13 @@ impl Worker {
     }
 }
 
+/// The simulator `id` is: `simctl` does every job.
+fn simulator(id: &DeviceId) -> &Udid {
+    match id {
+        DeviceId::Simulator(udid) => udid,
+    }
+}
+
 /// What the thread works with.
 struct Serving {
     simctl: Simctl,
@@ -169,13 +177,13 @@ struct Serving {
 }
 
 /// The boots waited for, one after another.
-type Waits = VecDeque<(Udid, Arc<Handle>)>;
+type Waits = VecDeque<(DeviceId, Arc<Handle>)>;
 
 impl Serving {
     fn run(&mut self, queue: &Receiver<(Job, Arc<Handle>)>) {
         let mut waits = Waits::new();
         loop {
-            let Some((udid, handle)) = waits.pop_front() else {
+            let Some((id, handle)) = waits.pop_front() else {
                 match queue.recv() {
                     Ok((job, handle)) => self.serve(job, handle, &mut waits),
                     Err(_) => return,
@@ -183,7 +191,7 @@ impl Serving {
                 continue;
             };
             let simctl = self.simctl.clone();
-            let up = simctl.wait_for_boot(&udid, &handle, &mut || {
+            let up = simctl.wait_for_boot(simulator(&id), &handle, &mut || {
                 while let Ok((job, handle)) = queue.try_recv() {
                     self.serve(job, handle, &mut waits);
                 }
@@ -193,56 +201,59 @@ impl Serving {
                 Err(Failed::Stopped | Failed::TimedOut(_)) => Ok(false),
                 Err(failed) => Err(failed.to_string()),
             };
-            (self.tell)(Told::Up(udid, up));
+            (self.tell)(Told::Up(id, up));
         }
     }
 
     fn serve(&mut self, job: Job, handle: Arc<Handle>, waits: &mut Waits) {
         let told = match job {
-            Job::List => Told::Listed(self.simctl.list(&handle).map_err(|e| e.to_string())),
-            Job::Boot(udid) => match self.boot(&udid, &handle) {
-                Ok(Power::On) => Told::Up(udid, Ok(true)),
+            Job::List => {
+                let list = self.simctl.list(&handle).map_err(|e| e.to_string());
+                Told::Listed(list.map(|list| list.into_iter().map(Device::from).collect()))
+            }
+            Job::Boot(id) => match self.boot(&id, &handle) {
+                Ok(Power::On) => Told::Up(id, Ok(true)),
                 Ok(Power::Booting | Power::Off) => {
-                    waits.push_back((udid, handle));
+                    waits.push_back((id, handle));
                     return;
                 }
-                Err(why) => Told::Up(udid, Err(why)),
+                Err(why) => Told::Up(id, Err(why)),
             },
-            Job::Still(udid) => {
-                let still = self.still(&udid, Kind::Jpeg, &handle);
-                let still = still.map_err(|failed| self.lost(&udid, &failed, &handle));
-                Told::Still(udid, still)
+            Job::Still(id) => {
+                let still = self.still(simulator(&id), Kind::Jpeg, &handle);
+                let still = still.map_err(|failed| self.lost(simulator(&id), &failed, &handle));
+                Told::Still(id, still)
             }
-            Job::Save(udid, path) => {
-                let saved = (self.still(&udid, Kind::Png, &handle))
+            Job::Save(id, path) => {
+                let saved = (self.still(simulator(&id), Kind::Png, &handle))
                     .map_err(|e| e.to_string())
                     .and_then(|still| save_new(still, &path).map_err(|e| e.to_string()));
                 Told::Saved(path, saved)
             }
-            Job::ShutDown(udid) => {
-                let down = self.simctl.shut_down(&udid, &handle);
-                Told::Down(udid, down.map_err(|e| e.to_string()))
+            Job::ShutDown(id) => {
+                let down = self.simctl.shut_down(simulator(&id), &handle);
+                Told::Down(id, down.map_err(|e| e.to_string()))
             }
-            Job::Turn(udid, way) => {
-                let turned = self.simctl.turn(&udid, way, &handle);
-                Told::Turned(udid, turned.map_err(|e| e.to_string()))
+            Job::Turn(id, way) => {
+                let turned = self.simctl.turn(simulator(&id), way, &handle);
+                Told::Turned(id, turned.map_err(|e| e.to_string()))
             }
-            Job::Paste(udid, Pasted(text)) => {
-                let copied = self.simctl.copy(&udid, text, &handle);
-                Told::Pasted(udid, copied)
+            Job::Paste(id, Pasted(text)) => {
+                let copied = self.simctl.copy(simulator(&id), text, &handle);
+                Told::Pasted(id, copied)
             }
         };
         (self.tell)(told);
     }
 
-    /// Asks for `udid` to turn on, and says so; how it is then. One that would not may be on by
+    /// Asks for `id` to turn on, and says so; how it is then. One that would not may be on by
     /// now, or turning on: the list says.
-    fn boot(&self, udid: &Udid, handle: &Handle) -> Result<Power, String> {
-        let Err(failed) = self.simctl.boot(udid, handle) else {
-            (self.tell)(Told::TurnedOn(udid.clone()));
+    fn boot(&self, id: &DeviceId, handle: &Handle) -> Result<Power, String> {
+        let Err(failed) = self.simctl.boot(simulator(id), handle) else {
+            (self.tell)(Told::TurnedOn(id.clone()));
             return Ok(Power::Booting);
         };
-        match self.look(udid, handle) {
+        match self.look(simulator(id), handle) {
             Ok(Some(power @ (Power::On | Power::Booting))) => Ok(power),
             _ => Err(failed.to_string()),
         }

@@ -24,7 +24,7 @@ use serde_json::json;
 
 use super::act::{BUSY, Kept};
 use super::live::{Ask, Blind, End, Ended, Sight, Unseen, why};
-use super::simctl::Udid;
+use super::which::DeviceId;
 use super::worker::Told;
 use super::{App, Devices, Done, UserEvent};
 use crate::app::fence;
@@ -99,10 +99,10 @@ impl Devices {
         Some(word)
     }
 
-    /// Nobody asks for `sight` any more: the helper of the device of this UDID drops what it kept of it.
-    fn leaves_sight(&mut self, udid: &Udid, sight: &Sight) {
+    /// Nobody asks for `sight` any more: the helper of the device of this ID drops what it kept of it.
+    fn leaves_sight(&mut self, id: &DeviceId, sight: &Sight) {
         if let Some(look) = sight.kept
-            && let Some(shown) = self.of_udid(udid)
+            && let Some(shown) = self.of_id(id)
             && let (buffer, Some(run)) = (shown.buffer, shown.touchable())
         {
             self.leave_look(buffer, (run, look));
@@ -147,11 +147,7 @@ impl App {
         reply: &Sender<Reply>,
     ) -> Result<(), String> {
         let buffer = (self.devices.lending.lent_to(connection)).ok_or(NOT_LENT)?;
-        let udid = (self
-            .devices
-            .of_buffer(buffer)
-            .map(|shown| shown.udid.clone()))
-        .ok_or(NOT_LENT)?;
+        let id = (self.devices.of_buffer(buffer).map(|shown| shown.id.clone())).ok_or(NOT_LENT)?;
         // The helper types into an element of the last look, which this one would end.
         if self.devices.acts.types_on(buffer) {
             return Err(BUSY.into());
@@ -165,7 +161,7 @@ impl App {
         .then(|| self.acted_run(buffer).ok())
         .flatten();
         let ask = Ask {
-            udid,
+            id,
             number,
             what,
             keep: keep.is_some(),
@@ -190,18 +186,18 @@ impl App {
         Ok(())
     }
 
-    /// The look of this number at the device of this UDID is over: its answer is made on a thread
+    /// The look of this number at the device of this ID is over: its answer is made on a thread
     /// of its own. Whether the device turned out to be off or gone.
     pub(super) fn device_looked(
         &mut self,
-        udid: &Udid,
+        id: &DeviceId,
         number: u64,
         saw: Result<Sight, Blind>,
     ) -> bool {
         // One whose loan ended was answered then, and nobody acts on what its helper kept.
         let Some(open) = (self.devices.looks.open.iter()).find(|open| open.number == number) else {
             if let Ok(sight) = saw {
-                self.devices.leaves_sight(udid, &sight);
+                self.devices.leaves_sight(id, &sight);
             }
             return false;
         };
@@ -215,7 +211,7 @@ impl App {
                     _ => None,
                 };
                 self.device_look_answered(number, Err(said(&blind)));
-                let shown = off.and_then(|off| Some((off, self.devices.of_udid(udid)?)));
+                let shown = off.and_then(|off| Some((off, self.devices.of_id(id)?)));
                 return shown.is_some_and(|(off, shown)| {
                     shown.found(off);
                     true
@@ -224,7 +220,7 @@ impl App {
         };
         let run = self.acted_run(buffer).ok();
         let look = self.devices.keeps_look(buffer, (keep, run), &sight);
-        let of = self.devices.of_udid(udid).map(|shown| Of {
+        let of = self.devices.of_id(id).map(|shown| Of {
             device: one_line(&shown.name),
             system: one_line(&shown.system),
         });

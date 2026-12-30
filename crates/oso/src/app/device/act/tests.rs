@@ -9,8 +9,8 @@ use oso_core::editor::Editor;
 use oso_device::client::Things;
 use oso_device::message::{Kind, Name, Named, Point};
 
-use super::super::simctl::Udid;
 use super::super::touch::STIRS;
+use super::super::which::{DeviceId, Udid};
 use super::kept::{COUNTS, NO_SUCH};
 use super::scroll::STEPS;
 use super::*;
@@ -84,7 +84,7 @@ fn the_log_and_the_answer_have_the_kind_and_never_the_name() {
 fn target() -> Target {
     let editor = Editor::default();
     Target {
-        udid: Udid::parse("0A1B2C3D-0000-4000-8000-00000000000A").unwrap(),
+        id: DeviceId::Simulator(Udid::parse("0A1B2C3D-0000-4000-8000-00000000000A").unwrap()),
         run: 1,
         shape: (400, 800),
         buffer: editor.tiled().0.buffer(),

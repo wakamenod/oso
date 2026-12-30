@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 use oso_device::client::{Names, State, Things};
 use oso_device::message::NoElements;
 
-use super::{Ended, Pictures, Serving, Udid};
+use super::{DeviceId, Ended, Pictures, Serving};
 use crate::channel::protocol::device::What;
 
 /// How long a look may take, its helper's start included.
@@ -26,7 +26,7 @@ pub(super) const WITHIN: Duration = Duration::from_secs(10);
 /// A look asked for.
 #[derive(Clone, Debug)]
 pub(in crate::app::device) struct Ask {
-    pub udid: Udid,
+    pub id: DeviceId,
     /// Its own number, by which it is answered.
     pub number: u64,
     pub what: What,
@@ -174,9 +174,9 @@ impl Drop for Looking {
 impl<I> Serving<I> {
     /// Begins the look `ask`.
     pub(super) fn looks_at(&mut self, ask: Ask, now: Instant) {
-        match (self.start)(&ask.udid) {
+        match (self.start)(&ask.id) {
             Ok(pictures) => self.looking.push(Looking::new(ask, pictures, now)),
-            Err(ended) => (self.seen)(ask.udid, ask.number, Err(Blind::Ended(ended))),
+            Err(ended) => (self.seen)(ask.id, ask.number, Err(Blind::Ended(ended))),
         }
     }
 
@@ -192,7 +192,7 @@ impl<I> Serving<I> {
             let Some(saw) = looking.step(now) else {
                 return true;
             };
-            seen(looking.ask.udid.clone(), looking.ask.number, saw);
+            seen(looking.ask.id.clone(), looking.ask.number, saw);
             false
         });
         self.looking.iter().map(|looking| looking.until).min()

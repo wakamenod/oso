@@ -18,7 +18,7 @@ use oso_device::message::{COMMAND, CONTROL, OPTION, SHIFT, Typed};
 
 use super::App;
 use super::hands::takes_no_touch;
-use super::simctl::Udid;
+use super::which::DeviceId;
 
 /// The most keys that wait for a helper.
 pub(super) const MOST: u64 = 64;
@@ -26,7 +26,7 @@ pub(super) const MOST: u64 = 64;
 /// The picture of a device in a window, which keys and a paste go to.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Goes {
-    pub(super) udid: Udid,
+    pub(super) id: DeviceId,
     pub(super) run: u64,
     pub(super) window: WindowId,
     pub(super) buffer: BufferId,
@@ -82,7 +82,7 @@ impl App {
     pub(super) fn still_goes(&self, goes: &Goes) -> bool {
         let shown = (self.devices.shown.iter()).find(|shown| shown.buffer == goes.buffer);
         let tiled = self.editor.tiled().0;
-        shown.is_some_and(|shown| shown.udid == goes.udid && shown.touchable() == Some(goes.run))
+        shown.is_some_and(|shown| shown.id == goes.id && shown.touchable() == Some(goes.run))
             && (tiled.id(), tiled.buffer()) == (goes.window, goes.buffer)
     }
 
@@ -103,7 +103,7 @@ impl App {
             return Err(format!("{} is not in the selected window", shown.name));
         }
         Ok(Goes {
-            udid: shown.udid.clone(),
+            id: shown.id.clone(),
             run,
             window: window.id(),
             buffer,
@@ -121,7 +121,7 @@ impl App {
         };
         self.forget_keys();
         if self.editor.give_device_keys() {
-            let name = self.devices.name_of(&goes.udid);
+            let name = self.devices.name_of(&goes.id);
             self.devices.keys.to = Some(goes);
             self.editor
                 .echo(format!("Keys go to {name}. C-g takes them back"));
@@ -152,7 +152,7 @@ impl App {
             return;
         };
         self.devices.keys.forget();
-        self.devices.live.forget(goes.udid, goes.run);
+        self.devices.live.forget(goes.id, goes.run);
         self.paste_forgotten();
     }
 
@@ -169,7 +169,7 @@ impl App {
         let Some(goes) = (self.devices.keys.to.clone()).filter(|goes| goes.buffer == buffer) else {
             return;
         };
-        let name = || self.devices.name_of(&goes.udid);
+        let name = || self.devices.name_of(&goes.id);
         let Some(key) = typed(key) else {
             let said = format!("{} has no key for that character: M-v can paste it", name());
             return self.editor.echo(said);
@@ -193,7 +193,7 @@ impl App {
         let number = self.devices.keys.number();
         self.devices
             .live
-            .key(goes.udid.clone(), goes.run, key, number);
+            .key(goes.id.clone(), goes.run, key, number);
         number
     }
 
