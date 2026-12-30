@@ -5,7 +5,7 @@
 use std::sync::mpsc::channel;
 use std::sync::{Arc, Mutex};
 
-use super::{Helper, TIMES, fakes, small};
+use super::{Helper, TIMES, fakes, small, version};
 use crate::client::{Look, Names, State, Things, Typing};
 use crate::message::{
     Asked, Kind, MAX_KEYS, MAX_PLACES, Name, Named, NamesPart, NoElements, PART_KEYS, Part, Place,
@@ -91,6 +91,7 @@ fn a_look_is_apart_from_the_search_and_one_that_is_over_says_nothing() {
     fakes.until(&live, |live| live.names(fourth) != Some(Names::Looking));
     let busy = Names::None(NoElements::Busy);
     assert_eq!(live.names(fourth), Some(busy));
+    fakes.over(live);
 }
 
 #[test]
@@ -122,6 +123,7 @@ fn a_helper_that_tells_too_much_or_after_the_last_breaks_the_protocol() {
         fakes.until(&live, |live| {
             live.names(1).is_none() && live.state() == State::Live
         });
+        fakes.over(live);
     }
 }
 
@@ -156,6 +158,8 @@ fn a_thing_of_a_look_is_looked_at_once_at_a_time_and_only_while_the_look_is_kept
         assert_eq!(asked(), Asked::LeaveNames { look: 1 });
         // It crossed, and says nothing to anybody.
         still(1, 7, Some(true));
+        // It says that this was read.
+        helper.frame(0, 2);
         assert_eq!(helper.ended(), []);
     });
     let live = fakes.live();
@@ -174,6 +178,9 @@ fn a_thing_of_a_look_is_looked_at_once_at_a_time_and_only_while_the_look_is_kept
     live.leave_names(look);
     assert_eq!(live.name_look(look), None);
     assert!(!live.look_at_name(look, 0));
+    fakes.until(&live, |live| version(live) == 2);
+    assert_eq!((live.name_look(look), fakes.starts()), (None, 1));
+    fakes.over(live);
 }
 
 #[test]
@@ -202,6 +209,7 @@ fn a_word_about_a_thing_nobody_asked_for_breaks_the_protocol() {
     fakes.until(&live, |live| {
         live.names(1).is_none() && live.state() == State::Live
     });
+    fakes.over(live);
 }
 
 fn keys(count: usize) -> Vec<Typed> {
@@ -251,6 +259,8 @@ fn a_text_goes_in_parts_and_its_end_is_told_once() {
         assert_eq!(asked(), Asked::LeaveNames { look: 1 });
         // It crossed, and says nothing to anybody.
         over(TextOver::NoFocus);
+        // It says that this was read.
+        helper.frame(0, 2);
         assert_eq!(helper.ended(), []);
     });
     let live = fakes.live();
@@ -276,5 +286,7 @@ fn a_text_goes_in_parts_and_its_end_is_told_once() {
     });
     assert!(live.type_into(look, 0, &keys(1)));
     live.leave_names(look);
-    assert_eq!(live.typing(look), None);
+    fakes.until(&live, |live| version(live) == 2);
+    assert_eq!((live.typing(look), fakes.starts()), (None, 1));
+    fakes.over(live);
 }

@@ -5,9 +5,10 @@
 //! Must not depend on: the real helper.
 
 use std::ffi::OsStr;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::{Arc, Mutex};
+use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use oso_platform::control::ControlStream;
@@ -87,18 +88,21 @@ struct Fakes {
     lives: Lives,
     news: Receiver<String>,
     starts: Arc<AtomicUsize>,
+    helpers: Arc<Mutex<Vec<JoinHandle<()>>>>,
 }
 
 fn fakes(times: Times, helper: impl Fn(usize, Helper) + Send + Sync + 'static) -> Fakes {
     let (say, news) = channel();
     let starts = Arc::new(AtomicUsize::new(0));
     let (count, helper) = (Arc::clone(&starts), Arc::new(helper));
+    let helpers = Arc::new(Mutex::new(Vec::new()));
+    let threads = Arc::clone(&helpers);
     let lives = Lives {
         launch: Arc::new(move |_, _| {
             let (ours, theirs) = ControlStream::pair()?;
             let (start, helper) = (count.fetch_add(1, Ordering::SeqCst), Arc::clone(&helper));
             let channel = Channel::new(theirs)?;
-            std::thread::spawn(move || {
+            let helper = std::thread::spawn(move || {
                 helper(
                     start,
                     Helper {
@@ -107,6 +111,7 @@ fn fakes(times: Times, helper: impl Fn(usize, Helper) + Send + Sync + 'static) -
                     },
                 );
             });
+            threads.lock().unwrap().push(helper);
             Ok((None, ours))
         }),
         tell: Arc::new(move |udid| {
@@ -119,6 +124,7 @@ fn fakes(times: Times, helper: impl Fn(usize, Helper) + Send + Sync + 'static) -
         lives,
         news,
         starts,
+        helpers,
     }
 }
 
@@ -135,6 +141,23 @@ impl Fakes {
     fn until(&self, live: &Live, is: impl Fn(&Live) -> bool) {
         while !is(live) {
             assert_eq!(self.news.recv_timeout(PATIENCE).unwrap(), UDID);
+        }
+    }
+
+    /// Lets `live` go and waits for each helper to end. What a helper found wrong fails the test only here:
+    /// a panic in its thread is just another helper that ended.
+    fn over(self, live: Live) {
+        drop(live);
+        let until = Instant::now() + PATIENCE;
+        let helpers = std::mem::take(&mut *self.helpers.lock().unwrap());
+        for helper in helpers {
+            while !helper.is_finished() {
+                assert!(Instant::now() < until, "a helper goes on");
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            if let Err(wrong) = helper.join() {
+                std::panic::resume_unwind(wrong);
+            }
         }
     }
 
@@ -359,6 +382,7 @@ fn three_early_ends_in_a_row_are_the_last() {
         assert_eq!(fakes.end(&live), End::Broken(why), "{what}");
         assert_eq!(fakes.starts(), EARLY_ENDS as usize, "{what}");
         assert!(live.newest().is_none(), "{what}");
+        fakes.over(live);
     }
 }
 
@@ -567,4 +591,5 @@ fn a_touch_goes_to_a_helper_whose_device_takes_it_and_to_no_other() {
     assert_eq!(live.hands(), None);
     assert!(!live.touch(Finger::Up, at) && !live.press(Button::Lock));
     asked.recv_timeout(PATIENCE).unwrap();
+    fakes.over(live);
 }

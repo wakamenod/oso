@@ -109,4 +109,5 @@ fn a_second_answer_to_one_question_changes_nothing() {
     let asked = live.ask_handed().unwrap();
     fakes.until(&live, |live| version(live) == 2);
     assert_eq!(live.handed(asked), Handed::Unknown);
+    fakes.over(live);
 }
