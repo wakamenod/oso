@@ -30,6 +30,10 @@
 //! `device-typing` says otherwise: `no-focus`, `no-english`, `partly`, or `waits`, until oso stops it, which
 //! `device-searched` gets as `stop typing`, or `stop typing person`. It has no keyboard to switch.
 //!
+//! It says that a finger's up or a press went on to the device. The file `device-handed` says otherwise (step
+//! 8): `no`, `waits`, which never answers, `late`, which does after 0.3 s, or `dies`: it ends at an agent's or
+//! the person's touch, and has not taken that.
+//!
 //! `device-log` beside it gets a line at each start, `started` with its process ID and arguments.
 //! `device-touched` gets one for each touch, as `down 50 25`, its place in hundredths of the
 //! screen, for each button, and for each key, as `key 4 0xe1`: its code and what is held. Only made-up
@@ -386,6 +390,8 @@ mod macos {
             match news.recv_timeout(PACE) {
                 Ok((Asked::Free { place }, _)) => free[usize::from(place)] = true,
                 Ok((asked, _)) if searches.takes(&asked, does)? => {}
+                Ok((Asked::Handed { number }, _)) => hands_on(&channel, number, does)?,
+                Ok((Asked::Touch { .. }, _)) if handed(does) == "dies" => return Ok(()),
                 Ok((asked, _)) => {
                     searches.notes(&asked, does, touched)?;
                     if matches!(asked, Asked::Key(_)) && word.trim() != "never-done" {
@@ -396,6 +402,24 @@ mod macos {
                 Err(RecvTimeoutError::Disconnected) => return Ok(()),
             }
         }
+    }
+
+    /// Answers whether the last touch went on, as the file says.
+    fn hands_on(channel: &Channel, number: u32, does: &Path) -> std::io::Result<()> {
+        let word = handed(does);
+        match word.as_str() {
+            "waits" => return Ok(()),
+            "late" => std::thread::sleep(Duration::from_millis(300)),
+            _ => {}
+        }
+        let on = word != "no";
+        channel.tell(&Told::Handed { number, on })
+    }
+
+    /// What the file says of a touch that went on.
+    fn handed(does: &Path) -> String {
+        let word = std::fs::read_to_string(does.with_file_name("device-handed"));
+        word.unwrap_or_default().trim().to_owned()
     }
 
     /// Says `told`, and waits until oso ends the channel.

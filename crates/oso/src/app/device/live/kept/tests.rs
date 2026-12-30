@@ -5,10 +5,10 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use oso_device::client::{Look, Names, State, Things, Typing};
-use oso_device::message::{TextOver, Typed};
+use oso_device::client::{Handed, Look, Names, State, Things, Typing};
+use oso_device::message::{Finger, TextOver, Typed};
 
-use super::super::tests::{MadeUp, Test, phone};
+use super::super::tests::{ASKED, MadeUp, Test, phone};
 use super::super::{Came, Order};
 use super::{Ask, Does, Text};
 use crate::channel::protocol::device::What;
@@ -163,6 +163,49 @@ fn a_text_for_no_look_is_not_typed_and_one_whose_helper_went_is_not_whole() {
     }
     test.orders.send(Order::Look).unwrap();
     assert_eq!(typed(&test), (7, TextOver::Partly));
+}
+
+/// What is told of the act of this number, past the frames that come.
+fn handed(test: &Test) -> (u64, bool) {
+    loop {
+        if let (_, Came::Handed(number, on)) = test.told.recv_timeout(LONG).unwrap() {
+            return (number, on);
+        }
+    }
+}
+
+#[test]
+fn whether_a_touch_went_on_is_asked_behind_it_and_told_once_the_helper_says() {
+    for (how, on) in [(Handed::On, true), (Handed::Unknown, false)] {
+        let test = Test::new();
+        test.is(State::Live, Some(1));
+        test.picture.1.lock().unwrap().handed = Some(Handed::Waits);
+        test.touch(1, Finger::Down, 3);
+        test.touch(1, Finger::Moves, 4);
+        test.touch(1, Finger::Up, 4);
+        test.orders.send(Order::Handed(phone(), 1, 7)).unwrap();
+        // It looks once more with no answer there.
+        test.orders.send(Order::Look).unwrap();
+        while !test.picture.got().contains(&ASKED) {
+            std::thread::yield_now();
+        }
+        test.picture.1.lock().unwrap().handed = Some(how);
+        test.orders.send(Order::Look).unwrap();
+        assert_eq!(handed(&test), (7, on));
+        let got = test.picture.got();
+        let up = (Some(Finger::Up), 4);
+        assert_eq!(got[got.len() - 2..], [up, ASKED], "{got:?}");
+    }
+}
+
+#[test]
+fn with_no_helper_to_ask_it_is_not_known_whether_a_touch_went_on() {
+    let test = Test::new();
+    test.orders.send(Order::Handed(phone(), 1, 7)).unwrap();
+    assert_eq!(handed(&test), (7, false));
+    // Nor is anything told of a picture that shows no more.
+    test.orders.send(Order::Handed(phone(), 2, 8)).unwrap();
+    assert_eq!(test.got(), [ASKED]);
 }
 
 #[test]

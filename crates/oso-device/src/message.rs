@@ -17,6 +17,9 @@
 //! - A key is a whole press in one message, [`Asked::Key`]. The helper answers each with one
 //!   [`Told::Typed`], also one it dropped, so that oso can count those that wait. After
 //!   [`Asked::Forget`] it presses none of those that came before and are not begun.
+//! - [`Asked::Handed`] asks, by a number, whether the last finger's up or press before it went on to the
+//!   device. It comes behind them, so the helper has seen to them when it answers with one
+//!   [`Told::Handed`]. A helper that ends before says nothing.
 //! - Each [`Asked::Elements`] has a number, the search's, and each word of either side about it
 //!   names that. The places come in parts, [`Told::Elements`], until one that is the last. The
 //!   helper keeps what it found until [`Asked::Leave`] or another search.
@@ -48,7 +51,7 @@ pub const MAX_MESSAGE: usize = 256;
 /// The version of these messages, which [`Told::Hello`] carries. Raise it with any change to a
 /// message's bytes or meaning: an oso and a helper of different builds then part plainly, as
 /// after an install that replaced the helper beside a running oso.
-pub const PROTOCOL_VERSION: u32 = 6;
+pub const PROTOCOL_VERSION: u32 = 7;
 
 /// What the helper tells oso.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -91,6 +94,9 @@ pub enum Told {
     },
     /// The text for a field of this look is over.
     TextOver { look: u32, how: TextOver },
+    /// Whether the last finger's up, or press, before the question of this number went `on` to the
+    /// device's input service. What the device made of it is not known.
+    Handed { number: u32, on: bool },
 }
 
 /// What a finger does.
@@ -206,6 +212,8 @@ pub enum Asked {
     /// No more is typed into a field of this look. If the `person` uses the device now, its keyboard
     /// stays as it is too.
     StopTyping { look: u32, person: bool },
+    /// Whether the last finger's up, or press, before this went on to the device.
+    Handed { number: u32 },
 }
 
 /// Words of the helper's: at most [`MAX_WORDS`] bytes, with no control character.
@@ -269,6 +277,9 @@ impl Told {
             Self::Names { look, part } => (12, [&look.to_le_bytes()[..], &part.bytes()].concat()),
             Self::NameStill { look, at, there } => (13, looked(*look, *at, *there)),
             Self::TextOver { look, how } => (14, [&look.to_le_bytes()[..], &[*how as u8]].concat()),
+            Self::Handed { number, on } => {
+                (15, [&number.to_le_bytes()[..], &[u8::from(*on)]].concat())
+            }
         };
         framed(tag, &fields)
     }
@@ -319,6 +330,10 @@ impl Told {
                 look: read.u32()?,
                 how: read.text_over()?,
             },
+            15 => Self::Handed {
+                number: read.u32()?,
+                on: read.one_of([false, true])?,
+            },
             _ => return Err(Error::Unknown),
         };
         read.end()?;
@@ -357,6 +372,7 @@ impl Asked {
             Self::StopTyping { look, person } => {
                 framed(14, &[&look.to_le_bytes()[..], &[u8::from(person)]].concat())
             }
+            Self::Handed { number } => framed(15, &number.to_le_bytes()),
         }
     }
 
@@ -410,6 +426,9 @@ impl Asked {
             14 => Self::StopTyping {
                 look: read.u32()?,
                 person: read.one_of([false, true])?,
+            },
+            15 => Self::Handed {
+                number: read.u32()?,
             },
             _ => return Err(Error::Unknown),
         };

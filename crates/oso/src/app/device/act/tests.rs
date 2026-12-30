@@ -263,6 +263,27 @@ fn an_act_that_waits_wakes_when_the_person_s_touch_is_over_or_it_waited_long_eno
 }
 
 #[test]
+fn an_act_that_was_sent_waits_a_second_for_the_helper_s_word_and_no_longer_for_the_person() {
+    let (now, editor) = (Instant::now(), Editor::default());
+    let buffer = editor.tiled().0.buffer();
+    let mut acts = Acts::default();
+    let (reply, _answers) = std::sync::mpsc::channel();
+    acts.open.push(Acting {
+        number: 1,
+        buffer,
+        doing: Doing::Home,
+        text: None,
+        since: now - WAITS,
+        stage: Stage::Hands(now + HANDS),
+        reply,
+    });
+    acts.touched = Some((buffer, now));
+    assert_eq!(acts.wakes(), Some(now + HANDS));
+    // So the person's touch neither ends it nor lifts anything.
+    assert!(!acts.open[0].stage.is_under_way());
+}
+
+#[test]
 fn a_text_becomes_the_keys_of_a_us_keyboard_with_return_last() {
     let act = |text: &str, enter: bool| {
         let params = json!({

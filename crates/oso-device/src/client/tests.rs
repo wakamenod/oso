@@ -20,6 +20,7 @@ use crate::limits::{EARLY_ENDS, Layout};
 use crate::message::{Asked, Button, Finger, PROTOCOL_VERSION, Point, Told, Words};
 
 mod elements;
+mod handed;
 mod keys;
 mod last;
 mod names;
@@ -281,13 +282,22 @@ fn an_end_another_helper_would_not_change_is_told_at_once() {
         let live = fakes.live();
         assert_eq!((fakes.end(&live), fakes.starts()), (end, 1));
     }
-    let mut fakes = fakes(TIMES, |_, helper| {
-        helper.tell(&Told::Hello {
-            version: PROTOCOL_VERSION + 1,
+}
+
+#[test]
+fn a_helper_of_another_build_older_or_newer_is_refused_and_asked_nothing() {
+    for version in [PROTOCOL_VERSION - 1, PROTOCOL_VERSION + 1] {
+        let (say, asked) = channel();
+        let mut fakes = fakes(TIMES, move |_, helper| {
+            helper.tell(&Told::Hello { version });
+            let _ = say.send(helper.ended());
         });
-    });
-    let live = fakes.live();
-    assert_eq!((fakes.end(&live), fakes.starts()), (End::Mismatch, 1));
+        let live = fakes.live();
+        assert_eq!((fakes.end(&live), fakes.starts()), (End::Mismatch, 1));
+        assert!(!live.touch(Finger::Down, Point { x: 1, y: 1 }));
+        assert_eq!(live.ask_handed(), None);
+        assert_eq!(asked.recv_timeout(PATIENCE).unwrap(), []);
+    }
 }
 
 #[test]

@@ -5,7 +5,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use oso_device::client::{Elements, Names, Typing};
+use oso_device::client::{Elements, Handed, Names, Typing};
 use oso_device::message::{Point, Words};
 
 use super::pictures::{See, helper};
@@ -25,6 +25,9 @@ pub(super) struct MadeUp(
     pub(super) Arc<Mutex<Hands>>,
 );
 
+/// Among what it got, the question whether that went on.
+pub(super) const ASKED: (Option<Finger>, u16) = (None, u16::MAX);
+
 /// Whether it takes touches, and what it got: a finger and how far from the left, or a button.
 #[derive(Default)]
 pub(super) struct Hands {
@@ -39,6 +42,8 @@ pub(super) struct Hands {
     pub(super) searches: super::elements::tests::Searches,
     /// How an agent's looks do.
     pub(super) looks: super::looks::tests::Looks,
+    /// What came of the question whether its touches went on; `None` if it cannot be asked.
+    pub(super) handed: Option<Handed>,
     /// Its helper reads nothing until this ends.
     held: Option<Receiver<()>>,
 }
@@ -46,6 +51,11 @@ pub(super) struct Hands {
 impl MadeUp {
     pub(super) fn new(state: State, newest: Option<u64>) -> Self {
         Self(Arc::new(Mutex::new((state, newest))), Arc::default())
+    }
+
+    /// What it got so far.
+    pub(super) fn got(&self) -> Vec<(Option<Finger>, u16)> {
+        self.1.lock().unwrap().got.clone()
     }
 
     pub(super) fn is(&self, state: State, newest: Option<u64>) {
@@ -147,6 +157,17 @@ impl Pictures for MadeUp {
     fn stop_typing(&self, _: u32, person: bool) {
         self.1.lock().unwrap().looks.stops.push(person);
     }
+
+    fn ask_handed(&self) -> Option<u32> {
+        let mut hands = self.1.lock().unwrap();
+        hands.got.push(ASKED);
+        hands.handed.map(|_| 5)
+    }
+
+    fn handed(&self, number: u32) -> Handed {
+        assert_eq!(number, 5);
+        self.1.lock().unwrap().handed.unwrap()
+    }
 }
 
 /// A thread with a device that shows, whose images are the first byte of each frame.
@@ -223,7 +244,7 @@ impl Test {
         }
     }
 
-    fn touch(&self, run: u64, finger: Finger, x: u16) {
+    pub(super) fn touch(&self, run: u64, finger: Finger, x: u16) {
         let (udid, at) = (phone(), Point { x, y: 0 });
         let sent = Sent {
             udid,
@@ -268,7 +289,7 @@ impl Test {
     }
 
     /// What the device got, once the thread has done all that was asked.
-    fn got(self) -> Vec<(Option<Finger>, u16)> {
+    pub(super) fn got(self) -> Vec<(Option<Finger>, u16)> {
         let hands = Arc::clone(&self.picture.1);
         assert!(self.is_quiet());
         std::mem::take(&mut hands.lock().unwrap().got)

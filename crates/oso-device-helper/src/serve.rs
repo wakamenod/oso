@@ -180,6 +180,7 @@ fn serve_with(
         finger: None,
         typists: false,
         lifted: None,
+        handed: false,
         settles,
         over: false,
     }));
@@ -320,6 +321,8 @@ struct Serving {
     typists: bool,
     /// When it came up last.
     lifted: Option<Instant>,
+    /// The last finger's up, or press, went on to the device.
+    handed: bool,
     /// How long it is up before a key is pressed.
     settles: Duration,
     /// The last word was said, or the channel ended: nothing more is done.
@@ -451,10 +454,14 @@ impl Serving {
             // They change nothing here: what the device makes of them is news of its own.
             (Asked::Touch { finger, at }, _) => return self.touch(finger, at),
             (Asked::Press(button), _) => {
-                if let Some(screen) = self.hand() {
-                    screen.press(button);
-                }
+                let screen = self.hand();
+                let handed = screen.map(|screen| screen.press(button)).is_some();
+                self.handed = handed;
                 return;
+            }
+            (Asked::Handed { number }, _) => {
+                let on = self.handed;
+                return self.tell(&Told::Handed { number, on });
             }
             // The channel gives no memory without its descriptor. The others are seen to where they
             // are read.
@@ -470,6 +477,7 @@ impl Serving {
 
     /// Hands a touch on, if it goes with where the finger is.
     fn touch(&mut self, finger: Finger, at: Point) {
+        self.handed = false;
         if finger == Finger::Down {
             // There is one: an end that got lost is made up for.
             self.lift();
@@ -482,6 +490,7 @@ impl Serving {
             self.typists &= finger != Finger::Down;
             if finger == Finger::Up {
                 self.lifted = Some(Instant::now());
+                self.handed = true;
             }
         }
     }

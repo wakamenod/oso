@@ -97,6 +97,14 @@ impl Live {
         }
     }
 
+    /// Asks whether the touches sent before went on to the device whose picture is `run`, for the act of
+    /// this number.
+    pub(super) fn ask_handed(&self, udid: Udid, run: u64, number: u64) {
+        if let Some(frames) = &self.frames {
+            frames.ask_handed(udid, run, number);
+        }
+    }
+
     /// The thread, started at the first need of it.
     fn frames(&mut self, waker: &Waker) -> Option<&Frames> {
         if self.frames.is_none() {
@@ -214,6 +222,10 @@ impl App {
             }
             Came::Typed(number, how) => {
                 self.act_typed(number, how, now);
+                false
+            }
+            Came::Handed(number, on) => {
+                self.act_handed(number, on);
                 false
             }
             Came::Stopped => {

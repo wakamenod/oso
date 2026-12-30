@@ -34,11 +34,13 @@ use crate::limits::{EARLY, EARLY_ENDS, FIRST_FRAME, Layout};
 use crate::message::{Asked, Button, Finger, Point, Typed, Words};
 
 mod elements;
+mod handed;
 mod names;
 mod serve;
 mod typing;
 
 pub use elements::{Elements, Found, Look};
+pub use handed::Handed;
 pub use names::{Names, Things};
 pub use typing::Typing;
 
@@ -300,6 +302,9 @@ struct Seen {
     /// The same of a look for names.
     names: Option<names::Looks>,
     looks: u32,
+    /// The last question whether a touch went on, and its answer.
+    handed: Option<(u32, Handed)>,
+    asks: u32,
     /// The newest version given, also when its frame is gone.
     version: u64,
     /// News was told, and nobody has looked yet.
@@ -321,6 +326,8 @@ impl Default for Seen {
             searches: 0,
             names: None,
             looks: 0,
+            handed: None,
+            asks: 0,
             version: 0,
             told: false,
             closed: false,
@@ -481,7 +488,7 @@ fn turn(shared: &Shared, xcode: &OsStr, started: Instant) -> Turn {
         let mut seen = shared.seen();
         let touches = seen.hands.take() == Some(true);
         seen.keys = 0;
-        (seen.search, seen.names) = (None, None);
+        (seen.search, seen.names, seen.handed) = (None, None, None);
         (seen.running.take(), seen.closed, touches)
     };
     if let Some(mut running) = running {

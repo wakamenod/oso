@@ -7,11 +7,13 @@
 //!   not know it, which is told as a device that did not answer.
 //! - Each question is answered once, also if it could not be asked. A text that was not typed as it could
 //!   not be asked for is one that did not reach its field.
+//! - Whether an act's touches went on to the device is asked behind them, and told once: that they did, or
+//!   that it is not known.
 //! - A text printed for debugging says neither what nor how long it is.
 
 use std::fmt;
 
-use oso_device::client::{Look, Typing};
+use oso_device::client::{Handed, Look, Typing};
 use oso_device::message::{TextOver, Typed};
 
 use super::{Feed, Udid};
@@ -55,7 +57,33 @@ pub(super) struct Still {
     look: Option<u32>,
 }
 
+/// Whether an act's touches went on to the device, not answered yet.
+pub(super) struct Handing {
+    /// The act's number.
+    number: u64,
+    /// The question's, or `None` if it was not asked.
+    asked: Option<u32>,
+}
+
 impl<I> Feed<I> {
+    /// Asks whether the touches of the act of this number went on to the device.
+    pub(super) fn asks_handed(&mut self, number: u64) {
+        let asked = self.pictures.ask_handed();
+        self.handed = Some(Handing { number, asked });
+    }
+
+    /// Whether they did, once that is answered or cannot be any more, with the number of the act.
+    pub(super) fn was_handed(&mut self) -> Option<(u64, bool)> {
+        let its = self.handed.as_ref()?;
+        let how = (its.asked).map_or(Handed::Unknown, |asked| self.pictures.handed(asked));
+        if how == Handed::Waits {
+            return None;
+        }
+        let number = its.number;
+        self.handed = None;
+        Some((number, how == Handed::On))
+    }
+
     /// Does what `ask` says.
     pub(super) fn asks_of_kept(&mut self, ask: Ask) {
         match ask.does {

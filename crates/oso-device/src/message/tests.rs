@@ -106,6 +106,7 @@ fn told() -> impl Strategy<Value = Told> {
             ]),
         )
             .prop_map(|(look, how)| Told::TextOver { look, how }),
+        any::<(u32, bool)>().prop_map(|(number, on)| Told::Handed { number, on }),
     ]
 }
 
@@ -149,6 +150,7 @@ fn asked() -> impl Strategy<Value = Asked> {
                 })
             }),
         any::<(u32, bool)>().prop_map(|(look, person)| Asked::StopTyping { look, person }),
+        any::<u32>().prop_map(|number| Asked::Handed { number }),
     ]
 }
 
