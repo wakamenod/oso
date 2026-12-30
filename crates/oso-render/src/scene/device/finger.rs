@@ -152,11 +152,11 @@ mod tests {
         assert!(ring > 200, "{ring}");
         assert_eq!(alpha(side, 0, 0), 0);
         let upright = pixels(side);
+        let alphas: Vec<u8> = upright.chunks_exact(4).map(|pixel| pixel[3]).collect();
         let turned: Vec<u8> = (0..side)
             .flat_map(|y| (0..side).map(move |x| (x, y)))
-            .map(|(x, y)| alpha(side, y, x))
+            .map(|(x, y)| alphas[(x * side + y) as usize])
             .collect();
-        let alphas: Vec<u8> = upright.chunks_exact(4).map(|pixel| pixel[3]).collect();
         assert!(alphas == turned, "round");
     }
 

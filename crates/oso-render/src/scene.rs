@@ -668,7 +668,7 @@ mod tests {
     }
 
     pub(super) fn theme() -> Theme {
-        crate::theme::themes()[0]
+        crate::theme::theme_at(0)
     }
 
     pub(super) fn rect(row: usize, column: usize, rows: usize, columns: usize) -> CellRect {

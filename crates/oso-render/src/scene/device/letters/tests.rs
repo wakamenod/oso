@@ -6,7 +6,7 @@ use super::*;
 use crate::pane::{DeviceFrame, DeviceView, PaneContent, PaneImage, Picture};
 use crate::scene::Scene;
 use crate::scene::tests::{FakeAtlas, LIMITS, build, pane, rect};
-use crate::theme::themes;
+use crate::theme::theme_at;
 
 /// A pane of 20 rows of 20 px by 40 cells of 10, with `letters` on a device's picture, whose screen it
 /// gives too.
@@ -31,7 +31,7 @@ fn drawn(letters: &[([u32; 2], String)], dim: f32) -> (Scene, [u32; 4]) {
     };
     let mut device = pane(0, rect(0, 0, 20, 40), 0, PaneContent::Device(view));
     device.dim = dim;
-    let mut scene = Scene::new(LIMITS, themes()[0]);
+    let mut scene = Scene::new(LIMITS, theme_at(0));
     build(&mut scene, &[device], &mut FakeAtlas::default());
     (scene, frame.screen)
 }

@@ -3,6 +3,8 @@
 //!
 //! Must not depend on: the worker; these call a document directly.
 
+use std::cell::RefCell;
+
 use oso_core::rope::Rope;
 use oso_core::syntax::Highlight::{Comment, Keyword, Type};
 use oso_core::syntax::Splice;
@@ -127,15 +129,16 @@ fn an_edit_in_the_prose_keeps_the_function_around_it() {
     assert_eq!(defuns(&document).len(), 2);
 }
 
-proptest! {
-    #![proptest_config(cases(64))]
-    /// Edits give the colours and the outline that reading the text anew gives, where no tree holds an error: with one,
-    /// what the grammar makes of it goes by the edits too.
-    #[test]
-    fn prop_edits_give_what_a_fresh_read_gives(
+/// Edits give the colours and the outline that reading the text anew gives, where no tree holds an error: with one,
+/// what the grammar makes of it goes by the edits too.
+#[test]
+fn prop_edits_give_what_a_fresh_read_gives() {
+    // Compiled once for all cases; each case still reads its texts anew.
+    let queries = RefCell::new(Queries::new());
+    proptest!(cases(64), |(
         edits in prop::collection::vec((0..LITERATE.len(), 0..12usize, "(> |\n|\\\\end\\{code\\}\n|f|\\(| )"), 1..6)
-    ) {
-        let mut queries = Queries::new();
+    )| {
+        let mut queries = queries.borrow_mut();
         let mut document = Document::new(Language::Literate, Rope::from(LITERATE));
         prop_assert_eq!(document.highlight(&mut queries, &[], LONG, wall), Highlighted::Done);
         for (at, len, with) in edits {
@@ -151,5 +154,5 @@ proptest! {
             prop_assert_eq!(document.highlights().at(byte), fresh.highlights().at(byte), "at {}", byte);
         }
         prop_assert_eq!(defuns(&document), defuns(&fresh));
-    }
+    });
 }

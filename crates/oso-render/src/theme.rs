@@ -494,6 +494,12 @@ pub(crate) fn themes() -> Vec<Theme> {
     sources().iter().map(Theme::resolve).collect()
 }
 
+/// The theme `themes()[index]` is, worked out alone, for the tests that draw in one.
+#[cfg(test)]
+pub(crate) fn theme_at(index: usize) -> Theme {
+    Theme::resolve(&sources()[index])
+}
+
 /// An sRGB value in linear light.
 pub(crate) fn decode(value: f32) -> f32 {
     if value <= 0.04045 {

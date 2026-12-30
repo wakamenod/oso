@@ -3,6 +3,7 @@
 //!
 //! Must not depend on: the worker; these call a document directly.
 
+use std::cell::RefCell;
 use std::time::Duration;
 
 use oso_core::rope::Rope;
@@ -10,7 +11,7 @@ use oso_core::syntax::Highlight::{Comment, Constant, Function, Keyword, Property
 use oso_core::syntax::Splice;
 use proptest::prelude::*;
 
-use super::highlight_tests::{assert_runs, highlighted, runs};
+use super::highlight_tests::{assert_runs, highlighted, highlighted_with, runs};
 use super::tests::{LONG, apply, cases};
 use super::vue_tests::{assert_all, assert_follows_in, found, splices};
 use super::{Document, Highlighted, wall};
@@ -245,13 +246,13 @@ const EDITED: &str = "@section('a')\n  <p\n    k=\"l {{ $m }}\"\n    @class(['n'
      </p>\n  {{-- r\n  s --}}\n@endsection\n@php\n  function t() {\n    return 2;\n  }\n  $u = 'v';\n@endphp\n<x-w :x=\"[1,\n  null]\"\n  \
      y=\"z\"/>\n@push('b')\n<i>c</i>\n@endpush\n@verbatim\n<b>{{ d }}</b>\n@endverbatim\n<?php e(); ?>\n<u>f</u>\n";
 
-proptest! {
-    #![proptest_config(cases(256))]
-
-    /// Edited and painted after each batch, or in slices with edits between, a template has the colours
-    /// and the outline that reading it anew gives, wherever no tree holds an error.
-    #[test]
-    fn edits_give_what_reading_anew_does(
+/// Edited and painted after each batch, or in slices with edits between, a template has the colours
+/// and the outline that reading it anew gives, wherever no tree holds an error.
+#[test]
+fn edits_give_what_reading_anew_does() {
+    // Compiled once for all cases; each case still reads its texts anew.
+    let queries = RefCell::new(Queries::new());
+    proptest!(cases(256), |(
         batches in prop::collection::vec(
             prop::collection::vec(
                 (0usize..=1000, prop::sample::select(vec![0usize, 0, 0, 1, 9, 60]), 0..PIECES.len()),
@@ -260,10 +261,10 @@ proptest! {
             1..6,
         ),
         slices in prop::collection::vec(prop::sample::select(vec![0u64, 60, 1_000_000, 1_000_000]), 6),
-    ) {
+    )| {
+        let mut queries = queries.borrow_mut();
         let mut text = Rope::from(EDITED);
-        let mut document = highlighted(Language::Blade, EDITED);
-        let mut queries = Queries::new();
+        let mut document = highlighted_with(&mut queries, Language::Blade, EDITED);
         let last = batches.len() - 1;
         for (at, (drawn, micros)) in batches.into_iter().zip(slices).enumerate() {
             let batch = splices(&text.to_string(), &PIECES, drawn);
@@ -276,12 +277,12 @@ proptest! {
             if done != Highlighted::Done {
                 continue;
             }
-            let fresh = highlighted(Language::Blade, &text.to_string());
+            let fresh = highlighted_with(&mut queries, Language::Blade, &text.to_string());
             // The outline is no tree's.
             prop_assert_eq!(found(&document).1, found(&fresh).1, "{}", text);
             if clean(&document) && clean(&fresh) {
                 prop_assert_eq!(found(&document), found(&fresh), "{}", text);
             }
         }
-    }
+    });
 }

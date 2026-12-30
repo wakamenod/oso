@@ -366,7 +366,7 @@ mod tests {
 
     #[test]
     fn colours_resolve_swap_and_dim() {
-        let theme = crate::theme::themes()[0];
+        let theme = crate::theme::theme_at(0);
         let decode = Decode::default();
         let text = (theme.foreground(Face::Text), theme.background(Face::Text));
         let plain = ink(&cell('a'), &theme, &decode);

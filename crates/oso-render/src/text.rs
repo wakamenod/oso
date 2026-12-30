@@ -613,7 +613,7 @@ mod tests {
     };
 
     fn theme() -> Theme {
-        crate::theme::themes()[0]
+        crate::theme::theme_at(0)
     }
 
     fn color(face: Face) -> [f32; 4] {

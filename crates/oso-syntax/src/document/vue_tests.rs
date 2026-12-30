@@ -3,6 +3,7 @@
 //!
 //! Must not depend on: the worker; these call a document directly.
 
+use std::cell::RefCell;
 use std::time::Duration;
 
 use oso_core::rope::Rope;
@@ -12,7 +13,7 @@ use oso_core::syntax::Highlight::{
 use oso_core::syntax::{Defun, Splice};
 use proptest::prelude::*;
 
-use super::highlight_tests::{assert_runs, highlighted, runs};
+use super::highlight_tests::{assert_runs, highlighted, highlighted_with, runs};
 use super::tests::{LONG, apply, cases};
 use super::{Document, Highlighted, Parsed, wall};
 use crate::language::Language;
@@ -433,13 +434,13 @@ pub(super) fn splices(
     batch
 }
 
-proptest! {
-    #![proptest_config(cases(256))]
-
-    /// Edited and painted after each batch, or in slices with edits between, a component has the
-    /// colours and the outline that reading it anew gives, wherever no tree holds an error.
-    #[test]
-    fn edits_give_what_reading_anew_does(
+/// Edited and painted after each batch, or in slices with edits between, a component has the
+/// colours and the outline that reading it anew gives, wherever no tree holds an error.
+#[test]
+fn edits_give_what_reading_anew_does() {
+    // Compiled once for all cases; each case still reads its texts anew.
+    let queries = RefCell::new(Queries::new());
+    proptest!(cases(256), |(
         batches in prop::collection::vec(
             prop::collection::vec(
                 (0usize..=1000, prop::sample::select(vec![0usize, 0, 0, 1, 9, 60]), 0..PIECES.len()),
@@ -448,10 +449,10 @@ proptest! {
             1..6,
         ),
         slices in prop::collection::vec(prop::sample::select(vec![0u64, 60, 1_000_000, 1_000_000]), 6),
-    ) {
+    )| {
+        let mut queries = queries.borrow_mut();
         let mut text = Rope::from(EDITED);
-        let mut document = highlighted(Language::Vue, EDITED);
-        let mut queries = Queries::new();
+        let mut document = highlighted_with(&mut queries, Language::Vue, EDITED);
         let last = batches.len() - 1;
         for (at, (drawn, micros)) in batches.into_iter().zip(slices).enumerate() {
             let batch = splices(&text.to_string(), &PIECES, drawn);
@@ -464,10 +465,10 @@ proptest! {
             if done != Highlighted::Done {
                 continue;
             }
-            let fresh = highlighted(Language::Vue, &text.to_string());
+            let fresh = highlighted_with(&mut queries, Language::Vue, &text.to_string());
             if clean(&document) && clean(&fresh) {
                 prop_assert_eq!(found(&document), found(&fresh), "{}", text);
             }
         }
-    }
+    });
 }
