@@ -98,23 +98,41 @@ fn ranges_answer_as_the_lines_do_where_both_find_the_same_defuns() {
     let display = display(RUST);
     let lines = Syntax::new(&display, None, Table::Rust);
     let ranges = lines.with_defuns(Some(&defuns));
-    for from in (0..=RUST.len()).filter(|&at| RUST.is_char_boundary(at)) {
+    assert_same(RUST, &ranges, &lines);
+}
+
+/// A comment with a blank line below it is no defun's.
+#[test]
+fn a_comment_alone_is_not_marked_with_the_defun_after_it() {
+    let text = "// The file.\n\nfn a() {}\n";
+    let display = display(text);
+    let defuns = defuns(text, &[("fn a() {}", DefunKind::Function)]);
+    let lines = Syntax::new(&display, None, Table::Rust);
+    let ranges = lines.with_defuns(Some(&defuns));
+    assert_same(text, &ranges, &lines);
+    let bounds = defun_bounds(&ranges, 0, &mut WalkBudget::new());
+    assert_eq!(bounds, Some(text.find("fn").unwrap()..text.len()));
+}
+
+/// From every place in `text`, `ranges` and `lines` answer the same.
+fn assert_same(text: &str, ranges: &Syntax<'_>, lines: &Syntax<'_>) {
+    for from in (0..=text.len()).filter(|&at| text.is_char_boundary(at)) {
         for (motion, name) in [
             (beginning_of_defun as Motion, "beginning"),
             (end_of_defun as Motion, "end"),
         ] {
             for n in [1, 2, -1] {
                 assert_eq!(
-                    go(&ranges, from, motion, n),
-                    go(&lines, from, motion, n),
+                    go(ranges, from, motion, n),
+                    go(lines, from, motion, n),
                     "{name} {n} from {from}"
                 );
             }
         }
         let mut budget = WalkBudget::new();
         assert_eq!(
-            defun_bounds(&ranges, from, &mut budget),
-            defun_bounds(&lines, from, &mut WalkBudget::new()),
+            defun_bounds(ranges, from, &mut budget),
+            defun_bounds(lines, from, &mut WalkBudget::new()),
             "bounds at {from}"
         );
     }

@@ -150,7 +150,7 @@ impl Find for ByRanges<'_> {
                 let starts = self
                     .defuns
                     .after(line.start.saturating_sub(1))
-                    .filter(|d| d.range.start <= line.end);
+                    .filter(|d| d.range.start < line.end);
                 if let Some(defun) = starts {
                     let start = self.lines.above_line(line.start, 0, budget)?;
                     return Ok(Some(start..self.end(defun)));
