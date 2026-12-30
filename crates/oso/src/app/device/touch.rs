@@ -7,8 +7,11 @@
 //! - Every finger that went down comes up, where it was last.
 //! - The wheel is a finger that drags. It goes down only once the wheel turned further than a
 //!   device takes for a tap, so that a small turn never presses what is under the pointer.
-//! - A device takes the wheel's first move for the finger's slack, however long it is. So the finger
-//!   goes one step just past a tap, and the rest of its way in the next move.
+//! - A device takes the first move that it sees for the finger's slack, however long it is, and at
+//!   times the second. A move right behind the finger's down is not seen by itself. So the finger waits
+//!   a moment, goes two steps just past a tap, and then the rest of its way in steps of some length at
+//!   most. A turn the other way ends what is left of them.
+//! - One that comes up before its first step makes that step first, or it would tap what is under it.
 //! - A finger that dragged and then rests moves to and fro by a hair for a while, as a real one does.
 //!   Without that a device keeps the speed it had, and throws what it scrolls once the finger comes up.
 //! - The wheel's finger begins and ends away from the screen's edges, where a drag goes home or opens a panel.
@@ -28,11 +31,16 @@ const REST: Duration = Duration::from_millis(100);
 /// How often it does so, and how far, in parts of the screen's sides: about 2 points of 874.
 pub(super) const STIRS: Duration = Duration::from_millis(16);
 const HAIR: u16 = 134;
-/// How far the wheel turns before its finger goes down, and how far that finger goes in its first
-/// move, as a part of the screen's short side: a phone of 402 points took 14 for a drag, and 11 not.
+/// How far the wheel turns before its finger goes down, and how far that finger goes in each of its
+/// first two moves, as a part of the screen's short side: a phone of 402 points took 14 for a drag, and 11 not.
 pub(super) const PAST_A_TAP: f64 = 0.036;
 /// The part of the screen at each edge where the wheel's finger is not.
 pub(super) const EDGE: f64 = 0.08;
+
+/// How far the wheel's finger goes in one step at most, as a part of the screen's short side: 60 points
+/// of the widest phone's 440, and of the widest tablet's 1032.
+const PHONE_STEP: f64 = 0.136;
+const TABLET_STEP: f64 = 0.058;
 
 /// What goes to a device.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -77,7 +85,11 @@ struct Down {
     at: Point,
     by: By,
     rest: Option<Rest>,
-    /// The wheel's finger made its first step: where it goes next, and when.
+    /// The wheel's finger went down and has not moved yet: where its first step takes it.
+    first: Option<Point>,
+    /// Its next step is its second, a short one too.
+    second: bool,
+    /// The wheel's finger has not gone all its way: where that ends, and when it goes its next step.
     later: Option<(Point, Instant)>,
     /// The wheel's finger is at the edge, where it rests: how far the wheel turned since, and when.
     past: Option<((f64, f64), Instant)>,
@@ -115,7 +127,7 @@ impl Touch {
         }
     }
 
-    /// What is due by itself at `now`: the wheel's finger goes on after its first step or comes up,
+    /// What is due by itself at `now`: the wheel's finger goes its next step or comes up,
     /// or the finger that rests stirs.
     pub(super) fn rests(&mut self, now: Instant, send: &mut dyn FnMut(Sent)) {
         self.goes_on(now, send);
@@ -125,15 +137,20 @@ impl Touch {
         }
     }
 
-    /// The wheel's finger goes the rest of its way, if that is due. It rests from then on.
+    /// The wheel's finger goes the next step of its way, if that is due. It rests from the last on.
     fn goes_on(&mut self, now: Instant, send: &mut dyn FnMut(Sent)) {
         if let Some(down) = &mut self.down
-            && let Some((at, _)) = down.later.take_if(|(_, due)| now >= *due)
+            && let Some((end, _)) = down.later.take_if(|(_, due)| now >= *due)
         {
             if let By::Wheel(_, last) = &mut down.by {
                 *last = now;
             }
-            down.goes_to(at, now, send);
+            if let Some(first) = down.first.take() {
+                down.goes_to(first, now, send);
+                down.later = (end != first).then_some((end, now + STIRS));
+            } else {
+                down.steps_to(end, now, send);
+            }
         }
     }
 
@@ -154,7 +171,10 @@ impl Touch {
     pub(super) fn lifts(&mut self, send: &mut dyn FnMut(Sent)) {
         self.turned = None;
         if let Some(down) = self.down.take() {
-            send(down.target.sent(Finger::Up, down.at));
+            if let Some(first) = down.first {
+                send(down.target.sent(Finger::Moves, first));
+            }
+            send(down.target.sent(Finger::Up, down.first.unwrap_or(down.at)));
         }
     }
 
@@ -182,7 +202,12 @@ impl Touch {
             None => {}
         }
         if let Some(down) = &mut self.down {
-            if let Some((sum, when)) = &mut down.past {
+            if down.turns_back(by) {
+                // What is left of its way is dropped: the next step, when it is due, goes back.
+                down.past = None;
+                let from = place(frame, down.at);
+                self.wheel_goes(frame, from, by, now, send);
+            } else if let Some((sum, when)) = &mut down.past {
                 (*sum, *when) = ((sum.0 + by.0, sum.1 + by.1), now);
             } else if let By::Wheel(at, _) = down.by {
                 self.wheel_goes(frame, at, by, now, send);
@@ -213,7 +238,7 @@ impl Touch {
         let from = (first.0 - step.0, first.1 - step.1);
         self.goes_down(target, point(frame, from), By::Wheel(from, now), send);
         if let Some(down) = &mut self.down {
-            down.goes_to(point(frame, first), now, send);
+            (down.first, down.second) = (Some(point(frame, first)), true);
             down.later = Some((down.at, now + STIRS));
         }
         self.wheel_goes(frame, from, sum, now, send);
@@ -235,7 +260,7 @@ impl Touch {
             down.by = By::Wheel(kept, now);
             match &mut down.later {
                 Some((at, _)) => *at = point(frame, kept),
-                None => down.goes_to(point(frame, kept), now, send),
+                None => down.steps_to(point(frame, kept), now, send),
             }
             down.past = (kept != to).then_some(((0.0, 0.0), now));
         }
@@ -261,6 +286,8 @@ impl Touch {
             at,
             by,
             rest: None,
+            first: None,
+            second: false,
             later: None,
             past: None,
         });
@@ -268,6 +295,67 @@ impl Touch {
 }
 
 impl Down {
+    /// The wheel's finger goes to `end`, or as far as one step takes it, and the rest is due later.
+    fn steps_to(&mut self, end: Point, now: Instant, send: &mut dyn FnMut(Sent)) {
+        let (steps, by) = if std::mem::take(&mut self.second) {
+            self.way_to(end, PAST_A_TAP)
+        } else {
+            self.steps_left(end)
+        };
+        if steps <= 1.0 {
+            return self.goes_to(end, now, send);
+        }
+        // Less than the whole way, so it stays between the two.
+        let along = |from: u16, by: f64| {
+            #[expect(
+                clippy::cast_possible_truncation,
+                clippy::cast_sign_loss,
+                reason = "between two numbers of a u16"
+            )]
+            let at = (f64::from(from) + by / steps) as u16;
+            at
+        };
+        let next = Point {
+            x: along(self.at.x, by.0),
+            y: along(self.at.y, by.1),
+        };
+        self.goes_to(next, now, send);
+        self.later = Some((end, now + STIRS));
+    }
+
+    /// How many of its longest steps the way to `end` has, and how far that is, in parts of a point.
+    fn steps_left(&self, end: Point) -> (f64, (f64, f64)) {
+        let (width, height) = self.target.shape;
+        let (short, long) = (f64::from(width.min(height)), f64::from(width.max(height)));
+        // As the finger's circle tells a phone from a tablet.
+        let longest = if long > 1.6 * short {
+            PHONE_STEP
+        } else {
+            TABLET_STEP
+        };
+        self.way_to(end, longest)
+    }
+
+    /// The same for steps of this part of the screen's short side.
+    fn way_to(&self, end: Point, longest: f64) -> (f64, (f64, f64)) {
+        let (width, height) = self.target.shape;
+        let short = f64::from(width.min(height));
+        let by = (
+            f64::from(end.x) - f64::from(self.at.x),
+            f64::from(end.y) - f64::from(self.at.y),
+        );
+        let far = (by.0 * f64::from(width)).hypot(by.1 * f64::from(height)) / f64::from(u16::MAX);
+        (far / (longest * short.max(1.0)), by)
+    }
+
+    /// Whether a turn by `by` goes back against a way of which more than one step is left.
+    fn turns_back(&self, by: (f64, f64)) -> bool {
+        self.later.is_some_and(|(end, _)| {
+            let (steps, left) = self.steps_left(end);
+            steps > 1.0 && left.0 * by.0 + left.1 * by.1 < 0.0
+        })
+    }
+
     fn goes_to(&mut self, at: Point, now: Instant, send: &mut dyn FnMut(Sent)) {
         if self.at != at {
             self.at = at;
@@ -340,6 +428,13 @@ pub(super) fn point(frame: DeviceFrame, place: (f64, f64)) -> Point {
         x: part(place.0, left, width),
         y: part(place.1, top, height),
     }
+}
+
+/// The place of a point of the screen in `frame`, in the pane's pixels.
+fn place(frame: DeviceFrame, at: Point) -> (f64, f64) {
+    let [left, top, width, height] = frame.screen.map(f64::from);
+    let place = |at: u16, from: f64, side: f64| from + f64::from(at) / f64::from(u16::MAX) * side;
+    (place(at.x, left, width), place(at.y, top, height))
 }
 
 /// `place`, kept on the screen in `frame` and `edge` of its sides away from its edges.

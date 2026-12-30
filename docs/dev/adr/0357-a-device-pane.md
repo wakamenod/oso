@@ -350,9 +350,15 @@ The author chose, on 2026-12-28, through the orchestrator:
 - **The wheel's finger** goes down only once the wheel turned by 3.6% of the screen's short side, since iOS takes a
   finger that hardly moves for a tap. It keeps 8% away from the screen's edges, where a drag goes home or opens a panel.
   At an edge it rests and comes up, and the next one goes on under the pointer with what the wheel turned meanwhile.
-- **Its first move is a step of just that 3.6%, and the rest of its way follows 16 ms later.** iOS drops a finger's
-  first move, however long it is, so a fast wheel would lose most of its way. A finger lifted within those 16 ms comes
-  up where it is, and the rest is dropped. Close to an edge the finger begins as far back as that step needs.
+- **It waits 16 ms after it went down, and then goes two steps of just that 3.6%, 16 ms apart** (the author,
+  2026-12-30). iOS drops the first move that it sees, however long it is, and at times the second. A move sent
+  together with the finger's down is not seen by itself: it becomes one with the next. So each turn, a small one too,
+  begins to move the page 16 to 32 ms later than it could. Close to an edge the finger begins as far back as the first
+  step needs.
+- **The rest of its way follows in steps of at most about 60 points,** one every 16 ms (the author, 2026-12-30): 13.6%
+  of a phone's short side, 5.8% of a tablet's. So the longest way takes some 0.25 s. More turns lengthen what is left,
+  and a turn the other way ends it. A finger lifted meanwhile comes up where it is, and the rest is dropped. One
+  lifted before its first step makes that step first, or it would tap what is under it.
 - **A finger that dragged and rests moves to and fro by a hair,** about 2 points every 16 ms, for 0.1 s. iOS keeps the
   speed of a finger that says nothing more, and throws the page when it comes up. One let go in motion still throws.
 - **The circle under the finger** is 0.16 of a phone's short side, and half that on a tablet: a grey that the screen
@@ -423,7 +429,16 @@ finger moved by a hair:
 - **What the first step rests on** are 31 more drags by mouse, of 179 points each. In one jump the page moved 1 or 2
   points, twice of twice. After a first step of 14 points, with the rest 16 ms later, it moved nearly the whole way, 9
   times of 9; with the rest at once, 2 times of 4; after one of 11 points, not at all, twice of twice.
-- **The wheel in this last form has not been tried on a real simulator,** only those moves by mouse.
+- **On 2026-12-30** a new iPhone 17 of iOS 26.5 got the wheel in that form, by the dev socket: half of the screen, 437
+  points, in one turn moved the page by 0 to 2 points, 6 times of 6, and in 22 turns by 401, twice of twice.
+- **Steps of at most 60 points alone** were tried on another one that day, with the first step still sent together
+  with the finger's down. Half of the screen in one turn then lost 123 points, 4 times of 6, and 68 the other two. The
+  page saw no first step of 14 points but one move of 69, and lost that, or that and the next. Drags by mouse whose
+  first step came some 20 ms after the down lost 12 to 16, 8 times of 8, in steps of 18 to 60 points.
+- **The pause and the two short steps above** are the answer to that. A trial of 2026-12-30 on a real simulator, a
+  phone: in each of 24 scrolls the page's first move was one short step of 14 points, and it lost 14 or 15 points
+  11 times and 28 or 29 the other 13. That is one or both short steps. Half of the screen in one turn moved it 410 to
+  425 of 440 points, and the farthest way 666 to 678 of 694. No tablet and no real wheel was tried.
 - **One of the 31 drags threw the page** by about 2,200 points, though the finger had rested for 0.2 s. The cause is not
   known, and 7 repeats did not show it.
 

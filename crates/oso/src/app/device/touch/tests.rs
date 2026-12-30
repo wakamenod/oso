@@ -9,7 +9,9 @@ use oso_device::message::{Finger, Point};
 use oso_render::DeviceFrame;
 
 use super::super::simctl::Udid;
-use super::{EDGE, HAIR, REST, STIRS, Sent, Target, Touch, on_screen, point};
+use super::{
+    EDGE, HAIR, PHONE_STEP, REST, STIRS, Sent, TABLET_STEP, Target, Touch, on_screen, point,
+};
 
 /// A screen of 200 x 400 pixels, 100 from the pane's left and 50 from its top.
 const FRAME: DeviceFrame = DeviceFrame {
@@ -174,15 +176,15 @@ fn the_wheel_drags_under_the_pointer_until_it_rests() {
     let went = test.went();
     assert_eq!(went[0], (1, Finger::Down, 200));
     let way: Vec<u32> = went[1..].iter().map(|(_, _, down)| *down).collect();
-    assert_eq!(way, [207, 208, 212, 216, 220, 224, 228, 232, 236, 240]);
+    assert_eq!(way, [207, 212, 216, 220, 224, 228, 232, 236, 240]);
     assert!(went[1..].iter().all(|(_, does, _)| *does == Finger::Moves));
     let later = now + STIRS * 10;
-    test.wheel(1, MIDDLE, -60.0, later);
-    assert_eq!(test.went(), [(1, Finger::Moves, 180)]);
+    test.wheel(1, MIDDLE, -20.0, later);
+    assert_eq!(test.went(), [(1, Finger::Moves, 220)]);
     assert_eq!(test.rest(later + REST).last(), Some(&(later + REST)));
     let went = test.went();
     let (up, stirs) = went.split_last().unwrap();
-    assert_eq!(*up, (1, Finger::Up, 180));
+    assert_eq!(*up, (1, Finger::Up, 220));
     assert_eq!(stirs.len(), 6, "{stirs:?}");
     assert!(test.touch.wakes().is_none());
 }
@@ -192,13 +194,15 @@ fn the_wheels_finger_rests_at_the_edge_and_goes_on_under_the_pointer_with_what_t
     let (mut test, now) = (Test::default(), Instant::now());
     let first = (400.0 * EDGE).round() as u32;
     // The pointer is at the very top, and the wheel turns far up.
-    let start = now.checked_sub(STIRS).unwrap();
-    test.wheel(1, (200.0, 51.0), 100.0, start);
+    let start = now.checked_sub(STIRS * 3).unwrap();
+    test.wheel(1, (200.0, 51.0), 25.0, start);
+    test.rest(start + STIRS * 2);
     test.wheel(1, (200.0, 51.0), -5000.0, now);
     let way = [
         (1, Finger::Down, first),
         (1, Finger::Moves, first + 7),
-        (1, Finger::Moves, first + 100),
+        (1, Finger::Moves, first + 14),
+        (1, Finger::Moves, first + 25),
         (1, Finger::Moves, first),
     ];
     assert_eq!(test.went(), way);
@@ -208,54 +212,69 @@ fn the_wheels_finger_rests_at_the_edge_and_goes_on_under_the_pointer_with_what_t
     assert!(test.went().is_empty());
     let next = now + REST + Duration::from_millis(5);
     test.wheel(1, MIDDLE, 10.0, next);
-    let way = [
-        (1, Finger::Up, first),
-        (1, Finger::Down, 200),
-        (1, Finger::Moves, 207),
-    ];
+    let way = [(1, Finger::Up, first), (1, Finger::Down, 200)];
     assert_eq!(test.went(), way);
-    test.rest(next + STIRS);
-    assert_eq!(test.went(), [(1, Finger::Moves, 230)]);
+    test.rest(next + STIRS * 3);
+    let way = [207, 214, 230].map(|down| (1, Finger::Moves, down));
+    assert_eq!(test.went(), way);
     // The same if the finger came up in between, and nothing of it later.
-    let next = next + STIRS * 2;
+    let next = next + STIRS * 4;
     test.wheel(1, MIDDLE, -5000.0, next);
-    test.wheel(1, MIDDLE, 20.0, next + REST / 2);
-    test.rest(next + REST);
+    let edge = next + STIRS * 8;
+    test.rest(edge);
+    test.wheel(1, MIDDLE, 20.0, edge);
+    test.rest(edge + REST);
     assert_eq!(test.went().last(), Some(&(1, Finger::Up, first)));
     let mut later = Test {
         touch: std::mem::take(&mut test.touch),
         ..Test::default()
     };
-    later.wheel(1, MIDDLE, 5.0, next + REST * 2);
+    later.wheel(1, MIDDLE, 5.0, edge + REST * 2);
     assert!(later.went().is_empty());
 }
 
 #[test]
-fn a_fast_wheels_finger_makes_a_step_past_a_tap_and_then_goes_the_whole_rest() {
+fn a_wheels_finger_waits_goes_two_steps_past_a_tap_and_then_the_whole_rest_of_a_short_way() {
     let (mut test, now) = (Test::default(), Instant::now());
-    let step = [(1, Finger::Down, 200), (1, Finger::Moves, 207)];
-    test.wheel(1, MIDDLE, 60.0, now);
-    assert_eq!(test.went(), step);
+    test.wheel(1, MIDDLE, 20.0, now);
+    // Its first step is seen by itself, and so not sent with the down.
+    assert_eq!(test.went(), [(1, Finger::Down, 200)]);
     // What turns before the rest is due goes with it, in one move.
-    test.wheel(1, MIDDLE, 40.0, now + STIRS / 2);
+    test.wheel(1, MIDDLE, 10.0, now + STIRS / 2);
     assert!(test.went().is_empty());
-    assert_eq!(test.rest(now + STIRS), [now + STIRS]);
-    assert_eq!(test.went(), [(1, Finger::Moves, 300)]);
+    for (nth, down) in [(1, 207), (2, 214), (3, 230)] {
+        assert_eq!(test.rest(now + STIRS * nth), [now + STIRS * nth]);
+        assert_eq!(test.went(), [(1, Finger::Moves, down)]);
+    }
     // Then the turns go at once, and its end is due only after its last move.
-    test.wheel(1, MIDDLE, -50.0, now + STIRS * 3 / 2);
-    assert_eq!(test.went(), [(1, Finger::Moves, 250)]);
+    test.wheel(1, MIDDLE, -25.0, now + STIRS * 7 / 2);
+    assert_eq!(test.went(), [(1, Finger::Moves, 205)]);
     test.rest(now + REST * 3);
-    assert_eq!(test.went().last(), Some(&(1, Finger::Up, 250)));
+    assert_eq!(test.went().last(), Some(&(1, Finger::Up, 205)));
 
-    // A turn after the rest was due, which nothing did in between: neither is lost.
+    // A turn after a step was due, which nothing did in between: that step is not lost, and not longer.
     let now = now + REST * 4;
-    test.wheel(1, MIDDLE, 60.0, now);
-    test.went();
-    test.wheel(1, MIDDLE, 40.0, now + REST * 2);
-    let way = [(1, Finger::Moves, 260), (1, Finger::Moves, 300)];
+    test.wheel(1, MIDDLE, 20.0, now);
+    test.wheel(1, MIDDLE, 10.0, now + REST * 2);
+    let way = [(1, Finger::Down, 200), (1, Finger::Moves, 207)];
     assert_eq!(test.went(), way);
-    let end = now + REST * 3;
+    let end = now + REST * 3 + STIRS * 2;
     assert_eq!(test.rest(end).last(), Some(&end), "it rests before its end");
+    assert_eq!(test.went().last(), Some(&(1, Finger::Up, 230)));
+}
+
+#[test]
+fn a_turn_back_before_the_first_step_is_no_tap() {
+    let (mut test, now) = (Test::default(), Instant::now());
+    test.wheel(1, MIDDLE, 10.0, now);
+    test.wheel(1, MIDDLE, -10.0, now + STIRS / 2);
+    test.rest(now + STIRS * 2);
+    let way = [
+        (1, Finger::Down, 200),
+        (1, Finger::Moves, 207),
+        (1, Finger::Moves, 200),
+    ];
+    assert_eq!(test.went(), way);
 }
 
 #[test]
@@ -270,7 +289,7 @@ fn a_fast_wheel_goes_as_far_as_the_edge_and_close_to_one_it_never_only_taps() {
     ] {
         let (mut test, now) = (Test::default(), Instant::now());
         test.wheel(1, (200.0, from), by, now);
-        test.rest(now + REST * 2);
+        test.rest(now + REST * 3);
         let went = test.went();
         let [down, step, .., up] = went.as_slice() else {
             panic!("{went:?}");
@@ -282,10 +301,154 @@ fn a_fast_wheel_goes_as_far_as_the_edge_and_close_to_one_it_never_only_taps() {
     }
 }
 
+/// The longest step on the screen of the tests, a phone's, in its pixels.
+const STEP: f64 = PHONE_STEP * 200.0;
+
+/// How far down the finger was after each move, but for those by a hair, and when each was.
+fn steps(test: &mut Test, now: Instant, until: Instant) -> Vec<(Duration, f64)> {
+    let mut steps = Vec::new();
+    let mut at: Option<f64> = None;
+    while let Some(due) = test.touch.wakes().filter(|due| *due <= until) {
+        test.sent.clear();
+        test.touch.rests(due, &mut |sent| test.sent.push(sent));
+        for sent in &test.sent {
+            let down = f64::from(sent.at.y) / f64::from(u16::MAX) * 400.0;
+            if sent.finger == Finger::Moves && at.is_none_or(|at| (down - at).abs() >= 1.0) {
+                steps.push((due - now, down));
+                at = Some(down);
+            }
+        }
+    }
+    steps
+}
+
 #[test]
-fn a_finger_lifted_before_the_rest_of_its_way_comes_up_where_it_is_and_the_rest_never_goes() {
+fn a_very_long_turn_goes_in_steps_each_16_ms_and_none_longer_than_the_longest() {
+    for by in [150.0, -150.0] {
+        let (mut test, now) = (Test::default(), Instant::now());
+        test.wheel(1, MIDDLE, by, now);
+        let steps = steps(&mut test, now, now + REST * 5);
+        // Two of 7.2 pixels, and the 135.6 that are left are five.
+        assert_eq!(steps.len(), 7, "{steps:?}");
+        let mut at = 200.0;
+        for (nth, (when, down)) in steps.iter().enumerate() {
+            assert_eq!(*when, STIRS * (u32::try_from(nth).unwrap() + 1));
+            let step = (down - at) * by.signum();
+            let longest = if nth < 2 { 7.2 } else { STEP };
+            assert!(step > 0.0 && step <= longest + 0.02, "{nth}: {step}");
+            at = *down;
+        }
+        assert!((at - 200.0 - by).abs() < 0.02, "{at}");
+        // It rests after its last step, not after the turn.
+        assert!(test.touch.wakes().is_none());
+        assert_eq!(test.went(), [(1, Finger::Up, (200.0 + by) as u32)]);
+    }
+}
+
+#[test]
+fn a_turn_no_longer_than_a_step_goes_in_one_move_as_does_the_rest_after_the_first_two() {
+    let (mut test, now) = (Test::default(), Instant::now());
+    // After the first two, just as much as one step is left; then a turn of one step.
+    test.wheel(1, MIDDLE, 14.4 + STEP - 0.1, now);
+    test.rest(now + STIRS * 3);
+    let way = [
+        (1, Finger::Down, 200),
+        (1, Finger::Moves, 207),
+        (1, Finger::Moves, 214),
+        (1, Finger::Moves, 242),
+    ];
+    assert_eq!(test.went(), way);
+    test.wheel(1, MIDDLE, STEP - 0.1, now + STIRS * 3);
+    assert_eq!(test.went(), [(1, Finger::Moves, 269)]);
+    // Back within what one step holds: at once too.
+    test.wheel(1, MIDDLE, 0.0 - STEP + 0.1, now + STIRS * 4);
+    assert_eq!(test.went(), [(1, Finger::Moves, 242)]);
+}
+
+#[test]
+fn a_late_step_makes_the_way_slower_and_no_step_longer() {
+    let (mut test, now) = (Test::default(), Instant::now());
+    test.wheel(1, MIDDLE, 100.0, now);
+    test.went();
+    let (mut at, mut late) = (200.0, now);
+    for _ in 0..5 {
+        late += REST * 3;
+        test.touch.rests(late, &mut |sent| test.sent.push(sent));
+        let sent = test.sent.pop().unwrap();
+        assert!(test.sent.is_empty(), "one step a time");
+        let down = f64::from(sent.at.y) / f64::from(u16::MAX) * 400.0;
+        assert!(down > at && down - at <= STEP + 0.02);
+        at = down;
+    }
+}
+
+#[test]
+fn turns_while_steps_are_left_lengthen_the_way_and_one_back_ends_what_is_left_at_once() {
+    let (mut test, now) = (Test::default(), Instant::now());
+    test.wheel(1, MIDDLE, 100.0, now);
+    test.wheel(1, MIDDLE, 50.0, now + STIRS / 2);
+    let forth = steps(&mut test, now, now + STIRS * 8);
+    assert!((forth.last().unwrap().1 - 350.0).abs() < 0.02, "{forth:?}");
+
+    // Three steps of a long way are done. The turn back begins where the finger is.
+    let now = now + REST * 5;
+    test.rest(now);
+    test.went();
+    test.wheel(1, MIDDLE, 150.0, now);
+    test.rest(now + STIRS * 3);
+    let at = test.went().last().unwrap().2;
+    assert!((240..=243).contains(&at), "{at}");
+    let back = now + STIRS * 3 + STIRS / 2;
+    test.wheel(1, MIDDLE, -20.0, back);
+    assert!(test.went().is_empty(), "a step a 16 ms, also back");
+    test.rest(now + STIRS * 4);
+    assert_eq!(test.went(), [(1, Finger::Moves, at - 20)]);
+    test.rest(now + REST * 5);
+    assert_eq!(test.went().last(), Some(&(1, Finger::Up, at - 20)));
+}
+
+#[test]
+fn a_turn_back_on_the_way_to_the_edge_is_not_kept_for_the_next_finger() {
+    let (mut test, now) = (Test::default(), Instant::now());
+    test.wheel(1, MIDDLE, 5000.0, now);
+    test.rest(now + STIRS * 3);
+    let at = test.went().last().unwrap().2;
+    test.wheel(1, MIDDLE, -20.0, now + STIRS * 3);
+    test.rest(now + REST * 5);
+    let went = test.went();
+    assert_eq!(went.first(), Some(&(1, Finger::Moves, at - 20)));
+    assert_eq!(went.last(), Some(&(1, Finger::Up, at - 20)));
+}
+
+#[test]
+fn the_longest_step_is_at_most_60_points_on_each_phone_and_tablet() {
+    // The short sides in points, of the narrowest and the widest of each.
+    for (part, sides) in [(PHONE_STEP, [320.0, 440.0]), (TABLET_STEP, [744.0, 1032.0])] {
+        for side in sides {
+            assert!((40.0..=60.0).contains(&(part * side)), "{side}");
+        }
+    }
+    // A tablet's screen, 3 by 4, has the shorter part.
+    let (mut test, now) = (Test::default(), Instant::now());
+    let shape = Target {
+        shape: (450, 600),
+        ..target(1)
+    };
+    let frame = DeviceFrame {
+        screen: [0, 0, 300, 400],
+    };
+    let send = &mut |sent: Sent| test.sent.push(sent);
+    (test.touch).wheels(shape, (frame, (150.0, 200.0)), (0.0, 100.0), now, send);
+    let steps = steps(&mut test, now, now + REST);
+    let longest = steps.windows(2).map(|two| two[1].1 - two[0].1);
+    assert!(longest.fold(0.0, f64::max) <= TABLET_STEP * 300.0 + 0.02);
+}
+
+#[test]
+fn a_finger_lifted_before_the_rest_of_its_way_never_taps_and_the_rest_never_goes() {
     let (mut test, now) = (Test::default(), Instant::now());
     test.wheel(1, MIDDLE, 60.0, now);
+    // Even before its first step it is no tap: it makes that step and comes up there.
     test.lift();
     let way = [
         (1, Finger::Down, 200),
