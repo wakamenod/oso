@@ -19,7 +19,7 @@
 use oso_core::buffer::{Buffer, BufferId};
 use oso_core::editor::{Editor, NativeAction};
 
-use super::{Native, draw};
+use super::{Native, NativeSessions, draw};
 use crate::app::App;
 use crate::app::sessions::show_withheld;
 use crate::sessions::native::point::{self, Wanted};
@@ -36,6 +36,14 @@ fn show_result(editor: &mut Editor, kept: &mut Option<BufferId>, name: &str, tex
         editor.set_wraps(made, true);
     }
     shown
+}
+
+impl NativeSessions {
+    /// The native session whose transcript `buffer` is, unless it is set aside. Known from the moment
+    /// its buffer is made; the table learns of the buffer only as the start is done.
+    fn by_transcript(&self, buffer: BufferId) -> Option<SessionKey> {
+        (self.map.iter()).find_map(|(key, native)| (native.buffer == buffer).then_some(*key))
+    }
 }
 
 impl App {
@@ -73,9 +81,7 @@ impl App {
             NativeAction::RemoteControl | NativeAction::RemoteAddress
         ) {
             let composer = self.composer_session(buffer);
-            let key = composer
-                .or_else(|| self.hosting.table().by_buffer(buffer).map(|s| s.key))
-                .filter(|key| self.hosting.natives.has(*key));
+            let key = composer.or_else(|| self.hosting.natives.by_transcript(buffer));
             return match key {
                 Some(key) => self.remote_key(key, action, composer.is_some()),
                 None => self.editor.message("This buffer holds no native session"),
@@ -89,8 +95,7 @@ impl App {
             NativeAction::Todo | NativeAction::Pictures | NativeAction::ReadEarlier
         ) {
             let key = (self.composer_session(buffer))
-                .or_else(|| self.hosting.table().by_buffer(buffer).map(|s| s.key))
-                .filter(|key| self.hosting.natives.has(*key));
+                .or_else(|| self.hosting.natives.by_transcript(buffer));
             return match (key, action) {
                 (Some(key), NativeAction::Todo) => self.toggle_todo(key),
                 (Some(key), NativeAction::ReadEarlier) => self.read_earlier_again(key),
@@ -140,8 +145,7 @@ impl App {
         action: NativeAction,
         visit: Option<usize>,
     ) {
-        let key = self.hosting.table().by_buffer(buffer).map(|s| s.key);
-        let Some(key) = key.filter(|key| self.hosting.natives.has(*key)) else {
+        let Some(key) = self.hosting.natives.by_transcript(buffer) else {
             return self.editor.message("This buffer holds no native session");
         };
         let Some(offset) = self
