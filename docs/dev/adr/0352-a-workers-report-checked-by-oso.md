@@ -1,6 +1,7 @@
 # 0352. A worker's report, checked by oso
 
-- Status: Accepted (the author, 2026-12-27)
+- Status: Accepted (the author, 2026-12-27). Its steps are built, step 7 with ADR 0341's step 9. Not built: the word in
+  the workers strip, as ADR 0307's strip is not there yet.
 - Date: 2026-12-27
 
 Written on main eaf20b99b, after steps 6 to 8 of [ADR 0341](0341-agent-drivers-per-session.md). The author answered its six
