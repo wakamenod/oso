@@ -122,7 +122,7 @@ type Rules = fn(&Rope, Settings, &[Line], &mut Budget) -> Vec<Answer>;
 /// tags, Ruby's, C's, C++'s and Bash's (ADR 0215), Dart's (ADR 0343), Swift's (ADR 0346),
 /// PHP's (ADR 0366), Vue's (ADR 0367), Blade's (ADR 0372), Java's (ADR 0356), Kotlin's (ADR 0359), Groovy's (ADR 0363),
 /// Objective-C's (ADR 0364), XML's (ADR 0362),
-/// OCaml's and dune's (ADR 0378), SQL's (ADR 0348), Dockerfiles' and Justfiles' (ADR 0349), and Python's, which move only lines that go on with a statement (ADR 0347). Markdown's, YAML's and
+/// OCaml's, dune's and opam's (ADR 0378), SQL's (ADR 0348), Dockerfiles' and Justfiles' (ADR 0349), and Python's, which move only lines that go on with a statement (ADR 0347). Markdown's, YAML's and
 /// Python's `TAB` cycle through their stops instead, and Fundamental mode keeps the tab stops.
 fn reindenting(buffer: &Buffer) -> Option<Rules> {
     let language = matches!(
@@ -155,6 +155,7 @@ fn reindenting(buffer: &Buffer) -> Option<Rules> {
             | Mode::LiterateHaskell
             | Mode::Ocaml
             | Mode::Dune
+            | Mode::Opam
             | Mode::Sql
             | Mode::Dockerfile
             | Mode::Just

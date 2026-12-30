@@ -134,6 +134,7 @@ pub(super) fn head(table: Table, line: Line<'_>, json_indent: Option<usize>) -> 
         Table::Toml => toml(text).then(|| level(0)),
         // A section, as the outline has it: those of the file's own fields are none.
         Table::Cabal => (indent == 0 && cabal(text)).then(|| level(0)),
+        Table::Opam => (indent == 0 && crate::opam::starts_item(text)).then(|| level(0)),
         Table::Yaml => (indent == 0 && yaml(text)).then(|| level(0)),
         Table::Json => (Some(indent) == json_indent && json_key(text).is_some()).then_some(Head {
             indent,

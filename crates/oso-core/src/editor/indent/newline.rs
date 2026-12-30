@@ -418,6 +418,7 @@ pub(super) fn spots(rope: &Rope, cursors: &[usize], mode: Mode) -> Vec<Break> {
             | Mode::Python
             | Mode::Haskell
             | Mode::LiterateHaskell
+            | Mode::Opam
             | Mode::Just => pair(&brackets),
             Mode::Bash => pair(&[(b'{', b'}'), (b'(', b')')]),
             Mode::JavaScript | Mode::Tsx | Mode::Vue => {

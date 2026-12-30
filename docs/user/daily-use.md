@@ -850,6 +850,9 @@ comment out the line you are on, as Cabal has no comment after a value. No serve
 So have dune's files (`dune`, `dune-project`, `dune-workspace` and `*.dune`): colours, `M-g i` for the stanzas, and `RET` and `TAB` indent as
 `dune format` writes, by one column, whatever your settings say. A `dune` file written in OCaml's syntax gets wrong colours.
 
+And so have opam's files (`opam`, `*.opam`, and `*.opam.template` and `*.opam.locked`): `M-g i` lists the fields and the
+sections such as `url`, `M-;` writes `#`, and `RET` and `TAB` indent by two columns.
+
 For a Haskell file, the server is `haskell-language-server`, by the `haskell-language-server-wrapper` on
 `PATH`; oso does not install it. It needs `ghc`, and `cabal` or `stack`, on `PATH` too, and a build of the
 server for the very GHC your project uses. If none fits, the echo area shows what the server says, and it does

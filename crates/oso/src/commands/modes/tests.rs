@@ -43,6 +43,7 @@ fn each_mode_command_sets_the_current_buffers_mode_and_says_so() {
         ("ocaml-mode", Mode::Ocaml),
         ("cabal-mode", Mode::Cabal),
         ("dune-mode", Mode::Dune),
+        ("opam-mode", Mode::Opam),
         ("makefile-mode", Mode::Makefile),
         ("dockerfile-mode", Mode::Dockerfile),
         ("just-mode", Mode::Just),

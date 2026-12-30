@@ -73,6 +73,7 @@ impl Host {
             | Language::Groovy
             | Language::Cabal
             | Language::Dune
+            | Language::Opam
             | Language::Vue
             | Language::Blade
             | Language::Literate

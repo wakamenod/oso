@@ -1831,6 +1831,15 @@ By oso's own rules, as `dune format` writes ([ADR 0378](adr/0378-ocaml.md)):
 - Strings that start with `"\|` or `"\>`, one a line, stand under the first of them, and so does a `)` below them.
 - A line inside a string keeps its indentation.
 
+## Indentation in opam's files
+
+By oso's own rules ([ADR 0378](adr/0378-ocaml.md)):
+
+- A line in brackets goes one level, two columns, in from the line that opened the innermost one.
+- A line that starts with a closing bracket stands with the line that opened it. `RET` right between a pair opens a line between.
+- A value that starts on the line below its field, or goes on after a sign such as `&`, goes one level in from the field.
+- A line inside a string or a comment keeps its indentation.
+
 ## Indentation in OCaml
 
 By oso's own rules, as `ocamlformat` writes ([ADR 0378](adr/0378-ocaml.md)):
@@ -2038,7 +2047,7 @@ As Emacs's `newcomment.el` ([ADR 0224](adr/0224-comment-commands.md)):
   shown, its lines, and point stays. `M-x comment-region` and `M-x uncomment-region` always
   comment or uncomment.
 - The markers are the mode's: `//` (Rust, Go, JavaScript, TypeScript, TSX, C, C++, Swift,
-  Dart, Java, Kotlin, Groovy, Objective-C, PHP), `#` (Ruby, Bash, Python, TOML, YAML, Makefile, Dockerfile, Just), `%` (LaTeX), `;;` (Emacs Lisp), `;` (dune), `--` (Lua, SQL, Haskell, Cabal), or around each line `/* */` (CSS), `(* *)` (OCaml)
+  Dart, Java, Kotlin, Groovy, Objective-C, PHP), `#` (Ruby, Bash, Python, TOML, YAML, Makefile, Dockerfile, Just, opam), `%` (LaTeX), `;;` (Emacs Lisp), `;` (dune), `--` (Lua, SQL, Haskell, Cabal), or around each line `/* */` (CSS), `(* *)` (OCaml)
   and `<!-- -->` (HTML, XML, Markdown). In a Vue file each line takes those of its part, a script's, a style's or the template's, and a region its
   first line's ([ADR 0367](adr/0367-vue.md)). The HTML around PHP takes `<!-- -->` too, and there each line of a
   region goes by what is on it: `//` goes after a `<?php` that its line does not end, and a tag alone stays
@@ -2228,7 +2237,7 @@ step 3):
   Ruby `def`, `class` and `module`, after `private` and its kin, ending before the next of its
   level or above; in Bash `function NAME` and `NAME()`; in Lua `function`, after `local` or
   `global`, ending as Ruby's; in Python `def`, `async def` and `class`, ending by indentation; in Haskell a declaration at the line's start, a
-  function's signature and all its equations as one ([ADR 0375](adr/0375-haskell.md)); in OCaml an item of a structure or a signature, `let`, `and`, `type`, `module`, `val` and their kin, but no `let` of an expression ([ADR 0378](adr/0378-ocaml.md)); in a `.cabal` file a section at the line's start; in a Makefile a
+  function's signature and all its equations as one ([ADR 0375](adr/0375-haskell.md)); in OCaml an item of a structure or a signature, `let`, `and`, `type`, `module`, `val` and their kin, but no `let` of an expression ([ADR 0378](adr/0378-ocaml.md)); in a `.cabal` file a section at the line's start, and in an opam file a field too; in a Makefile a
   rule that may have a recipe and in a Justfile a recipe, both at the line's start and ending as Python's; in a Dockerfile `FROM`, ending before the next; in SQL a statement that starts with `CREATE`, ending at its `;` outside brackets and `$$ … $$` ([ADR 0348](adr/0348-sql.md)); in Emacs Lisp and dune's files `(` at the line's start; a CSS rule's line that ends with `{`; a
   TOML `[table]`; a YAML key at the line's start, and a JSON key at the top level; a Markdown heading; a LaTeX `\section` and
   its kin, and `\begin{…}`; in Fundamental, `(` or `{` at the line's start.
@@ -2276,7 +2285,7 @@ step 3):
   the selected one shown in the window behind the float, as `C-.` shows the marks
   ([ADR 0233](adr/0233-previews-in-the-window-behind-as-the-authors-consult.md)). In the languages above a
   row is the line, the kind (`fn`, `method`, `type`, `interface`, `module`, `impl`, `macro`,
-  `const`, in Kotlin, Rust and Emacs Lisp `var`, and in SQL `table`, `view`, `index`, `trigger`, in XML `element`, in Groovy, `.cabal` and dune's files `block`, and in Swift and Kotlin `preview`) and the name; elsewhere it is the line and the text of the line a defun starts on.
+  `const`, in Kotlin, Rust and Emacs Lisp `var`, and in SQL `table`, `view`, `index`, `trigger`, in XML `element`, in Groovy, `.cabal`, dune's and opam's files `block`, in opam's also `field`, and in Swift and Kotlin `preview`) and the name; elsewhere it is the line and the text of the line a defun starts on.
   `RET` goes there with one cursor and sets the mark where the cursor was. A buffer that may
   hold secrets is never parsed, so it is listed by its lines, and it is never shown behind:
   the selected row says `may hold secrets`.
@@ -2545,7 +2554,7 @@ highlights. A buffer's language is its major mode, from the file's name
 on a visit and on `C-x C-w`, and set by hand with `rust-mode`, `markdown-mode`, `toml-mode`,
 `go-mode`, `typescript-mode`, `tsx-mode`, `javascript-mode`, `html-mode`, `css-mode`,
 `json-mode`, `yaml-mode`, `c-mode`, `cpp-mode`, `ruby-mode`, `bash-mode`, `dart-mode`, `python-mode`, `makefile-mode`,
-`dockerfile-mode`, `just-mode`, `java-mode`, `kotlin-mode`, `groovy-mode`, `objc-mode`, `haskell-mode`, `literate-haskell-mode`, `ocaml-mode`, `dune-mode`, `cabal-mode`, `xml-mode`, `vue-mode`, `php-mode`, `blade-mode`, `latex-mode`,
+`dockerfile-mode`, `just-mode`, `java-mode`, `kotlin-mode`, `groovy-mode`, `objc-mode`, `haskell-mode`, `literate-haskell-mode`, `ocaml-mode`, `dune-mode`, `opam-mode`, `cabal-mode`, `xml-mode`, `vue-mode`, `php-mode`, `blade-mode`, `latex-mode`,
 `swift-mode` and `fundamental-mode` (`M-x`, no keys),
 which refuse an internal buffer. Go, TypeScript, TSX and JavaScript are highlighted too (ADR
 0147), and HTML, CSS, JSON and YAML (ADR 0157): an HTML page's `<script>` is JavaScript, or
@@ -2564,7 +2573,7 @@ characters constants, and a definition's name a function's or a variable's; an u
 string or comment in Lua runs to the end, as Lua reads it. They have no mode command. LaTeX
 has no highlighting yet: it is there for its language server (ADR 0138). OCaml (`.ml`, `.mli`, `.ocamlinit`, and a script whose `#!` line runs `ocaml` or `ocamlrun`; [ADR 0378](adr/0378-ocaml.md)) is highlighted, and in fences tagged `ocaml` or `ml`: an `.mli` file by a grammar of its own. There
 `C-c C-a` (`ocaml-find-alternate-file`) goes from `tide.ml` to `tide.mli` in the same directory and back, or says that there is none. dune's files (`dune`, `dune-project`, `dune-workspace`, that with an ending as `dune-workspace.dev`, `dune.inc` and `*.dune`) are
-highlighted, and in fences tagged `dune`: a stanza's first word is a keyword, that of a list in it a property, a word with `:` before it a constant and `%{…}` a macro. Haskell (`.hs`, `.hs-boot`, `.hsc`, and a script whose `#!` line runs
+highlighted, and in fences tagged `dune`: a stanza's first word is a keyword, that of a list in it a property, a word with `:` before it a constant and `%{…}` a macro. opam's files (`opam`, `*.opam`, and these with `.template` or `.locked` after) are so too, and in fences tagged `opam`: a section's word is a keyword, a field's name a property, `true` and `false` constants and `%{…}%` in a string a macro. Haskell (`.hs`, `.hs-boot`, `.hsc`, and a script whose `#!` line runs
 `runghc`, `runhaskell`, `stack` or `cabal`; [ADR 0375](adr/0375-haskell.md)) is highlighted, and in fences tagged `haskell` or `hs`; what follows an `#else` or `#elif` up to its `#endif` stays plain. Of a literate file (`.lhs`, `.lhs-boot`) the code is highlighted so, on lines that start with `>` and between `\begin{code}` and `\end{code}`: the `>` is drawn as a comment, the two words as keywords, and the prose is plain. After the first 4,000 pieces of code (a line with a `>` is one), the rest is plain. Cabal's files (`.cabal`, `cabal.project` and `cabal.project.local` and the like) are highlighted, and in fences tagged `cabal`: a section's word is a keyword
 and its name a function's, a field's name a property, and a value plain but for what is in quotes. Vue (`.vue`, [ADR 0367](adr/0367-vue.md)) is highlighted by its parts,
 each in its language, and in fences tagged `vue`, with the code in each `{{ }}` and directive up to 4 KiB; after the first 1,000 `{{ }}` in a file, they are read as HTML; its keys

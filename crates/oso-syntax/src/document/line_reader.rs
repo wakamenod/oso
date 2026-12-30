@@ -30,7 +30,7 @@ use oso_core::syntax::{Defun, Highlight, Splice};
 use moved::{Moved, map_definitions};
 
 use super::highlight::{Piece, lines};
-use super::{cabal, dune, groovy, objc, sql, xml};
+use super::{cabal, dune, groovy, objc, opam, sql, xml};
 use crate::language::Language;
 use crate::paint::{Capture, paint};
 
@@ -109,6 +109,7 @@ pub(super) fn of(language: Language) -> Option<Lines> {
         Language::Groovy => Some(reader::<groovy::State>()),
         Language::Cabal => Some(reader::<cabal::State>()),
         Language::Dune => Some(reader::<dune::State>()),
+        Language::Opam => Some(reader::<opam::State>()),
         Language::ObjectiveC => Some(reader::<objc::State>()),
         _ => None,
     }

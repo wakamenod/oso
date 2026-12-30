@@ -34,6 +34,7 @@ const HASH: Option<&[u8]> = Some(b"#");
 const PERCENT: Option<&[u8]> = Some(b"%");
 const SEMICOLON: Option<&[u8]> = Some(b";");
 const DASHES: Option<&[u8]> = Some(b"--");
+const OPAM_BLOCK: Block = Some((b"(*", b"*)"));
 const LUA_BLOCK: Block = Some((b"--[[", b"]]"));
 
 fn rules(table: Table) -> Rules {
@@ -108,6 +109,9 @@ fn rules(table: Table) -> Rules {
         Table::Ocaml => (&[(b'"', true)], None, None),
         // A string that starts with `"\|` or `"\>` ends with its line: `lex` sees to it (ADR 0378).
         Table::Dune => (&[(b'"', true)], SEMICOLON, None),
+        // `"""` reads as Python's, and a comment in a comment as ending at the first `*)`: the highlights know better
+        // (ADR 0378).
+        Table::Opam => (&[(b'"', true)], HASH, OPAM_BLOCK),
         // A comment is a line of its own: `comment_starts`.
         Table::Cabal => (&[(b'"', true)], DASHES, None),
         // A long string, `[[…]]`, is code here: it is rare on one line.

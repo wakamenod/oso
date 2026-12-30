@@ -83,6 +83,8 @@ fn is_symbol(table: Table, c: char) -> bool {
             | Table::BladeHtml
             | Table::Yaml
             | Table::Cabal => c == '-',
+            // `with-test`, `conf-g++` (ADR 0378).
+            Table::Opam => matches!(c, '-' | '+'),
             // `@x`, `$x`, and names that end in `?` or `!` (ADR 0192).
             Table::Ruby => matches!(c, '@' | '$' | '?' | '!'),
             // `x'` and `foldl'` (ADR 0375), and `'a` (ADR 0378).

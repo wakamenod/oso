@@ -134,6 +134,10 @@ const DUNE_NAMES: [&str; 4] = ["dune", "dune-project", DUNE_WORKSPACE_NAME, "dun
 /// dune's file of a workspace, whole or by its start before a dot: `dune-workspace.dev`.
 const DUNE_WORKSPACE_NAME: &str = "dune-workspace";
 
+/// What may follow the name of an opam file, or its extension (ADR 0378, step 6): dune fills in the first, and `opam
+/// lock` writes the second.
+const OPAM_ENDS: [&str; 2] = [".template", ".locked"];
+
 /// The files that are Makefiles by their whole name (ADR 0349).
 const MAKEFILE_NAMES: [&str; 6] = [
     "Makefile",
@@ -283,6 +287,8 @@ impl Mode {
             Some(Self::Cabal)
         } else if any(&["dune"]) {
             Some(Self::Dune)
+        } else if any(&["opam"]) {
+            Some(Self::Opam)
         } else if any(&["mk", "mak"]) {
             Some(Self::Makefile)
         } else if any(&["dockerfile", "containerfile"]) {
@@ -327,6 +333,10 @@ impl Mode {
         {
             return Some(Self::Blade);
         }
+        let of_opam = (OPAM_ENDS.iter()).find_map(|end| name.strip_suffix(end));
+        if of_opam.is_some_and(|name| name == "opam" || name.ends_with(".opam")) {
+            return Some(Self::Opam);
+        }
         if name == "Cargo.lock" {
             Some(Self::Toml)
         } else if RUBY_NAMES.contains(&name) {
@@ -341,6 +351,8 @@ impl Mode {
             Some(Self::Groovy)
         } else if DUNE_NAMES.contains(&name) {
             Some(Self::Dune)
+        } else if name == "opam" {
+            Some(Self::Opam)
         } else if name == CABAL_PROJECT_NAME {
             Some(Self::Cabal)
         } else if name == OCAML_INIT_NAME {
