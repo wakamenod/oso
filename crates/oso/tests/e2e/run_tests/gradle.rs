@@ -6,7 +6,7 @@
 use std::os::unix::fs::PermissionsExt as _;
 
 use super::super::config::set_mode;
-use super::{Flow, TESTS, windows};
+use super::{Flow, TESTS};
 
 const FILE: &str = "package p;\n\nimport org.junit.jupiter.api.Test;\n\nclass OneTest {\n  @Test\n  \
     void adds() {\n    assertEquals(1, 2);\n  }\n}\n";
@@ -49,8 +49,7 @@ fn a_gradle_project_s_test_runs_by_its_gradlew_and_its_failure_is_gone_to() {
     assert!(!std::path::Path::new(&script).exists());
     flow.app.send_keys("RET");
     flow.ran(&[&format!("{asked} {idle} --init-script {script}")]);
-    flow.app
-        .wait_for("the failures' window", |state| windows(state) == 2);
+    flow.shows_failures();
     let mode = std::fs::metadata(&script).unwrap().permissions().mode();
     assert_eq!(mode & 0o777, 0o600);
     let text = std::fs::read_to_string(flow.scratch.path().join("text")).unwrap();

@@ -13,13 +13,13 @@ use super::{Dart, Package, Program, Python, SdkTool, Wrapper};
 
 /// oso's own names of programs on `PATH`.
 const NAMES: &[&str] = &[
-    "bun", "bundle", "cabal", "cargo", "cmake", "go", "gradle", "just", "make", "node", "npm",
-    "pnpm", "rake", "rspec", "ruby", "stack", "swift", "yarn",
+    "bun", "bundle", "cabal", "cargo", "cmake", "go", "gradle", "just", "make", "mvn", "node",
+    "npm", "pnpm", "rake", "rspec", "ruby", "stack", "swift", "yarn",
 ];
 /// The programs of packages in `node_modules/.bin`.
 const PACKAGES: &[&str] = &["jest", "vitest"];
 /// The scripts by which a project brings its own build tool.
-const WRAPPERS: &[&str] = &["gradlew"];
+const WRAPPERS: &[&str] = &["gradlew", "mvnw"];
 
 fn known(names: &[&'static str], name: &str) -> Option<&'static str> {
     names.iter().find(|known| **known == name).copied()

@@ -61,6 +61,7 @@ pub(super) mod haskell;
 mod jvm;
 mod list;
 mod look;
+mod maven;
 mod moved;
 mod named;
 mod node;

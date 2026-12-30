@@ -2210,6 +2210,10 @@ session's worktree, so you can check what an agent wrote. `C-c c` opens a menu o
   may download the Gradle that the project names;** the first prompt says so. If others can change it, oso says so and runs nothing. The file must be in
   `src/test/`, and Gradle must be 7.6 or newer. oso adds a small script of its own, so that Gradle says why a test failed. Gradle's background process
   ends after 10 idle minutes. Tests of an Android app are not run here: `C-c c c` runs a command.
+- **A Maven project's tests**, in Java and Kotlin, run by the project's own `./mvnw`, or by `mvn` from `PATH` where there is none, as Gradle's do. `./mvnw`
+  may download the Maven that the project names. The parts of the project that the file's part needs are built first. With `C-c c a`, a
+  part that needs one whose tests failed is left out. A Kotlin test whose
+  name has other signs than letters, digits, `_`, `$` and blanks does not run at the cursor: `C-c c f` runs the file.
 - **The tests of a CMake project**, for C and C++, run by `C-c c a`: `cmake --build build`, then `ctest` if that went well. The project must be
   set up in `build/` first, with `cmake -B build`; oso says so if it is not. A build may get what the project depends on. The name of a
   test is only in CMake's files, so none runs at the cursor or by its file. A failure has a place if the test's program wrote one. A
@@ -2276,7 +2280,7 @@ all = ["just", "test"]
 - `C-c c t` works in the languages whose tests oso finds: Rust, Go, Python, Ruby, JavaScript, TypeScript, Dart, Swift, Haskell, Java and Kotlin. In others `C-c c f` and
   `C-c c a` do.
 - The words go to the program as they are, with no shell. The program is a name on `PATH` or a whole path outside the project, not
-  the project's own `./gradlew`, which oso takes by itself. It runs only in a project you trust, and oso shows it the first time.
+  the project's own `./gradlew` or `./mvnw`, which oso takes by itself. It runs only in a project you trust, and oso shows it the first time.
 - **`reads`** is `cargo`, `unittest`, `pytest`, `rspec` or `minitest`, with its usual output, for `unittest` with `-v`. Without it `` C-x ` `` still
   goes to the errors and oso says how the run ended, but it does not count the tests or list those that failed.
 - **A variable in `env` goes to the tests of every project you trust,** and to what you type at `C-c c c`. Name no secret there that

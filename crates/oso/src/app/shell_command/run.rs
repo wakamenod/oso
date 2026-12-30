@@ -102,7 +102,7 @@ pub(in crate::app) enum What {
         file: PathBuf,
         trust: TrustedRoot,
     },
-    /// The program `program`, one of oso's own few names, the project's Python, vitest, jest, `gradlew`,
+    /// The program `program`, one of oso's own few names, the project's Python, vitest, jest, `gradlew`, `mvnw`,
     /// Dart or Flutter, or the person's own of `[run]`, with `words`, for a project that the person trusts
     /// (ADR 0361).
     Named {

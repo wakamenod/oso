@@ -95,6 +95,10 @@ impl Row {
                 TestTool::Gradle if matches!(command.program, Program::Wrapper(_)) => {
                     "may download Gradle, as gradle-wrapper.properties says, and packages"
                 }
+                TestTool::Maven if matches!(command.program, Program::Wrapper(_)) => {
+                    "may download Maven, as maven-wrapper.properties says, and packages"
+                }
+                TestTool::Maven => "pom.xml, may get packages",
                 TestTool::Gradle => "Gradle's build files, may get packages",
                 TestTool::Cargo => "Cargo.toml",
                 TestTool::Go { .. } => "go.mod",

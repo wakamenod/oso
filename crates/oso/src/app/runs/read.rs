@@ -15,8 +15,8 @@
 //!   by the rules that the readers of their results go by ([`JEST_CALL`], [`vitest_call`]), and so are Dart's
 //!   ([`DART_CALL`], [`DART_FRAME`]).
 //! - A call of Java's or Kotlin's names a file with no directory; its class's package tells one ([`JAVA_CALL`]).
-//!   Kotlin's compiler begins an error with `e: ` ([`KOTLIN`]). What Gradle says again of errors that were named
-//!   before, below `* What went wrong:`, is a note.
+//!   Kotlin's compiler begins an error with `e: ` ([`KOTLIN`]). Maven's has `[4,31]` after the file ([`MAVEN`]). What
+//!   Gradle and Maven say again of errors that were named before, as they end, is a note.
 //! - What C's `assert` says on macOS is one too ([`ASSERTION`]).
 //! - Python's `File "PATH", line LINE` is a place too. The calls that led to one failure are told
 //!   as one's (`read/trace.rs`), and with each place goes the directory its tool said it is in.
@@ -81,6 +81,13 @@ pub(super) const JAVA_CALL: &str = concat!(
 
 /// An error or a warning of Kotlin's compiler: `e: file:///w/A.kt:3:5 Unresolved reference`.
 const KOTLIN: &str = r"^(?:(e)|w): (file://.*?|/[^:]*):([0-9]{1,7}):([0-9]{1,7})\b";
+
+/// The same as Maven says it: `[ERROR] /w/BadTest.java:[4,31] incompatible types`, or a warning. Of Kotlin's
+/// compiler it is `[ERROR] file:///w/BadTest.kt:5:14 Initializer type mismatch`.
+const MAVEN: &str = concat!(
+    r"^\[(?:(ERROR)|WARNING)\] (file://.*?|/[^:]*|[A-Za-z]:[^:]*)",
+    r":\[?([0-9]{1,7})[,:]([0-9]{1,7})\b",
+);
 
 /// What a call of Java's names.
 pub(super) struct JavaCall<'a> {
@@ -164,7 +171,8 @@ struct Patterns {
     /// One as jest names a call.
     jest: Option<Regex>,
     java: Option<Regex>,
-    kotlin: Option<Regex>,
+    /// An error of a compiler, as Kotlin's says it, and as Maven does.
+    compiler: [Option<Regex>; 2],
     /// The two forms of a call in Dart.
     dart: [Option<Regex>; 2],
     /// What a line that says how bad things are begins with, as rustc, cargo and `just` write it.
@@ -186,7 +194,7 @@ impl Patterns {
             made: pattern(r"^test at ([^:]+):([0-9]{1,7}):([0-9]{1,7})$"),
             jest: pattern(JEST_CALL),
             java: pattern(JAVA_CALL),
-            kotlin: pattern(KOTLIN),
+            compiler: [pattern(KOTLIN), pattern(MAVEN)],
             dart: [pattern(DART_CALL), pattern(DART_FRAME)],
             head: pattern(r"^(error|warning|note|help)(?:\[[^\]]*\])?:"),
             after: pattern(
@@ -205,7 +213,7 @@ pub(in crate::app) struct Reader {
     told: Told,
     /// The directory that the lines are from, where the tool's machine form tells it.
     at: Option<Arc<str>>,
-    /// Whether Gradle says again what went wrong.
+    /// Whether Gradle or Maven says again what went wrong.
     again: bool,
     /// The file whose failure vitest tells.
     file: String,
@@ -316,16 +324,22 @@ impl Reader {
         }
     }
 
-    /// Adds the place that `line` names if Kotlin's compiler wrote it, or if it is a call of Java's, in the
+    /// Adds the place that `line` names if a compiler wrote it as [`KOTLIN`] or [`MAVEN`] say, or if it is a call of Java's, in the
     /// directory of its package; and says whether it is one. Notes where Gradle says errors again.
     fn java_s(&mut self, line: &str, of: Of, start: usize, out: &mut RunText) -> bool {
         match line {
             "* What went wrong:" => self.again = self.errors > 0,
             "* Try:" => self.again = false,
+            _ if line.starts_with("[ERROR] Failed to execute goal ") => {
+                self.again = self.errors > 0;
+            }
+            // Maven's own calls, and its list of the tests that failed, `[ERROR]   OneTest.adds:11 WHY`: no files.
+            _ if line.starts_with("[ERROR] \tat ") || is_maven_s_list(line) => return true,
             _ => {}
         }
         let patterns = Arc::clone(&self.patterns);
-        if let Some(found) = (patterns.kotlin.as_ref()).and_then(|form| form.captures(line)) {
+        let compiler = (patterns.compiler.iter().flatten()).find_map(|form| form.captures(line));
+        if let Some(found) = compiler {
             let bad = match found.get(1) {
                 Some(_) => RunSeverity::Error,
                 None => RunSeverity::Warning,
@@ -507,6 +521,13 @@ pub(super) fn file_of(text: &str) -> Option<String> {
     let path = oso_lsp::uri::to_path(path)?.into_os_string();
     let path = path.into_string().ok()?;
     (!path.contains(char::is_control)).then_some(path)
+}
+
+/// Whether `line` is of the list of tests that Maven ends with, whose `OneTest.adds:11` is a test and its line.
+fn is_maven_s_list(line: &str) -> bool {
+    (line.strip_prefix("[ERROR]   "))
+        .and_then(|rest| rest.split(':').next())
+        .is_some_and(|test| !test.starts_with(char::is_whitespace) && !test.contains(['/', '\\']))
 }
 
 /// Whether `line` is a call in Node's own code, which is no file.
