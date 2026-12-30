@@ -55,6 +55,8 @@ impl Flow {
             {"on": "stackTrace", "nth": 1, "do": stack(3)},
             {"on": "stackTrace", "nth": 2, "do": stack(4)},
             {"on": "stackTrace", "do": stack(5)},
+            // As LLDB does: first those from before the program ran on.
+            {"on": "threads", "nth": 1, "do": [{"reply": {"threads": [{"id": 5, "name": "Thread 1"}]}}]},
             {"on": "threads", "do": [{"reply": {"threads": [
                 {"id": 5, "name": "main"}, {"id": 6, "name": "pool"}
             ]}}]},
@@ -451,6 +453,20 @@ fn values_are_asked_for_as_they_are_opened_and_a_chosen_thread_is_stepped() {
         assert!(started.elapsed() < Duration::from_secs(20), "{steps} steps");
         std::thread::sleep(Duration::from_millis(50));
     }
+}
+
+/// All threads are there to choose from at the first stop, though the debugger's first list has only one.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn another_thread_can_be_chosen_at_the_first_stop() {
+    let flow = Flow::new("debug-first");
+    let mut app = flow.start();
+    flow.debug(&mut app);
+    beside_is(&mut app, "*debug: proj-debug*");
+    asked_last(&flow, "variables", 1, "variablesReference");
+    app.send_keys("C-x o t");
+    app.send_keys("C-n RET");
+    assert_eq!(asked_last(&flow, "stackTrace", 2, "threadId"), 6);
 }
 
 /// A step that the debugger refuses only after the window has said that the program runs: it says again where the

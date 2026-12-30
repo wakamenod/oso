@@ -17,6 +17,7 @@ const WAITS: Waits = Waits {
 };
 
 mod any;
+mod first_threads;
 
 /// A course, the time, and what it said: the requests sent and not answered, with their numbers.
 struct Talk {
@@ -138,6 +139,7 @@ impl Talk {
         talk.event("initialized", Value::Null);
         talk.answer("configurationDone", Value::Null);
         assert_eq!(*talk.course.state(), State::Running);
+        talk.refuse("threads");
         talk
     }
 
@@ -191,15 +193,17 @@ fn the_start_goes_in_order_whenever_launch_is_answered() {
         if launched == 1 {
             talk.answer("launch", Value::Null);
         }
-        assert_eq!(talk.waits_for().last(), Some(&"configurationDone"));
+        let last = talk.waits_for().split_off(talk.sent.len() - 2);
+        assert_eq!(last, ["configurationDone", "threads"]);
         assert_eq!(*talk.course.state(), State::Starting);
         talk.answer("configurationDone", Value::Null);
         if launched == 2 {
             assert_eq!(*talk.course.state(), State::Starting);
             talk.answer("launch", Value::Null);
         }
+        // The start does not wait for the threads.
         assert_eq!(*talk.course.state(), State::Running, "{launched}");
-        assert_eq!(talk.waits_for(), [""; 0]);
+        assert_eq!(talk.waits_for(), ["threads"]);
     }
 }
 
@@ -214,6 +218,7 @@ fn an_adapter_may_take_breakpoints_early_and_wait_for_no_end_of_the_start() {
     assert_eq!(*talk.course.state(), State::Starting);
     talk.answer("launch", Value::Null);
     assert_eq!(*talk.course.state(), State::Running);
+    assert_eq!(talk.waits_for(), [""; 0], "no list is asked for");
     assert!(matches!(&talk.news[..], [News::Placed(_, Err(why))] if why == "no"));
 }
 

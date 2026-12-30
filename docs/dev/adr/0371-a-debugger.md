@@ -246,6 +246,9 @@ The text for `security.md`, each start of a process, and the file for breakpoint
   57 values no variant was wrong and none was raw. The variant numbered -1 was "not known", as before. `&Shape` and `Box<Shape>` showed the text of the enum after their address.
   - Without the setting a `Vec` opened to its items and an enum to its variant's parts. 20 starts of a Rust program with seven waiting threads did not hang then, and neither did 3 with
     it. **That does not show that Rust can do without the setting:** the C program that hung before was to hang in this trial too, and did not, as the trial never asked for its waiting threads.
+- **LLDB answers the first `threads` with a list from before the program ran on.** Until 2026-12-30 oso asked first at the first stop, so that stop showed one thread, in every
+  recorded start with more. oso now asks once right behind `configurationDone` and uses that list only to pause before any stop. A start by oso itself of a small C
+  program with four threads showed all four at the first stop, with Xcode's `lldb-dap`, on 2026-12-30. Other versions were not tried.
 - An exit during a debugging session can take a second longer.
 - A file written with the same time, size and identity as before is taken for the same, as a save takes it.
 

@@ -222,6 +222,7 @@ fn a_program_is_started_stopped_looked_at_and_ended() {
             "launch",
             "setBreakpoints",
             "configurationDone",
+            "threads",
             "stackTrace",
             "next",
             "disconnect"
@@ -441,7 +442,8 @@ mod left {
     #[cfg(target_os = "macos")]
     #[test]
     fn a_program_that_the_adapter_leaves_is_ended_however_the_adapter_ends() {
-        let died = json!([{"on": "threads", "do": [{"exit": 9}]}]);
+        // The first question for the threads is the session's own, at the start.
+        let died = json!([{"on": "threads", "nth": 2, "do": [{"exit": 9}]}]);
         for (name, script, dies) in [("left", json!([]), false), ("orphan", died, true)] {
             let stops = json!({"on": "configurationDone", "do": [{"reply": null},
                 {"event": "stopped", "body": {"reason": "step", "threadId": 1}}]});
