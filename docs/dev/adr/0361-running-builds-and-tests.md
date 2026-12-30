@@ -300,7 +300,9 @@ Built on 2026-12-28.
 - **`run-test-at-point`, `run-test-file` and `run-test-all`** are on `t`, `f` and `a` of the menu *Run*. All are `Person`, and run
   only in a trusted project, by step 3c's rules for a row: a program and its words, no shell, the trust looked at just before.
 - **The first time for each project and tool** `compile`'s prompt shows the command, alone and selected: `RET` runs it, and what is
-  typed in its place is the person's own command. That is kept until oso ends. With `C-u` it always shows.
+  typed in its place is the person's own command. That is kept until oso ends. With `C-u` it always shows. A command that has no room
+  beside what is said of it, such as `may get packages`, shows whole on several lines with that below it (the author, 2026-12-31). Where the
+  list's twelve rows, or those of a low window, are too few for that, the command is cut first, with `…`.
 - **With the cursor in no test** the one above it runs. With none above, the project's last test command runs again.
 - **All, in Rust,** is `cargo test --workspace --no-fail-fast`, in Go `go test -json ./...`, from any file: the nearest `Cargo.toml` or
   `go.mod` above it says which.
@@ -619,6 +621,8 @@ Built on 2026-12-30 from a trial of CMake with its makefiles on a Mac, in a sand
 
 Each holds from the step that builds it.
 
+- **ADR 0076** (step 4d): in the first prompt for a project's tests, and in that for debugging one (ADR 0371), the selected row may
+  take several lines, not one alone (the author, 2026-12-31).
 - **ADR 0138** (step 2): `M-g n` and `M-g p` go by a failed run's errors until it passes or `M-g d` is used (A).
 - **ADR 0343, step 9** (step 6): Flutter's tests are run and shown by this feature, and its Q9 no longer lets agents read
   their results (A). The test at the cursor runs by its whole name, not by its line, and files in `integration_test/` run nothing, not

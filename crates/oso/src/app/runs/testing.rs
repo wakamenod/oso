@@ -227,8 +227,7 @@ impl App {
         let Some(prompt) = self.open_host_prompt(COMPILE) else {
             return;
         };
-        let rows: Arc<[Candidate]> = [Candidate::new(row.text.as_str(), "", &*row.file)].into();
-        if self.editor.list_under_text(prompt, rows, true) {
+        if (self.editor).list_under_text(prompt, listed(&row), true) {
             self.runs.testing.shown = Some((prompt, row));
         }
     }
@@ -447,6 +446,13 @@ fn why(not: Not) -> String {
         Not::Said(why) => return format!("No test ran: {why}"),
     };
     why.to_owned()
+}
+
+/// The list of the first prompt: the command, and what is said of it, such as that it may download. The person
+/// agrees to both, so they show whole.
+fn listed(row: &Row) -> Arc<[Candidate]> {
+    let command = Candidate::new(row.text.as_str(), "", &*row.file);
+    [command.whole_when_selected()].into()
 }
 
 #[cfg(all(test, unix))]

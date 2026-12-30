@@ -2186,8 +2186,8 @@ session's worktree, so you can check what an agent wrote. `C-c c` opens a menu o
   match: `C-n` moves to a row. oso forgets them when it ends; `oso-restart` keeps them. It never lists one that you yanked a secret into.
 - **In a project you trust,** the commands that its files name come below: the recipes of a `justfile`, the targets of a
   `Makefile`, the scripts of `package.json`, and the build and tests of cargo, go, swift, cabal and stack. The row is just what runs.
-- **Tests** of Rust, Go, Python, Ruby, JavaScript, Dart, Swift, Haskell, Java, Kotlin and C or C++ run by those languages' own tools, only in a project you trust. The first time in a project oso shows the command, and
-  `RET` runs it; `C-u C-c c t` always shows it. With no test at the cursor or above it, the test command that ran last runs
+- **Tests** of Rust, Go, Python, Ruby, JavaScript, Dart, Swift, Haskell, Java, Kotlin and C or C++ run by those languages' own tools, only in a project you trust. The first time in a project oso shows the command, a
+  long one on several lines with what it may download below, and `RET` runs it; `C-u C-c c t` always shows it. With no test at the cursor or above it, the test command that ran last runs
   again, so you can mend the code and press `C-c c t` there. The end says what ran: `a::tests::adds passed`, `2 failed, 14 passed`
   or `No test ran: 1 ignored`. In Rust a file's tests are those whose path has the file's module, so those of `ba::x` run with `a`'s.
 - **Python's tests** run by `pytest` if the project's `.venv` has it, else by `unittest`. The Python is `.venv/bin/python` in the
@@ -2295,7 +2295,7 @@ nothing. It was tried with a real debugger on macOS only; on Linux its tests use
   several programs, name one with `--bin`.
 - **The prompt lists the project's Rust programs** as such lines, those of your file's package first. `C-n` goes to one and `RET` debugs it; `TAB` takes the
   line to add arguments after `--`. A pattern of members that has more than `*` in it is not followed, and neither is a member that is one only as a dependency by path.
-- **`t` debugs the test at the cursor** of a Rust file, the one that `C-c c t` would run, also if it is marked `#[ignore]`. The first time in a project the line shows, such as
+- **`t` debugs the test at the cursor** of a Rust file, the one that `C-c c t` would run, also if it is marked `#[ignore]`. The first time in a project the whole line shows, such as
   `cargo test --lib -- cart::tests::adds --exact --include-ignored`, and `RET` debugs it, unless you ran the project's tests with cargo before; `C-u C-c b t` always shows it. It stops only at breakpoints, and oso says so if none is set. As it ends oso says `cart::tests::adds passed`,
   `failed` or `No test ran`. You can type such a line after `C-c b d` too, if it comes to one program of tests. Tests in documentation and those of a crate of procedural macros are
   not debugged.

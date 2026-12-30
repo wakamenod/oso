@@ -33,7 +33,7 @@ fn spaces(n: usize) -> &'static str {
 
 /// Pushes `n` spaces onto `spans`, in pieces of [`SPACES`], so that no gap is cut short however
 /// wide the row.
-fn push_spaces(spans: &mut Vec<Span<'_>>, mut n: usize) {
+pub(super) fn push_spaces(spans: &mut Vec<Span<'_>>, mut n: usize) {
     while n > 0 {
         let text = spaces(n);
         spans.push(Span {
@@ -101,6 +101,16 @@ impl Named {
             fact: Face::CompletionAnnotation,
             selected,
         }
+    }
+
+    /// The faces of the name and of what matched in it.
+    pub(super) fn of_name(self) -> (Face, Face) {
+        (self.name, self.found)
+    }
+
+    /// The faces of what is said of it and of what matched there.
+    pub(super) fn of_note(self) -> (Face, Face) {
+        (self.fact, Face::CompletionMatch)
     }
 
     const PLAIN: Self = Self {
@@ -455,10 +465,8 @@ impl Parts<'_> {
         let face = Named::of(candidates.on_input(), false).fact;
         let count = [Span { text: count, face }, blank()];
         let shown = self.layout.regions.candidates;
-        let named = candidates
-            .shown(shown.rows)
-            .map(|(_, candidate)| (candidate.text(), candidate.binding()));
         let listed = || candidates.shown(shown.rows).map(|(_, candidate)| candidate);
+        let named = listed().map(|candidate| (candidate.text(), candidate.binding()));
         let lead = lead_of(listed(), marks_as_text);
         let column = annotation_column(named, shown.columns, lead);
         // A column of asides, where a row shown has one (ADR 0332).
@@ -481,7 +489,9 @@ impl Parts<'_> {
             .map(|(row, shown_row)| {
                 let (place, candidate) = match shown_row {
                     ShownRow::Title(title) => return title_spans(title),
-                    ShownRow::Candidate(place, candidate) => (place, candidate),
+                    ShownRow::Candidate(place, one) if !self.is_whole(place) => (place, one),
+                    ShownRow::Candidate(_, one) => return self.whole_line(one, 0),
+                    ShownRow::More(line, one) => return self.whole_line(one, line),
                 };
                 let found = self.search_rows.as_ref().and_then(|rows| rows.get(nth));
                 nth += 1;

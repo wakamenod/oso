@@ -196,6 +196,8 @@ pub struct Candidates {
     input: Option<String>,
     /// The selected candidate, as it shows, while any matches.
     selected: usize,
+    /// The lines that the selected one takes below its first, if it shows whole ([`rare::Rare`]).
+    unfolded: Option<usize>,
     /// The first row shown.
     top: usize,
     /// A candidate was moved to since the input last changed.
@@ -257,6 +259,7 @@ impl Candidates {
             query: Query::default(),
             input: Some(String::new()),
             selected: 0,
+            unfolded: None,
             top: 0,
             chosen: false,
             takes_input: false,

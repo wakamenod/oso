@@ -7,6 +7,7 @@
 //! - The line is one that a person could type at `debug`'s prompt. Only what oso knows beyond it, which of the
 //!   package's programs has the test, is kept beside it, for that line alone.
 //! - It is shown as a test's command is (ADR 0361): once for each project, for both together.
+//! - The person agrees to the line, so it shows whole there, however long it is.
 //! - With no test at the cursor or above it, the one debugged last in the project starts again.
 
 use std::path::Path;
@@ -48,8 +49,7 @@ impl App {
         let Some(prompt) = self.open_host_prompt(DEBUG) else {
             return;
         };
-        let row = Candidate::new(test.line.as_str(), "", "Cargo.toml");
-        if (self.editor).list_under_text(prompt, Arc::from([row]), true) {
+        if (self.editor).list_under_text(prompt, listed(&test.line), true) {
             self.debugger.shown = Some((prompt, test));
         }
     }
@@ -80,6 +80,30 @@ impl App {
         let shown = self.debugger.shown.as_ref().map(|(prompt, _)| *prompt);
         if shown.is_some_and(|prompt| !self.is_open(prompt)) {
             self.debugger.shown = None;
+        }
+    }
+}
+
+/// The list of the prompt that shows `line` the first time.
+fn listed(line: &str) -> Arc<[Candidate]> {
+    [Candidate::new(line, "", "Cargo.toml").whole_when_selected()].into()
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::listed;
+    use crate::app::draw::float::is_drawn_whole;
+
+    #[test]
+    fn the_first_prompt_draws_the_whole_line() {
+        let deep = "cart::tests::".repeat(12);
+        for line in [
+            "cargo test --lib -- cart::tests::adds --exact --include-ignored".to_owned(),
+            format!(
+                "cd crates/shop && cargo test -p shop --lib -- {deep}adds --exact --include-ignored"
+            ),
+        ] {
+            is_drawn_whole(&listed(&line), (&line, "Cargo.toml"));
         }
     }
 }

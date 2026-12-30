@@ -453,7 +453,7 @@ impl Editor {
     /// message changes.
     pub(super) fn relayout_prompt(&mut self) {
         let cut = self.files_cut();
-        let rows = self.list_rows();
+        let rows = self.rows_wanted();
         let placed = self.prompts.last().map(|prompt| {
             let message = prompt.message.as_deref();
             // Over a selected page, an ask of one row reads on the echo row (ADR 0315, Q7).

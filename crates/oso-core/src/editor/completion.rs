@@ -14,8 +14,9 @@ use super::Editor;
 use super::migemo::Cache;
 use crate::buffer::Replacement;
 use crate::complete::{Candidate, Candidates, InputFirst, MAX_INPUT_BYTES, ROWS, WORKER_PAST};
+use crate::frame::completion_regions;
 use crate::migemo;
-use crate::minibuffer::{Kind, PromptError, PromptId};
+use crate::minibuffer::{self, Kind, PromptError, PromptId};
 
 pub(super) use worker::CompletionWork;
 
@@ -23,6 +24,8 @@ pub(super) use worker::CompletionWork;
 mod height_tests;
 #[cfg(test)]
 mod under_text_tests;
+#[cfg(test)]
+mod whole_tests;
 mod worker;
 
 /// How a prompt that completes orders its candidates, and what it takes.
@@ -341,7 +344,7 @@ impl Editor {
     /// has, its groups' titles included, up to [`ROWS`]; all of them beside a preview while
     /// anything matches, as the preview fills them. While its list is on its way it only grows,
     /// from what it had, so that its edge does not go up and down between a key and its answer.
-    pub(super) fn list_rows(&mut self) -> usize {
+    fn list_rows(&mut self) -> usize {
         let waits = self.files_pending();
         let Some(prompt) = self.prompts.last_mut() else {
             return 0;
@@ -361,12 +364,40 @@ impl Editor {
         prompt.list_rows
     }
 
+    /// [`Editor::list_rows`], with those that a selected row that shows whole needs, up to [`ROWS`]
+    /// (ADR 0361).
+    pub(super) fn rows_wanted(&mut self) -> usize {
+        let rows = self.list_rows();
+        let Some(prompt) = self.prompts.last() else {
+            return rows;
+        };
+        let Some((candidates, _)) = &prompt.completion else {
+            return rows;
+        };
+        let whole = |(_, one): (usize, &Candidate)| one.is_whole_when_selected();
+        if !candidates.shown(ROWS).any(whole) {
+            return rows;
+        }
+        let anchor = self.float_anchor(self.family_of(prompt));
+        let list = completion_regions(anchor, (ROWS, rows), candidates.previews()).candidates;
+        (rows + minibuffer::most_lines_below(candidates, list.columns, ROWS)).min(ROWS)
+    }
+
     /// Scrolls the innermost prompt's candidates so that the selected one shows in the rows
     /// its float has.
     pub(super) fn keep_selection_in_view(&mut self) {
-        let rows = self.candidate_rows();
+        let (rows, columns) = self.prompt_layout().map_or((0, 0), |layout| {
+            let list = layout.regions.candidates;
+            (list.rows, list.columns)
+        });
         if let Some((candidates, _)) = self.completion_mut() {
+            candidates.unfold(None);
             candidates.keep_in_view(rows);
+            let below = minibuffer::lines_below(candidates, columns, rows);
+            if below.is_some() {
+                candidates.unfold(below);
+                candidates.keep_in_view(rows);
+            }
         }
         // Rows that come into view show what looks found of them (ADR 0096).
         self.patch_looks();

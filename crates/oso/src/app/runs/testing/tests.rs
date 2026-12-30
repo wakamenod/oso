@@ -10,9 +10,10 @@ use oso_core::editor::NamedTest;
 use oso_core::rope::Rope;
 
 use super::super::offered::Row;
+use super::super::program::Program;
 use super::super::results::TestTool;
-use super::super::test_command::Not;
-use super::{Testing, Wanted, agreed, asked_from, at_point, found, past_indentation, why};
+use super::super::test_command::{Not, TestCommand};
+use super::{Testing, Wanted, agreed, asked_from, at_point, found, listed, past_indentation, why};
 use crate::config::{Flutter, OwnCommand, Part, RunSettings};
 
 fn test(name: &str, range: std::ops::Range<usize>) -> NamedTest {
@@ -355,4 +356,65 @@ fn a_haskell_row_says_its_suite_and_its_test_as_a_person_would() {
     // From a file of no language's too.
     let all = project.row("a/notes.md", &Wanted::All).unwrap();
     assert!(all.text.starts_with("cd a && cabal test --keep-going "));
+}
+
+#[track_caller]
+fn is_drawn_whole(row: &Row) {
+    crate::app::draw::float::is_drawn_whole(&listed(row), (&row.text, &row.file));
+}
+
+#[test]
+fn the_first_prompt_draws_the_whole_command_and_what_is_said_of_it() {
+    let at = || "a".to_owned();
+    let tools = [
+        TestTool::Cargo,
+        TestTool::Go {
+            at: at(),
+            module: at(),
+        },
+        TestTool::Unittest,
+        TestTool::Pytest,
+        TestTool::Rspec,
+        TestTool::Minitest,
+        TestTool::Node { file: None },
+        TestTool::Vitest { one: true },
+        TestTool::Jest,
+        TestTool::Dart { at: at() },
+        TestTool::Swift { at: at() },
+        TestTool::Ctest,
+        TestTool::Haskell {
+            stack: true,
+            packages: Vec::new(),
+        },
+        TestTool::Haskell {
+            stack: false,
+            packages: Vec::new(),
+        },
+        TestTool::Gradle,
+    ];
+    let path = format!("/Users/me/{}/oso.gradle", "long-name/".repeat(9));
+    let long = [
+        "test",
+        "--rerun",
+        "--name=^outer adds(?: a)?$",
+        "--init-script",
+        &path,
+    ];
+    for tool in tools {
+        for words in [&long[..], &long[..1]] {
+            let command = TestCommand {
+                program: Program::Named("cargo"),
+                words: words.iter().map(|word| (*word).to_owned()).collect(),
+                directory: "/w/shop".into(),
+            };
+            let row = Row::of_tests(Path::new("/w/shop"), command, tool.clone()).unwrap();
+            is_drawn_whole(&row);
+        }
+    }
+    // What the script of a project says is longer.
+    let files = [("build.gradle", ""), ("gradlew", "")];
+    let project = Project::new("drawn", &files);
+    let all = project.row("notes.md", &Wanted::All).unwrap();
+    assert!(all.file.contains("may download Gradle"), "{}", all.file);
+    is_drawn_whole(&all);
 }

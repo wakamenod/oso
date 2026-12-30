@@ -1,6 +1,7 @@
 //! The rows a completion's list shows (ADR 0313, Q6): its candidates, and above the first of
 //! each group's that show together a row with the group's title, which is never selected. A
-//! list with no groups shows its candidates alone, one a row, as before.
+//! list with no groups shows its candidates alone, one a row, but that a selected one may show
+//! whole, on more rows (ADR 0361).
 //!
 //! Must not depend on: `editor` or `minibuffer`; a candidate is strings alone.
 //!
@@ -17,6 +18,8 @@ pub enum ShownRow<'a> {
     Title(&'a str),
     /// The candidate that shows at its place, from 0.
     Candidate(usize, &'a Candidate),
+    /// A further line of the selected candidate above it, from 1, where that shows whole (ADR 0361).
+    More(usize, &'a Candidate),
 }
 
 impl Candidates {
@@ -27,7 +30,9 @@ impl Candidates {
 
     /// The rows its candidates and their groups' titles take, up to `most`.
     pub(crate) fn rows_needed(&self, most: usize) -> usize {
-        self.rows_from(0, most).len()
+        (self.rows_from(0, most).iter())
+            .filter(|row| !matches!(row, ShownRow::More(..)))
+            .count()
     }
 
     /// The row the selected candidate shows on, of the `rows` shown, if it shows.
@@ -35,6 +40,16 @@ impl Candidates {
         let selected = self.selected()?;
         (self.shown_rows(rows).iter())
             .position(|row| matches!(row, ShownRow::Candidate(place, _) if *place == selected))
+    }
+
+    /// The lines that the selected candidate takes below its first, or `None` if it shows as the others do.
+    pub fn unfolded(&self) -> Option<usize> {
+        self.unfolded.filter(|_| self.selected().is_some())
+    }
+
+    /// Gives the selected candidate `more` lines below its first, or shows it as the others with `None`.
+    pub(crate) fn unfold(&mut self, more: Option<usize>) {
+        self.unfolded = more;
     }
 
     /// The first candidate to show of `rows` rows so that the selected one is in view, its
@@ -59,8 +74,10 @@ impl Candidates {
 
     /// Whether the selected candidate shows in `rows` rows from the candidate at `top`.
     fn fits(&self, top: usize, rows: usize) -> bool {
+        let more = self.unfolded.unwrap_or(0);
         (self.rows_from(top, rows).iter())
-            .any(|row| matches!(row, ShownRow::Candidate(place, _) if *place == self.selected))
+            .position(|row| matches!(row, ShownRow::Candidate(place, _) if *place == self.selected))
+            .is_some_and(|row| row + more < rows)
     }
 
     /// The rows from the candidate at `top`, at most `rows` of them.
@@ -83,6 +100,10 @@ impl Candidates {
             }
             before = group;
             shown.push(ShownRow::Candidate(place, candidate));
+            if self.selected() == Some(place) {
+                let more = self.unfolded.unwrap_or(0).min(rows - shown.len());
+                shown.extend((1..=more).map(|line| ShownRow::More(line, candidate)));
+            }
         }
         shown
     }
@@ -114,6 +135,7 @@ mod tests {
             .map(|row| match row {
                 ShownRow::Title(title) => format!("# {title}"),
                 ShownRow::Candidate(_, candidate) => candidate.text().to_owned(),
+                ShownRow::More(line, _) => format!("+ {line}"),
             })
             .collect()
     }

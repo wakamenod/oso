@@ -34,6 +34,7 @@ mod picture;
 pub(super) mod popup;
 mod preview;
 mod row;
+mod whole;
 
 use answer::{DEFAULT_AROUND, answer_row_panes, count_cells, shown_default};
 pub(super) use buffer::{CONTENT, CopyDrawn, buffer_float_panes, question_boxes};
@@ -541,7 +542,13 @@ fn selected_row(parts: &Parts<'_>) -> Option<CellRect> {
     let rows = regions.candidates;
     // A group's title takes a row of its own (ADR 0313).
     let row = candidates.selected_row(rows.rows)?;
-    Some(bar(regions, rows.row + row, true))
+    // One that shows whole takes the rows below it too (ADR 0361).
+    let more = candidates.unfolded().unwrap_or(0);
+    let first = bar(regions, rows.row + row, true);
+    Some(CellRect {
+        rows: 1 + more,
+        ..first
+    })
 }
 
 /// What the float's panel is filled with: a completion's and a date prompt's are lists
@@ -582,6 +589,9 @@ fn bar(regions: &FloatRegions, row: usize, candidate: bool) -> CellRect {
         columns: end - outer.column,
     }
 }
+
+#[cfg(all(test, unix))]
+pub(in crate::app) use whole::drawn::is_drawn_whole;
 
 #[cfg(test)]
 mod tests;

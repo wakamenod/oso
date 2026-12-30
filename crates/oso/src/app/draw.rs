@@ -38,7 +38,7 @@ mod dev;
 mod devices;
 mod echo;
 pub(super) mod edges;
-mod float;
+pub(in crate::app) mod float;
 mod grids;
 pub(super) mod icons;
 mod images;
