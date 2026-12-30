@@ -27,6 +27,8 @@ struct Flow {
     scratch: Scratch,
     root: PathBuf,
     config: PathBuf,
+    /// The file that oso starts at, from the root.
+    file: &'static str,
 }
 
 impl Flow {
@@ -102,6 +104,7 @@ impl Flow {
             scratch,
             root,
             config,
+            file: "main.txt",
         }
     }
 
@@ -127,7 +130,7 @@ impl Flow {
         ];
         set.extend_from_slice(more);
         let mut app = App::start_with_file_config_and_env(
-            &self.root.join("main.txt"),
+            &self.root.join(self.file),
             self.scratch.path(),
             &self.config,
             &set,
@@ -815,4 +818,118 @@ fn a_cargo_run_is_built_and_its_program_starts_where_a_shell_would_run_it() {
         state["echo"] == "No program is debugged here"
     });
     assert_eq!(flow.adapter(), second);
+}
+
+/// `debug-test-at-point` shows its line the first time, builds the test with cargo, debugs the one program that
+/// has it, and runs it alone, where its package is. Once agreed to, another test of the project shows no line.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn the_test_at_the_cursor_is_built_and_debugged() {
+    const LINE: &str = "cargo test --lib -- tests::adds --exact --include-ignored";
+    let mut flow = Flow::new("debug-test");
+    let source = "#[test]\nfn first() {}\n\nmod tests {\n    #[test]\n    fn adds() {\n        assert!(true);\n    }\n}\n";
+    let at = flow.scratch.path().display().to_string();
+    for (file, text) in [
+        (
+            "Cargo.toml",
+            "[package]\nname = \"shop\"\nedition = \"2024\"\n",
+        ),
+        ("src/lib.rs", source),
+    ] {
+        (flow.scratch).write(&format!("proj-debug/{file}"), text.as_bytes());
+    }
+    tells_of_a_test(&flow);
+    let cargo = cargo_of_tests(&flow, &at);
+    // No language server is asked for the source.
+    fs::write(&flow.config, "[lsp]\nstart = \"manual\"\n").unwrap();
+    flow.file = "src/lib.rs";
+    let mut app = flow.start_with(&[("OSO_DEV_CARGO", cargo.as_os_str())]);
+
+    app.send_keys("M-< C-n C-n C-n C-n C-n");
+    // The tests are known once the file was read by its grammar.
+    let started = Instant::now();
+    loop {
+        app.send_keys(&format!("M-x {} RET", typing("debug-test-at-point")));
+        std::thread::sleep(Duration::from_millis(300));
+        let state = app.state();
+        if state["prompts"][0]["completion"]["rows"] == json!([LINE]) {
+            break;
+        }
+        assert!(started.elapsed() < Duration::from_secs(20), "{state}");
+    }
+    assert!(!flow.at("built").exists(), "nothing runs before the answer");
+    app.send_keys("RET");
+    let args = || {
+        flow.asked("launch")
+            .last()
+            .map(|launch| launch["args"].clone())
+    };
+    let harness = json!([
+        "tests::adds",
+        "--exact",
+        "--include-ignored",
+        "--nocapture",
+        "--test-threads=1"
+    ]);
+    starts(&flow, 1);
+    assert_eq!(args(), Some(harness.clone()));
+    let built = format!(
+        "{} true test --no-run --message-format=json-render-diagnostics --lib\n",
+        flow.root.display()
+    );
+    assert_eq!(flow.read("built"), built);
+    let launch = &flow.asked("launch")[0];
+    assert_eq!(launch["program"], json!(flow.root.join("prog")));
+    assert_eq!(launch["cwd"], json!(flow.root));
+    let variable = format!("CARGO_MANIFEST_DIR={}", flow.root.display());
+    assert_eq!(launch["env"], json!([variable]));
+    is_gone(flow.adapter());
+
+    // Agreed to: no prompt, for another test too.
+    app.send_keys("M-< C-n");
+    app.send_keys(&format!("M-x {} RET", typing("debug-test-at-point")));
+    starts(&flow, 2);
+    assert_eq!(args().unwrap()[0], "first");
+    is_gone(flow.adapter());
+}
+
+/// Has the fake's program tell of one test that passed, and end.
+fn tells_of_a_test(flow: &Flow) {
+    let said = "\nrunning 1 test\ntest tests::adds ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored\n";
+    let script = json!([{"on": "configurationDone", "do": [
+        {"reply": null},
+        {"event": "output", "body": {"category": "stdout", "output": said}},
+        {"event": "exited", "body": {"exitCode": 0}},
+        {"event": "terminated"}
+    ]}]);
+    (flow.scratch).write("script.json", script.to_string().as_bytes());
+}
+
+/// A stand-in for cargo that notes how it was run, and tells of a program of tests beside an ordinary one.
+fn cargo_of_tests(flow: &Flow, at: &str) -> PathBuf {
+    let artifact = |test: bool| {
+        format!(
+            r#"{{"reason":"compiler-artifact","manifest_path":"{root}/Cargo.toml","target":{{"kind":["lib"],"name":"shop","src_path":"{root}/src/lib.rs"}},"profile":{{"test":{test}}},"executable":"{root}/prog","fresh":false}}"#,
+            root = flow.root.display()
+        )
+    };
+    let script = format!(
+        "#!/bin/sh\necho \"$(/bin/pwd) $CARGO_PROFILE_TEST_DEBUG $*\" >> '{at}/built'\n\
+         echo '{}'\necho '{}'\n",
+        artifact(false).replace("\"lib\"]", "\"bin\"]"),
+        artifact(true)
+    );
+    let cargo = flow.scratch.write("bin/cargo", script.as_bytes());
+    set_mode(&cargo, 0o755);
+    cargo
+}
+
+/// Waits until the debugger was started `times` times.
+#[track_caller]
+fn starts(flow: &Flow, times: usize) {
+    let started = Instant::now();
+    while flow.asked("launch").len() < times {
+        assert!(started.elapsed() < Duration::from_secs(20), "no start");
+        std::thread::sleep(Duration::from_millis(50));
+    }
 }

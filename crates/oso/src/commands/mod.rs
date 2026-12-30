@@ -605,6 +605,7 @@ mod tests {
         "debug-quit",
         "debug-show-output",
         "debug-step",
+        "debug-test-at-point",
         "debug-toggle-breakpoint",
         "debug-list-breakpoints",
         "debug-show-window",

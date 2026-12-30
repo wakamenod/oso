@@ -156,6 +156,11 @@ impl Row {
         }
     }
 
+    /// Its text with `words` in the place of its own.
+    pub(super) fn text_with(&self, program: &str, words: &[String]) -> String {
+        in_directory(&self.below, &shown(program, words))
+    }
+
     /// Where it runs, for a run in `base`.
     pub(super) fn directory(&self, base: &Path) -> PathBuf {
         if self.below.is_empty() {

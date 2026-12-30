@@ -124,6 +124,15 @@ fn a_launch_is_the_program_and_osos_own_settings_alone() {
     );
 }
 
+#[test]
+fn a_program_gets_the_variables_that_oso_names() {
+    let launch = launch()
+        .with_variable("A", "/a b")
+        .with_variable("B", "x=y");
+    let said = said(&Ask::Launch(launch))["arguments"].clone();
+    assert_eq!(said["env"], json!(["A=/a b", "B=x=y"]));
+}
+
 #[cfg(unix)]
 #[test]
 fn rust_s_formatters_are_loaded_after_the_settings_and_osos_own_last() {

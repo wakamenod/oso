@@ -855,20 +855,23 @@ features beyond the browser (T11).
     Nothing starts by itself, and nothing in a repository says what to debug: no `launch.json` is read. The build before it is a
     run (below), with the command that the person sees in the prompt. Where oso did not see the program built, it sends
     breakpoints only once the person says that it was built from the files as they are.
-  - **For a line that begins with `cargo run`** oso runs the `cargo` on `PATH`, never the project's, with no shell, and trust is looked at just before.
+  - **For a line that begins with `cargo run` or `cargo test`** oso runs the `cargo` on `PATH`, never the project's, with no shell, and trust is looked at just before.
     It gets a few known words of cargo's; any other is refused, as `--config` can name a program to run. One variable is added, `CARGO_PROFILE_DEV_DEBUG` or that of the
     profile asked for. Cargo runs the project's build scripts, as any build of it does. The program that cargo names passes the same look as one that the person names. A
     `runner` in the project's settings is not started. oso looks into those files under the root alone, passes over one larger than 256 KiB, and says only that one holds a runner or variables.
+  - **The test at the cursor** is debugged by such a line, which oso makes from the file's path and the names in it, each checked to be a name. It shows before it runs the first time in a
+    project, as a test's command does (below). Cargo names the program of tests; one that it built outside the root is refused.
   - **The list of programs in the prompt** is read only in a trusted project, on a thread: the `Cargo.toml` files of the root, of at most 500 members and of the
     directories above the person's file, all under the root, links followed, none larger than 256 KiB, and the names of files. Nothing is run. Names of programs and packages
     have only letters, digits, `-` and `_`; directories also `.` and `/`, and features those and `+`. Any other is left out, and so is one that begins with `-`, so that none can
     add a word to the line. No row is chosen until the person moves to it, and what runs is the line that they see.
   - **The adapter is `lldb-dap`** from the chosen developer directory or the Command Line Tools, else from `PATH` without the
     project. It is found by metadata, and nothing is run to find it. It runs in an empty directory of oso's, made private and
-    refused if it is a link, another's or holds anything; the program runs in the root, or in the directory under it that `cd` names before `cargo run`. The program is a regular file under the
+    refused if it is a link, another's or holds anything; the program runs in the root, or in the directory under it that `cd` names before `cargo run`, and a program of tests in the directory of its package, which must be under the root too. The program is a regular file under the
     root, links followed, looked at just before the start. Its words are split with no shell.
   - **Neither gets a variable of the person's shell, of oso or of an agent's session:** the process module's list and
-    `DEVELOPER_DIR` are all there is, and for a Rust program `PYTHONDONTWRITEBYTECODE=1`, so that Python writes no file into the toolchain.
+    `DEVELOPER_DIR` are all there is, and for a Rust program `PYTHONDONTWRITEBYTECODE=1`, so that Python writes no file into the toolchain, and `CARGO_MANIFEST_DIR`,
+    the directory of its package as cargo names it.
   - **For a Rust program LLDB runs Python that oso names:** the formatters of the toolchain, and then oso's own for enums. It runs with the person's rights, as LLDB does.
     - oso finds the toolchain by `rustc --print sysroot`, once the build is done and trust was looked at again. It is the `rustc` on `PATH`, never the project's, with no shell, five seconds at
       most and 4 KiB of answer. It runs where cargo did, so a `rust-toolchain.toml` there can choose the toolchain, as it did for the build. `rustup` is told to download none.

@@ -43,6 +43,43 @@ fn a_run_becomes_the_build_of_what_it_runs() {
 }
 
 #[test]
+fn tests_are_built_and_run_one_at_a_time_with_what_they_print() {
+    let tests = asks("cargo test --lib -- a::adds --exact");
+    assert_eq!(
+        tests.build,
+        [
+            "test",
+            "--no-run",
+            "--message-format=json-render-diagnostics",
+            "--lib"
+        ]
+    );
+    assert_eq!(tests.variable, "CARGO_PROFILE_TEST_DEBUG");
+    let harness = ["a::adds", "--exact", "--nocapture", "--test-threads=1"];
+    assert_eq!(tests.args, harness);
+    assert_eq!((tests.tests, tests.one()), (true, Some("a::adds")));
+    // A name before `--` goes to the harness too, and what is said there stays.
+    let some = asks("cargo t adds --test whole -r -- --show-output --test-threads 2");
+    assert_eq!(some.args, ["adds", "--show-output", "--test-threads", "2"]);
+    assert_eq!(some.one(), None);
+    assert_eq!(some.build[3..], ["--test=whole", "--release"]);
+    assert_eq!(some.variable, "CARGO_PROFILE_RELEASE_DEBUG");
+    assert!(!asks("cargo run").tests);
+
+    for (line, word) in [
+        ("cargo test a b", "One name"),
+        ("cargo test --config x", "--config"),
+        ("cargo test --no-run", "--no-run"),
+        ("cargo test --all-targets", "--all-targets"),
+        ("cargo run --lib", "--lib"),
+        ("cargo run --test whole", "--test"),
+    ] {
+        let why = CargoRun::of(line).unwrap_err();
+        assert!(why.contains(word), "{line}: {why}");
+    }
+}
+
+#[test]
 fn the_variable_is_of_the_profile_that_builds() {
     for (line, variable) in [
         ("cargo run -r", "CARGO_PROFILE_RELEASE_DEBUG"),
@@ -117,13 +154,37 @@ fn one_program_alone_is_taken_of_a_build() {
         name: name.to_owned(),
         path: "/w/x".into(),
         compiled: true,
+        tests: false,
+        from: "/w/a.rs".into(),
+        package: "/w".into(),
     };
-    assert_eq!(only(&[built("a")]), Ok(&built("a")));
-    assert!(only(&[]).unwrap_err().contains("built no program"));
+    assert_eq!(only(&[built("a")], false, None), Ok(&built("a")));
+    assert!(
+        only(&[], false, None)
+            .unwrap_err()
+            .contains("built no program")
+    );
     assert_eq!(
-        only(&[built("a"), built("b")]).unwrap_err(),
+        only(&[built("a"), built("b")], false, None).unwrap_err(),
         "Not debugged: name one with --bin of a, b"
     );
     let many: Vec<Built> = ["a", "b", "c", "d", "e", "f"].map(built).into();
-    assert!(only(&many).unwrap_err().ends_with("a, b, c, d, e and more"));
+    let why = only(&many, false, None).unwrap_err();
+    assert!(why.ends_with("a, b, c, d, e and more"));
+
+    // What `cargo test` builds beside the tests is not taken for them.
+    let mut tests = built("whole");
+    tests.tests = true;
+    let both = [built("a"), tests.clone()];
+    assert_eq!(only(&both, true, None), Ok(&tests));
+    assert_eq!(only(&both, false, None), Ok(&built("a")));
+    // Of several, the one that begins in the package's own file.
+    let mut main = tests.clone();
+    main.from = "/w/src/main.rs".into();
+    let all = [tests.clone(), main.clone()];
+    assert_eq!(only(&all, true, Some("src/main.rs")), Ok(&main));
+    let why = only(&both[..1], true, None).unwrap_err();
+    assert!(why.contains("built no tests"), "{why}");
+    let why = only(&[tests.clone(), tests], true, None).unwrap_err();
+    assert!(why.contains("--lib, --bin or --test"), "{why}");
 }

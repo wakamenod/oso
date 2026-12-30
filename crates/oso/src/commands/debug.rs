@@ -41,13 +41,21 @@ const SECRET: &str = "What may be secret is not given to a debugger";
 pub const COMMANDS: &[Command] = &[
     Command {
         name: DEBUG,
-        doc: "Run a program of this buffer's project under the debugger: `lldb-dap`, for Rust, C, C++, Objective-C and Swift.\n\nIt asks for the program with its arguments, such as `target/debug/shop --port 0`, which no shell reads, and then for the build that makes it. A line that begins with `cargo run`, such as `cargo run --bin shop -- --port 0`, needs no build named: oso builds it with full debug information and debugs the program that cargo names. In a project you trust, the prompt lists such a line for each of its Rust programs, those of this file's package first; `TAB` takes one to add arguments. The build runs first, as `compile` does, and the program starts only if it passed. It stops at the breakpoints that `debug-toggle-breakpoint` set. Where oso did not see the program built, it asks once whether it was built from the files as they are now, as breakpoints would stop at wrong lines otherwise.\n\nOnly in a project you trust, and only a program under its root. The variables of your shell are not passed to it. One goes on for a project, and two in all. Agents never see what it prints or where it stops.",
+        doc: "Run a program of this buffer's project under the debugger: `lldb-dap`, for Rust, C, C++, Objective-C and Swift.\n\nIt asks for the program with its arguments, such as `target/debug/shop --port 0`, which no shell reads, and then for the build that makes it. A line that begins with `cargo run`, such as `cargo run --bin shop -- --port 0`, needs no build named: oso builds it with full debug information and debugs the program that cargo names. So does `cargo test --lib -- NAME`, for the one program of tests that it builds. In a project you trust, the prompt lists such a line for each of its Rust programs, those of this file's package first; `TAB` takes one to add arguments. The build runs first, as `compile` does, and the program starts only if it passed. It stops at the breakpoints that `debug-toggle-breakpoint` set. Where oso did not see the program built, it asks once whether it was built from the files as they are now, as breakpoints would stop at wrong lines otherwise.\n\nOnly in a project you trust, and only a program under its root. The variables of your shell are not passed to it. One goes on for a project, and two in all. Agents never see what it prints or where it stops.",
         args: ArgSpec::Text {
             prompt: "Debug: ",
             history: "debug",
         },
         reach: Reach::Person,
         run: start,
+        state: None,
+    },
+    Command {
+        name: "debug-test-at-point",
+        doc: "Debug the test at the cursor of a Rust file.\n\nIt is the test that `run-test-at-point` would run: with the cursor in none, the one above it, and with none above, the test debugged last in this project. `cargo test --no-run` builds it with full debug information, and the program that has it runs that test alone. It stops at the breakpoints that `debug-toggle-breakpoint` set, and nowhere else. A test marked `#[ignore]` runs too. As it ends, oso says whether it passed.\n\nOnly in a project you trust. The first time in a project the line shows in `debug`'s prompt, and `RET` debugs it. With a prefix argument, such as `C-u`, it always shows first.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: test,
         state: None,
     },
     Command {
@@ -233,6 +241,11 @@ fn start(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     ctx.editor
         .request_debug(DebugRequest::Start { buffer, line });
     Ok(())
+}
+
+fn test(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
+    let show = args.raw().is_some();
+    ask(ctx, |buffer| DebugRequest::Test { buffer, show })
 }
 
 fn build(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {

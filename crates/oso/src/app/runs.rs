@@ -78,6 +78,7 @@ mod visit;
 
 pub(super) use built::Built;
 use choose::Choosing;
+pub(super) use debugged::{TestLine, Tested};
 use ended::{counted, failures, is_no_good, is_notice, tested};
 use list::Listing;
 pub(crate) use list::RunListed;
@@ -206,7 +207,7 @@ impl App {
                     buffer,
                     which,
                     show,
-                } => self.run_tests(buffer, which, show),
+                } => self.find_tests(buffer, which, (show, false)),
                 RunRequest::Offer { prompt, .. } if self.shows_test_command(prompt) => {}
                 RunRequest::Offer { buffer, prompt } => {
                     let root = self.editor.run_root(buffer);

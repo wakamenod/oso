@@ -2459,6 +2459,9 @@ pub oso_core::editor::DebugRequest::ShowWindow::buffer: oso_core::buffer::Buffer
 pub oso_core::editor::DebugRequest::Start
 pub oso_core::editor::DebugRequest::Start::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::DebugRequest::Start::line: alloc::string::String
+pub oso_core::editor::DebugRequest::Test
+pub oso_core::editor::DebugRequest::Test::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::DebugRequest::Test::show: bool
 pub oso_core::editor::DebugRequest::TurnOutput
 pub oso_core::editor::DebugRequest::TurnOutput::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::DebugRequest::TurnThreads
@@ -6109,6 +6112,10 @@ pub fn oso_core::editor::Editor::withdraw_agent_question(&mut self, oso_core::mi
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::hand_debugged(&mut self, &std::path::Path, core::option::Option<core::result::Result<oso_core::editor::HandedStop, &'static str>>)
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::has_breakpoint(&self, &std::path::Path) -> bool
+pub fn oso_core::editor::Editor::list_breakpoints(&mut self) -> core::result::Result<(), &'static str>
+pub fn oso_core::editor::Editor::toggle_breakpoints(&mut self) -> core::result::Result<(), &'static str>
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::hidden_commands(&self) -> &alloc::sync::Arc<[&'static str]>
 pub fn oso_core::editor::Editor::set_hidden_commands(&mut self, alloc::sync::Arc<[&'static str]>)
 impl oso_core::editor::Editor
@@ -6232,9 +6239,6 @@ pub fn oso_core::editor::Editor::replace_begin(&mut self, &str, &str, bool) -> c
 pub fn oso_core::editor::Editor::replace_cells(&self, oso_core::window::WindowId, &oso_core::window::Screen, &mut oso_core::editor::MatchCells)
 pub fn oso_core::editor::Editor::replace_exit(&mut self) -> bool
 pub fn oso_core::editor::Editor::replace_may_begin(&self) -> core::result::Result<(), oso_core::editor::ReplaceError>
-impl oso_core::editor::Editor
-pub fn oso_core::editor::Editor::list_breakpoints(&mut self) -> core::result::Result<(), &'static str>
-pub fn oso_core::editor::Editor::toggle_breakpoints(&mut self) -> core::result::Result<(), &'static str>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::list_search_results(&mut self) -> core::result::Result<(), &'static str>
 pub fn oso_core::editor::Editor::move_by_result_files(&mut self, isize) -> core::result::Result<(), &'static str>
