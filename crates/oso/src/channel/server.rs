@@ -501,6 +501,7 @@ where
         (Op::Browser(call), Policy::Channel) => call.hold(),
         (Op::Outline { .. }, Policy::Channel) => Hold::Outline,
         (Op::DeviceLook(_), Policy::Channel) => Hold::Job(protocol::device::LOOK_WITHIN),
+        (Op::DeviceAct(_), Policy::Channel) => Hold::Job(protocol::device::ACT_WITHIN),
         (Op::MoveWait, Policy::Channel) => Hold::Job(protocol::MOVE_WAIT_WITHIN),
         (_, Policy::Channel) => Hold::Usual,
     };

@@ -30,7 +30,7 @@
 //! - The session methods, one for each session tool (ADR 0121), in [`sessions`].
 //! - The browser methods, one for each browser tool (ADR 0206, B6a), in [`browser`].
 //! - `device_look`: `{"what": "both"}` looks at the simulator the person lent (ADR 0357), in
-//!   [`device`].
+//!   [`device`]; and `device_act`, which acts on it if they lent it for that.
 //! - `permission`: a native session's bridge asks the person about a call (ADR 0165, step 2), in
 //!   [`permission`]. Only the sessions' socket answers it; the agent channel refuses it.
 //! - `move_wait`: no parameters. Held up to [`MOVE_WAIT_WITHIN`] and answered only for the
@@ -69,7 +69,7 @@ pub const MAX_ROWS: usize = 2000;
 /// The methods, and the ones the dev socket has, which the channel must never answer. A
 /// unit test checks that no name is in both.
 #[cfg(test)]
-pub const METHODS: [&str; 14] = [
+pub const METHODS: [&str; 15] = [
     "version",
     "state",
     "commands",
@@ -84,6 +84,7 @@ pub const METHODS: [&str; 14] = [
     "move_wait",
     "permission",
     device::LOOK,
+    device::ACT,
 ];
 
 pub mod browser;
@@ -150,6 +151,8 @@ pub enum Op {
     Browser(browser::Call),
     /// A look at the simulator the person lent (ADR 0357, step 7).
     DeviceLook(device::What),
+    /// An act on the simulator the person lent to act on (ADR 0357, step 8).
+    DeviceAct(device::Act),
     /// The bridge of a session that moves into a space waits for its turn to end (ADR 0151,
     /// step 2): the reply names the process the bridge stops, if its own parent. No tool calls
     /// it: the bridge does, after the reply to its `move_to_space`.
@@ -157,6 +160,14 @@ pub enum Op {
     /// A native session's bridge asks the person about a call (ADR 0165, step 2). Held until
     /// the person answers or the bridge goes.
     Permission(permission::Call),
+}
+
+#[cfg(target_os = "macos")]
+impl Op {
+    /// Whether it is about the device lent to who asks.
+    pub fn is_of_device(&self) -> bool {
+        matches!(self, Self::DeviceLook(_) | Self::DeviceAct(_))
+    }
 }
 
 /// How long the server holds `move_wait`: the app answers it by the wait's 120 s.
@@ -239,6 +250,9 @@ pub fn parse(line: &str) -> Result<Request, BadRequest> {
         "outline" => Method::Ui(parse_outline(&parts.params).map_err(bad)?),
         "picture" => Method::Ui(parse_picture(&parts.params).map_err(bad)?),
         device::LOOK => Method::Ui(Op::DeviceLook(device::parse(&parts.params).map_err(bad)?)),
+        device::ACT => Method::Ui(Op::DeviceAct(
+            device::parse_act(&parts.params).map_err(bad)?,
+        )),
         other => match (
             sessions::parse(other, &parts.params),
             browser::parse(other, &parts.params),

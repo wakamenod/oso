@@ -1,5 +1,6 @@
 //! What is on a device's screen, with its names, for an agent the device is lent to (ADR 0357,
-//! step 7): the ways of a search, down and point by point, with all that has a name.
+//! step 7): the ways of a search, down and point by point, with all that has a name; and whether a thing
+//! of it is still there as it was, before the agent's act on it (step 8).
 //!
 //! Must not depend on: how the device is asked, who looks, or how the answer goes to oso.
 //!
@@ -11,16 +12,20 @@
 //! - A text of nothing but the signs that stand for hidden letters is told nowhere: the field it is in
 //!   may never have been seen, where another process draws it.
 //! - The keys of the device's own keyboard are left out, as they are in a search.
+//! - What a look found is kept without its names: of each there is a number made with a key of that look,
+//!   which tells whether another name is the same and nothing else. A password field has none, nor has
+//!   what holds one, so of those the kind and the place alone say that they are the same.
 //! - What a look that was cut short did not get to is left out, as is what is covered.
 
 use std::collections::HashMap;
+use std::hash::{BuildHasher, RandomState};
 use std::time::Duration;
 
 use oso_device::message::{Kind, MAX_NAME, MAX_PLACES, Name, Named};
 
 use super::{
-    Element, Fault, Found, Frame, Id, Look, Service, Thing, Wait, Wants, first_word, look_again,
-    points, traits, walk,
+    Element, Fault, Found, Frame, Id, LOOKS, Look, Service, Thing, Wait, Wants, first_word,
+    look_again, points, traits, walk,
 };
 
 /// How long the whole may take once the app in front said a first word. The way down and the points
@@ -45,6 +50,24 @@ pub struct Names {
     pub whole: bool,
     /// Something moved, and is not among them.
     pub moved: bool,
+    pub kept: Kept,
+}
+
+/// What [`still_named`] needs of a look.
+#[derive(Default)]
+pub struct Kept {
+    found: Found,
+    /// Each thing told, in the same order, and its name's number if it was asked for one.
+    things: Vec<(Thing, Option<u64>)>,
+    key: RandomState,
+}
+
+impl Kept {
+    /// The thing `at` of what the look told, if it takes text, and whether it is a password field.
+    pub(super) fn field(&self, at: u16) -> Option<(Id, bool)> {
+        let (thing, _) = self.things.get(usize::from(at))?;
+        (thing.kind.is_field()).then_some((thing.id, thing.kind == Kind::PasswordField))
+    }
 }
 
 /// A field, and what must be in no name.
@@ -75,6 +98,8 @@ pub fn names(service: &mut dyn Service, stopped: &dyn Fn() -> bool) -> Result<Na
     let mut found = Found::default();
     let down = walk(service, &mut found, WANTS, finds, wait)?;
     found.whole = down && points(service, &mut found, WANTS, finds, wait)?;
+    // Past that many, there are some nobody noted.
+    let all = found.things.len() < MAX_PLACES;
     let things = without_what_fields_hold(found.take_sorted());
     // What was not gone into may hold a field nobody knows of.
     let known = |thing: &Thing| found.whole || thing.kind != Kind::Other;
@@ -84,14 +109,15 @@ pub fn names(service: &mut dyn Service, stopped: &dyn Fn() -> bool) -> Result<Na
         all: Vec::new(),
         whole: found.whole,
         moved: false,
+        kept: Kept::default(),
     };
     let mut there: Vec<Frame> = Vec::new();
-    for thing in &things {
+    for thing in things {
         if service.now() >= until {
             names.whole = false;
             break;
         }
-        let named = match named(service, thing, &fields, wait) {
+        let (named, said) = match named(service, &thing, &fields, wait) {
             Ok(named) => named,
             Err(Fault::Silent) if !there.is_empty() => {
                 names.whole = false;
@@ -105,10 +131,12 @@ pub fn names(service: &mut dyn Service, stopped: &dyn Fn() -> bool) -> Result<Na
         if again || (says_nothing && named.name.as_str().is_empty()) {
             continue;
         }
-        match look_again(service, &found, thing, wait) {
+        match look_again(service, &found, &thing, wait) {
             Ok(Look::There) => {
                 there.push(thing.shown);
                 names.all.push(named);
+                let said = said.map(|name| names.kept.key.hash_one(name));
+                names.kept.things.push((thing, said));
             }
             Ok(Look::Moved) => names.moved = true,
             Ok(Look::Covered) => {}
@@ -119,8 +147,42 @@ pub fn names(service: &mut dyn Service, stopped: &dyn Fn() -> bool) -> Result<Na
             Err(fault) => return Err(fault),
         }
     }
-    names.whole &= found.things.len() < MAX_PLACES;
+    names.whole &= all;
+    names.kept.found = found;
     Ok(names)
+}
+
+/// Whether the thing `at` of what a look told is there as it was: in its place with nothing over it,
+/// to be used, of the same kind and with the same name.
+///
+/// # Errors
+///
+/// If the service did not answer in [`LOOKS`], or it was stopped.
+pub fn still_named(
+    service: &mut dyn Service,
+    kept: &Kept,
+    at: u16,
+    stopped: &dyn Fn() -> bool,
+) -> Result<bool, Fault> {
+    let Some((thing, said)) = kept.things.get(usize::from(at)) else {
+        return Ok(false);
+    };
+    let until = service.now() + LOOKS;
+    let wait = Wait { until, stopped };
+    let Some(now) = service.element(thing.id, wait)? else {
+        return Ok(false);
+    };
+    if now.is_disabled() || now.kind() != thing.kind {
+        return Ok(false);
+    }
+    if let Some(said) = said {
+        let name = service.says(thing.id, false, wait)?.name;
+        if kept.key.hash_one(&name) != *said {
+            return Ok(false);
+        }
+    }
+    // The place last, as it is what is touched.
+    Ok(look_again(service, &kept.found, thing, wait)? == Look::There)
 }
 
 /// Whether a thing of this kind is there to be pressed or typed in.
@@ -168,19 +230,21 @@ fn fields(
     Ok(fields)
 }
 
-/// The thing as it is told, with a name only if that holds nothing of a field's.
+/// The thing as it is told, with a name only if that holds nothing of a field's, and all of its name
+/// as the service says it, if it was asked.
 fn named(
     service: &mut dyn Service,
     thing: &Thing,
     fields: &HashMap<Id, Field>,
     wait: Wait<'_>,
-) -> Result<Named, Fault> {
+) -> Result<(Named, Option<String>), Fault> {
     let its_own = fields.get(&thing.id);
     let around = |field: &&Field| field.says.is_none() && thing.frame.holds(field.frame);
-    let (mut name, mut on) = (String::new(), None);
+    let (mut name, mut on, mut asked) = (String::new(), None, true);
     if let Some(field) = its_own {
-        if let Some(says) = &field.says {
-            name.clone_from(&says.name);
+        match &field.says {
+            Some(says) => name.clone_from(&says.name),
+            None => asked = false,
         }
     } else if !fields.values().any(|field| around(&field)) {
         let switch = thing.kind == Kind::Switch;
@@ -191,7 +255,10 @@ fn named(
             "0" => Some(false),
             _ => None,
         });
+    } else {
+        asked = false;
     }
+    let said = asked.then(|| name.clone());
     let told = (fields.values())
         .filter(|field| field.frame.meets(thing.frame))
         .filter_map(|field| field.says.as_ref())
@@ -199,14 +266,15 @@ fn named(
     if told || is_mask(&name) {
         name.clear();
     }
-    Ok(Named {
+    let named = Named {
         place: thing.place,
         kind: thing.kind,
         name: Name::new(&name),
         on,
         chosen: thing.chosen,
         disabled: thing.disabled,
-    })
+    };
+    Ok((named, said))
 }
 
 /// Whether `name` is made of nothing but signs that stand for hidden letters, and spaces.
@@ -299,6 +367,11 @@ impl Frame {
 }
 
 impl Element {
+    /// It cannot be used now.
+    pub(super) fn is_disabled(&self) -> bool {
+        !self.enabled || self.traits & traits::NOT_ENABLED != 0
+    }
+
     /// What it is.
     pub(super) fn kind(&self) -> Kind {
         use super::{role, subrole};

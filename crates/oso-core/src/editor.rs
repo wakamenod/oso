@@ -154,7 +154,7 @@ pub use crossing::Crossing;
 pub use cursors::{CursorError, Toward};
 pub use debugging::*;
 pub use devices::{
-    DEVICE_KEYS, DEVICE_LOOKING, DEVICE_STILL, DeviceRequest, OSO_KEYS, Paste, TypedKey,
+    DEVICE_KEYS, DEVICE_LOOKING, DEVICE_STILL, DeviceLent, DeviceRequest, OSO_KEYS, Paste, TypedKey,
 };
 pub use diagnostics::DiagnosticCells;
 pub use dictation::*;

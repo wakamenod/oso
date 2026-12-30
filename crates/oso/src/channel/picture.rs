@@ -8,10 +8,9 @@
 //! Must not depend on: sockets, `app` or winit; the caller hands the job the capture, a reply
 //! channel and what to do once it ends.
 
-use std::collections::VecDeque;
 use std::sync::{Arc, Mutex, PoisonError, mpsc};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use oso_core::editor::Editor;
 use oso_core::frame::{CellRect, PixelGrid, PixelRect};
@@ -21,6 +20,11 @@ use serde_json::{Value, json};
 use super::png;
 use super::server::Reply;
 use super::sight::{self, Kind, Seen};
+pub use pace::Pace;
+#[cfg(target_os = "macos")]
+pub use pace::Slow;
+
+mod pace;
 
 /// The longest side of a picture, in its pixels: a larger window is scaled down.
 pub const MAX_SIDE: u32 = 1280;
@@ -30,10 +34,6 @@ pub const MIN_WIDTH: u32 = 640;
 
 /// The most base64 a picture's PNG takes, within the channel's line of 1 MiB.
 pub const MAX_BASE64: usize = 900 * 1024;
-
-/// How many pictures may start in [`PACE`].
-const PICTURES_A_PACE: usize = 2;
-const PACE: Duration = Duration::from_secs(1);
 
 /// What a pixel the agent may not see is painted with.
 const PAINT: [u8; 3] = [0x40, 0x40, 0x40];
@@ -47,10 +47,6 @@ const NO_WINDOW: &str = "no window with that id";
 /// Why a web page's window is never drawn (ADR 0259).
 const PAGE: &str =
     "the window shows a web page, which pictures leave out; browser_screenshot shows your own";
-/// Why one is refused while another is being taken.
-const BUSY: &str = "wait: the last picture has not finished";
-/// Why one is refused past [`PICTURES_A_PACE`] in [`PACE`].
-const TOO_OFTEN: &str = "wait: at most 2 pictures a second; try again in a moment";
 /// Why one is refused when the GPU fails or takes too long.
 const FAILED: &str = "the picture could not be taken; try again";
 /// Why one is refused for a surface format capture cannot read.
@@ -441,40 +437,6 @@ fn in_picture(area: Option<Rect>, copy: Rect, scale: f64) -> Value {
         "width": at(within.width),
         "height": at(within.height),
     })
-}
-
-/// How many pictures start: one at a time, and at most [`PICTURES_A_PACE`] in [`PACE`].
-#[derive(Debug, Default)]
-pub struct Pace {
-    taking: bool,
-    started: VecDeque<Instant>,
-}
-
-impl Pace {
-    /// Notes that a picture starts `now`, if one may.
-    ///
-    /// # Errors
-    ///
-    /// Why one may not: one is being taken, or two started within the last second.
-    pub fn start(&mut self, now: Instant) -> Result<(), &'static str> {
-        if self.taking {
-            return Err(BUSY);
-        }
-        while (self.started.front()).is_some_and(|&at| now.duration_since(at) >= PACE) {
-            self.started.pop_front();
-        }
-        if self.started.len() >= PICTURES_A_PACE {
-            return Err(TOO_OFTEN);
-        }
-        self.started.push_back(now);
-        self.taking = true;
-        Ok(())
-    }
-
-    /// The picture being taken ended, however.
-    pub fn ended(&mut self) {
-        self.taking = false;
-    }
 }
 
 /// Why a capture could not be submitted, for the agent.

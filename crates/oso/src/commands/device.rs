@@ -1,5 +1,5 @@
 //! The device pane's commands (ADR 0357): showing a simulator, a new still, saving one, shutting
-//! a device down, who has the person's keys (step 4), and lending one to an agent (step 7). They
+//! a device down, who has the person's keys (step 4), and lending one to an agent (steps 7 and 8). They
 //! only ask: the host runs `simctl` on a thread of its own.
 //!
 //! Must not depend on: processes, the file system or `bindings`; a command asks the host through
@@ -7,8 +7,9 @@
 
 use oso_core::buffer::{BufferId, Mode};
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
-use oso_core::editor::{DeviceRequest, OSO_KEYS, Paste};
+use oso_core::editor::{DeviceLent, DeviceRequest, OSO_KEYS, Paste};
 use oso_core::kill::FromClipboard;
+use oso_core::minibuffer::KeyAnswer;
 
 use super::device_keys::{MAX_PASTE, PASTE, TAKE_BACK};
 use super::session::{EXIT_LEAVE_ON, EXIT_SHUT_DOWN};
@@ -24,8 +25,26 @@ pub(crate) const SHUT_DOWN_COMMAND: &str = "device-shutdown-confirm";
 pub(crate) const LEND_ANSWER: &str = "device-lend-to";
 /// What that prompt says.
 pub(crate) const LEND_PROMPT: &str = "Lend this device to: ";
-/// The `y` of the question whether to lend a device.
+/// What the keys of the question whether to lend a device run.
 pub(crate) const LEND_YES: &str = "device-lend-confirm";
+/// The answers of that question, in the order it shows them.
+pub(crate) const LEND_ANSWERS: &[KeyAnswer] = &[
+    KeyAnswer {
+        key: 'y',
+        chip: " y ",
+        verb: "look",
+    },
+    KeyAnswer {
+        key: 'A',
+        chip: " A ",
+        verb: "look and act",
+    },
+    KeyAnswer {
+        key: 'n',
+        chip: " n ",
+        verb: "no",
+    },
+];
 
 const TOO_LARGE: &str = "Too large to paste into a device: over 1 MiB";
 
@@ -168,7 +187,7 @@ pub(super) const COMMANDS: &[Command] = &[
     },
     Command {
         name: "device-lend",
-        doc: "Lend the device in this window to an agent the agent channel let in; on a lent device, end its loan.\n\nA prompt reads which when there are several: the session on the screen first, then those of this space, of other spaces, and agents from outside oso. A running session that has not connected its tools yet is listed too, and choosing it lends nothing and says what to do. oso asks first, y or n. The loan lets that agent see all the device shows, accounts signed in there and what you type there, also while its window is not shown; it looks with its tool `device_look`, and cannot touch or type.\n\nThe device must be live, as its header says. An agent has one device at a time, and the header says `lent` meanwhile. The loan ends when the buffer is killed, the device goes off, the agent leaves, at a restart and with `device-lend-end`; `*Device log*` lists each loan, look and end.",
+        doc: "Lend the device in this window to an agent the agent channel let in; on a lent device, end its loan.\n\nA prompt reads which when there are several: the session on the screen first, then those of this space, of other spaces, and agents from outside oso. A running session that has not connected its tools yet is listed too, and choosing it lends nothing and says what to do. oso asks first. `y` lends it to look: that agent sees all the device shows, accounts signed in there and what you type there, also while its window is not shown, with its tool `device_look`. `A` lends it to act as well: with its tool `device_act` it also taps, types and scrolls there as you, in password fields too, only while a window shows the device, and oso does not ask before each act. `n` and `C-g` lend nothing.\n\nThe device must be live, as its header says. An agent has one device at a time, and the header says `lent` or `lent to act` meanwhile. To let it act on a device lent to look, end the loan and lend again. While you use the device an act waits, at most 10 s. The loan ends when the buffer is killed, the device goes off, the agent leaves, at a restart and with `device-lend-end`; `*Device log*` lists each loan, look, act and end.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: |ctx, _| {
@@ -190,7 +209,7 @@ pub(super) const COMMANDS: &[Command] = &[
     },
     Command {
         name: LEND_ANSWER,
-        doc: "Lend a device to the agent chosen, which `device-lend` reads when there are several.\n\nRun by itself, it reads the agent with no completion; oso asks y or n first.",
+        doc: "Lend a device to the agent chosen, which `device-lend` reads when there are several.\n\nRun by itself, it reads the agent with no completion; oso asks first.",
         args: ArgSpec::Text {
             prompt: LEND_PROMPT,
             history: "",
@@ -207,10 +226,15 @@ pub(super) const COMMANDS: &[Command] = &[
     },
     Command {
         name: LEND_YES,
-        doc: "Say yes to lending a device to an agent, as `y` to `device-lend`'s question does; `n` and `C-g` say no.",
+        doc: "Lend a device to an agent, to look or to act as well.\n\nWhat `y` and `A` to `device-lend`'s question do; `n` and `C-g` lend nothing. Run otherwise, it does nothing.",
         args: ArgSpec::None,
         reach: Reach::Person,
-        run: |ctx, _| ask(ctx, DeviceRequest::ConfirmLend),
+        run: |ctx, _| match ctx.key_char().filter(|_| ctx.confirmed()) {
+            Some('y') => ask(ctx, DeviceRequest::ConfirmLend(DeviceLent::Look)),
+            Some('A') => ask(ctx, DeviceRequest::ConfirmLend(DeviceLent::Act)),
+            Some('n') => Ok(()),
+            _ => Err(CommandError::new("Nothing was asked: device-lend asks")),
+        },
         state: None,
     },
     Command {
@@ -383,9 +407,9 @@ mod tests {
         run(&mut editor, "device-rotate", Args::NONE).0.unwrap();
         run(&mut editor, "device-lend", Args::NONE).0.unwrap();
         run(&mut editor, "device-lend-end", Args::NONE).0.unwrap();
-        run(&mut editor, "device-lend-confirm", Args::NONE)
-            .0
-            .unwrap();
+        // Only the question's own keys lend.
+        let unasked = run(&mut editor, "device-lend-confirm", Args::NONE).0;
+        assert!(unasked.unwrap_err().contains("Nothing was asked"));
         run(&mut editor, "device-shutdown", Args::NONE).0.unwrap();
         run(&mut editor, "device-open", Args::NONE).0.unwrap();
         assert_eq!(
@@ -397,7 +421,6 @@ mod tests {
                 DeviceRequest::Rotate(id),
                 DeviceRequest::Lend(id),
                 DeviceRequest::EndLoan(id),
-                DeviceRequest::ConfirmLend,
                 DeviceRequest::ShutDown(id),
                 DeviceRequest::Open
             ]

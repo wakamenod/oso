@@ -30,6 +30,9 @@ pub struct DeviceView<'a> {
     /// Hint letters over the picture (step 5), and the left upper corner of each one's box, in pixels
     /// from the pane's top left. Printable ASCII, in the colours of a web page's.
     pub letters: &'a [([u32; 2], String)],
+    /// What an agent acted on just now (step 8): its left, top, width and height, in pixels from the
+    /// pane's top left. An orange frame with the word `agent` is around it.
+    pub agent: Option<[u32; 4]>,
 }
 
 /// A picture as it goes to the GPU: one that stays as it is, or a frame of one that moves. The

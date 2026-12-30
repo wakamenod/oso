@@ -47,7 +47,7 @@ pub(super) fn channel_request(
             .or_else(|| device_tools::method(name))
         {
             // A session tool is the channel's method of its name (ADR 0121), and so are a
-            // browser tool (ADR 0206, B6a) and the device tool (ADR 0357).
+            // browser tool (ADR 0206, B6a) and a device tool (ADR 0357).
             Some((method, names)) => (method, only(names)?),
             None => return Err(format!("no tool {:?}", short(name))),
         },
@@ -161,6 +161,9 @@ pub(super) fn tools(asks: bool) -> Value {
     tools.extend(session_tools::acting());
     if BROWSER {
         tools.extend(browser_tools::acting());
+    }
+    if device_tools::DEVICES {
+        tools.extend(device_tools::acting());
     }
     if asks {
         tools.push(super::permission::listed());

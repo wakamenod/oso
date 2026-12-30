@@ -7,7 +7,7 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 use std::sync::mpsc::Sender;
 
-use oso_device::client::{Elements, Frame, Live, Lives, Names, State};
+use oso_device::client::{Elements, Frame, Live, Lives, Names, State, Typing};
 use oso_device::message::{Button, Finger, Point, Typed};
 use oso_platform::process::Executable;
 
@@ -39,7 +39,12 @@ pub(super) trait Pictures {
     fn leave_elements(&self, search: u32);
     fn find_names(&self) -> Option<u32>;
     fn names(&self, look: u32) -> Option<Names>;
+    fn look_at_name(&self, look: u32, at: u16) -> bool;
+    fn name_look(&self, look: u32) -> Option<Look>;
     fn leave_names(&self, look: u32);
+    fn type_into(&self, look: u32, at: u16, keys: &[Typed]) -> bool;
+    fn typing(&self, look: u32) -> Option<Typing>;
+    fn stop_typing(&self, look: u32, person: bool);
 }
 
 impl Pictures for Live {
@@ -109,8 +114,28 @@ impl Pictures for Live {
         self.names(look)
     }
 
+    fn look_at_name(&self, look: u32, at: u16) -> bool {
+        self.look_at_name(look, at)
+    }
+
+    fn name_look(&self, look: u32) -> Option<Look> {
+        self.name_look(look)
+    }
+
     fn leave_names(&self, look: u32) {
         self.leave_names(look);
+    }
+
+    fn type_into(&self, look: u32, at: u16, keys: &[Typed]) -> bool {
+        self.type_into(look, at, keys)
+    }
+
+    fn typing(&self, look: u32) -> Option<Typing> {
+        self.typing(look)
+    }
+
+    fn stop_typing(&self, look: u32, person: bool) {
+        self.stop_typing(look, person);
     }
 }
 

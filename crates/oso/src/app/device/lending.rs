@@ -1,5 +1,5 @@
-//! Lending a device to an agent (ADR 0357, step 7) on the UI thread: `a` asks whom and whether, a `y`
-//! makes the loan, and the loan ends with its device, its buffer or its agent.
+//! Lending a device to an agent (ADR 0357, steps 7 and 8) on the UI thread: `a` asks whom and whether, `y`
+//! makes a loan to look and `A` one to act as well, and the loan ends with its device, its buffer or its agent.
 //!
 //! Must not depend on: a helper, a file or what a device shows; what an agent may do with a loan is the
 //! channel's.
@@ -7,22 +7,25 @@
 //! - A loan is of one device to one connection, which has one device at a time. Whom the person can lend
 //!   to is `agent::borrowers`' to say, as for a page (ADR 0206, B6c).
 //! - The question names the agent and the device, cleaned, and is not asked if the window would cut it.
-//!   It drops keys in its first moments, and what it says is looked at again at the `y`.
+//!   It drops keys in its first moments, and what it says is looked at again at the answer.
+//! - A loan does not grow: one to look becomes one to act only by its end and another.
 //! - Each loan and its end is a row in `*Device log*`, with nothing of what the device shows.
 
 use std::time::Instant;
 
 use oso_core::buffer::BufferId;
-use oso_core::minibuffer::{PromptId, VERBS};
+use oso_core::editor::DeviceLent;
+use oso_core::minibuffer::PromptId;
 
+use super::act::Kept;
 use super::shown::State;
 use super::{App, Devices};
 use crate::app::agent::borrowers::{Borrower, not_connected};
 use crate::app::input;
 use crate::app::one_line::one_line;
 use crate::channel::Connection;
-use crate::channel::picture::Pace;
-use crate::commands::device::{LEND_ANSWER, LEND_PROMPT, LEND_YES};
+use crate::channel::picture::{Pace, Slow};
+use crate::commands::device::{LEND_ANSWER, LEND_ANSWERS, LEND_PROMPT, LEND_YES};
 
 /// Said as the question has no room for all it says.
 const TOO_NARROW: &str =
@@ -48,6 +51,11 @@ struct Loan {
     connection: Connection,
     /// Its looks: one at a time, and at most two a second, as pictures of oso's window.
     looks: Pace,
+    lent: DeviceLent,
+    /// Its acts, at the same pace.
+    acts: Pace,
+    /// The elements of its last look, if it may act on them.
+    kept: Option<Kept>,
 }
 
 /// What the person is being asked.
@@ -60,7 +68,7 @@ enum Asked {
     },
     /// Whether to make `loan`, since `at`.
     Whether {
-        loan: Loan,
+        loan: Box<Loan>,
         prompt: PromptId,
         at: Instant,
     },
@@ -94,6 +102,65 @@ impl Lending {
     ) -> Result<(), &'static str> {
         (self.loans.iter_mut().find(|loan| loan.buffer == buffer))
             .map_or(Ok(()), |loan| loan.looks.start(now))
+    }
+
+    /// What the device `buffer` shows is lent for.
+    pub(super) fn lent_for(&self, buffer: BufferId) -> Option<DeviceLent> {
+        self.of_buffer(buffer).map(|loan| loan.lent)
+    }
+
+    /// Notes that an act on the device `buffer` shows begins, or says why none may yet.
+    pub(super) fn takes_act(&mut self, buffer: BufferId, now: Instant) -> Result<(), Slow> {
+        (self.loans.iter_mut().find(|loan| loan.buffer == buffer))
+            .map_or(Ok(()), |loan| loan.acts.begin(now))
+    }
+
+    /// That act is over, however it went.
+    pub(super) fn act_over(&mut self, buffer: BufferId) {
+        if let Some(loan) = self.loans.iter_mut().find(|loan| loan.buffer == buffer) {
+            loan.acts.ended();
+        }
+    }
+
+    /// The agent the device `buffer` shows is lent to may act on what it saw.
+    pub(super) fn keeps(&mut self, buffer: BufferId, kept: Kept) {
+        if let Some(loan) = self.loans.iter_mut().find(|loan| loan.buffer == buffer) {
+            loan.kept = Some(kept);
+        }
+    }
+
+    pub(super) fn kept(&self, buffer: BufferId) -> Option<&Kept> {
+        self.of_buffer(buffer)?.kept.as_ref()
+    }
+
+    pub(super) fn take_kept(&mut self, buffer: BufferId) -> Option<Kept> {
+        (self.loans.iter_mut())
+            .find(|loan| loan.buffer == buffer)?
+            .kept
+            .take()
+    }
+
+    /// The helper types into an element of the last look, until then at the latest, or no more.
+    pub(super) fn types(&mut self, buffer: BufferId, until: Option<Instant>) {
+        let loan = self.loans.iter_mut().find(|loan| loan.buffer == buffer);
+        if let Some(kept) = loan.and_then(|loan| loan.kept.as_mut()) {
+            kept.types(until);
+        }
+    }
+
+    /// The devices whose last look counts no more at `now`.
+    pub(super) fn kept_until(&self, now: Instant, ends: fn(&Kept) -> Instant) -> Vec<BufferId> {
+        (self.loans.iter())
+            .filter(|loan| loan.kept.as_ref().is_some_and(|kept| now >= ends(kept)))
+            .map(|loan| loan.buffer)
+            .collect()
+    }
+
+    /// When the first of the last looks counts no more.
+    pub(super) fn wakes(&self) -> Option<Instant> {
+        (self.loans.iter())
+            .filter_map(|loan| loan.kept.as_ref().map(Kept::ends))
+            .min()
     }
 
     /// That look is over, however it went.
@@ -191,19 +258,22 @@ impl App {
         }
         let question = question(&device, &system, name);
         // Cut, it could hide the agent or what that sees.
-        if !self.editor.question_fits(&question, VERBS) {
+        if !self.editor.keyed_question_fits(&question, LEND_ANSWERS) {
             return self.editor.echo(TOO_NARROW);
         }
-        match self.editor.ask(question, LEND_YES) {
+        match self.editor.ask_keyed(question, LEND_YES, LEND_ANSWERS) {
             Ok(prompt) => {
                 self.devices.lending.asked = Some(Asked::Whether {
-                    loan: Loan {
+                    loan: Box::new(Loan {
                         buffer,
                         device,
                         agent: name.clone(),
                         connection,
                         looks: Pace::default(),
-                    },
+                        lent: DeviceLent::Look,
+                        acts: Pace::default(),
+                        kept: None,
+                    }),
                     prompt,
                     at: Instant::now(),
                 });
@@ -212,9 +282,10 @@ impl App {
         }
     }
 
-    /// The person said yes: the device is lent, if it is still live and its agent connected.
-    pub(super) fn device_lend_confirmed(&mut self) {
-        let Some(Asked::Whether { loan, .. }) = self.devices.lending.asked.take() else {
+    /// The person said yes: the device is lent for what they chose, if it is still live and its agent
+    /// connected.
+    pub(super) fn device_lend_confirmed(&mut self, lent: DeviceLent) {
+        let Some(Asked::Whether { mut loan, .. }) = self.devices.lending.asked.take() else {
             return self.editor.echo("Nothing was asked: device-lend asks");
         };
         if !self.agent_connected(loan.connection) {
@@ -223,26 +294,37 @@ impl App {
         if let Err(why) = self.lendable(loan.buffer) {
             return self.editor.echo(why);
         }
-        let lent = self.devices.lending.of_buffer(loan.buffer).is_some();
-        if lent || self.has_device(loan.connection, &loan.agent).is_some() {
+        let has_loan = self.devices.lending.of_buffer(loan.buffer).is_some();
+        if has_loan || self.has_device(loan.connection, &loan.agent).is_some() {
             return self.editor.echo("Nothing was lent: it is lent already");
         }
-        self.device_logged(&loan, "lent");
-        self.editor.set_device_lent(loan.buffer, true);
-        let said = format!("{} is lent to {}: a ends the loan", loan.device, loan.agent);
+        loan.lent = lent;
+        let (row, act) = match lent {
+            DeviceLent::Look => ("lent", ""),
+            DeviceLent::Act => ("lent to act", ", to act on"),
+        };
+        self.device_logged(&loan, row);
+        self.editor.set_device_lent(loan.buffer, Some(lent));
+        let (device, agent) = (&loan.device, &loan.agent);
+        let said = format!("{device} is lent to {agent}{act}: a ends the loan");
         self.editor.echo(said);
-        self.devices.lending.loans.push(loan);
+        self.devices.lending.loans.push(*loan);
     }
 
     /// Ends the loan of the device `buffer` shows for `why`, said and logged: whether there was one.
     fn end_device_loan(&mut self, buffer: BufferId, why: &str) -> bool {
+        if self.devices.lending.of_buffer(buffer).is_none() {
+            return false;
+        }
+        // While its log and what the helper keeps are still known by it.
+        self.end_device_acts(buffer);
         let loans = &mut self.devices.lending.loans;
         let Some(at) = loans.iter().position(|loan| loan.buffer == buffer) else {
             return false;
         };
         let loan = loans.remove(at);
         self.end_device_looks(buffer);
-        self.editor.set_device_lent(buffer, false);
+        self.editor.set_device_lent(buffer, None);
         self.device_logged(&loan, &format!("the loan ended: {why}"));
         (self.editor).echo(format!("The loan of {} ended: {why}", loan.device));
         self.request_redraw();
@@ -331,12 +413,14 @@ impl Devices {
     }
 }
 
-/// The question whether to lend `device`, of `system`, to the agent called `name` (the author,
-/// 2026-12-29).
+/// The question whether to lend `device`, of `system`, to the agent called `name`, and for what (the
+/// author, 2026-12-30).
 fn question(device: &str, system: &str, name: &str) -> String {
     format!(
         "Lend {device} ({system}) to {name}? Until you end it, it sees all the device shows: accounts \
-         signed in there and what you type there, also while its window is not shown."
+         signed in there and what you type there, also while its window is not shown. With A it also \
+         taps and types there as you, in password fields too, while its window is shown, and oso does \
+         not ask before each act."
     )
 }
 

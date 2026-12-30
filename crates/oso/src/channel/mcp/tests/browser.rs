@@ -72,6 +72,11 @@ pub(super) fn listed_tools() -> Vec<&'static str> {
             "browser_scroll",
             "browser_close",
         ]),
+        if super::super::device_tools::DEVICES {
+            vec!["device_act"]
+        } else {
+            Vec::new()
+        },
     ]
     .concat()
 }

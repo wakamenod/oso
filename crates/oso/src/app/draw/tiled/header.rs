@@ -34,14 +34,14 @@
 
 use oso_core::editor::{Editor, Status};
 use oso_core::frame::{CellRect, WindowRegions};
-use oso_core::minibuffer::{cells_of, cut_middle};
+use oso_core::minibuffer::cells_of;
 use oso_core::window::WindowId;
 use oso_render::{Bands, Face, Layer, Lift, MarkedLines, Pane, PaneContent, PaneRows, Rules, Span};
 
 use chip::{CHIP_MARK, CHIP_SPANS, Chip, place_frame};
 use name::{Larger, Name, cells_in, held_in, lift_name};
 use note::cut_note;
-use pill::{faces, quieter, regular};
+use pill::{cut_name, faces, quieter, regular};
 use right::right_group;
 use update::UpdateShown;
 
@@ -424,24 +424,24 @@ pub(super) fn header<'a>(
     // a cell or two; the mode has gone by then, so its spans take the cut and the name's end.
     let over = width(&segments, &chip, mode).saturating_sub(columns);
     let held = held_in(larger, name_cells.saturating_sub(over)).saturating_sub(icon_cells);
-    let cut_name = cut_middle(name, held.max(MIN_NAME_CELLS));
-    let (name, end) = cut_name.unwrap_or((name, ""));
-    if cut_name.is_some() {
-        name_cells = cells_in(larger, icon_cells + cells_of(name) + 1 + cells_of(end));
-    }
+    let (name, end) = cut_name(name, status.lent, held);
+    let end_cells = end.map_or(0, |end| 1 + cells_of(end));
+    name_cells = cells_in(larger, icon_cells + cells_of(name) + end_cells);
     let mut spans: [Span<'_>; HEADER_SPANS] = blank(plain);
     let (warnings_cells, pill_cells) = left(mode, name_cells);
     let left_cells = warnings_cells + 1 + pill_cells + 1;
     let blanks = columns.saturating_sub(left_cells + chip.taken() + frame_cells);
     let room = done::make_room(&mut segments, done::word(status, done), blanks, plain);
-    let after = cut_name.map_or(("", mode), |(_, end)| (CUT, end));
+    let after = end.map_or(("", mode), |end| (CUT, end));
     let pill = (mark, name, after);
     place_left(&mut spans, (warnings, pill), (name_face, plain));
     icon::put(&mut spans, icon, (status.selected, regular(name_face)));
     let name = larger.map(|larger| {
         let column = warnings_cells + 1 + cells_of(mark);
-        let cut = cut_name.is_some();
-        (larger, lift_name(&mut spans, column, name_cells, cut))
+        (
+            larger,
+            lift_name(&mut spans, column, name_cells, end.is_some()),
+        )
     });
     place_frame(&mut spans, (&chip, &frame), plain);
     place(&mut spans, &segments, plain);

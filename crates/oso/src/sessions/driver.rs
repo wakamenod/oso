@@ -23,6 +23,7 @@ pub mod acp;
 pub mod claude;
 pub mod event;
 pub mod features;
+mod hidden;
 #[cfg_attr(
     not(test),
     expect(dead_code, reason = "opencode's sessions start in ADR 0341's step 6")

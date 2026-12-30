@@ -13,20 +13,21 @@ use super::agent::{Agent, let_in};
 use super::agent_picture::picture;
 use super::device::{Flow, RED, gone};
 
-const NOT_LENT: &str = "No device is lent to you. The person lends one with M-x device-lend";
+pub(super) const NOT_LENT: &str =
+    "No device is lent to you. The person lends one with M-x device-lend";
 /// Longer than it takes until a look may follow two others.
 const PACE: Duration = Duration::from_millis(1100);
 
 impl Flow {
     /// The device has these named things, or does what the word says.
-    fn names(&self, names: &str) {
+    pub(super) fn names(&self, names: &str) {
         // Whole at once: the helper may read it at any time.
         let new = self.scratch.write("names-next", names.as_bytes());
         fs::rename(new, self.scratch.path().join("device-names")).expect("the names");
     }
 
     /// Waits until the helper was asked `line`.
-    fn helper_got(&self, line: &str) {
+    pub(super) fn helper_got(&self, line: &str) {
         let path = self.scratch.path().join("device-searched");
         let started = Instant::now();
         while !(fs::read_to_string(&path).unwrap_or_default().lines()).any(|got| got == line) {
@@ -36,7 +37,7 @@ impl Flow {
     }
 
     /// The rows of `*Device log*`, in the one window there is then.
-    fn log(&mut self) -> String {
+    pub(super) fn log(&mut self) -> String {
         (self.app).send_keys("C-x 1 C-x b * D e v i c e SPC l o g * RET");
         let state =
             (self.app).wait_for("the log", |state| state["buffer"]["name"] == "*Device log*");
@@ -47,7 +48,7 @@ impl Flow {
     }
 }
 
-fn look(agent: &mut Agent, what: &str) -> Result<Value, String> {
+pub(super) fn look(agent: &mut Agent, what: &str) -> Result<Value, String> {
     agent.call("device_look", Some(json!({ "what": what })))
 }
 
@@ -76,11 +77,12 @@ fn an_agent_sees_the_device_lent_to_it_and_no_other_agent_does() {
     let rows: Vec<&str> = elements.lines().collect();
     assert!(rows[0].starts_with("<<<device screen "), "{elements}");
     assert!(rows[1].ends_with(": Sign in"), "{elements}");
-    assert!(rows[1].starts_with("button 29,64 "), "{elements}");
-    assert!(rows[2].starts_with("field ") && rows[2].ends_with(": Name"));
-    assert!(rows[3].starts_with("password field "), "{elements}");
+    assert!(rows[1].starts_with("1 button 29,64 "), "{elements}");
+    assert!(rows[2].starts_with("2 field ") && rows[2].ends_with(": Name"));
+    assert!(rows[3].starts_with("3 password field "), "{elements}");
     assert!(!rows[3].contains(':'), "{elements}");
     assert_eq!((rows.len(), &answer["device"]), (5, &json!("iPhone 17")));
+    assert!(answer.get("look").is_none(), "nothing to act by: {answer}");
     assert_eq!(look(&mut other, "both").unwrap_err(), NOT_LENT);
 
     let alone = look(&mut agent, "elements").unwrap();

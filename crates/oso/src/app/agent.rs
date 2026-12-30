@@ -239,7 +239,7 @@ impl App {
                     Op::Outline { path } => self.agent_outline(path, reply),
                     Op::Picture { window } => self.agent_picture(connection, window, reply),
                     #[cfg(target_os = "macos")]
-                    Op::DeviceLook(what) => self.device_look(connection, what, reply),
+                    op if op.is_of_device() => self.agent_on_device(connection, op, reply),
                     // Each replies when it can: at once, after a job, or after the person's
                     // answer and what it started (ADR 0121, step 6).
                     Op::Session(call) => self.session_tool(connection, call, reply),
@@ -363,9 +363,11 @@ impl App {
             }
             Op::Cancel => self.cancel_agents_question(connection),
             #[cfg(not(target_os = "macos"))]
-            Op::DeviceLook(_) => Err("this oso shows no devices: it is not on a Mac".into()),
+            Op::DeviceLook(_) | Op::DeviceAct(_) => {
+                Err("this oso shows no devices: it is not on a Mac".into())
+            }
             #[cfg(target_os = "macos")]
-            Op::DeviceLook(_) => Err("not here".into()),
+            Op::DeviceLook(_) | Op::DeviceAct(_) => Err("not here".into()),
             // Answered where they come in, as they reply later.
             Op::Text(_)
             | Op::Diagnostics(_)

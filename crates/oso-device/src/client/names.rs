@@ -1,5 +1,5 @@
-//! What is on a device's screen, with names, as oso asks its helper for an agent (ADR 0357, step 7):
-//! one look at a time, each with a number of its own.
+//! What is on a device's screen, with names, as oso asks its helper for an agent (ADR 0357, steps 7
+//! and 8): one look at a time, each with a number of its own, and whether a thing of it is still there.
 //!
 //! Must not depend on: who may look, how the helper finds it, or how long oso waits.
 //!
@@ -11,7 +11,8 @@
 
 use std::sync::Arc;
 
-use super::elements::Wrong;
+use super::elements::{Look, Wrong};
+use super::typing::Typing;
 use super::{Live, Shared};
 use crate::message::{Asked, MAX_PLACES, Named, NamesPart, NoElements};
 
@@ -41,10 +42,14 @@ pub struct Things {
 
 /// The look that is not over.
 pub(super) struct Looks {
-    number: u32,
-    names: Names,
+    pub(super) number: u32,
+    pub(super) names: Names,
     /// What came before the last part.
     parts: Vec<Named>,
+    /// The thing an agent acts on, and what came of the look at it.
+    still: Option<(u16, Look)>,
+    /// The text an agent types into a field of it.
+    pub(super) typing: Option<Typing>,
 }
 
 impl Live {
@@ -60,6 +65,8 @@ impl Live {
                 number: seen.looks,
                 names: Names::Looking,
                 parts: Vec::new(),
+                still: None,
+                typing: None,
             });
             seen.looks
         };
@@ -78,6 +85,39 @@ impl Live {
         Some(its.names.clone())
     }
 
+    /// Has the helper look whether the thing `at` of this look is there as it was. Whether it was
+    /// asked: not before the look has its answer, nor while the helper still looks at a thing of it.
+    pub fn look_at_name(&self, look: u32, at: u16) -> bool {
+        let shared = &self.0.0;
+        {
+            let mut seen = shared.seen();
+            let Some(its) = seen.names.as_mut().filter(|its| its.number == look) else {
+                return false;
+            };
+            let seen_all = matches!(its.names, Names::Seen(_));
+            if !seen_all || matches!(its.still, Some((_, Look::Looking))) {
+                return false;
+            }
+            its.still = Some((at, Look::Looking));
+        }
+        let sent = shared.ask(Asked::NameStill { look, at });
+        if !sent
+            && let Some(its) = &mut shared.seen().names
+            && its.number == look
+        {
+            its.still = None;
+        }
+        sent
+    }
+
+    /// What came of the last [`Self::look_at_name`] of this look.
+    pub fn name_look(&self, look: u32) -> Option<Look> {
+        let mut seen = self.0.0.seen();
+        seen.told = false;
+        let its = seen.names.as_ref().filter(|its| its.number == look)?;
+        its.still.map(|(_, still)| still)
+    }
+
     /// The look of this number is over.
     pub fn leave_names(&self, look: u32) {
         if self.0.0.forget_look(look) {
@@ -92,6 +132,25 @@ impl Shared {
         (self.seen().names)
             .take_if(|its| its.number == look)
             .is_some()
+    }
+
+    /// The helper looked at the thing `at` of this look.
+    pub(super) fn name_looked(&self, look: u32, at: u16, there: Option<bool>) -> Result<(), Wrong> {
+        if (self.seen().names.as_ref()).is_none_or(|its| its.number != look) {
+            return Ok(());
+        }
+        self.change(|seen| {
+            let Some(its) = seen.names.as_mut().filter(|its| its.number == look) else {
+                return Ok(());
+            };
+            match &mut its.still {
+                Some((asked, still @ Look::Looking)) if *asked == at => {
+                    *still = Look::Looked(there);
+                    Ok(())
+                }
+                _ => Err(Wrong),
+            }
+        })
     }
 
     /// The helper told `part` of what this look found.

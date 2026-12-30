@@ -1,5 +1,6 @@
 //! Tests of the keys for a device that has them, through the dispatcher (ADR 0357, step 4): which
-//! go on and in which order, which stay oso's, and that none is recorded, kept or said.
+//! go on and in which order, which stay oso's, and that none is recorded, kept or said; and which keys
+//! lend a device (step 8).
 //!
 //! Must not depend on: `app`, a window or the device's helper; the host's part is the requests the
 //! editor holds.
@@ -7,14 +8,16 @@
 use std::time::{Duration, Instant};
 
 use oso_core::buffer::{Buffer, BufferId, Mode};
-use oso_core::editor::{DeviceRequest, Editor, OSO_KEYS};
+use oso_core::editor::{DeviceLent, DeviceRequest, Editor, OSO_KEYS};
 use oso_core::frame::FrameSize;
 use oso_core::kill::{Fingerprint, FromClipboard};
+use oso_core::minibuffer::Kind;
 
 use super::super::Dispatcher;
 use super::super::paste_guard::PasteGuard;
 use super::super::terminal_tests::{echo, keys, send};
 use super::*;
+use crate::commands::device::{LEND_ANSWERS, LEND_YES};
 
 /// A live device in the one window, with `a.txt` behind it; it has the keys if `has`.
 fn device(has: bool) -> (Dispatcher, Editor, BufferId) {
@@ -351,4 +354,40 @@ fn a_device_of_another_mode_is_none() {
     let other = editor.add_internal_buffer("*other*", Mode::Fundamental);
     editor.show(other);
     assert!(!over_a_device(&editor));
+}
+
+/// The question whether to lend a device, as the host asks it.
+#[test]
+fn only_y_and_a_capital_a_lend_a_device() {
+    let asks = || {
+        let (d, mut editor, _) = device(false);
+        let kind = Kind::Keyed {
+            command: LEND_YES,
+            answers: LEND_ANSWERS,
+        };
+        editor.open_prompt("Lend iPhone 17?", kind).unwrap();
+        (d, editor)
+    };
+    for (key, lent) in [("y", DeviceLent::Look), ("A", DeviceLent::Act)] {
+        let (mut d, mut editor) = asks();
+        send(&mut d, &mut editor, key);
+        assert!(editor.prompt().is_none(), "{key}");
+        let asked = editor.take_device_requests();
+        assert_eq!(asked, [DeviceRequest::ConfirmLend(lent)], "{key}");
+    }
+    for refuses in ["n", "C-g"] {
+        let (mut d, mut editor) = asks();
+        send(&mut d, &mut editor, refuses);
+        assert!(editor.prompt().is_none(), "{refuses}");
+        assert_eq!(editor.take_device_requests(), [], "{refuses}");
+        // It is over: a key that would have lent does not any more.
+        send(&mut d, &mut editor, "A");
+        assert_eq!(editor.take_device_requests(), [], "{refuses}");
+    }
+    let (mut d, mut editor) = asks();
+    for other in "a Y N w ! . q x SPC RET DEL TAB ESC <f5> M-y M-A C-a".split(' ') {
+        send(&mut d, &mut editor, other);
+        assert!(editor.prompt().is_some(), "{other} answers nothing");
+        assert_eq!(editor.take_device_requests(), [], "{other}");
+    }
 }

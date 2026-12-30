@@ -321,3 +321,66 @@ fn a_fault_in_the_search_ends_the_channel_with_its_reason_whatever_the_others_do
     drop(serving);
     oso.ended.recv_timeout(Duration::from_secs(20)).unwrap();
 }
+
+#[test]
+fn what_an_agents_look_found_is_looked_at_until_it_is_left_or_another_begins() {
+    let oso = ready();
+    oso.has(buttons(3).0);
+    oso.asks(Asked::Names { look: 1 });
+    assert_eq!(told_of(&oso, 1).0.len(), 3);
+    let still = |look, at, there| {
+        oso.asks(Asked::NameStill { look, at });
+        assert_eq!(oso.told(), Told::NameStill { look, at, there });
+    };
+    still(1, 2, Some(true));
+    still(1, 3, Some(false));
+    still(2, 0, Some(false));
+    // The person's search ends no look that is over.
+    oso.has(buttons(2).0);
+    oso.asks(Asked::Elements { search: 1 });
+    assert!(matches!(oso.told(), Told::Elements { .. }));
+    still(1, 0, Some(true));
+    oso.has(buttons(1).0);
+    oso.asks(Asked::Names { look: 2 });
+    assert_eq!(told_of(&oso, 2).0.len(), 1);
+    still(1, 0, Some(false));
+    still(2, 0, Some(true));
+    oso.asks(Asked::LeaveNames { look: 2 });
+    still(2, 0, Some(false));
+}
+
+#[test]
+fn the_persons_search_ends_the_look_before_an_agents_act() {
+    let oso = ready();
+    let (free, asked) = buttons(2);
+    oso.has(free);
+    oso.asks(Asked::Names { look: 0 });
+    assert_eq!(told_of(&oso, 0).0.len(), 2);
+    let questions = asked.try_iter().count();
+    // The next look gets word for each of its questions, and what comes after it for none.
+    let (mut hangs, asked) = buttons(2);
+    let (go, waits) = channel();
+    hangs.waits = Some(waits);
+    (0..questions).for_each(|_| go.send(()).unwrap());
+    oso.has(hangs);
+    oso.asks(Asked::Names { look: 1 });
+    assert_eq!(told_of(&oso, 1).0.len(), 2);
+    assert_eq!(asked.try_iter().count(), questions);
+    oso.asks(Asked::NameStill { look: 1, at: 0 });
+    asked.recv_timeout(Duration::from_secs(20)).unwrap();
+    oso.has(buttons(2).0);
+    oso.asks(Asked::Elements { search: 1 });
+    oso.key(5);
+    assert_eq!(oso.told(), Told::Typed);
+    go.send(()).unwrap();
+    let there = None;
+    assert_eq!(
+        oso.told(),
+        Told::NameStill {
+            look: 1,
+            at: 0,
+            there
+        }
+    );
+    assert!(matches!(oso.told(), Told::Elements { .. }));
+}

@@ -9,7 +9,7 @@
 use super::Editor;
 use crate::buffer::{Buffer, BufferId, ChangedBy};
 use crate::frame::FloatFamily;
-use crate::minibuffer::{self, Kind, PromptError, PromptId};
+use crate::minibuffer::{self, KeyAnswer, Kind, PromptError, PromptId};
 
 use super::sources::{AGENT, chip_cells};
 
@@ -196,27 +196,25 @@ impl Editor {
     /// in the frame as it is, not cut with `…`: for a question whose every word the person
     /// must see before answering, as an address an agent shows them (ADR 0206).
     pub fn agent_question_fits(&self, question: &str, verbs: [&'static str; 2]) -> bool {
-        self.question_shows_whole(question, verbs, true)
+        self.question_shows_whole(question, asked_by(verbs), true)
     }
 
     /// Whether `question`, asked now with [`Self::ask_with`] and `verbs`, would show whole in
     /// the frame as it is: [`Self::agent_question_fits`] for a question of the person's own.
     pub fn question_fits(&self, question: &str, verbs: [&'static str; 2]) -> bool {
-        self.question_shows_whole(question, verbs, false)
+        self.question_shows_whole(question, asked_by(verbs), false)
     }
 
-    fn question_shows_whole(
-        &self,
-        question: &str,
-        verbs: [&'static str; 2],
-        from_agent: bool,
-    ) -> bool {
-        let kind = Kind::Question {
-            yes: "",
-            verbs,
-            third: None,
-            no: None,
+    /// [`Self::question_fits`] for a question asked with [`Self::ask_keyed`] and `answers`.
+    pub fn keyed_question_fits(&self, question: &str, answers: &'static [KeyAnswer]) -> bool {
+        let kind = Kind::Keyed {
+            command: "",
+            answers,
         };
+        self.question_shows_whole(question, kind, false)
+    }
+
+    fn question_shows_whole(&self, question: &str, kind: Kind, from_agent: bool) -> bool {
         let depth = self.prompts.len() + 1;
         let family = match from_agent {
             true => FloatFamily::Request,
@@ -289,6 +287,16 @@ impl Editor {
             return "";
         }
         super::status::AGENT
+    }
+}
+
+/// A question answered by `y` or `n`, which `verbs` say.
+fn asked_by(verbs: [&'static str; 2]) -> Kind {
+    Kind::Question {
+        yes: "",
+        verbs,
+        third: None,
+        no: None,
     }
 }
 

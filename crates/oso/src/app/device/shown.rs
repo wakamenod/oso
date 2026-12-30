@@ -269,7 +269,7 @@ impl Shown {
     }
 
     /// [`Self::frame`], but for its image.
-    fn framed_by(&mut self, run: u64, size: (u32, u32)) -> Option<bool> {
+    pub(super) fn framed_by(&mut self, run: u64, size: (u32, u32)) -> Option<bool> {
         if self.watch != Watch::Runs(run) || !self.may_be_on() {
             return None;
         }

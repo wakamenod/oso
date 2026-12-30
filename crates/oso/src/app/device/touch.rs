@@ -26,13 +26,13 @@ use super::simctl::Udid;
 /// hair: a device forgets its speed after 50 ms of that.
 const REST: Duration = Duration::from_millis(100);
 /// How often it does so, and how far, in parts of the screen's sides: about 2 points of 874.
-const STIRS: Duration = Duration::from_millis(16);
+pub(super) const STIRS: Duration = Duration::from_millis(16);
 const HAIR: u16 = 134;
 /// How far the wheel turns before its finger goes down, and how far that finger goes in its first
 /// move, as a part of the screen's short side: a phone of 402 points took 14 for a drag, and 11 not.
-const PAST_A_TAP: f64 = 0.036;
+pub(super) const PAST_A_TAP: f64 = 0.036;
 /// The part of the screen at each edge where the wheel's finger is not.
-const EDGE: f64 = 0.08;
+pub(super) const EDGE: f64 = 0.08;
 
 /// What goes to a device.
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -21,6 +21,7 @@ use crate::search::Service;
 
 mod elements;
 mod settles;
+mod typing;
 
 /// What the made-up screen shows, which the test changes, and its picture's number.
 type Shown = Arc<Mutex<(Now, u64)>>;

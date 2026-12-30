@@ -5,7 +5,8 @@
 //!
 //! - Only what the request itself says counts: an input or a name that an earlier update gave may
 //!   no longer hold (the author, 2026-12-23).
-//! - Its input is the agent's text, untrusted, and none of it is cut. Every field is in one part,
+//! - Its input is the agent's text, untrusted, and none of it is cut, though a text for a device is
+//!   hidden ([`hidden`]). Every field is in one part,
 //!   and only a shell's command, of opencode's own tool, is told from the others.
 //! - oso's plugin asks about each tool that is not opencode's own, and says in the request what would run
 //!   ([`Note`]): that is shown, as opencode's own word is the call as the agent wrote it. It asks so too about a
@@ -25,6 +26,7 @@ use crate::sessions::driver::acp::fields::Raw;
 use crate::sessions::driver::acp::tools::Piece;
 use crate::sessions::driver::event::ask::{About, Asked, Named, Part, Paths, Row, Shown};
 use crate::sessions::driver::event::call::Kind;
+use crate::sessions::driver::hidden;
 
 /// The name, as of a changed file, under which oso's plugin says in a request what would run. No file has it, but a
 /// call may name it: the plugin refuses each request with it that is not its own.
@@ -115,6 +117,7 @@ impl Note {
         } else {
             !(changed && script)
         };
+        let input = hidden::fields_shown(&tool, input);
         (named && sent).then_some(Self {
             run: Run { tool, input },
             script,
@@ -186,10 +189,11 @@ pub(super) fn asked(ask: &Ask, changed: Option<&Run>, hooked: bool) -> Option<As
     let mut named = Map::new();
     named.insert("tool_name".to_owned(), json!(name.text));
     named.insert("tool_use_id".to_owned(), json!(ask.call.id));
-    named.insert("input".to_owned(), input.clone());
+    let shown = hidden::shown(&name.text, input);
+    named.insert("input".to_owned(), shown.clone().into_owned());
     let call = permission::parse(&named).ok()?;
     let kind = kind(&call.tool_name, ask.call.kind.as_ref());
-    let parts = shown_of(ask, &call.tool_name, input.as_object()?, changed, hooked)?;
+    let parts = shown_of(ask, &call.tool_name, shown.as_object()?, changed, hooked)?;
     Some(Asked {
         request_id: ask.id.name(),
         paths: Box::new(paths(ask, &parts)),

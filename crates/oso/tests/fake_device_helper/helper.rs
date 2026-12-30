@@ -1,4 +1,4 @@
-//! oso's fake device helper, for tests only (ADR 0357, steps 2 to 7): it speaks the device
+//! oso's fake device helper, for tests only (ADR 0357, steps 2 to 8): it speaks the device
 //! helper's protocol over its descriptor 3, with a made-up picture, and reaches no simulator. A
 //! binary of dev builds only, so it never ships (`just release-safety`).
 //!
@@ -22,7 +22,13 @@
 //!
 //! What an agent's look finds is in the file `device-names` (step 7), a thing a line: `button Sign in`,
 //! `field Name` or `password`, one below the other. Or `waits`, or `stopped`, as for the person's own
-//! search. With no such file there is nothing. `device-searched` gets `names` and `leave names`.
+//! search. With no such file there is nothing. `device-searched` gets `names` and `leave names`,
+//! and `look name N` for the look before an agent's act (step 8), of which `device-name-still` says what
+//! `device-still` does of the person's.
+//!
+//! A text of an agent's (step 8) is typed at once, each key a line in `device-touched`. The file
+//! `device-typing` says otherwise: `no-focus`, `no-english`, `partly`, or `waits`, until oso stops it, which
+//! `device-searched` gets as `stop typing`, or `stop typing person`. It has no keyboard to switch.
 //!
 //! `device-log` beside it gets a line at each start, `started` with its process ID and arguments.
 //! `device-touched` gets one for each touch, as `down 50 25`, its place in hundredths of the
@@ -46,7 +52,7 @@ mod macos {
     use oso_device::limits::Layout;
     use oso_device::message::{
         Asked, Kind, Name, Named, NamesPart, NoElements, PART_PLACES, PROTOCOL_VERSION, Part,
-        Place, Point, Told, Words,
+        Place, Point, TextOver, Told, Typed, Words,
     };
     use oso_platform::control::ControlStream;
     use oso_platform::shared_map::SharedMapWriter;
@@ -70,6 +76,11 @@ mod macos {
 
     type News = (Asked, Option<std::os::fd::OwnedFd>);
 
+    fn pressed(key: Typed) -> String {
+        let held: String = key.held().map(|code| format!(" {code:#x}")).collect();
+        format!("key {}{held}\n", key.code())
+    }
+
     /// Writes what the person did to the device into `touched`.
     fn note(asked: &Asked, touched: &Path) -> std::io::Result<()> {
         let part = |of: u16| (u32::from(of) * 100 + 32_767) / 65_535;
@@ -79,10 +90,8 @@ mod macos {
                 format!("{finger} {} {}\n", part(at.x), part(at.y))
             }
             Asked::Press(button) => format!("{button:?}\n").to_lowercase(),
-            Asked::Key(key) => {
-                let held: String = key.held().map(|code| format!(" {code:#x}")).collect();
-                format!("key {}{held}\n", key.code())
-            }
+            Asked::Key(key) => pressed(*key),
+            Asked::Type { keys, .. } => keys.all().iter().copied().map(pressed).collect(),
             Asked::Forget => "forget\n".to_owned(),
             _ => return Ok(()),
         };
@@ -100,9 +109,28 @@ mod macos {
         look: Option<(u32, u16)>,
         /// An agent's.
         names: Option<u32>,
+        /// The look before its act.
+        name: Option<(u32, u16)>,
+        /// The look a text of its is typed for.
+        typing: Option<u32>,
+        /// The same, once it was stopped.
+        stopped: Option<u32>,
     }
 
     impl Searches {
+        /// Writes `asked` as [`note`] does. Of a text its keys are, unless the file says that none is typed.
+        fn notes(&mut self, asked: &Asked, does: &Path, touched: &Path) -> std::io::Result<()> {
+            if let Asked::Type { look, last, .. } = *asked {
+                let word = std::fs::read_to_string(does.with_file_name("device-typing"));
+                if !matches!(word.unwrap_or_default().trim(), "no-focus" | "no-english") {
+                    note(asked, touched)?;
+                }
+                self.typing = last.then_some(look).or(self.typing);
+                return Ok(());
+            }
+            note(asked, touched)
+        }
+
         /// Notes `asked` if it is of a search, and whether it was.
         fn takes(&mut self, asked: &Asked, does: &Path) -> std::io::Result<bool> {
             let line = match *asked {
@@ -119,9 +147,20 @@ mod macos {
                     self.names = Some(look);
                     "names".to_owned()
                 }
+                Asked::NameStill { look, at } => {
+                    self.name = Some((look, at));
+                    format!("look name {at}")
+                }
                 Asked::LeaveNames { .. } => {
                     self.names = None;
                     "leave names".to_owned()
+                }
+                Asked::StopTyping { look, person } => {
+                    if self.typing == Some(look) {
+                        (self.typing, self.stopped) = (None, Some(look));
+                    }
+                    let person = if person { " person" } else { "" };
+                    format!("stop typing{person}")
                 }
                 _ => return Ok(false),
             };
@@ -137,12 +176,38 @@ mod macos {
         fn answer(&mut self, channel: &Channel, does: &Path) -> std::io::Result<()> {
             let word =
                 |name| std::fs::read_to_string(does.with_file_name(name)).unwrap_or_default();
+            // What a file says of the look before a tap; nothing while it waits.
+            let still = |name| match word(name).trim() {
+                "waits" => None,
+                "gone" => Some(Some(false)),
+                "silent" => Some(None),
+                _ => Some(Some(true)),
+            };
+            let over = match word("device-typing").trim() {
+                "waits" => None,
+                "no-focus" => Some(TextOver::NoFocus),
+                "no-english" => Some(TextOver::NoEnglish),
+                "partly" => Some(TextOver::Partly),
+                _ => Some(TextOver::All),
+            };
+            if let Some(look) = self.stopped.take() {
+                let how = TextOver::Partly;
+                channel.tell(&Told::TextOver { look, how })?;
+            }
+            if let Some(how) = over
+                && let Some(look) = self.typing.take()
+            {
+                channel.tell(&Told::TextOver { look, how })?;
+            }
+            if let Some((look, at)) = self.name
+                && let Some(there) = still("device-name-still")
+            {
+                self.name = None;
+                channel.tell(&Told::NameStill { look, at, there })?;
+            }
             if let Some((search, at)) = self.look {
-                let there = match word("device-still").trim() {
-                    "waits" => return Ok(()),
-                    "gone" => Some(false),
-                    "silent" => None,
-                    _ => Some(true),
+                let Some(there) = still("device-still") else {
+                    return Ok(());
                 };
                 self.look = None;
                 channel.tell(&Told::Still { search, at, there })?;
@@ -322,7 +387,7 @@ mod macos {
                 Ok((Asked::Free { place }, _)) => free[usize::from(place)] = true,
                 Ok((asked, _)) if searches.takes(&asked, does)? => {}
                 Ok((asked, _)) => {
-                    note(&asked, touched)?;
+                    searches.notes(&asked, does, touched)?;
                     if matches!(asked, Asked::Key(_)) && word.trim() != "never-done" {
                         channel.tell(&Told::Typed)?;
                     }

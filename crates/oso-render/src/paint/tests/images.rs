@@ -80,6 +80,7 @@ fn a_devices_picture_has_the_round_corners_of_its_screen() {
             ring: false,
             words: &[],
             letters: &[],
+            agent: None,
         }),
         ..pane(0, (0, 0, 5, 10), 0, Some(Face::Text), &[])
     };
@@ -128,6 +129,7 @@ fn a_live_pictures_next_frame_is_written_over_the_last_in_one_texture() {
             ring: false,
             words: &[],
             letters: &[],
+            agent: None,
         };
         let pane = Pane {
             rows: PaneRows::Grid,

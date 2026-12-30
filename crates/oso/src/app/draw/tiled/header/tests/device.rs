@@ -2,7 +2,7 @@
 //!
 //! Must not depend on: the renderer; the faces are read.
 
-use oso_core::editor::Editor;
+use oso_core::editor::{DeviceLent, Editor};
 use oso_core::frame::FrameSize;
 use oso_render::Face;
 
@@ -46,12 +46,17 @@ fn a_lent_device_says_so_in_a_header_of_any_width() {
     editor.set_mode_note(id, "live \u{b7} keys: oso".to_owned());
     for columns in 20..=80 {
         editor.set_frame_size(FrameSize { rows: 10, columns });
-        for lent in [true, false] {
+        for (lent, says) in [
+            (Some(DeviceLent::Look), "lent"),
+            (Some(DeviceLent::Act), "lent to act"),
+            (None, ""),
+        ] {
             editor.set_device_lent(id, lent);
             let status = status_of(&editor);
             let laid = header(&status, columns);
             let said: String = faces(&laid).iter().map(|(text, _)| *text).collect();
-            assert_eq!(said.contains("lent"), lent, "{columns}: {said}");
+            assert!(said.contains(says), "{columns}: {said}");
+            assert_eq!(said.contains("lent"), lent.is_some(), "{columns}: {said}");
         }
     }
 }

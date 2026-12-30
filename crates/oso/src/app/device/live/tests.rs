@@ -5,7 +5,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use oso_device::client::{Elements, Names};
+use oso_device::client::{Elements, Names, Typing};
 use oso_device::message::{Point, Words};
 
 use super::pictures::{See, helper};
@@ -124,8 +124,28 @@ impl Pictures for MadeUp {
         self.1.lock().unwrap().looks.names(look)
     }
 
+    fn look_at_name(&self, look: u32, at: u16) -> bool {
+        self.1.lock().unwrap().looks.look_at(look, at)
+    }
+
+    fn name_look(&self, look: u32) -> Option<elements::Look> {
+        self.1.lock().unwrap().looks.still(look)
+    }
+
     fn leave_names(&self, look: u32) {
         self.1.lock().unwrap().looks.left.push(look);
+    }
+
+    fn type_into(&self, look: u32, at: u16, keys: &[Typed]) -> bool {
+        (self.1.lock().unwrap().looks).type_into(look, at, keys.len())
+    }
+
+    fn typing(&self, look: u32) -> Option<Typing> {
+        self.1.lock().unwrap().looks.typing(look)
+    }
+
+    fn stop_typing(&self, _: u32, person: bool) {
+        self.1.lock().unwrap().looks.stops.push(person);
     }
 }
 

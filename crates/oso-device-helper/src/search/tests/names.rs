@@ -5,9 +5,9 @@
 
 use std::time::Duration;
 
-use oso_device::message::Kind;
+use oso_device::message::{Kind, MAX_PLACES};
 
-use super::super::names::names;
+use super::super::names::{names, still_named};
 use super::{Element, FIRST, Fault, Id, MadeUp, button, id, role, subrole, thing, traits};
 
 fn secure(sides: [f64; 4]) -> Element {
@@ -348,4 +348,84 @@ fn a_look_ends_in_time_and_says_that_it_was_cut_short() {
     app.silent = Some(1);
     assert_eq!(names(&mut app, &|| false).err(), Some(Fault::Silent));
     assert_eq!(names(&mut many(), &|| true).err(), Some(Fault::Stopped));
+}
+
+/// What `change` makes of the screen after a look, and whether its thing `at` is there as it was then.
+fn still_after(at: u16, change: fn(&mut MadeUp)) -> bool {
+    let secure = secure([10.0, 200.0, 200.0, 40.0]);
+    let mut app = screen(vec![
+        (button(10.0, 10.0), "Pay", ""),
+        (field([10.0, 100.0, 200.0, 40.0]), "Email", "ann"),
+        (secure, "Password", "....."),
+    ]);
+    let kept = names(&mut app, &|| false).unwrap().kept;
+    change(&mut app);
+    still_named(&mut app, &kept, at, &|| false).unwrap()
+}
+
+#[test]
+fn a_thing_is_there_only_as_it_was_told() {
+    assert!((0..3).all(|at| still_after(at, |_| {})));
+    assert!(!still_after(3, |_| {}), "there is no such thing");
+    let changes: [fn(&mut MadeUp); 6] = [
+        |app| app.words[0].1 = "Buy",
+        |app| app.words[0].1 = "",
+        |app| app.all[1].1.frame.y += 40.0,
+        |app| app.all[1].1.enabled = false,
+        |app| app.all[1].1.role = role::LINK,
+        |app| app.all.push((id(9), thing(4, [0.0, 0.0, 320.0, 60.0]))),
+    ];
+    for (at, change) in changes.into_iter().enumerate() {
+        assert!(!still_after(0, change), "change {at}");
+        // The others are as they were.
+        assert!(still_after(1, change), "change {at}");
+    }
+}
+
+#[test]
+fn a_field_is_the_same_with_another_value_and_a_password_field_is_asked_no_word() {
+    assert!(still_after(1, |app| app.words[1].2 = "ann@example.com"));
+    // Neither its name nor how much it holds is known: its kind and its place tell.
+    assert!(still_after(2, |app| {
+        app.words[2] = (id(3), "Another", "..");
+        app.said.clear();
+    }));
+    assert!(!still_after(2, |app| app.all[3].1.subrole = 0));
+    let mut app = screen(vec![(secure([10.0, 200.0, 200.0, 40.0]), "Password", ".")]);
+    let kept = names(&mut app, &|| false).unwrap().kept;
+    app.said.clear();
+    assert!(still_named(&mut app, &kept, 0, &|| false).unwrap());
+    assert_eq!(app.said, []);
+}
+
+#[test]
+fn the_look_at_a_thing_ends_with_a_silent_device_or_once_nobody_wants_it() {
+    let mut app = screen(vec![(button(10.0, 10.0), "Pay", "")]);
+    let kept = names(&mut app, &|| false).unwrap().kept;
+    let stopped = still_named(&mut app, &kept, 0, &|| true);
+    assert_eq!(stopped, Err(Fault::Stopped));
+    app.silent = Some(app.asked + 2);
+    assert_eq!(
+        still_named(&mut app, &kept, 0, &|| false),
+        Err(Fault::Silent)
+    );
+}
+
+#[test]
+fn a_screen_of_more_things_than_are_kept_is_not_a_whole_one() {
+    let rows = (0..=MAX_PLACES).map(|at| {
+        let (column, row) = (at % 25, at / 25);
+        let at = |side: usize| f64::from(u32::try_from(side).unwrap());
+        (
+            thing(
+                role::BUTTON,
+                [at(column) * 12.0, at(row) * 25.0, 10.0, 20.0],
+            ),
+            "Name",
+            "",
+        )
+    });
+    let mut app = screen(rows.collect());
+    app.takes = Duration::from_micros(1);
+    assert!(!names(&mut app, &|| false).unwrap().whole);
 }

@@ -42,8 +42,12 @@ impl Devices {
 impl App {
     /// The finger comes up, if it is down, and the circle under the button's goes.
     pub(super) fn lift_finger(&mut self) {
-        if matches!(self.devices.touch.on(), Some((_, true))) {
-            self.request_redraw();
+        if let Some((on, button)) = self.devices.touch.on() {
+            let buffer = on.buffer;
+            if button {
+                self.request_redraw();
+            }
+            self.person_touches(buffer);
         }
         self.devices.lift();
     }
@@ -104,6 +108,7 @@ impl App {
             }
             return Some(false);
         };
+        self.person_touches(target.buffer);
         let Devices { touch, live, .. } = &mut self.devices;
         touch.presses(target, at, &mut |sent| live.touch(sent));
         self.request_redraw();
@@ -156,6 +161,7 @@ impl App {
         };
         let target = Self::target(shown, window);
         if let Some(target) = target.filter(|_| !self.oso_holds_input() && self.terminals.focused) {
+            self.person_touches(target.buffer);
             let Devices { touch, live, .. } = &mut self.devices;
             touch.wheels(target, (frame, place), by, Instant::now(), &mut |sent| {
                 live.touch(sent);
@@ -175,6 +181,7 @@ impl App {
                 let udid = shown.udid.clone();
                 // A finger on the screen would make another gesture of it.
                 self.lift_finger();
+                self.person_touches(buffer);
                 return self.devices.live.press(udid, run, button);
             }
             None if shown.refuses() => takes_no_touch(&shown.name),
@@ -195,6 +202,7 @@ impl App {
         }
         let (udid, way) = (shown.udid.clone(), shown.turns());
         self.lift_finger();
+        self.person_touches(buffer);
         self.send_device(Job::Turn(udid, way));
     }
 
@@ -229,7 +237,11 @@ impl App {
         if !stays {
             return self.lift_finger();
         }
+        let buffer = on.buffer;
         let Devices { touch, live, .. } = &mut self.devices;
         touch.rests(now, &mut |sent| live.touch(sent));
+        if touch.on().is_none() {
+            self.person_touches(buffer);
+        }
     }
 }

@@ -1,7 +1,8 @@
 //! A device's frame, its screen and the words on it (ADR 0357): two rounded boxes, the frame's and
 //! an empty screen's, with the picture over them and the words' glyphs in fixed light colours, as
 //! what is under them is black in every theme. While what is typed goes to the device, an orange
-//! ring is around the frame. A finger's circle goes over the picture, and hint letters over that.
+//! ring is around the frame. A finger's circle goes over the picture, and hint letters over that. A
+//! frame around what an agent acted on goes over the picture too.
 //!
 //! Must not depend on: `text_pane` or `grid_pane`, `paint` or a font backend.
 
@@ -17,6 +18,7 @@ use crate::shape::MAX_ROUNDED;
 use crate::text::Layout;
 use crate::theme::decode;
 
+mod agent;
 mod finger;
 mod letters;
 
@@ -67,8 +69,17 @@ pub(super) fn draw_device<G: GlyphSource>(
             view.letters,
             (screen, pane),
             layout,
-            (system, glyphs),
+            (&mut *system, &mut *glyphs),
         );
+        if let Some(place) = view.agent {
+            agent::draw_agent(
+                draws,
+                place,
+                (screen, pane),
+                layout,
+                (&mut *system, &mut *glyphs),
+            );
+        }
     }
     // Undimmed, so that a key's glyphs are told by the colour they are drawn in: the frame's words
     // stay as they are in a window not in use.
@@ -202,6 +213,7 @@ mod tests {
             ring: false,
             words: if image.is_some() { &[] } else { &words },
             letters: &[],
+            agent: None,
         };
         let mut device = pane(0, rect(0, 0, 20, 40), 0, PaneContent::Device(view));
         device.dim = dim;
@@ -295,6 +307,7 @@ mod tests {
                 ring,
                 words: &[],
                 letters: &[],
+                agent: None,
             };
             let device = pane(0, rect(0, 0, 20, 40), 0, PaneContent::Device(view));
             let mut scene = Scene::new(LIMITS, themes()[0]);

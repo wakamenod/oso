@@ -17,6 +17,8 @@
 //!   once, by the number of the search.
 //! - An agent's look at a device lent to it holds the same picture, or starts one of its own (step
 //!   7, [`looks`]).
+//! - A look at a device that a window shows may be kept, so that the agent can act on what it saw (step
+//!   8, [`kept`]).
 //! - Each picture asked for has a number, a `run`, which what is told of it names: what comes
 //!   after its device was hidden is known by it.
 
@@ -28,17 +30,19 @@ use std::time::{Duration, Instant};
 pub(super) use oso_device::client::End;
 use oso_device::client::{State, Why};
 use oso_device::limits::FIRST_FRAME;
-use oso_device::message::{Button, Finger, Typed};
+use oso_device::message::{Button, Finger, TextOver, Typed};
 use oso_render::{LiveFrames, LiveImage, NotWritten};
 
 use super::simctl::Udid;
 use super::touch::Sent;
 use elements::Search;
 pub(super) use elements::{Press, Seen};
+pub(super) use kept::{Ask as AskKept, Does, Text};
 pub(super) use looks::{Ask, Blind, Sight, Unseen};
 use pictures::{Pictures, Start, helpers};
 
 mod elements;
+mod kept;
 mod looks;
 mod pictures;
 
@@ -64,6 +68,11 @@ pub(in crate::app) enum Came<I = LiveImage> {
     Keys(u64),
     /// What came of the search of this number.
     Elements(u64, Seen),
+    /// Whether the thing the act of this number is on is still there, `None` if the device did not
+    /// say.
+    Still(u64, Option<bool>),
+    /// How the text of the act of this number ended.
+    Typed(u64, TextOver),
     /// Its helper ended, and starts again.
     Stopped,
     /// It ended, and nothing starts by itself.
@@ -130,6 +139,8 @@ enum Order<I> {
     LookAt(Ask),
     /// The look of this number is over.
     LeaveLook(u64),
+    /// For a look that was kept.
+    Kept(AskKept),
     /// There is news of a helper, or a buffer is free.
     Look,
     Leave,
@@ -174,6 +185,20 @@ impl Frames {
                 Serving::new(helpers(news), tells, forgot).run(&queue);
             })?;
         Ok(Self(orders, forgets))
+    }
+
+    /// One with no thread, for a test, and what has been asked of the looks kept since the last time.
+    #[cfg(test)]
+    pub(super) fn heard() -> (Self, impl Fn() -> Vec<AskKept>) {
+        let (orders, queue) = channel();
+        let kept = move || {
+            let its = queue.try_iter().filter_map(|order| match order {
+                Order::Kept(ask) => Some(ask),
+                _ => None,
+            });
+            its.collect()
+        };
+        (Self(orders, Forgets::default()), kept)
     }
 
     pub(super) fn freed(&self) -> Freed {
@@ -222,6 +247,11 @@ impl Frames {
         let _ = self.0.send(Order::LeaveLook(number));
     }
 
+    /// Something is asked of a look that was kept.
+    pub(super) fn ask_kept(&self, ask: AskKept) {
+        let _ = self.0.send(Order::Kept(ask));
+    }
+
     pub(super) fn forget(&self, udid: Udid, run: u64) {
         self.1.fetch_add(1, Ordering::Release);
         let _ = self.0.send(Order::Forget(udid, run));
@@ -247,6 +277,8 @@ struct Feed<I> {
     /// The number of the last key that came, and up to which the helper is done, as last told.
     keys: (u64, u64),
     search: Option<Search>,
+    still: Option<kept::Still>,
+    typing: Option<kept::Still>,
     /// Frames come: its helper was not said to have stopped since the last.
     moving: bool,
 }
@@ -376,6 +408,11 @@ impl<I> Serving<I> {
                     Order::Show { udid, run, write } => self.show(udid, run, write),
                     Order::Hide(udid) => self.feeds.retain(|feed| feed.udid != udid),
                     Order::LookAt(ask) => self.looks_at(ask, Instant::now()),
+                    Order::Kept(ask) => {
+                        if let Some(feed) = self.feed_mut(&ask.udid, ask.run) {
+                            feed.asks_of_kept(ask);
+                        }
+                    }
                     Order::LeaveLook(number) => self.leaves_look(number),
                     Order::Look => {}
                     Order::Leave => return,
@@ -405,6 +442,8 @@ impl<I> Serving<I> {
                 hands: None,
                 keys: (0, 0),
                 search: None,
+                still: None,
+                typing: None,
                 moving: false,
             }),
             Err(ended) => {
@@ -439,6 +478,12 @@ impl<I> Serving<I> {
             }
             if let Some((number, seen)) = feed.found() {
                 tell(feed.udid.clone(), feed.run, Came::Elements(number, seen));
+            }
+            if let Some((number, there)) = feed.still_there() {
+                tell(feed.udid.clone(), feed.run, Came::Still(number, there));
+            }
+            if let Some((number, how)) = feed.typed() {
+                tell(feed.udid.clone(), feed.run, Came::Typed(number, how));
             }
             let came = match feed.look() {
                 Look::Nothing => None,

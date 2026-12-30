@@ -10,6 +10,7 @@ use super::{
 };
 
 mod names;
+mod typing;
 
 /// What the made-up app does as its time goes on.
 type Changes = Box<dyn FnMut(&mut Vec<(Id, Element)>, Duration) + Send>;

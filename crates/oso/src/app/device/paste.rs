@@ -40,6 +40,11 @@ impl Devices {
     pub(super) fn pastes(&self) -> bool {
         matches!(&self.pasting, Some(pasting) if pasting.step == Step::Copying)
     }
+
+    /// Whether a paste into the device `buffer` shows is under way.
+    pub(super) fn pastes_to(&self, buffer: BufferId) -> bool {
+        (self.pasting.as_ref()).is_some_and(|pasting| pasting.goes.buffer == buffer)
+    }
 }
 
 impl App {

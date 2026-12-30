@@ -19,6 +19,7 @@ use crate::sessions::driver::event::call::{
     ToolInput,
 };
 use crate::sessions::driver::event::command::Command;
+use crate::sessions::driver::hidden;
 
 /// Call `id` of the tool `name`: its kind, and the MCP server's tool it is, if it is one's.
 pub fn called(id: String, name: String) -> Called {
@@ -81,6 +82,8 @@ pub fn decode(name: &str, value: Option<&Value>) -> ToolInput {
             ..ToolInput::default()
         };
     };
+    let cut = !fits(value, MAX_INPUT);
+    let value = &*hidden::shown(name, value);
     let field = |key: &str, max: usize| {
         value
             .get(key)
@@ -88,7 +91,7 @@ pub fn decode(name: &str, value: Option<&Value>) -> ToolInput {
             .map(|text| capped(text, max).0.to_owned())
     };
     let mut input = ToolInput {
-        cut: !fits(value, MAX_INPUT),
+        cut,
         todo,
         ..ToolInput::default()
     };

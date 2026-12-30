@@ -2556,9 +2556,21 @@ impl core::fmt::Debug for oso_core::editor::DebugStep
 pub fn oso_core::editor::DebugStep::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::DebugStep
 impl core::marker::StructuralPartialEq for oso_core::editor::DebugStep
+pub enum oso_core::editor::DeviceLent
+pub oso_core::editor::DeviceLent::Act
+pub oso_core::editor::DeviceLent::Look
+impl core::clone::Clone for oso_core::editor::DeviceLent
+pub fn oso_core::editor::DeviceLent::clone(&self) -> oso_core::editor::DeviceLent
+impl core::cmp::Eq for oso_core::editor::DeviceLent
+impl core::cmp::PartialEq for oso_core::editor::DeviceLent
+pub fn oso_core::editor::DeviceLent::eq(&self, &oso_core::editor::DeviceLent) -> bool
+impl core::fmt::Debug for oso_core::editor::DeviceLent
+pub fn oso_core::editor::DeviceLent::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::editor::DeviceLent
+impl core::marker::StructuralPartialEq for oso_core::editor::DeviceLent
 pub enum oso_core::editor::DeviceRequest
 pub oso_core::editor::DeviceRequest::Choose(alloc::string::String)
-pub oso_core::editor::DeviceRequest::ConfirmLend
+pub oso_core::editor::DeviceRequest::ConfirmLend(oso_core::editor::DeviceLent)
 pub oso_core::editor::DeviceRequest::ConfirmShutDown
 pub oso_core::editor::DeviceRequest::EndLoan(oso_core::buffer::BufferId)
 pub oso_core::editor::DeviceRequest::HandOver(oso_core::buffer::BufferId)
@@ -5336,7 +5348,8 @@ pub fn oso_core::editor::Editor::give_device_keys(&mut self) -> bool
 pub fn oso_core::editor::Editor::hint_device(&mut self, bool) -> bool
 pub fn oso_core::editor::Editor::quote_device_key(&mut self, bool)
 pub fn oso_core::editor::Editor::request_device(&mut self, oso_core::editor::DeviceRequest)
-pub fn oso_core::editor::Editor::set_device_lent(&mut self, oso_core::buffer::BufferId, bool)
+pub fn oso_core::editor::Editor::set_device_lent(&mut self, oso_core::buffer::BufferId, core::option::Option<oso_core::editor::DeviceLent>)
+pub fn oso_core::editor::Editor::set_device_typed_by_agent(&mut self, oso_core::buffer::BufferId, bool)
 pub fn oso_core::editor::Editor::set_device_waits(&mut self, bool)
 pub fn oso_core::editor::Editor::set_devices_turned_on(&mut self, alloc::vec::Vec<alloc::string::String>)
 pub fn oso_core::editor::Editor::settle_device_keys(&mut self) -> bool
@@ -5512,6 +5525,7 @@ pub fn oso_core::editor::Editor::allow_agent(&mut self)
 pub fn oso_core::editor::Editor::ask_for_agent(&mut self, impl core::convert::Into<alloc::string::String>, &'static str, [&'static str; 2]) -> core::result::Result<oso_core::minibuffer::PromptId, oso_core::minibuffer::PromptError>
 pub fn oso_core::editor::Editor::browser_log(&mut self, &str)
 pub fn oso_core::editor::Editor::for_agent<R>(&mut self, impl core::ops::function::FnOnce(&mut Self) -> R) -> R
+pub fn oso_core::editor::Editor::keyed_question_fits(&self, &str, &'static [oso_core::minibuffer::KeyAnswer]) -> bool
 pub fn oso_core::editor::Editor::question_fits(&self, &str, [&'static str; 2]) -> bool
 pub fn oso_core::editor::Editor::request_agent_channel(&mut self, bool)
 pub fn oso_core::editor::Editor::runs_for_agent(&self) -> bool
@@ -7764,6 +7778,7 @@ pub oso_core::editor::Status::echo: alloc::string::String
 pub oso_core::editor::Status::echo_error: bool
 pub oso_core::editor::Status::flutter: alloc::string::String
 pub oso_core::editor::Status::flutter_failed: bool
+pub oso_core::editor::Status::lent: &'static str
 pub oso_core::editor::Status::lsp: alloc::string::String
 pub oso_core::editor::Status::lsp_counts: alloc::string::String
 pub oso_core::editor::Status::lsp_face: oso_core::editor::ServerFace

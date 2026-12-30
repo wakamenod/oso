@@ -8,7 +8,7 @@ use std::time::Instant;
 
 use oso_device::message::{Button, Typed};
 
-use super::live::{Ask, Came, Frames, Press, why};
+use super::live::{Ask, AskKept, Came, Frames, Press, why};
 use super::picture::live_id;
 use super::shown::{Due, Shown, Watch};
 use super::simctl::Udid;
@@ -30,6 +30,15 @@ pub(super) struct Live {
 }
 
 impl Live {
+    /// One whose thread is `frames`.
+    #[cfg(test)]
+    pub(super) fn of(frames: Frames) -> Self {
+        Self {
+            frames: Some(frames),
+            ..Self::default()
+        }
+    }
+
     /// `shown`'s buffer is gone: its helper ends.
     pub(super) fn hides(&self, shown: &Shown) {
         if let (Watch::Runs(_), Some(frames)) = (shown.watch, &self.frames) {
@@ -78,6 +87,13 @@ impl Live {
     pub(super) fn leave_look(&self, number: u64) {
         if let Some(frames) = &self.frames {
             frames.leave_look(number);
+        }
+    }
+
+    /// Something is asked of the look that the helper of a device keeps.
+    pub(super) fn ask_kept(&self, ask: AskKept) {
+        if let Some(frames) = &self.frames {
+            frames.ask_kept(ask);
         }
     }
 
@@ -190,6 +206,14 @@ impl App {
             }
             Came::Elements(number, seen) => {
                 self.elements_came(number, seen, now);
+                false
+            }
+            Came::Still(number, there) => {
+                self.act_looked(number, there, now);
+                false
+            }
+            Came::Typed(number, how) => {
+                self.act_typed(number, how, now);
                 false
             }
             Came::Stopped => {
