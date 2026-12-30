@@ -10,7 +10,7 @@ use crate::buffer::{Baseline, Buffer, BufferId, FileStamp, Unplaced};
 use crate::display_map::TabWidth;
 use crate::load::decode_all;
 
-fn open(editor: &mut Editor, path: &str, text: &str) -> BufferId {
+pub(super) fn open(editor: &mut Editor, path: &str, text: &str) -> BufferId {
     let mut buffer = Buffer::visiting(PathBuf::from(path));
     buffer.apply_load(decode_all(text.as_bytes(), TabWidth::default()));
     buffer.judge_secret(Some(&[PathBuf::from(path)]));
@@ -21,7 +21,7 @@ fn open(editor: &mut Editor, path: &str, text: &str) -> BufferId {
     editor.add_buffer(buffer)
 }
 
-const STAMP: FileStamp = FileStamp {
+pub(super) const STAMP: FileStamp = FileStamp {
     modified: std::time::UNIX_EPOCH,
     len: 1,
     mode: 0,
@@ -37,7 +37,7 @@ fn keep(editor: &mut Editor, root: &str) {
     editor.built_files_seen(&seen);
 }
 
-fn first_line(editor: &Editor, id: BufferId) -> Result<usize, Unplaced> {
+pub(super) fn first_line(editor: &Editor, id: BufferId) -> Result<usize, Unplaced> {
     editor.buffer(id).unwrap().lines_as_built(&[0])[0]
 }
 

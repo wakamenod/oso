@@ -97,7 +97,7 @@ pub(super) fn may_be_kept(path: &Path) -> bool {
 
 /// The file `buffer` visits, if it may go in the list: loaded, judged ordinary, on disk, the
 /// person's to see, and neither internal nor a terminal.
-fn recordable(buffer: &Buffer) -> Option<&Path> {
+pub(super) fn recordable(buffer: &Buffer) -> Option<&Path> {
     let path = buffer.path()?;
     let on_disk = buffer.baseline().is_some_and(|b| b.file.is_some());
     let ready = buffer.loading().is_none() && !buffer.agent_pending();

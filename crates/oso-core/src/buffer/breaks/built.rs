@@ -121,6 +121,25 @@ impl Buffer {
         }
     }
 
+    /// Takes the text now, which has just loaded, as the one a program was built from, if its file is still
+    /// `file`, which was the same all through the build.
+    pub(crate) fn take_built(&mut self, file: FileStamp, room: usize) {
+        self.breaks.builds += 1;
+        self.breaks.built = match self.to_keep(room) {
+            Ok(kept) if !kept.stamp.file.same_file(file) => Err(Unplaced::Loaded),
+            kept => kept.map(|kept| Kept {
+                checked: true,
+                ..kept
+            }),
+        };
+    }
+
+    /// The file whose text a program was built from, if that is known.
+    pub(crate) fn known_built_file(&self) -> Option<FileStamp> {
+        self.breaks.known().ok()?;
+        Some(self.breaks.built.as_ref().ok()?.stamp.file)
+    }
+
     /// Keeps no text as the one a program was built from.
     pub(crate) fn forget_built(&mut self, why: Unplaced) {
         self.breaks.built = Err(why);
@@ -142,13 +161,19 @@ impl Buffer {
     }
 
     /// The row that each of the lines `rows` has in the text built from, never a guess, or why it
-    /// has none. Asked for together they share one limit of what is read.
+    /// has none; none for a breakpoint that is lost. Asked for together they share one limit of what is read.
     pub fn lines_as_built(&self, rows: &[usize]) -> Vec<Result<usize, Unplaced>> {
-        match self.breaks.known() {
+        let mut then: Vec<_> = match self.breaks.known() {
             Ok(built) => (built.lines_then(rows, &self.text).into_iter())
                 .map(|at| at.there.then_some(at.row).ok_or(Unplaced::Changed))
                 .collect(),
             Err(why) => vec![Err(why); rows.len()],
+        };
+        for (row, then) in rows.iter().zip(&mut then) {
+            if self.is_lost_breakpoint(*row) {
+                *then = Err(Unplaced::Lost);
+            }
         }
+        then
     }
 }

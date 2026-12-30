@@ -612,6 +612,7 @@ mod tests {
         "debug-test-at-point",
         "debug-toggle-breakpoint",
         "debug-list-breakpoints",
+        "debug-delete-breakpoint",
         "debug-show-window",
         "debug-visit",
         "debug-up",

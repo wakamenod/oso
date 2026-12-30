@@ -12,7 +12,7 @@
 use std::path::{Path, PathBuf};
 
 use super::super::{Editor, aids::line_band, runs::in_root};
-use crate::buffer::{Buffer, BufferId};
+use crate::buffer::{Buffer, BufferId, Unplaced};
 use crate::frame::CellRect;
 use crate::window::{Screen, WindowId};
 
@@ -163,9 +163,12 @@ impl Editor {
     /// Why the breakpoint on the line of the selected window's cursor was not placed, if it was not.
     pub fn breakpoint_not_placed_at_point(&self) -> Option<&str> {
         let (window, buffer) = self.current();
-        let rows = self.debug_rows_of(window.buffer())?;
         let cursor = window.selections.primary().cursor;
         let row = buffer.text().offset_to_point(cursor).row;
+        if buffer.is_lost_breakpoint(row) {
+            return Some(Unplaced::Lost.words());
+        }
+        let rows = self.debug_rows_of(window.buffer())?;
         // One taken away or gone since is not told of.
         buffer.breakpoints().binary_search(&row).ok()?;
         let at = rows.refused.binary_search_by_key(&row, |(row, _)| *row);

@@ -21,6 +21,7 @@ pub const LIST: &[(&str, &str)] = &[
     ("RET", "search-results-visit"),
     ("C-o", "search-results-show"),
     ("g", "search-results-again"),
+    ("d", "debug-delete-breakpoint"),
     ("q", "quit-window"),
     ("C-c C-p", "search-results-edit"),
     ("C-x C-q", "search-results-edit"),

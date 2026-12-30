@@ -146,8 +146,46 @@ fn breakpoints_that_come_to_one_line_are_one_and_there_is_an_end_to_them() {
         assert_eq!(points.toggle(row), Some(true));
     }
     assert_eq!(points.toggle(MAX_BREAKPOINTS), None);
-    points.fit(10);
-    assert_eq!(points.rows(), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+}
+
+#[test]
+fn a_line_not_found_is_lost_at_its_number_until_it_is_set_or_found_again() {
+    let old = Rope::from("one\ntwo\nthree\nfour\n");
+    let mut points = Breakpoints::default();
+    for row in [1, 2, 3] {
+        points.toggle(row);
+    }
+    let lines = points.kept(&old);
+    let text = Rope::from("new\none\nx\nthree\ny\n");
+    let mut found = Breakpoints::default();
+    found.find(&lines, &text);
+    // `three` went down onto `four`'s number, where a line that is there is not lost.
+    assert_eq!(found.rows(), [1, 3]);
+    assert!(found.is_lost(1) && !found.is_lost(3));
+
+    // It goes with edits, with its old mark.
+    let (after, splices) = edited("new\none\nx\nthree\ny\n", &[(0..0, "a\n")]);
+    let after = Rope::from(&after[..]);
+    let mut trail = Trail::new(text.len());
+    trail.push(&splices);
+    found.follow(&trail, &text, &after);
+    assert_eq!(found.rows(), [2, 4]);
+    assert!(found.is_lost(2) && !found.is_lost(4));
+    let kept = found.kept(&after);
+    assert_eq!((kept[0].row, kept[0].mark), (2, lines[0].mark));
+    let mut back = Breakpoints::default();
+    back.find(&kept, &old);
+    assert_eq!(back.rows(), [1, 2]);
+    assert!(!back.is_lost(1) && !back.is_lost(2));
+
+    // Taken away and set again, it is on the line as it is now.
+    assert_eq!(found.toggle(2), Some(false));
+    assert_eq!(found.toggle(2), Some(true));
+    assert!(!found.is_lost(2));
+    // One line left for a lost one and one that is there: it is there.
+    found.find(&lines[..2], &Rope::from("three"));
+    assert_eq!(found.rows(), [0]);
+    assert!(!found.is_lost(0));
 }
 
 #[test]

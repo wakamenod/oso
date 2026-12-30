@@ -88,14 +88,42 @@ design: it starts the program, can work out expressions in it, and may ask the e
   text outlived every edit, one line was written over it in place, or one line alone reads the same near its place; and the
   way back from there leads to it again.
   Any other is shown as not placed, with why: the line is new or changed, too many edits, unsaved edits at the build, a
-  file changed on disk before or during it, a file too large, no room, secrets, or a file that was not open then. The next
-  build places it.
+  file changed on disk before or during it, a file too large, no room, secrets, a file that was not open then, or a line that is not the
+  one the breakpoint was set on (below). The next build places it, but for the last.
 - All the breakpoints of a file are asked for at once and share one limit of what is read to find replaced lines. Past it
   a line counts as changed.
-- **A file opened after the build** has no text built from, so its breakpoints are not placed before the next build. A
-  later part may do better, but not by the file's time alone, which a copy or an archive can set back.
+- **A file opened after the build** has no text built from, so its breakpoints are not placed before the next build, unless it had
+  some then: oso read it before the build (below), and takes the text it loads if the file is still that one, by its time, size and identity.
 - A stop on a line that is not known now is shown on the nearest, and said to be so.
 - They are the person's, never the project's, and no file in a repository sets one.
+
+### Breakpoints kept while oso or a file is closed
+
+- **oso keeps them over a quit** in `breakpoints` in its state directory: for each file its path, when its breakpoints last changed, and of
+  each **the line's number and a mark made from the line's text** (the author, 2026-12-30). The mark is a 32-bit number, no text. It is made
+  one way for good, as a later oso reads it.
+- **As a file loads with no edits known,** a breakpoint stands at its number if the line there has its mark, else on the one line within
+  200 that has it. **If none has it, or several do, it stays at its number as a ring that does not stop** (the author, 2026-12-30), and
+  keeps its old mark, so that the line is found when it is back, as after a branch was switched. `C-c b b` takes the ring away, and once
+  more sets it on the line as it is now. A blank line, or one of more than 1,024 bytes, has no mark and is known by its number alone. A file read again while it is open follows the
+  rule above for edits, as before.
+- **Those of files that are not open stop the program too** (the author, 2026-12-30). oso reads these files just before the build, in a
+  trusted project: regular files under the root, links followed, 8 MiB each and 64 MiB in all. It finds the lines as above, and looks at
+  the files before and after the build as at the open ones. It keeps no text of them.
+- **`d` in the list takes a breakpoint away** (the author, 2026-12-30), also one whose file is gone. oso forgets none by itself but past
+  the bounds: 200 files, 1,000 breakpoints a file, 5,000 in all and 256 KiB. Then the file changed longest ago goes first.
+- **The kept file** is `oso/breakpoints` in the per-user state directory, for the person alone: mode `0600`, in a directory of `0700`. Its
+  first line says its form, `{"form":1}`. Each line after it is one file's: `{"path":"/w/a.rs","at":1767080000000,"lines":[[3,2887713]]}`, with the time
+  in milliseconds and each breakpoint as its line's number and its mark, `null` for a line that has none. It is written 1 s after a change, and at a quit or a restart.
+  - **Damaged:** a line that holds no whole entry is left out, and the rest is used; the next write drops that line. With a first line that says no form, the file is read as empty,
+    and the next write replaces it. Only how many lines were left out is logged.
+  - **Not oso's own,** as a link, another user's, one with a second name or a larger one: neither read nor replaced. The log says so.
+  - **Of a newer oso,** with a later form: neither read nor written, and the list says so. The form goes up whenever leaving a part out
+    would change what a breakpoint does.
+- Two oso wait for each other by a lock file, and a write keeps the newest of each file. A file whose last breakpoint was taken away
+  stays for 30 days as an entry with none, so that another oso does not bring the old ones back.
+- A file that the recent files would not keep ([ADR 0148](0148-recent-files.md)), as one that may hold secrets, is not kept: its breakpoints go when oso ends.
+- An edit that is not saved as oso ends changes the mark of its line too. If it is dropped, that breakpoint can be a ring at the next start.
 
 ### Agents
 
@@ -215,7 +243,7 @@ The text for `security.md`, each start of a process, and the file for breakpoint
    these are the first milestone. After it, the names by which the person hands a stop to an agent.
 2. Rust: the build and the program found by oso, and its values shown well.
 3. A test at the cursor, over ADR 0361's.
-4. Kept breakpoints and the settings.
+4. Kept breakpoints and the settings. The breakpoints are done (2026-12-30).
 5. Expressions and conditions.
 6. Values at the lines' ends.
 7. Go, Python, a program in a terminal of oso's, JavaScript and TypeScript, Dart and Flutter, Swift's tests, Ruby,

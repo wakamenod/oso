@@ -409,7 +409,7 @@ impl App {
             dictations: dictation::Dictations::default(),
             jejeje: jejeje::Jejeje::default(),
             flutter: flutter::Flutter::default(),
-            debugger: debug::Debugger::default(),
+            debugger: debug::Debugger::start(theme_directory.clone()),
             #[cfg(target_os = "macos")]
             devices: device::Devices::default(),
             previews: previews::Previews::default(),

@@ -15,13 +15,13 @@ use crate::window::ViewSize;
 
 const CODE: &str = "one\ntwo\nthree\nfour\n";
 
-fn visiting(path: &str, place: &str, text: &str) -> Buffer {
+pub(super) fn visiting(path: &str, place: &str, text: &str) -> Buffer {
     let mut buffer = Buffer::visiting(path.into());
     load(&mut buffer, place, text);
     buffer
 }
 
-fn load(buffer: &mut Buffer, place: &str, text: &str) {
+pub(super) fn load(buffer: &mut Buffer, place: &str, text: &str) {
     buffer.apply_load(decode_all(text.as_bytes(), TabWidth::default()));
     buffer.judge_secret(Some(&[PathBuf::from(place)]));
     buffer.set_baseline(Baseline {
@@ -36,7 +36,7 @@ fn load(buffer: &mut Buffer, place: &str, text: &str) {
 }
 
 /// An editor on `/w/a.rs`, 4 rows high.
-fn on_a() -> (Editor, BufferId) {
+pub(super) fn on_a() -> (Editor, BufferId) {
     let mut editor = Editor::with_buffer(visiting("/w/a.rs", "/w/a.rs", CODE));
     editor.set_view_size(ViewSize::new(4, 20));
     let id = editor.window().buffer();
@@ -44,13 +44,13 @@ fn on_a() -> (Editor, BufferId) {
 }
 
 /// Puts a cursor at each of `offsets`.
-fn cursors(editor: &mut Editor, offsets: &[usize]) {
+pub(super) fn cursors(editor: &mut Editor, offsets: &[usize]) {
     let set =
         SelectionSet::from_parts(offsets.iter().map(|at| Selection::at(*at)).collect(), 0).unwrap();
     editor.current_mut().0.selections = set;
 }
 
-fn rows(editor: &Editor, id: BufferId) -> Vec<usize> {
+pub(super) fn rows(editor: &Editor, id: BufferId) -> Vec<usize> {
     editor.buffer(id).unwrap().breakpoints().to_vec()
 }
 
@@ -126,7 +126,7 @@ fn a_dot_is_on_a_wrapped_line_s_first_row() {
 }
 
 #[test]
-fn a_closed_file_s_come_back_as_it_loads_within_its_text() {
+fn a_closed_file_s_come_back_as_it_loads_on_their_lines_or_as_rings() {
     let (mut editor, id) = on_a();
     cursors(&mut editor, &[0, 15]);
     editor.toggle_breakpoints().unwrap();
@@ -138,13 +138,25 @@ fn a_closed_file_s_come_back_as_it_loads_within_its_text() {
     let id = editor.add_buffer(Buffer::visiting("/w/a.rs".into()));
     editor.loaded(id);
     assert!(rows(&editor, id).is_empty(), "nothing is loaded yet");
-    load(editor.buffer_mut(id).unwrap(), "/w/a.rs", "one\ntwo");
+    load(editor.buffer_mut(id).unwrap(), "/w/a.rs", "new\none\ntwo");
     editor.loaded(id);
-    assert_eq!(rows(&editor, id), [0, 1]);
+    assert_eq!(rows(&editor, id), [1, 2]);
     assert_eq!(
         lines(&editor.breakpoint_places(Path::new("/w"))),
-        [("a.rs", vec![1, 2])]
+        [("a.rs", vec![2, 3])]
     );
+    editor.show(id);
+    // A ring with no program there, and its words at the cursor.
+    let mut gutter = Gutter::default();
+    editor.gutter_into(editor.tiled().0.id(), &editor.screen_now(), &mut gutter);
+    let marks = &gutter.marks()[..3];
+    assert_eq!(
+        marks,
+        [None, Some(LineMark::Breakpoint), Some(LineMark::NotPlaced)]
+    );
+    cursors(&mut editor, &[8]);
+    let why = editor.breakpoint_not_placed_at_point();
+    assert_eq!(why, Some("the line is not the one it was set on"));
 }
 
 #[test]
@@ -154,12 +166,13 @@ fn the_files_closed_first_are_forgotten_past_the_most() {
         let path = format!("/w/{n}.rs");
         let mut buffer = visiting(&path, &path, CODE);
         buffer.toggle_breakpoint(1);
-        closed.keep(&buffer);
-        closed.keep(&buffer);
+        closed.keep(&mut buffer);
+        closed.keep(&mut buffer);
     }
-    assert_eq!(closed.0.len(), MAX_CLOSED);
+    assert_eq!(closed.files.len(), MAX_CLOSED);
     assert_eq!(closed.take(Path::new("/w/0.rs")), None);
-    assert_eq!(closed.take(Path::new("/w/1.rs")), Some(vec![1]));
+    let one = closed.take(Path::new("/w/1.rs")).unwrap();
+    assert_eq!(one.iter().map(|line| line.row).collect::<Vec<_>>(), [1]);
 }
 
 #[test]

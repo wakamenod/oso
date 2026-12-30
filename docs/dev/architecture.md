@@ -1156,6 +1156,9 @@ The UI thread never blocks on I/O or parsing:
   writes it on `oso-recent` 1 s after the last change, merging another instance's. Every exit or
   restart's start waits for it with the sessions record, at most 1 s in all
   ([ADR 0148](adr/0148-recent-files.md)).
+- The breakpoints of files are kept the same way (`app/debug/kept.rs`, [ADR 0371](adr/0371-a-debugger.md)): `oso/breakpoints` is read and
+  written on one thread, `oso-breakpoints`, which also makes the lines' marks. `app/debug/sources.rs` reads the files with breakpoints that
+  are not open on the thread of a start's first look.
 - The PDFs' saved places (`app/images/host/places.rs`, ADR 0231, step 5c-2) are `oso/pdf-places`
   under the state directory, read on `oso-pdf-places-read` at start and written on
   `oso-pdf-places` as the recent files are, merged with another instance's and waited for with

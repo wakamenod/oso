@@ -3,13 +3,13 @@
 //!
 //! Must not depend on: `editor` or `window`, or a debugger; the host asks and tells.
 //!
-//! - A load is no edit: the breakpoints keep their rows, within the text, and the text built from is
-//!   not known any more.
+//! - A load is no edit: each breakpoint's line is looked for in the new text by its mark, and the text built
+//!   from is not known any more.
 //! - Nothing here is saved, and `Debug` output has no text.
 
 use super::Buffer;
 use super::highlighting::splice_of;
-use crate::breakpoint::{Breakpoints, Trail, Unplaced};
+use crate::breakpoint::{Breakpoints, KeptLine, Trail, Unplaced};
 use crate::rope::Rope;
 use crate::selection::OffsetEdit;
 use crate::syntax::Splice;
@@ -25,6 +25,10 @@ pub(super) use built::Kept;
 #[derive(Clone)]
 pub(super) struct Breaks {
     points: Breakpoints,
+    /// Whether they, or the text of their lines, may have changed since that was last asked.
+    changed: bool,
+    /// Those of the text before the load that goes on.
+    before: Option<Vec<KeptLine>>,
     /// The text a program was built from, or why it is not known.
     built: Result<Kept, Unplaced>,
     /// How many times a text was to be kept, so that what is said of an older one is dropped.
@@ -35,6 +39,8 @@ impl Default for Breaks {
     fn default() -> Self {
         Self {
             points: Breakpoints::default(),
+            changed: false,
+            before: None,
             built: Err(Unplaced::NoText),
             builds: 0,
         }
@@ -47,15 +53,24 @@ impl Breaks {
         !self.points.is_empty() || self.built.is_ok()
     }
 
-    /// A text of `lines` lines came in no edit, all of it if `done`.
-    pub(super) fn loaded(&mut self, lines: usize, done: bool) {
+    /// The text `old` goes for one that comes in no edit.
+    pub(super) fn loads(&mut self, old: &Rope) {
+        if self.before.is_none() && !self.points.is_empty() {
+            self.before = Some(self.points.kept(old));
+        }
+    }
+
+    /// `text` came in no edit, all of it if `done`.
+    pub(super) fn loaded(&mut self, text: &Rope, done: bool) {
         self.let_built_go(Unplaced::Loaded);
-        if done {
-            self.points.fit(lines);
+        if let Some(before) = self.before.take_if(|_| done) {
+            self.points.find(&before, text);
+            self.changed = true;
         }
     }
 
     fn follow(&mut self, trail: &Trail, old: &Rope, new: &Rope) {
+        self.changed |= !self.points.is_empty();
         self.points.follow(trail, old, new);
         if let Ok(built) = &mut self.built
             && !built.text.push(trail)
@@ -77,12 +92,37 @@ impl Buffer {
         if self.internal || row >= self.text.line_count() {
             return None;
         }
-        self.breaks.points.toggle(row)
+        self.breaks.before = None; // Of a load that never ended.
+        let set = self.breaks.points.toggle(row);
+        self.breaks.changed |= set.is_some();
+        set
     }
 
-    /// Sets breakpoints on `rows`, in order, in place of any there, each within the text.
-    pub(crate) fn set_breakpoints(&mut self, rows: Vec<usize>) {
-        self.breaks.points.set(rows, self.text.line_count());
+    /// Whether the breakpoint on `row` is on a line that is not the one it was set on.
+    pub(crate) fn is_lost_breakpoint(&self, row: usize) -> bool {
+        self.breaks.points.is_lost(row)
+    }
+
+    /// Whether its breakpoints, or the text of their lines, may have changed since this was last asked.
+    pub(crate) fn take_breaks_changed(&mut self) -> bool {
+        std::mem::take(&mut self.breaks.changed)
+    }
+
+    /// Its breakpoints.
+    pub(crate) fn breaks_points(&self) -> &Breakpoints {
+        &self.breaks.points
+    }
+
+    /// Its breakpoints as they are kept while the file is not open: as a load goes on, those of the text before.
+    pub(crate) fn kept_breakpoints(&self) -> Vec<KeptLine> {
+        let before = (self.breaks.before.as_ref()).filter(|_| self.loading.is_some());
+        before.map_or_else(|| self.breaks.points.kept(&self.text), Vec::clone)
+    }
+
+    /// Sets the breakpoints `lines`, in order, in place of any there, each where its line is found in the text.
+    pub(crate) fn find_breakpoints(&mut self, lines: &[KeptLine]) {
+        self.breaks.points.find(lines, &self.text);
+        self.breaks.changed = true;
     }
 
     /// What follows a crossing's steps as they are applied, if anything has to.

@@ -37,7 +37,7 @@ fn line(path: &str, line: usize, text: &str) -> ResultLine {
 }
 
 /// The page of `lines`, as the host builds it for `search`.
-pub(super) fn page(search: &ResultsSearch, lines: Vec<ResultLine>) -> ResultsPage {
+pub(in crate::editor) fn page(search: &ResultsSearch, lines: Vec<ResultLine>) -> ResultsPage {
     let heading = ResultsHeading {
         input: search.input.as_deref(),
         project: &search.name,
@@ -48,7 +48,7 @@ pub(super) fn page(search: &ResultsSearch, lines: Vec<ResultLine>) -> ResultsPag
 }
 
 /// The one search asked for.
-pub(super) fn asked(editor: &mut Editor) -> ResultsSearch {
+pub(in crate::editor) fn asked(editor: &mut Editor) -> ResultsSearch {
     let mut searches = editor.take_results_searches();
     assert_eq!(searches.len(), 1);
     searches.pop().unwrap()
