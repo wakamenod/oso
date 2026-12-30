@@ -1,8 +1,8 @@
 # 0341. Agent drivers: a backend chosen per native session
 
 - Status: Accepted (the author, 2026-12-22), with the answers to Q1 to Q12 below. Two probes were
-  run the same day. Built so far: steps 1a, 2a to 5 and 6.2 to 6.5. Amended by 0353 (what a card leaves out
-  for a driver), 0352 (`session_report`, not built yet) and 0370 (an orchestrator writes to a worker, not built yet).
+  run the same day. Its steps are built, on macOS alone. Amended by 0353 (what a card
+  leaves out for a driver), 0352 (`session_report`) and 0370 (`session_message`).
 - Date: 2026-12-22
 
 ## Context

@@ -608,6 +608,14 @@ item notes when it must be settled.
   ([ADR 0036](adr/0036-text-system-and-glyph-atlas.md)). Each must keep cells in logical
   order and show no mirrored form
   ([ADR 0066](adr/0066-text-stays-in-logical-order.md)).
+- The agent channel's `run`, `open` and browser tools where the agent's program asks the person
+  before the call, as opencode does by oso's rules
+  ([ADR 0341](adr/0341-agent-drivers-per-session.md)) and Claude Code with no rule that allows the
+  tool. The key that allows the call counts as typing, and the channel runs nothing within a second
+  of a key. So the call is refused with "try again in a moment", and a new try needs a key again.
+  Ten session tools wait that second out
+  ([ADR 0085](adr/0085-agent-channel-and-oso-mcp.md), "A session tool waits the typing out, as
+  amended"); these do not. Decide whether they should, and which of them.
 - A right-to-left file in the `just perf` inputs, so its rows are measured
   ([ADR 0066](adr/0066-text-stays-in-logical-order.md)).
 - Org beyond [ADR 0228](adr/0228-org-mode-showing-org-files-and-tangling.md)'s display and

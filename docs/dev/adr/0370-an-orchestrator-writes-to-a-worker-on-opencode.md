@@ -1,6 +1,7 @@
 # 0370. An orchestrator writes to a worker on opencode
 
-- Status: Accepted (the author, 2026-12-27)
+- Status: Accepted (the author, 2026-12-27). Built, and amended by "A worker on Claude Code" (2026-12-28), below, which is
+  built too.
 - Date: 2026-12-27
 
 Written on main eaf20b99b, after [ADR 0352](0352-a-workers-report-checked-by-oso.md)'s text. The author decided on 2026-12-27
