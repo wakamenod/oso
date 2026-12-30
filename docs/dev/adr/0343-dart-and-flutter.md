@@ -1,7 +1,7 @@
 # 0343. Dart and Flutter
 
 - Status: Accepted (the author, 2026-12-23), with the answers to Q1 to Q10 below. Steps 1
-  to 6 built (2026-12-23).
+  to 6 built (2026-12-23). Amended by 0380 (who starts an emulator, 2026-12-30).
 - Date: 2026-12-23
 
 ## Context

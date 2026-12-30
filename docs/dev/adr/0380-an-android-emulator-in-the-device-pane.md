@@ -1,0 +1,212 @@
+# 0380. An Android emulator in the device pane
+
+- Status: Accepted (the author, 2026-12-30)
+- Date: 2026-12-30
+
+## Context
+
+The device pane shows iOS simulators ([ADR 0357](0357-a-device-pane.md)). That ADR put Android after iOS, with an ADR of
+its own and nothing downloaded for it. All eight steps for iOS are built.
+
+Tried on 2026-12-30 on one Mac, with emulator 37.3.10 and Android 16, by scripts and not by oso:
+
+- **The picture:** 59 frames a second at 1080 × 2400 while a list moved, through runs of macOS's own `curl`.
+- **A touch:** 31 to 40 ms until the next whole picture had arrived. A plain socket was no faster.
+- **It starts without a window, and with no `adb`.** Asked to shut down, it was gone in about a second. A signal once made it
+  abort.
+
+Read the same day, in Google's documentation and public sources:
+
+- **The emulator has an interface of its own,** gRPC on a loopback port. It gives the screen as raw pixels whenever it
+  changes, scaled and upright, and takes touches, keys, a text for the clipboard, a turn, a fold and a shutdown. Google's
+  own IDE shows the emulator through it. Its file calls it experimental: it may change without notice.
+- **It is guarded by a token,** new at each start, in a file in the person's cache directory. By its source, a port
+  given with no token option is open to every address of the Mac, with no protection. With no port given, the interface
+  was not there in the trial.
+- **It does not tell what is on the screen.** Only `adb` does, Android's debugging tool, which can also install, read
+  files and run a shell. Its listing waits until the screen was still for one second.
+- **An emulator is a program, not a system service.** It lives as long as its process. It took up to 3.6 GB of
+  memory in the trial, and a phone with Android 17 needs at least 4 GB.
+- **A new engine for the emulator is in preview.** Whether it has the same interface is not said.
+- Google's terms do not allow the SDK to be redistributed.
+
+## Decision
+
+The author chose, on 2026-12-30:
+
+- It is built, in all its steps, one pull request each.
+- The way in is the emulator's own interface, spoken to by `curl`.
+- An emulator that oso did not start is shown if it can be reached. For the others oso says what to do.
+- oso, and no longer Flutter, starts an emulator that is off, without a window.
+- Before step 9 an agent gets the picture, Home, Back, Recents and scrolling.
+- Back is on `b` and Recents on `t`.
+- `adb` (step 8) is asked again, with the numbers of a trial, before anything of it is built.
+
+**Still open:** what oso does when a copied secret is pasted (step 5, after a trial), and how a phone's and a foldable's
+frame look. The author sees pictures of those before the step that draws them.
+
+### The whole
+
+- **oso shows an Android emulator through the emulator's own interface,** in the pane of ADR 0357. The person installed
+  the emulator; oso ships nothing of Google's and downloads nothing.
+- **All of ADR 0357 holds here too,** unless this ADR says otherwise: the frame, the header, who has the keys, secrets,
+  loans, the log and what an agent never does.
+- **Emulators only.** A real device needs `adb`, a program on the device and a video decoder, and an ADR of its own.
+- **macOS first.**
+- **Until step 8 oso runs no `adb`.**
+
+### The port
+
+This is the one exception to "No port" of ADR 0357. ADR 0010 stays as it is: oso has no network code.
+
+- **The helper speaks to the emulator by runs of `/usr/bin/curl`,** as `loopback` does for other local services ([ADR
+  0191](0191-local-tools-and-services.md)): one for the frames, one for the input, and short ones for the rest. The
+  address is loopback, fixed in the code, with no proxy and no redirect. A touch through curl was as fast as through a
+  plain socket.
+- **oso opens no port,** and speaks to no address but loopback.
+- **The token** is read by the helper from the emulator's file, right before it connects. It goes to curl in its
+  configuration, through a pipe. It is in no argument, log line, message, error or restart state, and oso's own process
+  never has it.
+- **The file is used only if** it is a plain file and no link, the person's own, not writable by others and at most
+  64 KiB, and the process it names runs, began before the file was written and is an emulator's.
+- **What is left:** another program of the person's can read that file too, with or without oso. And if an emulator dies
+  and another program takes its port in that moment, it gets the token.
+
+### Which emulators, and their life
+
+- **The SDK** is `[device] android-sdk`, else `ANDROID_HOME`, else `ANDROID_SDK_ROOT`, else the usual place in the home
+  directory. Never one that a project names.
+- **`device-open` lists emulators and simulators together.** The ids come from `emulator -list-avds`, and only those of
+  letters, digits, `_`, `.` and `-` count; name, version and size come from the device's own settings, read with limits.
+- **oso starts one without a window,** on loopback and with the token, in a session of its own, so that it outlives oso.
+  `-grpc` must be given, as the interface is not there without it, and **never without `-grpc-use-token`**. The emulator chooses its
+  console's port itself, as `adb`, and so Flutter, finds only one on 5554 to 5584.
+- **A boot** is waited for until the emulator says that it is done, for at most 180 s. `C-g` ends the waiting alone.
+- **oso turns one off** through the interface, as closing its window would, and only after a question. It never ends its
+  process: a signal made it abort in a trial.
+- **One that oso did not start** can be shown only if it opened the interface with a token:
+
+| Started by | Can oso show it? |
+|---|---|
+| oso | Yes |
+| Android Studio, inside its own window | **Not known.** Its option for a token, alone, opened nothing in the trial |
+| Android Studio, as a window of its own | No |
+| Flutter, or `emulator -avd ID` by hand | No |
+
+  The emulator refuses a second start of the same device. For one that cannot be reached oso says: `Pixel 9 runs already,
+  but not so that oso can show it: close it, then open it here`. oso's quit does not ask about one that it did not start.
+  `k` on one that it shows does, and says so.
+- **oso makes, changes, wipes and deletes no emulator,** installs no system image and accepts no licence.
+- Opening a file or a project starts, lists and connects to nothing.
+
+### The picture, touch and keys
+
+- **The helper is the one there is,** `oso-device-helper`, with a second kind of screen. For an emulator it loads no
+  private framework. oso's side of a live picture, the memory and its limits stay.
+- **The frames come in the interface's answer,** at the size the window shows. Named memory gave no more frames and can tear.
+  No frame is written to disk.
+- **There are no stills by themselves:** a still would come from the same place as the frames. If the picture ends, the
+  header says `failed` with the reason, and `g` tries again. `s` saves one picture, taken for it.
+- **Touch and the wheel** are ADR 0357's finger. How far it goes first is Android's own: 0.022 of the short side. The interface's own wheel did nothing in a trial. A new helper first lifts a finger that was left down.
+- **Back and Recents** are new: `device-back` (`b`) and `device-recents` (`t`), both `Person`. A device without them says so.
+- **`o` turns the device** through the interface.
+- **Keys** are ADR 0357's whole presses of a US keyboard. **`M-v`** puts the text on the device's clipboard and presses
+  Control-V. oso never reads that clipboard. The text may show on the device for a moment, as newer Androids show what
+  was copied, and stays there afterwards.
+- **`device-fold`** opens and closes a foldable device (step 10).
+
+### With `flutter run`
+
+- **`flutter-select-device` lists the emulators by their names,** each with `on` or `off`. **oso starts one that is off, in
+  the pane,** as it does a simulator, with the same wait for Flutter to list it. No emulator window opens. Who wants that
+  window starts the emulator by hand.
+- **The emulator's id is what is kept for the package.** Flutter calls it by that while it is off, and by its serial,
+  `emulator-5554`, while it is on. oso gives Flutter the serial of the moment.
+- **One that runs and cannot be shown** still takes `flutter run`, in its own window.
+- *Not tried yet:* that Flutter finds an emulator which oso started.
+
+### Agents
+
+- **Lending is ADR 0357's,** with its question and its two answers.
+- **From step 7** an agent sees the picture, and with a loan to act it can press Home, Back and Recents and scroll.
+- **From step 9** it sees the elements with their names, and can tap one and type into a field, by ADR 0357's rules.
+- **An agent never** starts, shuts down, turns, folds or locks an emulator, installs, opens an address, reads or writes
+  the clipboard, or gets a word to `adb`.
+
+### `adb` (step 8, decided again before it is built)
+
+- **One module has a closed list of calls,** and the listing of what is on the screen is the only one. No text of a
+  person's, an agent's or a project's can be part of a call.
+- **It names an emulator by its serial,** `emulator-` and a number, from the emulator's own file: never a real device, and
+  never "the only one".
+- **No command, setting or tool passes anything on to it.** The architecture test names the module and its one caller.
+- **The listing's values of fields** stay in the helper, as with iOS. Of a password field only kind and place are kept.
+- An agent with a shell can run `adb` itself, as it can run `simctl`.
+
+### Steps
+
+| # | What | Needs |
+|---|---|---|
+| 1 | This ADR, and the trials of the picture and of touch | |
+| 2 | oso's code no longer takes every device for a simulator; nothing to see | |
+| 3 | List, start, shut down, and the live picture | |
+| 4 | Touch, the wheel, Home, Back, Recents, lock and turn | step 3 |
+| 5 | Keys and paste | step 4; its trial |
+| 6 | One choice of device with `flutter run` | step 3 |
+| 7 | Lending: the picture, and acts without an element | step 5 |
+| 8 | Hint letters | step 5; the trial of `adb`'s listing; its section here |
+| 9 | Agents: names, tap and type | steps 7 and 8; its section here |
+| 10 | Foldables | step 4; pictures |
+
+### Where the code goes
+
+- `oso-device`: which device is meant, of either kind, and the protocol's next version.
+- `oso-device-helper`: a module `emulator`, beside `simulator`, over the traits there are.
+- `oso`: `app/device/emulator.rs` for the list and the start.
+- No new crate, dependency or `unsafe`.
+
+### Tests
+
+A stand-in for the emulator and one for curl. Tests hold that no start has a port without a token; that the token is
+nowhere but in curl's pipe; that a link, another's file, an old file and a wrong process are refused; that sizes that
+lie and a stream cut short do no harm; that a finger is lifted at every end; that an emulator outlives oso's restart;
+and that opening a project starts nothing. No test starts a real emulator.
+
+## Changes to accepted ADRs
+
+Each passage stays as written. What holds now follows it, each from the step that builds it.
+
+- [ADR 0357](0357-a-device-pane.md), "**Android comes after iOS.** Nothing is downloaded for it now, and it gets an ADR of
+  its own": this is that ADR. oso still downloads nothing.
+- ADR 0357, "**No port, no download and no Accessibility permission.** oso and the helper talk over pipes and shared
+  memory": holds, with one exception, from step 3. For an emulator the helper speaks to the emulator's own port, on loopback
+  alone, through `curl`. oso and the helper still talk over pipes and shared memory, and oso opens no port.
+- ADR 0357, step 6, "Android emulators, real devices, macOS and the web are as before": no longer for emulators, from step 6.
+- [ADR 0343](0343-dart-and-flutter.md), "An emulator chosen is started, and becomes the device once it is up", and "An emulator
+  chosen is waited for for 3 minutes, asking again every 5 s, and then becomes the device": from step 6 oso starts it itself
+  on macOS, in the pane and without a window, and not through `emulator.launch`. The waits are ADR 0357's. On other systems
+  nothing changes.
+- [ADR 0191](0191-local-tools-and-services.md), "**The transport moves out of `dictation::api` into a module of its own**,
+  `loopback`, which dictation and enghi share": they still do. The device helper is a program of its own, with a transport
+  of its own from step 3. It keeps `loopback`'s rules but for these: HTTP/2; bodies that are gRPC's bytes and not JSON; the
+  configuration through a pipe other than standard input, which carries the bytes; and, for the frames and the input alone,
+  no time limit and no size limit, as those two calls last as long as the picture.
+
+## Consequences
+
+- oso rests on an interface that Google calls experimental and may change, as it rests on a private one for iOS. A new
+  engine may not have it.
+- The person needs an SDK with the emulator, and a device made in it. oso says what is missing and does not fetch it.
+- An emulator that is on takes some 4 GB of memory, also while no window shows it.
+- Android has hint letters and taps by agents later than iOS, or not at all if the listing proves too slow.
+- `security.md` gets the port, the token, the emulator's start and, from step 8, `adb`.
+
+## Alternatives considered
+
+- **A program pushed to the device over `adb`:** it also works on real devices. It needs `adb` from the first step, a
+  program that oso ships, and a video decoder.
+- **`adb` alone:** some 25 frames a second, and a process for each touch.
+- **Capturing the emulator's window:** it must be open, needs the Screen Recording permission and takes no input.
+- **A small client of oso's own for the port:** fewer processes, but the first network code in oso.
+- **A gRPC library:** many crates, of the kinds ADR 0010 bans.
+- **Letting Flutter start the emulator:** it opens its own window.
