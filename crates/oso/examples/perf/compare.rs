@@ -35,7 +35,7 @@ const FREEZE: Threshold = gate(3.0, 100.0);
 /// the baseline before it, since the two can run on different machines (ADR 0123). The
 /// other keys on the screen of mixed text, in windows, prompts and the input method, take
 /// the thresholds of the key or typing there; `DEL` takes typing's on each file.
-const LINUX: [(&str, Threshold); 35] = [
+const LINUX: [(&str, Threshold); 36] = [
     ("key_p50_ms", gate(3.5, 0.75)),
     ("key_p99_ms", gate(5.5, 2.5)),
     ("type_p99_ms", gate(3.0, 2.0)),
@@ -44,6 +44,7 @@ const LINUX: [(&str, Threshold); 35] = [
     ("prompt_type_p99_ms", gate(3.0, 2.0)),
     ("mx_type_p99_ms", gate(3.0, 2.0)),
     ("mx_opening_type_p99_ms", gate(3.0, 2.0)),
+    ("composer_showing_type_p99_ms", gate(3.0, 2.0)),
     ("file_prompt_type_p99_ms", gate(3.0, 2.0)),
     ("win4_key_p99_ms", gate(5.5, 2.5)),
     ("win4_type_p99_ms", gate(3.0, 2.0)),
@@ -76,7 +77,7 @@ const LINUX: [(&str, Threshold); 35] = [
     ("line_trip_max_ms", FREEZE),
     ("dev_build_ms", gate(2.0, 1400.0)),
 ];
-const MACOS: [(&str, Threshold); 35] = [
+const MACOS: [(&str, Threshold); 36] = [
     ("key_p50_ms", gate(3.0, 1.5)),
     ("key_p99_ms", gate(6.5, 12.0)),
     ("type_p99_ms", gate(3.0, 4.0)),
@@ -85,6 +86,7 @@ const MACOS: [(&str, Threshold); 35] = [
     ("prompt_type_p99_ms", gate(3.0, 4.0)),
     ("mx_type_p99_ms", gate(3.0, 4.0)),
     ("mx_opening_type_p99_ms", gate(3.0, 4.0)),
+    ("composer_showing_type_p99_ms", gate(3.0, 4.0)),
     ("file_prompt_type_p99_ms", gate(3.0, 4.0)),
     ("win4_key_p99_ms", gate(6.5, 12.0)),
     ("win4_type_p99_ms", gate(3.0, 4.0)),
@@ -118,7 +120,7 @@ const MACOS: [(&str, Threshold); 35] = [
 /// (ADR 0124), `C-x C-f`, `C-x o` and `RET` with indentation were measured again and are at
 /// that minimum; a line set from an earlier set of runs keeps the wider gate. The build is
 /// timed without a GPU, so its line is the runner's and stays unused.
-const REFERENCE_MAC: [(&str, Threshold); 35] = [
+const REFERENCE_MAC: [(&str, Threshold); 36] = [
     ("key_p50_ms", gate(1.5, 1.0)),
     ("key_p99_ms", gate(1.5, 1.0)),
     ("type_p99_ms", gate(1.5, 1.0)),
@@ -127,6 +129,7 @@ const REFERENCE_MAC: [(&str, Threshold); 35] = [
     ("prompt_type_p99_ms", gate(1.5, 1.0)),
     ("mx_type_p99_ms", gate(1.5, 1.0)),
     ("mx_opening_type_p99_ms", gate(1.5, 1.0)),
+    ("composer_showing_type_p99_ms", gate(1.5, 1.0)),
     ("file_prompt_type_p99_ms", gate(1.5, 1.0)),
     ("win4_key_p99_ms", gate(1.5, 1.0)),
     ("win4_type_p99_ms", gate(1.5, 1.0)),

@@ -21,6 +21,7 @@ use crate::report::{Gpu, Report, max, median, percentile};
 
 mod cjk_page;
 mod compose;
+mod composer;
 mod conversations;
 mod dired;
 mod edits;
@@ -156,8 +157,8 @@ impl Lcg {
 
 /// Runs only the phase named `phase`, to try one out: `lsp`, the typing with a language server
 /// attached, `cjk_page`, the paging through CJK text, `first_colour`, the first screen with
-/// colour of large files, `opening`, the typing into `M-x` as its float opens, or `moving`, the
-/// typing beside a picture that moves.
+/// colour of large files, `opening`, the typing into `M-x` as its float opens, `composer`, the typing
+/// into a session's composer as it shows, or `moving`, the typing beside a picture that moves.
 pub fn run_only(exe: &Path, scale: &Scale, phase: &str) -> Result<Report, String> {
     let mut report = Report::new();
     report.commit = commit();
@@ -167,9 +168,10 @@ pub fn run_only(exe: &Path, scale: &Scale, phase: &str) -> Result<Report, String
         "first_colour" => first_colour::first_colour(exe, scale.opens, &mut report)?,
         "moving" => moving::moving(exe, scale, &mut report)?,
         "opening" => opening::opening(exe, scale.key_runs, scale.keys / 8, &mut report)?,
+        "composer" => composer::composer(exe, scale.key_runs, scale.keys / 8, &mut report)?,
         _ => {
             return Err(format!(
-                "--only knows `lsp`, `cjk_page`, `first_colour`, `moving` and `opening`, not `{phase}`"
+                "--only knows `lsp`, `cjk_page`, `first_colour`, `moving`, `opening` and `composer`, not `{phase}`"
             ));
         }
     }
@@ -192,6 +194,9 @@ pub fn run_all(exe: &Path, scale: &Scale) -> Result<Report, String> {
     wrote.map_err(|e| format!("{}: {e}", mixed.display()))?;
     key_latency(exe, &mixed, scale, &mut report)?;
     opening::opening(exe, scale.key_runs, scale.keys / 8, &mut report)?;
+    if cfg!(unix) {
+        composer::composer(exe, scale.key_runs, scale.keys / 8, &mut report)?;
+    }
     windows::windows(exe, &mixed, &dir, scale, &mut report)?;
     folds::folds(exe, scale.key_runs, scale.keys / 2, &mut report)?;
     finding::finding(exe, scale.key_runs, scale.keys, &mut report)?;

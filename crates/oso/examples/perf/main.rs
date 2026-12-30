@@ -23,7 +23,7 @@ use std::process::ExitCode;
 
 const USAGE: &str = "\
 usage:
-  perf run --oso PATH [--out FILE] [--quick] [--only lsp|cjk_page|first_colour|moving|opening]
+  perf run --oso PATH [--out FILE] [--quick] [--only lsp|cjk_page|first_colour|moving|opening|composer]
            [--hertz N] [--halved]
   perf compare BASE NEW [--summary FILE]
   perf build-time [--runs N] [--out FILE]
@@ -34,7 +34,8 @@ run         benchmarks the app at PATH, an optimized build with the dev feature;
             --only first_colour only the first screen with colour of large files,
             --only moving only the typing beside a picture that moves, on a display that
             refreshes N times a second (60), --halved with a quarter of its pixels,
-            --only opening only the typing into M-x as its float opens
+            --only opening only the typing into M-x as its float opens,
+            --only composer only the typing into a session's composer as it shows
 compare     compares two results; a missing BASE passes with a note
 build-time  times the incremental dev build of the tip crate, from the
             workspace root; it edits one source file and puts it back, so it

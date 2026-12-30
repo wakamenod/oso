@@ -453,7 +453,7 @@ fn bytes(app: &mut App) -> Result<u64, String> {
 
 /// The record's line that trusts `root`: its path, device and inode (ADR 0114).
 #[cfg(unix)]
-fn record_line(root: &Path) -> Result<String, String> {
+pub(super) fn record_line(root: &Path) -> Result<String, String> {
     use std::os::unix::fs::MetadataExt;
     let meta = std::fs::metadata(root).map_err(|e| format!("{}: {e}", root.display()))?;
     Ok(format!(
@@ -465,11 +465,11 @@ fn record_line(root: &Path) -> Result<String, String> {
 }
 
 #[cfg(not(unix))]
-fn record_line(_: &Path) -> Result<String, String> {
+pub(super) fn record_line(_: &Path) -> Result<String, String> {
     Err("the record of trusted projects is written on Unix only".to_owned())
 }
 
-fn utf8(path: &Path) -> Result<&str, String> {
+pub(super) fn utf8(path: &Path) -> Result<&str, String> {
     path.to_str()
         .ok_or_else(|| format!("{} is not UTF-8", path.display()))
 }
