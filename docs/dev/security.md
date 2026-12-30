@@ -1081,6 +1081,17 @@ features beyond the browser (T11).
   the build and the tests are the project's code, and another program of the person's own could change the script between the look and the
   start, as it could change oso's other files.
 
+  **A Maven project's tests** run by the project's own `mvnw`, else by the `mvn` of `PATH`, never one in the project, under the rules for Gradle above.
+  **`mvnw` may download the Maven that `.mvn/wrapper/maven-wrapper.properties` names, from the address written there, and run it;** the build may
+  download packages and plugins, and runs them. The prompt says that it may download. They get the variables that `M-&` does, and `JAVA_HOME` and
+  `MAVEN_USER_HOME`. A test's name and those of its class and package stand in one word, `-Dtest=…`, and hold only letters, digits, `_` and `$`; the test's
+  own name may have plain blanks between them, as Kotlin's do. oso hands that word over as one argument and starts no shell of its own, but `mvnw` and
+  `mvn` are shell scripts. Those of Maven 3.6.3 and 3.9.9, and `mvnw`, pass each argument on whole and do not read it again as a command (by
+  their source). One that did would run no command of the name's, as these signs make none, but a `$` could take in a variable's value, and of a
+  name like `adds deploy` Maven would run `deploy` as a step of the build. Maven 4 was not tried. The
+  names of the directories after `-pl` only letters, digits, `_`, `-` and `.`, with a letter, a digit or `_` first. Another sign runs nothing. oso
+  reads each `pom.xml` from the file up to the root as text, to 1 MiB each, for the parts it names.
+
   **A CMake project's tests** run by two programs, `cmake --build build` and, only if it ended with 0 and was not stopped, `ctest`, both
   from `PATH` and never the project's, under the rules for `cargo` and `go` above. The prompt of the first time shows both. The project's
   trust is looked at again before each, and a stop reaches the one that runs. They run where the nearest `build/CMakeCache.txt` is, no

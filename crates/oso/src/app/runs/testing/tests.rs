@@ -312,6 +312,38 @@ fn a_gradle_row_says_all_that_runs_and_what_it_may_get() {
     assert_eq!(all.text, format!("./gradlew test --rerun --continue {own}"));
 }
 
+#[test]
+fn a_maven_row_says_its_part_and_the_nearest_build_counts() {
+    let files = [
+        ("pom.xml", "<module>a</module>"),
+        ("a/pom.xml", ""),
+        ("a/src/test/java/OneTest.java", ""),
+        ("b/build.gradle", ""),
+    ];
+    let project = Project::new("maven", &files);
+    let mut one = test("adds", 0..1);
+    one.modules = vec!["OneTest".into()];
+    let one = Wanted::One(one, 1);
+    let row = project.row("a/src/test/java/OneTest.java", &one).unwrap();
+    let rest = "-pl a -am '-Dsurefire.failIfNoSpecifiedTests=false'";
+    assert_eq!(
+        row.text,
+        format!("mvn -B test '-Dtest=OneTest#adds' {rest}")
+    );
+    assert_eq!(row.one.as_deref(), Some("OneTest.adds"));
+    assert_eq!(row.file, "pom.xml, may get packages");
+    std::fs::write(project.0.join("mvnw"), "").unwrap();
+    let all = project.row("a/notes.md", &Wanted::All).unwrap();
+    assert_eq!(all.text, "./mvnw -B test --fail-at-end");
+    assert!(all.file.contains("may download Maven"), "{}", all.file);
+    // Gradle's build is nearer there, and goes first where both are.
+    let gradle = |file: &str| project.row(file, &Wanted::All).unwrap().tests;
+    assert_eq!(gradle("b/notes.md"), Some(TestTool::Gradle));
+    std::fs::write(project.0.join("build.gradle"), "").unwrap();
+    assert_eq!(gradle("notes.md"), Some(TestTool::Gradle));
+    assert_eq!(gradle("a/notes.md"), Some(TestTool::Maven));
+}
+
 /// The row says both programs, and a C file's own tests are not known.
 #[test]
 fn a_row_of_cmake_s_says_the_build_and_the_tests_after_it() {
@@ -391,6 +423,7 @@ fn the_first_prompt_draws_the_whole_command_and_what_is_said_of_it() {
             packages: Vec::new(),
         },
         TestTool::Gradle,
+        TestTool::Maven,
     ];
     let path = format!("/Users/me/{}/oso.gradle", "long-name/".repeat(9));
     let long = [
@@ -417,4 +450,19 @@ fn the_first_prompt_draws_the_whole_command_and_what_is_said_of_it() {
     let all = project.row("notes.md", &Wanted::All).unwrap();
     assert!(all.file.contains("may download Gradle"), "{}", all.file);
     is_drawn_whole(&all);
+    let files = [
+        ("pom.xml", "<module>a</module>"),
+        ("mvnw", ""),
+        ("a/pom.xml", ""),
+        ("a/src/test/java/OneTest.java", ""),
+    ];
+    let project = Project::new("drawn-maven", &files);
+    let mut one = test("adds", 0..1);
+    one.modules = vec!["OneTest".into()];
+    for wanted in [Wanted::All, Wanted::One(one, 1)] {
+        let row = project.row("a/src/test/java/OneTest.java", &wanted);
+        let row = row.unwrap();
+        assert!(row.file.contains("may download Maven"), "{}", row.file);
+        is_drawn_whole(&row);
+    }
 }

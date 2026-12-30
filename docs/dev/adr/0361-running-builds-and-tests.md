@@ -558,6 +558,28 @@ Built on 2026-12-30 from trials of Gradle 9.9.4 with JUnit 5 and Kotlin 2.5.0 on
 - **Not tried:** TestNG, a Gradle older than 9.9.4, and Kotlin's compiler in a background process of its own.
 - **Not done:** Android's and Kotlin Multiplatform's test tasks, which have other names; Windows, where `gradlew` is another file.
 
+## Step 7e, as built: the tests of a Maven project
+
+Built on 2026-12-30 from a trial of Maven 3.10.3, its test plugin 3.7.0 and JUnit 5 on a Mac, in a sandbox with no network.
+
+- **The program** is the project's own `mvnw`, the nearest above the file, else `mvn` from `PATH` (the author, 2026-12-29), by the rules for
+  `gradlew`. Where a directory has a build of both tools, Gradle's runs; else the nearest one does.
+- **The command** is `-B test -Dtest=p.OneTest#adds`, from the top of the build. For a file in a part of it, `-pl a -am` builds that part and those
+  it needs: from the part's own directory Maven takes the others as they were installed last. The top is found by the parts that each
+  `pom.xml` names. A file runs by its classes, and all of the tests by `-B test --fail-at-end`.
+- **A test's name** may have plain blanks within it, as Kotlin's do (tried). With another sign than those, letters, digits, `_` and `$` it runs
+  nothing at the cursor, as `#`, `,`, `+` and `*` have a meaning for Maven.
+- **The end alone is not enough:** with no such test in a class that is there, Maven ends with 0. oso says `No test ran`.
+- **A test's program that ends early** is told by its class, as cargo's is.
+- **Places:** Maven's errors are `/w/BadTest.java:[4,31]`, and of Kotlin's compiler `file:///w/BadTest.kt:5:14`; every run's output is now read
+  for both. What it says again as it ends is a note.
+- **`mvnw` and `mvn` are shell scripts.** oso hands them each word as one argument, and they pass it on whole (tried with `mvn` of 3.10.3
+  and `mvnw` of 3.3.4 and 3.4.0; by the source of `mvn` of 3.6.3 and 3.9.9).
+- **`--fail-at-end`** goes on after a part that failed, where Maven would end there. It leaves out a part that needs one that failed (tried). `-am` with a test's name needs
+  `-Dsurefire.failIfNoSpecifiedTests=false`: without it the run fails in the first part that has no such test (tried).
+- **Not tried:** an `mvnw` that downloads its Maven from the network, TestNG, Maven 4, and Kotlin's compiler in a background process of its own.
+- **Not done:** the tests of Maven's plugin for whole systems, in classes such as `OrderIT`, run only if asked for by their file or name; Windows.
+
 ## Step 8a, as built: the person's own commands
 
 Built on 2026-12-29. What `oso-restart` hands over is a step of its own.

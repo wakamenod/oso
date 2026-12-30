@@ -44,14 +44,14 @@ fn each_pattern_is_one_the_crate_takes() {
         made,
         jest,
         java,
-        kotlin,
+        compiler: [kotlin, maven],
         dart: [dart, frame],
         head,
         after,
     } = Patterns::new();
     for pattern in [
-        place, arrow, absolute, python, assertion, call, made, jest, java, kotlin, dart, frame,
-        head, after,
+        place, arrow, absolute, python, assertion, call, made, jest, java, kotlin, maven, dart,
+        frame, head, after,
     ] {
         assert!(pattern.is_some());
     }
@@ -158,6 +158,24 @@ fn an_error_of_kotlin_s_compiler_in_gradle_counts_once() {
     assert_eq!(errors.collect::<Vec<_>>(), expected);
 }
 
+/// As Maven wrote them; its list of failures names tests, and its own calls are no errors.
+#[test]
+fn an_error_that_maven_tells_counts_once() {
+    let text = "[ERROR] /w/BadTest.java:[4,31] 不適合な型\n[WARNING] /w/A.java:[1,2] old\n\
+        [ERROR] Failed to execute goal a.b:c:3.1.0:testCompile on project bad: no\n\
+        [ERROR] /w/BadTest.java:[4,31] 不適合な型\n";
+    let of = |path: &str, line, column, bad| (path.to_owned(), line, Some(column), bad);
+    let expected = [
+        of("/w/BadTest.java", 4, 31, Error),
+        of("/w/A.java", 1, 2, Warning),
+        of("/w/BadTest.java", 4, 31, Note),
+    ];
+    assert_eq!(named(text), expected);
+    let none = "[ERROR]   OneTest.addsBadly:11 in words\n[ERROR]   OneTest.deep expected: x.y:3\n\
+        [ERROR] \tat org.x.Fork.fork(Fork.java:747)\n";
+    assert_eq!(named(none), []);
+}
+
 /// The form is from the previews' drawings, which read the same compiler.
 #[test]
 fn an_error_of_kotlin_s_compiler_is_a_place() {
@@ -168,6 +186,20 @@ fn an_error_of_kotlin_s_compiler_is_a_place() {
         ("/w/A.kt".to_owned(), 3, Some(5), Warning),
     ];
     assert_eq!(named(&text), expected);
+}
+
+/// Under Maven it writes them so, with the file as an address, and Maven says them again as it ends.
+#[test]
+fn an_error_of_kotlin_s_compiler_under_maven_is_a_place() {
+    let (bad, path) = address("w/a%20b/BadTest.kt");
+    let error =
+        format!("[ERROR] {bad}:5:14 Initializer type mismatch: expected 'Int', actual 'String'.\n");
+    let text = format!(
+        "{error}[ERROR] BUILD FAILURE\n[ERROR] Failed to execute goal org.jetbrains.kotlin:kotlin-maven-plugin:2.5.0:test-compile (t) \
+         on project ktbad: Compilation failure: Compilation failure: \n{error}"
+    );
+    let told = |bad| (path.clone(), 5, Some(14), bad);
+    assert_eq!(named(&text), [told(Error), told(Note)]);
 }
 
 /// None in a package or in Dart itself is a place, and prose that ends as one is none.

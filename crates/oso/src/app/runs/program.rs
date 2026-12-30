@@ -6,8 +6,8 @@
 //!
 //! - A program is one of a few names that `PATH` finds, never one in the project, but for Python, whose
 //!   tests the project's own `.venv` runs, or for a worktree with none its main repository's; and for
-//!   vitest and jest, which are the project's own in `node_modules/.bin`. A project's own `gradlew` goes before the
-//!   `gradle` of `PATH`. Dart's and Flutter's are of the
+//!   vitest and jest, which are the project's own in `node_modules/.bin`. A project's own `gradlew` or `mvnw` goes before the
+//!   `gradle` or `mvn` of `PATH`. Dart's and Flutter's are of the
 //!   SDK which Dart's server is of (`flutter/find.rs`).
 //! - The person's own command of `[run]` names its program, on `PATH` or by an absolute path, and never one in
 //!   the project.
@@ -73,7 +73,7 @@ pub(in crate::app) struct Package {
     name: &'static str,
 }
 
-/// The script by which a project brings its own build tool: `gradlew`.
+/// The script by which a project brings its own build tool: `gradlew` or `mvnw`.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub(in crate::app) struct Wrapper {
     /// The directory, below the root, that has it.
@@ -314,6 +314,9 @@ impl Program {
             | Self::Named("gradle") => ["JAVA_HOME", "GRADLE_USER_HOME"]
                 .map(str::to_owned)
                 .to_vec(),
+            Self::Wrapper(Wrapper { name: "mvnw", .. }) | Self::Named("mvn") => {
+                ["JAVA_HOME", "MAVEN_USER_HOME"].map(str::to_owned).to_vec()
+            }
             _ => Vec::new(),
         }
     }

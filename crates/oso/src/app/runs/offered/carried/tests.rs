@@ -116,6 +116,7 @@ fn every_tool_comes_back() {
             ],
         },
         TestTool::Gradle,
+        TestTool::Maven,
     ];
     for one in all {
         assert_eq!(tool(&tool_words(&one)), Some(one));

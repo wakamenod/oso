@@ -16,6 +16,7 @@ use super::starts::{project, record_line};
 mod cmake;
 mod gradle;
 mod haskell;
+mod maven;
 mod own;
 mod restart;
 mod swift;
@@ -165,6 +166,18 @@ impl Flow {
             assert!(!late, "{:?}, not {runs:?}", read());
             std::thread::sleep(Duration::from_millis(50));
         }
+    }
+
+    /// Waits in the other window until it shows the tests that failed, and comes back. The output's window is there
+    /// before the run ends, and it keeps the output if a key moves its cursor by then.
+    fn shows_failures(&mut self) {
+        self.app
+            .wait_for("the run's window", |state| windows(state) == 2);
+        self.app.send_keys("C-x o");
+        self.app.wait_for("the failures' window", |state| {
+            state["buffer"]["name"] == TESTS
+        });
+        self.app.send_keys("C-x o");
     }
 
     /// Asks for a test with `keys` until its command shows: the tests of a file are found on a thread.
