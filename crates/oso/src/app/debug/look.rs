@@ -31,6 +31,10 @@ const VARIABLES: [&str; 1] = ["DEVELOPER_DIR"];
 /// Has Python write no file beside what the adapter loads, as in the toolchain. The program gets it too.
 const NO_FILES: (&str, &str) = ("PYTHONDONTWRITEBYTECODE", "1");
 
+/// Said of a program that cargo put where none is debugged.
+const BUILT_OUTSIDE: &str = "Not debugged: cargo builds outside the project \
+     (CARGO_TARGET_DIR or build.target-dir)";
+
 /// A look, for the start of this number.
 #[derive(Debug)]
 pub struct Looked {
@@ -69,7 +73,12 @@ pub(super) fn look(start: u64, root: &Path, wanted: &Wanted, files: Vec<BuiltFil
     };
     Looked {
         start,
-        program: (wanted.program.as_deref()).map(|named| program::look(root, named)),
+        program: (wanted.program.as_deref()).map(|named| {
+            program::look(root, named).map_err(|why| {
+                let of_cargo = wanted.by_cargo && why.ends_with(program::OUTSIDE);
+                if of_cargo { BUILT_OUTSIDE.into() } else { why }
+            })
+        }),
         directory: directory.map(|_| ()),
         unused,
         files: (files.into_iter())
@@ -154,6 +163,10 @@ pub(super) fn gate(
         let runs_in = program::directory(&root, &named.below)?;
         let mut launch = Launch::lldb(&program.path, &named.args, &runs_in)
             .map_err(|_| "The program's path is not UTF-8".to_owned())?;
+        // Cargo gives it to what it runs, and tests often look for their files by it.
+        if let Some(package) = named.package.as_ref().and_then(|package| package.to_str()) {
+            launch = launch.with_variable("CARGO_MANIFEST_DIR", package);
+        }
         let mut set = Vec::new();
         if let Some(rust) = rust {
             // Looked at again, as without oso's own a wrong variant could be shown.

@@ -34,6 +34,8 @@ pub enum DebugRequest {
     /// Debug the program that `line` names with its arguments, in the project `buffer` is in, once the
     /// build is known.
     Start { buffer: BufferId, line: String },
+    /// Debug the test at the cursor of `buffer`; with `show`, show its line first.
+    Test { buffer: BufferId, show: bool },
     /// The prompt for that line opened from `buffer`, in a trusted project: list the project's programs.
     Offer { buffer: BufferId, prompt: PromptId },
     /// Run `command` first for the program that waits for it, or nothing if it is empty.

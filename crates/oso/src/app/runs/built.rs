@@ -1,4 +1,4 @@
-//! What `cargo build --message-format=json-render-diagnostics` wrote (ADR 0371): which programs it built,
+//! What `cargo build` or `cargo test --no-run` with `--message-format=json-render-diagnostics` wrote (ADR 0371): which programs it built,
 //! told in lines of JSON between the lines for a person.
 //!
 //! Must not depend on: the editor, the file system, threads or processes.
@@ -7,7 +7,7 @@
 //! - A program's path is only what cargo says: the caller looks at the file.
 //! - Cargo writes one that it did not compile again too, and says that it is `fresh`.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
@@ -24,6 +24,12 @@ pub(crate) struct Built {
     pub path: PathBuf,
     /// Whether this build compiled it, so that it is of the files as they were during it.
     pub compiled: bool,
+    /// Whether it is a program of tests, with the harness that runs them.
+    pub tests: bool,
+    /// The file that it begins in.
+    pub from: PathBuf,
+    /// The directory of its package.
+    pub package: PathBuf,
 }
 
 /// Reads the output of one build.
@@ -63,7 +69,8 @@ impl Reader {
 /// The program that `message` tells of: none for a library, or for a build script, which no one asked for.
 fn built(message: &Value) -> Option<Built> {
     let kinds = message["target"]["kind"].as_array()?;
-    if !(kinds.iter()).any(|kind| kind == "bin" || kind == "example") {
+    let tests = message["profile"]["test"] == true;
+    if !tests && !(kinds.iter()).any(|kind| kind == "bin" || kind == "example") {
         return None;
     }
     Some(Built {
@@ -71,7 +78,16 @@ fn built(message: &Value) -> Option<Built> {
         path: message["executable"].as_str()?.into(),
         // One that does not say so is not taken as compiled.
         compiled: message["fresh"] == false,
+        tests,
+        from: path_of(&message["target"]["src_path"]),
+        package: (path_of(&message["manifest_path"]).parent())
+            .map_or_else(PathBuf::new, Path::to_owned),
     })
+}
+
+/// The path that `said` is; an empty one if it is none.
+fn path_of(said: &Value) -> PathBuf {
+    said.as_str().map_or_else(PathBuf::new, PathBuf::from)
 }
 
 #[cfg(test)]

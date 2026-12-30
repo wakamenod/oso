@@ -17,6 +17,9 @@ use oso_platform::process::Executable;
 use crate::app::flutter::split;
 use crate::loader::stamp_of;
 
+/// What is said of a program under no root.
+pub(super) const OUTSIDE: &str = "is outside the project";
+
 /// What a person named.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Named {
@@ -25,6 +28,10 @@ pub(super) struct Named {
     pub args: Vec<String>,
     /// Where it runs, from the root; empty for the root itself.
     pub below: String,
+    /// What it is called for a person, if it runs tests: the one test, or cargo's name of the program.
+    pub tests: Option<String>,
+    /// The directory of its package, if cargo built it.
+    pub package: Option<PathBuf>,
 }
 
 impl Named {
@@ -40,6 +47,8 @@ impl Named {
                 program,
                 args: words.collect(),
                 below: String::new(),
+                tests: None,
+                package: None,
             }),
             _ => Err("No program was named"),
         }
@@ -64,7 +73,7 @@ pub(super) fn look(root: &Path, named: &str) -> Result<Program, String> {
     let root = fs::canonicalize(root).map_err(|_| "The project is not there".to_owned())?;
     let path = fs::canonicalize(root.join(named)).map_err(|_| says("is not there"))?;
     if !path.starts_with(&root) {
-        return Err(says("is outside the project"));
+        return Err(says(OUTSIDE));
     }
     let metadata = fs::metadata(&path).map_err(|_| says("cannot be read"))?;
     if !metadata.is_file() {

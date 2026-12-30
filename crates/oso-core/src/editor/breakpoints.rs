@@ -123,6 +123,12 @@ impl Editor {
         self.list_places(root, places)
     }
 
+    /// Whether a file under `root`, open or closed, has a breakpoint.
+    pub fn has_breakpoint(&self, root: &Path) -> bool {
+        let places = self.breakpoint_places(root);
+        !places.files.is_empty() || places.left_out > 0
+    }
+
     /// The places of the breakpoints under `root`: open files first, then closed ones, each by path.
     pub(super) fn breakpoint_places(&self, root: &Path) -> ListedPlaces {
         let mut open: Vec<(&Path, BufferId, &Buffer)> = (self.buffers())

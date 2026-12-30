@@ -181,6 +181,16 @@ the one for enums, so an enum shows its variants as raw parts, with none marked 
 - Without a toolchain, or with one inside the project, the program is debugged without them, and its output says so and why.
 - What LLDB repeats of a file of commands is left out of the output. What a command answered stays.
 
+**The test at the cursor** (step 3; the author, 2026-12-30, for the last four points), in Rust alone:
+
+- `debug-test-at-point`, `C-c b t`, takes the test that `run-test-at-point` would run (ADR 0361) and makes a line of it, `cargo test --lib -- a::tests::adds --exact --include-ignored`. `debug` takes
+  such a line typed too. `cargo test --no-run` builds it, and the one program of tests that cargo names runs that test alone, one thread at a time.
+- Where a file below `src/` can be in the library or in `src/main.rs`, the one that declares its module is taken. If both do or neither does, it is the library, and the output says so.
+- The program gets `CARGO_MANIFEST_DIR`, as cargo gives it. So does the program of a `cargo run`.
+- It stops at breakpoints alone, and with none set oso says so.
+- A test marked `#[ignore]` runs, as the person asked for it.
+- The line shows before it runs the first time in a project. That is once for running tests with cargo and debugging them together.
+
 The text for `security.md`, each start of a process, and the file for breakpoints go to the author when they are written.
 
 ### Steps

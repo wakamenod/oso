@@ -12,6 +12,8 @@
 //!   person says that it was built from the files as they are. Else no breakpoint is sent.
 //! - A question left with `C-g` gives the start up. One start waits at a time: another takes its place.
 
+use std::path::Path;
+
 use oso_core::buffer::{BufferId, DiskState};
 use oso_core::editor::BuiltFile;
 use oso_core::minibuffer::PromptId;
@@ -23,7 +25,7 @@ use super::program::{Named, Program};
 use super::rust::Formatters;
 use super::{Done, MAX_SESSIONS};
 use crate::app::App;
-use crate::app::runs::{Asked, Built};
+use crate::app::runs::{Asked, Built, TestLine};
 use crate::commands::debug::{BUILD, MADE, MADE_ANSWERS, REPLACE};
 use crate::git::TrustedRoot;
 
@@ -35,6 +37,8 @@ pub(super) struct Starting {
     named: Option<Named>,
     /// The `cargo run` that was typed, if it was one.
     cargo: Option<CargoRun>,
+    /// The test at the cursor whose line that is.
+    test: Option<TestLine>,
     /// Whether cargo compiled the program in this start's build, once it told.
     compiled: Option<bool>,
     stage: Stage,
@@ -75,13 +79,19 @@ struct Ready {
 
 impl App {
     /// `debug`: starts the program that `line` names, in the project of `buffer`.
-    pub(super) fn debug(&mut self, buffer: BufferId, line: String) {
+    pub(super) fn debug(&mut self, buffer: BufferId, line: &str) {
+        let test = self.shown_test(line);
+        self.debug_line(buffer, line, test);
+    }
+
+    /// [`Self::debug`], where `line` is that of `test`, the one at the cursor, if it is given.
+    pub(super) fn debug_line(&mut self, buffer: BufferId, line: &str, test: Option<TestLine>) {
         if cfg!(windows) {
             return self.editor.echo("oso does not debug on Windows yet");
         }
-        let (named, cargo) = match CargoRun::of(&line) {
+        let (named, cargo) = match CargoRun::of(line) {
             Ok(Some(run)) => (None, Some(run)),
-            Ok(None) => match Named::of(&line) {
+            Ok(None) => match Named::of(line) {
                 Ok(named) => (Some(named), None),
                 Err(why) => return self.editor.echo(why),
             },
@@ -96,6 +106,9 @@ impl App {
         let question = here.map(|live| format!("{} is being debugged here. End it?", live.name()));
         if question.is_none() && self.debugger.live.len() >= MAX_SESSIONS {
             return (self.editor).echo(format!("{MAX_SESSIONS} programs are being debugged"));
+        }
+        if let Some(test) = &test {
+            self.test_begins(&root, test.clone());
         }
         self.debugger.last += 1;
         let number = self.debugger.last;
@@ -112,6 +125,7 @@ impl App {
             trust,
             named,
             cargo,
+            test,
             compiled: None,
             stage,
         });
@@ -252,18 +266,29 @@ impl App {
             return Ok(());
         };
         if let Some(run) = &of.cargo {
-            let program = match cargo::only(built) {
-                Ok(program) => program,
-                Err(why) => {
-                    *starting = None;
-                    return Err(why);
-                }
+            let program =
+                match cargo::only(built, run.tests, of.test.as_ref().and_then(|of| of.from)) {
+                    Ok(program) => program,
+                    Err(why) => {
+                        *starting = None;
+                        return Err(why);
+                    }
+                };
+            let from_root = |path: &Path| {
+                let path = path.strip_prefix(of.trust.path()).unwrap_or(path);
+                path.display().to_string()
             };
-            let path = (program.path.strip_prefix(of.trust.path())).unwrap_or(&program.path);
             of.named = Some(Named {
-                program: path.display().to_string(),
+                program: from_root(&program.path),
                 args: run.args.clone(),
-                below: run.below.clone(),
+                // As cargo does: tests run where their package is, a program where cargo does.
+                below: if run.tests {
+                    from_root(&program.package)
+                } else {
+                    run.below.clone()
+                },
+                tests: (run.tests).then(|| run.one().unwrap_or(&program.name).to_owned()),
+                package: Some(program.package.clone()),
             });
             of.compiled = Some(program.compiled);
         }
@@ -435,6 +460,7 @@ impl App {
             rust,
             ..
         } = ready;
+        unused.extend(starting.test.and_then(|test| test.note));
         let rust = rust.and_then(|found| {
             let why = |why| unused.push(format!("Rust's values are shown as raw parts: {why}."));
             found.map_err(why).ok()
@@ -465,7 +491,7 @@ impl App {
     }
 
     /// Gives up the start that waits for `root`; whether there was one.
-    pub(super) fn no_start(&mut self, root: &std::path::Path) -> bool {
+    pub(super) fn no_start(&mut self, root: &Path) -> bool {
         (self.debugger.starting)
             .take_if(|starting| starting.trust.path() == root)
             .is_some()

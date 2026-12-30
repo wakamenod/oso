@@ -2248,7 +2248,11 @@ nothing. It was tried with a real debugger on macOS only; on Linux its tests use
   several programs, name one with `--bin`.
 - **The prompt lists the project's Rust programs** as such lines, those of your file's package first. `C-n` goes to one and `RET` debugs it; `TAB` takes the
   line to add arguments after `--`. A pattern of members that has more than `*` in it is not followed, and neither is a member that is one only as a dependency by path.
-- The program does not get what `cargo run` would give it: `CARGO_MANIFEST_DIR` and the variables of `[env]` in `.cargo/config.toml`. A `runner` there is not
+- **`t` debugs the test at the cursor** of a Rust file, the one that `C-c c t` would run, also if it is marked `#[ignore]`. The first time in a project the line shows, such as
+  `cargo test --lib -- cart::tests::adds --exact --include-ignored`, and `RET` debugs it, unless you ran the project's tests with cargo before; `C-u C-c b t` always shows it. It stops only at breakpoints, and oso says so if none is set. As it ends oso says `cart::tests::adds passed`,
+  `failed` or `No test ran`. You can type such a line after `C-c b d` too, if it comes to one program of tests. Tests in documentation and those of a crate of procedural macros are
+  not debugged.
+- The program gets `CARGO_MANIFEST_DIR` as from cargo, and nothing else that `cargo run` or `cargo test` would give it, such as the variables of `[env]` in `.cargo/config.toml`. A `runner` there is not
   used either. The program's output says so for the project's own settings, but not for those in your `~/.cargo`.
 - **Rust's values show as Rust has them:** a `String` as its text, a `Vec` with its length and parts, and an enum as its variant, `Some("seen")`. Where oso is not sure
   which variant an enum is, it says so and names those it can be, `not known: Minus or Zero`. A `u8` in an enum shows as a character. For this LLDB loads the formatters that come with your Rust

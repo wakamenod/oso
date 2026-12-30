@@ -26,6 +26,7 @@ use super::program::{Named, Program};
 use super::rust::Formatters;
 use super::shown::Fates;
 use super::stack::Head;
+use crate::app::runs::Tested;
 use crate::app::shell_command::text::Decoder;
 use crate::app::{App, UserEvent};
 use crate::git::TrustedRoot;
@@ -34,6 +35,9 @@ mod stops;
 
 pub use stops::StopPlace;
 use stops::{is_said, is_step};
+
+/// Said of a test that nothing stops.
+const NOWHERE: &str = " No breakpoint is set: C-c b b sets one";
 
 /// The most bytes of a program's name that are said.
 const MAX_NAME: usize = 60;
@@ -59,6 +63,8 @@ pub(super) struct Live {
     chosen: Option<i64>,
     ending: bool,
     text: Decoder,
+    /// What reads how its tests did, if it runs some.
+    tested: Option<Tested>,
     /// The rows sent for each file.
     sent: HashMap<PathBuf, Vec<u32>>,
     /// What became of them.
@@ -148,7 +154,10 @@ impl App {
         let root = trust.path().to_owned();
         self.debugger.last += 1;
         let number = self.debugger.last;
-        let name = oso_dap::limits::shown(&named.program, MAX_NAME);
+        let name = named.tests.as_ref().unwrap_or(&named.program);
+        let name = oso_dap::limits::shown(name, MAX_NAME);
+        let tested = named.tests.as_ref().map(|_| Tested::default());
+        let stops = tested.is_none() || self.editor.has_breakpoint(&root);
         let gate = look::gate(trust.clone(), named, program, adapter.to_owned(), rust);
         let waker = self.waker.clone();
         let wake = Box::new(move || {
@@ -178,7 +187,8 @@ impl App {
         self.editor.empty_debug_output(output);
         self.editor.append_debug_output(output, &head);
         self.editor.set_debugging(output, true);
-        self.editor.echo_withheld_text(starts(&name));
+        let nowhere = if stops { "" } else { NOWHERE };
+        self.editor.echo_withheld_text(starts(&name) + nowhere);
         self.debugger.live.push(Live {
             number,
             trust,
@@ -192,6 +202,7 @@ impl App {
             chosen: None,
             ending: false,
             text: Decoder::default(),
+            tested,
             sent: HashMap::new(),
             fates: Fates::default(),
             started: Instant::now(),
@@ -362,7 +373,13 @@ impl App {
             match one {
                 News::Output(OutputKind::Telemetry, _) => {}
                 News::Output(OutputKind::Adapter, said) if is_echo(&said) => {}
-                News::Output(_, said) => text += &live.text.feed(said.as_bytes()),
+                News::Output(kind, said) => {
+                    let said = live.text.feed(said.as_bytes());
+                    if let (Some(tested), OutputKind::Program) = (&mut live.tested, kind) {
+                        tested.read(&said);
+                    }
+                    text += &said;
+                }
                 News::Refused(what) => {
                     let what = oso_dap::limits::shown(&what, MAX_NAME);
                     text += &format!("(oso refused what the debugger asked for: {what})\n");
@@ -430,6 +447,14 @@ impl App {
                 (format!("{} is no longer debugged: {why}", live.name), true)
             }
         };
+        let told = match over {
+            // One that the person ended tells nothing of its test.
+            Over::Program(Some(code)) if !live.ending => {
+                (live.tested.take()).and_then(|tested| tested.end(*code, &live.name))
+            }
+            _ => None,
+        };
+        let said = told.unwrap_or(said);
         text += &format!("\n{said}\n");
         self.editor.append_debug_output(live.output, &text);
         self.editor.set_debugging(live.output, false);

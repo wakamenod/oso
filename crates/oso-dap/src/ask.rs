@@ -92,6 +92,18 @@ impl Launch {
         })))
     }
 
+    /// The same start, whose program gets the variable `name` with `value` on top of the adapter's.
+    #[must_use]
+    pub fn with_variable(mut self, name: &str, value: &str) -> Self {
+        let variable = json!(format!("{name}={value}"));
+        if let Some(Value::Array(set)) = self.0.get_mut("env") {
+            set.push(variable);
+        } else if let Some(start) = self.0.as_object_mut() {
+            start.insert("env".to_owned(), json!([variable]));
+        }
+        self
+    }
+
     /// The same start, in which LLDB also loads, after its settings and before the program, what shows Rust's
     /// values: the formatters in `etc`, a toolchain's `lib/rustlib/etc`, and then oso's own for enums, the
     /// file `enums`, which takes the place of theirs. Each is Python that LLDB runs.

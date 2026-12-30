@@ -7,7 +7,7 @@ use super::*;
 /// As cargo 1.96 writes it, with the parts that are not read left out.
 fn artifact(name: &str, kind: &str, executable: &str, fresh: &str) -> String {
     format!(
-        "{{\"reason\":\"compiler-artifact\",\"target\":{{\"kind\":[\"{kind}\"],\"name\":\"{name}\"}},\"filenames\":[],\"executable\":{executable},\"fresh\":{fresh}}}"
+        "{{\"reason\":\"compiler-artifact\",\"manifest_path\":\"/w/Cargo.toml\",\"target\":{{\"kind\":[\"{kind}\"],\"name\":\"{name}\",\"src_path\":\"/w/src/{name}.rs\"}},\"profile\":{{\"test\":false}},\"filenames\":[],\"executable\":{executable},\"fresh\":{fresh}}}"
     )
 }
 
@@ -43,6 +43,9 @@ fn the_programs_are_read_and_their_lines_are_not_shown() {
         name: name.to_owned(),
         path: path.into(),
         compiled,
+        tests: false,
+        from: format!("/w/src/{name}.rs").into(),
+        package: "/w".into(),
     };
     assert_eq!(
         built,
@@ -66,6 +69,21 @@ fn a_line_that_only_looks_like_cargos_is_shown() {
             (vec![line.to_owned()], Vec::new())
         );
     }
+}
+
+#[test]
+fn a_program_of_tests_is_told_from_an_ordinary_one() {
+    let of_tests = |name: &str, kind: &str, executable: &str| {
+        artifact(name, kind, executable, "false").replace("\"test\":false", "\"test\":true")
+    };
+    let (_, built) = read(&[
+        artifact("shop", "bin", "\"/w/target/debug/shop\"", "false"),
+        of_tests("shop", "lib", "\"/w/target/debug/deps/shop-1\""),
+        of_tests("whole", "test", "\"/w/target/debug/deps/whole-2\""),
+        of_tests("none", "lib", "null"),
+    ]);
+    let told: Vec<_> = built.iter().map(|of| (&*of.name, of.tests)).collect();
+    assert_eq!(told, [("shop", false), ("shop", true), ("whole", true)]);
 }
 
 #[test]

@@ -21,6 +21,7 @@ use oso_core::editor::{NamedTest, TestsAsked};
 use oso_core::minibuffer::PromptId;
 use oso_core::rope::Rope;
 
+use super::debugged::{ONLY_RUST, TestLine, test_line};
 use super::offered::{Row, bytes_of, inside};
 use super::program::Program;
 use super::results::TestTool;
@@ -74,6 +75,8 @@ pub(crate) struct TestFound {
     show: bool,
     /// The command, or why there is none.
     found: Result<Row, String>,
+    /// The line for the debugger, if the test is to be debugged and not run.
+    debug: Option<TestLine>,
 }
 
 /// The tests asked for, as their thread takes them.
@@ -86,8 +89,13 @@ enum Wanted {
 
 impl App {
     /// `run-test-at-point` and the others: finds the command for `which` tests from the file of
-    /// `buffer`.
-    pub(super) fn run_tests(&mut self, buffer: BufferId, which: TestsAsked, show: bool) {
+    /// `buffer`. With `debug` the one at the cursor is debugged in place of a run (ADR 0371).
+    pub(in crate::app) fn find_tests(
+        &mut self,
+        buffer: BufferId,
+        which: TestsAsked,
+        (show, debug): (bool, bool),
+    ) {
         let root = self.editor.run_root(buffer);
         let Some(trust) = self.run_trust(&root) else {
             return self.editor.echo(NOT_TRUSTED);
@@ -95,6 +103,11 @@ impl App {
         let path = (self.editor.buffer(buffer)).and_then(|of| of.path().map(Path::to_path_buf));
         let known = self.editor.named_tests(buffer);
         let has_tests = path.as_deref().is_some_and(has_tests);
+        let is_rust =
+            (path.as_deref()).is_some_and(|of| of.extension().is_some_and(|end| end == "rs"));
+        if debug && !is_rust {
+            return self.editor.echo(ONLY_RUST);
+        }
         if which != TestsAsked::All && has_tests && known.is_none() {
             return self
                 .editor
@@ -110,7 +123,10 @@ impl App {
                     return;
                 };
                 let Some(at) = at_point(&tests, past_indentation(text, cursor)) else {
-                    return self.last_test_again(root);
+                    return match debug {
+                        true => self.debug_last_test(buffer, &root),
+                        false => self.last_test_again(root),
+                    };
                 };
                 let test = tests.swap_remove(at);
                 let line = text.offset_to_point(test.range.start).row + 1;
@@ -121,7 +137,11 @@ impl App {
         let file = path.unwrap_or_else(|| self.editor.process_directory(buffer).join("-"));
         let trusted = self.trusted_roots();
         let flutter = self.configuration.flutter().clone();
-        let run = self.configuration.run().clone();
+        // The person's own command is for a run: the debugger needs the program that cargo names.
+        let run = match debug {
+            true => RunSettings::default(),
+            false => self.configuration.run().clone(),
+        };
         let mode = (self.editor.buffer(buffer)).map_or(Mode::Fundamental, Buffer::mode);
         self.look_on_thread(move |_, _| {
             let found = match trust.check() {
@@ -130,12 +150,20 @@ impl App {
                 }
                 Err(_) => Err(NOT_TRUSTED.to_owned()),
             };
-            UserEvent::RunTests(TestFound {
+            let (found, debug) = match found {
+                Ok(row) if debug => match line(&root, &file, &row) {
+                    Ok(line) => (Ok(row), Some(line)),
+                    Err(why) => (Err(why), None),
+                },
+                found => (found, None),
+            };
+            UserEvent::RunTests(Box::new(TestFound {
                 root,
                 buffer,
                 show,
                 found,
-            })
+                debug,
+            }))
         });
     }
 
@@ -174,13 +202,18 @@ impl App {
             buffer,
             show,
             found,
+            debug,
         } = found;
         self.request_redraw();
         let row = match found {
             Ok(row) => row,
             Err(why) => return self.editor.echo(why),
         };
-        if !show && (self.runs.testing.agreed).contains(&agreed(&root, &row)) {
+        let agreed = !show && (self.runs.testing.agreed).contains(&agreed(&root, &row));
+        if let Some(line) = debug {
+            return self.debug_test_found(buffer, line, agreed);
+        }
+        if agreed {
             return self.run_row(root, row);
         }
         // The person went on: a prompt now would take keys meant for something else.
@@ -196,6 +229,12 @@ impl App {
         }
     }
 
+    /// Notes that the person agreed to cargo's tests for `root`, by debugging one.
+    pub(in crate::app) fn agree_to_cargo_tests(&mut self, root: &Path) {
+        let cargo = (root.to_owned(), Program::Named("cargo"), None);
+        self.runs.testing.agreed.insert(cargo);
+    }
+
     /// Whether the prompt `prompt` shows the command for tests, and lists nothing else.
     pub(super) fn shows_test_command(&self, prompt: PromptId) -> bool {
         (self.runs.testing.shown.as_ref()).is_some_and(|(shown, _)| *shown == prompt)
@@ -208,6 +247,12 @@ impl App {
             self.runs.testing.shown = None;
         }
     }
+}
+
+/// The line that debugs the test that `row` runs.
+fn line(root: &Path, file: &Path, row: &Row) -> Result<TestLine, String> {
+    let real = root.canonicalize().map_err(|error| error.to_string())?;
+    test_line((root, &real), file, row)
 }
 
 /// Whether oso reads the tests of files as `path`.
