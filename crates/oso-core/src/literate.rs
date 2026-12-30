@@ -85,7 +85,11 @@ pub fn read(text: &str) -> Literate {
                 }
                 if indented == Some(true) {
                     let blanks = whole.bytes().take(2).take_while(|&byte| byte == b' ');
-                    found.code.push(at + blanks.count()..end);
+                    let from = at + blanks.count();
+                    // The text's last line may be those blanks alone.
+                    if from < end {
+                        found.code.push(from..end);
+                    }
                     block = Some(end);
                 }
             }

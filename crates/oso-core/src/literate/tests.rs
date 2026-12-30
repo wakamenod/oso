@@ -58,6 +58,15 @@ fn a_block_that_nothing_ends_holds_the_rest() {
 }
 
 #[test]
+fn blanks_alone_at_the_end_of_an_indented_block_are_no_code_yet() {
+    for blanks in ["", " ", "  "] {
+        let text = format!("> e\n\\begin{{code}}\n  f\n{blanks}");
+        assert_eq!(code(&text), ["e\n", "f\n"], "{blanks:?}");
+    }
+    assert_eq!(code("> e\n\\begin{code}\n  f\n   "), ["e\n", "f\n", " "]);
+}
+
+#[test]
 fn a_mark_counts_at_the_lines_start_alone() {
     assert_eq!(code(" > a\n \\begin{code}\nb\n\\end{code}\n"), [""; 0]);
     assert_eq!(code("\\begin{verbatim}\n\\begin{codes}\n"), [""; 0]);
