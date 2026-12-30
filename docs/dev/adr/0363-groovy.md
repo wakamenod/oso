@@ -1,6 +1,6 @@
 # 0363. Groovy
 
-- Status: Accepted (the author, 2026-12-26), with the answers to Q3 and Q4 below. Steps 1 and 2 are built.
+- Status: Accepted (the author, 2026-12-26), with the answers to Q3 and Q4 below. All its steps are built.
 - Date: 2026-12-26
 
 ## Context
