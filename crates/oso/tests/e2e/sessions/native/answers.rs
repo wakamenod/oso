@@ -32,6 +32,11 @@ use super::request::{Keyboard, answer, go, keyboard, until};
 /// stdin the FIFO `in.PID`, as `session_tools::FAKE` does. Each waits for `go` to exit.
 const FAKE: &str = r#"#!/bin/sh
 dir='DIR'
+# A request of oso's is refused at once: a restart waits for its answer.
+refuse() {
+  printf '{"type":"control_response","response":{"subtype":"error","request_id":"%s","error":"unsupported"}}\n' \
+    "$(printf '%s\n' "$1" | sed 's/.*"request_id":"\([^"]*\)".*/\1/')"
+}
 printf '%s\0' "$(pwd -P)" "$@" > "$dir/tmp.$$"
 for a in "$@"; do printf 'arg %s\n' "$a"; done > "$dir/args.$$"
 mkfifo "$dir/in.$$"
@@ -39,7 +44,7 @@ mv "$dir/tmp.$$" "$dir/run.$$"
 case "$(pwd -P)" in
 */.claude/worktrees/*)
   while IFS= read -r first; do
-    case "$first" in *'"control_request"'*) ;; *) break ;; esac
+    case "$first" in *'"control_request"'*) refuse "$first" ;; *) break ;; esac
   done
   while [ ! -f "$dir/edit.path" ]; do sleep 0.1; done
   file=$(cat "$dir/edit.path")

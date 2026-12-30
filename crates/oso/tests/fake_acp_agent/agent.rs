@@ -19,10 +19,15 @@ mod plug;
 mod script;
 
 use std::io::{self, BufRead, Write};
+use std::path::Path;
 use std::process::ExitCode;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use script::{Action, Script};
+
+/// How long a `wait_for` waits: longer than a flow's own waits, so that the flow fails first and
+/// says why, and no agent is left behind.
+const WAIT_LIMIT: Duration = Duration::from_secs(120);
 
 fn main() -> ExitCode {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
@@ -51,12 +56,14 @@ fn main() -> ExitCode {
             return ExitCode::from(64);
         }
     };
-    serve(&mut script, &mut io::stderr())
+    let dir = Path::new(path).parent().unwrap_or(Path::new(""));
+    serve(&mut script, dir, &mut io::stderr())
 }
 
-/// Does what `script` says for each message, with its standard error's lines to `err`.
-fn serve(script: &mut Script, err: &mut dyn Write) -> ExitCode {
-    if let Some(code) = perform(&script.start(), err) {
+/// Does what `script`, which is in `dir`, says for each message, with its standard error's lines to
+/// `err`.
+fn serve(script: &mut Script, dir: &Path, err: &mut dyn Write) -> ExitCode {
+    if let Some(code) = perform(&script.start(), dir, err) {
         return code;
     }
     for line in io::stdin().lock().split(b'\n') {
@@ -66,7 +73,7 @@ fn serve(script: &mut Script, err: &mut dyn Write) -> ExitCode {
         let Some(message) = message else {
             return ExitCode::from(2);
         };
-        if let Some(code) = perform(&script.answer(&message), err) {
+        if let Some(code) = perform(&script.answer(&message), dir, err) {
             return code;
         }
     }
@@ -74,7 +81,7 @@ fn serve(script: &mut Script, err: &mut dyn Write) -> ExitCode {
 }
 
 /// Carries out `actions`, and gives the code to end with if one ends the agent or a write fails.
-fn perform(actions: &[Action], err: &mut dyn Write) -> Option<ExitCode> {
+fn perform(actions: &[Action], dir: &Path, err: &mut dyn Write) -> Option<ExitCode> {
     let mut out = io::stdout().lock();
     for action in actions {
         let written = match action {
@@ -84,6 +91,13 @@ fn perform(actions: &[Action], err: &mut dyn Write) -> Option<ExitCode> {
                 std::thread::sleep(Duration::from_millis(*ms));
                 Ok(())
             }
+            Action::WaitFor(name) => {
+                if !comes(&dir.join(name), WAIT_LIMIT) {
+                    let _ = writeln!(err, "fake-acp-agent: no {name}");
+                    return Some(ExitCode::from(3));
+                }
+                Ok(())
+            }
             Action::Exit(code) => return Some(ExitCode::from(*code)),
         };
         if written.is_err() {
@@ -91,4 +105,34 @@ fn perform(actions: &[Action], err: &mut dyn Write) -> Option<ExitCode> {
         }
     }
     None
+}
+
+/// Whether `file` comes within `limit`, while its directory is there.
+fn comes(file: &Path, limit: Duration) -> bool {
+    let limit = Instant::now() + limit;
+    while !file.exists() {
+        if Instant::now() > limit || !file.parent().is_some_and(Path::exists) {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A flow that never writes the file does not hang on it.
+    #[test]
+    fn a_wait_ends_with_its_file_its_directory_or_its_time() {
+        let name = format!("oso-acp-agent-{}-wait", std::process::id());
+        let dir = std::env::temp_dir().join(name);
+        std::fs::create_dir(&dir).unwrap();
+        assert!(!comes(&dir.join("go"), Duration::from_millis(50)));
+        std::fs::write(dir.join("go"), "").unwrap();
+        assert!(comes(&dir.join("go"), Duration::ZERO));
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert!(!comes(&dir.join("go"), WAIT_LIMIT));
+    }
 }

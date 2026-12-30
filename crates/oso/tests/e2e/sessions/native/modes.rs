@@ -24,7 +24,8 @@ use super::{Flow, in_composer, text, tracked};
 /// Each message `M` it writes to `sent.N.M`, starts a turn whose `system/init` says the mode,
 /// and, unless it starts with `long`, answers `reply N.M` and ends the turn, with `hold.N.M` there
 /// only once `release.N.M` is. `SIGINT` ends the turn and the process, as the CLI's does,
-/// noting `signalled.N`.
+/// noting `signalled.N`. It refuses every other request, or leaves it with no answer while
+/// `silent` is there.
 pub(super) const MODES_FAKE: &str = r#"#!/bin/sh
 dir='DIR'
 n=$(ls "$dir" | grep -c '^run\.')
@@ -57,6 +58,9 @@ while IFS= read -r line; do
           while [ ! -f "$dir/say.$asked" ]; do sleep 0.05; done
           mode=$asked
           printf '{"type":"system","subtype":"status","status":null,"permissionMode":"%s"}\n' "$mode" ;;
+        *)
+          [ -f "$dir/silent" ] ||
+            printf '{"type":"control_response","response":{"subtype":"error","request_id":"%s","error":"unsupported"}}\n' "$id" ;;
       esac
       continue ;;
   esac

@@ -20,10 +20,15 @@ use super::{Flow, MESSAGE, in_composer, text};
 /// ends the turn and suggests `suggest.N`'s text. It exits once its input ends.
 const SUGGEST_FAKE: &str = r#"#!/bin/sh
 dir='DIR'
+# A request of oso's is refused at once: a restart waits for its answer.
+refuse() {
+  printf '{"type":"control_response","response":{"subtype":"error","request_id":"%s","error":"unsupported"}}\n' \
+    "$(printf '%s\n' "$1" | sed 's/.*"request_id":"\([^"]*\)".*/\1/')"
+}
 cat "$dir/stream.jsonl"
 n=0
 while IFS= read -r line; do
-  case "$line" in *'"control_request"'*) continue ;; esac
+  case "$line" in *'"control_request"'*) refuse "$line"; continue ;; esac
   n=$((n+1))
   said=$(printf '%s\n' "$line" | sed 's/.*"content":"\([^"]*\)".*/\1/')
   printf '%s\n' "$said" > "$dir/sent.$n"

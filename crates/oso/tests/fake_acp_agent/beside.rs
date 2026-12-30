@@ -40,7 +40,9 @@ fn acp(beside: &dyn Fn(&str) -> PathBuf) -> io::Result<ExitCode> {
     let mut script = Script::parse(&text).map_err(io::Error::other)?;
     writeln!(added(&beside("reader.pids"))?, "{}", std::process::id())?;
     let mut read = added(&beside("reader.read"))?;
-    Ok(super::serve(&mut script, &mut read))
+    let script_at = beside("reader.json");
+    let dir = script_at.parent().unwrap_or(Path::new(""));
+    Ok(super::serve(&mut script, dir, &mut read))
 }
 
 fn added(file: &Path) -> io::Result<File> {

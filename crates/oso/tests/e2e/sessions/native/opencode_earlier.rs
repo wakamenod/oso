@@ -44,10 +44,11 @@ fn reader(answers: &Value) -> Value {
     ] })
 }
 
-/// The conversation as opencode has it: the turn before, and what the one under way said so far.
+/// The conversation as opencode has it once the flow lets it [`reads`]: the turn before, and what the one under way
+/// said so far.
 fn conversation() -> Value {
     json!([
-        { "sleep_ms": 1500 },
+        { "wait_for": "reads" },
         person("u1", MESSAGE),
         said("m1", "There is one file."),
         person("u2", SECOND),
@@ -56,8 +57,8 @@ fn conversation() -> Value {
     ])
 }
 
-/// A session with a turn that is over and a second under way, which says its second half once the oso after is
-/// there; the second opencode does `answers`, and says that it is `version`.
+/// A session with a turn that is over and a second under way, which says its second half once the flow has it
+/// [`go_on`]; the second opencode does `answers`, and says that it is `version`.
 fn at_work(test: &str, answers: &Value, version: &str) -> (Flow, App) {
     let mut script = resumable();
     let rules = script["rules"].as_array_mut().unwrap();
@@ -66,7 +67,7 @@ fn at_work(test: &str, answers: &Value, version: &str) -> (Flow, App) {
         .unwrap();
     second["do"] = json!([
         said("m2", "First half."),
-        { "sleep_ms": 15000 },
+        { "wait_for": "go-on" },
         said("m3", "Second half."),
         { "reply": { "stopReason": "end_turn" } },
     ]);
@@ -85,6 +86,16 @@ fn at_work(test: &str, answers: &Value, version: &str) -> (Flow, App) {
     app.send_keys("C-c C-o");
     shows(&mut app, "First half.");
     (flow, app)
+}
+
+/// The turn under way goes on.
+fn go_on(flow: &Flow) {
+    flow.scratch.write("go-on", b"");
+}
+
+/// The second opencode, which waits, gives the conversation.
+fn reads(flow: &Flow) {
+    flow.scratch.write("bin/reads", b"");
 }
 
 fn answer(flow: &Flow, answers: &Value) {
@@ -114,6 +125,14 @@ fn all_ended(flow: &Flow, count: usize) {
     assert_eq!(read(flow, "session/load"), Vec::<Value>::new());
     assert_eq!(read(flow, "session/resume"), Vec::<Value>::new());
     never_two(flow, 1);
+}
+
+/// The turn under way comes to its end in `app`, which ends then.
+fn ends_whole(flow: &Flow, mut app: App) {
+    go_on(flow);
+    app.send_keys("M->");
+    shows(&mut app, "Second half.");
+    exits(app);
 }
 
 /// Each part of the conversation shows once, in its order.
@@ -165,6 +184,7 @@ fn comes_in(test: &str, goes: Goes) {
         !before.contains("There is one file."),
         "too early: {before}"
     );
+    reads(&flow);
     was_read(&flow);
     let after = text(&new.state());
     assert_eq!(after.lines().next(), before.lines().next(), "{after}");
@@ -172,6 +192,7 @@ fn comes_in(test: &str, goes: Goes) {
     // It is above.
     new.send_keys("M-<");
     whole(&shows(&mut new, "There is one file."));
+    go_on(&flow);
     new.send_keys("M->");
     whole(&shows(&mut new, "Second half."));
     assert_eq!(asked(&flow), ["initialize", "session/load"]);
@@ -197,12 +218,14 @@ fn earlier_turns_on_opencode_come_in_above_over_a_restart() {
 #[ignore = "opens windows; run with `just e2e`"]
 fn earlier_turns_on_opencode_come_in_when_its_plugin_is_back_first() {
     let (flow, old) = at_work("ocearlier-plugin", &conversation(), "2.6.7");
+    reads(&flow);
     old.crash();
     let long = [("OSO_DEV_HOST_PAST_DELAY_MS", OsStr::new("4000"))];
     let mut new = another_with(&flow, &long);
     show(&mut new);
     whole(&above(&mut new, "There is one file."));
     all_ended(&flow, 1);
+    go_on(&flow);
     new.send_keys("M->");
     whole(&shows(&mut new, "Second half."));
     says(&flow, 1, CONVERSATION, "succeeded");
@@ -223,9 +246,10 @@ fn earlier_turns_on_opencode_that_were_not_read_are_read_again_with_g() {
     all_ended(&flow, 1);
     answer(&flow, &conversation());
     new.send_keys("g");
-    // At once: the second reading takes longer than this look.
+    // The second reading waits meanwhile.
     let shown = line(&new.state());
     assert!(!shown.contains(FAILED), "{shown}");
+    reads(&flow);
     new.wait_for("the second reading", |_| asked(&flow).len() == 4);
     all_ended(&flow, 2);
     std::thread::sleep(Duration::from_millis(500));
@@ -240,7 +264,7 @@ fn earlier_turns_on_opencode_that_were_not_read_are_read_again_with_g() {
         (state["echo"].as_str()).is_some_and(|echo| echo.contains("No earlier messages wait"))
     });
     all_ended(&flow, 2);
-    exits(new);
+    ends_whole(&flow, new);
 }
 
 /// Of an opencode updated since, none is started: it could change the data that the one at work uses.
@@ -255,5 +279,5 @@ fn earlier_turns_are_not_read_with_an_opencode_of_another_version() {
     all_ended(&flow, 0);
     let shown = line(&new.state());
     assert!(!shown.contains("There is one file."), "{shown}");
-    exits(new);
+    ends_whole(&flow, new);
 }

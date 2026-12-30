@@ -35,6 +35,11 @@ use super::worktrees::{DEADLINE, Flow, keys, terminal};
 /// cleared first, and `bridge.PID` run as its child over `in.PID`. Each waits for `go` to exit.
 const FAKE: &str = r#"#!/bin/sh
 dir='DIR'
+# A request of oso's is refused at once: a restart waits for its answer.
+refuse() {
+  printf '{"type":"control_response","response":{"subtype":"error","request_id":"%s","error":"unsupported"}}\n' \
+    "$(printf '%s\n' "$1" | sed 's/.*"request_id":"\([^"]*\)".*/\1/')"
+}
 printf '%s\0' "$(pwd -P)" "$@" > "$dir/tmp.$$"
 mkfifo "$dir/in.$$"
 mv "$dir/tmp.$$" "$dir/run.$$"
@@ -50,7 +55,7 @@ if [ "$1" = "-p" ]; then
   case "$(pwd -P)" in
   */.claude/worktrees/*)
     while IFS= read -r first; do
-      case "$first" in *'"control_request"'*) ;; *) break ;; esac
+      case "$first" in *'"control_request"'*) refuse "$first" ;; *) break ;; esac
     done
     while [ ! -f "$dir/work" ]; do [ -d "$dir" ] || exit 0; sleep 0.1; done
     printf '{"type":"assistant","message":{"id":"w1","content":[{"type":"tool_use","id":"s1","name":"SendMessage","input":{"to":"fix-login","message":"done"}}]}}\n'
@@ -60,7 +65,7 @@ if [ "$1" = "-p" ]; then
   *)
     n=0
     while IFS= read -r line; do
-      case "$line" in *'"type":"user"'*) ;; *) continue ;; esac
+      case "$line" in *'"type":"user"'*) ;; *'"control_request"'*) refuse "$line"; continue ;; *) continue ;; esac
       n=$((n+1))
       printf '%s\n' "$line" > "$dir/orch.tmp"
       mv "$dir/orch.tmp" "$dir/orch.$n"

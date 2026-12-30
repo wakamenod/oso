@@ -20,6 +20,11 @@ use super::{Flow, MESSAGE, end_turn, in_composer, text, tracked};
 /// `release.1.1`. It exits once its input ends.
 pub(super) const RESUME_FAKE: &str = r#"#!/bin/sh
 dir='DIR'
+# A request of oso's is refused at once: a restart waits for its answer.
+refuse() {
+  printf '{"type":"control_response","response":{"subtype":"error","request_id":"%s","error":"unsupported"}}\n' \
+    "$(printf '%s\n' "$1" | sed 's/.*"request_id":"\([^"]*\)".*/\1/')"
+}
 n=$(ls "$dir" | grep -c '^run\.')
 n=$((n+1))
 for a in "$@"; do printf 'arg %s\n' "$a"; done > "$dir/tmp.$n"
@@ -27,7 +32,7 @@ mv "$dir/tmp.$n" "$dir/run.$n"
 cat "$dir/stream.jsonl"
 m=0
 while IFS= read -r line; do
-  case "$line" in *'"control_request"'*) continue ;; esac
+  case "$line" in *'"control_request"'*) refuse "$line"; continue ;; esac
   m=$((m+1))
   said=$(printf '%s\n' "$line" | sed 's/.*"content":"\([^"]*\)".*/\1/')
   printf '%s\n' "$said" > "$dir/sent.$n.$m"

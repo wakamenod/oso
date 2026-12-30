@@ -6,6 +6,7 @@
 
 use std::ffi::OsStr;
 use std::fs;
+use std::path::PathBuf;
 use std::time::Duration;
 
 use oso_platform::control::{ControlDir, Socket};
@@ -112,6 +113,26 @@ fn after(flow: &Flow, mut old: App, goes: Goes) -> (Option<App>, App) {
     }
 }
 
+/// That the plugin of the flow's opencode was taken once, which its next connection says anew.
+pub(super) struct Plugged(PathBuf);
+
+/// Waits until the plugin says that oso took it, and forgets that.
+pub(super) fn plugged(flow: &Flow) -> Plugged {
+    assert!(flow.wait_for_file("plugged").starts_with("true"));
+    let file = flow.scratch.path().join("plugged");
+    fs::remove_file(&file).unwrap();
+    Plugged(file)
+}
+
+impl Plugged {
+    /// Waits until the oso after took the plugin too.
+    pub(super) fn again(&self, app: &mut App) {
+        app.wait_for("the plugin, taken again", |_| {
+            fs::read_to_string(&self.0).is_ok_and(|said| said.starts_with("true"))
+        });
+    }
+}
+
 /// Ends `app`, which a restart may have started.
 pub(super) fn exits(mut app: App) {
     let pid = app.pid();
@@ -139,9 +160,9 @@ const KEPT: &str = "! echo kept";
 fn a_turn_goes_on(test: &str, goes: Goes) {
     let turn = json!([
         said("m1", "First half."),
-        { "sleep_ms": 9000 },
+        { "wait_for": "go-on" },
         said("m2", "Second half."),
-        { "sleep_ms": 3000 },
+        { "wait_for": "end" },
         { "reply": { "stopReason": "end_turn" } },
     ]);
     let (flow, mut old) = at_work(test, &turn);
@@ -158,13 +179,18 @@ fn a_turn_goes_on(test: &str, goes: Goes) {
         old.send_keys("C-c C-o");
         shows(&mut old, "goes next");
     }
+    let plugged = plugged(&flow);
     let (_old, mut new) = next(&flow, old, goes);
+    shows(&mut new, "First half.");
+    plugged.again(&mut new);
+    flow.scratch.write("go-on", b"");
     // While it runs: its end may fold what it drew.
     let shown = shows(&mut new, "Second half.");
     for once in [MESSAGE, "First half.", "Second half."] {
         assert_eq!(shown.matches(once).count(), 1, "{once}: {shown}");
     }
     assert!(!shown.contains("Stopped."), "it runs: {shown}");
+    flow.scratch.write("end", b"");
     says(&flow, 1, CONVERSATION, "succeeded");
     new.wait_for("the turn's end", |state| super::tracked(state) != "working");
     never_two(&flow, 1);

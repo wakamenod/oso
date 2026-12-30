@@ -141,7 +141,10 @@ fn a_native_session_resumes_in_the_instance_oso_restart_starts_in_its_mode() {
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
 fn a_draft_in_the_composer_goes_back_into_it_in_the_instance_oso_restart_starts() {
-    let (flow, mut old) = idle_in_accept_edits("native-restart-draft", None);
+    let flow = Flow::with("native-restart-draft", MODES_FAKE, "");
+    // A request of oso's stays with no answer: the restart waits its time out, and goes on.
+    flow.scratch.write("silent", b"");
+    let (flow, mut old) = idle_in_accept_edits_of(flow, None);
     // A draft not sent, point at its start.
     old.send_keys(&keys("draft words"));
     old.send_keys("C-a");

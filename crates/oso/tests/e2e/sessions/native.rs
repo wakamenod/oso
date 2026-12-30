@@ -28,10 +28,15 @@ use super::super::worktrees::keys;
 /// flow writes to `go`. `DIR` is the flow's scratch directory.
 const FAKE: &str = r#"#!/bin/sh
 dir='DIR'
+# A request of oso's is refused at once: a restart waits for its answer.
+refuse() {
+  printf '{"type":"control_response","response":{"subtype":"error","request_id":"%s","error":"unsupported"}}\n' \
+    "$(printf '%s\n' "$1" | sed 's/.*"request_id":"\([^"]*\)".*/\1/')"
+}
 for a in "$@"; do printf 'arg %s\n' "$a"; done > "$dir/tmp.$$"
 mv "$dir/tmp.$$" "$dir/run.$$"
 while IFS= read -r first; do
-  case "$first" in *'"control_request"'*) ;; *) break ;; esac
+  case "$first" in *'"control_request"'*) refuse "$first" ;; *) break ;; esac
 done
 printf '%s\n' "$first" > "$dir/first.$$"
 cat "$dir/stream.jsonl"
@@ -390,10 +395,15 @@ fn walk_the_keys(app: &mut App) {
 /// prints `after.jsonl` and waits for `go`.
 const ASKING_FAKE: &str = r#"#!/bin/sh
 dir='DIR'
+# A request of oso's is refused at once: a restart waits for its answer.
+refuse() {
+  printf '{"type":"control_response","response":{"subtype":"error","request_id":"%s","error":"unsupported"}}\n' \
+    "$(printf '%s\n' "$1" | sed 's/.*"request_id":"\([^"]*\)".*/\1/')"
+}
 for a in "$@"; do printf 'arg %s\n' "$a"; done > "$dir/tmp.$$"
 mv "$dir/tmp.$$" "$dir/run.$$"
 while IFS= read -r first; do
-  case "$first" in *'"control_request"'*) ;; *) break ;; esac
+  case "$first" in *'"control_request"'*) refuse "$first" ;; *) break ;; esac
 done
 printf '%s\n' "$first" > "$dir/first.$$"
 cat "$dir/stream.jsonl"
