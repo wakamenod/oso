@@ -73,6 +73,8 @@ pub(in crate::app) enum Came<I = LiveImage> {
     Still(u64, Option<bool>),
     /// How the text of the act of this number ended.
     Typed(u64, TextOver),
+    /// Whether the touches of the act of this number went on to the device; else that is not known.
+    Handed(u64, bool),
     /// Its helper ended, and starts again.
     Stopped,
     /// It ended, and nothing starts by itself.
@@ -141,6 +143,8 @@ enum Order<I> {
     LeaveLook(u64),
     /// For a look that was kept.
     Kept(AskKept),
+    /// Whether the touches before this went on to the device, for the act of this number.
+    Handed(Udid, u64, u64),
     /// There is news of a helper, or a buffer is free.
     Look,
     Leave,
@@ -252,6 +256,10 @@ impl Frames {
         let _ = self.0.send(Order::Kept(ask));
     }
 
+    pub(super) fn ask_handed(&self, udid: Udid, run: u64, number: u64) {
+        let _ = self.0.send(Order::Handed(udid, run, number));
+    }
+
     pub(super) fn forget(&self, udid: Udid, run: u64) {
         self.1.fetch_add(1, Ordering::Release);
         let _ = self.0.send(Order::Forget(udid, run));
@@ -279,6 +287,7 @@ struct Feed<I> {
     search: Option<Search>,
     still: Option<kept::Still>,
     typing: Option<kept::Still>,
+    handed: Option<kept::Handing>,
     /// Frames come: its helper was not said to have stopped since the last.
     moving: bool,
 }
@@ -413,6 +422,11 @@ impl<I> Serving<I> {
                             feed.asks_of_kept(ask);
                         }
                     }
+                    Order::Handed(udid, run, number) => {
+                        if let Some(feed) = self.feed_mut(&udid, run) {
+                            feed.asks_handed(number);
+                        }
+                    }
                     Order::LeaveLook(number) => self.leaves_look(number),
                     Order::Look => {}
                     Order::Leave => return,
@@ -444,6 +458,7 @@ impl<I> Serving<I> {
                 search: None,
                 still: None,
                 typing: None,
+                handed: None,
                 moving: false,
             }),
             Err(ended) => {
@@ -484,6 +499,9 @@ impl<I> Serving<I> {
             }
             if let Some((number, how)) = feed.typed() {
                 tell(feed.udid.clone(), feed.run, Came::Typed(number, how));
+            }
+            if let Some((number, on)) = feed.was_handed() {
+                tell(feed.udid.clone(), feed.run, Came::Handed(number, on));
             }
             let came = match feed.look() {
                 Look::Nothing => None,

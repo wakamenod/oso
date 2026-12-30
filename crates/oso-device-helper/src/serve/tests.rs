@@ -419,6 +419,33 @@ fn a_finger_and_the_buttons_reach_the_device_in_their_order() {
 }
 
 #[test]
+fn it_says_whether_the_last_touch_or_press_before_went_on_to_the_device() {
+    let oso = Oso::new(Now::Nothing);
+    let handed = |number, on| {
+        oso.channel.ask(Asked::Handed { number }).unwrap();
+        assert_eq!(oso.told(), Told::Handed { number, on });
+    };
+    handed(1, false);
+    // The device takes none yet.
+    oso.touch(Finger::Down, 1);
+    oso.touch(Finger::Up, 1);
+    handed(2, false);
+    oso.takes(true);
+    oso.touch(Finger::Down, 2);
+    handed(3, false);
+    oso.touch(Finger::Up, 2);
+    handed(4, true);
+    // Of a finger that is not down nothing goes on.
+    oso.touch(Finger::Up, 2);
+    handed(5, false);
+    oso.channel.ask(Asked::Press(Button::Home)).unwrap();
+    handed(6, true);
+    oso.takes(false);
+    oso.channel.ask(Asked::Press(Button::Home)).unwrap();
+    handed(7, false);
+}
+
+#[test]
 fn a_finger_left_down_comes_up_where_it_was_and_one_that_is_not_down_does_nothing() {
     let oso = Oso::new(Now::Nothing);
     oso.takes(true);

@@ -988,6 +988,10 @@ The author chose, on 2026-12-30, through the orchestrator:
 - **One act at a time,** and at most two a second.
 - **The answer says what was done,** and never what came of it, how much a field holds or who used the device. The agent
   looks again.
+- **A tap, a scroll and `home` count as done only once the helper says** that the finger's end, or the press, went on
+  to the device's input service. If the helper ends first, drops it, or says nothing for 1 s after that was sent, the
+  answer is `The device did not say whether it got that. It may have happened: look before you do anything again`, and
+  the log has it as `not known`. oso never sends it again by itself, as that could press a button twice.
 
 **The person comes first.** An act waits while the device has the person's keys, the hint letters or their search are
 on, a finger is down, or less than 1 s has passed since the person's last touch. After 10 s it is refused: `The person
@@ -1018,6 +1022,8 @@ and a `scroll` without an element. It does not move, and it is in no picture an 
 kind. It has neither its name, the text nor its length.
 
 **The protocol becomes version 6:** the numbers of a look, the look before a tap for an agent, and text for a field.
+Then **version 7,** with one question and its answer: whether the last finger's end, or press, before it went on to the
+device. Only an agent's act asks it. A helper of another version, older or newer, is refused as in step 2.
 
 **What an agent still cannot do:** boot, shut down, erase, install, turn or lock a device, open an address, read or
 write its pasteboard. The outline's "grants no permission" is true of oso's own requests alone, as `Allow` stays a

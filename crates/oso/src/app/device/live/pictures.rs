@@ -7,7 +7,7 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 use std::sync::mpsc::Sender;
 
-use oso_device::client::{Elements, Frame, Live, Lives, Names, State, Typing};
+use oso_device::client::{Elements, Frame, Handed, Live, Lives, Names, State, Typing};
 use oso_device::message::{Button, Finger, Point, Typed};
 use oso_platform::process::Executable;
 
@@ -45,6 +45,8 @@ pub(super) trait Pictures {
     fn type_into(&self, look: u32, at: u16, keys: &[Typed]) -> bool;
     fn typing(&self, look: u32) -> Option<Typing>;
     fn stop_typing(&self, look: u32, person: bool);
+    fn ask_handed(&self) -> Option<u32>;
+    fn handed(&self, number: u32) -> Handed;
 }
 
 impl Pictures for Live {
@@ -136,6 +138,14 @@ impl Pictures for Live {
 
     fn stop_typing(&self, look: u32, person: bool) {
         self.stop_typing(look, person);
+    }
+
+    fn ask_handed(&self) -> Option<u32> {
+        self.ask_handed()
+    }
+
+    fn handed(&self, number: u32) -> Handed {
+        self.handed(number)
     }
 }
 

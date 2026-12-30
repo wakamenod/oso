@@ -42,6 +42,8 @@ const WAITS: Duration = Duration::from_secs(10);
 const AFTER_TOUCH: Duration = Duration::from_secs(1);
 /// How long the helper may take to look at one of them.
 const LOOKS: Duration = Duration::from_secs(3);
+/// How long the helper may take to say that an act's last touch went on to the device.
+const HANDS: Duration = Duration::from_secs(1);
 /// How long the frame around what was acted on shows.
 const SHOWS: Duration = Duration::from_secs(1);
 
@@ -49,6 +51,7 @@ const ONLY_LOOK: &str = "The device is lent to you to look at, not to act on: on
 const OLD: &str = "That look does not count any more: look again";
 const MOVED: &str = "It is not there any more: look again";
 const SILENT: &str = "The device did not answer, and nothing was touched; try again";
+const UNKNOWN: &str = "The device did not say whether it got that. It may have happened: look before you do anything again";
 const NOT_SHOWN: &str = "Ask the person to show the device";
 const NO_TOUCH: &str = "The device takes no touch: the simulator's input service does not answer";
 const IN_USE: &str = "The person is using the device";
@@ -148,6 +151,8 @@ enum Stage {
     Scrolls(Box<Scroll>),
     /// The helper types, until then.
     Types(Instant),
+    /// All of it was sent. Until then the helper may say that it went on to the device.
+    Hands(Instant),
 }
 
 impl Stage {
@@ -189,7 +194,7 @@ impl Acts {
                     let rests = rests.filter(|at| *at > acting.since && *at > Instant::now());
                     Some(rests.map_or(over, |at| at.min(over)))
                 }
-                Stage::Looks(until) | Stage::Types(until) => Some(*until),
+                Stage::Looks(until) | Stage::Types(until) | Stage::Hands(until) => Some(*until),
                 Stage::Scrolls(scroll) => scroll.wakes(),
             })
             .chain(self.marks.iter().map(|mark| mark.until))
@@ -365,6 +370,13 @@ impl App {
             return;
         };
         let (buffer, doing, since) = (acting.buffer, acting.doing, acting.since);
+        if let Stage::Hands(until) = acting.stage {
+            // Nothing that happens now takes back what was sent.
+            if now >= until {
+                self.act_ends(number, Err(UNKNOWN));
+            }
+            return;
+        }
         let under_way = acting.stage.is_under_way();
         let run = match self.acted_run(buffer) {
             Ok(run) => run,
@@ -398,11 +410,11 @@ impl App {
                 self.act_ends(number, Err(doing.cut(CUT_SHORT)));
             }
             Stage::Types(until) if now >= *until => self.act_ends(number, Err(typing::PARTLY)),
-            Stage::Types(_) => {}
+            Stage::Types(_) | Stage::Hands(_) => {}
             Stage::Scrolls(scroll) => {
                 scroll.goes_on(now, &mut |sent| live.touch(sent));
                 if scroll.is_over() {
-                    self.act_ends(number, Ok(()));
+                    self.asks_handed(number, run, now);
                 }
             }
         }
@@ -437,6 +449,29 @@ impl App {
         }
     }
 
+    /// All of the act of this number was sent to the picture of this `run`: it is done once the helper says
+    /// that this went on to the device.
+    fn asks_handed(&mut self, number: u64, run: u64, now: Instant) {
+        let Devices {
+            acts, live, shown, ..
+        } = &mut self.devices;
+        let Some(acting) = acts.open.iter_mut().find(|its| its.number == number) else {
+            return;
+        };
+        acting.stage = Stage::Hands(now + HANDS);
+        if let Some(shown) = shown.iter().find(|its| its.buffer == acting.buffer) {
+            live.ask_handed(shown.udid.clone(), run, number);
+        }
+    }
+
+    /// The helper said whether the act of this number went `on` to the device, or ended before it did.
+    pub(super) fn act_handed(&mut self, number: u64, on: bool) {
+        let waits = |its: &Acting| its.number == number && matches!(its.stage, Stage::Hands(_));
+        if self.devices.acts.open.iter().any(waits) {
+            self.act_ends(number, if on { Ok(()) } else { Err(UNKNOWN) });
+        }
+    }
+
     /// Does the act of this number, which nothing holds back any more.
     fn act_now(&mut self, number: u64, now: Instant) {
         let Some((buffer, doing)) = (self.devices.acts.open.iter())
@@ -458,6 +493,7 @@ impl App {
         let Some(target) = target else {
             return self.act_ends(number, Err(NOT_SHOWN));
         };
+        let run = target.run;
         self.devices.acts.marks.retain(|mark| mark.buffer != buffer);
         self.devices.acts.marks.push(Mark {
             buffer,
@@ -495,7 +531,7 @@ impl App {
                 return;
             }
         }
-        self.act_ends(number, Ok(()));
+        self.asks_handed(number, run, now);
     }
 
     /// The act of this number is over: its finger comes up, it is logged and answered.
@@ -511,7 +547,7 @@ impl App {
                 scroll.lifts(&mut |sent| live.touch(sent));
             }
             Stage::Types(_) => self.typing_ends(acting.buffer, acting.doing),
-            Stage::Waits | Stage::Looks(_) => {}
+            Stage::Waits | Stage::Looks(_) | Stage::Hands(_) => {}
         }
         self.devices.lending.act_over(acting.buffer);
         let (row, answer) = match how {
@@ -521,7 +557,12 @@ impl App {
             }
             Err(why) => {
                 let act = acting.doing.said(["tap", "type", "scroll", "home"]);
-                (format!("refused: {act}: {why}"), Err(why.to_owned()))
+                let how = if why == UNKNOWN {
+                    "not known"
+                } else {
+                    "refused"
+                };
+                (format!("{how}: {act}: {why}"), Err(why.to_owned()))
             }
         };
         self.device_loan_logged(acting.buffer, &row);

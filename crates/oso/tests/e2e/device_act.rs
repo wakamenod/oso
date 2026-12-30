@@ -200,6 +200,48 @@ fn an_act_needs_a_window_and_a_loan_until_it_is_done() {
     assert!(flow.touched(0).is_empty());
 }
 
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn an_act_is_done_only_once_the_helper_says_that_it_went_on_to_the_device() {
+    let unknown = "The device did not say whether it got that. It may have happened: look before you do anything again";
+    let (mut flow, mut agent) = lent("device-act-handed", "button Sign in");
+    let word = looks(&mut agent);
+    let home = || json!({ "act": "home" });
+    flow.scratch.write("device-handed", b"late");
+    assert_eq!(acts(&mut agent, tap(&word, 1)), done("tapped: button"));
+    flow.touched(2);
+    flow.scratch.write("device-handed", b"no");
+    assert_eq!(acts(&mut agent, home()).unwrap_err(), unknown);
+    flow.touched(1);
+
+    flow.scratch.write("device-handed", b"waits");
+    std::thread::sleep(PACE);
+    let started = Instant::now();
+    agent.send("device_act", Some(tap(&word, 1)));
+    assert_eq!(flow.touched(2), ["down 50 12", "up 50 12"]);
+    assert_eq!(agent.reply().expect("an answer").unwrap_err(), unknown);
+    assert!(started.elapsed() >= Duration::from_secs(1));
+    let down = json!({ "act": "scroll", "direction": "down" });
+    assert_eq!(acts(&mut agent, down).unwrap_err(), unknown);
+    assert_eq!(flow.a_drag().last().unwrap(), "up 50 25");
+
+    // The helper dies between its look and the touch.
+    flow.scratch.write("device-handed", b"dies");
+    assert_eq!(acts(&mut agent, tap(&word, 1)).unwrap_err(), unknown);
+    assert!(flow.touched(0).is_empty());
+    let log = flow.log();
+    for (row, times) in [
+        ("tapped: button", 1),
+        ("not known: home: ", 1),
+        ("not known: tap: button: ", 2),
+        ("not known: scroll down: screen: ", 1),
+        ("refused: ", 0),
+    ] {
+        let row = format!("  iPhone 17  {row}");
+        assert_eq!(log.matches(&row).count(), times, "{row}: {log}");
+    }
+}
+
 /// The keys of `Ab 1`, as the device gets them, and Return.
 const TEXT: &str = "Ab 1";
 const KEYS: [&str; 5] = ["key 4 0xe1", "key 5", "key 44", "key 30", "key 40"];

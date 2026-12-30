@@ -2,7 +2,8 @@
 //!
 //! Must not depend on: the real helper, or who looks.
 
-use std::sync::Arc;
+use std::sync::mpsc::channel;
+use std::sync::{Arc, Mutex};
 
 use super::{Helper, TIMES, fakes, small};
 use crate::client::{Look, Names, State, Things, Typing};
@@ -213,11 +214,15 @@ fn keys(count: usize) -> Vec<Typed> {
 
 #[test]
 fn a_text_goes_in_parts_and_its_end_is_told_once() {
-    let mut fakes = fakes(TIMES, |_, mut helper| {
+    let (go, wait) = channel::<()>();
+    let wait = Mutex::new(wait);
+    let mut fakes = fakes(TIMES, move |_, mut helper| {
         ready(&mut helper);
         helper.tell(&Told::Hands(true));
         let asked = || helper.channel.asked().unwrap().0;
         assert_eq!(asked(), Asked::Names { look: 1 });
+        // It answers only once a text was tried.
+        wait.lock().unwrap().recv().unwrap();
         for part in [NamesPart::One(named("Mail")), LAST] {
             helper.tell(&Told::Names { look: 1, part });
         }
@@ -252,6 +257,7 @@ fn a_text_goes_in_parts_and_its_end_is_told_once() {
     fakes.until(&live, |live| live.hands() == Some(true));
     let look = live.find_names().unwrap();
     assert!(!live.type_into(look, 0, &keys(1)), "not before its answer");
+    go.send(()).unwrap();
     fakes.until(&live, |live| live.names(look) != Some(Names::Looking));
     assert_eq!(live.typing(look), None);
     for wrong in [0, MAX_KEYS + 1] {

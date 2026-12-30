@@ -40,6 +40,19 @@ pub fn oso_device::client::End::eq(&self, &oso_device::client::End) -> bool
 impl core::fmt::Debug for oso_device::client::End
 pub fn oso_device::client::End::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_device::client::End
+pub enum oso_device::client::Handed
+pub oso_device::client::Handed::On
+pub oso_device::client::Handed::Unknown
+pub oso_device::client::Handed::Waits
+impl core::clone::Clone for oso_device::client::Handed
+pub fn oso_device::client::Handed::clone(&self) -> oso_device::client::Handed
+impl core::cmp::Eq for oso_device::client::Handed
+impl core::cmp::PartialEq for oso_device::client::Handed
+pub fn oso_device::client::Handed::eq(&self, &oso_device::client::Handed) -> bool
+impl core::fmt::Debug for oso_device::client::Handed
+pub fn oso_device::client::Handed::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_device::client::Handed
+impl core::marker::StructuralPartialEq for oso_device::client::Handed
 pub enum oso_device::client::Look
 pub oso_device::client::Look::Looked(core::option::Option<bool>)
 pub oso_device::client::Look::Looking
@@ -133,6 +146,9 @@ pub fn oso_device::client::Live::state(&self) -> oso_device::client::State
 pub fn oso_device::client::Live::touch(&self, oso_device::message::Finger, oso_device::message::Point) -> bool
 pub fn oso_device::client::Live::udid(&self) -> &str
 impl oso_device::client::Live
+pub fn oso_device::client::Live::ask_handed(&self) -> core::option::Option<u32>
+pub fn oso_device::client::Live::handed(&self, u32) -> oso_device::client::Handed
+impl oso_device::client::Live
 pub fn oso_device::client::Live::elements(&self, u32) -> core::option::Option<oso_device::client::Elements>
 pub fn oso_device::client::Live::find_elements(&self) -> core::option::Option<u32>
 pub fn oso_device::client::Live::leave_elements(&self, u32)
@@ -199,6 +215,8 @@ pub oso_device::message::Asked::Elements::search: u32
 pub oso_device::message::Asked::Forget
 pub oso_device::message::Asked::Free
 pub oso_device::message::Asked::Free::place: u8
+pub oso_device::message::Asked::Handed
+pub oso_device::message::Asked::Handed::number: u32
 pub oso_device::message::Asked::Key(oso_device::message::Typed)
 pub oso_device::message::Asked::Leave
 pub oso_device::message::Asked::Leave::search: u32
@@ -364,6 +382,9 @@ pub oso_device::message::Told::Failed(oso_device::message::Words)
 pub oso_device::message::Told::Frame
 pub oso_device::message::Told::Frame::place: u8
 pub oso_device::message::Told::Gone
+pub oso_device::message::Told::Handed
+pub oso_device::message::Told::Handed::number: u32
+pub oso_device::message::Told::Handed::on: bool
 pub oso_device::message::Told::Hands(bool)
 pub oso_device::message::Told::Hello
 pub oso_device::message::Told::Hello::version: u32
