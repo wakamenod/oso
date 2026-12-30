@@ -421,12 +421,20 @@ fn the_mouse_the_wheel_and_two_keys_touch_a_live_device() {
     assert_eq!(flow.touched(1), ["up 0 50"]);
     assert!(flow.is(RED, middle), "the circle is gone");
 
-    // The wheel is a finger under the pointer, which makes a first step, goes on and comes up when
-    // it rests.
+    // The wheel is a finger under the pointer, which makes two short steps, goes on in steps of
+    // some length at most and comes up when it rests.
     flow.wheel(-height / 5.0, middle);
     let stirs = flow.stirs;
-    let way = ["down 50 50", "moves 50 48", "moves 50 30", "up 50 30"];
-    assert_eq!(flow.touched(4), way);
+    let way = [
+        "down 50 50",
+        "moves 50 48",
+        "moves 50 47",
+        "moves 50 40",
+        "moves 50 34",
+        "moves 50 30",
+        "up 50 30",
+    ];
+    assert_eq!(flow.touched(7), way);
     assert!(flow.stirs > stirs, "it stirs before that");
     // One small turn is no tap.
     flow.wheel(-2.0, middle);
