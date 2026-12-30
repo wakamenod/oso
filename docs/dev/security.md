@@ -875,7 +875,7 @@ features beyond the browser (T11).
   - **Neither gets a variable of the person's shell, of oso or of an agent's session:** the process module's list and
     `DEVELOPER_DIR` are all there is, and for a Rust program `PYTHONDONTWRITEBYTECODE=1`, so that Python writes no file into the toolchain, and `CARGO_MANIFEST_DIR`,
     the directory of its package as cargo names it.
-  - **For a Rust program LLDB runs Python that oso names:** the formatters of the toolchain, and then oso's own for enums. It runs with the person's rights, as LLDB does.
+  - **For a Rust program LLDB runs Python that oso names:** the formatters of the toolchain, and then oso's own for enums, lists and strings. It runs with the person's rights, as LLDB does.
     - oso finds the toolchain by `rustc --print sysroot`, once the build is done and trust was looked at again. It is the `rustc` on `PATH`, never the project's, with no shell, five seconds at
       most and 4 KiB of answer. It runs where cargo did, so a `rust-toolchain.toml` there can choose the toolchain, as it did for the build. `rustup` is told to download none.
     - A formatter that lies in the project, links followed, is not loaded, and neither is one whose path holds a quote, a backslash, a backquote or a control character,

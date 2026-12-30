@@ -206,8 +206,9 @@ class Place(unittest.TestCase):
 
     def test_the_text_is_given_as_the_script_loads_and_waits_for_no_part_to_be_asked_for(self):
         self.load(**self.ALL)
-        self.assertEqual(self.given, [("Rust", ("oso_rust_enums.is_enum", "callback"), "oso_rust_enums.summary")])
-        for name in ("is_enum", "summary"):
+        self.assertEqual(self.given, [("Rust", ("oso_rust_enums.is_enum", "callback"), "oso_rust_enums.summary"),
+                                      ("Rust", ("oso_rust_enums.is_array", "callback"), "oso_rust_enums.list_text")])
+        for name in ("is_enum", "summary", "is_array", "list_text"):
             self.assertTrue(callable(getattr(ours, name)))
 
     def test_an_lldb_that_takes_no_such_text_is_told_of(self):
@@ -222,6 +223,13 @@ class Place(unittest.TestCase):
         self.assertIs(module.ClangEncodedEnumProvider, ours.Enum)
         self.assertIs(module.ClangEncodedEnumSummaryProvider, ours.summary)
         self.assertEqual((ran, said), ([], ""))
+
+    def test_lists_and_strings_have_the_text_given_here_where_the_toolchain_names_theirs(self):
+        module, _, said = self.load(SizeSummaryProvider=4, StdStringSummaryProvider=5, StdStrSummaryProvider=6, **self.ALL)
+        texts = (module.SizeSummaryProvider, module.StdStringSummaryProvider, module.StdStrSummaryProvider)
+        self.assertEqual((texts, said), ((ours.list_text, ours.string_text, ours.string_text), ""))
+        module, _, said = self.load(**self.ALL)
+        self.assertEqual((hasattr(module, "SizeSummaryProvider"), said), (False, ""))
 
     def test_without_that_place_no_rust_formatter_is_used(self):
         _, ran, said = self.load(ClangEncodedEnumProvider=1, synthetic_lookup=3)

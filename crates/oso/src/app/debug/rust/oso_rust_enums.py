@@ -1,4 +1,4 @@
-"""oso's own formatter for Rust's enums in LLDB, in the place of the toolchain's (ADR 0371).
+"""oso's own formatter for Rust's enums, lists and strings in LLDB, in the place of the toolchain's (ADR 0371).
 
 It is loaded after the toolchain's `lldb_lookup.py` and `lldb_commands`. It never guesses: where it is not sure of the variant,
 it says "not known" and which ones are possible, and shows no parts.
@@ -8,13 +8,38 @@ where nothing else fits.
 
 The toolchain gives an enum its text only once LLDB asks for the enum's parts, which it does not while oso has it leave real types
 alone (`target.prefer-dynamic-value no-dynamic-values`). So the text is given here, for every type that `is_enum` knows.
+
+A list's text has its first items, as its row opens to raw parts. A variable that the program has not set yet holds anything, so
+a length is checked before anything is read: what cannot be right is "not known". The items are read one by one where they lie,
+so a long list costs what a short one does.
 """
 import re
+import threading
+from collections import namedtuple
 
 LOW = 0xFFFFFFFF
 #: What may lie where the tag is, in the variant that has no number: a capacity, which is never above the largest `isize`;
 #: a pointer that is never null; or anything else.
 CAPACITY, POINTER, OTHER = "capacity", "pointer", "other"
+#: Of a list: the most items shown, the most characters of one and of all, and how many lists are shown in one another.
+ITEMS, ITEM, ROW, LISTS = 8, 24, 80, 2
+#: The most items read for one row, and how many enums are shown in one another: a tree or a chain has no end of its own.
+READS, ENUMS = 64, 6
+#: The most bytes read of a string. oso cuts a value at 4 KiB.
+TEXT = 4000
+UNSURE, MORE = "not known", "\u2026"
+#: The toolchain's names for the lists that are shown here, and for strings.
+LIST = re.compile(r"alloc::([a-z_]+::)+Vec(Deque)?<.+>|&(mut )?\[.+\]")
+STRING = re.compile(r"alloc::([a-z_]+::)+String|&(mut )?str")
+
+
+class Now(threading.local):
+    """How deep the text being made is, and how many items it may still read: LLDB calls back in here for its parts."""
+
+    enums, lists, left = 0, 0, READS
+
+
+now = Now()
 
 
 def decide(tag, size, numbers, plain, field, inner):
@@ -181,33 +206,233 @@ def summary(valobj, internal):
         if valobj.GetType().IsPointerType():
             valobj = valobj.Dereference()
     except Exception:
-        return "not known"
+        return UNSURE
     variant, names = look(valobj)
     if variant is None:
         names = names[:8] + (["\u2026"] if len(names) > 8 else [])
         of = ", ".join(names[:-1]) + " or " + names[-1] if len(names) > 1 else "".join(names)
-        return f"not known: {of}" if of else "not known"
+        return f"{UNSURE}: {of}" if of else UNSURE
     name = name_of(variant)
+    if not now.enums and not now.lists:
+        now.left = READS
+    now.enums += 1
     try:
         # The variant's own value, so that it is the same whether LLDB gave `valobj` with a formatter's parts or raw.
         value = variant.GetChildMemberWithName("value").GetSyntheticValue()
         if value.GetNumChildren() == 0:
             return name
+        if now.enums > ENUMS:
+            return f"{name}({MORE})"
         parts = value.GetChildAtIndex(0).name in ("0", "__0")
         words = lldb_providers.TupleSummaryProvider if parts else lldb_providers.StructSummaryProvider
         return name + words(value, internal)
     except Exception:  # The variant is sure, and its parts cannot be told.
         return name
+    finally:
+        now.enums -= 1
 
 
-def give_text(debugger):
-    """Has LLDB show `summary` for each type that `is_enum` knows; whether it can."""
+#: Items of `size` bytes and type `kind` from `start` on, in a ring that begins at `head`. A number that cannot be read is None.
+Run = namedtuple("Run", "start length capacity head kind size")
+
+
+def child(value, *names):
+    """The part of `value` that `names` lead to, raw, or None if it has another shape."""
+    for name in names:
+        value = value.GetNonSyntheticValue().GetChildMemberWithName(name)
+        if not value.IsValid():
+            return None
+    return value.GetNonSyntheticValue()
+
+
+def number(value):
+    """The number or address that `value` is, in whatever types it is wrapped."""
+    for _ in range(8):
+        if value.GetType().GetNumberOfFields() == 0:
+            break
+        value = value.GetChildAtIndex(0).GetNonSyntheticValue()
+    return unsigned(value)
+
+
+def run_of(value):
+    """Where the items of the list `value` lie, or None if it has a shape that is not known here."""
+    kind = value.GetType()
+    if kind.IsArrayType():
+        item = kind.GetArrayElementType()
+        size = item.GetByteSize()
+        if not size:
+            return None
+        length = kind.GetByteSize() // size
+        return Run(value.GetLoadAddress(), length, length, 0, item, size)
+    start, length = child(value, "data_ptr"), child(value, "length")
+    if start and length:
+        item, length = start.GetType().GetPointeeType(), number(length)
+        return Run(number(start), length, length, 0, item, item.GetByteSize())
+    buffer = child(value, "buf", "inner") or child(value, "buf")
+    start, capacity = buffer and child(buffer, "ptr"), buffer and child(buffer, "cap")
+    length, head, item = child(value, "len"), child(value, "head"), kind.GetTemplateArgumentType(0)
+    if not (start and capacity and length and item.IsValid()):
+        return None
+    return Run(number(start), number(length), number(capacity), number(head) if head else 0, item, item.GetByteSize())
+
+
+def address(run, at):
+    return run.start + (run.head + at) % run.capacity * run.size
+
+
+def read(process, start, length):
+    """The bytes there, or None."""
+    import lldb
+
+    why = lldb.SBError()
+    data = process.ReadMemory(start, length, why)
+    return data if why.Success() and data and len(data) == length else None
+
+
+def can_be(run, process):
+    """Whether the list can be one that the program has set. It reads single bytes only, whatever the length says."""
+    if None in run:
+        return False
+    if run.size == 0:  # Items without bytes: there is no memory, and no capacity.
+        return True
+    if run.length > run.capacity or run.capacity * run.size > (1 << 63) - 1 or not 0 <= run.head < max(run.capacity, 1):
+        return False
+    single = run.kind.GetNumberOfFields() == 0 and not run.kind.IsArrayType() and run.size in (2, 4, 8)
+    if run.start == 0 or single and run.start % run.size:
+        return False
+    if run.length == 0:
+        return True
+    for at in {0, min(run.length, ITEMS) - 1, run.length - 1}:
+        first = address(run, at)
+        if read(process, first, 1) is None or read(process, first + run.size - 1, 1) is None:
+            return False
+    return True
+
+
+def cut(text):
+    """An item's text, no longer than `ITEM`."""
+    if len(text) <= ITEM:
+        return text
+    return text[: ITEM - 2] + MORE + '"' if text[0] == text[-1] == '"' else text[: ITEM - 1] + MORE
+
+
+def text_of(item):
+    """The text of an item, or None if it has none of its own."""
+    import lldb
+
+    kind = item.GetType()
+    basic, name = kind.GetBasicType(), kind.GetName() or ""
+    if basic in (lldb.eBasicTypeUnsignedChar, lldb.eBasicTypeSignedChar):  # LLDB shows Rust's bytes as characters.
+        byte = unsigned(item)
+        return UNSURE if byte is None else str(byte - 256 if basic == lldb.eBasicTypeSignedChar and byte > 127 else byte)
+    if basic == lldb.eBasicTypeChar32:
+        letter = unsigned(item)
+        return UNSURE if letter is None or letter > 0x10FFFF else repr(chr(letter))
+    if is_enum(kind, {}):
+        return summary(item, {})
+    if STRING.fullmatch(name):
+        return string(item, 4 * ITEM)
+    if kind.IsArrayType() or LIST.fullmatch(name):
+        run = run_of(item)
+        if run:
+            return first_items(item, run, ITEM) if can_be(run, item.GetProcess()) else UNSURE
+    return item.GetSummary() or item.GetValue()
+
+
+def first_items(value, run, room):
+    """`[1, 2, 3]`, or None if the items have no text of their own."""
+    if run.length == 0:
+        return "[]"
+    if run.size == 0:
+        return None
+    if now.lists >= LISTS:
+        return f"[{MORE}]"
+    if not now.enums and not now.lists:
+        now.left = READS
+    now.lists += 1
+    try:
+        words, used = [], 2
+        while len(words) < min(run.length, ITEMS) and now.left > 0:
+            now.left -= 1
+            at = len(words)
+            word = text_of(value.CreateValueFromAddress(f"[{at}]", address(run, at), run.kind))
+            if word is None:
+                return None
+            word = cut(word)
+            used += len(word) + 2
+            if words and used + len(MORE) > room:
+                break
+            words.append(word)
+        return "[" + ", ".join(words + [MORE] * (len(words) < run.length)) + "]"
+    finally:
+        now.lists -= 1
+
+
+def list_text(valobj, internal):
+    """`size=3  [1, 2, 3]` for a list, or for the one that a pointer leads to. What is no list known here, such as a map, keeps
+    the toolchain's text."""
+    import lldb_providers
+
+    try:
+        value = valobj.Dereference() if valobj.GetType().IsPointerType() else valobj
+        value = value.GetNonSyntheticValue()
+        run = run_of(value)
+        if run and not can_be(run, value.GetProcess()):  # An array's length is its type's, and so always right.
+            return f"size={run.length}" if value.GetType().IsArrayType() else UNSURE
+    except Exception:
+        run = None
+    if not run:
+        return lldb_providers.SizeSummaryProvider(valobj, internal)
+    try:
+        items = first_items(value, run, ROW) if run.length else None
+    except Exception:  # The length is sure, and the items cannot be told.
+        items = None
+    return f"size={run.length}" + (f"  {items}" if items else "")
+
+
+def string(value, most):
+    """The text of a string, at most `most` bytes of it."""
+    try:
+        value = value.Dereference() if value.GetType().IsPointerType() else value
+        run = run_of(child(value, "vec") or value.GetNonSyntheticValue())
+        process = value.GetProcess()
+        if not run or run.size != 1 or not can_be(run, process):
+            return UNSURE
+        held = read(process, run.start, min(run.length, most)) if run.length else b""
+        if held is None:
+            return UNSURE
+    except Exception:
+        return UNSURE
+    if run.length <= most:
+        return '"' + held.decode("utf8", "replace") + '"'
+    return '"' + held.decode("utf8", "replace").rstrip("\ufffd") + MORE + '"'
+
+
+def string_text(valobj, _dict):
+    return string(valobj, TEXT)
+
+
+def is_array(kind, _dict):
+    """Whether `kind` is an array, of anything but C's `char`: LLDB shows that one as text."""
     import lldb
 
     try:
-        of = lldb.SBTypeNameSpecifier(f"{__name__}.is_enum", lldb.eFormatterMatchCallback)
-        text = lldb.SBTypeSummary.CreateWithFunctionName(f"{__name__}.summary")
-        return debugger.GetCategory("Rust").AddTypeSummary(of, text)
+        return bool(kind.IsArrayType()) and kind.GetArrayElementType().GetBasicType() != lldb.eBasicTypeChar
+    except Exception:
+        return False
+
+
+def give_text(debugger):
+    """Has LLDB show `summary` for each type that `is_enum` knows, and `list_text` for arrays, which have no text of the
+    toolchain's; whether it can."""
+    import lldb
+
+    try:
+        rust, given = debugger.GetCategory("Rust"), []
+        for knows, tells in ((is_enum, summary), (is_array, list_text)):
+            of = lldb.SBTypeNameSpecifier(f"{__name__}.{knows.__name__}", lldb.eFormatterMatchCallback)
+            given.append(rust.AddTypeSummary(of, lldb.SBTypeSummary.CreateWithFunctionName(f"{__name__}.{tells.__name__}")))
+        return all(given)
     except Exception:  # An LLDB that has no such way.
         return False
 
@@ -223,5 +448,10 @@ def __lldb_init_module(debugger, _dict):
             return
     lldb_lookup.ClangEncodedEnumProvider = Enum
     lldb_lookup.ClangEncodedEnumSummaryProvider = summary
+    # LLDB looks these up by name when it first shows such a value, which is after this.
+    texts = dict(SizeSummaryProvider=list_text, StdStringSummaryProvider=string_text, StdStrSummaryProvider=string_text)
+    for name, ours in texts.items():
+        if hasattr(lldb_lookup, name):
+            setattr(lldb_lookup, name, ours)
     if not give_text(debugger):
-        print("oso: this LLDB shows Rust's enums as raw values")
+        print("oso: this LLDB shows Rust's enums and arrays as raw values")

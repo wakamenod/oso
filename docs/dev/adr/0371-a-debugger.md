@@ -183,6 +183,15 @@ the one for enums, so an enum shows its variants as raw parts, with none marked 
 - **oso's file gives the enums their text itself** (the author, 2026-12-30). It does so for each type that has the shape LLDB gives a Rust enum, and for a pointer to one, as `&Shape` and `Box<Shape>` are. The toolchain's formatters give it only
   once LLDB asks for an enum's parts, which it does not with `target.prefer-dynamic-value no-dynamic-values`. A type of another shape shows as without it.
 - **What opens is raw:** a `Vec` opens to `buf` and `len`, and an enum to `$variants$`. The setting stays, as without it a program hung (below).
+- **A list's row has its first items** (the author, 2026-12-30), `size=3  [1, 2, 3]`, as it cannot open to them: in LLDB's source a listed variable is marked as one without formatters' parts, and what opens below it takes that over.
+  oso's file gives this text to a `Vec`, a `VecDeque`, a slice and an array, and to a pointer to one.
+  - At most 8 items, 24 characters of one and 80 of all; `…` stands for the rest. The items are read one by one where they lie, so a long list costs what a short one does.
+  - Items without a text of their own, as structs are, are left out: `size=3`. Lists show in lists once, `[[1, 2], [3]]`, and deeper as `[…]`. Bytes show as numbers. A map keeps its size alone.
+  - **A length is checked before anything is read,** a string's too: it is not above the capacity, the bytes can exist, and the first and the last item can be read. Else the value is `not known`.
+    A variable not set yet can pass that by chance.
+  - An enum's text stops at the seventh enum inside one another, as a chain has no end of its own.
+  - **A real run on 2026-12-30** with a small Rust program, Rust 1.96.0 and the `lldb-dap` of Xcode 27.3 (LLDB 2103.0.37.1), showed each of these rows as written here, a list of a million items too. A `Vec` and a `String`
+    not set yet were `not known`, and showed their values once they were set. The slowest answer with values took 0.06 s. Other versions were not tried.
 
 **The test at the cursor** (step 3; the author, 2026-12-30, for the last four points), in Rust alone:
 

@@ -1,6 +1,6 @@
 //! What shows a Rust program's values in LLDB (ADR 0371): the formatters that come with the project's
-//! toolchain, found by asking its `rustc` where it is, and oso's own for enums (`oso_rust_enums.py`),
-//! which takes the place of theirs.
+//! toolchain, found by asking its `rustc` where it is, and oso's own for enums, lists and
+//! strings (`oso_rust_enums.py`), which takes the place of theirs.
 //!
 //! Must not depend on: the editor's state or the UI thread. It runs `rustc` and reads and writes the disk,
 //! so its callers run it on a thread.
@@ -23,7 +23,7 @@ use crate::app::shell_command::run::trusted_program;
 use crate::git::{Long, Next, TrustedRoot};
 use crate::sessions::driver::opencode::kept::{is_right, replace};
 
-/// oso's formatter for enums.
+/// oso's formatter for enums, lists and strings.
 const ENUMS: &str = include_str!("rust/oso_rust_enums.py");
 /// Its file's name, which is the module's name in LLDB.
 const ENUMS_FILE: &str = "oso_rust_enums.py";
