@@ -409,6 +409,45 @@ fn m_m_m_i_and_m_caret() {
 }
 
 #[test]
+fn m_spc_cycles_while_it_is_repeated_and_an_undo_ends_the_cycle() {
+    let start = "a  |  b\nc\t|d";
+    let (one, none) = ("a |b\nc |d", "a|b\nc|d");
+    let (mut dispatcher, mut editor) = at(Mode::Fundamental, start);
+    for expected in [one, none, start, one, none] {
+        send(&mut dispatcher, &mut editor, "M-SPC");
+        assert_eq!(marked(&editor), expected);
+    }
+    // An undo goes back a key; the next `M-SPC` begins from there.
+    for (keys, expected) in [("C-z", one), ("M-SPC", one), ("M-SPC", none)] {
+        send(&mut dispatcher, &mut editor, keys);
+        assert_eq!(marked(&editor), expected, "{keys}");
+    }
+    // A motion or a count begins anew too.
+    send(&mut dispatcher, &mut editor, "M-SPC C-f C-b M-SPC");
+    assert_eq!(marked(&editor), one);
+    send(&mut dispatcher, &mut editor, "C-u 3 M-SPC");
+    assert_eq!(marked(&editor), "a   |b\nc   |d");
+    // What an input method commits is text before the cursor like any other.
+    let (mut dispatcher, mut editor) = at(Mode::Fundamental, "|  b");
+    dispatcher.commit_text(&mut editor, "日本 ");
+    send(&mut dispatcher, &mut editor, "M-SPC");
+    assert_eq!(marked(&editor), "日本 |b");
+}
+
+#[test]
+fn m_backslash_c_x_c_o_and_just_one_space() {
+    let (mut dispatcher, mut editor) = at(Mode::Fundamental, "a  |  b\n\n\nc");
+    send(&mut dispatcher, &mut editor, "C-u M-\\");
+    assert_eq!(marked(&editor), "a|  b\n\n\nc");
+    send(&mut dispatcher, &mut editor, "M-\\ C-x C-o");
+    assert_eq!(marked(&editor), "a|b\n\n\nc".replace("\n\n\n", "\n"));
+    run(&mut dispatcher, &mut editor, "just-one-space", Some(2));
+    assert_eq!(marked(&editor), "a  |b\nc");
+    send(&mut dispatcher, &mut editor, "C-z C-z");
+    assert_eq!(marked(&editor), "a|b\n\n\nc");
+}
+
+#[test]
 fn m_ret_starts_a_list_item_in_markdown_only() {
     let (mut dispatcher, mut editor) = at(Mode::Markdown, "1. a|");
     send(&mut dispatcher, &mut editor, "M-RET");

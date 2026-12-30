@@ -88,7 +88,7 @@ impl Editor {
         !self.prompts.is_empty()
             || self.isearch().is_some()
             || self.replace().is_some()
-            || self.rigid.is_some()
+            || self.key_runs.rigid.is_some()
             || self.crossing().is_some()
     }
 

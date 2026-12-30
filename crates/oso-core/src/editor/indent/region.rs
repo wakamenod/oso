@@ -140,7 +140,8 @@ impl Editor {
     /// the next command closes it.
     pub fn indent_rigidly_layer(&self) -> bool {
         let (window, _) = self.current();
-        self.rigid
+        self.key_runs
+            .rigid
             .as_ref()
             .is_some_and(|layer| layer.window == window.id() && layer.buffer == window.buffer())
     }
@@ -164,7 +165,7 @@ impl Editor {
     fn open_layer(&mut self) {
         let (window, buffer) = self.current();
         let mark = buffer.undo_mark();
-        self.rigid = Some(RigidLayer {
+        self.key_runs.rigid = Some(RigidLayer {
             window: window.id(),
             buffer: window.buffer(),
             began: mark,
@@ -177,7 +178,7 @@ impl Editor {
     /// Closes the layer, if one is open, joining its keys' edits into one step; with `hide`, the
     /// region of its window hides too.
     fn close_layer(&mut self, hide: bool) {
-        let Some(layer) = self.rigid.take() else {
+        let Some(layer) = self.key_runs.rigid.take() else {
             return;
         };
         if hide && let Some(window) = self.windows.iter_mut().find(|w| w.id() == layer.window) {
@@ -260,7 +261,7 @@ impl Editor {
         if self.indent_rigidly_layer() {
             self.current_mut().0.selections.set_mark_active(shown);
             let mark = self.current().1.undo_mark();
-            if let Some(layer) = &mut self.rigid {
+            if let Some(layer) = &mut self.key_runs.rigid {
                 layer.after = mark;
                 layer.changed += changed;
             }
@@ -333,10 +334,10 @@ impl Editor {
     /// Before an edit of `changed` lines in the open layer of `C-x TAB`: if its keys' edits would
     /// pass [`MAX_CHANGED_LINES`], the step so far closes and a new one starts here.
     fn start_layer_step(&mut self, changed: usize) {
-        let full = self
-            .rigid
-            .as_ref()
-            .is_some_and(|layer| layer.changed > 0 && layer.changed + changed > MAX_CHANGED_LINES);
+        let full =
+            self.key_runs.rigid.as_ref().is_some_and(|layer| {
+                layer.changed > 0 && layer.changed + changed > MAX_CHANGED_LINES
+            });
         if full && self.indent_rigidly_layer() {
             // The region stays shown: the layer goes on, in a new step.
             self.close_layer(false);

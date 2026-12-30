@@ -1757,6 +1757,21 @@ As Emacs's motion by balanced expressions
   to the wait at point (ADR 0138, as amended).
 - macOS may take `C-M-SPC` (Emoji & Symbols) and `C-M-d` (Look Up) before oso sees them.
 
+## Squeezing blanks
+
+As in Emacs ([ADR 0115](adr/0115-indentation.md)), at every cursor:
+
+- `M-SPC` (`cycle-spacing`) makes the spaces and tabs around the cursor one space. Right after itself
+  it takes them all away, then puts back the text and the cursors. A count leaves that many, and a negative one
+  takes the line breaks too. Any other command, a count, or a changed text or cursor starts the cycle again. Each key
+  undoes alone. `M-x just-one-space` is the first step only.
+- `M-\` (`delete-horizontal-space`) deletes them, with a prefix argument only those before the cursor.
+- `C-x C-o` (`delete-blank-lines`) leaves one of several blank lines, deletes a lone one, and on
+  another line deletes the blank lines after it.
+- A full-width space is text, and folded text is never touched. In a buffer where only some text
+  can be edited, a run that reaches past it changes nothing, and the echo area says "Text is read-only".
+- macOS gives `Cmd-Space`, which is `M-SPC`, to Spotlight unless that shortcut is off.
+
 ## Indentation in block comments
 
 In a `/* */` comment, a line that starts with `*` lines up under the comment's start. Any other line
