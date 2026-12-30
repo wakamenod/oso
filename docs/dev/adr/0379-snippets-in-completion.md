@@ -1,0 +1,140 @@
+# 0379. Snippets in completion
+
+- Status: Accepted (the author, 2026-12-30). Step 1 is built.
+- Date: 2026-12-30
+
+## Context
+
+Completing a C++ method put in its name alone, with no parentheses. A language server sends more only to a client that
+says it takes snippets: a text with stops in it, the places the cursor goes to in turn. oso says it takes none, by question
+22 of [ADR 0138](0138-language-servers.md), which the author answered on 2026-11-16 with "(a) No snippets: plain text".
+
+**On 2026-12-30 the author asked for full snippet support. This ADR reverses that answer, at the author's wish.** Only
+parentheses, with no stops, was offered as the cheaper way and not chosen.
+
+What clangd 21 answers, asked on 2026-12-30 about made-up files:
+
+| Typed | With no snippets | With them |
+|---|---|---|
+| `c.ad` | `add` | `add(${1:int price}, ${2:int count})` |
+| `c.cl`, which takes nothing | `clear` | `clear()` |
+| `c.ad` before a `(` | `add` | `add` |
+| `&twi` | `twice` | `twice(${1:int x})` |
+| `each(twi`, where a function is wanted | `twice` | `twice(${1:int x})` |
+| `whi` | nothing | `while (${1:condition}) {\n$0\n}` |
+
+So a call never says where it ends, a template's lines come with no indentation, and a function that is only named comes
+with a call.
+
+The other servers were read about, not run: their sources of 2026-12-30.
+
+- Arguments come from rust-analyzer, gopls, sourcekit-lsp, jdtls, Dart's server and phpantom_lsp. ty sends empty parentheses,
+  with a setting. No parentheses come from the servers for TypeScript, Ruby, Kotlin and SQL, and Haskell has none.
+- phpantom_lsp, just-lsp and taplo seem to send snippets whatever a client says it takes.
+- taplo gives one number to several stops with different texts. texlab and sourcekit-lsp do not escape every backslash.
+- Choices come from jdtls, Dart's server, lemminx and bash-language-server. No transform was seen.
+
+## Decision
+
+### What the author chose (2026-12-30)
+
+- **A thin frame** is around the stops not yet reached. The one the cursor is at shows as the region.
+- **Templates are in the list too:** `for`, `while`, `main`, and those written after a value.
+- **`M-RET` in the popup puts in the name alone,** and the popup's edge says so. After a C or C++ `&` that is no operator
+  between two values, a function's name comes alone by itself.
+
+### Reading a snippet
+
+oso reads the protocol's grammar on the session thread, and **evaluates nothing in it**:
+
+- **A stop's number again,** bare or with the same text, is another place of that stop, and takes the text of the first one that has any.
+  With another text it is a stop of its own.
+- **`$0` is the last stop.** With none, the end of the text is.
+- **A choice** goes in as its first one, until step 6.
+- **A variable gives nothing,** whatever it names: no file's name or path, no selection, no clock, no clipboard. One with a text of its
+  own gives that text. **A name the protocol does not know stays as written,** `$name`. The protocol would put in the name without
+  the `$`, which spoils a shell's or PHP's variable that a server forgot to escape.
+- **A transform's regular expression is never run.** Its stop takes the text unchanged.
+- **What does not read** stays as written: an opener with no end, or a backslash before a character it does not escape.
+
+**Bounds,** on top of ADR 0138's 16 KiB for an item's text: 64 stops, 256 places, 8 placeholders inside one another, 4 digits in a number and
+256 bytes in a choice. The text's bound holds after mirrors are filled in, as they can make a short snippet long. A snippet past the first
+three or the text's, or with a stop inside itself, keeps its text and loses its stops.
+
+### Which servers are told
+
+A server is told that oso takes snippets only if its entry says so, clangd first. Each other one follows once what it sends was seen from
+the server itself, in step 5. An entry the person adds has it off until they turn it on.
+
+### Filling in
+
+- **The stop the cursor is at is selected at all its places,** so what is typed replaces it, in its mirrors too, as with several cursors.
+  An opener or a quote typed over an untouched text replaces it, where over a region it would wrap it ([ADR 0218](0218-brackets-and-quotes-typed-in-pairs.md)).
+- **`TAB` goes to the next stop, `S-TAB` to the one before, and `C-g` ends it.** These hold only while stops are left. While the popup is open, its own keys
+  come first.
+- **It ends** at the last stop, when the cursor leaves its text, when an edit of another's takes a stop's edge, on a reload, and when the insert is undone.
+  The text stays as it is, unfilled names too.
+- **While another window or buffer is in front** it is kept, with its keys off.
+- **The insert is one step to undo,** with its edits besides its own.
+- **After a save** that trims or reindents, the stops move with the text. An empty stop alone on a blank line gets its mode's indentation as the
+  cursor comes to it.
+- **A typed `)`** steps over the one the snippet brought.
+- **Agents** see no stops, as they see no popup, and the keys' commands are `Person`.
+
+### The popup
+
+- **A `(` right after the cursor:** the name alone goes in, whatever the server sent.
+- **The word typed whole** opens no popup by itself, as before. `C-M-i` then puts in its parentheses.
+- **`C-M-i`'s common prefix** is worked out over the names, not over what follows them.
+- **The preview off the first row** shows the name alone where the row has stops, as that is what any key but `TAB` and `RET` puts in.
+
+### Steps
+
+1. The reader. No server is told anything new.
+2. Parentheses and stops for clangd, at one cursor. At several, the name alone.
+3. Templates, their lines' indentation, `M-RET`, and `&`.
+4. A completion inside a stop, mirrors, and several cursors.
+5. The other servers, one or a few at a time.
+6. Picking among a stop's choices.
+
+A person's own snippets are no part of this. The editor takes a snippet already read, and knows nothing of servers, so they would need only
+another source.
+
+## Changes to accepted ADRs
+
+Each passage stays as written. What holds now follows it, each from the step that builds it.
+
+- ADR 0138, question 22, "**Answer:** (a)", and "**No snippets (Q22):** oso claims no snippet support, so the server sends plain text":
+  reversed, as above.
+- ADR 0138, "**With several cursors (Q21):** the item's text goes in at every cursor whose word before it is the primary's": with its stops, from step 4.
+- ADR 0218, "an opener (a quote the mode pairs included) wraps each cursor's region": but not a stop's untouched text.
+- ADR 0218, "A closer the person typed, or one that came from a yank or a file, is not stepped over": one a snippet brought is.
+- [ADR 0236](0236-the-completion-popup-s-first-row-takes-ret.md), "`C-M-i` says `Sole match`": not where the item has more to put in.
+- [ADR 0238](0238-corfu-s-order-preview-and-completion-at-point.md), the common prefix and the preview: as under "The popup".
+- [ADR 0343](0343-dart-and-flutter.md), "`completeFunctionCalls` and `enableSnippets` false": in step 5.
+
+## Consequences
+
+- JavaScript, TypeScript, Ruby, Kotlin and SQL get no parentheses, as their servers send none, and oso does not guess.
+- `TAB` does not indent while stops are left.
+- A row may put in more than it shows. One undo takes it out.
+- `oso-lsp` gains the private module `protocol::snippet`. Its `Snippet` and `snippet` join the public API, and `plain` goes.
+
+## Alternatives considered
+
+- **Parentheses alone, with no stops.** Cheaper, but the arguments' names are half of what a server knows, and the author chose the whole.
+- **Telling every server at once.** What most of them send was only read about, and a wrong guess would show in each language on the same day.
+- **Filling in the variables.** Few servers send one, and each would let a server's text take in what the person did not put there.
+- **A machine of its own to keep mirrors alike.** Several cursors do it already, for every command.
+
+## As built
+
+### Step 1: the reader (2026-12-30)
+
+`protocol/snippet.rs` puts the tokens of `snippet/scan.rs` together, and `Offered::text` is the text of what it reads. No server is told of snippets, so
+this changes only one that comes unasked. Four cases went in wrong before:
+
+- `\,` and `\|` lost their backslash outside a choice.
+- A `\,` in a choice ended the choice.
+- A transform left parts of itself in the text, and an unknown variable was dropped.
+- A number given again was left out of the text.
