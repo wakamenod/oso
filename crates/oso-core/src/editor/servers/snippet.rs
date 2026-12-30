@@ -57,7 +57,7 @@ impl Editor {
         let Some(stops) = Stops::new(whole, stops) else {
             return;
         };
-        let first = stops.current();
+        let (first, from) = (stops.current(), stops.start());
         if !(stops.at_last() && first.is_empty()) {
             self.servers.filling = Some(Filling {
                 window,
@@ -67,7 +67,20 @@ impl Editor {
                 hidden: false,
             });
         }
-        self.show_stop(first);
+        self.come_to(first, from);
+    }
+
+    /// Goes to `stop` of the snippet that starts at `from`. An empty one alone on a blank line gets
+    /// its mode's indentation (ADR 0379).
+    fn come_to(&mut self, stop: Range<usize>, from: usize) {
+        let empty = stop.is_empty();
+        self.show_stop(stop);
+        if empty
+            && self.indent_blank_line(from)
+            && let Some(filling) = &mut self.servers.filling
+        {
+            filling.stops.leave_blanks();
+        }
     }
 
     /// Whether the keys that go between a snippet's stops act now: the selected window shows the
@@ -114,6 +127,7 @@ impl Editor {
         let Some(filling) = &mut self.servers.filling else {
             return false;
         };
+        let from = filling.stops.start();
         let stop = match filling.stops.next() {
             Next::Stop(stop) => stop,
             Next::End(at) => {
@@ -121,7 +135,7 @@ impl Editor {
                 at..at
             }
         };
-        self.show_stop(stop);
+        self.come_to(stop, from);
         true
     }
 
@@ -134,8 +148,8 @@ impl Editor {
         let Some(filling) = &mut self.servers.filling else {
             return false;
         };
-        let stop = filling.stops.previous();
-        self.show_stop(stop);
+        let (from, stop) = (filling.stops.start(), filling.stops.previous());
+        self.come_to(stop, from);
         true
     }
 

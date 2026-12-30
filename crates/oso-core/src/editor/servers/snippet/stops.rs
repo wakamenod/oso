@@ -83,6 +83,17 @@ impl Stops {
         self.stops[self.at].range.clone()
     }
 
+    /// Where the snippet's text starts.
+    pub(super) fn start(&self) -> usize {
+        self.whole.start
+    }
+
+    /// The blanks put in before the current stop, an empty one, are not in it.
+    pub(super) fn leave_blanks(&mut self) {
+        let current = &mut self.stops[self.at].range;
+        current.start = current.end;
+    }
+
     /// Whether the last stop is the current one.
     pub(super) fn at_last(&self) -> bool {
         self.at + 1 == self.stops.len()

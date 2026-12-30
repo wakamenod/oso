@@ -38,8 +38,8 @@ pub use listed_view::{LISTED_LINE_BYTES, ListedOf, ListedPreview, ListedRow, Lis
 pub use popup::{
     COMPLETION_HISTORY_LENGTH, COMPLETION_HISTORY_MODES, COMPLETION_LABEL_MAX,
     COMPLETION_POPUP_COLUMNS, COMPLETION_POPUP_ROWS, CompletionChosen, CompletionPopup,
-    CompletionPopupAnswer, CompletionPopupItem, CompletionTyped, completion_label_kept,
-    completion_mode_kept,
+    CompletionPopupAnswer, CompletionPopupItem, CompletionPopupKind, CompletionTyped,
+    completion_label_kept, completion_mode_kept,
 };
 pub use server_edit::{BufferEdit, EditApplied};
 pub use xref_list::{XrefKind, XrefRow, XrefRows};

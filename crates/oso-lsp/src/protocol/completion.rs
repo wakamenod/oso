@@ -10,8 +10,8 @@
 //! - A snippet is read by `snippet` (ADR 0379). Its stops are kept of a server told that oso takes
 //!   snippets, at most [`SNIPPET_PLACES_KEPT_MAX`] places of an answer. From any other server its
 //!   text goes in with its placeholders' text and no stops.
-//! - A template, an item of the kind `Snippet` that is one, is left out of a told server's answer
-//!   until oso indents its lines (ADR 0379, step 3).
+//! - A told server is also told that oso indents the lines of an item's text, unless the item says
+//!   that they go in as they are ([`Offered::as_is`]). Any other server's go in as they are.
 //! - A `textEdit` is read by its range, or an `InsertReplaceEdit` by its insert range, as the
 //!   person's text after the cursor is kept; the session thread keeps a range only on the
 //!   asked position's line and around it ([`Offered::range_around`]).
@@ -47,6 +47,8 @@ pub struct Offered {
     pub text: String,
     /// The stops of `text`, if it is a snippet's ([`super::Snippet::stops`]), else none.
     pub stops: Vec<Vec<Range<usize>>>,
+    /// Whether the lines of `text` go in with the indentation they have, not that of where it goes.
+    pub as_is: bool,
     /// Its `additionalTextEdits`, as the server counts their ranges (step 9b).
     pub extra: Vec<Extra>,
 }
@@ -224,8 +226,10 @@ fn text_of(value: Option<&Value>) -> Option<&str> {
     value.and_then(Value::as_str)
 }
 
-/// The kind of a template, `Snippet`.
-const TEMPLATE: u8 = 15;
+/// The `insertTextMode` of an item whose lines go in as they are, and that of one whose lines the
+/// editor indents.
+const AS_IS: i64 = 1;
+const INDENTED: i64 = 2;
 
 /// An item, with its `sortText`, from a server told that oso takes snippets, or not.
 fn one(value: &Value, snippets: bool) -> Option<(Option<String>, Offered)> {
@@ -246,9 +250,7 @@ fn one(value: &Value, snippets: bool) -> Option<(Option<String>, Offered)> {
         .and_then(|sort| string(sort, SORT_TEXT_BYTES_MAX))
         .map(str::to_owned);
     let snippet = value.get("insertTextFormat").and_then(Value::as_i64) == Some(2);
-    if snippets && snippet && kind == Some(TEMPLATE) {
-        return None;
-    }
+    let as_is = !snippets || value.get("insertTextMode").and_then(Value::as_i64) == Some(AS_IS);
     let edit = value.get("textEdit");
     let range = edit.and_then(|edit| range_of(edit.get("range").or_else(|| edit.get("insert"))?));
     let text = match edit {
@@ -275,6 +277,7 @@ fn one(value: &Value, snippets: bool) -> Option<(Option<String>, Offered)> {
             range,
             text,
             stops,
+            as_is,
             extra: extra_edits(value.get("additionalTextEdits")),
         },
     ))
@@ -321,6 +324,24 @@ pub enum Invoked {
     Invoked,
     Character(char),
     Incomplete,
+}
+
+/// What oso claims of completion: snippets, and lines it indents, only to a server whose entry says
+/// so, `snippets` (ADR 0379), and the edits besides an item's own resolved (step 9b).
+pub(super) fn claims(snippets: bool) -> Value {
+    let mut claims = json!({
+        "completionItem": {
+            "snippetSupport": snippets,
+            "insertReplaceSupport": true,
+            "resolveSupport": {"properties": ["additionalTextEdits"]},
+        },
+        "contextSupport": true,
+    });
+    if snippets {
+        claims["insertTextMode"] = json!(INDENTED);
+        claims["completionItem"]["insertTextModeSupport"] = json!({"valueSet": [AS_IS, INDENTED]});
+    }
+    claims
 }
 
 /// The parameters of `textDocument/completion` at `position` in `uri`, asked as `invoked` says.

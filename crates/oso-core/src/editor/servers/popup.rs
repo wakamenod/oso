@@ -45,6 +45,10 @@ pub const COMPLETION_POPUP_ROWS: usize = 10;
 /// The most columns of text the popup shows, and no more than half the window's.
 pub const COMPLETION_POPUP_COLUMNS: usize = 60;
 
+/// The columns of text the popup has at least while a row shown can go in by its name alone, for
+/// the row that names the key for that.
+const COMPLETION_POPUP_NAMED_COLUMNS: usize = 15;
+
 /// The longest word before the cursor looked at, and the farthest a server's range reaches
 /// from the cursor, in bytes.
 const WORD_BYTES_MAX: usize = 256;
@@ -52,9 +56,21 @@ const WORD_BYTES_MAX: usize = 256;
 /// The most bytes of a label or an annotation a row keeps: more than [`COMPLETION_POPUP_COLUMNS`] show.
 const SHOWN_BYTES_MAX: usize = 4 * COMPLETION_POPUP_COLUMNS;
 
+/// What a completion is, as far as it changes what goes in (ADR 0379).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum CompletionPopupKind {
+    /// A function, whose name alone goes in after a C or C++ `&` that takes its address.
+    Function,
+    /// A template, such as a loop, which has no name to go in alone.
+    Template,
+    #[default]
+    Other,
+}
+
 /// A completion as the popup shows and inserts it: its label, its kind and detail as one
 /// annotation, what is matched, the text it inserts, and the range of the answer's text it
 /// replaces, if the server gave one. `Debug` says nothing of it.
+#[derive(Default)]
 pub struct CompletionPopupItem {
     pub label: Box<str>,
     pub annotation: Box<str>,
@@ -63,6 +79,10 @@ pub struct CompletionPopupItem {
     /// The stops of `text` if it is a snippet's, each the ranges of `text` it has, the last where it
     /// ends (ADR 0379); none for any other item.
     pub stops: Box<[Vec<Range<usize>>]>,
+    /// Whether it is a function's or a template's, which go in by rules of their own (ADR 0379).
+    pub kind: CompletionPopupKind,
+    /// Whether the lines of `text` go in as they are, not with the indentation of where it goes.
+    pub as_is: bool,
     pub range: Option<Range<usize>>,
     /// Its edits besides its own, in the same text, such as an added `use` line (step 9b).
     pub extra: Vec<(Range<usize>, Box<str>)>,
@@ -155,6 +175,13 @@ impl CompletionPopup {
                 let item = self.matched.item_at(place)?;
                 Some((selected == Some(place), self.shown.get(item)?))
             })
+    }
+
+    /// Whether a row shown puts in more than a name it has.
+    fn names_a_row(&self) -> bool {
+        (self.matched.shown(COMPLETION_POPUP_ROWS))
+            .filter_map(|(place, _)| self.inserts.get(self.matched.item_at(place)?))
+            .any(Insert::has_name)
     }
 
     /// The parts of a row's label that matched the word, as byte ranges, into `out`.
@@ -297,7 +324,8 @@ impl Editor {
     /// Where the popup goes over the selected window's text area, as `screen` shows the window
     /// ([`Editor::screen`]): under or over the cursor's row, at its pixel edge, its text from where the replaced
     /// text starts while that is on the cursor's row, as many rows as match, at most
-    /// [`COMPLETION_POPUP_ROWS`], and as wide as the rows shown need, at most [`COMPLETION_POPUP_COLUMNS`] and half
+    /// [`COMPLETION_POPUP_ROWS`], a row under them ([`FloatRegions::keys_row`]) while one can go in by
+    /// its name alone (ADR 0379), and as wide as the rows shown need, at most [`COMPLETION_POPUP_COLUMNS`] and half
     /// the area.
     pub fn completion_popup_regions(&self, screen: &Screen) -> Option<FloatRegions> {
         let popup = self.completion_popup()?;
@@ -325,8 +353,15 @@ impl Editor {
             })
             .max()
             .unwrap_or(0);
+        let named = popup.names_a_row();
+        let least = if named {
+            COMPLETION_POPUP_NAMED_COLUMNS
+        } else {
+            1
+        };
+        let widest = widest.max(least);
         let columns = widest.clamp(1, COMPLETION_POPUP_COLUMNS.min((area.columns / 2).max(1)));
-        let rows = popup.len().min(COMPLETION_POPUP_ROWS);
+        let rows = popup.len().min(COMPLETION_POPUP_ROWS) + usize::from(named);
         // At the pixel edges of the cursor's row, as the screen places it (ADR 0246).
         let index = cursor.row - area.row;
         let (top, height) = screen.span_px(index..index + 1)?;
@@ -338,7 +373,12 @@ impl Editor {
             height,
             column: area.column + cells,
         };
-        at_px(area, (anchor, self.row_heights().base()), (rows, columns))
+        let mut regions = at_px(area, (anchor, self.row_heights().base()), (rows, columns))?;
+        // The key's row, where the items leave it one.
+        if named && regions.outer.rows == rows {
+            regions.inner.rows -= 1;
+        }
+        Some(regions)
     }
 
     /// Moves the popup's word and its items' ranges in `buffer` through an edit's `steps`, as
@@ -446,6 +486,8 @@ fn popup_of(
         inserts.push(Insert {
             text: item.text,
             stops: item.stops,
+            kind: item.kind,
+            as_is: item.as_is,
             range: range.map(|(start, end)| (place(start), place(end))),
         });
         extras_at.push((!item.extra.is_empty()).then_some((answer.revision, item.extra)));
@@ -471,7 +513,9 @@ mod expand;
 mod extra;
 mod history;
 mod insert;
+mod lines;
 mod mouse;
+mod named;
 mod preview;
 mod text;
 mod typed;

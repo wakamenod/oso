@@ -392,6 +392,7 @@ impl Session {
                 filter: offered.filter,
                 text: offered.text,
                 stops: offered.stops,
+                as_is: offered.as_is,
             })
             .collect();
         self.reporter.log(format!(

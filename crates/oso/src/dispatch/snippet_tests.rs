@@ -52,6 +52,8 @@ fn offer(editor: &mut Editor, name: &str, arguments: &[&str]) {
             filter: None,
             text: text.into(),
             stops: stops.into(),
+            kind: Default::default(),
+            as_is: true,
             range: None,
             extra: Vec::new(),
         }],
@@ -69,6 +71,8 @@ fn offer_names(editor: &mut Editor, names: &[&str]) {
             filter: None,
             text: name.into(),
             stops: Box::default(),
+            kind: Default::default(),
+            as_is: true,
             range: None,
             extra: Vec::new(),
         })

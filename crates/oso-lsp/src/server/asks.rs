@@ -293,6 +293,8 @@ pub struct Completion {
     pub filter: Option<String>,
     pub text: String,
     pub stops: Vec<Vec<Range<usize>>>,
+    /// Whether its lines go in with the indentation they have ([`crate::protocol::Offered::as_is`]).
+    pub as_is: bool,
     pub range: Option<Range<usize>>,
     /// Its edits besides its own, if the answer gave them, in bytes of the same text (9b).
     pub extra: Vec<(Range<usize>, String)>,

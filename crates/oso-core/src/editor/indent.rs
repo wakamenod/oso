@@ -266,6 +266,42 @@ impl Editor {
         Ok(())
     }
 
+    /// The column the line of `offset` in the selected window's buffer is indented to, the buffer's
+    /// indentation settings, and whether [`Editor::indent_blank_line`] indents its lines.
+    pub(in crate::editor) fn indentation_at(&self, offset: usize) -> (usize, Settings, bool) {
+        let buffer = self.current().1;
+        let rope = buffer.text();
+        let start = margin(buffer.mode(), rope, rope.offset_to_point(offset).row);
+        let settings = buffer.indent_settings();
+        let column = leading(rope, start, settings.tab_width()).1;
+        let later = reindenting(buffer).is_some() && self.electric_indent;
+        (column.min(indent::MAX_COLUMN), settings, later)
+    }
+
+    /// Indents the blank line the one cursor of the selected window is at the end of by its mode's
+    /// rules, as a typed line break would, and leaves the cursor at its end; not in a mode
+    /// [`reindenting`] leaves out, nor with `electric-indent-mode` off. Where the line starts before
+    /// `from`, it is left as it is. Says whether the text changed.
+    pub(in crate::editor) fn indent_blank_line(&mut self, from: usize) -> bool {
+        let (window, buffer) = self.current();
+        let Some(rules) = reindenting(buffer).filter(|_| self.electric_indent) else {
+            return false;
+        };
+        let rope = buffer.text();
+        let at = window.selections.primary().cursor;
+        let row = rope.offset_to_point(at).row;
+        let start = margin(buffer.mode(), rope, row);
+        let ends = at == rope.len() || rope.byte_at(at) == Some(b'\n');
+        if !ends || start < from || start + leading(rope, start, buffer.tab_width()).0 != at {
+            return false;
+        }
+        let revision = buffer.revision();
+        // A buffer that takes no edit keeps its line.
+        let done = self.reindent_rows(rules, &[row], &mut Budget::new());
+        self.cursors_past_indentation(&[row]);
+        done.is_ok() && self.current().1.revision() != revision
+    }
+
     /// Moves each cursor of the selected window on one of `rows`, ascending, that is inside its
     /// line's indentation to the end of it.
     fn cursors_past_indentation(&mut self, rows: &[usize]) {

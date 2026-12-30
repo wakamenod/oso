@@ -27,7 +27,7 @@ mod dockerfile;
 use std::time::{Duration, Instant};
 
 use oso_core::buffer::{BufferId, Mode};
-use oso_core::editor::{AskAt, CompletionPopupAnswer, CompletionPopupItem};
+use oso_core::editor::{AskAt, CompletionPopupAnswer, CompletionPopupItem, CompletionPopupKind};
 use oso_lsp::protocol::{Invoked, kind_name};
 use oso_lsp::server::{AskContext, AskKind, Completions, Resolved, State};
 
@@ -36,6 +36,11 @@ use super::asks::{Asker, Who};
 
 /// The most bytes of a detail an annotation copies: more than a row shows.
 const DETAIL_SHOWN: usize = 256;
+
+/// The protocol's kinds of a function and of a template, `Snippet`, which go in by rules of their
+/// own (ADR 0379).
+const FUNCTION: u8 = 3;
+const TEMPLATE: u8 = 15;
 
 /// How long the person's typing rests before it asks by itself (ADR 0138, Q20).
 pub(super) const REST: Duration = Duration::from_millis(200);
@@ -91,6 +96,12 @@ impl App {
                     filter: item.filter.map(Into::into),
                     text: item.text.into(),
                     stops: item.stops.into(),
+                    kind: match item.kind {
+                        Some(FUNCTION) => CompletionPopupKind::Function,
+                        Some(TEMPLATE) => CompletionPopupKind::Template,
+                        _ => CompletionPopupKind::Other,
+                    },
+                    as_is: item.as_is,
                     range: item.range,
                     extra: (item.extra.into_iter())
                         .map(|(range, text)| (range, text.into()))

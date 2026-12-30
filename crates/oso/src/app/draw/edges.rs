@@ -70,6 +70,8 @@ pub(super) struct EdgeKeys {
     /// frame.
     ends_turn: bool,
     picture: Option<PictureSays>,
+    /// The key that puts in the name alone of the completion popup's selected row, while it has one.
+    name_alone: Option<String>,
 }
 
 /// What a space's list of pull requests shows (ADR 0243), by which its edge's keys are dim and
@@ -125,6 +127,9 @@ impl EdgeKeys {
         if self.picture.as_ref() != picture {
             self.picture = picture.cloned();
         }
+        self.name_alone = (editor.completion_popup_names())
+            .then(|| dispatcher.edge_key(editor, "M-RET", "completion-popup-insert-name"))
+            .flatten();
         let typed_in = editor.current().0.buffer();
         if editor.review_of(typed_in).is_none() {
             self.review = None;
@@ -155,6 +160,11 @@ impl EdgeKeys {
                     .push((key, if back { "this space" } else { verb }));
             }
         }
+    }
+
+    /// The key the completion popup's edge names, for its selected row's name alone (ADR 0379).
+    pub(super) fn name_alone(&self) -> Option<&str> {
+        self.name_alone.as_deref()
     }
 
     /// The key the header of the review the person types in names for the list of its keys.

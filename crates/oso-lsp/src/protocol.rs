@@ -282,14 +282,7 @@ pub fn initialize_params(start: &Initialize<'_>) -> Value {
                 "implementation": {"linkSupport": true},
                 // Snippets from the servers whose entry says so (ADR 0379), and the edits besides an
                 // item's own resolved (9b).
-                "completion": {
-                    "completionItem": {
-                        "snippetSupport": start.snippets,
-                        "insertReplaceSupport": true,
-                        "resolveSupport": {"properties": ["additionalTextEdits"]},
-                    },
-                    "contextSupport": true,
-                },
+                "completion": completion::claims(start.snippets),
                 "hover": {"contentFormat": ["markdown", "plaintext"]},
                 // Every kind, the preferred and disabled ones told, an edit resolved once
                 // picked, and the diagnostics' `data` given back (step 13).

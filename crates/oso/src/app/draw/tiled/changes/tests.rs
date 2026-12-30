@@ -166,6 +166,8 @@ fn the_stops_of_a_call_are_framed_for_the_person_and_not_for_an_agent() {
             filter: None,
             text: "add(a, b)".into(),
             stops: [4..5, 7..8, 9..9].map(|stop| Vec::from([stop])).into(),
+            kind: Default::default(),
+            as_is: true,
             range: None,
             extra: Vec::new(),
         }],
