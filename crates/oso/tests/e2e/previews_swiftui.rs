@@ -359,15 +359,15 @@ const SIMCTL: &str = r#"#!/bin/sh
 here=$(cd "$(dirname "$0")" && pwd); echo "$*" >> "$here/calls"
 [ "$2" = --set ] && cd "$3" || exit 9
 case $4 in
-create) of=0A1B2C3D-0000-4000-8000-00000000000A; [ "$6" = E ] && of=${of%A}B; echo "$5" > "$here/$of"; echo Shutdown > $of; echo $of ;;
+create) of=0A1B2C3D-0000-4000-8000-00000000000A; [ "$6" = E ] && of=${of%A}B; [ "$6" = P ] && of=${of%A}C; echo "$5" > "$here/$of"; echo Shutdown > $of; echo $of ;;
 boot) echo Booted > "$5" ;;
 bootstatus) while [ -e "$here/boots" ]; do sleep 0.05; done ;;
 ui) echo "$7" > "$here/text" ;;
-launch) of=green; grep -q accessibility "$here/text" && of=blue; case $* in *0B\ *) of=red ;; esac; cp "$here/$of.bmp" "${11}" ;;
+launch) of=green; grep -q accessibility "$here/text" && of=blue; case $* in *0B\ *) of=red ;; *"-OsoOrientation landscape"*) of=blue ;; esac; cp "$here/$of.bmp" "${11}" ;;
 list) [ "$6" = runtimes ] && { echo '{"runtimes":[{"platform":"iOS","name":"iOS 26.5","identifier":"R",
-        "supportedDeviceTypes":[{"name":"iPhone 17","identifier":"K"},{"name":"iPhone 17e","identifier":"E"}]}]}'; exit; }
+        "supportedDeviceTypes":[{"name":"iPhone 17","identifier":"K"},{"name":"iPhone 17e","identifier":"E"},{"name":"iPad (A16)","identifier":"P"}]}]}'; exit; }
     printf '{"devices":{"R":['
-    c=; for of in *; do [ -f "$of" ] || continue; k=K; case $of in *B) k=E ;; esac
+    c=; for of in *; do [ -f "$of" ] || continue; k=K; case $of in *B) k=E ;; *C) k=P ;; esac
         printf '%s{"udid":"%s","name":"%s","state":"%s","deviceTypeIdentifier":"%s"}' "$c" "$of" "$(cat "$here/$of")" "$(cat "$of")" $k; c=,; done
     echo ']}}' ;;
 shutdown) echo Shutdown > "$5" ;;
@@ -490,6 +490,39 @@ fn m_picks_another_iphone() {
     wait_for_colour(&mut app, RED);
     list_says(&mut app, "iPhone 17e");
     assert_eq!((calls("create"), calls("shutdown")), (2, 1));
+}
+
+/// An iPad is in the list of `m` too. It is drawn in portrait first, and `l` turns it, but no iPhone.
+#[test]
+#[ignore = "opens a window; run with `just e2e`"]
+#[cfg(target_os = "macos")]
+fn an_ipad_is_picked_and_l_turns_it() {
+    let flow = Flow::new("previews-ipad", &["Shop"]);
+    flow.mode("iphone");
+    let mut app = flow.start();
+    app.run_command("preview-open", None).unwrap();
+    asks(&mut app, "oso builds its scheme Shop");
+    app.send_keys("y");
+    asks(&mut app, "previews, iPhone 17 with iOS 26.5?");
+    app.send_keys("n");
+    app.send_keys("C-x o l");
+    app.wait_for("only an iPad", |state| {
+        (state["echo"].as_str())
+            .is_some_and(|echo| echo.contains("Only an iPad is shown in landscape"))
+    });
+    app.send_keys("m");
+    asks(&mut app, "Show the previews on");
+    app.send_keys("i p a d RET");
+    asks(&mut app, "previews, iPad (A16) with iOS 26.5?");
+    app.send_keys("y");
+    wait_for_colour(&mut app, GREEN);
+    let state = list_says(&mut app, "iPad (A16)");
+    assert!(!state["text"].to_string().contains("landscape"));
+    app.send_keys("l");
+    wait_for_colour(&mut app, BLUE);
+    list_says(&mut app, "iPad (A16) · landscape");
+    app.send_keys("l");
+    wait_for_colour(&mut app, GREEN);
 }
 
 /// An app that does not build for the Mac is drawn as on the iPhone by itself, after the one question.

@@ -55,7 +55,7 @@ pub(super) struct Job {
     /// alone may come first.
     pub(super) edited: Option<PathBuf>,
     pub(super) drawn_as: As,
-    /// The iPhone that the person picked, if they did.
+    /// The iPhone or iPad that the person picked, if they did.
     pub(super) picked: Option<Model>,
     /// The simulator that the person agreed to, if there is none yet.
     pub(super) makes: Option<Model>,
@@ -223,21 +223,20 @@ pub(super) fn draw(
         job,
         tools,
         (&own, last),
-        (&made.function, &out.0),
+        (&made.function, &out),
         (phone, &ready),
         by,
     )?;
     if let Some(first) = &first {
         tells(Tells::Quick(first.clone(), Arc::clone(&out)));
     }
-    let overlay = (&own, made.overlay.as_path());
     own.begins().map_err(Failed::Because)?;
     // One that did not end by itself leaves its number, whatever the files say.
     let built = build::build(
         &tools.xcrun,
         target,
         &job.trust,
-        overlay,
+        (&own, made.overlay.as_path()),
         last.begins(),
         handle,
     )?;
@@ -252,9 +251,10 @@ pub(super) fn draw(
         to: &to,
         again: None,
         phone,
+        wide: job.drawn_as.wide,
     };
     ready()?;
-    drawing::draw(tools, &own, &picture, by)?;
+    drawing::draw(tools, &own, &picture, by).map(|()| out.note_changing(&to))?;
     let same = first.is_some_and(|first| all_same(&first, &to));
     Ok((!same).then_some(to))
 }
@@ -274,7 +274,7 @@ fn alone(
     job: &Job,
     tools: &Tools,
     (own, last): (&BuildDir, &Last),
-    (function, folder): (&str, &Path),
+    (function, folder): (&str, &Folder),
     (phone, ready): (Option<&Phone>, &dyn Fn() -> Result<(), Failed>),
     by: Run<'_>,
 ) -> Result<Option<PathBuf>, Failed> {
@@ -286,17 +286,21 @@ fn alone(
     let Some(again) = last.build(&tools.xcrun, own, &edited, by)? else {
         return Ok(None);
     };
-    let to = folder.join("quick.png");
+    let to = folder.0.join("quick.png");
     let picture = Picture {
         function,
         scale: job.scale,
         to: &to,
         again: Some(&again),
         phone,
+        wide: job.drawn_as.wide,
     };
     ready()?;
     match drawing::draw(tools, own, &picture, by) {
-        Ok(()) => Ok(Some(to)),
+        Ok(()) => {
+            folder.note_changing(&to);
+            Ok(Some(to))
+        }
         Err(Failed::Stopped) => Err(Failed::Stopped),
         Err(_) => Ok(None),
     }

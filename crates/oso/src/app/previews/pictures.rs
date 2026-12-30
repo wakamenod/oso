@@ -63,7 +63,7 @@ impl Pictures {
         (DirBuilder::new().recursive(true).mode(0o700))
             .create(&next)
             .map_err(failed)?;
-        Ok(Arc::new(Folder(next)))
+        Ok(Arc::new(Folder::new(next)))
     }
 
     /// Removes all of it at oso's exit, whoever still holds it.

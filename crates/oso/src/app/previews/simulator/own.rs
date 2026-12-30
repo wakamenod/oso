@@ -181,7 +181,7 @@ fn set_in(folder: &PrivateDir, simctl: Simctl) -> Result<OwnSet, Not> {
     Ok(OwnSet::at(simctl, set.path().to_owned()))
 }
 
-/// The iPhones there are, and whether one of each is made. It only reads, so it waits for no lock and for no
+/// The iPhones and iPads there are, and whether one of each is made. It only reads, so it waits for no lock and for no
 /// drawing. If oso never made the set, it makes none.
 pub(in crate::app::previews) fn models(
     state: &Path,

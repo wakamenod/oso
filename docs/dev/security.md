@@ -1384,7 +1384,7 @@ features beyond the browser (T11).
 
   oso starts `/usr/bin/xcrun` with `xcodebuild`, `swiftc`, `plutil` and `codesign`, and then the copy of the app, each with
   no shell, no input, the base variables and `DEVELOPER_DIR`. The names of the project and the scheme come from the
-  project, and one that begins with `-` is refused. Each has 10 minutes, and a drawing 10 s. oso
+  project, and one that begins with `-` is refused. Each has 10 minutes, and a drawing 10 s, or 15 s in the simulator. oso
   itself fetches nothing. **Xcode may fetch the packages the project names,** in the versions of its `Package.resolved`
   alone (`-disableAutomaticPackageResolution`), and it uses the person's SSH configuration for private ones.
 
@@ -1432,11 +1432,11 @@ features beyond the browser (T11).
   of the installed systems while there is no set, which names no device. The calls that make and delete a device exist for this set
   alone, so oso cannot run them on the person's devices. It names the kind and the iOS from `simctl`'s own list, and takes only plain words from it.
 
-  One is made only after the person's `y`, one for each iPhone they picked, and one alone is on at a time. All that is in
+  One is made only after the person's `y`, one for each iPhone or iPad they picked, and one alone is on at a time. All that is in
   the set counts as oso's. `preview-delete-simulator`
   (`Reach::Person`) shuts down and deletes all of them, after a question. 30 s after its start, oso shuts down what an oso that is
   gone left on in the set, with no question; if oso never made the set, it starts nothing. One oso at a time uses the
-  set, by a lock on a file beside it, and another does nothing to it but read its list, for the choice of an iPhone.
+  set, by a lock on a file beside it, and another does nothing to it but read its list, for the choice of an iPhone or iPad.
   Before a drawing oso may set the text size of its simulator (`simctl ui`), to one of two fixed words. Each call has 10 s, a start 180 s, and the making
   and the deletion 60 s each. The system's simulator service does the work and may go on after a call was ended; what it
   made then is in the set's list. It is shut down 10 minutes after the last drawing, as soon as no window shows the list, and

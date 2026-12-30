@@ -70,7 +70,7 @@ impl From<Not> for Failed {
     fn from(not: Not) -> Self {
         match not {
             Not::Failed(simctl::Failed::Stopped) => Self::Stopped,
-            not => Self::Because(format!("The iPhone's simulator cannot be used: {not}.")),
+            not => Self::Because(format!("oso's simulator cannot be used: {not}.")),
         }
     }
 }
@@ -118,7 +118,7 @@ impl Phones {
         Ok(Turn(one))
     }
 
-    /// The iPhones there are, and whether oso has a simulator of each.
+    /// The iPhones and iPads there are, and whether oso has a simulator of each.
     pub(super) fn models(&self, state: &Path) -> Result<Vec<(Model, bool)>, Not> {
         own::models(state, self.simctl()?)
     }
@@ -178,6 +178,10 @@ fn agreed_to(model: Model, agreed: Option<&Model>) -> Result<Model, Failed> {
 }
 
 impl Phone {
+    pub(super) fn is_ipad(&self) -> bool {
+        self.picked.as_ref().is_some_and(Model::is_ipad)
+    }
+
     /// Whether it is the one for the model `picked`. If that one has to be made and the person has not
     /// `agreed`, this one stays on meanwhile.
     fn is_for(

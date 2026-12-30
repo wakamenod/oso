@@ -26,6 +26,9 @@ const LONG: Duration = Duration::from_secs(60);
 const INSTALL: Duration = Duration::from_secs(60);
 /// What each iPhone's name begins with.
 const IPHONE: &str = "iPhone ";
+const IPAD: &str = "iPad ";
+/// What the name of a second kind ends with that differs from the first in its memory alone.
+const TWIN: &str = "(16GB)";
 /// iOS's usual text size and its largest, as `simctl ui` calls them.
 const USUAL_TEXT: &str = "large";
 const LARGEST_TEXT: &str = "accessibility-extra-extra-extra-large";
@@ -48,6 +51,10 @@ pub(in crate::app) struct Model {
 }
 
 impl Model {
+    pub(in crate::app) fn is_ipad(&self) -> bool {
+        self.name.starts_with(IPAD)
+    }
+
     /// The number of a plain iPhone, as 17 of `iPhone 17`.
     fn plain(&self) -> Option<u32> {
         self.name.strip_prefix(IPHONE)?.parse().ok()
@@ -87,7 +94,8 @@ impl OwnSet {
         })
     }
 
-    /// The iPhones that the newest iOS that is installed knows, by their number, the highest first.
+    /// What the newest iOS that is installed knows: the iPhones by their number, the highest first, and then the
+    /// iPads as `simctl` lists them, which have none.
     pub(in crate::app) fn models(&self, handle: &Handle) -> Result<Vec<Model>, Failed> {
         models_without_a_set(&self.0, handle)
     }
@@ -247,7 +255,12 @@ fn made(list: &[u8]) -> Option<Vec<Made>> {
     Some(made.collect())
 }
 
-/// The iPhones of the newest iOS in `simctl list -j runtimes` that has a plain one, as `iPhone 17` is.
+/// Whether previews are drawn on the kind called `name`.
+fn is_offered(name: &str) -> bool {
+    name.starts_with(IPHONE) || (name.starts_with(IPAD) && !name.ends_with(TWIN))
+}
+
+/// The iPhones and iPads of the newest iOS in `simctl list -j runtimes` that has a plain one, as `iPhone 17` is.
 fn models(list: &[u8]) -> Vec<Model> {
     let read = || {
         let list: Value = serde_json::from_slice(list).ok()?;
@@ -263,7 +276,7 @@ fn models(list: &[u8]) -> Vec<Model> {
                 let mut models: Vec<_> = kinds
                     .filter_map(|kind| {
                         Some(Model {
-                            name: text(kind, "name").filter(|name| name.starts_with(IPHONE))?,
+                            name: text(kind, "name").filter(|name| is_offered(name))?,
                             kind: text(kind, "identifier").filter(|id| is_plain(id))?,
                             runtime: runtime.clone(),
                             system: system.clone(),
@@ -274,7 +287,7 @@ fn models(list: &[u8]) -> Vec<Model> {
                         ..model
                     })
                     .collect();
-                models.sort_by_key(|model| Reverse(model.number()));
+                models.sort_by_key(|model| (model.is_ipad(), Reverse(model.number())));
                 (models.iter().any(|model| model.plain().is_some())).then_some((system, models))
             });
         found.max_by_key(|(system, _)| version(system))

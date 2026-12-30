@@ -756,6 +756,7 @@ mod tests {
         "preview-dark",
         "preview-iphone",
         "preview-text-size",
+        "preview-landscape",
         "preview-model",
         "preview-use-model",
         "preview-draw-project",

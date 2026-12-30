@@ -93,7 +93,8 @@ selection stays in the code. The chosen preview is the one the cursor is in, els
 | `preview-dark` | `d` | Dark mode, or light mode again |
 | `preview-iphone` | `i` | The iPhone's look, or the Mac's again |
 | `preview-text-size` | `t` | The largest text on the iPhone, or the usual size again |
-| `preview-model` | `m` | Pick another iPhone |
+| `preview-landscape` | `l` | An iPad in landscape, or in portrait again |
+| `preview-model` | `m` | Pick another iPhone, or an iPad |
 | `preview-whole-screen` | `z` | The whole screen a small view stands on, or the view alone |
 | `preview-save-picture` | `s` | Save the PNG |
 | `quit-window` | `q` | Close the window |
@@ -343,7 +344,7 @@ is no different, and without the note the next number is far above all before it
 
 **The simulator**
 
-- **One for each iPhone that the person picked, in a device set of oso's own** in its state directory. Every call for one
+- **One for each iPhone or iPad that the person picked, in a device set of oso's own** in its state directory. Every call for one
   names that set, so the person's simulators are never touched, and the device pane ([ADR 0357](0357-a-device-pane.md)) does
   not list them.
 - **Without a pick it is the plain iPhone of the newest iOS that is installed,** as an iPhone 17 (the author, 2026-12-29).
@@ -360,7 +361,20 @@ is no different, and without the note the next number is far above all before it
     iOS.
   - **Only one is on at a time.** Picking another turns the first off, once the person has agreed to the new one.
   - Each keeps its own pictures. The pick holds for the list that is shown; another list begins with the plain iPhone.
-  - iPads are not listed: in a trial on 2026-12-30 some of an iPad's pictures were taken before the system had drawn them.
+- **iPads are in that list too,** after the iPhones (the author, 2026-12-30), in the order that `simctl` gives, as their names
+  have no number to sort by. One that differs from another in its memory alone, marked `(16GB)`, is left out.
+  - **A list begins with an iPad in portrait, and `l` shows it in landscape** and in portrait again (the author, 2026-12-30).
+    Each way has its own pictures. As `t` does, `l` holds for the list that is shown, so for every iPad picked in it. An iPhone
+    stays in portrait, and `l` says so.
+  - Landscape matters there, as a view with a list at its side may hide the list in portrait.
+  - `simctl` has no command that turns a device. `devicectl`, which turns the device pane's, has no option for a device
+    set, by its help. So the drawing program asks the system for the orientation, which turned the iPad (A16) in every trial
+    on 2026-12-30.
+  - If it does not get it within 1.5 s, which was not seen yet, it lays the view out in a window of the turned size. Both size
+    classes of an iPad are regular either way, so that is the same layout, but the free room at the edges is the other
+    orientation's. In a trial that did so on purpose the picture was the same to the pixel.
+  - An app says in its `UIDeviceFamily` what it is for. One that is not for the iPad is not drawn on one, where it would
+    show in a window as small as an iPhone's. One that is for the iPad alone names `m`.
 - **`t` shows the iPhone's previews with the largest text size that iOS has,** and `t` again with the usual one.
   - Each preview is drawn once at each size, with its four pictures, and both are kept. The same start does not draw the
     large ones too, as every save would then wait for four pictures more.
@@ -390,10 +404,33 @@ is no different, and without the note the next number is far above all before it
 - **A small view is measured and drawn without the safe area,** the room at the screen's top and bottom. In a first trial
   on 2026-12-29 that room, 96 points, stayed blank in each small picture; in a later one it was gone. The whole screen
   keeps it.
-- **A picture is taken when two in a row, 0.1 s apart, are the same,** with the app's animations off, and after 0.7 s at the
-  latest. In the first trial the glass of a tab bar was still half light in the dark picture. With this wait it was dark, in
-  the one drawing tried. No sign was found that says when the system has drawn it.
-- What comes after the first picture has 4 s here, as each of the four waits so.
+- **A picture is taken when the view is at rest,** on an iPhone and an iPad alike: five looks in a row, 0.1 s apart, found what the one before them did, with
+  the app's animations off. A look that comes late counts for none, and the screen has to have shown six frames
+  meanwhile, so that a busy Mac makes it wait longer.
+  - Two equal looks were too few. In the first trial the glass of a tab bar was half light in the dark picture. In the one of
+    2026-12-30, on a busy Mac, 4 of an iPad's pictures had ragged edges or a bar in the light look, and all of an iPhone's were
+    right.
+  - No public sign was found that says when the system has drawn its glass. The numbers are guesses, tried in a second trial on
+    2026-12-30: 10 starts with an iPhone 17 and an iPad (A16), each with a light and a dark picture, which went on looking for
+    3 s after each.
+    - Of the iPad's 14 pictures 13 did not change any more. In one, the dark one of a list in landscape on a busy Mac, 16 bytes
+      changed 1.4 s after it and changed back 0.2 s later.
+    - None of the iPhone's 6 changed. By two equal looks one that counts would have, by too little to see, so the iPhone has the
+      same rule.
+    - In the iPad's dark list 30 of 188 views never got the dark look, however long it waited: 5 of the list's cells with what is
+      in them. Nothing light was seen in the picture.
+    - Two of the starts do not count, as the Mac was not calm: each simulator's first. An iPad in portrait on a calm Mac was
+      so not answered there. It was right in a third trial on the same day.
+  - **A known fault: at rest is not always right.** In landscape and in the light look, a list at the side of an iPad shows a
+    grey strip, 48 pixels high, at its lower edge and too strong a shadow under it. It was so in all three trials, and waiting
+    does not change it. In portrait it is right. In the dark look it could not be seen, as shadow and ground are both black.
+    - The third trial, with an iPad (A16), made the view only after the iPad had turned, and once gave the window the size of
+      landscape with no turn. The strip was there each time, the same to the pixel. So it comes with the size, not with the turn.
+    - The cause is not known. It may lie in how the picture is taken, as none was compared with the simulator's own screen.
+    - oso names the fault and does not mend it (the author, 2026-12-30).
+  - One that is not at rest after 2 s is taken as it is, and the window says that it was still changing. A view that never rests, as
+    one with a clock, is always so.
+- What comes after the first picture has 7 s here, and a drawing 15 s in all.
 - **After an edit the file is built alone first,** as on the Mac.
 
 **Measured with this code on 2026-12-29,** once and with a small app, on a busy machine:
@@ -469,6 +506,7 @@ android --no-metrics preview render --daemon --format json --fqn FUNCTION --outp
 | 8a | Dark mode for SwiftUI on the Mac | 6 |
 | 8b1 | Text size for SwiftUI, on the iPhone: on the Mac a text ignores its size setting | 7b |
 | 8b2 | Another iPhone than the plain one | 8b1 |
+| 8b3 | iPads, in portrait and landscape | 8b2 |
 
 Step 5 and steps 6 and 7 do not wait for each other. Step 8 was one step, and was divided when it came before step 7 (the
 author, 2026-12-29).

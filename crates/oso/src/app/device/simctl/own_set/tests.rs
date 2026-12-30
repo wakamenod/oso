@@ -38,11 +38,13 @@ fn the_newest_is_the_plain_iphone_of_the_newest_ios_that_can_be_used() {
     }
 }
 
-/// By the number in its name; one with none comes last. iPads, and what is no plain word, are not offered.
+/// iPhones by the number in their name, those with none last, and then the iPads as they come. A second one that has
+/// more memory, and what is no plain word, are not offered.
 #[test]
-fn the_iphones_of_the_newest_ios_are_listed_the_newest_first() {
+fn the_iphones_of_the_newest_ios_are_listed_by_number_and_then_the_ipads() {
     let list = r#"{"runtimes":[{"platform":"iOS","name":"iOS 26.5","identifier":"R","supportedDeviceTypes":[
         {"name":"iPhone SE (3rd generation)","identifier":"SE"},{"name":"iPhone 9","identifier":"A"},
+        {"name":"iPad Pro 11-inch (M5) (16GB)","identifier":"T"},{"name":"iPad Pro 11-inch (M5)","identifier":"P"},
         {"name":"iPhone 17 Pro","identifier":"B"},{"name":"iPad (A16)","identifier":"C"},
         {"name":"iPhone 17","identifier":"D"},{"name":"iPhone 99","identifier":"-x"}]}]}"#;
     let names: Vec<_> = (models(list.as_bytes()).into_iter())
@@ -54,7 +56,9 @@ fn the_iphones_of_the_newest_ios_are_listed_the_newest_first() {
             "iPhone 17 Pro",
             "iPhone 17",
             "iPhone 9",
-            "iPhone SE (3rd generation)"
+            "iPhone SE (3rd generation)",
+            "iPad Pro 11-inch (M5)",
+            "iPad (A16)"
         ]
     );
 }

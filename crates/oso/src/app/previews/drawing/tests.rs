@@ -88,6 +88,7 @@ impl Project {
             to: &to,
             again,
             phone: None,
+            wide: false,
         };
         let by = Run {
             trust: &self.trust,

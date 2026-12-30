@@ -58,7 +58,16 @@ fn each_look_has_its_own_picture_and_an_iphones_first_waits_for_the_simulator() 
     let as_iphone = |large| {
         let on = On::IPhone;
         let model = None;
-        (As { on, large, model }, key().1)
+        let wide = false;
+        (
+            As {
+                on,
+                large,
+                model,
+                wide,
+            },
+            key().1,
+        )
     };
     let iphone = as_iphone(false);
     all.drew(key(), Drawn::Picture("mac.png".into()), None);
@@ -150,7 +159,7 @@ fn checked(now: Instant) -> Drawings {
     all.drew(key(), Drawn::Picture("old.png".into()), None);
     all.get_mut(&key()).unwrap().arrived();
     all.began(key(), now, 0);
-    let folder = Arc::new(Folder("/nowhere/at/all".into()));
+    let folder = Arc::new(Folder::new("/nowhere/at/all".into()));
     assert!(all.checks(key(), "quick.png".into(), folder).is_some());
     all
 }
@@ -309,7 +318,7 @@ fn a_checked_picture_that_cannot_be_read_is_no_failure_of_its_own() {
     assert_eq!(drawing.shows(late), Shows::Stale);
 
     // A list made anew asked for none.
-    let folder = Arc::new(Folder("/nowhere/at/all".into()));
+    let folder = Arc::new(Folder::new("/nowhere/at/all".into()));
     let mut all = Drawings::default();
     assert!(all.checks(key(), "quick.png".into(), folder).is_none());
     assert!(all.get(&key()).is_none());
@@ -321,7 +330,7 @@ fn a_folder_goes_once_no_picture_of_it_is_held() {
     let path = scratch.path().join("1");
     std::fs::create_dir(&path).unwrap();
     std::fs::write(path.join("a.png"), "").unwrap();
-    let folder = Arc::new(Folder(path.clone()));
+    let folder = Arc::new(Folder::new(path.clone()));
     let mut all = Drawings::default();
     for (name, file) in [("a", "a.png"), ("b", "b.png")] {
         let drawn = Drawn::Picture(path.join(file));

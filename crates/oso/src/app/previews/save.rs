@@ -80,7 +80,7 @@ mod tests {
         fs::write(own.join("picture.png"), "picture").unwrap();
         let mut all = Drawings::default();
         let drawn = Drawn::Picture(own.join("picture.png"));
-        let folder = Some(Arc::new(Folder(own)));
+        let folder = Some(Arc::new(Folder::new(own)));
         let (shown, _) = all.drew((As::MAC, ("a".into(), 0)), drawn, folder);
         drop(all.clear());
         // Its folder would be removed by now.
