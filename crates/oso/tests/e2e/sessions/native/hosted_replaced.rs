@@ -12,6 +12,7 @@
 
 use std::ffi::OsStr;
 use std::fs;
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -124,6 +125,24 @@ impl Copied {
         fs::rename(&host, &aside).unwrap();
         start();
         fs::rename(&aside, &host).unwrap();
+    }
+
+    /// What `during` starts, it starts with a host that says nothing until it returns, so that its
+    /// sessions are still starting. It ends then, and they run without one. Less than oso waits for a
+    /// host's word, 15 seconds.
+    pub(super) fn with_a_silent_host(&self, during: impl FnOnce()) {
+        self.with_no_host(|| {
+            let host = self.oso.with_file_name("oso-session-host");
+            let go = self.oso.with_file_name("host-goes");
+            let script = format!(
+                "#!/bin/sh\nwhile [ ! -e '{}' ]; do sleep 0.1; done\n",
+                go.display()
+            );
+            fs::write(&host, script).unwrap();
+            fs::set_permissions(&host, fs::Permissions::from_mode(0o700)).unwrap();
+            during();
+            fs::write(&go, "").unwrap();
+        });
     }
 
     /// Puts another file in the place of the host's, as an install does, once a host runs.
