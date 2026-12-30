@@ -45,6 +45,14 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
+        name: "completion-popup-insert-name",
+        doc: "Insert only the name of the completion popup's selected item, without its parentheses and arguments, and close it.\n\nAn item with nothing after its name, or a template such as a loop, goes in as `completion-popup-insert` puts it in.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: insert_name,
+        state: None,
+    },
+    Command {
         name: "completion-popup-quit",
         doc: "Close the completion popup, leaving the word as typed, as Corfu's `corfu-quit`.",
         args: ArgSpec::None,
@@ -73,6 +81,11 @@ fn insert(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 
 fn insert_or_next(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     let inserted = ctx.editor.completion_popup_insert_or_next();
+    said(ctx, inserted)
+}
+
+fn insert_name(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    let inserted = ctx.editor.completion_popup_insert_name();
     said(ctx, inserted)
 }
 

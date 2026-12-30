@@ -1,13 +1,15 @@
 //! The panes of the completion popup at point (ADR 0138, Completion in the buffer, step 9): its
 //! panel under or over the word's row, and its rows, each the item's label with what matched,
-//! then its kind and detail as the annotation column, as a completion's float draws its rows.
+//! then its kind and detail as the annotation column, as a completion's float draws its rows; and
+//! on a row under them the key that puts in the selected one's name alone (ADR 0379).
 //!
 //! Must not depend on: key presses or commands; a frame only reads the editor's state.
 
 use std::ops::Range;
 
 use oso_core::editor::Editor;
-use oso_core::frame::FloatRegions;
+use oso_core::frame::{CellRect, FloatRegions};
+use oso_core::minibuffer::cells_of;
 use oso_core::window::Screen;
 use oso_render::{
     Bands, Face, FloatFill, Layer, Lift, Pane, PaneContent, PaneId, PaneRows, Panel, Rules, Span,
@@ -20,18 +22,26 @@ use super::row::{Found, Named, annotation_column, candidate_spans, lead_of};
 const POPUP_PANES: u32 = 1 << 22;
 const PANEL: PaneId = PaneId(POPUP_PANES);
 const ROWS: PaneId = PaneId(POPUP_PANES + 1);
+const KEY: PaneId = PaneId(POPUP_PANES + 2);
 
 /// The popup's rows' spans, built once a frame, and where it goes.
 pub(in crate::app::draw) struct PopupSpans<'a> {
     regions: FloatRegions,
     selected: Option<usize>,
     rows: Vec<Vec<Span<'a>>>,
+    /// The key on its last row, and its cells.
+    key: Option<([Span<'a>; 3], CellRect)>,
 }
 
 impl<'a> PopupSpans<'a> {
     /// The open popup's rows, placed over the selected window as `screen` shows it, the frame's
-    /// own rows of that window, if it has room.
-    pub(in crate::app::draw) fn of(editor: &'a Editor, screen: &Screen) -> Option<Self> {
+    /// own rows of that window, if it has room, with `key`, which puts in the selected row's name
+    /// alone, on a row of its own where that fits.
+    pub(in crate::app::draw) fn of(
+        editor: &'a Editor,
+        screen: &Screen,
+        key: Option<&'a str>,
+    ) -> Option<Self> {
         let popup = editor.completion_popup()?;
         let regions = editor.completion_popup_regions(screen)?;
         let text = regions.inner;
@@ -64,12 +74,15 @@ impl<'a> PopupSpans<'a> {
             regions,
             selected,
             rows,
+            key: key.and_then(|key| key_row(key, &regions)),
         })
     }
 
-    /// The rows as the pane takes them.
+    /// The rows as the pane takes them, then the key's.
     pub(in crate::app::draw) fn lines(&'a self) -> Vec<&'a [Span<'a>]> {
-        self.rows.iter().map(|row| &row[..]).collect()
+        (self.rows.iter().map(|row| &row[..]))
+            .chain(self.key.iter().map(|(words, _)| &words[..]))
+            .collect()
     }
 
     /// Adds the popup's panes to `list`: its panel, on a surface's fill, and its rows.
@@ -80,10 +93,11 @@ impl<'a> PopupSpans<'a> {
         list: &mut Vec<Pane<'a>>,
     ) {
         let (outer, inner) = (self.regions.outer, self.regions.inner);
+        let (rows, key) = lines.split_at(self.rows.len().min(lines.len()));
         // At the cursor's row's pixel edge, off the grid where the row is (ADR 0246).
         let shifted = PaneRows::Shifted(self.regions.shift);
         // Across the panel, as a completion's band is, which keeps it inside the edges.
-        let selected = self.selected.map(|index| oso_core::frame::CellRect {
+        let selected = self.selected.map(|index| CellRect {
             row: inner.row + index,
             rows: 1,
             ..outer
@@ -126,9 +140,101 @@ impl<'a> PopupSpans<'a> {
             bands: Bands::NONE,
             rules: Rules::NONE,
             rows: shifted,
-            content: PaneContent::Lines(lines),
+            content: PaneContent::Lines(rows),
             dim: 0.0,
             lift: Lift::NONE,
         });
+        if let Some((_, cells)) = self.key {
+            list.push(Pane {
+                id: KEY,
+                region: cells,
+                layer: Layer::FLOAT_CONTENT,
+                origin: None,
+                background: None,
+                panel: None,
+                bands: Bands::NONE,
+                rules: Rules::NONE,
+                rows: shifted,
+                content: PaneContent::Lines(key),
+                dim: 0.0,
+                lift: Lift::NONE,
+            });
+        }
+    }
+}
+
+/// `key` and what it does on the row under the items of a popup at `regions`, if it has one and
+/// they fit.
+fn key_row<'a>(key: &'a str, regions: &FloatRegions) -> Option<([Span<'a>; 3], CellRect)> {
+    let row = regions.keys_row()?;
+    let words = [
+        (key, Face::Key),
+        (" ", Face::Prompt),
+        ("name only", Face::Prompt),
+    ]
+    .map(|(text, face)| Span { text, face });
+    let columns = words.iter().map(|word| cells_of(word.text)).sum::<usize>();
+    let cells = CellRect {
+        row,
+        rows: 1,
+        ..regions.inner
+    };
+    (columns <= cells.columns).then_some((words, cells))
+}
+
+#[cfg(test)]
+mod tests {
+    use oso_core::buffer::Buffer;
+    use oso_core::editor::{CompletionPopupAnswer, CompletionPopupItem};
+    use oso_core::frame::FrameSize;
+    use oso_core::selection::SelectionSet;
+
+    use super::*;
+
+    /// The key's row is under the items' and shares none of their cells, which one layer's panes
+    /// must not (ADR 0379).
+    #[test]
+    fn the_key_for_a_name_alone_is_on_a_row_under_the_items() {
+        let mut editor = Editor::with_buffer(Buffer::from_text("t.cpp", "a"));
+        editor.set_frame_size(FrameSize {
+            rows: 20,
+            columns: 80,
+        });
+        editor.current_mut().0.selections = SelectionSet::new(1);
+        let item = |text: &str| CompletionPopupItem {
+            label: "add".into(),
+            text: text.into(),
+            stops: Box::new([std::iter::once(text.len()..text.len()).collect()]),
+            ..Default::default()
+        };
+        let at = editor.ask_at();
+        let answer = CompletionPopupAnswer {
+            serial: 1,
+            incomplete: false,
+            invoked: false,
+            at,
+            revision: at.revision,
+            items: vec![item("add()"), item("add")],
+        };
+        editor.open_completion_popup(answer).unwrap();
+        let mut screen = Screen::default();
+        editor.screen(&mut screen);
+        for (key, panes) in [(Some("M-RET"), 3), (Some("C-c C-c C-c n"), 2), (None, 2)] {
+            let popup = PopupSpans::of(&editor, &screen, key).unwrap();
+            let lines = popup.lines();
+            let mut list = Vec::new();
+            popup.panes(&editor, &lines, &mut list);
+            assert_eq!(list.len(), panes, "{key:?}");
+            let rows = list[1].region;
+            assert_eq!(rows.rows, 2);
+            if let Some(key) = list.get(2) {
+                assert_eq!(key.region.row, rows.row + rows.rows);
+                let PaneContent::Lines([words]) = key.content else {
+                    panic!("one row of words");
+                };
+                let words: String = words.iter().map(|word| word.text).collect();
+                assert_eq!(words, "M-RET name only");
+            }
+        }
     }
 }

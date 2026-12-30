@@ -2,7 +2,7 @@
 //! buffer's while it is open, as `corfu-map`: `C-n` and `C-p` and the arrows move, `TAB` and
 //! `RET` insert the selected item, the first from the start, as `corfu-preselect` `valid`
 //! (ADR 0236), and `C-g` closes. While a call is filled in, `TAB` on an item typed whole goes on
-//! to the next argument (ADR 0379).
+//! to the next argument, and `M-RET` puts in an item's name alone (ADR 0379).
 //!
 //! Must not depend on: `dispatch`, `app` or winit; bindings are data.
 
@@ -17,6 +17,7 @@ const POPUP: &[(&str, &str)] = &[
     ("<up>", "completion-popup-previous"),
     ("TAB", "completion-popup-insert-or-next"),
     ("RET", "completion-popup-insert"),
+    ("M-RET", "completion-popup-insert-name"),
     ("C-g", "completion-popup-quit"),
 ];
 

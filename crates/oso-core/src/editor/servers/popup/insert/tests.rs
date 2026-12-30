@@ -6,12 +6,13 @@
 use super::super::super::super::Editor;
 use super::super::{CompletionPopupAnswer, CompletionPopupItem};
 use super::*;
-use crate::buffer::Buffer;
+use crate::buffer::{Buffer, Mode};
 use crate::frame::FrameSize;
+use crate::indent::Settings;
 use crate::selection::{Selection, SelectionSet};
 
 /// An editor showing `marked`, with a cursor at each `|`, which is taken out.
-fn at(marked: &str) -> Editor {
+pub(in super::super) fn at(marked: &str) -> Editor {
     let mut cursors = Vec::new();
     for (index, _) in marked.match_indices('|') {
         cursors.push(Selection::at(index - cursors.len()));
@@ -21,6 +22,11 @@ fn at(marked: &str) -> Editor {
         rows: 24,
         columns: 80,
     });
+    let id = editor.window().buffer();
+    editor.set_buffer_mode(id, Mode::C);
+    // Four columns a level.
+    let four = Settings::default();
+    editor.buffer_mut(id).unwrap().set_indent_settings(four);
     editor.current_mut().0.selections = SelectionSet::from_parts(cursors, 0).unwrap();
     editor
 }
@@ -32,7 +38,7 @@ fn one(place: Range<usize>) -> Vec<Range<usize>> {
 
 /// An item of `name` that puts in `marked`, whose stops are between `«` and `»`, or `|` for an empty
 /// one, and which ends at its text's end.
-fn item(name: &str, marked: &str) -> CompletionPopupItem {
+pub(in super::super) fn item(name: &str, marked: &str) -> CompletionPopupItem {
     let (mut text, mut stops, mut from) = (String::new(), Vec::new(), 0);
     for c in marked.chars() {
         match c {
@@ -49,12 +55,14 @@ fn item(name: &str, marked: &str) -> CompletionPopupItem {
         filter: None,
         text: text.into(),
         stops: stops.into(),
+        kind: Default::default(),
+        as_is: true,
         range: None,
         extra: Vec::new(),
     }
 }
 
-fn open(
+pub(in super::super) fn open(
     editor: &mut Editor,
     invoked: bool,
     items: Vec<CompletionPopupItem>,
@@ -70,12 +78,12 @@ fn open(
     })
 }
 
-fn text(editor: &Editor) -> String {
+pub(in super::super) fn text(editor: &Editor) -> String {
     editor.current().1.text().to_string()
 }
 
 /// What the region shown holds, nothing with none shown.
-fn selected(editor: &Editor) -> String {
+pub(in super::super) fn selected(editor: &Editor) -> String {
     let selections = &editor.window().selections;
     if !selections.mark_active().is_active() {
         return String::new();
@@ -88,6 +96,8 @@ fn insert_of(marked: &str) -> Insert {
     Insert {
         text: item.text,
         stops: item.stops,
+        kind: Default::default(),
+        as_is: true,
         range: None,
     }
 }
@@ -112,6 +122,8 @@ fn a_name_is_what_comes_before_the_opener() {
     // Of an item that is no snippet, all.
     let plain = Insert {
         stops: Box::default(),
+        kind: Default::default(),
+        as_is: true,
         ..insert_of("format!(x)")
     };
     assert_eq!((plain.name(), plain.shown()), ("format!(x)", "format!(x)"));
@@ -239,6 +251,8 @@ fn typed_in_a_stop(word: &str, items: Vec<CompletionPopupItem>) -> Editor {
 fn plain(name: &str) -> CompletionPopupItem {
     CompletionPopupItem {
         stops: Box::default(),
+        kind: Default::default(),
+        as_is: true,
         ..item(name, name)
     }
 }
@@ -366,4 +380,110 @@ fn off_the_first_row_the_name_shows_and_goes_in_by_another_key() {
     editor.completion_popup_insert().unwrap();
     assert_eq!(text(&editor), "add(int a)");
     assert_eq!(selected(&editor), "int a");
+}
+
+/// A `while` as a server gives it, its lines with no indentation.
+fn template(marked: &str) -> CompletionPopupItem {
+    CompletionPopupItem {
+        kind: CompletionPopupKind::Template,
+        as_is: false,
+        ..item("while", marked)
+    }
+}
+
+#[test]
+fn a_template_s_lines_are_indented_and_its_body_is_as_the_cursor_comes() {
+    let mut editor = at("int main() {\n    wh|\n}\n");
+    let mark = editor.current().1.undo_mark();
+    let body = template("while («condition») {\n|\n}");
+    open(&mut editor, false, vec![body]).unwrap();
+    editor.completion_popup_insert().unwrap();
+    assert_eq!(selected(&editor), "condition");
+    let whole = "int main() {\n    while (condition) {\n\n    }\n}\n";
+    assert_eq!(text(&editor), whole);
+    assert!(editor.snippet_next());
+    let body = "int main() {\n    while (condition) {\n        ";
+    assert_eq!(text(&editor), format!("{body}\n    }}\n}}\n"));
+    assert_eq!(editor.window().selections.primary().cursor, body.len());
+    assert!(editor.snippet_filling(), "the end is still to come");
+    editor.snippet_previous();
+    assert_eq!(selected(&editor), "condition");
+    // Each a step of its own.
+    editor.undo().unwrap();
+    assert_eq!(text(&editor), whole);
+    editor.undo().unwrap();
+    assert_eq!(text(&editor), "int main() {\n    wh\n}\n");
+    assert_eq!(editor.current().1.undo_mark().0, mark.0, "as it was");
+}
+
+#[test]
+fn a_first_stop_on_a_blank_line_has_its_indentation_in_the_insert_s_step() {
+    let mut editor = at("int main() {\n    wh|\n}\n");
+    open(
+        &mut editor,
+        false,
+        vec![template("do {\n|\n} while («c»);")],
+    )
+    .unwrap();
+    editor.completion_popup_insert().unwrap();
+    let body = "int main() {\n    do {\n        ";
+    assert_eq!(text(&editor), format!("{body}\n    }} while (c);\n}}\n"));
+    assert_eq!(editor.window().selections.primary().cursor, body.len());
+    // What is typed there is the stop's, the blanks before it are not.
+    let end = body.len();
+    let typed = Replacement {
+        range: end..end,
+        text: "a;",
+    };
+    let id = editor.window().buffer();
+    editor.apply_edits(id, &[typed]).unwrap();
+    assert!(editor.snippet_next());
+    assert_eq!(selected(&editor), "c");
+    editor.snippet_previous();
+    assert_eq!(selected(&editor), "a;");
+    editor.undo().unwrap();
+    editor.undo().unwrap();
+    assert_eq!(text(&editor), "int main() {\n    wh\n}\n");
+}
+
+#[test]
+fn lines_that_go_in_as_they_are_and_a_mode_with_no_rules_keep_their_blanks() {
+    let marked = "while («c») {\n  |\n}";
+    let mut editor = at("    wh|");
+    let as_is = CompletionPopupItem {
+        as_is: true,
+        ..template(marked)
+    };
+    open(&mut editor, false, vec![as_is]).unwrap();
+    editor.completion_popup_insert().unwrap();
+    assert_eq!(text(&editor), "    while (c) {\n  \n}");
+    let mut editor = at("    wh|");
+    editor.set_electric_indent(false);
+    open(&mut editor, false, vec![template(marked)]).unwrap();
+    editor.completion_popup_insert().unwrap();
+    editor.snippet_next();
+    assert_eq!(text(&editor), "    while (c) {\n      \n    }");
+}
+
+#[test]
+fn a_line_that_comes_late_is_added_above_a_template() {
+    let mut editor = at("int main() {\n    wh|\n}\n");
+    let id = editor.window().buffer();
+    editor.buffer_mut(id).unwrap().set_followed(true);
+    open(
+        &mut editor,
+        false,
+        vec![template("do {\n|\n} while («c»);")],
+    )
+    .unwrap();
+    assert_eq!(editor.take_completion_resolve(), Some((1, 0)));
+    let revision = editor.ask_at().revision;
+    editor.completion_popup_insert().unwrap();
+    let extra = vec![(0..0, "#include <a>\n".to_owned())];
+    assert!(editor.completion_resolved((1, 0), revision, extra));
+    let whole = "#include <a>\nint main() {\n    do {\n        \n    } while (c);\n}\n";
+    assert_eq!(text(&editor), whole);
+    assert!(editor.snippet_filling());
+    editor.undo().unwrap();
+    assert_eq!(text(&editor), "int main() {\n    wh\n}\n");
 }

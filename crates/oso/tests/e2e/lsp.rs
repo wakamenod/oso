@@ -885,6 +885,88 @@ fn a_call_goes_in_with_its_arguments_and_tab_goes_through_them() {
     assert_eq!(state["cursor"]["column"], 9, "{state}");
 }
 
+/// Step 3 (ADR 0379): a template goes in with its lines indented, `TAB` going on to its body, and
+/// `M-RET` puts in a function's name alone.
+#[cfg(unix)]
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_template_goes_in_indented_and_m_ret_puts_in_a_name_alone() {
+    let scratch = Scratch::new("lsp-template");
+    set_mode(scratch.path(), 0o700);
+    let rules = json!([
+        {"method": "initialize", "do": [{"reply": {"capabilities": {
+            "positionEncoding": "utf-8",
+            "textDocumentSync": {"openClose": true, "change": 2, "save": true},
+            "completionProvider": {},
+        }}}]},
+        {"method": "textDocument/completion", "do": [{"reply": {"isIncomplete": false, "items": [
+            {
+                "label": " while (condition) {statements}",
+                "filterText": "while",
+                "kind": 15,
+                "insertTextFormat": 2,
+                "insertText": "while (${1:condition}) {\n$0\n}",
+            },
+            {
+                "label": " do {statements}while (expression)",
+                "filterText": "do",
+                "kind": 15,
+                "insertTextFormat": 2,
+                "insertText": "do {\n${1:statements}\n}while ($0)",
+            },
+            {
+                "label": " add(int a, int b)",
+                "filterText": "add",
+                "kind": 3,
+                "insertTextFormat": 2,
+                "insertText": "add(${1:int a}, ${2:int b})",
+            },
+            {
+                "label": " adder(int a)",
+                "filterText": "adder",
+                "kind": 3,
+                "insertTextFormat": 2,
+                "insertText": "adder(${1:int a})",
+            },
+        ]}}]},
+        {"method": "shutdown", "do": [{"reply": null}]},
+    ]);
+    let config = fake_as(&scratch, "clangd", &rules);
+    scratch.write("proj-loop/main.cpp", b"int main() {\n    \n}\n");
+    let root = project(&scratch, "proj-loop", &[]);
+    let record = scratch.write("conf/trusted-projects", record_line(&root).as_bytes());
+    set_mode(&record, 0o600);
+    let mut app =
+        App::start_with_file_config_and_env(&root.join("main.cpp"), scratch.path(), &config, &[]);
+    app.wait_until_ready();
+    lsp_log_with(&mut app, "main.cpp", "stderr: doc ", 1);
+    let row = |state: &Value, at: usize| {
+        let row = state["text"]["rows"][at].as_str().unwrap_or("");
+        row.trim_end().to_owned()
+    };
+    app.send_keys("C-n C-e w h i C-M-i");
+    app.wait_for("the loop", |state| {
+        row(state, 1) == "    while (condition) {" && row(state, 3) == "    }"
+    });
+    // Two rows start with `ad`, so the list opens; its first goes in by its name.
+    app.send_keys("g o TAB a d C-M-i");
+    app.wait_for("the list", |state| !state["popup"].is_null());
+    app.send_keys("M-RET ;");
+    let state = app.wait_for("its body", |state| row(state, 2) == "      add;");
+    assert_eq!(row(&state, 1), "    while (go) {", "{state}");
+    // A body with text in it goes one level in too.
+    app.send_keys("RET d o C-M-i");
+    app.wait_for("the body's text", |state| {
+        row(state, 3) == "      do {"
+            && row(state, 4) == "        statements"
+            && row(state, 5) == "      }while ()"
+    });
+    app.send_keys("g o ; TAB x");
+    app.wait_for("the condition", |state| {
+        row(state, 4) == "        go;" && row(state, 5) == "      }while (x)"
+    });
+}
+
 /// Step 6 (ADR 0138, Diagnostics): a report for `main.rs`'s first version, which the fake server
 /// sends as the file opens, shows its counts in the modeline; `M-g n` and `M-g p` move to each
 /// diagnostic and wrap, and the echo area says the one at point once the cursor stays on it;

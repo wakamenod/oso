@@ -439,6 +439,7 @@ pub fn oso_lsp::protocol::NotRpc::fmt(&self, &mut core::fmt::Formatter<'_>) -> c
 impl core::marker::Copy for oso_lsp::protocol::NotRpc
 impl core::marker::StructuralPartialEq for oso_lsp::protocol::NotRpc
 pub struct oso_lsp::protocol::Offered
+pub oso_lsp::protocol::Offered::as_is: bool
 pub oso_lsp::protocol::Offered::detail: alloc::string::String
 pub oso_lsp::protocol::Offered::extra: alloc::vec::Vec<oso_lsp::protocol::Extra>
 pub oso_lsp::protocol::Offered::filter: core::option::Option<alloc::string::String>
@@ -919,6 +920,7 @@ impl core::fmt::Debug for oso_lsp::server::CodeActions
 pub fn oso_lsp::server::CodeActions::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_lsp::server::CodeActions
 pub struct oso_lsp::server::Completion
+pub oso_lsp::server::Completion::as_is: bool
 pub oso_lsp::server::Completion::detail: alloc::string::String
 pub oso_lsp::server::Completion::extra: alloc::vec::Vec<(core::ops::range::Range<usize>, alloc::string::String)>
 pub oso_lsp::server::Completion::filter: core::option::Option<alloc::string::String>

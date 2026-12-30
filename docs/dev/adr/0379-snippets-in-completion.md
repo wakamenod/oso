@@ -1,6 +1,6 @@
 # 0379. Snippets in completion
 
-- Status: Accepted (the author, 2026-12-30). Steps 1 and 2 are built.
+- Status: Accepted (the author, 2026-12-30). Steps 1 to 3 are built.
 - Date: 2026-12-30
 
 ## Context
@@ -169,3 +169,24 @@ Until 2b, only the stop the cursor was at showed.
   filled in (the author, 2026-12-30). It makes no edit. Edits of the row's that come later, such as an added line, still go in. Any
   other row goes in as before, and `RET` always puts the row in. `TAB` in the popup runs
   `completion-popup-insert-or-next` for it.
+
+### Step 3: templates, `M-RET` and `&` (2026-12-31)
+
+- **Templates** are in the list of a server told of snippets.
+- **Lines after an item's first** get the indentation of the line it goes in at, then what the server gave them, a tab as one level of the
+  buffer's. A blank line with no stop gets none. A told server is told so (`insertTextMode` 2), and an item that says 1 goes in as it is.
+  Past 256 KiB with the indentation, the lines go in as they are.
+- **An empty stop alone on a blank line** gets its mode's indentation as the cursor comes to it, as a step to undo of its own, or as
+  part of the insert's for the first stop. Until then the line is empty, so that no blanks are marked as trailing ones. Not in Markdown and YAML, whose `TAB` goes through several places, nor with
+  `electric-indent-mode` off.
+- **A block's body that comes with text to replace,** as clangd's `do` has it, goes one level in: a line that is all one stop's text, right
+  after a line that ends in `{`, with no indentation from the server. Any other line, such as a label, `#if` or a closer, stays where the
+  server put it. As with an empty stop, not in Markdown and YAML, nor with `electric-indent-mode` off.
+- **`M-RET`** runs `completion-popup-insert-name`. Every item with more after its name has a name to go in alone, but a template has not and
+  goes in whole. The protocol has no kind for a macro, so no list of kinds tells what is a call.
+- **A row under the popup's items,** inside its frame as a float's keys are ([ADR 0315](0315-where-floats-appear-and-how-they-are-answered.md)), says
+  `M-RET name only` while the selected item has such a name, with the key that runs the command. The row is there while an item in view
+  has one, so that moving among them does not move the popup, and the popup is then at least 15 columns wide.
+- **After a `&`** in C and C++, a function's name goes in alone if before the `&` is the start of the text, an opener, an operator, `,`, `;`, `=`
+  or `return`. The qualifiers of the name may be between, as in `&ns::name`. A method keeps its call, as `&v.front()` is common. At
+  most 256 bytes before the name are read.

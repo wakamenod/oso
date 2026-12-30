@@ -112,6 +112,7 @@ fn a_range_is_kept_only_on_the_asked_line_and_around_the_asked_place() {
         range: Some((Position::new(start.0, start.1), Position::new(end.0, end.1))),
         text: "x".into(),
         stops: Vec::new(),
+        as_is: true,
         extra: Vec::new(),
     };
     assert!(offered((4, 2), (4, 6)).range_around(at).is_some());
@@ -135,23 +136,27 @@ fn a_range_is_kept_only_on_the_asked_line_and_around_the_asked_place() {
 }
 
 #[test]
-fn a_server_told_of_snippets_has_its_stops_kept_and_its_templates_left_out() {
+fn a_server_told_of_snippets_has_its_stops_kept_and_its_lines_indented() {
     let answer = json!([
         {"label": "add", "kind": 2, "sortText": "1", "insertTextFormat": 2, "insertText": "add(${1:int a})"},
         {"label": "for", "kind": 15, "sortText": "2", "insertTextFormat": 2, "insertText": "for ($1) {\n$0\n}"},
         {"label": "word", "kind": 15, "sortText": "3", "insertText": "$1"},
+        {"label": "z", "insertTextMode": 1, "insertText": "a\n  b"},
     ]);
     let told = completed(&answer, true);
     let texts: Vec<_> = told.items.iter().map(|item| item.text.as_str()).collect();
-    assert_eq!(texts, ["add(int a)", "$1"]);
+    assert_eq!(texts, ["add(int a)", "for () {\n\n}", "$1", "a\n  b"]);
     assert_eq!(told.items[0].stops.concat(), [4..9, 10..10]);
-    assert!(told.items[1].stops.is_empty(), "no snippet");
-    assert_eq!((told.at, told.left), (vec![0, 2], 1));
+    assert_eq!(told.items[1].stops.concat(), [5..5, 9..9]);
+    assert!(told.items[2].stops.is_empty(), "no snippet");
+    let as_is: Vec<_> = told.items.iter().map(|item| item.as_is).collect();
+    assert_eq!(as_is, [false, false, false, true], "only one that says so");
+    assert_eq!((told.at, told.left), (vec![0, 1, 2, 3], 0));
     // Any other goes in as text, as before.
     let other = completed(&answer, false);
     let texts: Vec<_> = other.items.iter().map(|item| item.text.as_str()).collect();
-    assert_eq!(texts, ["add(int a)", "for () {\n\n}", "$1"]);
-    assert!(other.items.iter().all(|item| item.stops.is_empty()));
+    assert_eq!(texts, ["add(int a)", "for () {\n\n}", "$1", "a\n  b"]);
+    assert!((other.items.iter()).all(|item| item.stops.is_empty() && item.as_is));
 }
 
 #[test]

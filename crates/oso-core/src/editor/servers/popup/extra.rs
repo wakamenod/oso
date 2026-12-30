@@ -158,7 +158,7 @@ impl Editor {
         applied
     }
 
-    /// The item `item` of `popup` went in with `edits`, from `began` with the cursors `before`:
+    /// The item `item` of `popup` went in, its edits over `covered` now, from `began` with the cursors `before`:
     /// if its resolve was asked for and has not come, its edits besides its own may still come,
     /// for the insert's undo step.
     pub(super) fn note_inserted(
@@ -166,7 +166,7 @@ impl Editor {
         popup: &CompletionPopup,
         item: usize,
         (began, before): (Option<(ContentId, u64)>, SelectionSet),
-        edits: &[Replacement<'_>],
+        covered: Vec<Range<usize>>,
     ) {
         let waiting =
             popup.resolving == Some(item) && popup.extras.get(item).is_none_or(Option::is_none);
@@ -179,7 +179,7 @@ impl Editor {
                 began,
                 after,
                 before,
-                covered: covered_after(edits),
+                covered,
             }),
             _ => None,
         };
