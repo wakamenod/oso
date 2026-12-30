@@ -32,3 +32,22 @@
   (constructor_declaration name: (identifier) @name)
   (method_declaration name: (identifier) @name)
 ] @definition.method
+
+; A test (ADR 0361), as a mark beside its method's definition: one that an annotation of JUnit's or
+; TestNG's is on, by its short name or its whole one.
+((method_declaration
+  (modifiers
+    [
+      (marker_annotation
+        name: [
+          (identifier) @_test
+          (scoped_identifier name: (identifier) @_test)
+        ])
+      (annotation
+        name: [
+          (identifier) @_test
+          (scoped_identifier name: (identifier) @_test)
+        ])
+    ])
+  name: (identifier) @name) @definition.test
+  (#any-of? @_test "Test" "ParameterizedTest" "RepeatedTest" "TestFactory" "TestTemplate"))

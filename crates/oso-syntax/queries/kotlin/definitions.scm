@@ -114,3 +114,15 @@
   (property_declaration
     (variable_declaration . (simple_identifier) @name)) @definition.constant)
 (enum_class_body (secondary_constructor "constructor" @name) @definition.method)
+
+; A test (ADR 0361), as a mark beside its function's definition: one that an annotation of JUnit's,
+; TestNG's or `kotlin.test`'s is on, by its short name or its whole one.
+((function_declaration
+  (modifiers
+    (annotation
+      [
+        (user_type (type_identifier) @_test .)
+        (constructor_invocation (user_type (type_identifier) @_test .))
+      ]))
+  (simple_identifier) @name) @definition.test
+  (#any-of? @_test "Test" "ParameterizedTest" "RepeatedTest" "TestFactory" "TestTemplate"))

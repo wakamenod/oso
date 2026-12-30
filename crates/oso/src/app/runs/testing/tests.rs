@@ -12,7 +12,7 @@ use oso_core::rope::Rope;
 use super::super::offered::Row;
 use super::super::results::TestTool;
 use super::super::test_command::Not;
-use super::{Testing, Wanted, agreed, at_point, found, past_indentation, why};
+use super::{Testing, Wanted, agreed, asked_from, at_point, found, past_indentation, why};
 use crate::config::{Flutter, OwnCommand, Part, RunSettings};
 
 fn test(name: &str, range: std::ops::Range<usize>) -> NamedTest {
@@ -43,6 +43,21 @@ fn the_cursor_before_a_line_s_text_is_on_what_the_line_has() {
     // Past the first letter, blanks are the text's own.
     assert_eq!([at(7), at(8)], [7, 8]);
     assert_eq!([at(10), at(12), at(13)], [12, 12, 13]);
+}
+
+#[test]
+fn a_window_of_the_runs_asks_from_where_the_last_command_ran() {
+    let from = |directory: &str, last: Option<&str>| {
+        asked_from(
+            Path::new("/w/shop"),
+            Path::new(directory),
+            last.map(Path::new),
+        )
+    };
+    assert_eq!(from("/w/shop/a", Some("/w/shop/b")), Path::new("/w/shop/a"));
+    assert_eq!(from("/", Some("/w/shop/b")), Path::new("/w/shop/b"));
+    assert_eq!(from("/w/shopping", Some("/w")), Path::new("/w/shop"));
+    assert_eq!(from("/", None), Path::new("/w/shop"));
 }
 
 /// A project in a directory of its own, removed at the end.

@@ -5,8 +5,9 @@
 //!
 //! - A test is the function that a mark of the worker's report is on or before, or a call that is one
 //!   by itself, as `it("adds", …)`: nothing is parsed here, and a buffer that may hold secrets has none.
-//! - One inside a function or an `impl` is no test, as no harness runs it; one in a Swift extension is. One under a
-//!   `cfg` is, on or off: whether it is built is the tool's to know.
+//! - One inside a function or an `impl` is no test, as no harness runs it; one in a Swift extension is, and one of
+//!   Java's or Kotlin's is only in a class. One under a `cfg` is, on or off: whether it is built is the tool's to know.
+//! - A name of Kotlin's in backquotes is what stands between them, as its tools say it.
 //! - A name too long, or in too many modules, is left out, never cut: a part of a name is another
 //!   test's. A call whose name is made as it runs, or is too long, is one with an empty name: left out,
 //!   the test above it would run in its place.
@@ -55,7 +56,7 @@ impl Editor {
 fn tests_of(text: &Rope, defuns: &Defuns, mode: Mode) -> Vec<NamedTest> {
     let mut functions = Functions {
         text,
-        extensions: mode == Mode::Swift,
+        mode,
         coming: defuns.iter().peekable(),
         around: Vec::new(),
         last: None,
@@ -92,8 +93,8 @@ fn tests_of(text: &Rope, defuns: &Defuns, mode: Mode) -> Vec<NamedTest> {
 /// Finds the functions that marks say are tests, for one mark after the other.
 struct Functions<'a, I: Iterator<Item = &'a Defun>> {
     text: &'a Rope,
-    /// Whether an extension holds tests, as Swift's does. A Rust `impl` holds none.
-    extensions: bool,
+    /// The language: an extension holds tests in Swift's, and an `impl` none in Rust's.
+    mode: Mode,
     coming: Peekable<I>,
     /// What the mark at hand is in, the outermost first.
     around: Vec<&'a Defun>,
@@ -116,7 +117,8 @@ impl<'a, I: Iterator<Item = &'a Defun>> Functions<'a, I> {
             matches!(own.kind, DefunKind::Function | DefunKind::Method)
                 && around.last().is_none_or(inside)
         })?;
-        let extensions = self.extensions;
+        let extensions = self.mode == Mode::Swift;
+        let in_class = matches!(self.mode, Mode::Java | Mode::Kotlin);
         let holds = |outer: &&Defun| match outer.kind {
             DefunKind::Module | DefunKind::Type => true,
             DefunKind::Implementation => extensions,
@@ -125,12 +127,20 @@ impl<'a, I: Iterator<Item = &'a Defun>> Functions<'a, I> {
         if self.last.replace(own.range.start) == Some(own.range.start)
             || around.len() > MAX_MODULES
             || !around.iter().all(holds)
+            || (in_class && around.is_empty())
         {
             return None;
         }
         let name = |range: &Range<usize>| {
             let fits = !range.is_empty() && range.len() <= MAX_NAME;
-            fits.then(|| self.text.slice(range.clone()).to_string())
+            let name = fits.then(|| self.text.slice(range.clone()).to_string())?;
+            let said = name
+                .strip_prefix('`')
+                .and_then(|name| name.strip_suffix('`'));
+            Some(match said.filter(|_| self.mode == Mode::Kotlin) {
+                Some(said) => said.to_owned(),
+                None => name,
+            })
         };
         let modules: Option<Vec<String>> = around.iter().map(|outer| name(&outer.name)).collect();
         // An extension of a type in another names both.

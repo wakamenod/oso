@@ -385,6 +385,7 @@ fn a_build_of_cargo_s_gets_its_variable() {
 
 /// `swift test` runs the tests in a group of their own and ends them on `SIGINT` alone, as this stand-in does.
 /// The same one by another name is asked by `SIGTERM`, and what it started goes on: so the name is what counts.
+/// On a busy Mac bash may say that the job may not make the group it leads already, so that start's stderr is dropped.
 #[test]
 fn a_stop_asks_swift_as_it_ends_its_test_program_and_no_other_program_so() {
     let base = std::env::temp_dir().canonicalize().unwrap();
@@ -395,7 +396,7 @@ fn a_stop_asks_swift_as_it_ends_its_test_program_and_no_other_program_so() {
     let script = r#"#!/bin/sh
 exec /bin/bash -c '
     set -m
-    (sleep "$1"; touch "$2") &
+    { (sleep "$1"; touch "$2") & } 2> /dev/null
     tests=$!
     set +m
     trap "kill -INT -- -$tests; wait $tests; echo ended them; exit 1" INT

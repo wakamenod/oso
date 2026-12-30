@@ -514,6 +514,19 @@ sandbox with no network.
 - **Not tried:** hspec's own finder of files (`hspec-discover`), Stack with the libraries themselves, whose last line a program of our own wrote,
   what either tool gets over the network, Linux and Windows.
 
+## Step 7c, second part, as built: the tests in a Java or Kotlin file
+
+Built on 2026-12-30.
+
+- **A test is** a method or function in a class that has `@Test`, `@ParameterizedTest`, `@RepeatedTest`, `@TestFactory` or
+  `@TestTemplate`, by its short name or its whole one. JUnit's, TestNG's and `kotlin.test`'s are so called. An annotation of the project's own that stands
+  for one of these is not known from the file.
+- **Not one:** a method of an interface, which runs as those of the classes that take it in, and a Kotlin function in no class, which JUnit
+  does not run.
+- **Its name** in Kotlin is what stands between the backquotes.
+- **Only `[run]` uses them until Gradle's and Maven's steps:** `{test}` is `SumsTest$Inner.adds`, with no package. In Swift it is now
+  `Sums/adds`, as in `swift test`.
+
 ## Step 8a, as built: the person's own commands
 
 Built on 2026-12-29. What `oso-restart` hands over is a step of its own.

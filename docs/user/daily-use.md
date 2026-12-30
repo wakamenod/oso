@@ -2235,8 +2235,8 @@ all = ["just", "test"]
 
 - Name only what you want to change. The languages have the names of `[modes]`, such as `rust`, `go`, `typescript` or `java`.
 - `{file}` is the file's path from the project's root, where the command runs. `{test}` is the test's name with the modules or classes
-  around it in the file, such as `Sums::test_adds`. `at-point` needs a `{test}` and `file` a `{file}`.
-- `C-c c t` works in the languages whose tests oso finds: Rust, Go, Python, Ruby, JavaScript, TypeScript and Dart. In others `C-c c f` and
+  around it in the file, such as `Sums::test_adds`, in Java and Kotlin `SumsTest$Inner.adds` with no package. `at-point` needs a `{test}` and `file` a `{file}`.
+- `C-c c t` works in the languages whose tests oso finds: Rust, Go, Python, Ruby, JavaScript, TypeScript, Dart, Swift, Haskell, Java and Kotlin. In others `C-c c f` and
   `C-c c a` do.
 - The words go to the program as they are, with no shell. The program is a name on `PATH` or a whole path outside the project, not
   `./gradlew`. It runs only in a project you trust, and oso shows it the first time.
