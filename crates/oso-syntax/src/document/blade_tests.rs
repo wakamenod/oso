@@ -100,6 +100,24 @@ fn a_named_slot_and_its_end_are_tags() {
     }
 }
 
+/// A component's value is PHP, so a slot's tag in it is no tag, and what follows keeps its colours.
+#[test]
+fn a_slot_in_a_value_is_what_the_php_says() {
+    for tag in ["<x-slot:a>", "</x-slot:a>"] {
+        let text = format!("<x-b :c=\"f('{tag}')\" d=\"e\"/>\n<x-slot:g>\n<i>@if(1)");
+        let document = highlighted(Language::Blade, &text);
+        assert_all(&document, &text, &format!("'{tag}'"), Some(String));
+        assert_all(&document, &text, "\"e\"", Some(String));
+        assert_all(&document, &text, "x-slot:g", Some(Function));
+        assert_all(&document, &text, "@if", Some(Keyword));
+        // With no PHP to read, it is the HTML's string.
+        let long = format!("<x-b :c=\"'{tag}{}'\"/>\n<i>", "h".repeat(5 << 10));
+        let document = highlighted(Language::Blade, &long);
+        assert_all(&document, &long, tag, Some(String));
+        assert_all(&document, &long, "i", Some(Function));
+    }
+}
+
 fn names(document: &Document) -> Vec<std::string::String> {
     let text = document.text.to_string();
     (document.defuns().iter())

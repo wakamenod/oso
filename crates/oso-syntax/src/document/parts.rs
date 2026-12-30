@@ -475,7 +475,8 @@ pub(super) fn clip(
     }
 }
 
-/// The runs of `piece` with what `painted`, apart but in any order, says, and plain elsewhere.
+/// The runs of `piece` with what `painted`, in it and apart but in any order, says, and plain elsewhere.
+/// Of two that meet, which only a caller's mistake gives, the later one has what the first leaves.
 pub(super) fn filled(
     piece: &Range<usize>,
     mut painted: Painted,
@@ -489,6 +490,11 @@ pub(super) fn filled(
         _ => runs.push((len, class)),
     };
     for (range, class) in painted {
+        debug_assert!(at <= range.start && range.end <= piece.end, "painted twice");
+        let range = range.start.max(at)..range.end.min(piece.end);
+        if range.is_empty() {
+            continue;
+        }
         add(range.start - at, None);
         add(range.len(), Some(class));
         at = range.end;
