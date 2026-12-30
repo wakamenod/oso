@@ -289,10 +289,18 @@ The editing keys are Emacs's, and `docs/dev/ui.md` lists them. Some that are eas
 | `C-x C-u` / `C-x C-l` | Upper or lower case the region. They run with no question; `C-z` undoes them. |
 | `M-;` (`Cmd-;` on macOS) | Comment the region out, or back in if it is all commented. With no region, add a comment after the code, or go to the line's comment; `C-u M-;` kills it. |
 | `C-x C-;` | Comment or uncomment the line, and move to the next. |
+| `M-SPC` | Make the spaces and tabs around the cursor one space; again at once, none; and again, as they were. `C-u 3 M-SPC` leaves three. A negative count, as `C-u - M-SPC`, takes the line breaks too. |
+| `M-\` | Delete the spaces and tabs around the cursor, or with `C-u` only those before it. |
+| `C-x C-o` | On one of several blank lines, leave one; on a lone blank line, delete it; on another line, delete the blank lines after it. |
 | `C-i` | `TAB`, as in Emacs: it indents, completes in a prompt, and folds where `TAB` folds. In a terminal it is a tab; on a web page it is the page's. |
 
 Case follows Unicode, so `ß` becomes `SS`. Japanese has no case and does not change. With
 several cursors, each changes its own word or region, and one `C-z` undoes all of them.
+
+On macOS `M-SPC` is `Cmd-Space`, which macOS gives to Spotlight unless you turn that shortcut off in
+System Settings, under Keyboard. Until then, use `M-x cycle-spacing`, or give the command a key of your own.
+`M-x just-one-space` is its first step alone. A full-width space is text to all of these, so a Japanese
+paragraph keeps the one it starts with, and what a fold hides stays.
 
 Comments use the language's own markers: `//`, `#` or `%`, and in CSS, HTML, XML and Markdown `/* */`
 or `<!-- -->` around each line. In a Vue file they are those of the part the line is in: the template, a script or a style. In a PHP file they are `//` in PHP and `<!-- -->` in the HTML around it, and a line with a `<?php` alone stays as it is. PHP inside `<!-- -->` still runs: only what it writes is hidden in the page. In a Blade template they are `{{-- --}}`, which never reaches the page and stops the PHP in it, and `//` in PHP; a line with `@php` or `@endphp` alone stays as it is. They go at the region's least indentation, with a space after.

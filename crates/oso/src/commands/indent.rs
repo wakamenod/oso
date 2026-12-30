@@ -2,8 +2,9 @@
 //! breaks, `RET`'s `newline` among them, that indent and the ones that do not (`C-o`'s
 //! `open-line` leaves the cursors before its breaks),
 //! `electric-indent-mode`, the region's `indent-region` and `indent-rigidly` with the commands
-//! of its layer, `back-to-indentation`, `delete-indentation`, Markdown's new list item and
-//! `describe-indentation` (`describe`).
+//! of its layer, `back-to-indentation`, `delete-indentation`, the ones that squeeze blanks
+//! (`cycle-spacing`, `just-one-space`, `delete-horizontal-space`, `delete-blank-lines`),
+//! Markdown's new list item and `describe-indentation` (`describe`).
 //!
 //! Must not depend on: winit, the GPU or `bindings`; a command sees only the
 //! host-owned state and does not know its keys.
@@ -133,6 +134,38 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
+        name: "cycle-spacing",
+        doc: "Make the spaces and tabs around every cursor one space; again at once, none; and again, put them back as they were.\n\nWith N, leave N spaces, and with a negative N take the line breaks among them too and leave as many as N says without its sign. A prefix argument, any other command, or a text or cursor that changed meanwhile starts again. Each time is an undo step of its own. A full-width space is text, and so is what a fold hides.",
+        args: ArgSpec::Count,
+        reach: Reach::Change,
+        run: cycle_spacing,
+        state: None,
+    },
+    Command {
+        name: "just-one-space",
+        doc: "Make the spaces and tabs around every cursor one space, or N spaces.\n\nWith a negative N, take the line breaks among them too, and leave as many spaces as N says without its sign. A full-width space is text, and so is what a fold hides.",
+        args: ArgSpec::Count,
+        reach: Reach::Change,
+        run: just_one_space,
+        state: None,
+    },
+    Command {
+        name: "delete-horizontal-space",
+        doc: "Delete the spaces and tabs around every cursor, or with a prefix argument only those before it.\n\nA full-width space is text, and so is what a fold hides.",
+        args: ArgSpec::Count,
+        reach: Reach::Change,
+        run: delete_horizontal_space,
+        state: None,
+    },
+    Command {
+        name: "delete-blank-lines",
+        doc: "On one of several blank lines, delete the others; on a lone blank line, delete it; on another line, delete the blank lines after it.\n\nA line of only spaces and tabs is blank. Blank lines at the buffer's end all go. Lines a fold hides stay. With several cursors at one run of blank lines, the first decides.",
+        args: ArgSpec::None,
+        reach: Reach::Change,
+        run: delete_blank_lines,
+        state: None,
+    },
+    Command {
         name: "markdown-insert-list-item",
         doc: "Start a new list item after the current one, with the same marker and indentation.\n\nIn a numbered list its number is one higher. The line breaks at point, which goes to the new item's text. Markdown only.",
         args: ArgSpec::None,
@@ -255,6 +288,37 @@ fn delete_indentation(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError>
     ctx.editor
         .delete_indentation(args.prefix().is_some())
         .map_err(failed)?;
+    ctx.request_redraw();
+    Ok(())
+}
+
+fn cycle_spacing(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
+    let repeated = ctx.repeats() > 0;
+    ctx.editor
+        .cycle_spacing(args.prefix(), repeated, MAX_INSERT)
+        .map_err(failed)?;
+    ctx.request_redraw();
+    Ok(())
+}
+
+fn just_one_space(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
+    ctx.editor
+        .just_one_space(args.count(), MAX_INSERT)
+        .map_err(failed)?;
+    ctx.request_redraw();
+    Ok(())
+}
+
+fn delete_horizontal_space(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
+    ctx.editor
+        .delete_horizontal_space(args.prefix().is_some())
+        .map_err(failed)?;
+    ctx.request_redraw();
+    Ok(())
+}
+
+fn delete_blank_lines(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    ctx.editor.delete_blank_lines().map_err(failed)?;
     ctx.request_redraw();
     Ok(())
 }

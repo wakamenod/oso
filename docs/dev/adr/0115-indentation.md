@@ -188,6 +188,10 @@ replaced.
 | `M-m` | `back-to-indentation` | Move each cursor to its line's first non-blank (Q12) |
 | `M-i` | `tab-to-tab-stop` | Today's `TAB`, kept under Emacs's key (Q12) |
 | `M-^` | `delete-indentation` | Join the line to the one before, leaving one space, as Emacs (Q12) |
+| `M-SPC` | `cycle-spacing` | The blanks around each cursor to one space, to none, then as they were ([below](#squeezing-blanks)) |
+| | `just-one-space` | Its first step alone |
+| `M-\` | `delete-horizontal-space` | Delete the blanks around each cursor, or with a prefix argument those before it |
+| `C-x C-o` | `delete-blank-lines` | Leave one of several blank lines, delete a lone one, or delete those after a line of text |
 | `M-RET` | `markdown-insert-list-item` | In Markdown only (Q8) |
 | | `newline-and-indent` | A line break that always indents, for users who bind it |
 | | `electric-indent-mode` | Turn `RET`'s indentation off and on, ADR 0097's minor-mode argument |
@@ -996,3 +1000,25 @@ As built:
   | 128 sections of 16 `?`, the most glob a visit compiles | 6.4 ms | 6.8 ms |
   | One section of 2 KiB of `**/` | 1.7 ms | 1.9 ms |
   | 2 KiB of globs with a number range, against a 4 KiB path they match | 2.0 ms | 2.3 ms |
+
+### Squeezing blanks
+
+The author asked, on 2026-12-30, for Emacs's commands that squeeze blanks: `cycle-spacing` (`M-SPC`),
+`just-one-space`, `delete-horizontal-space` (`M-\`) and `delete-blank-lines` (`C-x C-o`). They do what
+Emacs 32 does with the same text, point and argument, but where this says otherwise:
+
+- **Blanks are spaces and tabs,** as for `M-^`. A full-width space is text, as it is to these commands
+  in Emacs. A blank a combining mark is on stays as the mark's base.
+- **Every cursor** works in one edit and one undo step. Cursors in one run of blanks count once. Where
+  several are at one run of blank lines, the first decides what stays.
+- **A cycle** goes on only while `M-SPC` follows itself with no prefix argument, in the same window, with
+  the text and the cursors as it left them. All cursors step together. Each key is an undo step of its own, so an
+  undo goes back one key and ends the cycle. The third key puts back the cursors with the text. In Emacs the
+  same negative count twice in a row deletes the blanks; here any count starts again.
+- **Folded text is a wall:** a run of blanks ends at a fold's edge. Emacs deletes blanks there unseen.
+- **Text that cannot be edited** beside some that can, as in an edited list of search results: a run
+  that reaches it changes nothing, and the echo area says so.
+- **One command reads at most 2 MiB** to find its blanks, as `M-^` over a region does. Past it, it
+  says "Too many blanks for one command" and changes nothing.
+- **The public items:** `cycle_spacing`, `just_one_space`, `delete_horizontal_space` and
+  `delete_blank_lines` on `Editor`, and `IndentError::TooManyBlanks`.

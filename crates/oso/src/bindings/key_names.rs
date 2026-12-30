@@ -246,6 +246,7 @@ const COMMANDS: &[Group] = &[
             ("comment-line", "comment line"),
             ("indent-rigidly", "indent lines"),
             ("transpose-lines", "swap lines"),
+            ("delete-blank-lines", "squeeze blank lines"),
             ("upcase-region", "upper case"),
             ("downcase-region", "lower case"),
             ("backward-kill-sentence", "cut to sentence start"),

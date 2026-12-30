@@ -10,7 +10,8 @@
 //! indentation, read by `leads` within the region commands' bounds. So does aligning a
 //! Markdown table (`table`, ADR 0286), which lays out the blanks between its pipes. Python's
 //! `TAB`, its `DEL` in a line's indentation and the clauses `RET` places are `python`'s (ADR 0347);
-//! what keeps the TAB of a Makefile's recipe lines is `makefile`'s (ADR 0349).
+//! what keeps the TAB of a Makefile's recipe lines is `makefile`'s (ADR 0349). Squeezing the blanks and the blank lines
+//! around the cursors is `blanks`'.
 //!
 //! Must not depend on: `command` or `keymap`; the commands call this.
 //!
@@ -31,6 +32,7 @@ use crate::sum_tree::Bias;
 /// bound on what it reads at a line's start is the same).
 const SCAN: usize = 4096;
 
+mod blanks;
 mod comment;
 mod endwise;
 mod justfile;
@@ -55,9 +57,17 @@ pub use comment::{CommentAct, CommentError};
 pub(super) use makefile::keeps_recipe_tabs;
 use newline::spots;
 pub(super) use org_src::src_mode;
-pub(super) use region::RigidLayer;
 pub use region::Shift;
 pub use table::TableError;
+
+/// What the commands here keep from one key to the next.
+#[derive(Clone, Debug, Default)]
+pub(super) struct KeyRuns {
+    /// The layer of `C-x TAB`, while it is open.
+    pub(super) rigid: Option<region::RigidLayer>,
+    /// Where a `cycle-spacing` stands.
+    spacing: Option<blanks::SpacingCycle>,
+}
 
 /// Why an indentation command changed nothing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -72,6 +82,8 @@ pub enum IndentError {
     NotInList,
     /// More text would go in than one command may insert.
     TooMuchText,
+    /// More blanks are around a cursor than one command reads.
+    TooManyBlanks,
     /// The edit failed.
     Edit(EditError),
 }
@@ -85,6 +97,7 @@ impl fmt::Display for IndentError {
             Self::NoRules => f.write_str("No indentation rules in this mode"),
             Self::NotInList => f.write_str("Not in a list"),
             Self::TooMuchText => f.write_str("Too much text to insert"),
+            Self::TooManyBlanks => f.write_str("Too many blanks for one command"),
             Self::Edit(error) => error.fmt(f),
         }
     }

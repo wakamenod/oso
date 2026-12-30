@@ -420,8 +420,8 @@ pub struct Editor {
     sql_dialects: crate::buffer::SqlDialects,
     /// Files whose EditorConfig the host should read, after `C-x C-w` named them (ADR 0115).
     editorconfig_requests: Vec<ProjectRequest>,
-    /// The layer of `C-x TAB`, while it is open (ADR 0115).
-    rigid: Option<indent::RigidLayer>,
+    /// The layer of `C-x TAB`, while it is open, and where a `cycle-spacing` stands (ADR 0115).
+    key_runs: indent::KeyRuns,
     /// Whitespace cleanup: the setting, and the scans under way (ADR 0113).
     trims: trim::Trims,
     /// query-replace's session, and the last pairs given (ADR 0113).
@@ -574,7 +574,7 @@ impl Editor {
             mode_indents: indent::compiled_mode_indents(),
             sql_dialects: crate::buffer::SqlDialects::default(),
             editorconfig_requests: Vec::new(),
-            rigid: None,
+            key_runs: indent::KeyRuns::default(),
             trims: trim::Trims::default(),
             replacing: replace::Replacing::default(),
             macros: macros::Macros::default(),
