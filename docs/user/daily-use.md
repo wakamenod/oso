@@ -690,7 +690,8 @@ line is out of view, the echo area says which it is. In C and C++, a function go
 parentheses and the names of its arguments, the first selected: type over it, `TAB` goes to the
 next and `S-TAB` back, and after the last one `TAB` goes past the `)`, as typing `)` does. `C-g`, or
 moving out of the call, ends that, and a name you did not type over stays as text. A thin frame is
-around each argument you have not come to yet. With the popup open over an argument typed whole,
+around each argument you have not come to yet. A function you complete in an argument brings its own
+arguments: `TAB` goes through those, then past its `)`, then on to the next one of the call around it. With the popup open over an argument typed whole,
 `TAB` goes on to the next one, and `RET` puts the row in. Before a `(` that is there already, and
 with several cursors, only the name goes in. `M-RET` puts in only the name of any row, and the
 list's last row says so; after a `&` that takes a function's address, the name goes in alone by

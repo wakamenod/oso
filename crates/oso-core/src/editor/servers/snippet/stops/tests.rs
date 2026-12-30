@@ -32,9 +32,9 @@ fn left(stops: &Stops) -> Vec<Range<usize>> {
 fn the_cursor_goes_from_stop_to_stop_and_to_the_end() {
     let mut stops = call();
     assert_eq!(stops.current(), 14..16);
-    assert_eq!(stops.previous(), 14..16, "the first again");
+    assert_eq!(stops.previous(), None, "none before the first");
     assert_eq!(stops.next(), Next::Stop(18..20));
-    assert_eq!(stops.previous(), 14..16);
+    assert_eq!(stops.previous(), Some(14..16));
     stops.next();
     assert_eq!(stops.next(), Next::End(21));
     // An end with a text is gone to first.

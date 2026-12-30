@@ -152,12 +152,10 @@ impl Stops {
         }
     }
 
-    /// Goes to the stop before, or stays at the first.
-    pub(super) fn previous(&mut self) -> Range<usize> {
-        self.at = (0..self.at)
-            .rfind(|&index| !self.stops[index].gone)
-            .unwrap_or(self.at);
-        self.current()
+    /// Goes to the stop before; with none, stays, and gives `None`.
+    pub(super) fn previous(&mut self) -> Option<Range<usize>> {
+        self.at = (0..self.at).rfind(|&index| !self.stops[index].gone)?;
+        Some(self.current())
     }
 
     /// Moves the stops through `edits`, sorted, apart and in the offsets before them. Says

@@ -843,7 +843,8 @@ fn a_cpp_file_starts_clangd_and_no_database_is_said_once() {
 }
 
 /// ADR 0379, step 2: clangd is told that oso takes snippets, and a call it offers goes in with its
-/// arguments, each selected in turn: typing replaces it, `TAB` goes on and `)` steps out.
+/// arguments, each selected in turn: typing replaces it, `TAB` goes on and `)` steps out. Step 4: one
+/// put in as an argument is filled in first, and then the call around it.
 #[cfg(unix)]
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
@@ -864,6 +865,13 @@ fn a_call_goes_in_with_its_arguments_and_tab_goes_through_them() {
                 "insertTextFormat": 2,
                 "insertText": "add(${1:int a}, ${2:int b})",
             },
+            {
+                "label": " twice(int x)",
+                "filterText": "twice",
+                "kind": 3,
+                "insertTextFormat": 2,
+                "insertText": "twice(${1:int x})",
+            },
         ]}}]},
         {"method": "shutdown", "do": [{"reply": null}]},
     ]);
@@ -883,6 +891,15 @@ fn a_call_goes_in_with_its_arguments_and_tab_goes_through_them() {
     app.send_keys("1 TAB 2 )");
     let state = app.wait_for("its arguments", |state| row(state) == "add(1, 2)");
     assert_eq!(state["cursor"]["column"], 9, "{state}");
+    app.send_keys("C-a C-k a d C-M-i");
+    app.wait_for("the call again", |state| row(state) == "add(int a, int b)");
+    app.send_keys("t w C-M-i");
+    app.wait_for("one in it", |state| {
+        row(state) == "add(twice(int x), int b)"
+    });
+    app.send_keys("5 TAB TAB 2 )");
+    let state = app.wait_for("both", |state| row(state) == "add(twice(5), 2)");
+    assert_eq!(state["cursor"]["column"], 16, "{state}");
 }
 
 /// Step 3 (ADR 0379): a template goes in with its lines indented, `TAB` going on to its body, and

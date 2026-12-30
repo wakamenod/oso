@@ -200,7 +200,7 @@ impl Editor {
             || insert.opened_by(char_at(buffer.text(), range.end))
             || (part == Part::Name && insert.has_name())
             || (insert.kind == CompletionPopupKind::Function && self.takes_address(range.start))
-            || (insert.fills() && self.snippet_filling());
+            || (insert.fills() && self.nests_too_deep(range));
         if insert.stops.is_empty() {
             (&insert.text, false)
         } else if alone {
@@ -314,10 +314,11 @@ impl Editor {
             .max();
         let start = whole.start;
         let id = self.window().buffer();
-        self.start_snippet(whole, &stops);
+        // First, as the first stop's line may get its indentation.
         if let Some(last) = last {
             self.brought_closers.add(id, &[start + last]);
         }
+        self.start_snippet(whole, &stops);
     }
 
     /// Records that the person chose `popup`'s item `item`, which went into the buffer `id`,

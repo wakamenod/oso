@@ -1,7 +1,9 @@
-//! Tests of filling in a snippet (ADR 0379): the selection at each stop, what ends it, an edit
-//! elsewhere, another window, a reload and undo.
+//! Tests of filling in a snippet (ADR 0379): the selection at each stop, what ends it, one inside
+//! another, an edit elsewhere, another window, a reload and undo.
 //!
 //! Must not depend on: the host or its servers; these drive the editor alone.
+
+use proptest::prelude::*;
 
 use crate::buffer::{Buffer, Replacement};
 use crate::editor::Editor;
@@ -200,6 +202,120 @@ fn only_the_snippet_s_own_window_frames_them() {
 #[test]
 fn its_debug_says_nothing_of_its_text() {
     let editor = filling();
-    let said = format!("{:?}", editor.servers.filling.as_ref().unwrap());
+    let said = format!("{:?}", editor.servers.filling.last().unwrap());
     assert_eq!(said, "Filling { .. }");
+}
+
+/// [`filling`] with `tw(x, y)` put in over its first argument: `  add(tw(x, y), bb);`.
+fn nested() -> Editor {
+    let mut editor = filling();
+    put(&mut editor, 11..13, "tw(x, y)");
+    editor.start_snippet(11..19, &[3..4, 6..7, 8..8]);
+    editor
+}
+
+#[test]
+fn one_inside_another_is_filled_in_first_and_then_the_other_goes_on() {
+    let mut editor = nested();
+    let mut went = vec![selected(&editor)];
+    for _ in 0..3 {
+        assert!(editor.snippet_next());
+        went.push(selected(&editor));
+    }
+    let shown = |text: &str| Some(text.to_owned());
+    assert_eq!(went, [shown("x"), shown("y"), None, shown("bb")]);
+    // Back to the argument that holds the call.
+    assert!(editor.snippet_previous());
+    assert_eq!(selected(&editor).as_deref(), Some("tw(x, y)"));
+    // From the call's first stop to before the call, and then as with one alone.
+    let mut editor = nested();
+    assert!(editor.snippet_previous());
+    assert_eq!((selected(&editor), cursor(&editor)), (None, 11));
+    assert!(editor.snippet_previous());
+    assert_eq!(selected(&editor).as_deref(), Some("tw(x, y)"));
+}
+
+#[test]
+fn each_ends_where_the_cursor_leaves_it_and_c_g_ends_both() {
+    // Past the call's closer, and in the other argument: only the inner one ends.
+    for at in [19, 22] {
+        let mut editor = nested();
+        move_to(&mut editor, at);
+        assert!(editor.snippet_filling(), "{at}");
+        editor.snippet_next();
+        assert_eq!(selected(&editor).as_deref(), Some("bb"), "{at}");
+    }
+    let mut editor = nested();
+    move_to(&mut editor, 0);
+    assert!(!editor.snippet_filling());
+    let mut editor = nested();
+    assert!(editor.snippet_quit());
+    assert!(!editor.snippet_filling() && !editor.snippet_next());
+}
+
+#[test]
+fn one_that_goes_in_elsewhere_takes_the_place_of_them_all() {
+    let mut editor = nested();
+    // Over the second argument, which is not where the cursor is.
+    editor.start_snippet(21..23, &[0..1, 2..2]);
+    assert_eq!(selected(&editor).as_deref(), Some("b"));
+    editor.snippet_next();
+    assert!(!editor.snippet_filling());
+}
+
+#[test]
+fn the_stops_ahead_of_both_have_cells() {
+    let mut editor = nested();
+    editor.set_frame_size(FrameSize {
+        rows: 24,
+        columns: 80,
+    });
+    let cells = framed(&editor);
+    let places: Vec<_> = (cells.iter())
+        .map(|cell| (cell.column - cells[0].column, cell.columns))
+        .collect();
+    assert_eq!(places, [(0, 1), (4, 2)], "`y` and `bb`");
+}
+
+proptest! {
+    /// Edits anywhere leave the inner one in the outer one's stop, each where it goes by itself, and
+    /// one that ends the outer one ends both.
+    #[test]
+    fn edits_move_each_as_if_it_were_alone(
+        edits in prop::collection::vec((0usize..30, 0usize..6, 0usize..4), 1..12),
+    ) {
+        let mut editor = nested();
+        for (start, taken, put_in) in edits {
+            let mut alone: Vec<_> = (editor.servers.filling.iter())
+                .map(|filling| Some(filling.stops.clone()))
+                .collect();
+            let len = editor.current().1.text().len();
+            let start = start.min(len);
+            let range = start..(start + taken).min(len);
+            let edit = crate::selection::OffsetEdit {
+                start,
+                old_len: range.len(),
+                new_len: put_in,
+            };
+            for stops in &mut alone {
+                *stops = stops.take().and_then(|mut stops| {
+                    stops.follow(&[edit]).map(|_| stops)
+                });
+            }
+            let text = "z".repeat(put_in);
+            if editor.current().1.text().to_string()[range.clone()] == text {
+                continue;
+            }
+            put(&mut editor, range, &text);
+            let left: Vec<_> = alone.into_iter().map_while(|stops| stops).collect();
+            let kept: Vec<_> = (editor.servers.filling.iter())
+                .map(|filling| filling.stops.clone())
+                .collect();
+            prop_assert_eq!(&kept, &left);
+            if let [outer, inner] = &kept[..] {
+                let (stop, first) = (outer.current(), inner.current());
+                prop_assert!(stop.start <= inner.start() && first.end <= stop.end);
+            }
+        }
+    }
 }

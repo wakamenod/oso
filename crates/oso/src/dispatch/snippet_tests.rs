@@ -1,7 +1,7 @@
 //! Scenario tests of filling in what a completion put in with its keys, through the
 //! [`Dispatcher`] (ADR 0379): `TAB`, `S-TAB` and `C-g`, what is typed over an argument, a bracket
 //! or a quote there, the closer typed over, `DEL`, undo, the popup's keys first, and that the
-//! agent has none of it.
+//! agent has none of it; and a call put in as an argument of another.
 //!
 //! Must not depend on: `app`, winit, the renderer or the GPU; these run on every OS with no
 //! window.
@@ -215,10 +215,10 @@ fn the_popup_s_keys_come_first_while_it_is_open() {
     send(&mut d, &mut editor, "C-g");
     assert!(editor.completion_popup().is_none() && editor.snippet_filling());
     offer(&mut editor, "twice", &["int x"]);
-    send(&mut d, &mut editor, "TAB TAB");
-    assert_eq!(text(&editor), "add(twice, char *b);\n");
+    send(&mut d, &mut editor, "TAB TAB TAB");
+    assert_eq!(text(&editor), "add(twice(int x), char *b);\n");
     let range = editor.window().selections.primary().range();
-    assert_eq!(&text(&editor)[range], "char *b", "the next TAB goes on");
+    assert_eq!(&text(&editor)[range], "char *b", "past the call, and on");
 }
 
 /// TAB on a row typed whole goes on (the author, 2026-12-30); `RET` puts it in and stays.
@@ -248,4 +248,80 @@ fn the_agent_goes_to_no_stop() {
         assert!(ran.is_err(), "{name} is the person's");
     }
     assert!(editor.snippet_filling());
+}
+
+/// [`called`] with `twice(int x)` put in as its first argument, and `keys` after it.
+fn inside(keys: &str) -> (Dispatcher, Editor) {
+    let (mut d, mut editor) = called();
+    send(&mut d, &mut editor, "t w");
+    offer(&mut editor, "twice", &["int x"]);
+    send(&mut d, &mut editor, "RET");
+    assert_eq!(text(&editor), "add(twice(int x), char *b);\n");
+    send(&mut d, &mut editor, keys);
+    (d, editor)
+}
+
+/// Undoing the inner call leaves the argument around it, which still covers the word typed.
+#[test]
+fn undoing_a_call_in_a_call_gives_the_word_back_to_the_argument() {
+    for keys in ["C-z", "5 C-z C-z", "5 TAB C-z C-z"] {
+        let (mut d, mut editor) = inside(keys);
+        assert_eq!(text(&editor), "add(tw, char *b);\n", "{keys}");
+        assert_eq!(cursor(&editor), 6);
+        assert!(editor.snippet_filling(), "{keys}");
+        // On and back: the argument is the word, all of it.
+        send(&mut d, &mut editor, "TAB S-TAB");
+        let range = editor.window().selections.primary().range();
+        assert_eq!(&text(&editor)[range], "tw", "{keys}");
+        send(&mut d, &mut editor, "3 TAB s TAB");
+        assert_eq!(text(&editor), "add(3, s);\n", "{keys}");
+        assert!(!editor.snippet_filling());
+    }
+    // Once more, the first call goes too.
+    let (_, editor) = inside("C-z C-z C-z");
+    assert_eq!(text(&editor), "ad;\n");
+    assert!(!editor.snippet_filling());
+}
+
+#[test]
+fn redoing_a_call_in_a_call_leaves_it_in_the_argument() {
+    let (mut d, mut editor) = inside("C-z");
+    editor.redo().unwrap();
+    assert_eq!(text(&editor), "add(twice(int x), char *b);\n");
+    send(&mut d, &mut editor, "TAB S-TAB 3");
+    assert_eq!(text(&editor), "add(3, char *b);\n");
+}
+
+/// The closer typed at the inner call's last argument steps over that call's own, and the outer one
+/// goes on.
+#[test]
+fn the_inner_closer_is_stepped_over_and_the_outer_call_goes_on() {
+    for (keys, text_then, at) in [
+        ("5 )", "add(twice(5), char *b);\n", 12),
+        (")", "add(twice(), char *b);\n", 11),
+    ] {
+        let (mut d, mut editor) = inside(keys);
+        assert_eq!((text(&editor), cursor(&editor)), (text_then.into(), at));
+        assert!(editor.snippet_filling(), "{keys}");
+        send(&mut d, &mut editor, "TAB s )");
+        assert!(text(&editor).ends_with(", s);\n"), "{}", text(&editor));
+        assert!(!editor.snippet_filling());
+    }
+    // In the last argument, two closers go past both.
+    let (mut d, mut editor) = called();
+    send(&mut d, &mut editor, "1 TAB t w");
+    offer(&mut editor, "twice", &["int x"]);
+    send(&mut d, &mut editor, "RET 5 ) )");
+    assert_eq!(text(&editor), "add(1, twice(5));\n");
+    assert_eq!(cursor(&editor), 16);
+    assert!(!editor.snippet_filling());
+}
+
+#[test]
+fn past_a_call_in_a_call_one_can_type_on_before_the_next_argument() {
+    let (_, editor) = inside("5 TAB SPC + SPC 1 TAB s TAB");
+    assert_eq!(text(&editor), "add(twice(5) + 1, s);\n");
+    assert!(!editor.snippet_filling());
+    let (_, editor) = inside("5 C-g");
+    assert!(!editor.snippet_filling(), "both");
 }
