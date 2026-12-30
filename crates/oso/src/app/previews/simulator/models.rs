@@ -1,5 +1,5 @@
-//! Which iPhone the previews are drawn on (ADR 0360, step 8b2): the list of those that the newest iOS
-//! knows, and the one the person picks.
+//! Which iPhone or iPad the previews are drawn on (ADR 0360, steps 8b2 and 8b3): the list of those that the
+//! newest iOS knows, and the one the person picks.
 //!
 //! Must not depend on: `simctl` on the UI thread, which a thread asks.
 //!
@@ -15,7 +15,7 @@ use oso_core::minibuffer::PromptId;
 
 use super::super::asks::At;
 use super::super::picture::On;
-use super::super::{Done, What};
+use super::super::{Done, Picked, What};
 use super::state_dir;
 use crate::app::App;
 use crate::app::device::simctl::own_set::Model;
@@ -24,8 +24,8 @@ use crate::commands::previews::{MODEL_COMMAND, MODELS_LIST};
 
 /// Said beside a model that needs no new simulator.
 const MADE: &str = "made";
-const NOT_ONE: &str = "Not one of the iPhones listed";
-const MOVED: &str = "No iPhone was picked: in the list, m shows them again";
+const NOT_ONE: &str = "Not one of the devices listed";
+const MOVED: &str = "No device was picked: in the list, m shows them again";
 
 /// The models, and whether oso has a simulator of each.
 type Found = Vec<(Model, bool)>;
@@ -89,7 +89,7 @@ impl App {
         };
         match (thread::Builder::new().name("oso-preview-models".into())).spawn(look) {
             Ok(_) => self.previews.simulator.models.looks = Some((number, at)),
-            Err(e) => (self.editor).echo(format!("The iPhones were not looked for: {e}")),
+            Err(e) => (self.editor).echo(format!("The devices were not looked for: {e}")),
         }
     }
 
@@ -102,7 +102,7 @@ impl App {
         self.request_redraw();
         let found = match listed.found {
             Ok(found) => found,
-            Err(why) => return self.editor.echo(format!("No iPhone to pick: {why}")),
+            Err(why) => return self.editor.echo(format!("No device to pick: {why}")),
         };
         if self.person_at() != Some(at) {
             return self.editor.echo(MOVED);
@@ -117,7 +117,7 @@ impl App {
         }
     }
 
-    /// The person picked the model called `name`: the list's previews show as on that iPhone.
+    /// The person picked the model called `name`: the list's previews show as on that iPhone or iPad.
     pub(in crate::app::previews) fn use_model(&mut self, name: &str) {
         // Only of its own prompt, which has closed by now.
         let prompts = self.editor.prompts();
@@ -129,12 +129,17 @@ impl App {
         let Some((model, _)) = found.into_iter().find(|(model, _)| model.name == name) else {
             return self.editor.echo(NOT_ONE);
         };
+        let is_ipad = model.is_ipad();
         let at = models.pick(model);
         let Some(list) = &mut self.previews.list else {
             return;
         };
         list.on = On::IPhone;
-        list.model = Some((at, name.to_owned()));
+        list.model = Some(Picked {
+            at,
+            name: name.to_owned(),
+            is_ipad,
+        });
         self.draw_as_shown();
     }
 }

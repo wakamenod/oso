@@ -41,7 +41,7 @@ xcodebuild*) for arg; do case "$arg" in OTHER_SWIFT_FLAGS=*) echo "$arg" >> "$he
 "swift-frontend "*|"clang "*)
     [ -f "$here/quick-fails" ] && exit 1
     while [ $# -gt 0 ]; do [ "$1" = -o ] && out=$2; shift; done; cat "$here/quick-code" > "$out" ;;
-"plutil -extract") printf invalid.example.app ;;
+"plutil -extract") if [ "$3" = UIDeviceFamily ]; then cat "$here/family" 2>/dev/null; else printf invalid.example.app; fi ;;
 esac
 "#;
 const DRAWER: &str = "#!/bin/sh\necho \"$2 $4\" > \"$3\"

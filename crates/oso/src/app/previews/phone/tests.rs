@@ -4,7 +4,7 @@
 
 use std::cell::RefCell;
 
-use super::super::picture::{As, Ended, On, Tells};
+use super::super::picture::{As, Drawings, Drawn, Ended, Kind, On, Tells};
 use super::super::simulator::own::tests::SIMCTL;
 use super::super::swift::tests::{CARD, Project};
 use super::super::swift::{Job, draw};
@@ -15,6 +15,7 @@ const IPHONE: As = As {
     on: On::IPhone,
     large: false,
     model: None,
+    wide: false,
 };
 
 fn project(name: &str) -> Project {
@@ -195,6 +196,76 @@ fn a_picked_model_is_drawn_in_its_own_and_the_other_is_turned_off() {
     project.place.phones.shut_down().unwrap();
     assert_eq!(project.place.phones.delete(&project.tools.state), Ok(true));
     assert_eq!(count("delete"), 2);
+}
+
+/// An app says in its `UIDeviceFamily` what it is for: 1 is the iPhone and 2 the iPad.
+#[test]
+fn an_ipad_is_told_its_orientation_and_draws_only_an_app_that_is_for_it() {
+    let project = project("phone-ipad");
+    let plain = model(&project);
+    let all = project.place.phones.models(&project.tools.state).unwrap();
+    let ipad = all[2].0.clone();
+    assert!(ipad.is_ipad() && !plain.is_ipad());
+    let draws = |picked: Option<&Model>, wide: bool| {
+        let job = Job {
+            drawn_as: As { wide, ..IPHONE },
+            picked: picked.cloned(),
+            makes: Some(picked.unwrap_or(&plain).clone()),
+            ..project.job(CARD, 0)
+        };
+        job_drawn(&project, &job).0
+    };
+    let orientation = || {
+        let with = read(&project, "launched-with");
+        let (_, after) = with.split_once("-OsoOrientation ")?;
+        after.split(' ').next().map(str::to_owned)
+    };
+    draws(None, false).unwrap();
+    assert_eq!(orientation(), None, "an iPhone is not turned");
+    draws(Some(&ipad), false).unwrap();
+    assert_eq!(orientation().as_deref(), Some("portrait"));
+    draws(Some(&ipad), true).unwrap();
+    assert_eq!(orientation().as_deref(), Some("landscape"));
+
+    let says = |families: &[u8], picked, why: Option<&str>| {
+        project.scratch.file("family", families);
+        let drew = draws(picked, false);
+        match why {
+            None => assert!(drew.is_ok(), "{drew:?}"),
+            Some(why) => assert_eq!(drew, Err(Failed::Because(why.into()))),
+        }
+    };
+    says(b"[1,2]", Some(&ipad), None);
+    says(b"[1]", Some(&ipad), Some("The app is not for the iPad."));
+    says(b"[1]", None, None);
+    let alone = "The app is for the iPad alone: in the list, m picks one.";
+    says(b"[2]", None, Some(alone));
+}
+
+/// The drawing program puts an empty file beside a picture it took while the view was still changing.
+#[test]
+fn a_picture_of_a_view_that_still_changed_says_so() {
+    let project = project("phone-changes");
+    let job = Job {
+        drawn_as: IPHONE,
+        makes: Some(model(&project)),
+        ..project.job(CARD, 0)
+    };
+    let changing = || {
+        let mut folder = None;
+        let place = (&project.place, &mut folder);
+        let to = draw(&job, &project.tools, place, &project.handle, &|_| {});
+        let (to, mut all) = (to.unwrap().expect("a new one"), Drawings::default());
+        let (shown, _) = all.drew((IPHONE, ("a".into(), 0)), Drawn::Picture(to), folder);
+        let mut shown = shown.unwrap();
+        [Kind::default(), Kind::new(true, false)].map(|kind| {
+            shown.kind = kind;
+            shown.was_changing()
+        })
+    };
+    assert_eq!(changing(), [false, false]);
+    project.scratch.file("changes", b"");
+    assert_eq!(changing(), [false, true], "the dark one alone");
 }
 
 /// A picture with the wrong size would not say so.

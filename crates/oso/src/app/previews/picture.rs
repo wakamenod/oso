@@ -15,7 +15,7 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -46,6 +46,8 @@ pub(super) struct As {
     pub(super) large: bool,
     /// Which of the models that the person picked, if they did.
     pub(super) model: Option<usize>,
+    /// In landscape, which only an iPad is.
+    pub(super) wide: bool,
 }
 
 impl As {
@@ -53,6 +55,7 @@ impl As {
         on: On::Mac,
         large: false,
         model: None,
+        wide: false,
     };
 }
 
@@ -75,9 +78,44 @@ pub(super) enum Tells {
 /// What a drawing gave of a preview that no text of the project names, by its name if it has one.
 pub(super) type Rest = (Option<String>, Drawn);
 
-/// The folder one drawing wrote its pictures in, removed once none of them is held.
-#[derive(Debug, PartialEq, Eq)]
-pub(super) struct Folder(pub(super) PathBuf);
+/// The folder one drawing wrote its pictures in, removed once none of them is held; and which of them were taken
+/// while the view was still changing.
+#[derive(Debug)]
+pub(super) struct Folder(pub(super) PathBuf, Mutex<Vec<PathBuf>>);
+
+impl Folder {
+    #[cfg(any(unix, test))]
+    pub(super) const fn new(path: PathBuf) -> Self {
+        Self(path, Mutex::new(Vec::new()))
+    }
+
+    /// Notes which pictures of the one at `picture` were still changing, as the drawing program says with a file
+    /// beside each. Not for the UI thread.
+    #[cfg(target_os = "macos")]
+    pub(super) fn note_changing(&self, picture: &Path) {
+        let all = [Kind::default()].into_iter().chain(Kind::OTHERS);
+        let changing = all.map(|kind| kind.file(picture)).filter(|file| {
+            let mut mark = file.clone().into_os_string();
+            mark.push(".moving");
+            Path::new(&mark).exists()
+        });
+        let mut known = self.1.lock().unwrap_or_else(PoisonError::into_inner);
+        known.extend(changing);
+    }
+
+    fn was_changing(&self, file: &Path) -> bool {
+        let known = self.1.lock().unwrap_or_else(PoisonError::into_inner);
+        known.iter().any(|known| known == file)
+    }
+}
+
+impl PartialEq for Folder {
+    fn eq(&self, other: &Self) -> bool {
+        self.0 == other.0
+    }
+}
+
+impl Eq for Folder {}
 
 impl Drop for Folder {
     fn drop(&mut self) {
@@ -233,6 +271,12 @@ impl Picture {
     /// The file that shows.
     pub(super) fn seen(&self) -> PathBuf {
         self.kind.file(&self.path)
+    }
+
+    /// Whether the one that shows was taken while the view was still changing.
+    pub(super) fn was_changing(&self) -> bool {
+        let folder = self.folder.as_ref();
+        folder.is_some_and(|folder| folder.was_changing(&self.seen()))
     }
 }
 

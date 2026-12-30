@@ -34,11 +34,11 @@ pub const DELETE_SIMULATOR_COMMAND: &str = "preview-delete-simulator-confirm";
 #[cfg(target_os = "macos")]
 pub const MAKE_SIMULATOR_COMMAND: &str = "preview-make-simulator";
 
-/// The prompt the host opens over the iPhones there are, and that list.
+/// The prompt the host opens over the iPhones and iPads there are, and that list.
 pub const MODEL_COMMAND: &str = "preview-use-model";
 pub const MODELS_LIST: &str = "preview-models";
 
-/// Whether the prompt over `list` shows its rows as they come: the schemes, and the iPhones by their number.
+/// Whether the prompt over `list` shows its rows as they come: the schemes, and the iPhones and iPads.
 pub(crate) fn listed_in_given_order(list: &str) -> bool {
     lists_schemes(list) || list == MODELS_LIST
 }
@@ -97,13 +97,18 @@ pub(super) const COMMANDS: &[Command] = &[
         |ctx, _| in_list(ctx, PreviewRequest::TextSize),
     ),
     command(
+        "preview-landscape",
+        "Show the iPad's previews of the list in landscape, or in portrait again.\n\nIt holds for every preview of the list, and each is drawn once each way. `preview-model` picks an iPad. An iPhone is shown in portrait alone.",
+        |ctx, _| in_list(ctx, PreviewRequest::Landscape),
+    ),
+    command(
         "preview-model",
-        "Pick the iPhone that the SwiftUI previews of the list are shown as on, by its name.\n\nThe iPhones are those of the newest iOS that Xcode has installed. Each that you pick is a simulator of its own, of about 2 GB, which oso makes after a question; `made` stands beside one that is there. Only one is on at a time. `preview-iphone` shows the Mac's look again.",
+        "Pick the iPhone or iPad that the SwiftUI previews of the list are shown as on, by its name.\n\nThey are those of the newest iOS that Xcode has installed. Each that you pick is a simulator of its own, of about 2 GB, which oso makes after a question; `made` stands beside one that is there. Only one is on at a time. `preview-iphone` shows the Mac's look again.",
         |ctx, _| in_list(ctx, PreviewRequest::Models),
     ),
     Command {
         name: MODEL_COMMAND,
-        doc: "Show the previews as on the iPhone read in a prompt.\n\n`preview-model` opens the prompt. It does nothing when nothing waits.",
+        doc: "Show the previews as on the iPhone or iPad read in a prompt.\n\n`preview-model` opens the prompt. It does nothing when nothing waits.",
         args: ArgSpec::Listed {
             list: MODELS_LIST,
             prompt: "Show the previews on: ",
@@ -233,6 +238,7 @@ mod tests {
             "preview-visit",
             "preview-refresh",
             "preview-text-size",
+            "preview-landscape",
             "preview-model",
             super::DRAW_COMMAND,
         ] {
@@ -248,6 +254,7 @@ mod tests {
                 PreviewRequest::Visit,
                 PreviewRequest::Refresh,
                 PreviewRequest::TextSize,
+                PreviewRequest::Landscape,
                 PreviewRequest::Models,
                 PreviewRequest::Draw,
             ]

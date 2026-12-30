@@ -40,6 +40,8 @@ const AD_HOC: &str = "-";
 /// How long a drawing has. Longer in oso's own tests, as a program that was just
 /// written takes long to start under load.
 const LIMIT: Duration = Duration::from_secs(if cfg!(test) { 120 } else { 10 });
+/// The same in the simulator, where each picture waits until the system has drawn its glass.
+const IN_SIMULATOR: Duration = Duration::from_secs(if cfg!(test) { 120 } else { 15 });
 /// What follows the app's ID in the copy's.
 const OWN_ID: &str = ".oso-preview";
 /// What stands before each library that the drawing program loads before the app's.
@@ -77,6 +79,13 @@ const LINKED: &str =
 const NOT_IN_THE_APP: &str =
     "The built app does not hold this preview: is its file in the scheme's app?";
 
+/// What stands before the orientation that an iPad's drawing has, as in `draw-iphone.swift`.
+const ORIENTED: &str = "-OsoOrientation";
+/// An app's numbers for the iPhone and the iPad in its `UIDeviceFamily`.
+const FAMILIES: (u8, u8) = (1, 2);
+const NOT_FOR_THE_IPAD: &str = "The app is not for the iPad.";
+const FOR_THE_IPAD_ALONE: &str = "The app is for the iPad alone: in the list, m picks one.";
+
 /// Apple's tools, and where the drawing programs are kept.
 pub(super) struct Tools {
     pub(super) xcrun: Tool,
@@ -95,6 +104,8 @@ pub(super) struct Picture<'a> {
     pub(super) again: Option<&'a Rebuilt>,
     /// The simulator that draws it, which is on, if the app was built for the iPhone.
     pub(super) phone: Option<&'a Phone>,
+    /// In landscape, if that is an iPad.
+    pub(super) wide: bool,
 }
 
 /// Who asks, and how it is stopped.
@@ -345,7 +356,11 @@ fn draw_from(
         None => Vec::new(),
     };
 
-    let (id, language) = give_id(&copy.join(places(app.on).0), tools, by)?;
+    let contents = copy.join(places(app.on).0);
+    if let Some(phone) = picture.phone {
+        suits(&contents, phone.is_ipad(), tools, by)?;
+    }
+    let (id, language) = give_id(&contents, tools, by)?;
     by.apple(tools, folder, &signing(&copy))?;
 
     let mut args: Vec<OsString> = vec![code.join(app.library()).into(), picture.function.into()];
@@ -354,7 +369,15 @@ fn draw_from(
     args.extend((frameworks.into_iter()).flat_map(|new| [FIRST.into(), new.into()]));
     args.extend(["-AppleLanguages".into(), format!("({language})").into()]);
     if let Some(phone) = picture.phone {
-        return phone.draw((&copy, &id), args, (folder, LIMIT), by);
+        if phone.is_ipad() {
+            let orientation = if picture.wide {
+                "landscape"
+            } else {
+                "portrait"
+            };
+            args.extend(words([ORIENTED, orientation]));
+        }
+        return phone.draw((&copy, &id), args, (folder, IN_SIMULATOR), by);
     }
     let tool = Tool::at(&own, &home, LIMIT).map_err(because)?;
     by.tool(&tool, folder, &args)
@@ -417,6 +440,32 @@ fn is_own(copy: &Path, on: On) -> bool {
     let is_dir = |name| kind(name).is_ok_and(|kind| kind.is_dir());
     let plist = fs::symlink_metadata(copy.join(contents).join("Info.plist"));
     is_dir(contents) && is_dir(code) && plist.is_ok_and(|found| found.is_file())
+}
+
+/// Whether the app with `contents` is one for the iPad, or for the iPhone. An iPad would show an iPhone's app in a
+/// window as small as an iPhone's. One that does not say is drawn.
+fn suits(contents: &Path, ipad: bool, tools: &Tools, by: Run<'_>) -> Result<(), Failed> {
+    let extract = [
+        "plutil",
+        "-extract",
+        "UIDeviceFamily",
+        "json",
+        "-o",
+        "-",
+        "Info.plist",
+    ];
+    let (_, said) = by.tool(&tools.xcrun, contents, &words(extract))?;
+    let Ok(families) = serde_json::from_str::<Vec<u8>>(&said) else {
+        return Ok(());
+    };
+    let (wanted, why) = match ipad {
+        true => (FAMILIES.1, NOT_FOR_THE_IPAD),
+        false => (FAMILIES.0, FOR_THE_IPAD_ALONE),
+    };
+    match families.contains(&wanted) {
+        true => Ok(()),
+        false => Err(because(why)),
+    }
 }
 
 /// Gives the app with `contents` an ID of its own, and says it and the app's development language.

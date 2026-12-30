@@ -32,7 +32,8 @@ const FONT_SCALE: &str =
     "For a Compose preview with large text, put @PreviewFontScale above the function";
 const NO_SIZE: &str =
     "On the Mac a text ignores its size setting: i shows the iPhone's look, then t";
-const NO_IPHONE: &str = "A Compose preview is not drawn on an iPhone";
+const NO_IPHONE: &str = "A Compose preview is not drawn on an iPhone or iPad";
+const NO_LANDSCAPE: &str = "Only an iPad is shown in landscape: m picks one";
 const IPHONE_ONLY: &str =
     "The app does not build for the Mac: its previews show on the iPhone alone";
 /// The least of the window's height a picture may take; past the window, it scrolls.
@@ -307,6 +308,25 @@ impl App {
         }
         if let Some(list) = &mut self.previews.list {
             list.large = !list.large;
+        }
+        self.draw_as_shown();
+    }
+
+    /// Shows the list's previews in landscape, or in portrait again, if they show on an iPad: as with the text
+    /// size, each has its own pictures.
+    pub(super) fn turn_landscape(&mut self) {
+        let Some(list) = &self.previews.list else {
+            return;
+        };
+        if let Err(why) = self.on_iphone(list) {
+            return self.editor.echo(why);
+        }
+        let is_ipad = list.model.as_ref().is_some_and(|model| model.is_ipad);
+        if list.on == On::Mac || !is_ipad {
+            return self.editor.echo(NO_LANDSCAPE);
+        }
+        if let Some(list) = &mut self.previews.list {
+            list.wide = !list.wide;
         }
         self.draw_as_shown();
     }

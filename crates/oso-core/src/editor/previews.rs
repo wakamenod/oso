@@ -89,9 +89,11 @@ pub enum PreviewRequest {
     IPhone,
     /// Show the iPhone's with the largest text size, or with the usual one again.
     TextSize,
-    /// List the iPhones they can be shown as on, for the person to pick one.
+    /// Show an iPad's in landscape, or in portrait again.
+    Landscape,
+    /// List the iPhones and iPads they can be shown as on, for the person to pick one.
     Models,
-    /// Show them as on the iPhone of this name, which the person picked.
+    /// Show them as on the iPhone or iPad of this name, which the person picked.
     Model(String),
     /// Go to the chosen one in the code.
     Visit,

@@ -9,20 +9,21 @@ use std::path::PathBuf;
 use super::*;
 
 /// A device is a file in the set, named by its UDID, that holds its state. `gone` beside the script
-/// says that its system is, and `none` that there is no system. The one ending in B is an iPhone 17e.
+/// says that its system is, and `none` that there is no system. The one ending in B is an iPhone 17e, and
+/// the one in C an iPad.
 pub(in crate::app::previews) const SIMCTL: &str = r#"
 here=$(dirname "$0"); echo "$3 $4" >> "$here/log"
 case "$1 $3" in "--set "*) cd "$2" || exit 9; shift 2 ;; "list runtimes") ;; *) exit 9 ;; esac
 case "$1 $3" in
 "list runtimes") [ -e "$here/none" ] && { echo '{"runtimes":[]}'; exit; }
-    echo '{"runtimes":[{"platform":"iOS","name":"iOS 26.5","identifier":"R","supportedDeviceTypes":[{"name":"iPhone 17","identifier":"K"},{"name":"iPhone 17e","identifier":"E"}]}]}' ;;
+    echo '{"runtimes":[{"platform":"iOS","name":"iOS 26.5","identifier":"R","supportedDeviceTypes":[{"name":"iPhone 17","identifier":"K"},{"name":"iPhone 17e","identifier":"E"},{"name":"iPad (A16)","identifier":"P"}]}]}' ;;
 "list devices") can=true; [ -e "$here/gone" ] && can=false; comma=
     printf '{"devices":{"R":['
     for of in *; do [ -f "$of" ] || continue
-        case $of in *B) kind=E ;; *) kind=K ;; esac
+        case $of in *B) kind=E ;; *C) kind=P ;; *) kind=K ;; esac
         printf '%s{"udid":"%s","name":"%s","state":"%s","isAvailable":%s,"deviceTypeIdentifier":"%s"}' "$comma" "$of" "$(cat "$here/$of")" "$(cat "$of")" $can $kind; comma=,
     done; echo ']}}' ;;
-create*) rm -f "$here/gone"; of=0A1B2C3D-0000-4000-8000-00000000000A; [ "$3" = E ] && of=${of%A}B
+create*) rm -f "$here/gone"; of=0A1B2C3D-0000-4000-8000-00000000000A; [ "$3" = E ] && of=${of%A}B; [ "$3" = P ] && of=${of%A}C
     echo "$2" > "$here/$of"; echo Shutdown > $of; echo $of ;;
 boot*) [ "$1" = bootstatus ] && { [ "$(cat "$2")" = Booted ]; exit; }; [ -e "$here/boots-not" ] && { mv "$here/boots-not" "$here/asked-to"; exec sleep 300; }; [ "$(cat "$2")" = Booted ] && { echo "already on" >&2; exit 1; }; echo Booted > "$2" ;;
 shutdown*) [ "$(cat "$2")" = Booted ] || { echo "already off" >&2; exit 1; }; echo Shutdown > "$2" ;;
@@ -30,8 +31,8 @@ delete*) rm "$2" ;;
 ui*) [ -e "$here/sizes-not" ] && { echo "no such size" >&2; exit 1; }; echo "$4" > "$here/text" ;;
 install*) rm -rf "$here/installed"; cp -R "$3" "$here/installed" ;;
 launch*) [ "$(cat "$4")" = Booted ] || { echo "it is off" >&2; exit 1; }
-    echo "$5 $6 ${10} ${11} ${12}" > "$here/launched"; for said; do :; done; cp "$here/says" "$said" 2>/dev/null
-    [ -e "$here/hangs" ] && exec sleep 300; [ -e "$here/draws-not" ] || echo "$7 $9" > "$8" ;;
+    echo "$*" > "$here/launched-with"; echo "$5 $6 ${10} ${11} ${12}" > "$here/launched"; for said; do :; done; cp "$here/says" "$said" 2>/dev/null
+    [ -e "$here/hangs" ] && exec sleep 300; [ -e "$here/draws-not" ] || echo "$7 $9" > "$8"; [ -e "$here/changes" ] && : > "${11}.moving"; : ;;
 esac
 "#;
 
@@ -219,19 +220,27 @@ fn each_model_that_is_picked_has_one_of_its_own() {
     let named: Vec<_> = (all.iter())
         .map(|(model, made)| (&*model.name, *made))
         .collect();
-    assert_eq!(named, [("iPhone 17", true), ("iPhone 17e", false)]);
-    let (picked, same) = (&all[1].0, &all[0].0);
-    assert_eq!(
-        own.needs(Some(picked), &handle),
-        Ok(Needs::New(picked.clone()))
-    );
-    let other = own.make((picked, true), &handle).unwrap();
-    assert_ne!(other, plain);
-    assert_eq!(own.needs(Some(picked), &handle), Ok(Needs::Made(other)));
-    for picked in [None, Some(same)] {
+    let want = [
+        ("iPhone 17", true),
+        ("iPhone 17e", false),
+        ("iPad (A16)", false),
+    ];
+    assert_eq!(named, want);
+    let mut known = vec![plain.clone()];
+    for (picked, _) in &all[1..] {
+        assert_eq!(
+            own.needs(Some(picked), &handle),
+            Ok(Needs::New(picked.clone()))
+        );
+        let other = own.make((picked, true), &handle).unwrap();
+        assert!(!known.contains(&other));
+        known.push(other.clone());
+        assert_eq!(own.needs(Some(picked), &handle), Ok(Needs::Made(other)));
+    }
+    for picked in [None, Some(&all[0].0)] {
         assert_eq!(own.needs(picked, &handle), Ok(Needs::Made(plain.clone())));
     }
     assert!(listed().iter().all(|(_, made)| *made));
     assert_eq!(own.delete(&handle), Ok(true));
-    assert!(place.devices().is_empty(), "both");
+    assert!(place.devices().is_empty(), "all three");
 }

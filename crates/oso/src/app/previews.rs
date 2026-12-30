@@ -142,12 +142,22 @@ struct List {
     on: On,
     /// The iPhone's with the largest text size.
     large: bool,
-    /// The iPhone that the person picked: its place among the models, and its name.
-    model: Option<(usize, String)>,
+    /// The iPhone or iPad that the person picked.
+    model: Option<Picked>,
+    /// The iPad's in landscape.
+    wide: bool,
     /// The block that was set, and the write it was set after.
     block: Option<(Option<Block>, u64)>,
     /// When the chosen one's picture begins to show as old.
     old_at: Option<Instant>,
+}
+
+/// An iPhone or iPad that the person picked.
+struct Picked {
+    /// Its place among the models.
+    at: usize,
+    name: String,
+    is_ipad: bool,
 }
 
 impl List {
@@ -156,12 +166,14 @@ impl List {
         Some((self.shown_as(), self.choice.key()?))
     }
 
-    /// How its previews are drawn. The Mac has no text size.
+    /// How its previews are drawn. The Mac has no text size, and only an iPad is shown in landscape.
     fn shown_as(&self) -> As {
+        let model = self.model.as_ref().filter(|_| self.on == On::IPhone);
         As {
             on: self.on,
             large: self.large && self.on == On::IPhone,
-            model: (self.model.as_ref().filter(|_| self.on == On::IPhone)).map(|(at, _)| *at),
+            model: model.map(|model| model.at),
+            wide: self.wide && model.is_some_and(|model| model.is_ipad),
         }
     }
 }
@@ -193,6 +205,7 @@ impl App {
                 PreviewRequest::WholeScreen => self.turn_previews(false),
                 PreviewRequest::IPhone => self.turn_iphone(),
                 PreviewRequest::TextSize => self.turn_text_size(),
+                PreviewRequest::Landscape => self.turn_landscape(),
                 PreviewRequest::Models => self.look_for_models(),
                 PreviewRequest::Model(name) => self.use_model(&name),
                 PreviewRequest::Refresh => {
@@ -281,6 +294,7 @@ impl App {
             on: On::default(),
             large: false,
             model: None,
+            wide: false,
             block: None,
             old_at: None,
         });
@@ -443,7 +457,9 @@ impl App {
         let mut page = lines::page(of, &list.rows, chosen, columns);
         let picture = drawing.as_ref().and_then(|drawing| drawing.shown());
         let kind = picture.map(|picture| picture.kind).unwrap_or_default();
-        let model = list.model.as_ref().map(|(_, name)| name.as_str());
+        let model = list.model.as_ref().map(|model| model.name.as_str());
+        let changing = picture.is_some_and(picture::Picture::was_changing);
+        let kind = (kind, changing);
         page.is_of((drawn_as.0, model, drawn_as.1), kind, shows, columns);
         let row_kept =
             window.buffer() != list.buffer || shown.text().offset_to_point(cursor).row == page.row;

@@ -22,6 +22,8 @@ const WHOLE: &str = "whole screen";
 const DARK: &str = "dark";
 const IPHONE: &str = "iPhone";
 const LARGE: &str = "largest text";
+const WIDE: &str = "landscape";
+const CHANGING: &str = "still changing";
 const STALE: &str = "old: the code changed · g draws it";
 /// What stands over the reason that there is no picture, and the most rows of it.
 const FAILED: &str = "Not drawn";
@@ -61,13 +63,14 @@ impl Page {
             .extend(face.map(|face| (start..self.text.len(), face)));
     }
 
-    /// Says that the picture is an iPhone's, or that `model`'s, with the largest text, dark, or the whole
-    /// screen, after what else the row below the list `shows` if `columns` have room for both. The key back is
-    /// said where it is one thing, and an iPhone's only if the app builds for the Mac too, as `goes_back` says.
+    /// Says that the picture is an iPhone's, or that `model`'s, in landscape, with the largest text, dark, or the
+    /// whole screen, after what else the row below the list `shows` if `columns` have room for both. The key back
+    /// is said where it is one thing, and an iPhone's only if the app builds for the Mac too, as `goes_back` says.
+    /// Last it says if the picture was taken while the view was still `changing`.
     pub(super) fn is_of(
         &mut self,
         (drawn_as, model, goes_back): (As, Option<&str>, bool),
-        kind: Kind,
+        (kind, changing): (Kind, bool),
         shows: Shows<'_>,
         columns: usize,
     ) {
@@ -76,9 +79,11 @@ impl Page {
         let iphone = model.unwrap_or(IPHONE);
         let all = [
             (is_iphone, iphone, back),
+            (drawn_as.wide, WIDE, " · l goes back"),
             (drawn_as.large, LARGE, " · t goes back"),
             (kind.dark, DARK, " · d goes back"),
             (kind.whole, WHOLE, " · z goes back"),
+            (changing, CHANGING, ""),
         ];
         let its: Vec<_> = all.into_iter().filter(|(is, ..)| *is).collect();
         let back = match its[..] {
@@ -95,8 +100,15 @@ impl Page {
                 format!(" · {name}")
             }
             // No picture yet: only whose look it will have.
-            Shows::Nothing | Shows::Drawing if drawn_as.large => format!(" · {iphone} · {LARGE}"),
-            Shows::Nothing | Shows::Drawing if is_iphone => format!(" · {iphone}"),
+            Shows::Nothing | Shows::Drawing if is_iphone => {
+                let way = [
+                    (true, iphone),
+                    (drawn_as.wide, WIDE),
+                    (drawn_as.large, LARGE),
+                ];
+                let way = way.iter().filter(|(is, _)| *is).map(|(_, name)| *name);
+                format!(" · {}", way.collect::<Vec<_>>().join(" · "))
+            }
             Shows::Nothing | Shows::Drawing | Shows::Starting | Shows::Failed(_) => return,
         };
         let row = self.text.rsplit('\n').next().unwrap_or_default();
@@ -357,7 +369,7 @@ mod tests {
             let mut page = page(("a.kt", State::Known), &rows, (Some(0), shows, UNDRAWN), 60);
             page.is_of(
                 (As::MAC, None, true),
-                Kind::new(false, true),
+                (Kind::new(false, true), false),
                 shows,
                 columns,
             );
@@ -369,42 +381,17 @@ mod tests {
         assert_eq!(whole(Shows::Drawing, 60), " Drawing… C-g ends it");
         let dark = |whole, shows| {
             let mut page = page(("a.kt", State::Known), &rows, (Some(0), shows, UNDRAWN), 60);
-            page.is_of((As::MAC, None, true), Kind::new(true, whole), shows, 60);
+            page.is_of(
+                (As::MAC, None, true),
+                (Kind::new(true, whole), false),
+                shows,
+                60,
+            );
             page.text.split_once('\n').unwrap().1.to_owned()
         };
         assert_eq!(dark(false, Shows::Picture), " dark · d goes back");
         assert_eq!(dark(true, Shows::Picture), " dark · whole screen");
         assert_eq!(dark(false, Shows::Checking), " being checked · dark");
-        let iphone_as = |(large, model), goes_back, kind| {
-            let mut page = page(
-                ("a.kt", State::Known),
-                &rows,
-                (Some(0), Shows::Picture, UNDRAWN),
-                60,
-            );
-            let drawn_as = As {
-                on: On::IPhone,
-                large,
-                model: None,
-            };
-            page.is_of((drawn_as, model, goes_back), kind, Shows::Picture, 60);
-            page.text.split_once('\n').unwrap().1.to_owned()
-        };
-        let iphone = |goes_back, kind| iphone_as((false, None), goes_back, kind);
-        assert_eq!(
-            iphone_as((false, Some("iPhone 17e")), true, Kind::default()),
-            " iPhone 17e · i goes back"
-        );
-        assert_eq!(
-            iphone_as((true, None), true, Kind::new(true, false)),
-            " iPhone · largest text · dark"
-        );
-        assert_eq!(iphone(true, Kind::default()), " iPhone · i goes back");
-        assert_eq!(iphone(false, Kind::default()), " iPhone", "not for the Mac");
-        assert_eq!(
-            iphone(true, Kind::new(true, true)),
-            " iPhone · dark · whole screen"
-        );
         assert_eq!(
             said(Shows::Starting),
             " Starting the simulator… C-g ends it"
@@ -417,6 +404,51 @@ mod tests {
         assert_eq!(
             said(Shows::Failed("no such\nname")),
             "\n Not drawn\n no such\n name\n"
+        );
+    }
+
+    #[test]
+    fn a_picture_as_on_a_device_says_what_differs_from_the_usual() {
+        let rows = [row("Card", 7)];
+        let iphone_as = |(large, wide, model), goes_back, kind| {
+            let mut page = page(
+                ("a.kt", State::Known),
+                &rows,
+                (Some(0), Shows::Picture, UNDRAWN),
+                60,
+            );
+            let drawn_as = As {
+                on: On::IPhone,
+                large,
+                model: None,
+                wide,
+            };
+            page.is_of(
+                (drawn_as, model, goes_back),
+                (kind, kind.whole),
+                Shows::Picture,
+                60,
+            );
+            page.text.split_once('\n').unwrap().1.to_owned()
+        };
+        let iphone = |goes_back, kind| iphone_as((false, false, None), goes_back, kind);
+        assert_eq!(
+            iphone_as((false, false, Some("iPhone 17e")), true, Kind::default()),
+            " iPhone 17e · i goes back"
+        );
+        assert_eq!(
+            iphone_as((true, false, None), true, Kind::new(true, false)),
+            " iPhone · largest text · dark"
+        );
+        assert_eq!(
+            iphone_as((true, true, Some("iPad (A16)")), true, Kind::default()),
+            " iPad (A16) · landscape · largest text"
+        );
+        assert_eq!(iphone(true, Kind::default()), " iPhone · i goes back");
+        assert_eq!(iphone(false, Kind::default()), " iPhone", "not for the Mac");
+        assert_eq!(
+            iphone(true, Kind::new(true, true)),
+            " iPhone · dark · whole screen · still changing"
         );
     }
 }
