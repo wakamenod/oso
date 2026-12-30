@@ -62,6 +62,8 @@ mod git_status;
 mod handover;
 mod hang;
 mod harness;
+#[cfg(target_os = "macos")]
+mod hidden_flows;
 mod highlight;
 mod images;
 mod ime;

@@ -6,15 +6,15 @@
 use objc2::rc::Retained;
 use objc2::{DefinedClass, MainThreadOnly, define_class, msg_send, sel};
 use objc2_app_kit::{
-    NSApplication, NSApplicationActivationPolicy, NSApplicationDelegate,
-    NSApplicationTerminateReply, NSWindow, NSWindowDelegate, NSWindowOcclusionState,
+    NSApplication, NSApplicationDelegate, NSApplicationTerminateReply, NSWindow, NSWindowDelegate,
+    NSWindowOcclusionState,
 };
 use objc2_foundation::{
     MainThreadMarker, NSDistributedNotificationCenter, NSNotification, NSObject, NSObjectProtocol,
     NSString,
 };
 
-use super::{Delivery, State, input_source, quit, takes_focus};
+use super::{Delivery, State, input_source, quit};
 use crate::window::Event;
 
 pub(super) struct Ivars {
@@ -38,17 +38,7 @@ define_class!(
     unsafe impl NSApplicationDelegate for AppDelegate {
         #[unsafe(method(applicationDidFinishLaunching:))]
         fn did_finish_launching(&self, _notification: &NSNotification) {
-            let app = NSApplication::sharedApplication(self.mtm());
-            // Only once launched, as winit does: set before, the window comes up later.
-            app.setActivationPolicy(NSApplicationActivationPolicy::Regular);
-            // Launched from a terminal, an unbundled app is not in front unless it asks.
-            if takes_focus() {
-                #[expect(
-                    deprecated,
-                    reason = "`activate` does not bring an unbundled app forward"
-                )]
-                app.activateIgnoringOtherApps(true);
-            }
+            self.ivars().state.show_app();
             self.ivars().state.deliver(Delivery::Resume);
             // The person's choice of input source, from any app, as the system posts it.
             let name = NSString::from_str(input_source::CHANGED);

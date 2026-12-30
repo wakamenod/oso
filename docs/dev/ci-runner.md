@@ -23,7 +23,8 @@ and only `oso-mac` opens windows. Both runners run as the same
 macOS user and use the same hooks. The first runner keeps `oso`, the label every macOS job
 asked for before, so a branch that has not merged `main` since still runs both jobs there,
 one after the other. Never give `oso-mac-2` the label `oso`: two e2e runs at once would take
-the focus from each other.
+the focus from each other. The one e2e job starts two test programs, of which only one shows windows
+(`just e2e-two`, [ADR 0381](adr/0381-a-hidden-second-end-to-end-run-on-the-mac.md)).
 
 Dists are no longer built on this Mac: they are built on the author's own Mac
 ([dist-build.md](dist-build.md), ADR 0272). Until the first dist built there is published, the

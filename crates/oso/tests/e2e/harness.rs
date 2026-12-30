@@ -87,10 +87,15 @@ const AUTOFILL_START: Duration = Duration::from_secs(1);
 #[cfg(target_os = "macos")]
 const AUTOFILL_TIMEOUT: Duration = Duration::from_secs(2);
 
+/// Set, every instance the flows start shows no window (ADR 0381). `just e2e-two` sets it for the
+/// flows `hidden_flows.txt` names.
+const NO_WINDOW: &str = "OSO_DEV_NO_WINDOW";
+
 /// What an instance needs beyond the base set of `oso_platform::process`: its
 /// log filter, and how to reach the display and the control directory. The same
 /// as for `oso dev`, whose code a test cannot import.
-const INSTANCE_ENV: [&str; 7] = [
+const INSTANCE_ENV: [&str; 8] = [
+    NO_WINDOW,
     "RUST_LOG",
     "RUST_BACKTRACE",
     "DISPLAY",
@@ -1180,6 +1185,10 @@ impl Process {
     /// and nothing after the first time.
     #[cfg(target_os = "macos")]
     fn let_the_autofill_helper_start(&mut self) {
+        // With no window there is none that takes the focus, so AppKit starts no helper.
+        if std::env::var_os(NO_WINDOW).is_some() {
+            return;
+        }
         if std::mem::replace(&mut self.helper_awaited, true) {
             return;
         }
@@ -1806,9 +1815,14 @@ fn utc(now: Duration) -> String {
 /// What `program`, found on `PATH`, prints with `args`, or why it could not be run.
 pub fn output_of(program: &str, args: &[&str]) -> Result<String, String> {
     let executable = Executable::from_path(program, None).map_err(|e| e.to_string())?;
+    output_of_executable(&executable, args)
+}
+
+/// What `executable` prints with `args`, or why it could not be run.
+pub fn output_of_executable(executable: &Executable, args: &[&str]) -> Result<String, String> {
     let args: Vec<OsString> = args.iter().map(OsString::from).collect();
     let output = spawn(&Spawn {
-        executable: &executable,
+        executable,
         args: &args,
         cwd: None,
         project: None,

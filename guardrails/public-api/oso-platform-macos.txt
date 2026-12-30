@@ -1447,6 +1447,7 @@ pub fn oso_platform::window::Window::set_pointer_motion(&self, bool)
 pub fn oso_platform::window::Window::set_secure_input(&self, bool)
 pub fn oso_platform::window::Window::set_translucent(&self, bool)
 pub fn oso_platform::window::Window::set_visible(&self, bool)
+pub fn oso_platform::window::Window::shows_nothing(&self) -> bool
 pub fn oso_platform::window::Window::surface_configured(&self)
 impl oso_platform::window::Window
 pub fn oso_platform::window::Window::post_click(&self, u32, u32) -> bool
@@ -1462,5 +1463,6 @@ pub fn oso_platform::window::Handler::resume(&mut self, &oso_platform::window::C
 pub fn oso_platform::window::Handler::user_event(&mut self, &oso_platform::window::Control, T)
 pub fn oso_platform::window::Handler::window_event(&mut self, &oso_platform::window::Control, oso_platform::window::Event<'_>)
 pub unsafe fn oso_platform::window::hide_foreign_window(core::ptr::non_null::NonNull<core::ffi::c_void>)
+pub fn oso_platform::window::no_window_asked() -> bool
 pub fn oso_platform::window::refresh_interval(f64) -> core::time::Duration
 pub fn oso_platform::window::run<T: 'static, H: oso_platform::window::Handler<T> + 'static>(impl core::ops::function::FnOnce(oso_platform::window::Waker<T>) -> H)

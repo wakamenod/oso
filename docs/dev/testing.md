@@ -349,6 +349,21 @@ the keyboard from the app in front: it does not activate, and its window is orde
 without becoming key. Its window shows as unfocused until the dev socket's `focus` gives it the focus
 in-process. No release build reads or holds the name (`just release-safety`).
 
+**On the Mac's CI the flows run in two programs at once** (`just e2e-two`,
+[ADR 0381](adr/0381-a-hidden-second-end-to-end-run-on-the-mac.md)). The flows that
+`crates/oso/tests/e2e/hidden_flows.txt` names run with `OSO_DEV_NO_WINDOW`: their oso never shows a window,
+is told once that it has the focus, and counts a frame it built whole as shown. All others run with real
+windows, as in `just e2e`, so a new flow needs nothing. Each line of the output says which program it is
+from.
+
+- Put a flow on the list only if it passes when oso has lost the focus and when its window is covered,
+  and if it reads no pixels. The dev socket's `focus` plays the first. Nothing in the repository plays
+  the second: check it in a scratch copy that is told `Occluded` once its window is up.
+- Keep it off the list if it is about the window, the keyboard's way in, the input method or the screen.
+- A listed name that no flow has fails `just ci` on macOS, as it would run nothing.
+- oso refuses `OSO_DEV_NO_WINDOW` without the dev socket, and without an absolute `OSO_STATE_DIR` that is
+  outside the default state directory.
+
 On macOS, `just e2e`, `just e2e-remote`, `just perf` and `just perf-remote` first read how many
 Mach ports WindowServer holds (`.github/scripts/window-server-ports.sh`) and open no window if
 it is over 200,000. Runs leave ports behind, and at about 305,000 macOS kills WindowServer,

@@ -100,7 +100,8 @@ jobs:
         with:
           name: debug
           path: target/debug/ghostty-vt-cache
-      # On macOS, just e2e first checks how many Mach ports WindowServer holds and fails over a
+      # macOS runs the flows in two programs at once, one of them with no window (ADR 0381).
+      # On macOS, the recipe first checks how many Mach ports WindowServer holds and fails over a
       # limit, as macOS would otherwise end every login on the Mac, the runners' too (ADR 0049).
       # It says the count before and after the run, here and in the job's summary.
       - name: End-to-end tests
@@ -111,7 +112,7 @@ jobs:
           if [ "$RUNNER_OS" = Linux ]; then
             xvfb-run -a -s '-screen 0 1280x800x24' just e2e
           else
-            just e2e
+            just e2e-two
           fi
       # The recipe says it as it ends, but not when the job is cancelled or runs out of time.
       - name: WindowServer's Mach ports after a stopped run
