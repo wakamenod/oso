@@ -63,6 +63,7 @@ every_mode!(
     Ocaml,
     Cabal,
     Dune,
+    Opam,
     CopyList,
     CopyView,
     Brief,

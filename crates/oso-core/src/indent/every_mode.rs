@@ -9,13 +9,13 @@ use super::pass::fallback;
 use super::tests::Rules;
 use super::{
     Answer, Budget, Line, Settings, bash, blade, c, cpp, css, dart, dockerfile, dune, fundamental,
-    go, groovy, haskell, html, java, javascript, json, just, kotlin, markdown, objc, ocaml, php,
-    python, ruby, rust, sql, swift, toml, typescript, vue, xml, yaml,
+    go, groovy, haskell, html, java, javascript, json, just, kotlin, markdown, objc, ocaml, opam,
+    php, python, ruby, rust, sql, swift, toml, typescript, vue, xml, yaml,
 };
 use crate::rope::Rope;
 
 /// Every mode's rules, once each, YAML's last.
-pub(super) const ALL_RULES: [Rules; 32] = [
+pub(super) const ALL_RULES: [Rules; 33] = [
     rust,
     ruby,
     c,
@@ -32,6 +32,7 @@ pub(super) const ALL_RULES: [Rules; 32] = [
     haskell,
     ocaml,
     dune,
+    opam,
     sql,
     dockerfile,
     just,
@@ -53,7 +54,7 @@ pub(super) const ALL_RULES: [Rules; 32] = [
 /// The answer past the budget of the rules of [`ALL_RULES`], in the same order. YAML's
 /// is Fundamental's: a new line copies the nearest non-blank line's indentation.
 pub(super) type Fallback = fn(&Rope, Settings, Line, &mut Budget) -> Answer;
-pub(super) const FALLBACKS: [Fallback; 32] = [
+pub(super) const FALLBACKS: [Fallback; 33] = [
     fallback::<super::rust::Rust>,
     fallback::<super::ruby::Ruby>,
     fallback::<super::c::C<false>>,
@@ -70,6 +71,7 @@ pub(super) const FALLBACKS: [Fallback; 32] = [
     fallback::<super::haskell::Haskell>,
     fallback::<super::ocaml::Ocaml>,
     fallback::<super::dune::Dune>,
+    fallback::<super::opam::Opam>,
     fallback::<super::sql::Sql>,
     fallback::<super::dockerfile::Dockerfile>,
     fallback::<super::just::Just>,

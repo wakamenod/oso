@@ -81,6 +81,7 @@ fn has_definitions(language: Language) -> bool {
             | Language::Groovy
             | Language::Cabal
             | Language::Dune
+            | Language::Opam
             | Language::Vue
             | Language::Blade
             | Language::ObjectiveC

@@ -1,6 +1,6 @@
 # 0378. OCaml
 
-- Status: Accepted (the author, 2026-12-30), with the answers below. Steps 1 to 3 are built, and of step 6 dune's files.
+- Status: Accepted (the author, 2026-12-30), with the answers below. Steps 1 to 3 and 6 are built.
 - Date: 2026-12-30
 
 ## Context
@@ -132,6 +132,20 @@ By rules of oso's own, as other languages have them ([ADR 0115](0115-indentation
 - **Its files have OCaml's icon** (the author, 2026-12-31).
 - **A `dune` file in OCaml's syntax** (it starts with `(* -*- tuareg -*- *)`) opens in this mode too, and its colours are wrong. dune's documents advise against such files.
 - `Mode::Dune`, `sexp::Table::Dune`, `indent::dune`, `oso_core::dune` and `Language::Dune` join the public API, and `dune` the layer of `cabal` in `guardrails/layers.txt`.
+
+## Step 6 as built: opam's files (2026-12-31)
+
+- **`Mode::Opam`** is for `opam` and `*.opam`, also with `.template` or `.locked` after that. `opam-mode` sets it by hand (reach `Look`).
+- **`oso_core::opam` reads it line by line,** as dune's files, by what opam's own lexer takes. It knows no list of fields, and says of none that it is unknown.
+- **Colours:** a section's word (`url`), fields, `true` and `false`, `%{…}%` in strings, strings and comments. Fields are drawn as text, as in dune's files (the author, 2026-12-31). Other words and signs of a filter are plain.
+- **Comments:** `#` to the line's end, which `M-;` writes, and `(* … *)` over lines, which nests. The reader counts how many are open, and keeps no more of them.
+- **The outline has the top fields and the sections** (the author, 2026-12-31): `depends` as a `field`, and `url` or `extra-source "x.patch"` as a `block`. Most files have one section, or none. A section's own fields are not listed, wherever they stand.
+- **A field or a section at the line's start is a top one,** whatever is still open, so a bracket that is not closed spoils its own field alone. Only a field right in a section may stand there too, as 1,250 of opam's packages' do.
+- **A line in brackets goes two columns in from the line that opened the innermost one,** and a closing bracket stands with that line; `[modes.opam]` has the size. A value that starts below its field, or goes on after a sign,
+  goes two columns in from the field. `RET` between `[` and `]` opens a line between. A string or a comment over lines keeps its indentation, and past the first 64 KiB a line keeps the column of the line before.
+  - **Tried on opam's package files,** 20,220 of them, by reindenting them whole: of 452,405 lines in brackets and values 10,730 move (2.4 %), in 3,418 files. A second run moves no line.
+- **Its files have OCaml's icon** (the author, 2026-12-31).
+- `Mode::Opam`, `sexp::Table::Opam`, `indent::opam`, `oso_core::opam`, `Language::Opam` and `DefunKind::Field` join the public API, and `opam` the layer of `cabal` in `guardrails/layers.txt`.
 
 ## Changes to accepted ADRs
 

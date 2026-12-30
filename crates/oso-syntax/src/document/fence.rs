@@ -123,6 +123,7 @@ fn named(text: &Rope, node: Node) -> Option<Language> {
         name if super::xml::names(name) => Some(Language::Xml),
         name if super::cabal::names(name) => Some(Language::Cabal),
         name if super::dune::names(name) => Some(Language::Dune),
+        name if super::opam::names(name) => Some(Language::Opam),
         name if super::groovy::names(name) => Some(Language::Groovy),
         name if super::objc::names(name) => Some(Language::ObjectiveC),
         name => super::sql::names(name).then_some(Language::Sql),

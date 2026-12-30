@@ -31,6 +31,7 @@ mod makefile;
 mod markdown;
 mod nesting;
 mod ocaml;
+mod opam;
 mod org;
 mod org_src;
 mod origin;
@@ -444,10 +445,14 @@ pub fn sql(rope: &Rope, settings: Settings, lines: &[Line], budget: &mut Budget)
     pass::answers::<sql::Sql>(rope, settings, lines, budget)
 }
 
-/// The answers of the rules of dune's files for `lines`, as [`rust`] (ADR 0378): one column in from the innermost
-/// open bracket, whatever the setting.
+/// The answers for `lines` of a dune file, as [`rust`] (ADR 0378): one column in from the innermost bracket.
 pub fn dune(rope: &Rope, settings: Settings, lines: &[Line], budget: &mut Budget) -> Vec<Answer> {
     pass::answers::<dune::Dune>(rope, settings, lines, budget)
+}
+
+/// The answers for `lines` of an opam file, as [`rust`] (ADR 0378): one size in from the line of the innermost bracket.
+pub fn opam(rope: &Rope, settings: Settings, lines: &[Line], budget: &mut Budget) -> Vec<Answer> {
+    pass::answers::<opam::Opam>(rope, settings, lines, budget)
 }
 
 /// The answers of a Dockerfile's rules for `lines`, as [`rust`] (ADR 0349): an instruction at
@@ -564,6 +569,8 @@ mod fixed_point;
 mod nesting_tests;
 #[cfg(test)]
 mod ocaml_tests;
+#[cfg(test)]
+mod opam_tests;
 #[cfg(test)]
 mod php_tests;
 #[cfg(test)]

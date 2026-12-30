@@ -86,6 +86,8 @@ pub enum Mode {
     Cabal,
     /// A `dune` file, a `dune-project` or a `dune-workspace` (ADR 0378, step 6).
     Dune,
+    /// An `opam` file (ADR 0378, step 6).
+    Opam,
     /// A Makefile, whose recipe lines keep the TAB they start with (ADR 0349).
     Makefile,
     /// A Dockerfile or a Containerfile (ADR 0349).
@@ -326,6 +328,7 @@ impl Mode {
             Self::Ocaml => "OCaml",
             Self::Cabal => "Cabal",
             Self::Dune => "Dune",
+            Self::Opam => "opam",
             Self::Makefile => "Makefile",
             Self::Dockerfile => "Dockerfile",
             Self::Just => "Just",
@@ -717,6 +720,24 @@ mod tests {
     }
 
     #[test]
+    fn opams_files_have_their_mode() {
+        for (path, expected) in [
+            ("/p/opam", Mode::Opam),
+            ("/p/tide.opam", Mode::Opam),
+            ("/p/tide.opam.template", Mode::Opam),
+            ("/p/tide.opam.locked", Mode::Opam),
+            ("/p/opam.locked", Mode::Opam),
+            ("/p/tide.opam.md", Mode::Markdown),
+            ("/p/tide.locked", Mode::Fundamental),
+            ("/p/.opam", Mode::Fundamental),
+        ] {
+            assert_eq!(Mode::for_path(Path::new(path)), expected, "{path}");
+        }
+        assert_eq!(Mode::Opam.name(), "opam");
+        assert_eq!(Mode::Opam.default_indent().indent_size(), 2);
+    }
+
+    #[test]
     fn cabals_files_have_their_mode() {
         for (path, expected) in [
             ("/p/my-app.cabal", Mode::Cabal),
@@ -747,7 +768,6 @@ mod tests {
             ("/p/ocamlinit", Mode::Fundamental),
             ("/p/ml", Mode::Fundamental),
             // Other languages: ADR 0378's later steps, and those it leaves out.
-            ("/p/tide.opam", Mode::Fundamental),
             ("/p/lexer.mll", Mode::Fundamental),
             ("/p/parser.mly", Mode::Fundamental),
             ("/p/tide.re", Mode::Fundamental),

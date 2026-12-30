@@ -458,10 +458,9 @@ impl Document {
         self.pending.add(changed.ranges().iter().cloned());
     }
 
-    /// The largest text it parses: [`MAX_BYTES`]; for Markdown, whose highlighting costs far
-    /// more, [`MAX_MARKDOWN_BYTES`] (ADR 0111, as amended 2026-12-18); and for a document of
-    /// Markdown's inline grammar the inline cap, as that grammar overflows a stack on deeply
-    /// nested inline links.
+    /// The largest text it parses: [`MAX_BYTES`]; for Markdown, whose highlighting costs far more,
+    /// [`MAX_MARKDOWN_BYTES`] (ADR 0111, as amended 2026-12-18); and for a document of Markdown's inline grammar the
+    /// inline cap, as that grammar overflows a stack on deeply nested inline links.
     fn most_bytes(&self) -> usize {
         match self.language {
             Language::MarkdownInline => inline::MAX_INLINE_BYTES,
@@ -502,6 +501,7 @@ impl Document {
             | Language::Groovy
             | Language::Cabal
             | Language::Dune
+            | Language::Opam
             | Language::Vue
             | Language::Blade
             | Language::Literate
@@ -589,6 +589,7 @@ mod literate;
 mod long_line;
 mod nested;
 mod objc;
+mod opam;
 mod org;
 mod parts;
 mod php;

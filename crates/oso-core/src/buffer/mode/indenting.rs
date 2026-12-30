@@ -41,6 +41,8 @@ impl Mode {
             }
             // What `dune format` writes (ADR 0378).
             Self::Dune => Settings::new(1, Style::Spaces, 8),
+            // As opam's own packages have them (ADR 0378).
+            Self::Opam => Settings::new(2, Style::Spaces, 8),
             // What `ocamlformat` writes (ADR 0378).
             Self::Ocaml => Settings::new(2, Style::Spaces, 8),
             // The author's usual style, Stroustrup at two spaces (ADR 0215).
@@ -190,6 +192,7 @@ impl Mode {
             Self::Haskell => Some(indent::haskell),
             Self::Ocaml => Some(indent::ocaml),
             Self::Dune => Some(indent::dune),
+            Self::Opam => Some(indent::opam),
             Self::LiterateHaskell => Some(indent::literate),
             Self::Sql => Some(indent::sql),
             // ADR 0349.

@@ -262,6 +262,14 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
+        name: "opam-mode",
+        doc: "Set the current buffer's major mode to opam, that of `opam` and `*.opam`.\n\nIts sections, strings and comments are coloured, and `M-g i` lists the sections and the top fields. The comment, pair, expression and defun commands know the language; `TAB` and `RET` indent.",
+        args: ArgSpec::None,
+        reach: Reach::Look,
+        run: opam_mode,
+        state: None,
+    },
+    Command {
         name: "makefile-mode",
         doc: "Set the current buffer's major mode to Makefile.\n\nIts text is highlighted as a Makefile, and the shell commands in it as Bash. Setting it again in a buffer whose highlighting stopped tries again.\n\nA recipe line keeps the TAB it must start with: `RET` after a rule starts one, `TAB` puts back a missing one, and `tab-to-tab-stop` inserts a TAB.\n\nA file whose name has no extension and gives no mode is visited in it when its first line runs `make`, as `#!/usr/bin/make -f` does, unless it may hold secrets.",
         args: ArgSpec::None,
@@ -453,6 +461,10 @@ fn ocaml_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 
 fn dune_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     set_mode(ctx, Mode::Dune)
+}
+
+fn opam_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    set_mode(ctx, Mode::Opam)
 }
 
 fn cabal_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {

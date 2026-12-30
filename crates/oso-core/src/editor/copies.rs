@@ -271,6 +271,7 @@ impl Editor {
             | Mode::Ocaml
             | Mode::Cabal
             | Mode::Dune
+            | Mode::Opam
             | Mode::Makefile
             | Mode::Dockerfile
             | Mode::Just
