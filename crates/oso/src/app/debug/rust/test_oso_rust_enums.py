@@ -225,9 +225,10 @@ class Place(unittest.TestCase):
         self.assertEqual((ran, said), ([], ""))
 
     def test_lists_and_strings_have_the_text_given_here_where_the_toolchain_names_theirs(self):
-        module, _, said = self.load(SizeSummaryProvider=4, StdStringSummaryProvider=5, StdStrSummaryProvider=6, **self.ALL)
-        texts = (module.SizeSummaryProvider, module.StdStringSummaryProvider, module.StdStrSummaryProvider)
-        self.assertEqual((texts, said), ((ours.list_text, ours.string_text, ours.string_text), ""))
+        strings = [f"Std{kind}SummaryProvider" for kind in ("String", "Str", "OsString", "PathBuf", "Path")]
+        module, _, said = self.load(SizeSummaryProvider=4, **dict.fromkeys(strings, 5), **self.ALL)
+        self.assertEqual((module.SizeSummaryProvider, said), (ours.list_text, ""))
+        self.assertEqual([getattr(module, name) for name in strings], [ours.string_text] * 5)
         module, _, said = self.load(**self.ALL)
         self.assertEqual((hasattr(module, "SizeSummaryProvider"), said), (False, ""))
 

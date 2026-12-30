@@ -12,6 +12,8 @@ use std::path::PathBuf;
 
 use oso_core::syntax::Highlight;
 
+use super::names::readable;
+
 /// The most calls that are kept of one stop.
 pub(super) const MAX_CALLS: usize = 2000;
 /// The widest names after which the places still stand in one column.
@@ -20,6 +22,7 @@ const NAME_CELLS: usize = 24;
 /// A call on the stack.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Call {
+    /// As the debugger told it: a row shows it by [`readable`].
     pub name: String,
     /// The debugger's number for it, at this stop.
     pub frame: i64,
@@ -203,7 +206,7 @@ impl Stack {
         shown.word("Stack", Some(Highlight::Heading));
         shown.end(Row::Words);
         let names = (self.groups().filter(|group| self.is_open(group)).flatten())
-            .map(|call| self.calls[call].name.chars().count())
+            .map(|call| readable(&self.calls[call].name).chars().count())
             .filter(|cells| *cells <= NAME_CELLS)
             .max()
             .unwrap_or(0);
@@ -244,11 +247,11 @@ impl Stack {
         shown.arrow(at == self.stands && !old);
         let dim = (old || !call.inside).then_some(Highlight::SessionQuiet);
         let name = if call.name.is_empty() {
-            "(no name)"
+            "(no name)".into()
         } else {
-            &call.name
+            readable(&call.name)
         };
-        shown.word(name, dim);
+        shown.word(&name, dim);
         if let Some((path, row)) = &call.place {
             let gap = names.saturating_sub(name.chars().count()) + 2;
             let file = path.file_name().unwrap_or_default().to_string_lossy();

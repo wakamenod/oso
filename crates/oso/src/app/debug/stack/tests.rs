@@ -25,6 +25,22 @@ fn stopped() -> Stack {
     stack
 }
 
+#[test]
+fn a_name_that_rustc_wrote_reads_as_in_the_code_and_the_places_stand_in_a_column() {
+    let mut stack = Stack::default();
+    let closure = "shop::_$u7b$$u7b$closure$u7d$$u7d$::hef85ca7b62499572";
+    let told = vec![
+        call(closure, "cart.rs", 4, true),
+        call("shop::main::h73e36946bc72b308", "main.rs", 37, true),
+    ];
+    stack.stopped("breakpoint", told, false);
+    assert_eq!(
+        calls(&stack),
+        "\u{25b6} shop::{{closure}}  cart.rs:5\n  shop::main         main.rs:38\n"
+    );
+    assert_eq!(stack.calls[0].name, closure, "as the debugger told it");
+}
+
 /// The text after its two first rows.
 fn calls(stack: &Stack) -> String {
     (stack.shown().text.lines().skip(2)).fold(String::new(), |all, row| all + row + "\n")

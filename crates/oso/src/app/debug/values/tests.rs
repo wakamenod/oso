@@ -368,3 +368,21 @@ fn a_hundred_values_go_and_the_rest_is_counted() {
     assert_eq!(handed.text.lines().count(), 101);
     assert!(handed.text.ends_with("and 10 more\n"));
 }
+
+#[test]
+fn a_name_that_rustc_wrote_reads_as_in_the_code_and_two_that_read_alike_are_two_calls() {
+    let mut values = Values::default();
+    let mut shows = |hash: &str, sum: &str| {
+        values.stopped();
+        values.look_at(of(&format!("shop::larger::{hash}")), 1);
+        let asks = values.scopes(1, Ok(vec![scope("Locals", 10, false)]));
+        assert_eq!(asks, [ask(10, 0)]);
+        values.parts(ask(10, 0), told(&[("sum", sum, 0)]));
+        text(&values)
+    };
+    let first = "h73e36946bc72b308";
+    assert_eq!(shows(first, "1"), "Variables  shop::larger\n  sum  1\n");
+    assert_eq!(shows(first, "2"), "Variables  shop::larger\n *sum  2\n");
+    let another = shows("hef85ca7b62499572", "3");
+    assert_eq!(another, "Variables  shop::larger\n  sum  3\n", "no mark");
+}

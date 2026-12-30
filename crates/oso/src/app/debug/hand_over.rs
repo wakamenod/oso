@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 use oso_core::editor::{Handed, HandedStop, SendExcerpt};
 use oso_dap::session::State;
 
+use super::names::readable;
 use super::stack::{Head, Stack};
 use crate::app::App;
 
@@ -103,7 +104,7 @@ fn stack_text(stack: &Stack, root: &Path) -> Result<Handed, &'static str> {
             continue;
         }
         close(&mut text, &mut outside);
-        text += &cut(&call.name);
+        text += &cut(&readable(&call.name));
         if let Some((path, row)) = &call.place {
             let path = path.strip_prefix(root).unwrap_or(path);
             text += &format!("  {}:{}", path.display(), row + 1);
@@ -152,14 +153,14 @@ mod tests {
         let calls = vec![
             call("wait", false, 1),
             call("wake", false, 2),
-            call("pack", true, 31),
+            call("shop::pack::h73e36946bc72b308", true, 31),
             call("start", false, 3),
         ];
         stack.stopped("step", calls, false);
         let handed = stack_text(&stack, Path::new("/work")).unwrap();
         assert_eq!(
             handed.text,
-            "(2 calls outside the project)\npack  src/a.c:32\n(1 call outside the project)\n"
+            "(2 calls outside the project)\nshop::pack  src/a.c:32\n(1 call outside the project)\n"
         );
         assert_eq!(handed.said, "1 call");
         assert_eq!(place(&stack).unwrap().first, 32);

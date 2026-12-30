@@ -15,6 +15,7 @@ use std::collections::{HashMap, HashSet};
 use oso_core::syntax::Highlight;
 use oso_dap::answer::{Scope, Variable, Variables};
 
+use super::names::readable;
 use super::stack::{Row, Shown};
 
 mod listed;
@@ -415,7 +416,7 @@ impl Values {
         };
         let quiet = Some(Highlight::SessionQuiet);
         shown.word("Variables", Some(Highlight::Heading));
-        shown.word(&format!("  {}", tree.of.name), quiet);
+        shown.word(&format!("  {}", readable(&tree.of.name)), quiet);
         shown.end(Row::Words);
         if !tree.told {
             shown.word("  asking\u{2026}", quiet);
