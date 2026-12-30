@@ -6,7 +6,7 @@
 //!
 //! - The command is a [`Row`] as those that a project's files offer: a program and its words, with no
 //!   shell, only in a trusted project, whose trust is looked at again just before the start.
-//! - It is shown once for each project and tool, until oso ends: `RET` runs it as it is, and what is
+//! - It is shown once for each project and tool, until oso ends, a restart of it aside: `RET` runs it as it is, and what is
 //!   typed in its place is the person's own command.
 //! - With no test at the cursor or above it, the test command that ran last runs again ([`at_point`]
 //!   is where that is chosen), as while mending the code that it tests.
@@ -33,7 +33,7 @@ use crate::config::{Flutter, OwnCommand, RunSettings};
 
 /// A project, and the tool whose command was shown there and run, or the person's own command as `[run]`
 /// has it.
-type Agreed = (PathBuf, Program, Option<OwnCommand>);
+pub(super) type Agreed = (PathBuf, Program, Option<OwnCommand>);
 
 fn agreed(root: &Path, row: &Row) -> Agreed {
     (root.to_path_buf(), row.program.clone(), row.own.clone())
@@ -43,9 +43,9 @@ fn agreed(root: &Path, row: &Row) -> Agreed {
 #[derive(Debug, Default)]
 pub(super) struct Testing {
     /// The projects and the tools whose command was shown and run.
-    agreed: HashSet<Agreed>,
+    pub(super) agreed: HashSet<Agreed>,
     /// The test command that ran last, by its root.
-    last: HashMap<PathBuf, Row>,
+    pub(super) last: HashMap<PathBuf, Row>,
     /// The command that a prompt shows now.
     shown: Option<(PromptId, Row)>,
 }
@@ -227,7 +227,7 @@ impl App {
         let Some(prompt) = self.open_host_prompt(COMPILE) else {
             return;
         };
-        let rows: Arc<[Candidate]> = [Candidate::new(row.text.as_str(), "", row.file)].into();
+        let rows: Arc<[Candidate]> = [Candidate::new(row.text.as_str(), "", &*row.file)].into();
         if self.editor.list_under_text(prompt, rows, true) {
             self.runs.testing.shown = Some((prompt, row));
         }

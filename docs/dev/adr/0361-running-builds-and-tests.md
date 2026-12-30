@@ -549,6 +549,26 @@ Built on 2026-12-29. What `oso-restart` hands over is a step of its own.
   2026-12-29). Go, Node, vitest, jest and Dart are asked for a form of their own, so they have no name here yet.
 - **`[run] env`** names more variables that every run gets, also one that the person typed (the author, 2026-12-29).
 
+## Step 8c, as built: what `oso-restart` hands over
+
+Built on 2026-12-30.
+
+- **It goes:** the last 20 commands of each of the last 64 projects, the last command and where it ran, the last test, and which test
+  commands the person has seen. So `recompile` works after a restart and no test command shows again (the author, 2026-12-29). This
+  amends "that is kept until oso ends" of step 4 and "in memory alone" of steps 1 and 3b: it is still in memory alone.
+- **Debugging a test of cargo's** is agreed to together with running them (ADR 0371, step 3), so its line does not show again either. The test
+  debugged last does not go: with no test at the cursor or above it, the debugger says that there is none.
+- **It stays behind:** what a run wrote, its errors, the results of tests, and the file picked for a name with no directory. A run that
+  goes on ends with the restart, which names it first.
+- **How a command runs goes with it.** A command that a project's file offers, or one for tests, is a program and its words, and
+  goes as such (`carry/runs.rs`). One that does not read whole, has a key that the new oso does not know, or names a program that oso itself
+  would not make, is dropped with its text. A new kind of program is added on both sides (`program/carried.rs`,
+  `offered/carried.rs`): each row checks that its program is listed there, so the tests of a new tool fail until it is.
+- **If the last command does not go,** as one with a secret, `recompile` asks for one. It never runs the one before in its place.
+- **No version bump** (ADR 0133, "Versions"): an older oso ignores the field, and each test command shows again.
+- **It never refuses the restart.** The field takes at most 128 KiB; the projects that ran something longest ago are left out first.
+- **Not over `oso dev`'s handoff:** only the instance that started the new one hands these over.
+
 ## Step 9a, as built: the tests of a CMake project
 
 Built on 2026-12-30 from a trial of CMake with its makefiles on a Mac, in a sandbox with no network.

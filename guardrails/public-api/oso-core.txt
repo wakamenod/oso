@@ -4980,6 +4980,18 @@ impl core::cmp::Eq for oso_core::editor::CodeActionItem
 impl core::cmp::PartialEq for oso_core::editor::CodeActionItem
 pub fn oso_core::editor::CodeActionItem::eq(&self, &oso_core::editor::CodeActionItem) -> bool
 impl core::marker::StructuralPartialEq for oso_core::editor::CodeActionItem
+pub struct oso_core::editor::CommandsRun
+pub oso_core::editor::CommandsRun::commands: alloc::vec::Vec<alloc::string::String>
+pub oso_core::editor::CommandsRun::directory: core::option::Option<std::path::PathBuf>
+pub oso_core::editor::CommandsRun::root: std::path::PathBuf
+impl core::clone::Clone for oso_core::editor::CommandsRun
+pub fn oso_core::editor::CommandsRun::clone(&self) -> oso_core::editor::CommandsRun
+impl core::cmp::Eq for oso_core::editor::CommandsRun
+impl core::cmp::PartialEq for oso_core::editor::CommandsRun
+pub fn oso_core::editor::CommandsRun::eq(&self, &oso_core::editor::CommandsRun) -> bool
+impl core::fmt::Debug for oso_core::editor::CommandsRun
+pub fn oso_core::editor::CommandsRun::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::editor::CommandsRun
 pub struct oso_core::editor::CommitEntry
 pub oso_core::editor::CommitEntry::author: alloc::string::String
 pub oso_core::editor::CommitEntry::date: alloc::string::String
@@ -5756,6 +5768,11 @@ pub fn oso_core::editor::Editor::take_clipboard_write(&mut self) -> core::option
 pub fn oso_core::editor::Editor::take_from_clipboard(&mut self, oso_core::rope::Rope, bool, oso_core::kill::Fingerprint)
 pub fn oso_core::editor::Editor::yank(&mut self, usize, bool) -> core::result::Result<(), oso_core::editor::YankError>
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::carry_runs(&mut self, alloc::vec::Vec<oso_core::editor::CommandsRun>)
+pub fn oso_core::editor::Editor::run_commands(&self, &std::path::Path) -> &[alloc::string::String]
+pub fn oso_core::editor::Editor::runs_to_carry(&self) -> alloc::vec::Vec<oso_core::editor::CommandsRun>
+pub fn oso_core::editor::Editor::take_run_row(&mut self) -> bool
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::cell_widths(&self) -> [u32; 2]
 pub fn oso_core::editor::Editor::drawn_screen_of(&self, oso_core::window::WindowId, &mut oso_core::window::Screen)
 pub fn oso_core::editor::Editor::float_origin(&self, oso_core::frame::FloatFamily) -> [u32; 2]
@@ -6514,9 +6531,6 @@ pub fn oso_core::editor::Editor::set_last_scope(&mut self, oso_core::project::Pr
 pub fn oso_core::editor::Editor::set_review_target(&mut self, core::option::Option<oso_core::project::ProjectId>)
 pub fn oso_core::editor::Editor::set_scope_count(&mut self, oso_core::project::ProjectId, u64, oso_core::editor::ScopeKind, oso_core::editor::Count) -> bool
 pub fn oso_core::editor::Editor::start_scope_counts(&mut self, oso_core::project::ProjectId, &[oso_core::editor::ScopeKind]) -> u64
-impl oso_core::editor::Editor
-pub fn oso_core::editor::Editor::run_commands(&self, &std::path::Path) -> &[alloc::string::String]
-pub fn oso_core::editor::Editor::take_run_row(&mut self) -> bool
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::run_saved(&mut self, &std::path::Path) -> core::option::Option<alloc::vec::Vec<oso_core::buffer::BufferId>>
 pub fn oso_core::editor::Editor::run_unsaved(&self, &std::path::Path) -> oso_core::editor::RunUnsaved

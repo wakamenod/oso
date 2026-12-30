@@ -47,6 +47,7 @@ impl App {
             state.native_windows.clear();
             state.wakes.clear();
             state.letters.clear();
+            state.runs.clear();
         }
         let judging = match self.import_state(state) {
             Ok(judging) => judging,
@@ -130,6 +131,7 @@ impl App {
         let remote_off = std::mem::replace(&mut state.native_remote_off, Ok(Vec::new()));
         let wakes = std::mem::take(&mut state.wakes);
         let letters = std::mem::take(&mut state.letters);
+        let runs = std::mem::take(&mut state.runs);
         let histories = state
             .histories
             .iter()
@@ -260,6 +262,7 @@ impl App {
         self.natives_carried(native_resumes);
         self.wakes_carried(wakes);
         self.letters_carried(letters);
+        self.runs_carried(runs);
         self.natives_carried_running(native_carried);
         if let (Some((text, facts)), Some(buffer)) = (scratch_text, self.editor.buffer_mut(scratch))
         {

@@ -143,6 +143,8 @@ pub struct State {
     pub wakes: Vec<super::wakes::SpaceWakes>,
     /// The messages of agents that wait for their workers (ADR 0370, section 7).
     pub letters: Vec<super::letters::CarriedLetter>,
+    /// What the projects' runs left for the next ones (ADR 0361, step 8c).
+    pub runs: Vec<super::runs::CarriedRuns>,
 }
 
 #[cfg(test)]
@@ -310,6 +312,7 @@ pub fn parse(state: &Value) -> Result<State, String> {
         restarted_by,
         wakes: super::wakes::parse(state),
         letters: super::letters::parse(state),
+        runs: super::runs::parse(state),
     })
 }
 

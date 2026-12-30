@@ -93,6 +93,8 @@ impl App {
         carry::wakes::add(state, &self.wakes_to_carry());
         // Nor do the messages of agents that wait (ADR 0370, section 7).
         carry::letters::add(state, &self.letters_to_carry());
+        // Nor what the projects' runs left (ADR 0361, step 8c).
+        carry::runs::add(state, &self.runs_to_carry());
         self.tell_exported_ends();
     }
 

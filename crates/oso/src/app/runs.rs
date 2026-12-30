@@ -24,6 +24,7 @@
 //!   (`runs/results.rs`), which the end says (`runs/ended.rs`).
 //! - A run of tests that ended shows how they did in place of its output (`runs/shown.rs`), as
 //!   text that `runs/view.rs` makes.
+//! - `oso-restart` hands over the commands that ran, and no output (`runs/carried.rs`).
 //! - `run-list-errors` lists the errors and warnings of the project's files (`runs/list.rs`).
 //! - The headers say how long a run has gone on (`runs/clock.rs`), and that it failed until its
 //!   output was looked at.
@@ -48,6 +49,7 @@ use super::{App, UserEvent};
 use crate::commands::runs::{COMPILE, REPLACE};
 
 pub(in crate::app) mod built;
+mod carried;
 mod choose;
 pub(in crate::app) mod clock;
 mod cmake;

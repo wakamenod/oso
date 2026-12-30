@@ -65,7 +65,7 @@ fn a_command_gets_the_file_and_the_whole_name_and_runs_at_the_root() {
     assert_eq!(row.text, "pytest 'a b/x_test.py::Sums::test_adds'");
     assert_eq!(row.words, ["a b/x_test.py::Sums::test_adds"]);
     assert_eq!(
-        (row.tests.as_ref(), row.file),
+        (row.tests.as_ref(), &*row.file),
         (Some(&TestTool::Pytest), "config.toml")
     );
     assert_eq!(row.directory(Path::new("/w/shop")), Path::new("/w/shop"));

@@ -78,6 +78,7 @@ pub mod natives;
 pub mod notice;
 mod restore;
 pub mod reviews;
+pub mod runs;
 pub mod shares;
 pub mod terminals;
 mod waits;

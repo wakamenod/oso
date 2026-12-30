@@ -16,6 +16,7 @@ use super::starts::{project, record_line};
 mod cmake;
 mod haskell;
 mod own;
+mod restart;
 mod swift;
 
 const FILE: &str = "fn code() {}\n\n#[test]\nfn adds() {\n    code();\n}\n\n#[test]\nfn sums() {\n    code();\n}\n";
