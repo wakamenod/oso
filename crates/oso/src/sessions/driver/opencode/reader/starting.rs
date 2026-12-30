@@ -108,7 +108,10 @@ impl Reader {
             None => (None, None),
             // The oso before wrote it, or its start was not over.
             Some(_) if self.silent => (None, None),
-            Some(Next::Open) => (self.open(), None),
+            Some(Next::Open) => {
+                let untested = self.begin.untested().map(str::to_owned);
+                (self.open(), untested.map(Start::Untested))
+            }
             Some(Next::Wait) => (None, Some(Start::Waits)),
             Some(Next::Ready(first)) => (
                 first.and_then(|first| self.prompt(&first)),

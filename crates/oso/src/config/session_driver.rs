@@ -1,7 +1,7 @@
 //! `[sessions] driver`, `agent_drivers`, `opencode` and `opencode_permissions` (ADR 0341): the
 //! backend new native sessions run on, those an agent may start a session on, opencode's program,
 //! and who decides what an opencode session asks; and `[spaces] orchestrator-driver`, the backend of a
-//! space's orchestrator. Only a dev build reads them until step 9.6; to a release they are unknown keys.
+//! space's orchestrator.
 //!
 //! Must not depend on: `app` or the file system; a plain reading of values.
 
@@ -73,9 +73,6 @@ impl Drivers {
         value: &Spanned<DeValue<'_>>,
         found: &mut Found,
     ) -> bool {
-        if !cfg!(feature = "dev") {
-            return false;
-        }
         match key {
             "driver" => {
                 self.opencode_first =
@@ -127,18 +124,15 @@ fn for_agents(value: &Spanned<DeValue<'_>>, found: &mut Found) -> AgentDrivers {
 }
 
 /// `[spaces] orchestrator-driver` (step 9.5): the driver new orchestrators run on, Claude Code unless it
-/// says opencode. `None`, for an unknown key, in a release.
-pub(super) fn for_orchestrators(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Option<Driver> {
-    if !cfg!(feature = "dev") {
-        return None;
-    }
+/// says opencode.
+pub(super) fn for_orchestrators(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Driver {
     let label = "[spaces] orchestrator-driver";
     let opencode = second(value, label, ["claude", "opencode"], found);
-    Some(if opencode {
+    if opencode {
         Driver::Opencode
     } else {
         Driver::Claude
-    })
+    }
 }
 
 /// `driver` as `config.toml` spells it.
@@ -170,7 +164,6 @@ fn second(value: &Spanned<DeValue<'_>>, label: &str, takes: [&str; 2], found: &m
 mod tests {
     use crate::config::tests::{Fixture, messages};
 
-    #[cfg(feature = "dev")]
     #[test]
     fn each_is_read_and_a_bad_one_is_said_and_keeps_its_default() {
         let f = Fixture::new();
@@ -224,7 +217,6 @@ mod tests {
         }
     }
 
-    #[cfg(feature = "dev")]
     #[test]
     fn the_drivers_for_agents_are_a_list_of_names_and_a_bad_one_leaves_no_list() {
         use super::AgentDrivers::{Listed, Own};
@@ -257,22 +249,6 @@ mod tests {
             let ends =
                 format!("agent_drivers takes a list of \"claude\" and \"opencode\", not {not}");
             assert!(said[0].ends_with(&ends), "{}", said[0]);
-        }
-    }
-
-    #[cfg(not(feature = "dev"))]
-    #[test]
-    fn a_release_knows_none_of_them() {
-        let f = Fixture::new();
-        for line in [
-            "driver = \"opencode\"",
-            "opencode = \"/x\"",
-            "opencode_permissions = \"own\"",
-            "agent_drivers = [\"opencode\"]",
-        ] {
-            let loaded = f.parse(&format!("[sessions]\n{line}\n"));
-            assert_eq!(messages(&loaded).len(), 1, "{line}");
-            assert_eq!(loaded.settings.sessions.drivers, super::Drivers::default());
         }
     }
 }

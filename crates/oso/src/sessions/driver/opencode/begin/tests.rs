@@ -87,6 +87,25 @@ fn only_a_version_oso_knows_is_asked_for_a_session() {
 }
 
 #[test]
+fn a_version_oso_was_not_tested_with_is_told_and_starts() {
+    for (version, told) in [
+        ("2.6.0", false),
+        ("2.6.7", false),
+        ("2.7.0", true),
+        ("2.10.1", true),
+        // These do not start, and say so by themselves.
+        ("2.5.9", false),
+        ("3.0.0", false),
+        ("", false),
+    ] {
+        let mut begin = Begin::new(None);
+        assert_eq!(begin.untested(), None, "nothing said yet");
+        begin.greeted(&agent(version));
+        assert_eq!(begin.untested(), told.then_some(version), "{version}");
+    }
+}
+
+#[test]
 fn a_session_refused_as_the_models_are_not_read_is_asked_for_again() {
     let mut begin = asked();
     assert!(!begin.again(), "it was not refused");

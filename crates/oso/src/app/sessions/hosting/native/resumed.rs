@@ -61,6 +61,14 @@ impl ResumeFor {
         }
     }
 
+    /// Whether it goes on after an `oso-restart` or a crash of oso's.
+    fn after_restart(self) -> bool {
+        match self {
+            ResumeFor::Asked | ResumeFor::Ordered => false,
+            ResumeFor::Restarted(_) | ResumeFor::Replaced | ResumeFor::Stayed => true,
+        }
+    }
+
     /// The row of a resume refused as `why` says.
     fn refused(self, why: &str) -> String {
         match self {
@@ -227,8 +235,10 @@ impl App {
             return;
         };
         native.not_resumed = None;
-        let row = std::mem::take(&mut native.resuming_for).resumed();
+        let resume = std::mem::take(&mut native.resuming_for);
+        let row = resume.resumed();
         if let Some(watch) = &mut native.opencode {
+            watch.after_restart = resume.after_restart();
             // Said once its session is open, as opencode may refuse it until then (ADR 0341).
             watch.resumed = row.map(|row| native.cut.resumed(row));
         } else if let Some(row) = row {

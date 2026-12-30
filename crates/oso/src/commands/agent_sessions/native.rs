@@ -117,7 +117,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "native-session-todo",
-        doc: "Open the to-do strip of the native session whose transcript or composer this is to its rows, at most six, or fold it back to one line.\n\nThe strip shows while the session's to-do list has an item: Claude Code's task tools, which its settings turn on (`CLAUDE_CODE_ENABLE_TODO_TOOLS`).",
+        doc: "Open the to-do strip of the native session whose transcript or composer this is to its rows, at most six, or fold it back to one line.\n\nThe strip shows while the session's to-do list has an item: Claude Code's task tools, which its settings turn on (`CLAUDE_CODE_ENABLE_TODO_TOOLS`). A session on opencode has no strip.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: todo,

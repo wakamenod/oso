@@ -16,12 +16,12 @@ fn said(tools: &[Value], name: &str) -> String {
 }
 
 #[test]
-fn a_start_shows_its_driver_in_a_dev_build_alone_and_takes_it_in_every_one() {
+fn a_start_shows_its_driver_and_takes_it() {
     let acting = acting();
     for name in ["start_worktree_session", "session_start"] {
         let tool = acting.iter().find(|tool| tool["name"] == name).unwrap();
         let driver = tool["inputSchema"]["properties"].get("driver");
-        assert_eq!(driver.is_some(), cfg!(feature = "dev"), "{name}");
+        assert!(driver.is_some(), "{name}");
         let (_, takes) = super::super::session_tools::method(name).unwrap();
         assert!(takes.contains(&"driver"), "{name}");
     }
