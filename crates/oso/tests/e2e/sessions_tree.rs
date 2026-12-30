@@ -2,7 +2,8 @@
 //! fake `claude`: the project, its main checkout and the session in it; a worktree made with
 //! git outside oso is counted as one with no session once the sessions worker sees it, and listed
 //! after `TAB`; an external session in it has one row with it, and one elsewhere is in `Other
-//! projects`; `s` shows the list by state and back. Step 2b's keys: `n` to a worktree, `RET`
+//! projects`; `s` shows the list by state and back; a repository git cannot list shows its
+//! worktrees once it is made good. Step 2b's keys: `n` to a worktree, `RET`
 //! on it, `c` and `w` there, and a click on the list that was not selected. Step 3's width:
 //! `[sessions] pane_width`, `<` and `>`.
 //!
@@ -10,7 +11,7 @@
 //! its folds and its faces.
 
 use std::fs;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use oso_platform::process::{Executable, Sink, Source, Spawn, spawn};
 use serde_json::{Value, json};
@@ -206,6 +207,42 @@ fn prompt(state: &Value) -> (String, String) {
     let first = &state["prompts"][0];
     let text = |key: &str| first[key].as_str().unwrap_or_default().to_owned();
     (text("prompt"), text("text"))
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_repository_git_cannot_list_shows_its_worktrees_once_it_is_made_good() {
+    let flow = Flow::new("sessions-tree-broken", "");
+    let side = flow.scratch.path().join("side");
+    let side = side.to_str().unwrap();
+    flow.git(
+        &flow.repo,
+        &["worktree", "add", "-q", "-b", "side-branch", side],
+    );
+    let (git, aside) = (flow.repo.join(".git"), flow.scratch.path().join("aside"));
+    fs::rename(&git, &aside).unwrap();
+    fs::create_dir(&git).unwrap();
+    let (mut app, _) = flow.start();
+    app.send_keys("C-c a c");
+    app.wait_for("the project and its main checkout", |state| {
+        has_row(state, "▾ repo")
+    });
+    // Time for the listing to fail, again and again if it were asked for at once: nothing on the
+    // screen says so.
+    std::thread::sleep(Duration::from_secs(3));
+    assert!(!has_row(&app.state(), "▸  1 other worktree"));
+
+    fs::remove_dir(&git).unwrap();
+    fs::rename(&aside, &git).unwrap();
+    app.wait_for("its other worktree, counted", |state| {
+        has_row(state, "▸  1 other worktree")
+    });
+    flow.exit_with(0);
+    // Asked when it first showed and for each reason since: not again at once after each failure,
+    // some 45 times a second.
+    let log = app.stop_and_read_log();
+    let failed = log.matches("the tree's worktrees were not listed").count();
+    assert!((1..=6).contains(&failed), "it failed {failed} times");
 }
 
 /// `TAB` on the count of the worktrees with no session lists `side`; `RET` on its row, where no

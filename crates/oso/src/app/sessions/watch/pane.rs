@@ -2,13 +2,15 @@
 //! worktrees `space_rows` chooses for it of each repository's, as git last listed them in a
 //! trusted project, or else the worktrees the spaces hold in it; and the closed spaces. A
 //! listing is a job on the `oso-sessions-git` threads, asked when a project first shows, on
-//! `g`, and when the sessions worker sees the project's `worktrees` directory change.
+//! `g`, and when the sessions worker sees the project's `worktrees` directory change; one that
+//! failed is asked again as `listings` says.
 //!
 //! Must not depend on: key presses or how a frame is drawn.
 //!
 //! Nothing here touches the disk: the worker `stat`s and the jobs run git. A project's trust is
 //! found through a buffer of it, a file's or a session's, as worktree sessions find it.
 
+mod listings;
 mod mouse;
 mod pulls;
 mod rows;
@@ -54,12 +56,14 @@ pub(super) struct Pane {
     pulls_full: HashSet<PathBuf>,
     /// Projects whose listing was asked for and has not come.
     asked: HashSet<PathBuf>,
-    /// Those of them read for a `*pulls*` list with no trusted project of theirs open, and the
+    /// Projects never listed whose last listing failed: asked for again only for a reason.
+    failed: HashSet<PathBuf>,
+    /// Those of `asked` read for a `*pulls*` list with no trusted project of theirs open, and the
     /// worktrees that such a read listed: they tie pull requests, and the tree shows none of them
     /// (ADR 0243, as amended).
     asked_aside: HashSet<PathBuf>,
     aside: HashMap<PathBuf, Vec<Worktree>>,
-    /// The `worktrees` directories the worker watches, as last told.
+    /// The directories the worker watches, each with its project's root, as last told.
     watched: Vec<(PathBuf, PathBuf)>,
 }
 
@@ -79,10 +83,9 @@ impl App {
         }
         let held = self.held_worktrees();
         let none: Vec<PathBuf> = Vec::new();
-        let unlisted = roots
-            .iter()
-            .any(|root| !self.watch.view.pane.listed.contains_key(root));
-        let trusted = if unlisted {
+        let pane = &mut self.watch.view.pane;
+        pane.show_projects(&roots);
+        let trusted = if roots.iter().any(|root| pane.lacks(root)) {
             self.trusted_projects()
         } else {
             HashMap::new()
@@ -285,15 +288,14 @@ impl App {
     }
 
     /// Asks for `root`'s listing if it is trusted, through a buffer of it or of one of `held`,
-    /// by `trusted`, and neither listed nor asked for.
+    /// by `trusted`, and it is missing.
     fn ask_tree_listing(
         &mut self,
         root: &Path,
         held: &[PathBuf],
         trusted: &HashMap<PathBuf, ProjectId>,
     ) {
-        let pane = &self.watch.view.pane;
-        if pane.listed.contains_key(root) || pane.asked.contains(root) {
+        if !self.watch.view.pane.lacks(root) {
             return;
         }
         let project = std::iter::once(root)
@@ -329,13 +331,9 @@ impl App {
             .find_map(|path| trusted.get(path).copied())
     }
 
-    /// Tells the worker which projects' `worktrees` directories to watch, when that changed.
+    /// Tells the worker which directories of the projects to watch, when that changed.
     fn watch_projects(&mut self, roots: &[PathBuf]) {
-        let watched: Vec<(PathBuf, PathBuf)> = roots
-            .iter()
-            .filter(|root| self.watch.view.pane.listed.contains_key(*root))
-            .map(|root| (root.clone(), root.join(".git").join("worktrees")))
-            .collect();
+        let watched = self.watch.view.pane.to_watch(roots);
         if watched == self.watch.view.pane.watched {
             return;
         }
@@ -353,24 +351,13 @@ impl App {
         result: Result<Vec<Worktree>, String>,
     ) {
         let pane = &mut self.watch.view.pane;
-        pane.asked.remove(&root);
-        let aside = pane.asked_aside.remove(&root);
-        match result {
-            Ok(worktrees) if aside => {
-                pane.aside.insert(root, worktrees);
-            }
-            Ok(worktrees) => {
-                pane.aside.remove(&root);
-                pane.listed.insert(root, worktrees);
-            }
-            Err(why) => {
-                log::info!("the tree's worktrees were not listed: {why}");
-                // No read of its pull requests follows a listing that failed.
-                if pane.pulls_reading.remove(&root) {
-                    pane.pulls_said
-                        .insert(root, (crate::sessions::spaces::stored::now_ms(), Some(why)));
-                    self.lay_out_pulls_list();
-                }
+        if let Err(why) = pane.take_listing(&root, result) {
+            log::info!("the tree's worktrees were not listed: {why}");
+            // No read of its pull requests follows a listing that failed.
+            if pane.pulls_reading.remove(&root) {
+                pane.pulls_said
+                    .insert(root, (crate::sessions::spaces::stored::now_ms(), Some(why)));
+                self.lay_out_pulls_list();
             }
         }
         self.watch.stale = true;
@@ -489,8 +476,7 @@ impl App {
 
     /// `g`: every project is listed again.
     pub(super) fn relist_projects(&mut self) {
-        let roots: Vec<PathBuf> = self.watch.view.pane.listed.keys().cloned().collect();
-        for root in roots {
+        for root in self.watch.view.pane.to_relist() {
             self.relist(&root, true);
         }
         self.watch.stale = true;

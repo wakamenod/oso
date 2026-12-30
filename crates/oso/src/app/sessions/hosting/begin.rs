@@ -365,7 +365,11 @@ impl App {
             driver: ready.started.driver(),
             model: self.hosting.models.remove(&key),
         };
-        self.hosting.table.add(key, new).is_some()
+        let added = self.hosting.table.add(key, new).is_some();
+        if added {
+            self.watch.try_failed_listings_again();
+        }
+        added
     }
 }
 
