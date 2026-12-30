@@ -457,7 +457,10 @@ directory prompt (all (a)).
 - **Refresh:** the watcher (`loader::Watcher`) also `stat`s each shown listing's directory
   (`watch_directories`, `take_directories`). The lister reads the directory's stamp just before it
   lists, and a look that differs from the stamp of the listing shown lists it again, also when the
-  watcher saw the change while the listing was being read.
+  watcher saw the change while the listing was being read. A look from before the listing was asked
+  for does not count: a listing no window shows gets no new one, and its answers, each read later
+  than that look, would ask for it again without end. So each look lists it again at most once,
+  however often the directory changes.
 - **Keys:** as the Decision, with `SPC` for `n`, and digits and `-` as a prefix argument, as dired
   binds them, so that `0 w` works.
 - **Restart:** `oso dev`'s handoff carries each listing as a buffer entry with no path and a
