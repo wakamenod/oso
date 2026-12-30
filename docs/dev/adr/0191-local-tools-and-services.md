@@ -1,7 +1,8 @@
 # 0191. Local tools and services
 
 - Status: Accepted, amended by 0198 (the openers' callers, 2026-11-29), 0206 (B4f, Brave's
-  opener, 2026-12-01) and 0227 (jejeje's submit, 2026-12-04)
+  opener, 2026-12-01), 0227 (jejeje's submit, 2026-12-04) and 0380 (the device helper's own
+  transport, 2026-12-30)
 - Date: 2026-11-29
 
 ## Context
