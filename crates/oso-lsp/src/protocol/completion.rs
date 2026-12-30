@@ -7,8 +7,8 @@
 //!
 //! - A label, a `filterText` and a detail are cut to their bounds; an item whose text to insert
 //!   is past [`INSERT_TEXT_BYTES_MAX`] is dropped, as a cut one would insert the wrong text.
-//! - oso claims no snippets (Q22); a snippet that still comes keeps its placeholders' text and
-//!   loses its markers.
+//! - oso claims no snippets yet; one that still comes is read by `snippet` (ADR 0379), and its text
+//!   goes in with its placeholders' text and without its stops.
 //! - A `textEdit` is read by its range, or an `InsertReplaceEdit` by its insert range, as the
 //!   person's text after the cursor is kept; the session thread keeps a range only on the
 //!   asked position's line and around it ([`Offered::range_around`]).
@@ -239,7 +239,7 @@ fn one(value: &Value) -> Option<(Option<String>, Offered)> {
         return None;
     }
     let text = if snippet {
-        plain(text)
+        super::snippet::snippet(text).text
     } else {
         text.to_owned()
     };
@@ -255,94 +255,6 @@ fn one(value: &Value) -> Option<(Option<String>, Offered)> {
             extra: extra_edits(value.get("additionalTextEdits")),
         },
     ))
-}
-
-/// `snippet` as plain text: `$1` and `$0` dropped, `${1:name}` as `name`, `${1|a,b|}` as `a`,
-/// `\$`, `\}` and `\\` as the characters they escape.
-pub fn plain(snippet: &str) -> String {
-    let mut out = String::with_capacity(snippet.len());
-    let mut chars = snippet.chars().peekable();
-    // How many `${` are open, whose `}` ends a placeholder.
-    let mut open = 0usize;
-    while let Some(c) = chars.next() {
-        match c {
-            '\\' => {
-                if let Some(&next) = chars.peek()
-                    && matches!(next, '$' | '}' | '\\' | ',' | '|')
-                {
-                    out.push(next);
-                    chars.next();
-                } else {
-                    out.push('\\');
-                }
-            }
-            '$' => match chars.peek() {
-                Some(digit) if digit.is_ascii_digit() => {
-                    while chars.peek().is_some_and(char::is_ascii_digit) {
-                        chars.next();
-                    }
-                }
-                Some('{') => {
-                    chars.next();
-                    while chars.peek().is_some_and(char::is_ascii_digit) {
-                        chars.next();
-                    }
-                    match chars.peek() {
-                        Some(':') => {
-                            chars.next();
-                            open += 1;
-                        }
-                        Some('|') => {
-                            chars.next();
-                            // The first choice, then the rest skipped to `|}`.
-                            let mut first = true;
-                            while let Some(choice) = chars.next() {
-                                match choice {
-                                    '|' if chars.peek() == Some(&'}') => {
-                                        chars.next();
-                                        break;
-                                    }
-                                    ',' => first = false,
-                                    _ if first => out.push(choice),
-                                    _ => {}
-                                }
-                            }
-                        }
-                        Some('}') => {
-                            chars.next();
-                        }
-                        // A variable, `${name}` or `${name:default}`: its default only.
-                        _ => {
-                            while chars
-                                .peek()
-                                .is_some_and(|c| c.is_ascii_alphanumeric() || *c == '_')
-                            {
-                                chars.next();
-                            }
-                            match chars.next() {
-                                Some(':') => open += 1,
-                                Some('}') | None => {}
-                                Some(other) => out.push(other),
-                            }
-                        }
-                    }
-                }
-                // A variable, `$name`, has no default.
-                Some(c) if c.is_ascii_alphabetic() || *c == '_' => {
-                    while chars
-                        .peek()
-                        .is_some_and(|c| c.is_ascii_alphanumeric() || *c == '_')
-                    {
-                        chars.next();
-                    }
-                }
-                _ => out.push('$'),
-            },
-            '}' if open > 0 => open -= 1,
-            other => out.push(other),
-        }
-    }
-    out
 }
 
 /// The word an item's kind is shown as, as Corfu's kind margin names it.

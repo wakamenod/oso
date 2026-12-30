@@ -81,10 +81,6 @@ fn bounds_cut_what_shows_and_drop_what_would_insert_too_much() {
 
 #[test]
 fn a_snippet_is_read_as_plain_text() {
-    assert_eq!(plain("foo(${1:a}, ${2:b})$0"), "foo(a, b)");
-    assert_eq!(plain("x$1 ${3|one,two|} \\$y"), "x one $y");
-    assert_eq!(plain("${TM_SELECTED_TEXT:sel} $HOME!"), "sel !");
-    assert_eq!(plain("${1:outer ${2:inner}}"), "outer inner");
     let answer = json!([{"label": "f", "insertText": "f(${1:x})", "insertTextFormat": 2}]);
     assert_eq!(completed(&answer).items[0].text, "f(x)");
 }
@@ -209,9 +205,9 @@ fn any_json() -> impl Strategy<Value = Value> {
 }
 
 proptest! {
-    /// Any JSON reads within the bounds and without a panic, and any text as a snippet.
+    /// Any JSON reads within the bounds and without a panic.
     #[test]
-    fn fuzz(result in any_json(), snippet in ".{0,40}") {
+    fn fuzz(result in any_json()) {
         let completed = completed(&result);
         prop_assert!(completed.items.len() <= COMPLETION_ITEMS_MAX);
         for item in &completed.items {
@@ -227,8 +223,6 @@ proptest! {
         let read = completing(&result);
         prop_assert!(read.triggers.len() <= TRIGGERS_MAX);
         prop_assert!(read.triggers.iter().all(|c| !c.is_control() && !c.is_whitespace()));
-        let plain = plain(&snippet);
-        prop_assert!(plain.len() <= snippet.len());
     }
 }
 

@@ -143,6 +143,11 @@ pub const oso_lsp::limits::RESTART_DELAYS: [core::time::Duration; 3]
 pub const oso_lsp::limits::SHOWN_BYTES_MAX: usize
 pub const oso_lsp::limits::SHOW_MESSAGE_INTERVAL: core::time::Duration
 pub const oso_lsp::limits::SHUTDOWN_WAIT: core::time::Duration
+pub const oso_lsp::limits::SNIPPET_CHOICE_BYTES_MAX: usize
+pub const oso_lsp::limits::SNIPPET_NESTING_MAX: usize
+pub const oso_lsp::limits::SNIPPET_NUMBER_DIGITS_MAX: usize
+pub const oso_lsp::limits::SNIPPET_PLACES_MAX: usize
+pub const oso_lsp::limits::SNIPPET_STOPS_MAX: usize
 pub const oso_lsp::limits::SORT_TEXT_BYTES_MAX: usize
 pub const oso_lsp::limits::STDERR_KEPT_BYTES: usize
 pub const oso_lsp::limits::TRIGGERS_MAX: usize
@@ -522,6 +527,17 @@ pub fn oso_lsp::protocol::Reported::eq(&self, &oso_lsp::protocol::Reported) -> b
 impl core::fmt::Debug for oso_lsp::protocol::Reported
 pub fn oso_lsp::protocol::Reported::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_lsp::protocol::Reported
+pub struct oso_lsp::protocol::Snippet
+pub oso_lsp::protocol::Snippet::stops: alloc::vec::Vec<alloc::vec::Vec<core::ops::range::Range<usize>>>
+pub oso_lsp::protocol::Snippet::text: alloc::string::String
+impl core::clone::Clone for oso_lsp::protocol::Snippet
+pub fn oso_lsp::protocol::Snippet::clone(&self) -> oso_lsp::protocol::Snippet
+impl core::cmp::Eq for oso_lsp::protocol::Snippet
+impl core::cmp::PartialEq for oso_lsp::protocol::Snippet
+pub fn oso_lsp::protocol::Snippet::eq(&self, &oso_lsp::protocol::Snippet) -> bool
+impl core::fmt::Debug for oso_lsp::protocol::Snippet
+pub fn oso_lsp::protocol::Snippet::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_lsp::protocol::Snippet
 pub struct oso_lsp::protocol::Sync
 pub oso_lsp::protocol::Sync::change: oso_lsp::protocol::SyncKind
 pub oso_lsp::protocol::Sync::open_close: bool
@@ -580,7 +596,6 @@ pub fn oso_lsp::protocol::located(&serde_json::value::Value) -> (alloc::vec::Vec
 pub fn oso_lsp::protocol::merge(&mut serde_json::value::Value, &serde_json::value::Value)
 pub fn oso_lsp::protocol::message(&serde_json::value::Value) -> core::option::Option<(oso_lsp::protocol::Severity, &str)>
 pub fn oso_lsp::protocol::notification(&str, serde_json::value::Value) -> alloc::vec::Vec<u8>
-pub fn oso_lsp::protocol::plain(&str) -> alloc::string::String
 pub fn oso_lsp::protocol::position_params(&str, oso_lsp::position::Position) -> serde_json::value::Value
 pub fn oso_lsp::protocol::prepare_rename_params(&str, oso_lsp::position::Position) -> serde_json::value::Value
 pub fn oso_lsp::protocol::prepared(&serde_json::value::Value) -> core::option::Option<core::option::Option<(oso_lsp::position::Position, oso_lsp::position::Position, core::option::Option<alloc::string::String>)>>
@@ -594,6 +609,7 @@ pub fn oso_lsp::protocol::resolved(&serde_json::value::Value) -> alloc::vec::Vec
 pub fn oso_lsp::protocol::resolved_action(&serde_json::value::Value) -> core::option::Option<oso_lsp::protocol::OfferedAction>
 pub fn oso_lsp::protocol::server_name(&serde_json::value::Value) -> core::option::Option<&str>
 pub fn oso_lsp::protocol::server_version(&serde_json::value::Value) -> core::option::Option<(u32, u32)>
+pub fn oso_lsp::protocol::snippet(&str) -> oso_lsp::protocol::Snippet
 pub fn oso_lsp::protocol::sync(&serde_json::value::Value) -> oso_lsp::protocol::Sync
 pub fn oso_lsp::protocol::take_actions(serde_json::value::Value, &[usize]) -> alloc::vec::Vec<serde_json::value::Value>
 pub fn oso_lsp::protocol::take_items(serde_json::value::Value, &[usize]) -> alloc::vec::Vec<serde_json::value::Value>

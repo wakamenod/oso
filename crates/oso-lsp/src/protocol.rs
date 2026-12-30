@@ -18,6 +18,7 @@ mod published;
 mod pulled;
 mod recipe;
 mod rename;
+mod snippet;
 #[cfg(test)]
 mod tests;
 mod workspace_edit;
@@ -31,7 +32,7 @@ pub use classes::ClassText;
 pub(crate) use classes::class_name;
 pub use completion::{
     Completing, CompletionList, Extra, Invoked, Offered, completed, completing, completion_params,
-    extra_edits, kind_name, plain, resolved, take_items,
+    extra_edits, kind_name, resolved, take_items,
 };
 pub use formatting::{Formatting, formatting};
 pub(crate) use formatting::{formatted, formatting_params};
@@ -45,6 +46,7 @@ pub use recipe::{RUN_RECIPE, Recipe};
 pub(crate) use rename::new_name_fits;
 pub use rename::{Renaming, prepare_rename_params, prepared, rename_params, renaming};
 use serde_json::{Map, Value, json};
+pub use snippet::{Snippet, snippet};
 pub use workspace_edit::{WireEdit, WireFile, workspace_edit};
 
 use crate::json::{integer_in, string, uinteger};

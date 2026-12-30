@@ -51,6 +51,19 @@ pub const DETAIL_BYTES_MAX: usize = 4 << 10;
 pub const SORT_TEXT_BYTES_MAX: usize = 256;
 /// The most bytes of text a completion inserts; an item with more is dropped (step 9).
 pub const INSERT_TEXT_BYTES_MAX: usize = 16 << 10;
+/// The most stops of a snippet (ADR 0379). One with more keeps its text and
+/// loses its stops, as does one past the next two bounds, or whose text its mirrors take past
+/// [`INSERT_TEXT_BYTES_MAX`].
+pub const SNIPPET_STOPS_MAX: usize = 64;
+/// The most places of a snippet's stops, a stop's mirrors among them (ADR 0379).
+pub const SNIPPET_PLACES_MAX: usize = 256;
+/// The most placeholders of a snippet inside one another (ADR 0379).
+pub const SNIPPET_NESTING_MAX: usize = 8;
+/// The most digits of a stop's number; one with more is text, as written (ADR 0379).
+pub const SNIPPET_NUMBER_DIGITS_MAX: usize = 4;
+/// The most bytes of the first of a stop's choices, as written; a longer one goes in as none
+/// (ADR 0379).
+pub const SNIPPET_CHOICE_BYTES_MAX: usize = 256;
 /// The most trigger characters of a server's kept (step 9b).
 pub const TRIGGERS_MAX: usize = 16;
 /// The most lines an edit besides a completion's own may replace; a list with one past it is
