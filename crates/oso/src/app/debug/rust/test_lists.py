@@ -158,6 +158,20 @@ class Lists(unittest.TestCase):
     def ints(self, *numbers): return self.held(words(*numbers, size=4), len(numbers))
     def text(self, text): return self.held(text.encode(), len(text.encode()))
 
+    def string(self, kind, text):
+        """What a variable of `kind`, a string or a path, holds for `text`."""
+        raw = text.encode()
+        return words(self.memory.put(raw), len(raw)) if kind in (STR, PATH) else self.text(text)
+
+    def test_a_zero_byte_in_a_string_is_written_out_and_ends_nothing(self):
+        for kind in (STRING, STR, OS_STRING, PATH_BUF, PATH):
+            for held, shown in (("a\0b", r'"a\0b"'), ("\0", r'"\0"'), ("tea\0\0", r'"tea\0\0"')):
+                self.assertEqual(self.shows(kind, self.string(kind, held)), shown)
+            long = self.shows(kind, self.string(kind, "\0" + "x" * 5000))
+            self.assertEqual(long, r'"\0' + "x" * 3999 + '\u2026"')
+        two = self.held(self.text("a\0b") + self.text("tea"), 2)
+        self.assertEqual(self.shows(vec(STRING), two), r'size=2  ["a\0b", "tea"]')
+
     def test_each_kind_of_list_shows_its_length_and_its_first_items(self):
         at = self.memory.put(words(1, 2, 3, size=4))
         self.assertEqual(self.shows(vec(I32), self.ints(1, 2, 3)), "size=3  [1, 2, 3]")
