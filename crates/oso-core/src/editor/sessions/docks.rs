@@ -297,7 +297,8 @@ impl Editor {
     /// its transcript's last row while it follows the end (ADR 0308): the float's height, or one
     /// for the pill of a composer hidden with a draft, by the person or by a short host, and
     /// [`ABOVE_END`] more between the last row and either, whose place a request's line above the
-    /// float takes (ADR 0353), so that a line of one row moves nothing as it comes.
+    /// float takes (ADR 0353), so that a line of one row moves nothing as it comes. One hidden by the
+    /// person with no draft leaves a row for what its session does.
     fn float_room(&self, host: BufferId, asks: &[DockAsk]) -> usize {
         let cells = |of: fn(&DockAsk) -> bool| {
             let ask = asks.iter().find(|ask| of(ask))?;
@@ -308,11 +309,15 @@ impl Editor {
             return float.rows + line.max(ABOVE_END);
         }
         let composer = self.dock_index(host, DockSlot::Composer);
-        let draft = composer.filter(|&at| {
-            let window = &self.windows[at];
-            self.shown(window).mode() == Mode::Composer && !self.shown(window).text().is_empty()
-        });
-        if draft.is_some() { 1 + ABOVE_END } else { 0 }
+        let Some(window) = (composer.map(|at| &self.windows[at]))
+            .filter(|window| self.shown(window).mode() == Mode::Composer)
+        else {
+            return 0;
+        };
+        match self.shown(window).text().is_empty() {
+            false => 1 + ABOVE_END,
+            true => usize::from(self.sessions.docks.hidden.contains(&window.id())),
+        }
     }
 
     /// The blank rows the window at `index` keeps under its transcript's last row while it

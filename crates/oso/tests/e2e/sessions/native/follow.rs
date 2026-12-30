@@ -242,6 +242,12 @@ fn the_composer_scrolls_its_conversation_and_c_x_o_comes_back_to_it() {
     assert_eq!(state["cursor"]["offset"], 7, "{state}");
     app.send_keys("C-v");
     app.wait_for("its end again", |state| top(state) == end);
+    // Point is at the draft's end already, so `M->` goes to the conversation's.
+    app.send_keys("M-v M-v");
+    app.wait_for("the conversation back", |state| top(state) < end);
+    app.send_keys("M->");
+    let state = app.wait_for("its end by M->", |state| top(state) == end);
+    assert!(in_composer(&state) && text(&state) == "a draft", "{state}");
 
     app.send_keys("C-x o");
     app.wait_for("the conversation", in_conversation);
@@ -396,6 +402,10 @@ fn the_composer_says_what_its_send_key_does_and_hides_leaving_a_pill() {
     );
     app.send_keys("C-g");
     let state = app.wait_for("the pill again", |state| !composer(state)["pill"].is_null());
+    // What the session does is said beside it, over the footer (ADR 0308).
+    let row = composer(&state);
+    let said = row["doing"].as_str().is_some_and(|doing| !doing.is_empty());
+    assert!(said, "{state}");
     let rect = &composer(&state)["pill"]["rect"];
     let at = json!({
         "row": rect["row"],

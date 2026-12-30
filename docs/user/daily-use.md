@@ -2577,14 +2577,15 @@ while a turn runs, once you have written something,
 The row above the composer says what the session does: `1m 32s · Bash · C-c C-k stops` after two turning arrows while a
 turn runs, with the tool that runs (with `[ui] marks = "text"`, turning dots in the arrows' place), and `done 42 s · $0.23` once it ended, how long it took and what
 it alone cost, until your next message; the cost is left out where oso does not know what the
-session cost before that turn, as on the first one after a resume. While you are scrolled up, or with
-the composer hidden, the header says how long the turn runs (`working 3m`), and a small pill with an
+session cost before that turn, as on the first one after a resume. With the composer hidden this row is
+just above the window's last one. While you are scrolled up, the header says how long the turn runs (`working 3m`), and a small pill with an
 arrow down in the middle of the last row above the composer goes to the end when you click it. Its
 arrow is blue once something new came.
 
 You can read back without leaving the composer: `C-v` and `M-v` there scroll the conversation, as long as all
 of your message is in view; a message too long for the composer scrolls itself, and `C-M-v` and `C-M-S-v`
-scroll the conversation even then. With a file beside the session, `C-x o` goes between the two and comes
+scroll the conversation even then. `M->` goes to the end of your message, and pressed there again, or with nothing
+written, to the end of the conversation, which then follows what comes. With a file beside the session, `C-x o` goes between the two and comes
 back to where you last were in the session, the conversation or the composer. With no other window, it goes
 from the conversation to the composer and back, past a to-do line or a request's line if there is one.
 

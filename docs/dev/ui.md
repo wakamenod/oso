@@ -2806,9 +2806,10 @@ a switch made with its command stands until that setting changes in the file
   is blue while the keys go to it. The blank row above the float says what the session does, drawn and
   no text (ADR 0327, ADR 0304): `⠹ 1m 32s · Bash · C-c C-k stops`, its mark in step with `*Spaces*`'
   and drawn as the same two arrows (ADR 0355), `starting…`, `interrupting…` or `⠹ compacting 12s`, and `done 42 s · $0.23` from a turn's end to the
-  next message; nothing while a request waits. Scrolled up, the mark of the rows below says it first,
+  next message; nothing while a request waits. While the person hid the composer it is on the text's last row, over the footer and left of a draft's pill, and following keeps that row blank for it. Scrolled up, the mark of the rows below says it first,
   `⠹ 1m 32s · ↓ 37 rows · M->`; where the composer does not float, the header says `working 3m`.
   Empty, it says `Write to Claude`, or `Write to opencode` in a session on opencode. `a` or `i` goes there and `C-c C-o` back;
+  `M->` in it with point at the draft's end shows the conversation's end, which the window follows again.
   `C-g`, with nothing else to end, goes back and hides it, as `C-u C-c C-o` does, and a draft hidden leaves a pill over the transcript's
   last row, `✎ draft · "its first words" · N chars · a`, that a click brings it back by. A
   window too short for it hides it too. `C-c C-c` sends (at most

@@ -3,7 +3,7 @@
 //!
 //! Must not depend on: the window or the renderer; a frame's panes are read.
 
-use oso_core::buffer::{Buffer, BufferId, Mode};
+use oso_core::buffer::{Buffer, BufferId, Mode, Replacement};
 use oso_core::display_map::Block;
 use oso_core::editor::Editor;
 use oso_core::frame::{FrameSize, PixelGrid};
@@ -11,7 +11,7 @@ use oso_core::window::{DockSlot, Screen, WindowId};
 use oso_render::{Face, MarkedLines, PaneContent};
 
 use super::super::below::{Seen, marks};
-use super::{Part, TEXT, has_row, pane_id, rows, said, spans};
+use super::{Part, TEXT, has_row, pane_id, pill, rows, said, spans};
 use crate::app::draw::tiled::statuses_into;
 use crate::app::draw::{Cells, with_frame};
 use crate::app::sessions::NativeSessions;
@@ -208,15 +208,84 @@ fn text_below_a_picture_is_never_under_it() {
     assert!(said_it[0] > 20 && said_it[1] > 0, "{said_it:?}");
 }
 
-/// With its composer hidden there is no such row: the header says it.
+/// With its composer hidden it is on the text's last row, over the footer, and under a blank one;
+/// scrolled up, text has the row and it says nothing.
 #[test]
-fn with_its_composer_hidden_there_is_no_row() {
-    let (mut editor, window, host, natives) = transcript(80, 100, running());
-    editor.set_dock_hidden(host, DockSlot::Composer, true);
-    assert_eq!(said(&editor, &natives, window), None);
-    editor.scroll_view(window, -10);
-    let marks = marks(&editor, &[], &mut Seen::new());
-    assert_eq!(marks.len(), 1);
+fn with_its_composer_hidden_it_is_over_the_footer() {
+    for lines in [2, 80] {
+        let (mut editor, window, host, natives) = transcript(lines, 100, running());
+        let above = said(&editor, &natives, window);
+        editor.set_dock_hidden(host, DockSlot::Composer, true);
+        assert_eq!(said(&editor, &natives, window), above);
+        assert!(above.is_some() && has_row(&editor, window));
+        let area = editor.regions(window).unwrap().text;
+        let [row] = &rows(&editor, Some(&natives), false)[..] else {
+            panic!("one row");
+        };
+        assert_eq!(row.cells.row, area.row + area.rows - 1);
+        assert_eq!(row.cells.column, area.column + 2);
+        assert_eq!(
+            editor.rows_past(window, area.rows - 1),
+            0,
+            "a row of its own"
+        );
+        if lines == 80 {
+            assert_eq!(
+                editor.rows_past(window, area.rows - 2),
+                1,
+                "no more than one"
+            );
+            editor.scroll_view(window, -10);
+            assert!(said(&editor, &natives, window).is_none() && !has_row(&editor, window));
+            assert_eq!(marks(&editor, &[], &mut Seen::new()).len(), 1);
+        }
+    }
+}
+
+/// Beside a hidden draft's pill, on the same row, it ends before that; and while a request's line is
+/// there it says nothing.
+#[test]
+fn over_the_footer_it_gives_way_to_a_pill_and_to_a_requests_line() {
+    for columns in [100, 40] {
+        let (mut editor, window, host, natives) = transcript(80, columns, running());
+        let composer = editor.dock_window(host, DockSlot::Composer).unwrap();
+        let draft = editor.window_by_id(composer).unwrap().buffer();
+        let typed = Replacement {
+            range: 0..0,
+            text: "a draft of some words",
+        };
+        editor.apply_edits(draft, &[typed]).unwrap();
+        editor.set_dock_hidden(host, DockSlot::Composer, true);
+        let pill = pill::pills(&editor, Some(&natives))
+            .pop()
+            .expect("its pill");
+        let [row] = &rows(&editor, Some(&natives), false)[..] else {
+            panic!("one row at {columns}");
+        };
+        assert_eq!(row.cells.row, pill.cells.row);
+        assert!(
+            row.cells.column + row.cells.columns < pill.cells.column,
+            "{columns}"
+        );
+        let mut line = Buffer::from_text("*request: s*", "y allows");
+        line.set_mode(Mode::Request);
+        let line = editor.add_buffer(line);
+        editor.set_dock(host, DockSlot::Request, Some(line));
+        assert!(!has_row(&editor, window) && said(&editor, &natives, window).is_none());
+    }
+}
+
+/// A host too short for its composer, which the person did not hide, keeps no row for it.
+#[test]
+fn a_window_too_short_for_the_composer_has_no_row() {
+    let (mut editor, window, host, _) = transcript(80, 100, running());
+    editor.set_frame_size(FrameSize {
+        rows: 6,
+        columns: 100,
+    });
+    let composer = editor.dock_window(host, DockSlot::Composer).unwrap();
+    assert_eq!(editor.frame().floated(composer), None);
+    assert!(!has_row(&editor, window));
 }
 
 /// In a narrow window its parts drop from the end, and it never passes the composer's edge.

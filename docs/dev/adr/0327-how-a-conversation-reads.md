@@ -95,6 +95,9 @@ and the float, as amended") says what ADR 0304 put on the edge:
   `working 3m` then (the author, 2026-12-20).
 - **Where the composer does not float,** hidden by the person or by a short window, the header says
   `working 3m` too, in whole minutes.
+  Amended 2026-12-30 (the author; ADR 0308, "Called and put away, as amended"): while the person hid the
+  composer, the row stays, just above the footer. The header says it only in a window too short for the
+  composer, or while scrolled back.
 
 ### A finished turn's line
 
