@@ -16,6 +16,7 @@ use oso_dap::session::{Found, Gate};
 use oso_platform::privacy::PrivateDir;
 use oso_platform::process::Executable;
 
+use super::chosen::{self, Chosen};
 use super::find;
 use super::made::Sources;
 use super::program::{self, Named, Program};
@@ -50,6 +51,8 @@ pub struct Looked {
     pub(super) files: Vec<(BuiltFile, DiskState)>,
     /// Where the adapter is, or that there is none, for a person.
     pub(super) adapter: Result<PathBuf, String>,
+    /// What the person's `[debug]` says for the project.
+    pub(super) chosen: Chosen,
     /// What shows a Rust program's values, or why nothing does, for a person; `None` before the look that
     /// a start follows, and for another program.
     pub(super) rust: Option<Result<Formatters, String>>,
@@ -63,6 +66,8 @@ pub(super) struct Wanted {
     pub below: String,
     /// Whether cargo builds it.
     pub by_cargo: bool,
+    /// The person's `[debug]`.
+    pub settings: chosen::Settings,
 }
 
 /// Looks at the program `wanted` of the project at `root`, reads the lines of `closed`, and looks at them and at
@@ -96,7 +101,9 @@ pub(super) fn look(
                 (file, state)
             })
             .collect(),
-        adapter: find::adapter(root).map(|found| found.path().to_owned()),
+        adapter: find::adapter(root, &wanted.settings.debug.lldb_dap)
+            .map(|found| found.path().to_owned()),
+        chosen: wanted.settings.of(root),
         rust: None,
     }
 }
@@ -148,20 +155,26 @@ pub(super) fn directory(state: &Path) -> Result<PathBuf, String> {
     }
 }
 
-/// What is looked at just before the adapter starts, on the session's thread. `rust` has it show Rust's values.
+/// What is looked at just before the adapter starts, on the session's thread. `rust` has it show Rust's values,
+/// and `chosen` is what the person's `[debug]` says.
 pub(super) fn gate(
     trust: TrustedRoot,
     named: Named,
     built: Program,
     adapter: PathBuf,
     rust: Option<Formatters>,
+    chosen: Chosen,
 ) -> Gate {
     Box::new(move || {
         let root = trust.path().to_owned();
         let state = oso_platform::privacy::state_dir()
             .ok_or("oso has no directory of its own for the debugger to run in")?;
         let cwd = directory(&state)?;
-        let adapter = Executable::absolute(adapter).map_err(|e| e.to_string())?;
+        let adapter = if chosen.own_adapter {
+            find::persons(adapter, &root)?
+        } else {
+            Executable::absolute(adapter).map_err(|e| e.to_string())?
+        };
         let program = program::look(&root, &named.program)?;
         if program != built {
             return Err(format!(
@@ -173,8 +186,13 @@ pub(super) fn gate(
         let mut launch = Launch::lldb(&program.path, &named.args, &runs_in)
             .map_err(|_| "The program's path is not UTF-8".to_owned())?;
         // Cargo gives it to what it runs, and tests often look for their files by it.
-        if let Some(package) = named.package.as_ref().and_then(|package| package.to_str()) {
-            launch = launch.with_variable("CARGO_MANIFEST_DIR", package);
+        const PACKAGE: &str = "CARGO_MANIFEST_DIR";
+        let package = named.package.as_ref().and_then(|package| package.to_str());
+        launch = chosen.applied(launch, package.map(|_| PACKAGE), |name| {
+            std::env::var_os(name)
+        });
+        if let Some(package) = package {
+            launch = launch.with_variable(PACKAGE, package);
         }
         let mut set = Vec::new();
         if let Some(rust) = rust {

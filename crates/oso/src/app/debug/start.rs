@@ -19,6 +19,7 @@ use oso_core::editor::{BuiltFile, ClosedFile};
 use oso_core::minibuffer::PromptId;
 
 use super::cargo::{self, CargoRun};
+use super::chosen::{Chosen, Settings};
 use super::look::{self, Looked, Wanted};
 use super::made::NoBuild;
 use super::program::{Named, Program};
@@ -75,6 +76,7 @@ struct Ready {
     unused: Vec<String>,
     /// What shows a Rust program's values, or why nothing does.
     rust: Option<Result<Formatters, String>>,
+    chosen: Chosen,
 }
 
 impl App {
@@ -320,6 +322,10 @@ impl App {
             program: starting.named.as_ref().map(|named| named.program.clone()),
             below: cargo.map_or_else(String::new, |run| run.below.clone()),
             by_cargo: cargo.is_some(),
+            settings: Settings {
+                debug: self.configuration.debug().clone(),
+                trusted: self.trusted_roots(),
+            },
         };
         // Once the build is done, as it can bring the toolchain.
         let shows = matches!(starting.stage, Stage::After(_))
@@ -402,6 +408,7 @@ impl App {
             now: now.files,
             unused: now.unused,
             rust: now.rust,
+            chosen: now.chosen,
         };
         if made {
             return self.start_debugging(ready, true);
@@ -463,6 +470,7 @@ impl App {
             adapter,
             mut unused,
             rust,
+            chosen,
             ..
         } = ready;
         unused.extend(starting.test.and_then(|test| test.note));
@@ -470,7 +478,8 @@ impl App {
             let why = |why| unused.push(format!("Rust's values are shown as raw parts: {why}."));
             found.map_err(why).ok()
         });
-        self.start_debug_session(starting.trust, named, (program, rust), &adapter, &unused);
+        let by = (&*adapter, chosen);
+        self.start_debug_session(starting.trust, named, (program, rust), by, &unused);
     }
 
     /// Gives a start up whose question was left with `C-g`, whose build was let go, or whose project is

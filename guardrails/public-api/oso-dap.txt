@@ -235,6 +235,7 @@ impl core::marker::StructuralPartialEq for oso_dap::ask::FileBreakpoints
 pub struct oso_dap::ask::Launch(_)
 impl oso_dap::ask::Launch
 pub fn oso_dap::ask::Launch::lldb(&std::path::Path, &[alloc::string::String], &std::path::Path) -> core::result::Result<Self, oso_dap::ask::NoSuchName>
+pub fn oso_dap::ask::Launch::with_real_types(self) -> Self
 pub fn oso_dap::ask::Launch::with_rust(self, &std::path::Path, &std::path::Path) -> core::result::Result<Self, oso_dap::ask::NoSuchName>
 pub fn oso_dap::ask::Launch::with_variable(self, &str, &str) -> Self
 impl core::clone::Clone for oso_dap::ask::Launch

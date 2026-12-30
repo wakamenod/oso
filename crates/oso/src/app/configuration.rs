@@ -175,6 +175,11 @@ impl Configuration {
         &self.in_force.run
     }
 
+    /// `[debug]` in force, for the next start under the debugger (ADR 0371).
+    pub(super) fn debug(&self) -> &crate::config::DebugSettings {
+        &self.in_force.debug
+    }
+
     /// `[enghi]` in force: whether enghi is set up, and for its next call (ADR 0191).
     pub(super) fn enghi(&self) -> &crate::config::Enghi {
         &self.in_force.enghi

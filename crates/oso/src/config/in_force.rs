@@ -129,6 +129,8 @@ pub struct InForce {
     pub flutter: super::Flutter,
     /// `[run]`, read when a run starts or is asked for (ADR 0361).
     pub run: super::RunSettings,
+    /// `[debug]`, read when a program is started under the debugger (ADR 0371).
+    pub debug: super::DebugSettings,
     /// `[sql]` (ADR 0348).
     pub sql: super::Sql,
     /// `[enghi]`, read when enghi's commands are hidden or shown and when one runs (ADR 0191).
@@ -238,6 +240,7 @@ impl InForce {
             jejeje: super::Jejeje::default(),
             flutter: super::Flutter::default(),
             run: super::RunSettings::default(),
+            debug: super::DebugSettings::default(),
             sql: super::Sql::default(),
             enghi: super::Enghi::default(),
             projects: super::Projects::default(),
@@ -320,6 +323,7 @@ impl InForce {
             jejeje: settings.jejeje.clone(),
             flutter: settings.flutter.clone(),
             run: settings.run.clone(),
+            debug: settings.debug.clone(),
             sql: settings.sql.clone(),
             enghi: settings.enghi.clone(),
             projects: settings.projects.clone(),
@@ -596,6 +600,7 @@ mod tests {
                 jejeje: crate::config::Jejeje::default(),
                 flutter: crate::config::Flutter::default(),
                 run: crate::config::RunSettings::default(),
+                debug: crate::config::DebugSettings::default(),
                 sql: crate::config::Sql::default(),
                 enghi: crate::config::Enghi::default(),
                 projects: crate::config::Projects::default(),
@@ -732,6 +737,7 @@ mod tests {
                 jejeje: crate::config::Jejeje::default(),
                 flutter: crate::config::Flutter::default(),
                 run: crate::config::RunSettings::default(),
+                debug: crate::config::DebugSettings::default(),
                 sql: crate::config::Sql::default(),
                 enghi: crate::config::Enghi::default(),
                 projects: crate::config::Projects::default(),

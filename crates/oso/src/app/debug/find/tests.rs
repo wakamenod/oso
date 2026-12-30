@@ -35,3 +35,41 @@ fn the_first_place_with_one_that_can_be_run_is_taken() {
     assert_eq!(only(0), None);
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn the_person_s_own_is_the_only_one_and_lies_outside_the_project() {
+    let dir = std::env::temp_dir().join(format!("oso-debug-own-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    let root = dir.join("proj");
+    fs::create_dir_all(root.join("bin")).unwrap();
+    let put = |name: &str, mode| {
+        let path = dir.join(name);
+        fs::write(&path, "").unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(mode)).unwrap();
+        path
+    };
+    let (own, plain) = (put("own", 0o755), put("plain", 0o644));
+    let inside = put("proj/bin/lldb-dap", 0o755);
+    let (into, out) = (dir.join("into"), root.join("out"));
+    std::os::unix::fs::symlink(&inside, &into).unwrap();
+    std::os::unix::fs::symlink(&own, &out).unwrap();
+    let asked = |path: &Path| {
+        let named = LldbDap::At(path.to_str().unwrap().to_owned());
+        adapter(&root, &named).map(|found| found.path().to_owned())
+    };
+    assert_eq!(asked(&own), Ok(own));
+    for (path, why) in [
+        (&plain, "is no file that can be run"),
+        (&dir, "is no file that can be run"),
+        (&dir.join("none"), "is not there"),
+        (&inside, "lies in the project"),
+        (&into, "lies in the project"),
+        (&out, "lies in the project"),
+    ] {
+        let said = asked(path).unwrap_err();
+        assert!(said.contains(why), "{}: {said}", path.display());
+    }
+    let said = adapter(&root, &LldbDap::Mistake).unwrap_err();
+    assert!(said.contains("has a mistake"), "{said}");
+    fs::remove_dir_all(&dir).unwrap();
+}

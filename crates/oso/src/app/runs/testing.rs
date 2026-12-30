@@ -172,7 +172,7 @@ impl App {
     }
 
     /// The roots of the projects that the person trusts now.
-    pub(super) fn trusted_roots(&self) -> Vec<PathBuf> {
+    pub(in crate::app) fn trusted_roots(&self) -> Vec<PathBuf> {
         (self.editor.trust_list().into_iter())
             .flat_map(|list| list.roots().iter().map(|root| root.path.clone()))
             .collect()

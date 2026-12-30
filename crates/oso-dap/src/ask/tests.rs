@@ -125,6 +125,15 @@ fn a_launch_is_the_program_and_osos_own_settings_alone() {
 }
 
 #[test]
+fn only_the_look_for_real_types_changes_where_it_is_asked_for() {
+    let told = |launch| said(&Ask::Launch(launch))["arguments"].clone();
+    let mut plain = told(launch());
+    let commands = plain["initCommands"].as_array_mut().unwrap();
+    assert!(commands.pop().unwrap().to_string().contains("dynamic"));
+    assert_eq!(told(launch().with_real_types()), plain);
+}
+
+#[test]
 fn a_program_gets_the_variables_that_oso_names() {
     let launch = launch()
         .with_variable("A", "/a b")

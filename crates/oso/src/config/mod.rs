@@ -23,6 +23,7 @@ mod browser;
 mod changes;
 mod checked;
 mod claude_settings;
+mod debug;
 mod defaults;
 mod dictation;
 mod editing;
@@ -79,6 +80,9 @@ pub use browser::{EVERY_SITE, read_site_entry};
 pub(crate) use browser::{is_id, is_package};
 pub use changes::{Changes, Look};
 pub use checked::read_checked;
+#[cfg(all(test, unix))]
+pub use debug::DebugProject;
+pub use debug::{DebugSettings, LldbDap};
 pub use dictation::Dictation;
 pub use enghi::Enghi;
 pub use flutter::Flutter;
@@ -287,6 +291,7 @@ fn apply(
             "flutter" => settings.flutter = flutter::flutter(value, found),
             "sql" => settings.sql = sql::sql(value, found),
             "run" => settings.run = run::run(value, found),
+            "debug" => settings.debug = debug::debug(value, found),
             "projects" => settings.projects = projects::projects(value, found),
             "browser" => settings.browser = browser::browser(value, found),
             other => found.at(
@@ -395,6 +400,8 @@ where
     }
 }
 
+#[cfg(test)]
+mod debug_tests;
 #[cfg(test)]
 mod dictation_tests;
 #[cfg(test)]

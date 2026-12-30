@@ -879,11 +879,16 @@ features beyond the browser (T11).
     directories above the person's file, all under the root, links followed, none larger than 256 KiB, and the names of files. Nothing is run. Names of programs and packages
     have only letters, digits, `-` and `_`; directories also `.` and `/`, and features those and `+`. Any other is left out, and so is one that begins with `-`, so that none can
     add a word to the line. No row is chosen until the person moves to it, and what runs is the line that they see.
-  - **The adapter is `lldb-dap`** from the chosen developer directory or the Command Line Tools, else from `PATH` without the
-    project. It is found by metadata, and nothing is run to find it. It runs in an empty directory of oso's, made private and
+  - **The adapter is `lldb-dap`:** the one that `[debug] lldb-dap` of the person's `config.toml` names, or else that of the chosen developer
+    directory or the Command Line Tools, or else from `PATH` without the project. The one that the setting names must be a file that can be run, and neither it, links followed,
+    nor the directory that names it may lie in the project; that is looked at at each start and again just before it. If it fails, or the setting has a mistake, nothing starts and no other
+    is taken. **Who can write `config.toml` can name a program here,** as with the language servers. The adapter is found by metadata, and nothing is run to find it. It runs in an empty directory of oso's, made private and
     refused if it is a link, another's or holds anything; the program runs in the root, or in the directory under it that `cd` names before `cargo run`, and a program of tests in the directory of its package, which must be under the root too. The program is a regular file under the
     root, links followed, looked at just before the start. Its words are split with no shell.
-  - **Neither gets a variable of the person's shell, of oso or of an agent's session:** the process module's list and
+  - **Neither gets a variable of the person's shell, of oso or of an agent's session,** but those that `[debug.projects."ROOT"] env` names for the
+    programs of that project and its trusted worktrees: **a secret too,** and what an agent wrote in the program can read it. `PATH` and the loader's variables cannot be named. The values are read just before the
+    start and go to the adapter in the message that starts the program, not in the adapter's environment, a command line or the log. oso says the names alone. A program can print the values, and
+    then they stand in its output, which is withheld from agents. Else the process module's list and
     `DEVELOPER_DIR` are all there is, and for a Rust program `PYTHONDONTWRITEBYTECODE=1`, so that Python writes no file into the toolchain, and `CARGO_MANIFEST_DIR`,
     the directory of its package as cargo names it.
   - **For a Rust program LLDB runs Python that oso names:** the formatters of the toolchain, and then oso's own for enums, lists and strings. It runs with the person's rights, as LLDB does.
@@ -892,6 +897,7 @@ features beyond the browser (T11).
     - A formatter that lies in the project, links followed, is not loaded, and neither is one whose path holds a quote, a backslash, a backquote or a control character,
       which LLDB would read as more than a path.
     - oso's own is built into oso and written to a private directory of oso's, `debug/rust`. It is compared again just before each start and put right if it differs. A link there is replaced, not followed.
+  - **LLDB looks for no value's real type,** as that let a program hang, unless `real-types` says so for a project. Each start then says it.
   - **LLDB** takes no script from a program's debug information, and downloads none. The person's own `~/.lldbinit` is read.
     oso sends no expression.
   - **What the program prints, where it stops and what called it is told to no agent:** the output's buffer and the one of the

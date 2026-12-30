@@ -52,10 +52,22 @@ design: it starts the program, can work out expressions in it, and may ask the e
   request from an adapter is refused. A step that needs one changes this, in this ADR.
 - **oso sends no expression by itself,** and none as a command for the debugger, which could be a shell's.
 - LLDB is told to take no script from a program's debug information. The person's own `~/.lldbinit` is read.
-- **LLDB is told to show a value as its declared type** and not to look for its real one (the author, 2026-12-29), in every program. With that
-  look, opening another thread's variables could leave the program hanging, as the third trial below says.
+- **LLDB is told to show a value as its declared type** and not to look for its real one (the author, 2026-12-29). With that
+  look, opening another thread's variables could leave the program hanging, as the third trial below says. A project's `real-types` turns the look on (Settings, below).
 - What an adapter sends is outside text: bounded, cleaned as a run's output, and never logged. A path opens by
   itself only if it is a regular file under the root.
+
+### Settings
+
+`[debug]` stands in the person's `config.toml` alone; nothing in a repository is read for it. It applies from the next start of a program.
+
+- **`lldb-dap`** names the adapter, absolute or `~/…`, in place of the one that oso finds. It lies outside the project, as does the directory that names it.
+  If it cannot be taken, the program does not start and oso says why: it takes no other instead, also where the setting has a mistake.
+- **`[debug.projects."ROOT"]`** is for one project and its worktrees, as `[run.projects]` is ([ADR 0361](0361-running-builds-and-tests.md)).
+  - **`env`** names variables of oso's that the project's programs get, and **not those of `[run] env`** (the author, 2026-12-30): a variable is
+    often a secret, and so it goes to the programs of one project. They go to the program and not to the adapter's own environment. The output says which went, and which oso does not have, and no value.
+  - **`real-types = true`** has LLDB look for the real type of values, as it does by itself. As that can leave a program hanging, each start says so.
+    It is for a project, not one switch for all, as the hang depends on the program.
 
 ### Breakpoints
 
@@ -221,7 +233,7 @@ the one for enums, so an enum shows its variants as raw parts, with none marked 
   - **A real run on 2026-12-30** with a small Rust program, Rust 1.96.0 and the `lldb-dap` of Xcode 27.3 (LLDB 2103.0.37.1), showed each of these rows as written here, a list of a million items too. A `Vec` and a `String`
     not set yet were `not known`, and showed their values once they were set. The slowest answer with values took 0.06 s. Other versions were not tried.
 - **An `OsString`, a `PathBuf` and a `&Path`** show as a `String` does, with the same check of the length. A second real run on 2026-12-30, with the same Rust and Xcode, showed each with a text, empty, with 5,000 bytes and with a byte that is not UTF-8, and `not known` for a length that cannot be. One that was not set yet showed a lone `"`.
-- **A zero byte in a string or a path shows as `\0`** (the author, 2026-12-30), in a list's row too, so that no text ends there unseen. A backslash and a `0` in the text read the same. No real run has shown this yet.
+- **A zero byte in a string or a path shows as `\0`** (the author, 2026-12-30), in a list's row too, so that no text ends there unseen. A backslash and a `0` in the text read the same. A real run on 2026-12-31 showed it in each of these kinds.
 - **A Rust call shows by its name in the code,** `shop::main` and `shop::main::{{closure}}`, without the hash that `rustc` adds. oso still tells calls apart by the whole name.
 
 **The test at the cursor** (step 3; the author, 2026-12-30, for the last four points), in Rust alone:
@@ -243,7 +255,7 @@ The text for `security.md`, each start of a process, and the file for breakpoint
    these are the first milestone. After it, the names by which the person hands a stop to an agent.
 2. Rust: the build and the program found by oso, and its values shown well.
 3. A test at the cursor, over ADR 0361's.
-4. Kept breakpoints and the settings. The breakpoints are done (2026-12-30).
+4. Kept breakpoints and the settings. Done (2026-12-30).
 5. Expressions and conditions.
 6. Values at the lines' ends.
 7. Go, Python, a program in a terminal of oso's, JavaScript and TypeScript, Dart and Flutter, Swift's tests, Ruby,
@@ -289,6 +301,13 @@ The text for `security.md`, each start of a process, and the file for breakpoint
 - **LLDB answers the first `threads` with a list from before the program ran on.** Until 2026-12-30 oso asked first at the first stop, so that stop showed one thread, in every
   recorded start with more. oso now asks once right behind `configurationDone` and uses that list only to pause before any stop. A start by oso itself of a small C
   program with four threads showed all four at the first stop, with Xcode's `lldb-dap`, on 2026-12-30. Other versions were not tried.
+- **A trial of the settings on 2026-12-31,** by oso itself with two small C programs and one in Rust, one start each, with Rust 1.96.0 and Xcode's `lldb-dap` (LLDB 2103.0.37.1), named by the setting:
+  - The named adapter ran, and the one that oso would have found did not. The variable of `env` was in the message that starts the program and in no argument or variable of the adapter. Both C programs
+    said that they had its value. With `real-types` LLDB was not told to keep to declared types, and the output held the warning; without it, it was the other way round.
+  - A breakpoint kept over oso's end, in a file that got a line on top meanwhile, stopped at the line of its text.
+  - **The Rust program never came to say that it had the variable:** its breakpoint's line held a closure and so two places to stop, and the trial went on from the first alone. At the second, LLDB showed
+    the value in the program. So its end by itself was not seen either.
+  - Not tried: an `lldb-dap` other than Xcode's, C++ and Swift, and what `real-types` gains or whether it is safe.
 - An exit during a debugging session can take a second longer.
 - A file written with the same time, size and identity as before is taken for the same, as a save takes it.
 
