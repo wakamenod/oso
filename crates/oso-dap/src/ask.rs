@@ -65,6 +65,9 @@ pub enum Ask {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NoSuchName;
 
+/// Has LLDB show a value as its declared type.
+const DECLARED_TYPES: &str = "settings set target.prefer-dynamic-value no-dynamic-values";
+
 /// How a program is started, as its adapter wants it said.
 #[derive(Clone, PartialEq)]
 pub struct Launch(Value);
@@ -87,9 +90,19 @@ impl Launch {
             "initCommands": [
                 "settings set target.load-script-from-symbol-file false",
                 "settings set symbols.auto-download off",
-                "settings set target.prefer-dynamic-value no-dynamic-values",
+                DECLARED_TYPES,
             ],
         })))
+    }
+
+    /// The same start, in which LLDB looks for the real type of each value, as it does by itself. That can
+    /// leave the program hanging: only for a program that the person said it for (ADR 0371).
+    #[must_use]
+    pub fn with_real_types(mut self) -> Self {
+        if let Some(Value::Array(commands)) = self.0.get_mut("initCommands") {
+            commands.retain(|command| command != DECLARED_TYPES);
+        }
+        self
     }
 
     /// The same start, whose program gets the variable `name` with `value` on top of the adapter's.

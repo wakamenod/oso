@@ -90,6 +90,7 @@ use moved::At;
 pub(crate) use offered::RowsRead;
 use offered::{Offered, Ran, Row};
 pub(super) use offered::{Step, bytes_of};
+pub(super) use own::entry as own_entry;
 use places::Want;
 pub(crate) use results::Results;
 use shown::AtFailure;

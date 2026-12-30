@@ -69,6 +69,8 @@ pub struct Settings {
     pub sql: super::sql::Sql,
     /// `[run]` (ADR 0361).
     pub run: super::run::RunSettings,
+    /// `[debug]` (ADR 0371).
+    pub debug: super::debug::DebugSettings,
     /// `[projects]` (ADR 0197).
     pub projects: super::projects::Projects,
     /// `[browser]`: the CEF updater's daily look, and how many hidden pages stay open (ADR 0206).

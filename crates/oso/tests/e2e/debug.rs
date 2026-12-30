@@ -20,6 +20,7 @@ use super::starts::{project, record_line};
 use super::typing;
 
 mod kept;
+mod settings;
 
 const SOURCE: &[u8] = b"int main(void) {\n  int a = 1;\n  a += 1;\n  a += 2;\n  return a;\n}\n";
 

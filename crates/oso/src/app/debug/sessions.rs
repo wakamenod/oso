@@ -21,6 +21,7 @@ use oso_dap::ask::FileBreakpoints;
 use oso_dap::session::{Answer, News, Order, Over, Report, Session, Stand, State, Waits};
 
 use super::Done;
+use super::chosen::Chosen;
 use super::look;
 use super::program::{Named, Program};
 use super::rust::Formatters;
@@ -141,14 +142,14 @@ fn is_echo(said: &str) -> bool {
 
 impl App {
     /// Starts a session for `program`, which the person named `named`, by the adapter that a look found
-    /// at `adapter`, with what shows its values if it is a Rust one. `unused` are lines on what is not used of
+    /// at `adapter`, as the person's settings have it `chosen`, with what shows its values if it is a Rust one. `unused` are lines on what is not used of
     /// the project's settings, and on why Rust's values are not shown well.
     pub(super) fn start_debug_session(
         &mut self,
         trust: TrustedRoot,
         named: Named,
         (program, rust): (Program, Option<Formatters>),
-        adapter: &Path,
+        (adapter, chosen): (&Path, Chosen),
         unused: &[String],
     ) {
         let root = trust.path().to_owned();
@@ -158,7 +159,9 @@ impl App {
         let name = oso_dap::limits::shown(name, MAX_NAME);
         let tested = named.tests.as_ref().map(|_| Tested::default());
         let stops = tested.is_none() || self.editor.has_breakpoint(&root);
-        let gate = look::gate(trust.clone(), named, program, adapter.to_owned(), rust);
+        let said = chosen.said(|name| std::env::var_os(name));
+        let adapter_at = adapter.to_owned();
+        let gate = look::gate(trust.clone(), named, program, adapter_at, rust, chosen);
         let waker = self.waker.clone();
         let wake = Box::new(move || {
             let _ = waker.send(UserEvent::Debugger(Done::News(number)));
@@ -178,9 +181,11 @@ impl App {
             self.debugger.outputs.push((root, output));
             output
         });
-        let unused: String = unused.iter().map(|line| format!("{line}\n")).collect();
+        let unused: String = (said.iter().chain(unused))
+            .map(|line| format!("{line}\n"))
+            .collect();
         let head = format!(
-            "Debugging {name} by {}\nThe variables of your shell are not passed to it.\n{unused}\n",
+            "Debugging {name} by {}\n{unused}\n",
             oso_dap::limits::shown(&adapter.display().to_string(), 1024)
         );
         self.calls_begin(trust.path());

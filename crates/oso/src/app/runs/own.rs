@@ -31,14 +31,25 @@ pub(super) fn project<'a>(
     root: &Path,
     trusted: &[PathBuf],
 ) -> Option<&'a OwnProject> {
-    if run.projects.is_empty() {
+    entry(&run.projects, |project| &project.root, root, trusted)
+}
+
+/// The one of `entries`, tables by the roots of projects as `named` says, that is for the project at `root`:
+/// its own, or its main repository's. `trusted` are the roots that the person trusts now.
+pub(in crate::app) fn entry<'a, T>(
+    entries: &'a [T],
+    named: impl Fn(&T) -> &str,
+    root: &Path,
+    trusted: &[PathBuf],
+) -> Option<&'a T> {
+    if entries.is_empty() {
         return None;
     }
     let home = oso_platform::privacy::home().and_then(|home| home.canonicalize().ok());
     let of = |root: &Path| {
         let root = root.canonicalize().ok()?;
-        (run.projects.iter()).find(|project| {
-            let named = expand(&project.root, home.as_deref());
+        (entries.iter()).find(|entry| {
+            let named = expand(named(entry), home.as_deref());
             named.and_then(|named| named.canonicalize().ok()).as_ref() == Some(&root)
         })
     };

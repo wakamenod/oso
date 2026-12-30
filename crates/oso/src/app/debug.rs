@@ -1,5 +1,5 @@
 //! The debugger in the app (ADR 0371): which adapter there is (`find`), what the person named to be
-//! debugged (`program`), the programs of a Rust project (`programs`), whether a build made it (`made`), what is looked at on the disk before a start
+//! debugged (`program`), what the person's settings say for it (`chosen`), the programs of a Rust project (`programs`), whether a build made it (`made`), what is looked at on the disk before a start
 //! (`look`), what shows Rust's values (`rust`), the way to a start (`start`), that of the test at the cursor (`test_at`), the sessions that go on (`sessions`), what the windows show of them
 //! (`shown`), the breakpoints kept over a quit (`kept`), the files with breakpoints that are not open (`sources`), and the window of a program's calls (`window`) with its rows (`stack`) and its
 //! variables' (`values`).
@@ -26,6 +26,7 @@ use start::Starting;
 use window::Calls;
 
 mod cargo;
+mod chosen;
 mod find;
 mod hand_over;
 mod kept;

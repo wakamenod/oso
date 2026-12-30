@@ -2320,13 +2320,30 @@ nothing. It was tried with a real debugger on macOS only; on Linux its tests use
   goes back.
 - `C-c b o` shows what the program printed. It opens by itself only when the program failed. `k` ends the program, and so does
   killing that buffer.
-- **The variables of your shell are not passed to the program.** One that needs `DATABASE_URL`, say, does not find it.
+- **The variables of your shell are not passed to the program,** unless you name them for its project (below).
 - **A breakpoint that is not placed is a ring,** not a dot. Rest the cursor on its line to read why. If you changed the line since the
   build, the next build places it.
 - One program runs for a project, and two in all. `C-x C-c` and `oso-restart` name one that is debugged, and end it.
 - macOS may ask for an administrator's password the first time. That is macOS, not oso.
 - Agents never start, step or read a program under the debugger. You can hand one what you see, by `@stack` and `@variables` in a
   session's message. The program has your rights, as a run does.
+
+### Settings of the debugger
+
+In `config.toml`, from the next start of a program:
+
+```toml
+[debug]
+lldb-dap = "~/llvm/bin/lldb-dap"      # in place of the one that oso finds
+
+[debug.projects."~/src/shop"]         # one project and its worktrees
+env = ["DATABASE_URL"]                # variables of your shell that its programs get, by name
+real-types = true                     # LLDB looks for the real type of values
+```
+
+- **`lldb-dap`** must lie outside the project. If oso cannot take it, nothing starts, and oso takes no other instead. Only the one of Apple's tools was tried with oso.
+- **`env`** takes names, not values. Code in the project can read them, also what an agent wrote there. The output says which ones the program got. `PATH`, `LD_…` and `DYLD_…` are not passed.
+- **`real-types`** can leave the program hanging once you open another thread's variables. Without it a value shows as the type that the code declares.
 
 ## Breakpoints
 
