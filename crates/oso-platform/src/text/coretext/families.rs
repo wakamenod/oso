@@ -22,6 +22,11 @@ pub(in crate::text) fn monospaced_families() -> Vec<String> {
         .collect()
 }
 
+/// Whether a font of the family named `family` is installed.
+pub(in crate::text) fn is_installed(family: &str) -> bool {
+    font_named(family, SIZE).is_some()
+}
+
 /// Every installed family's name that CoreText shows a person, hidden ones left out.
 fn installed() -> Vec<String> {
     // SAFETY: it takes nothing and returns a new array, documented to hold CFStrings; each is
@@ -37,7 +42,13 @@ fn installed() -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{installed, monospaced_families};
+    use super::{installed, is_installed, monospaced_families};
+
+    #[test]
+    fn a_family_is_installed_by_its_name_whatever_its_case() {
+        assert!(is_installed("Menlo") && is_installed("menlo"));
+        assert!(!is_installed("No Such Font oso"));
+    }
 
     /// Menlo and Monaco ship with every macOS; Helvetica is not monospaced, and Zapf Dingbats
     /// has no `M`, which ADR 0337's check lets pass.

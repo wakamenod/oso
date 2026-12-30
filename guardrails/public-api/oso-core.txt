@@ -2320,6 +2320,7 @@ pub oso_core::editor::BrowserRequest::Scroll::by: oso_core::editor::PageScroll
 pub oso_core::editor::BrowserRequest::Scroll::page: oso_core::buffer::BufferId
 pub oso_core::editor::BrowserRequest::ShowSitesPrompt
 pub oso_core::editor::BrowserRequest::Stop(oso_core::buffer::BufferId)
+pub oso_core::editor::BrowserRequest::ThemeFont(oso_core::editor::ThemeFontRequest)
 pub oso_core::editor::BrowserRequest::UpdateCheck
 pub oso_core::editor::BrowserRequest::Version
 pub oso_core::editor::BrowserRequest::Version::insert: bool
@@ -4715,6 +4716,20 @@ impl core::fmt::Debug for oso_core::editor::TestsAsked
 pub fn oso_core::editor::TestsAsked::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::TestsAsked
 impl core::marker::StructuralPartialEq for oso_core::editor::TestsAsked
+pub enum oso_core::editor::ThemeFontRequest
+pub oso_core::editor::ThemeFontRequest::Ask
+pub oso_core::editor::ThemeFontRequest::Cancel
+pub oso_core::editor::ThemeFontRequest::Fetch
+pub oso_core::editor::ThemeFontRequest::Picked
+impl core::clone::Clone for oso_core::editor::ThemeFontRequest
+pub fn oso_core::editor::ThemeFontRequest::clone(&self) -> oso_core::editor::ThemeFontRequest
+impl core::cmp::Eq for oso_core::editor::ThemeFontRequest
+impl core::cmp::PartialEq for oso_core::editor::ThemeFontRequest
+pub fn oso_core::editor::ThemeFontRequest::eq(&self, &oso_core::editor::ThemeFontRequest) -> bool
+impl core::fmt::Debug for oso_core::editor::ThemeFontRequest
+pub fn oso_core::editor::ThemeFontRequest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::editor::ThemeFontRequest
+impl core::marker::StructuralPartialEq for oso_core::editor::ThemeFontRequest
 pub enum oso_core::editor::Toward
 pub oso_core::editor::Toward::Next
 pub oso_core::editor::Toward::Previous

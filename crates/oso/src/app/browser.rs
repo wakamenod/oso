@@ -75,6 +75,7 @@ mod submit;
 mod text;
 mod times;
 mod tld;
+mod told;
 mod version;
 mod visits;
 mod world;
@@ -84,18 +85,19 @@ mod zoom_file;
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use oso_browser::{Cef, Event, PageId, update};
+use oso_browser::{Cef, Event, PageId};
 use oso_core::editor::BrowserRequest;
 use oso_platform::window::Pump;
 
 use super::App;
-use super::browser_update::{BrowserInstall, BrowserUpdates, InstallEvent, Looked, Mark};
+use super::browser_update::{BrowserInstall, BrowserUpdates, Mark, ThemeFont};
 
 pub(super) use ending::RESTART_CLOSE_LIMIT;
 use pages::Page;
 use pixels::{points, whole_pixels};
 pub(super) use sites::Label;
 pub(super) use start::Loaded;
+pub use told::Told;
 pub(super) use version::{Bundle, read_bundle};
 
 /// How the echo area says what a page or Brave opens: `Shown`, as the browser's own commands
@@ -107,49 +109,14 @@ pub enum Echo {
     Withheld,
 }
 
-/// What a thread tells the UI thread of the browser.
-#[derive(Debug)]
-pub enum Told {
-    /// The updater looked for a new CEF build (ADR 0206, step B7), new versions of the extensions
-    /// (B5) and, in a dist, a newer dist (ADR 0212).
-    Update(Box<Looked>),
-    /// How far the updater is with a build it fetches, or that it fetches none now (ADR 0212).
-    Progress(Option<update::Progress>),
-    /// The updater's thread ended.
-    UpdaterEnded,
-    /// An install moved, or what the updater found asks about one (step B7b).
-    Install(InstallEvent),
-    /// The loading thread checked and loaded CEF's framework, or could not, and why.
-    Loaded(Box<Result<Loaded, String>>),
-    /// The loading thread still waits for the instance before, this process id, to go.
-    WaitsForBefore(u32),
-    /// CEF told something.
-    Cef(Event),
-    /// A page's snapshot was read and decoded (B3c).
-    Shot(Box<shots::Decoded>),
-    /// A thread checked a file given to a page's chooser (B4e).
-    FileChecked(questions::files::Checked),
-    /// A thread chose a place for a download, or could not (B4d).
-    DownloadPlaced(downloads::Placed),
-    /// A page's text was read and built, or why it could not be (B4c).
-    PageText(Result<Box<text::Built>, &'static str>),
-    /// An agent's page's text or tree was read and shaped, or why it could not be (B6a).
-    AgentRead(Box<agent::Done>),
-    /// A site's page opened in Brave, or did not, as the echo area says it (B4f), and how.
-    Brave { said: String, echo: Echo },
-    /// The person's own extensions' packages, verified, each by its name (ADR 0311, O3).
-    OwnVerified(Vec<(String, Result<(), String>)>),
-    /// The restart's thread is about to swap a CEF build into `oso.app`: CEF is to end first,
-    /// and the answer says whether it did (B2).
-    EndForSwap(std::sync::mpsc::Sender<Result<(), String>>),
-}
-
 /// The browser, as the app holds it.
 pub(super) struct Browser {
     /// The updater's thread, if it started.
     pub(super) updates: Option<BrowserUpdates>,
     /// Installing a build, and asking the person first (step B7b).
     pub(super) install: BrowserInstall,
+    /// The font of the theme in use, downloaded after a yes (ADR 0377).
+    pub(super) theme_font: ThemeFont,
     /// The mark that turns while an update goes on.
     pub(super) update_mark: Mark,
     engine: Rc<RefCell<Engine>>,
@@ -217,6 +184,7 @@ impl Browser {
         Self {
             updates,
             install: BrowserInstall::default(),
+            theme_font: ThemeFont::default(),
             update_mark: Mark::default(),
             engine: Rc::default(),
             quoted: false,
@@ -350,6 +318,7 @@ impl App {
             Told::Progress(progress) => self.browser_update_progressed(progress),
             Told::UpdaterEnded => self.browser_updater_ended(),
             Told::Install(event) => self.browser_install_event(event),
+            Told::Font(event) => self.theme_font_event(event),
             Told::Loaded(loaded) => self.browser_loaded(*loaded),
             Told::WaitsForBefore(pid) => self.browser.engine.borrow_mut().before_waited = Some(pid),
             Told::Cef(event) => {
@@ -380,6 +349,7 @@ impl App {
         let requests = self.editor.take_browser_requests();
         self.sync_browser_update(requests.contains(&BrowserRequest::UpdateCheck));
         self.sync_browser_install(&requests);
+        self.sync_theme_font(&requests);
         for request in requests {
             match request {
                 BrowserRequest::AddressPrompt { .. }
@@ -435,6 +405,7 @@ impl App {
                 BrowserRequest::UpdateCheck
                 | BrowserRequest::InstallQuestion
                 | BrowserRequest::InstallAnswer(_)
+                | BrowserRequest::ThemeFont(_)
                 | BrowserRequest::RollBack
                 | BrowserRequest::RollBackQuestion => {}
             }

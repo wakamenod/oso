@@ -1,6 +1,6 @@
 # 0212. A dist updates itself
 
-- Status: Accepted (the author, 2026-12-02), amended by 0270, 0271, 0320 and 0355 (an update's mark is the two arrows); steps 1, 2 and 3 built
+- Status: Accepted (the author, 2026-12-02), amended by 0270, 0271, 0320, 0355 (an update's mark is the two arrows) and [0377](0377-a-themes-font-is-fetched-after-a-yes.md) (the token, for a theme's font); steps 1, 2 and 3 built
 - Date: 2026-12-02
 
 ## Context
@@ -50,7 +50,8 @@ The route is not trusted: a dist install takes a build only for what it can chec
   access is by oso's designated requirement (its identifier and Team ID), so a newer dist reads
   it too.
 - oso reads it with the Security framework (`SecItemCopyMatching`), on the updater's thread,
-  only for a check, and keeps it no longer than the check. It is never written to a file, a
+  only for a check, and keeps it no longer than the check. (Since ADR 0377 also for a theme's font
+  the person said yes to, on the same thread, in any install with the browser.) It is never written to a file, a
   log, `*Messages*`, a command line or the environment.
 - **Unknown, checked on the work Mac at step 2:** an item `security` makes carries the
   partition `apple-tool:`, and macOS may then ask before oso, of another partition, reads it.

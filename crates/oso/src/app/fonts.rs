@@ -258,10 +258,88 @@ impl App {
         self.editor.message(said);
     }
 
+    /// The family the theme in use names first, whatever the settings say of it.
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    pub(super) fn theme_family(&self) -> Option<String> {
+        let named = self.fonts.themes.get(self.editor.theme())?.as_deref()?;
+        named.first().cloned()
+    }
+
+    /// The family the settings want first, while none is chosen over it.
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    pub(super) fn wanted_family(&self) -> Option<String> {
+        let chosen = self.editor.chosen_font().is_some();
+        let settled = self.settled_fonts();
+        settled.first().filter(|_| !chosen).map(str::to_owned)
+    }
+
+    /// Whether the text is drawn in `family` now.
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    pub(super) fn draws_in(&self, family: &str) -> bool {
+        let used = self.view.as_ref().and_then(|view| view.font_used.family());
+        used.is_some_and(|used| used.eq_ignore_ascii_case(family))
+    }
+
+    /// Loads the fonts again if [`loads_again`] says so: a family may have been installed since
+    /// they were loaded (ADR 0377). `changed`, that macOS just told of a change.
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    pub(super) fn reload_wanted_font(&mut self, changed: bool) {
+        let wanted = self.wanted_family();
+        let Some(view) = &mut self.view else {
+            return;
+        };
+        if !loads_again(wanted.as_deref(), view.font_used.family(), changed) {
+            return;
+        }
+        let redraw = view.load_font(view.font.clone());
+        view.redraw_if(redraw);
+        self.update_frame_size();
+        self.note_settled_used();
+    }
+
+    /// What to say of the theme's families, if it was not said of this theme before: `fetchable`,
+    /// that this oso can download the first (ADR 0377). `None` with a family chosen, as the
+    /// settings' were not tried then.
+    pub(super) fn theme_line(&self, fetchable: bool) -> Option<String> {
+        let view = self.view.as_ref()?;
+        if self.editor.chosen_font().is_some()
+            || (self.fonts.themes_said).contains(&self.editor.theme())
+        {
+            return None;
+        }
+        let theme = self.editor.theme_name().unwrap_or("the theme");
+        let families = self.settled_fonts().theme;
+        text::said_of_theme(theme, &families, &view.font_used, fetchable)
+    }
+
+    /// Says [`App::theme_line`], once for each theme (ADR 0376).
+    pub(super) fn say_theme_font(&mut self, fetchable: bool) {
+        if let Some(line) = self.theme_line(fetchable) {
+            self.fonts.themes_said.push(self.editor.theme());
+            log::info!("{line}");
+            self.editor.message(line);
+        }
+    }
+
+    /// No line follows of the themes that name `family` first: something else was said of it.
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    pub(super) fn theme_font_was_said(&mut self, family: &str) {
+        let fonts = &mut self.fonts;
+        for (index, families) in fonts.themes.iter().enumerate() {
+            let first = families.as_deref().and_then(<[String]>::first);
+            if first.is_some_and(|first| first == family) && !fonts.themes_said.contains(&index) {
+                fonts.themes_said.push(index);
+            }
+        }
+    }
+
     /// Says what is wrong with the families the theme names, once for each theme, and with
     /// those `[ui] font` names, once for each value it takes, when the fonts loaded came to
-    /// them; not again at a zoom or a display's scale (ADR 0337, ADR 0376).
+    /// them; not again at a zoom or a display's scale (ADR 0337, ADR 0376). Where this oso may
+    /// download the theme's, `theme_font_due` says the first of them.
     fn say_font(&mut self) {
+        #[cfg(not(all(feature = "browser", target_os = "macos", target_arch = "aarch64")))]
+        self.say_theme_font(false);
         let Some(view) = &self.view else {
             return;
         };
@@ -270,25 +348,28 @@ impl App {
             return;
         }
         let used = &view.font_used;
-        let (settled, index) = (self.settled_fonts(), self.editor.theme());
+        let settled = self.settled_fonts();
         let by_theme = (used.family()).is_some_and(|used| text::names(&settled.theme, used));
-        let mut said = Vec::new();
-        if settled.theme.is_some() && !self.fonts.themes_said.contains(&index) {
-            let by = format!("{}'s font", self.editor.theme_name().unwrap_or("the theme"));
-            if let Some(wrong) = text::said(&by, &settled.theme, used) {
-                self.fonts.themes_said.push(index);
-                said.push(wrong);
-            }
+        if by_theme || self.fonts.configured_said == settled.configured {
+            return;
         }
-        if !by_theme && self.fonts.configured_said != settled.configured {
-            said.extend(text::said("[ui] font", &settled.configured, used));
-            self.fonts.configured_said = settled.configured;
-        }
-        for said in said {
+        let said = text::said("[ui] font", &settled.configured, used);
+        self.fonts.configured_said = settled.configured;
+        if let Some(said) = said {
             log::info!("{said}");
             self.editor.message(said);
         }
     }
+}
+
+/// Whether the fonts are loaded again for `wanted`, the family the settings want first, `None`
+/// if one was chosen over it, while the text is drawn in `used`: when it is not drawn in it, and
+/// at each change macOS tells of (`changed`) also when it is. macOS takes a family's files one by
+/// one, and gives its bold or italic font for the upright one while that is not there yet.
+#[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+fn loads_again(wanted: Option<&str>, used: Option<&str>, changed: bool) -> bool {
+    wanted
+        .is_some_and(|wanted| changed || used.is_none_or(|used| !used.eq_ignore_ascii_case(wanted)))
 }
 
 #[cfg(test)]
@@ -372,6 +453,20 @@ mod tests {
         // The theme changed while a family was chosen: what dracula came to says nothing of dark.
         assert!(!fonts.goes_back("PT Mono", &dark));
         assert!(fonts.goes_back("Menlo", &dark));
+    }
+
+    /// The first change macOS tells of may come with a family's italic font alone there.
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    #[test]
+    fn each_change_loads_the_wanted_family_again_also_when_it_is_drawn_in() {
+        let wanted = Some("PT Mono");
+        for used in [None, Some("Menlo"), Some("pt mono")] {
+            assert!(super::loads_again(wanted, used, true), "{used:?}");
+        }
+        assert!(super::loads_again(wanted, Some("Menlo"), false));
+        assert!(!super::loads_again(wanted, Some("pt mono"), false));
+        // One chosen with `set-font` stays.
+        assert!(!super::loads_again(None, Some("Menlo"), true));
     }
 
     #[test]

@@ -40,6 +40,9 @@ features beyond the browser (T11).
    `/usr/bin/curl` for CEF's list and builds, and for the extensions' packages from the Chrome
    Web Store's update service
    ([ADR 0206](adr/0206-a-browser-in-a-pane-through-cef.md)).
+   The same way fetches a theme's font, only after the person says yes to a
+   question that names its size, the repository and the folder ([ADR
+   0377](adr/0377-a-themes-font-is-fetched-after-a-yes.md)).
 4. **Minimize and audit dependencies.**
 
 ## Measures
@@ -3564,6 +3567,21 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   once more, for this process's team and notarization, as the rollback checks
   the build before. A dist rolled back from goes to `dist/bad` and is never
   fetched or installed again.
+- A theme's font is fetched only after the person's own `y` ([ADR
+  0377](adr/0377-a-themes-font-is-fetched-after-a-yes.md)). An agent can
+  neither open nor answer the question. Only an oso with the browser whose
+  keychain holds the dists' token can fetch. Before the `y` it asks the
+  keychain whether the item is there and for its account, never for the token.
+  It goes the way a dist goes: the token to `api.github.com` alone, one
+  redirect followed without it. The asset, the size and SHA-256 of the archive,
+  and those of each font are compiled in, so neither GitHub nor the route is
+  trusted, and nothing is unpacked or installed that differs. The archive is
+  unpacked into a private directory and may hold only the files expected, with
+  no link. In the person's fonts folder nothing is overwritten. A failed
+  install removes only the fonts the same run placed; one that was already
+  there with the same bytes is not one of them. After a crash, only temporary
+  files of exactly the names oso wrote down before making them are removed.
+  Accepted risk: macOS parses the font in every program, as any installed font.
 - **A bundle a session's host runs from (ADR 0320).** Where the updater
   would remove the build before or a build rolled back from, and a process
   runs from it, it renames the bundle into `browser/kept/<label>-<random>/`

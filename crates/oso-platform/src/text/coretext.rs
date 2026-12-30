@@ -35,6 +35,7 @@ use objc2_core_text::{
     kCTTypesetterOptionAllowUnboundedLayout, kCTTypesetterOptionForcedEmbeddingLevel,
 };
 
+pub(super) mod changes;
 mod direction;
 pub(super) mod families;
 mod full_forms;

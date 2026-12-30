@@ -8,6 +8,8 @@
 //!   `oso-browser/src/update/repository.rs`, whose `token_item` reads `TOKEN_SERVICE`'s item
 //!   for a dist's check and a dev install's check for the self-built CEF (ADR 0271), and there
 //!   once.
+//! - `generic_password_account`, which reads an item's account without its password, is named
+//!   there once too, for the question about a theme's font (ADR 0377).
 //! - The defining module may name it in its tests, and comments are not tokens.
 
 use crate::lexer::tokenize;
@@ -18,10 +20,16 @@ use crate::parallel;
 pub const DEFINED: &str = "crates/oso-platform/src/keychain";
 
 /// The reader, and the one file that may call it, once. Adding one needs an ADR.
-pub const CALLERS: [(&str, &[&str]); 1] = [(
-    "generic_password",
-    &["crates/oso-browser/src/update/repository.rs"],
-)];
+pub const CALLERS: [(&str, &[&str]); 2] = [
+    (
+        "generic_password",
+        &["crates/oso-browser/src/update/repository.rs"],
+    ),
+    (
+        "generic_password_account",
+        &["crates/oso-browser/src/update/repository.rs"],
+    ),
+];
 
 /// What is wrong with `files`, given as paths and sources: the reader named outside its
 /// caller, or named in it other than once, which would also mean the walk missed it.
@@ -74,11 +82,13 @@ mod tests {
     }
 
     const READER: &str = "fn token_item() { keychain::generic_password(TOKEN_SERVICE) }";
+    const ACCOUNT: &str = "fn token_repository() { keychain::generic_password_account(S) }";
 
     #[test]
     fn the_private_repository_module_is_the_one_caller() {
+        let both = format!("{READER} {ACCOUNT}");
         let ok = files(&[
-            ("crates/oso-browser/src/update/repository.rs", READER),
+            ("crates/oso-browser/src/update/repository.rs", &both),
             (
                 "crates/oso-platform/src/keychain.rs",
                 "pub fn generic_password() {} #[test] fn t() { generic_password(\"x\"); }",
@@ -93,8 +103,9 @@ mod tests {
 
     #[test]
     fn another_caller_or_a_second_call_is_refused() {
+        let both = format!("{READER} {ACCOUNT}");
         let elsewhere = files(&[
-            ("crates/oso-browser/src/update/repository.rs", READER),
+            ("crates/oso-browser/src/update/repository.rs", &both),
             (
                 "crates/oso/src/app/sessions.rs",
                 "use oso_platform::keychain::generic_password as read;",
@@ -108,7 +119,7 @@ mod tests {
         );
         let twice = files(&[(
             "crates/oso-browser/src/update/repository.rs",
-            &format!("{READER} {READER}"),
+            &format!("{READER} {both}"),
         )]);
         assert_eq!(
             problems(&twice),
@@ -119,7 +130,8 @@ mod tests {
         assert_eq!(
             problems(&[]),
             [
-                "crates/oso-browser/src/update/repository.rs must call generic_password once, not 0 times"
+                "crates/oso-browser/src/update/repository.rs must call generic_password once, not 0 times",
+                "crates/oso-browser/src/update/repository.rs must call generic_password_account once, not 0 times"
             ]
         );
     }

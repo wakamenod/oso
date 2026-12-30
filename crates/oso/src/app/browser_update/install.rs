@@ -269,6 +269,7 @@ impl App {
                 | BrowserRequest::Calendar
                 | BrowserRequest::Version { .. }
                 | BrowserRequest::QuoteNext
+                | BrowserRequest::ThemeFont(_)
                 | BrowserRequest::LeaveField(_) => {}
             }
         }
@@ -483,11 +484,13 @@ impl App {
     pub(in crate::app) fn browser_answer_dropped(&self, repeat: bool) -> bool {
         // A page's question, opened on its own as this one is (B4e), the question whether to
         // lend a page to an agent (B6c), whether agents may read pages unlent (ADR 0293), and
-        // whether the person's own extensions may load (ADR 0311).
+        // whether the person's own extensions may load (ADR 0311), and the one about a theme's
+        // font (ADR 0377).
         if self.page_question_drops(repeat)
             || self.lend_question_drops(repeat)
             || self.read_sites_question_drops(repeat)
             || self.own_question_drops(repeat)
+            || self.theme_font_question_drops(repeat)
         {
             return true;
         }

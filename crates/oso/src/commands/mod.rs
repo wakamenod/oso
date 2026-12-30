@@ -167,6 +167,8 @@ const TABLES: &[&[Command]] = &[
     browser::calendar::COMMANDS,
     #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
     browser::downloads::COMMANDS,
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    browser::theme_font::COMMANDS,
     calendar::COMMANDS,
     case::COMMANDS,
     comment::COMMANDS,
@@ -1559,6 +1561,10 @@ mod tests {
             "browser-update-install-answer",
             "browser-rollback",
             "browser-rollback-confirmed",
+            // They read the keychain, start curl and write the fonts folder (ADR 0377).
+            "theme-font-install",
+            "theme-font-install-confirmed",
+            "theme-font-cancel",
             // A page's own, on the person's pages, which agents never get (B3a).
             "browser-reload",
             "browser-back",

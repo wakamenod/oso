@@ -25,7 +25,10 @@ impl Asks {
     pub(super) fn ask(&mut self, dist: bool) -> (String, bool) {
         let send = !self.waits;
         self.waits = true;
-        let said = match (send, &self.progress) {
+        // A theme's font is fetched on the same thread, and is no part of a check.
+        let progress = self.progress.as_ref();
+        let progress = progress.filter(|p| !matches!(build(p), Build::Font(_)));
+        let said = match (send, progress) {
             // The daily look fetches it, and said nothing.
             (true, Some(progress)) => format!("{}: {}", prefix(progress), details(progress)),
             (true, None) if dist => "Looking for a newer oso and a new CEF build…".to_owned(),
@@ -91,6 +94,7 @@ fn prefix(progress: &Progress) -> &'static str {
     match build(progress) {
         Build::Dist(_) => "oso",
         Build::Cef(_) => "Browser",
+        Build::Font(_) => "Font",
     }
 }
 

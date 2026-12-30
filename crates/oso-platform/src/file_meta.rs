@@ -49,6 +49,17 @@ pub fn volume_identity(path: &Path) -> io::Result<Option<([u8; 16], u64)>> {
     volume::volume_identity(path)
 }
 
+/// How many bytes this user can still write to the volume of the directory at `path`. It may
+/// wait on a slow disk, so it belongs off the UI thread.
+///
+/// # Errors
+///
+/// If `path` cannot be opened, or the system refuses the look.
+#[cfg(all(feature = "browser", target_os = "macos"))]
+pub fn free_space(path: &Path) -> io::Result<u64> {
+    volume::free_space(path)
+}
+
 /// The name of the user `uid`, if the system's user database has one: a listing's owner
 /// (ADR 0134). It may read a file or ask a directory service, so it belongs off the UI thread.
 #[must_use]

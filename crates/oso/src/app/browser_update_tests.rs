@@ -10,7 +10,7 @@ use oso_browser::update::{AppReport, Report};
 
 use super::app::{AppChecked, Failure};
 use super::extensions::ExtensionsChecked;
-use super::{Checked, DAILY, DistRetry, Looked, RETRY, Say, due, said, until_ended};
+use super::{Ask, Checked, DAILY, DistRetry, Looked, RETRY, Say, due, said, until_ended};
 
 fn at(hours: u64) -> SystemTime {
     SystemTime::UNIX_EPOCH + Duration::from_secs(1_800_000_000 + hours * 3600)
@@ -307,7 +307,7 @@ fn an_ask_during_a_dist_s_daily_look_is_answered_by_it() {
         daily.said().iter().all(|(say, _)| *say == Say::Note),
         "still quiet"
     );
-    ask.send(()).unwrap();
+    ask.send(Ask::Check).unwrap();
     daily.answer(&asks);
     assert_eq!(daily.said(), answered());
     assert!(asks.try_recv().is_err(), "answered: no second look");
@@ -316,14 +316,14 @@ fn an_ask_during_a_dist_s_daily_look_is_answered_by_it() {
 #[test]
 fn an_ask_that_a_look_does_not_answer_stays_for_the_next() {
     let (ask, asks) = mpsc::channel();
-    ask.send(()).unwrap();
+    ask.send(Ask::Check).unwrap();
     // Not a dist: the daily look may not read the token.
     let mut daily = looked(false, false);
     daily.answer(&asks);
     assert!(!daily.answers());
     assert!(asks.try_recv().is_ok());
     // A dist's check tried again looked for no CEF build.
-    ask.send(()).unwrap();
+    ask.send(Ask::Check).unwrap();
     let mut again = Looked {
         cef: None,
         extensions: None,
@@ -333,9 +333,30 @@ fn an_ask_that_a_look_does_not_answer_stays_for_the_next() {
     assert!(!again.answers());
     assert!(asks.try_recv().is_ok());
     // A look that was itself asked for takes no other ask.
-    ask.send(()).unwrap();
+    ask.send(Ask::Check).unwrap();
     looked(true, true).answer(&asks);
     assert!(asks.try_recv().is_ok());
+}
+
+/// What is asked for a font during a look waits for its turn, whether the look answers a check or
+/// not (ADR 0377).
+#[test]
+fn a_look_keeps_what_was_asked_for_a_font() {
+    let (ask, asks) = mpsc::channel();
+    let font = oso_browser::update::font_package("JB Mono Square").unwrap();
+    for check in [true, false] {
+        let job = || Ask::Font(super::theme_font::Job::Look(font));
+        ask.send(job()).unwrap();
+        if check {
+            ask.send(Ask::Check).unwrap();
+        }
+        ask.send(job()).unwrap();
+        let mut daily = looked(false, true);
+        let kept = daily.answer(&asks);
+        assert_eq!(daily.answers(), check);
+        assert_eq!(kept.len(), 2);
+        assert!(kept.iter().all(|ask| matches!(ask, Ask::Font(_))));
+    }
 }
 
 #[test]
@@ -347,10 +368,10 @@ fn a_thread_that_panics_says_that_it_ended_once_no_ask_can_reach_it() {
         until_ended(
             asks,
             |_| panic!("a check that panics, for the test"),
-            move || ended.send(asking.send(()).is_err()).unwrap(),
+            move || ended.send(asking.send(Ask::Check).is_err()).unwrap(),
         );
     });
     assert!(thread.join().is_err());
     assert_eq!(heard.recv(), Ok(true));
-    assert!(ask.send(()).is_err());
+    assert!(ask.send(Ask::Check).is_err());
 }

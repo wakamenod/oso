@@ -12,6 +12,7 @@
 //! Must not depend on: other editor state than the command's ask, `[browser] update` and the
 //! messages; the thread only checks and sends.
 
+use std::collections::VecDeque;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -29,12 +30,14 @@ mod asks;
 mod extensions;
 mod install;
 mod shown;
+mod theme_font;
 
 use app::{AppChecked, Failure};
 use asks::Asks;
 use extensions::ExtensionsChecked;
 pub(super) use install::{BrowserInstall, Event as InstallEvent};
 pub(super) use shown::Mark;
+pub(super) use theme_font::{Event as FontEvent, ThemeFont};
 
 /// How long after start the first look waits, to keep off the start's work.
 const FIRST_WAIT: Duration = Duration::from_secs(5 * 60);
@@ -94,9 +97,18 @@ impl Say {
     }
 }
 
+/// What the UI thread asks of the updater's.
+#[derive(Debug)]
+enum Ask {
+    /// `browser-update-check`, or `dist-update-check`.
+    Check,
+    /// Something for a theme's font (ADR 0377).
+    Font(theme_font::Job),
+}
+
 /// The updater's thread, as the UI thread holds it.
 pub(super) struct BrowserUpdates {
-    asks: mpsc::Sender<()>,
+    asks: mpsc::Sender<Ask>,
     /// What was asked of it and is not answered yet.
     asked: Asks,
     /// Whether the daily look is on, as `[browser] update` says.
@@ -149,8 +161,8 @@ impl<F: FnMut()> Drop for AtEnd<F> {
 /// Runs `run` on `asks`, then calls `ended`, also when `run` panics. `asks` goes first, so that an
 /// ask made once `ended` was heard fails to send, rather than waiting for no one.
 fn until_ended(
-    asks: mpsc::Receiver<()>,
-    run: impl FnOnce(&mpsc::Receiver<()>),
+    asks: mpsc::Receiver<Ask>,
+    run: impl FnOnce(&mpsc::Receiver<Ask>),
     ended: impl FnMut(),
 ) {
     let _at_end = AtEnd(ended);
@@ -161,7 +173,7 @@ fn until_ended(
 
 /// The thread: waits for an ask or a wake, and checks when asked or due: CEF, then the
 /// extensions `names` names.
-fn run(asks: &mpsc::Receiver<()>, daily: &AtomicBool, names: &Mutex<Vec<String>>, waker: &Waker) {
+fn run(asks: &mpsc::Receiver<Ask>, daily: &AtomicBool, names: &Mutex<Vec<String>>, waker: &Waker) {
     let browser = oso_platform::privacy::state_dir().map(|dir| dir.join("browser"));
     // Before anything can swap another executable to the path this process came from.
     let own = update::own_identity();
@@ -177,9 +189,21 @@ fn run(asks: &mpsc::Receiver<()>, daily: &AtomicBool, names: &Mutex<Vec<String>>
     {
         return;
     }
+    // What came for a font during a look, in order.
+    let mut fonts = VecDeque::new();
     loop {
-        let asked = match asks.recv_timeout(wait) {
-            Ok(()) => true,
+        let ask = fonts
+            .pop_front()
+            .map_or_else(|| asks.recv_timeout(wait), Ok);
+        let asked = match ask {
+            Ok(Ask::Check) => true,
+            Ok(Ask::Font(job)) => {
+                let send = |told| waker.send(UserEvent::Browser(told));
+                if !theme_font::work(job, browser.as_deref(), &send) {
+                    return;
+                }
+                continue;
+            }
             Err(RecvTimeoutError::Timeout) => false,
             Err(RecvTimeoutError::Disconnected) => return,
         };
@@ -219,7 +243,7 @@ fn run(asks: &mpsc::Receiver<()>, daily: &AtomicBool, names: &Mutex<Vec<String>>
             failed_at = cef.result.is_err().then_some(now);
             fetched = cef.result.as_ref().is_ok_and(|r| r.fetched.is_some());
         }
-        looked.answer(asks);
+        fonts.extend(looked.answer(asks));
         if !waker.send(UserEvent::Browser(Told::Update(Box::new(looked)))) {
             return;
         }
@@ -238,13 +262,18 @@ impl Looked {
     /// Makes a daily look in a dist the answer to an ask that came during it: there it looks as
     /// an asked one does. Elsewhere the ask stays in `asks` and gets a look of its own, as the
     /// daily one may not read the token (ADR 0271, decision 7), and a dist's check tried again
-    /// looked for no CEF build.
-    fn answer(&mut self, asks: &mpsc::Receiver<()>) {
+    /// looked for no CEF build. Gives what else was asked meanwhile, for a font.
+    fn answer(&mut self, asks: &mpsc::Receiver<Ask>) -> Vec<Ask> {
         let Some(cef) = &mut self.cef else {
-            return;
+            return Vec::new();
         };
-        if cef.asked || self.app.is_none() || asks.try_recv().is_err() {
-            return;
+        if cef.asked || self.app.is_none() {
+            return Vec::new();
+        }
+        let (checks, fonts): (Vec<_>, Vec<_>) =
+            asks.try_iter().partition(|ask| matches!(ask, Ask::Check));
+        if checks.is_empty() {
+            return fonts;
         }
         cef.asked = true;
         if let Some(extensions) = &mut self.extensions {
@@ -253,6 +282,7 @@ impl Looked {
         if let Some(app) = &mut self.app {
             app.asked = true;
         }
+        fonts
     }
 
     /// Whether it answers an ask.
@@ -469,7 +499,7 @@ impl App {
             return;
         }
         let (said, send) = updates.asked.ask(self.browser.install.in_dist());
-        if send && updates.asks.send(()).is_err() {
+        if send && updates.asks.send(Ask::Check).is_err() {
             updates.asked.stopped();
             self.editor.message("Browser: the updater has stopped");
         } else {
@@ -492,6 +522,7 @@ impl App {
     pub(super) fn browser_updater_ended(&mut self) {
         // What the header said of it goes.
         self.request_redraw();
+        self.theme_font_updater_ended();
         if let Some(updates) = &mut self.browser.updates
             && updates.asked.stopped()
         {

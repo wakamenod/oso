@@ -16,6 +16,7 @@
 //! Must not depend on: `crate`, the root, which only wires.
 
 mod aside;
+mod fonts;
 mod install;
 mod list;
 mod note;
@@ -29,6 +30,9 @@ mod trial;
 mod unpack;
 mod whole;
 
+pub use fonts::{
+    FontError, Installed, Package, fetch_font, font_package, font_repository, unfinished_fonts,
+};
 pub use install::{
     DISTRIBUTION_SAYS, Step, Waiting, confirm, installed_version, is_distribution, own_bundle,
     stage, waiting,

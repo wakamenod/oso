@@ -169,6 +169,32 @@ pub fn load_both(font: &Font) -> (Box<dyn TextSystem>, Box<dyn TextSystem>, Used
     (base, load(&font.at(font.scale() * HEADING_SCALE)), used)
 }
 
+/// What to say of the `families` the theme `theme` names, as [`said`] does. Its first, before
+/// others, is one made for oso that no one can get by themselves: the line names it only where
+/// this oso can download it, `fetchable` (ADR 0377).
+pub fn said_of_theme(
+    theme: &str,
+    families: &Families,
+    used: &Used,
+    fetchable: bool,
+) -> Option<String> {
+    let by = format!("{theme}'s font");
+    let named = families.as_deref()?;
+    let family = used.family()?;
+    if names(families, family) {
+        return said(&by, families, used);
+    }
+    let missing = match named {
+        [_, plain @ ..] if !fetchable && !plain.is_empty() => plain,
+        all => all,
+    };
+    let verb = if missing.len() == 1 { "is" } else { "are" };
+    let missing = missing.join(", ");
+    Some(format!(
+        "{by}: {missing} {verb} not installed; using {family}"
+    ))
+}
+
 /// What to say of the `families` that `by` names, `[ui] font` or a theme, once a font loaded
 /// that they were tried for, if anything: that none is installed, or the one used is not
 /// monospaced (ADR 0337).
@@ -295,7 +321,8 @@ mod tests {
         );
     }
 
-    /// A theme's font missing, `[ui] font`'s is drawn in, and named (ADR 0376).
+    /// A theme's font missing, `[ui] font`'s is drawn in, and named (ADR 0376); the family no one
+    /// can get by themselves only where this oso can download it (ADR 0377).
     #[test]
     fn a_missing_font_of_a_theme_says_what_is_used_instead() {
         let named = |families: &[&str]| -> Families {
@@ -305,13 +332,31 @@ mod tests {
             family: "Monaco".to_owned(),
             monospaced: true,
         };
-        let theme = named(&["One", "Two"]);
+        let line = |families: &[&str]| said_of_theme("dracula", &named(families), &used, false);
         assert_eq!(
-            said("dracula's font", &theme, &used).unwrap(),
-            "dracula's font: none of \"One\", \"Two\" is installed; using Monaco"
+            line(&["JB Mono Square", "JetBrains Mono"]).unwrap(),
+            "dracula's font: JetBrains Mono is not installed; using Monaco"
         );
-        assert_eq!(said("dracula's font", &named(&["monaco"]), &used), None);
-        assert_eq!(said("dracula's font", &theme, &Used::Nothing), None);
+        assert_eq!(
+            line(&["One", "Two", "Three"]).unwrap(),
+            "dracula's font: Two, Three are not installed; using Monaco"
+        );
+        assert_eq!(
+            line(&["One"]).unwrap(),
+            "dracula's font: One is not installed; using Monaco"
+        );
+        assert_eq!(line(&["JB Mono Square", "monaco"]), None);
+        let theme = named(&["JB Mono Square", "JetBrains Mono"]);
+        assert_eq!(
+            said_of_theme("dracula", &theme, &used, true).unwrap(),
+            "dracula's font: JB Mono Square, JetBrains Mono are not installed; using Monaco"
+        );
+        let plain = named(&["JB Mono Square", "monaco"]);
+        for fetchable in [false, true] {
+            let said = |theme, used| said_of_theme("dracula", theme, used, fetchable);
+            assert_eq!(said(&plain, &used), None, "its plain font is drawn in");
+            assert_eq!(said(&theme, &Used::Nothing), None);
+        }
     }
 
     #[cfg(target_os = "macos")]

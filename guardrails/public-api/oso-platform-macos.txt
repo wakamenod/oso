@@ -367,6 +367,7 @@ pub const oso_platform::file_meta::MAX_DEPTH: usize
 pub fn oso_platform::file_meta::clear_access_list_at(&std::path::Path) -> std::io::error::Result<()>
 pub fn oso_platform::file_meta::clone_tree(&std::path::Path, &std::path::Path) -> std::io::error::Result<()>
 pub fn oso_platform::file_meta::create_private(&std::path::Path) -> std::io::error::Result<std::fs::File>
+pub fn oso_platform::file_meta::free_space(&std::path::Path) -> std::io::error::Result<u64>
 pub fn oso_platform::file_meta::group_name(u32) -> core::option::Option<alloc::string::String>
 pub fn oso_platform::file_meta::open_for_reading(&std::path::Path) -> std::io::error::Result<core::option::Option<(std::fs::File, std::fs::Metadata)>>
 pub fn oso_platform::file_meta::open_for_writing(&std::path::Path) -> std::io::error::Result<std::fs::File>
@@ -421,6 +422,7 @@ pub fn oso_platform::keychain::Secret::fmt(&self, &mut core::fmt::Formatter<'_>)
 impl core::ops::drop::Drop for oso_platform::keychain::Secret
 pub fn oso_platform::keychain::Secret::drop(&mut self)
 pub fn oso_platform::keychain::generic_password(&str) -> core::result::Result<core::option::Option<oso_platform::keychain::Item>, oso_platform::keychain::KeychainError>
+pub fn oso_platform::keychain::generic_password_account(&str) -> core::result::Result<core::option::Option<alloc::string::String>, oso_platform::keychain::KeychainError>
 pub mod oso_platform::library
 pub struct oso_platform::library::Library
 impl oso_platform::library::Library
@@ -1062,8 +1064,10 @@ pub fn oso_platform::text::NullTextSystem::metrics(&self) -> oso_platform::text:
 pub fn oso_platform::text::NullTextSystem::monospaced(&self) -> bool
 pub fn oso_platform::text::NullTextSystem::rasterize(&mut self, oso_platform::text::GlyphKey) -> core::option::Option<oso_platform::text::GlyphBitmap>
 pub fn oso_platform::text::NullTextSystem::shape(&mut self, &str, oso_platform::text::FontStyle, &mut alloc::vec::Vec<oso_platform::text::ShapedGlyph>)
+pub fn oso_platform::text::is_installed(&str) -> bool
 pub fn oso_platform::text::load(&oso_platform::text::FontRequest<'_>, f64) -> core::result::Result<alloc::boxed::Box<dyn oso_platform::text::TextSystem>, oso_platform::text::TextError>
 pub fn oso_platform::text::monospaced_families() -> alloc::vec::Vec<alloc::string::String>
+pub fn oso_platform::text::on_fonts_changed(alloc::boxed::Box<(dyn core::ops::function::Fn() + core::marker::Send + core::marker::Sync)>)
 pub mod oso_platform::thread_time
 pub fn oso_platform::thread_time::now() -> core::option::Option<core::time::Duration>
 pub mod oso_platform::window
