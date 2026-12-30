@@ -40,7 +40,7 @@ fn unbase64(text: &str) -> Vec<u8> {
 }
 
 /// The picture a reply carries, checked against its own `width` and `height`.
-fn picture(reply: &Value) -> Png {
+pub(super) fn picture(reply: &Value) -> Png {
     let png = Png::parse(&unbase64(reply["image"].as_str().expect("an image")))
         .unwrap_or_else(|e| panic!("the picture: {e}"));
     assert_eq!(u64::from(png.width), reply["width"].as_u64().unwrap());

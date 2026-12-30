@@ -14,9 +14,10 @@ use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::Duration;
 
-use super::live::Came;
+use super::live::{Blind, Came, Sight};
 use super::simctl::{Device, Failed, Handle, Kind, Power, Simctl, Udid, Way};
 use super::stills::Stills;
+use crate::channel::Reply;
 use crate::saver::save_new;
 
 /// How long oso's exit waits for the thread to take its directory away.
@@ -84,6 +85,10 @@ pub(in crate::app) enum Told {
     Pasted(Udid, Result<(), &'static str>),
     /// What came of the device's live picture of this run, which the frames' thread tells.
     Live(Udid, u64, Came),
+    /// What an agent's look of this number saw of the device, which that thread tells too.
+    Looked(Udid, u64, Result<Sight, Blind>),
+    /// The answer to the look of this number is made.
+    Answer(u64, Reply),
 }
 
 /// The thread, as the UI thread holds it.

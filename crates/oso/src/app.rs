@@ -36,6 +36,8 @@ mod done_word;
 mod draw;
 mod enghi;
 mod events;
+#[cfg(target_os = "macos")]
+mod fence;
 mod files;
 mod flash;
 mod flutter;

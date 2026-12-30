@@ -13,8 +13,8 @@ use oso_core::window::DockSlot;
 use oso_render::{Bands, Image, Layer, Lift, Pane, PaneContent, PaneId, PaneRows, Rules};
 
 use super::{
-    MAX_SIDE, NO_WINDOW, NOTHING, PAGE, PAINT, Pace, Rect, TOO_DETAILED, covers, encoded, fitted,
-    in_picture, painted, plan, scaled,
+    MAX_SIDE, MIN_WIDTH, NO_WINDOW, NOTHING, PAGE, PAINT, Pace, Rect, TOO_DETAILED, covers,
+    encoded, fitted, in_picture, painted, plan, scaled,
 };
 use crate::channel::png;
 
@@ -495,17 +495,17 @@ fn noise(width: u32, height: u32) -> Vec<u8> {
 fn a_picture_past_its_size_is_made_again_smaller_then_refused() {
     let (width, height) = (1280, 16);
     let rgb = noise(width, height);
-    let whole = encoded(&rgb, (width, height), usize::MAX).unwrap();
+    let whole = encoded(&rgb, (width, height), (usize::MAX, MIN_WIDTH)).unwrap();
     assert_eq!((whole.width, whole.height), (1280, 16));
     // Room for three quarters of it but not all of it: one step down.
     let smaller = png::encode_rgb(960, 12, &scaled(&rgb, (width, height), (960, 12)));
     let room = super::base64_len(smaller.len());
     assert!(room < super::base64_len(whole.png.len()));
-    let stepped = encoded(&rgb, (width, height), room).unwrap();
+    let stepped = encoded(&rgb, (width, height), (room, MIN_WIDTH)).unwrap();
     assert_eq!((stepped.width, stepped.height), (960, 12));
     // No room at any width down to the narrowest.
     assert_eq!(
-        encoded(&rgb, (width, height), 64).unwrap_err(),
+        encoded(&rgb, (width, height), (64, MIN_WIDTH)).unwrap_err(),
         TOO_DETAILED
     );
 }

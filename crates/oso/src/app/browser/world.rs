@@ -17,6 +17,9 @@ use oso_browser::{Cef, PageId};
 use serde_json::Value;
 
 use super::super::App;
+/// A word for one session of hints, of a page's text, of an agent's read or act, of a find or
+/// of a submit that a page cannot guess.
+pub(super) use super::super::fence::word as nonce;
 
 /// The most bytes of the frame's or the world's answer read, on the UI thread.
 const MOST_WORLD: usize = 64 << 10;
@@ -286,17 +289,6 @@ fn judge<S: Copy>(
 /// The context of the world a `Page.createIsolatedWorld` answer made.
 fn context_of(answer: &Value) -> Option<i64> {
     answer.get("executionContextId").and_then(Value::as_i64)
-}
-
-/// A word for one session of hints, of a page's text, of an agent's read or act, of a find or
-/// of a submit that a page cannot guess: the standard library's hasher, whose keys are random for each
-/// process, over the time now.
-pub(super) fn nonce() -> String {
-    use std::hash::{BuildHasher, Hasher};
-    let mut hasher = std::collections::hash_map::RandomState::new().build_hasher();
-    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
-    hasher.write_u128(now.map_or(0, |since| since.as_nanos()));
-    format!("{:016x}", hasher.finish())
 }
 
 /// The main frame's id in a `Page.getFrameTree` answer.

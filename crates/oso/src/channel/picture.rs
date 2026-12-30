@@ -336,7 +336,7 @@ fn painted(image: &Image, copy: Rect, shown: &[Rect], covers: &[Rect]) -> Result
 }
 
 /// The size `width` x `height` takes to fit `most` on its longer side, never larger.
-fn fitted(width: u32, height: u32, most: u32) -> (u32, u32) {
+pub fn fitted(width: u32, height: u32, most: u32) -> (u32, u32) {
     let longer = width.max(height);
     if longer <= most {
         return (width, height);
@@ -390,19 +390,23 @@ fn base64_len(len: usize) -> usize {
 
 /// A picture's PNG and its size.
 #[derive(Debug)]
-struct Encoded {
-    png: Vec<u8>,
-    width: u32,
-    height: u32,
+pub struct Encoded {
+    pub png: Vec<u8>,
+    pub width: u32,
+    pub height: u32,
 }
 
 /// `rgb`, `width` x `height`, as a PNG at most [`MAX_SIDE`] on a side, made again at three
-/// quarters of the size while its base64 is past `most` bytes, down to [`MIN_WIDTH`] wide.
+/// quarters of the size while its base64 is past `most` bytes, down to `least` wide.
 ///
 /// # Errors
 ///
 /// [`TOO_DETAILED`] past that.
-fn encoded(rgb: &[u8], (width, height): (u32, u32), most: usize) -> Result<Encoded, &'static str> {
+pub fn encoded(
+    rgb: &[u8],
+    (width, height): (u32, u32),
+    (most, least): (usize, u32),
+) -> Result<Encoded, &'static str> {
     let (mut to_width, mut to_height) = fitted(width, height, MAX_SIDE);
     loop {
         let pixels = scaled(rgb, (width, height), (to_width, to_height));
@@ -415,7 +419,7 @@ fn encoded(rgb: &[u8], (width, height): (u32, u32), most: usize) -> Result<Encod
             });
         }
         let narrower = to_width * 3 / 4;
-        if narrower < MIN_WIDTH {
+        if narrower < least {
             return Err(TOO_DETAILED);
         }
         to_height =
@@ -553,7 +557,7 @@ impl PictureJob {
         let covers: Vec<Rect> = covers.into_iter().chain(plan.hidden).collect();
         let rgb = painted(&image, plan.copy, &plan.shown, &covers)?;
         let size = (plan.copy.width, plan.copy.height);
-        let picture = encoded(&rgb, size, MAX_BASE64)?;
+        let picture = encoded(&rgb, size, (MAX_BASE64, MIN_WIDTH))?;
         // What ADR 0259 asks the implementation to measure: the scaled path, off the UI thread.
         log::debug!(
             "agent picture: {}x{} copied, {}x{} sent, {} bytes; read back in {read:?}, \

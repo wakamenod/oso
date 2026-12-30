@@ -34,6 +34,11 @@ pub(super) fn listed_tools() -> Vec<&'static str> {
             "session_report_read",
         ],
         browser(&["browser_pages", "browser_read", "browser_screenshot"]),
+        if super::super::device_tools::DEVICES {
+            vec!["device_look"]
+        } else {
+            Vec::new()
+        },
         vec![
             "look",
             "change",

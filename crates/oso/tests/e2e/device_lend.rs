@@ -22,11 +22,11 @@ fn header_says(app: &mut App, lent: bool) {
 }
 
 impl Flow {
-    fn header_says(&mut self, lent: bool) {
+    pub(super) fn header_says(&mut self, lent: bool) {
         header_says(&mut self.app, lent);
     }
 
-    fn echo_says(&mut self, wanted: &str) {
+    pub(super) fn echo_says(&mut self, wanted: &str) {
         self.app.wait_for(wanted, |state| {
             (state["echo"].as_str()).is_some_and(|echo| echo.contains(wanted))
         });
@@ -45,7 +45,7 @@ impl Flow {
             .to_owned()
     }
 
-    fn lends(&mut self) {
+    pub(super) fn lends(&mut self) {
         self.asks();
         self.app.send_keys("y");
         self.echo_says("iPhone 17 is lent to ");

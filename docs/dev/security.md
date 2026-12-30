@@ -1127,8 +1127,9 @@ features beyond the browser (T11).
 - A device's live picture ([ADR 0357](adr/0357-a-device-pane.md), step 2) comes from a helper of oso's, a
   process of its own, which `oso-device` starts and speaks to. oso looks for it only beside its own
   executable, where links lead, and starts it only for a device whose buffer the person opened, while a
-  window shows it and oso's window is not covered or minimised, also after a restart. No project, file or
-  agent starts it. It gets the device's UDID, the path of the Xcode that `DEVELOPER_DIR` or `xcode-select`
+  window shows it and oso's window is not covered or minimised, also after a restart. No project or file
+  starts it, and an agent only by a look at a device lent to it, for that look and at most 10 s. It gets the
+  device's UDID, the path of the Xcode that `DEVELOPER_DIR` or `xcode-select`
   names, the base variables, its channel and no shell. oso trusts nothing it says. It refuses a side over 4,096 pixels, a row shorter than its
   pixels and a frame over 64 MiB before it makes any memory. It makes the memory itself, with no name and a
   size that cannot change, and maps it only to read. Each frame is copied out within its bounds, so a
@@ -1141,7 +1142,7 @@ features beyond the browser (T11).
 - **Touching a device** (ADR 0357, step 3): the person's mouse, wheel and two commands (`Reach::Person`) reach
   a live device through the helper's channel, as a point of its screen or one of two buttons. Only a device
   whose window shows it live is touched, and nothing is touched while oso has not the focus or a prompt is
-  open. An agent has no way to touch or turn a device.
+  open. An agent has no way to touch or turn a device, a lent one included.
 - **Typing on a device** (ADR 0357, step 4): while the person has handed the keys over with `i` or `RET`, what
   they type goes through oso and the helper to the device, passwords included. oso cannot tell a password from
   other text, so the device's buffer counts as one that may hold secrets for all that time, whether or not a
@@ -1149,14 +1150,16 @@ features beyond the browser (T11).
   records a key, and the dev socket gives no picture and no timing. No key is held on the device: each is sent
   as a whole press. oso keeps the keys that wait, at most 64, in memory only, and drops them when the device
   is hidden, the keys go back to oso or oso ends. A restart carries none and gives the keys back to oso. The
-  header and a ring around the device show who has the keys. **What is left:** the person may type a password
+  header and a ring around the device show who has the keys. **One exception** (the author, 2026-12-29): an
+  agent the device is lent to may look at its screen also during that time, as under "Lending a device".
+  **What is left:** the person may type a password
   while oso has the keys, where letters run the buffer's commands; they reach no log and show as `<hidden>`
   too. macOS's own report of a crash could hold the code of one key.
 - **Hint letters on a device** (ADR 0357, step 5): at the person's `f` in a live device's buffer
   (`Reach::Person`), the helper asks the simulator's own accessibility service where the front app has something
   to press. It asks for places and kinds only, never for a label, a value or a name, so this step asks for no
   text of the screen, and none reaches oso. The helper can answer a second question, with names (step 7), which
-  no part of oso asks yet: of a password field it asks the kind and place alone, and the value of another field stays in
+  oso asks only for a look at a lent device: of a password field it asks the kind and place alone, and the value of another field stays in
   the helper, to leave out each name on, in or around the field that holds it or a part of it. The Mac's Accessibility
   permission is not asked for. The questions and answers are objects of a private framework of macOS's, which the
   helper loads from the system's own folder, that only the system can write. An answer comes from the simulator and is
@@ -1177,7 +1180,22 @@ features beyond the browser (T11).
   device live. The loan is of one device to one connection, which has one at a time. It ends when the person ends it,
   the buffer is killed, the device goes off, the agent leaves, the channel stops, and at a restart. Each loan and its
   end is a row in `*Device log*`, withheld from agents, with the agent's name, the device's, and nothing of what it
-  shows. An agent cannot ask for a loan. **A loan gives nothing yet:** no tool of an agent's looks at a device.
+  shows. An agent cannot ask for a loan.
+- **Looking at a lent device** (ADR 0357, step 7) is the tool `device_look`. It gives the picture, without hint
+  letters, and the elements with their kinds, places and names, to the connection that has the loan and to no other: one
+  without a loan is told only that none is lent to it. A loan that ends during a look gives nothing. **The agent
+  may look also while the device has the person's keys, or its hint letters are on** (the author, 2026-12-29): it can
+  then see text as it is typed, the last character of a password, which iOS shows for a moment, and a code from a
+  message. That is the one way out of a device's buffer while it counts as one that may hold secrets. No answer says who
+  has the keys or that a key came, and the log, the echo area, the recent keys, the dev socket and oso's own pictures
+  stay as under "Typing on a device", for the borrower too. As elements it gets no value of a field, no word of a
+  password field and no key of the device's keyboard; the picture may show them. The elements are outside text: the
+  helper cuts each name to 160 bytes, oso cleans them, takes at most 500, and fences them as a page's text. While no
+  window shows the device, a look starts a helper for itself, takes one picture and ends it; nothing is written to disk.
+  An agent has one look at a time and at most two a second. Each look is a row in `*Device log*`: the agent, the device,
+  what it asked for and whether a window showed it, and nothing of what was seen. A look cannot touch or type, boot,
+  shut down, erase or install, open an address, or read the pasteboard. **What is left:** oso cannot tell what a device
+  is signed in to; an agent keeps what it saw; and one with a shell can run `simctl` itself.
 - **Pasting to a device** (ADR 0357, step 4) runs only by the person's `device-paste`. It reads the newest
   kill, or the Mac's clipboard if another app wrote it later. oso reads the clipboard only then, and only its text.
   macOS gives a text only whole; oso keeps one of at most 1 MiB, and lets a longer one go at once and refuses the

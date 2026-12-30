@@ -407,6 +407,15 @@ impl Shown {
         self.becomes(State::Gone);
     }
 
+    /// An agent's look, which can see it while no window does, found it off or gone.
+    pub(super) fn found(&mut self, off: bool) {
+        if off {
+            self.is_off();
+        } else {
+            self.is_gone();
+        }
+    }
+
     /// Its state is `state` now: the last picture goes, never to be taken for the device as it is,
     /// and no still comes by itself.
     pub(super) fn becomes(&mut self, state: State) {

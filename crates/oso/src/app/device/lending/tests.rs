@@ -12,6 +12,7 @@ use super::super::simctl::Udid;
 use super::{Asked, Devices, Lending, Loan, State, question};
 use crate::app::input::{DEAF, drops};
 use crate::channel::Connection;
+use crate::channel::picture::Pace;
 
 fn agent(number: u64) -> Connection {
     Connection { run: 1, number }
@@ -23,6 +24,7 @@ fn loan(buffer: BufferId, number: u64) -> Loan {
         device: format!("iPhone {number}"),
         agent: format!("session {number}"),
         connection: agent(number),
+        looks: Pace::default(),
     }
 }
 
@@ -60,13 +62,13 @@ fn a_loan_is_found_by_its_device_and_by_its_agent_alone() {
         loans: vec![loan(one, 1)],
         asked: None,
     };
-    assert_eq!(lending.of_buffer(one), lending.of_agent(agent(1)));
     assert!(lending.of_buffer(one).is_some());
-    assert_eq!(lending.of_buffer(other), None);
+    assert!(lending.of_buffer(other).is_none());
+    assert_eq!(lending.lent_to(agent(1)), Some(one));
     // Another run of the channel numbers its connections anew.
     let another = Connection { run: 2, number: 1 };
     assert_eq!(
-        (lending.of_agent(agent(2)), lending.of_agent(another)),
+        (lending.lent_to(agent(2)), lending.lent_to(another)),
         (None, None)
     );
 }

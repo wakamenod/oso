@@ -1,4 +1,4 @@
-//! oso's fake device helper, for tests only (ADR 0357, steps 2 to 5): it speaks the device
+//! oso's fake device helper, for tests only (ADR 0357, steps 2 to 7): it speaks the device
 //! helper's protocol over its descriptor 3, with a made-up picture, and reaches no simulator. A
 //! binary of dev builds only, so it never ships (`just release-safety`).
 //!
@@ -19,6 +19,10 @@
 //! Or `waits`, until it says otherwise, or `missing`, `silent` or `busy`. With no such file there is
 //! nothing to press. `device-still` says of the look before a tap `gone`, `silent` or `waits`; with no such
 //! file the thing is still there. `device-searched` gets a line for each search, look and leave.
+//!
+//! What an agent's look finds is in the file `device-names` (step 7), a thing a line: `button Sign in`,
+//! `field Name` or `password`, one below the other. Or `waits`, or `stopped`, as for the person's own
+//! search. With no such file there is nothing. `device-searched` gets `names` and `leave names`.
 //!
 //! `device-log` beside it gets a line at each start, `started` with its process ID and arguments.
 //! `device-touched` gets one for each touch, as `down 50 25`, its place in hundredths of the
@@ -41,7 +45,8 @@ mod macos {
     use oso_device::channel::Channel;
     use oso_device::limits::Layout;
     use oso_device::message::{
-        Asked, NoElements, PART_PLACES, PROTOCOL_VERSION, Part, Place, Point, Told, Words,
+        Asked, Kind, Name, Named, NamesPart, NoElements, PART_PLACES, PROTOCOL_VERSION, Part,
+        Place, Point, Told, Words,
     };
     use oso_platform::control::ControlStream;
     use oso_platform::shared_map::SharedMapWriter;
@@ -93,6 +98,8 @@ mod macos {
     struct Searches {
         search: Option<u32>,
         look: Option<(u32, u16)>,
+        /// An agent's.
+        names: Option<u32>,
     }
 
     impl Searches {
@@ -108,6 +115,14 @@ mod macos {
                     format!("look {at}")
                 }
                 Asked::Leave { .. } => "leave".to_owned(),
+                Asked::Names { look } => {
+                    self.names = Some(look);
+                    "names".to_owned()
+                }
+                Asked::LeaveNames { .. } => {
+                    self.names = None;
+                    "leave names".to_owned()
+                }
                 _ => return Ok(false),
             };
             let log = std::fs::File::options()
@@ -132,6 +147,15 @@ mod macos {
                 self.look = None;
                 channel.tell(&Told::Still { search, at, there })?;
             }
+            if let Some(look) = self.names {
+                let found = word("device-names");
+                if found.trim() != "waits" {
+                    self.names = None;
+                    for part in names(found.trim()) {
+                        channel.tell(&Told::Names { look, part })?;
+                    }
+                }
+            }
             let Some(search) = self.search else {
                 return Ok(());
             };
@@ -145,6 +169,46 @@ mod macos {
             }
             Ok(())
         }
+    }
+
+    /// What a look tells whose file says `found`.
+    fn names(found: &str) -> Vec<NamesPart> {
+        if found == "stopped" {
+            return vec![NamesPart::Stopped];
+        }
+        let named = |(n, line): (u16, &str)| {
+            let (kind, name) = line.split_once(' ').unwrap_or((line, ""));
+            let kind = match kind {
+                "button" => Kind::Button,
+                "field" => Kind::Field,
+                "password" => Kind::PasswordField,
+                _ => Kind::Text,
+            };
+            let part = |of: u16| of * 655;
+            let from = Point {
+                x: part(10),
+                y: part(10 + n * 10),
+            };
+            let to = Point {
+                x: part(90),
+                y: part(15 + n * 10),
+            };
+            Some(NamesPart::One(Named {
+                place: Place::new(from, to, kind.is_field())?,
+                kind,
+                name: Name::new(name),
+                on: None,
+                chosen: false,
+                disabled: false,
+            }))
+        };
+        let last = NamesPart::Last {
+            whole: true,
+            moved: false,
+        };
+        ((0..).zip(found.lines()).filter_map(named))
+            .chain([last])
+            .collect()
     }
 
     /// What a search tells whose file says `found`.

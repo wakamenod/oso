@@ -478,6 +478,7 @@ fn say(what: &str) {
 mod again;
 mod browser_tools;
 mod connecting;
+mod device_tools;
 mod gap;
 mod moving;
 mod permission;

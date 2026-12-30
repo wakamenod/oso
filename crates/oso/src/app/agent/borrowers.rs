@@ -107,11 +107,11 @@ fn in_sight(editor: &Editor) -> impl Iterator<Item = &Window> {
         .filter_map(|(id, _)| editor.window_by_id(*id))
 }
 
-/// Why nothing was lent to `name`, a session whose tools are not connected.
-pub(in crate::app) fn not_connected(name: &str) -> String {
+/// Why nothing was lent to `name`, a session whose tools are not connected: it is to do what `ask`
+/// says, which connects them.
+pub(in crate::app) fn not_connected(name: &str, ask: &str) -> String {
     format!(
-        "Nothing was lent: {name} has not connected its tools yet. Ask it to look at oso's \
-         browser pages, then lend again"
+        "Nothing was lent: {name} has not connected its tools yet. Ask it to {ask}, then lend again"
     )
 }
 
@@ -293,7 +293,7 @@ mod tests {
     #[test]
     fn a_session_not_connected_is_told_what_to_do() {
         assert_eq!(
-            not_connected("session shop"),
+            not_connected("session shop", "look at oso's browser pages"),
             "Nothing was lent: session shop has not connected its tools yet. Ask it to look at \
              oso's browser pages, then lend again"
         );

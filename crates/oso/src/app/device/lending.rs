@@ -21,6 +21,7 @@ use crate::app::agent::borrowers::{Borrower, not_connected};
 use crate::app::input;
 use crate::app::one_line::one_line;
 use crate::channel::Connection;
+use crate::channel::picture::Pace;
 use crate::commands::device::{LEND_ANSWER, LEND_PROMPT, LEND_YES};
 
 /// Said as the question has no room for all it says.
@@ -37,7 +38,7 @@ pub(super) struct Lending {
 }
 
 /// A device's loan to an agent.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Debug)]
 struct Loan {
     buffer: BufferId,
     /// The device's name, which outlives its buffer.
@@ -45,6 +46,8 @@ struct Loan {
     /// The agent's name, which outlives its connection.
     agent: String,
     connection: Connection,
+    /// Its looks: one at a time, and at most two a second, as pictures of oso's window.
+    looks: Pace,
 }
 
 /// What the person is being asked.
@@ -63,6 +66,12 @@ enum Asked {
     },
 }
 
+impl Loan {
+    fn row(&self, time: &str, what: &str) -> String {
+        format!("{time}  {}  {}  {what}", self.agent, self.device)
+    }
+}
+
 impl Lending {
     fn of_buffer(&self, buffer: BufferId) -> Option<&Loan> {
         self.loans.iter().find(|loan| loan.buffer == buffer)
@@ -70,6 +79,28 @@ impl Lending {
 
     fn of_agent(&self, connection: Connection) -> Option<&Loan> {
         (self.loans.iter()).find(|loan| loan.connection == connection)
+    }
+
+    /// The buffer of the device `connection` has.
+    pub(super) fn lent_to(&self, connection: Connection) -> Option<BufferId> {
+        self.of_agent(connection).map(|loan| loan.buffer)
+    }
+
+    /// Notes that a look at the device `buffer` shows begins, or says why none may yet.
+    pub(super) fn takes_look(
+        &mut self,
+        buffer: BufferId,
+        now: Instant,
+    ) -> Result<(), &'static str> {
+        (self.loans.iter_mut().find(|loan| loan.buffer == buffer))
+            .map_or(Ok(()), |loan| loan.looks.start(now))
+    }
+
+    /// That look is over, however it went.
+    pub(super) fn look_over(&mut self, buffer: BufferId) {
+        if let Some(loan) = self.loans.iter_mut().find(|loan| loan.buffer == buffer) {
+            loan.looks.ended();
+        }
     }
 
     /// The question's prompt, and when it opened.
@@ -153,7 +184,7 @@ impl App {
             Err(why) => return self.editor.echo(why),
         };
         let Some(connection) = self.borrower_connection(borrower) else {
-            return self.editor.echo(not_connected(name));
+            return (self.editor).echo(not_connected(name, "call oso's device_look"));
         };
         if let Some(why) = self.has_device(connection, name) {
             return self.editor.echo(why);
@@ -171,6 +202,7 @@ impl App {
                         device,
                         agent: name.clone(),
                         connection,
+                        looks: Pace::default(),
                     },
                     prompt,
                     at: Instant::now(),
@@ -209,6 +241,7 @@ impl App {
             return false;
         };
         let loan = loans.remove(at);
+        self.end_device_looks(buffer);
         self.editor.set_device_lent(buffer, false);
         self.device_logged(&loan, &format!("the loan ended: {why}"));
         (self.editor).echo(format!("The loan of {} ended: {why}", loan.device));
@@ -264,10 +297,18 @@ impl App {
         })
     }
 
+    /// A row of `*Device log*` for the loan of the device `buffer` shows.
+    pub(super) fn device_loan_logged(&mut self, buffer: BufferId, what: &str) {
+        let time = self.agent_log_time();
+        if let Some(loan) = self.devices.lending.of_buffer(buffer) {
+            let row = loan.row(&time, what);
+            self.editor.device_log(&row);
+        }
+    }
+
     /// A row of `*Device log*`: when, the agent, the device, and what happened.
     fn device_logged(&mut self, loan: &Loan, what: &str) {
-        let time = self.agent_log_time();
-        let row = format!("{time}  {}  {}  {what}", loan.agent, loan.device);
+        let row = loan.row(&self.agent_log_time(), what);
         self.editor.device_log(&row);
     }
 }
