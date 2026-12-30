@@ -45,11 +45,13 @@ impl Mark {
     }
 }
 
-/// What the header names `build` by: `dist-9`, or a CEF build's first number, `CEF 158`.
+/// What the header names `build` by: `dist-9`, or a CEF build's first number, `CEF 158`, or a font's
+/// family.
 pub(super) fn short(build: &Build) -> String {
     match build {
         Build::Dist(number) => format!("dist-{number}"),
         Build::Cef(version) => short_cef(version),
+        Build::Font(family) => family.clone(),
     }
 }
 

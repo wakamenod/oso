@@ -154,6 +154,44 @@ impl std::error::Error for KeychainError {}
 ///
 /// Why it could not be read, as a [`KeychainError`].
 pub fn generic_password(service: &str) -> Result<Option<Item>, KeychainError> {
+    let Some(found) = find(service, true)? else {
+        return Ok(None);
+    };
+    let account = account(&found)?;
+    // SAFETY: `found` is a live dictionary; the value is borrowed from it, which outlives its
+    // use here.
+    let data = unsafe { CFDictionaryGetValue(found.0.as_ptr(), kSecValueData) };
+    // SAFETY: the type id is the framework's.
+    if !is_a(data, unsafe { CFDataGetTypeID() }) {
+        return Err(KeychainError::Malformed);
+    }
+    // SAFETY: `data` is a live CFData; its bytes are valid for its length while it lives.
+    let (bytes, length) = unsafe { (CFDataGetBytePtr(data), CFDataGetLength(data)) };
+    let length = usize::try_from(length).map_err(|_| KeychainError::Malformed)?;
+    if bytes.is_null() || length == 0 || length > MOST_SECRET {
+        return Err(KeychainError::Malformed);
+    }
+    // SAFETY: `bytes` holds `length` bytes while `data`, borrowed from `found`, lives.
+    let secret = Secret(unsafe { std::slice::from_raw_parts(bytes, length) }.to_vec());
+    Ok(Some(Item { account, secret }))
+}
+
+/// The account of the generic password whose service is `service`: `None` when there is none.
+/// The password is not asked for, so the keychain asks the person nothing (ADR 0377). It waits
+/// for the keychain, so it is never called on the UI thread.
+///
+/// # Errors
+///
+/// Why it could not be read, as a [`KeychainError`].
+pub fn generic_password_account(service: &str) -> Result<Option<String>, KeychainError> {
+    find(service, false)?
+        .map(|found| account(&found))
+        .transpose()
+}
+
+/// The attributes of the first generic password whose service is `service`, as a dictionary,
+/// with its password too if `password`.
+fn find(service: &str, password: bool) -> Result<Option<Cf>, KeychainError> {
     let service = cf_string(service).ok_or(KeychainError::Malformed)?;
     // SAFETY: each is a constant of the framework, valid for the life of the process.
     let (keys, values) = unsafe {
@@ -174,9 +212,11 @@ pub fn generic_password(service: &str) -> Result<Option<Item>, KeychainError> {
             ],
         )
     };
-    let count = c_long::try_from(keys.len()).map_err(|_| KeychainError::Malformed)?;
-    // SAFETY: `keys` and `values` hold `count` live objects each; the callbacks are the
-    // framework's for CF types, so the dictionary retains them; it is owned by `Cf`.
+    // The last asks for the password: without it, only the attributes come.
+    let count = if password { keys.len() } else { keys.len() - 1 };
+    let count = c_long::try_from(count).map_err(|_| KeychainError::Malformed)?;
+    // SAFETY: `keys` and `values` hold at least `count` live objects each; the callbacks are
+    // the framework's for CF types, so the dictionary retains them; it is owned by `Cf`.
     let query = Cf::new(unsafe {
         CFDictionaryCreate(
             ptr::null(),
@@ -198,39 +238,30 @@ pub fn generic_password(service: &str) -> Result<Option<Item>, KeychainError> {
         CANCELED | AUTH_FAILED | NO_DIALOG => return Err(KeychainError::Refused),
         status => return Err(KeychainError::Failed(status)),
     }
-    let result = result.ok_or(KeychainError::Malformed)?;
-    let found = result.0.as_ptr().cast_const();
-    // SAFETY: `found` is a live object; its type is read before it is used as a dictionary.
-    if unsafe { CFGetTypeID(found) != CFDictionaryGetTypeID() } {
+    let found = result.ok_or(KeychainError::Malformed)?;
+    // SAFETY: the type id is the framework's.
+    if !is_a(found.0.as_ptr(), unsafe { CFDictionaryGetTypeID() }) {
         return Err(KeychainError::Malformed);
     }
-    // SAFETY: `found` is a live dictionary; the values are borrowed from it, which outlives
-    // their use here.
-    let (account, data) = unsafe {
-        (
-            CFDictionaryGetValue(found, kSecAttrAccount),
-            CFDictionaryGetValue(found, kSecValueData),
-        )
-    };
-    let typed = |value: *const c_void, id: c_ulong| -> bool {
-        // SAFETY: `value`, when not null, is a live object borrowed from the dictionary.
-        !value.is_null() && unsafe { CFGetTypeID(value) } == id
-    };
-    // SAFETY: the type ids are the framework's.
-    let (string_id, data_id) = unsafe { (CFStringGetTypeID(), CFDataGetTypeID()) };
-    if !typed(account, string_id) || !typed(data, data_id) {
+    Ok(Some(found))
+}
+
+/// The account in `found`, a dictionary of [`find`]'s.
+fn account(found: &Cf) -> Result<String, KeychainError> {
+    // SAFETY: `found` is a live dictionary; the value is borrowed from it, which outlives its
+    // use here.
+    let account = unsafe { CFDictionaryGetValue(found.0.as_ptr(), kSecAttrAccount) };
+    // SAFETY: the type id is the framework's.
+    if !is_a(account, unsafe { CFStringGetTypeID() }) {
         return Err(KeychainError::Malformed);
     }
-    let account = string(account).ok_or(KeychainError::Malformed)?;
-    // SAFETY: `data` is a live CFData; its bytes are valid for its length while it lives.
-    let (bytes, length) = unsafe { (CFDataGetBytePtr(data), CFDataGetLength(data)) };
-    let length = usize::try_from(length).map_err(|_| KeychainError::Malformed)?;
-    if bytes.is_null() || length == 0 || length > MOST_SECRET {
-        return Err(KeychainError::Malformed);
-    }
-    // SAFETY: `bytes` holds `length` bytes while `data`, borrowed from `result`, lives.
-    let secret = Secret(unsafe { std::slice::from_raw_parts(bytes, length) }.to_vec());
-    Ok(Some(Item { account, secret }))
+    string(account).ok_or(KeychainError::Malformed)
+}
+
+/// Whether `value`, null or a live object, has the type `id`.
+fn is_a(value: *const c_void, id: c_ulong) -> bool {
+    // SAFETY: `value`, when not null, is a live object, as this function's callers keep it.
+    !value.is_null() && unsafe { CFGetTypeID(value) } == id
 }
 
 /// `text` as a CFString.
@@ -276,7 +307,7 @@ impl Drop for Cf {
 
 #[cfg(test)]
 mod tests {
-    use super::{Secret, generic_password};
+    use super::{Secret, generic_password, generic_password_account};
 
     #[test]
     fn a_service_with_no_item_reads_as_none() {
@@ -284,6 +315,8 @@ mod tests {
         // keychain to search, as a runner's may be, gets an error instead, never an item.
         let found = generic_password("io.github.wakamenod.oso.test-no-such-item-7f3a");
         assert!(!matches!(found, Ok(Some(_))), "{found:?}");
+        let account = generic_password_account("io.github.wakamenod.oso.test-no-such-item-7f3a");
+        assert!(!matches!(account, Ok(Some(_))), "{account:?}");
     }
 
     #[test]

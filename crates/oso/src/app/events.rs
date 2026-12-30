@@ -382,6 +382,8 @@ impl App {
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
         self.browser_install_due();
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+        self.theme_font_due();
+        #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
         self.update_mark_due();
         self.start_mark_due();
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]

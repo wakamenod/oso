@@ -63,9 +63,28 @@ pub(super) fn volume_identity(path: &Path) -> io::Result<Option<([u8; 16], u64)>
     Ok(uuid_of(&reply).map(|volume| (volume, meta.ino())))
 }
 
+/// How many bytes this user can still write to the volume of the directory at `path`. It touches
+/// the disk, so it belongs off the UI thread.
+#[cfg(all(feature = "browser", target_os = "macos"))]
+pub(super) fn free_space(path: &Path) -> io::Result<u64> {
+    let volume = volume_of(&std::fs::File::open(path)?)?;
+    Ok(volume.f_bavail.saturating_mul(u64::from(volume.f_bsize)))
+}
+
 /// Whether the open `dir` is on an APFS volume.
 #[cfg(target_os = "macos")]
 fn on_apfs(dir: &std::fs::File) -> io::Result<bool> {
+    let volume = volume_of(dir)?;
+    let name: Vec<u8> = (volume.f_fstypename.iter())
+        .take_while(|&&c| c != 0)
+        .map(|&c| c.cast_unsigned())
+        .collect();
+    Ok(name == b"apfs")
+}
+
+/// What the system says of the volume the open `dir` is on.
+#[cfg(target_os = "macos")]
+fn volume_of(dir: &std::fs::File) -> io::Result<libc::statfs> {
     use std::os::fd::AsRawFd;
     let mut volume = std::mem::MaybeUninit::<libc::statfs>::zeroed();
     // SAFETY: the descriptor is open for the call, and `volume` is this frame's, as large as
@@ -74,12 +93,7 @@ fn on_apfs(dir: &std::fs::File) -> io::Result<bool> {
         return Err(io::Error::last_os_error());
     }
     // SAFETY: the call succeeded, so it wrote the whole of `volume`; it was zeroed before.
-    let volume = unsafe { volume.assume_init() };
-    let name: Vec<u8> = (volume.f_fstypename.iter())
-        .take_while(|&&c| c != 0)
-        .map(|&c| c.cast_unsigned())
-        .collect();
-    Ok(name == b"apfs")
+    Ok(unsafe { volume.assume_init() })
 }
 
 /// Elsewhere there is no identity that a restart keeps yet: Linux and Windows are a later

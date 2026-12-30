@@ -13,14 +13,16 @@ pub enum Build {
     Cef(String),
     /// A dist, by the N of `dist-N`.
     Dist(u32),
+    /// A theme's font, by its family (ADR 0377).
+    Font(String),
 }
 
 impl Build {
-    /// How many checks it passes once it is here: a CEF build its SHA-256 and the unpacking; a
-    /// dist also its signature, with the notarization, and Gatekeeper.
+    /// How many checks it passes once it is here: a CEF build and a font its SHA-256 and the
+    /// unpacking; a dist also its signature, with the notarization, and Gatekeeper.
     fn checks(&self) -> u8 {
         match self {
-            Self::Cef(_) => 2,
+            Self::Cef(_) | Self::Font(_) => 2,
             Self::Dist(_) => 4,
         }
     }

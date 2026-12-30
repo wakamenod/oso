@@ -465,6 +465,13 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   that failed is tried again by itself after three hours (`DistRetry`). B7b's question then
   offers the dist (`app/browser_update/install/offer.rs`), `update::stage_app` moves it to `oso.app.new`, and
   B7b's swap, trial and rollback install it, the note naming it `dist-N`.
+  The same thread looks for and fetches a theme's font
+  (`app/browser_update/theme_font.rs`, `oso_browser::update`'s `fonts`,
+  [ADR 0377](adr/0377-a-themes-font-is-fetched-after-a-yes.md)): the UI thread asks once a run for
+  each family, after a theme is picked and once after a start; on `y` the archive comes as a dist
+  does, against sums compiled in, and its four fonts go into `~/Library/Fonts`, or none does.
+  macOS then tells that the fonts changed (`oso_platform::text::on_fonts_changed`), and
+  `App::reload_missing_font` tries the theme's families again.
   Where an install or the start after a rollback would remove a bundle that a process still
   runs from, a session's host of the build before, `update`'s `aside` keeps it in
   `browser/kept/` until none does (`oso_platform::process::running_from`, ADR 0320).
@@ -748,7 +755,8 @@ null text system: the cursor is drawn on the grid, and no text. See
   installed of the families the theme names, unless `[theme] font` is off
   (`Theme::fonts`, [ADR 0376](adr/0376-themes-from-free-palettes.md)), then of those `[ui] font`
   names, then SF Mono, then Menlo, each tried alone so that the one used is known, at `[ui] font_size`, 13 pt by default. A family named that is missing,
-  or is not monospaced (`TextSystem::monospaced`), is said once (`App::say_font`,
+  or is not monospaced (`TextSystem::monospaced`), is said once (`App::say_font`; of a theme's
+  families, only those the person or this oso can get,
   [ADR 0337](adr/0337-the-font-is-a-setting.md)). A family `set-font` chose is tried before
   them, until the setting changes or the next start; its prompt's rows are listed on a thread
   (`app/fonts/listing.rs`, `text::monospaced_families`,

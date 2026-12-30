@@ -36,6 +36,7 @@ fn load_theme(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     ctx.editor
         .load_theme(name)
         .map_err(|error| CommandError::new(error.to_string()))?;
+    picked(ctx);
     ctx.request_redraw();
     Ok(())
 }
@@ -44,8 +45,20 @@ fn toggle_theme(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     if !ctx.editor.toggle_theme() {
         return Err(CommandError::new("No theme to switch to"));
     }
+    picked(ctx);
     ctx.request_redraw();
     Ok(())
+}
+
+/// Tells the host, in a build that can download a theme's font, that the person picked one.
+fn picked(ctx: &mut Ctx<'_>) {
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    ctx.editor
+        .request_browser(oso_core::editor::BrowserRequest::ThemeFont(
+            oso_core::editor::ThemeFontRequest::Picked,
+        ));
+    #[cfg(not(all(feature = "browser", target_os = "macos", target_arch = "aarch64")))]
+    let _ = ctx;
 }
 
 #[cfg(test)]

@@ -298,6 +298,28 @@ pub fn monospaced_families() -> Vec<String> {
     }
 }
 
+/// Whether a font of the family named `family` is installed; never where no text backend
+/// exists. It may read the font, so call it off the UI thread.
+pub fn is_installed(family: &str) -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        coretext::families::is_installed(family)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = family;
+        false
+    }
+}
+
+/// Calls `tell` whenever the installed fonts change, for as long as this process lives, on the
+/// thread the system tells it on: the main one, while its run loop runs (ADR 0377). Call it
+/// once.
+#[cfg(target_os = "macos")]
+pub fn on_fonts_changed(tell: Box<dyn Fn() + Send + Sync>) {
+    coretext::changes::on_fonts_changed(tell);
+}
+
 /// A text system that shapes nothing: for systems without a backend, or
 /// when no font could be loaded. The grid still has cells, so a cursor can
 /// be drawn.

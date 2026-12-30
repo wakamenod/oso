@@ -64,6 +64,9 @@ pub(super) trait Get {
 /// `/usr/bin/curl`.
 pub(super) struct Curl;
 
+/// `/usr/bin/curl`, ended once this says so (a font's download, ADR 0377).
+pub(super) struct CurlUntil<'a>(pub(super) &'a dyn Fn() -> bool);
+
 impl Get for Curl {
     fn get(
         &self,
@@ -74,7 +77,29 @@ impl Get for Curl {
         headers: &Path,
         grew: &dyn Fn(u64),
     ) -> Result<(), String> {
-        crate::fetching::fetch_configured(config.expose(), limit, seconds, into, headers, grew)
+        CurlUntil(&|| false).get(config, limit, seconds, into, headers, grew)
+    }
+}
+
+impl Get for CurlUntil<'_> {
+    fn get(
+        &self,
+        config: &Secret,
+        limit: u64,
+        seconds: u32,
+        into: &Path,
+        headers: &Path,
+        grew: &dyn Fn(u64),
+    ) -> Result<(), String> {
+        crate::fetching::fetch_configured(
+            config.expose(),
+            limit,
+            seconds,
+            into,
+            headers,
+            grew,
+            self.0,
+        )
     }
 }
 
@@ -87,6 +112,22 @@ impl Get for Curl {
 /// Why it could not be read.
 pub(super) fn token_item() -> Result<Option<Item>, KeychainError> {
     keychain::generic_password(TOKEN_SERVICE)
+}
+
+/// The repository the keychain item for [`TOKEN_SERVICE`] names, or `None` when there is no such
+/// item: its account alone, never its password, so the keychain asks the person nothing
+/// (ADR 0377). It still waits for the keychain, so never on the UI thread.
+///
+/// # Errors
+///
+/// Why it could not be read, or that the account is no repository.
+pub(super) fn token_repository() -> Result<Option<String>, String> {
+    match keychain::generic_password_account(TOKEN_SERVICE) {
+        Ok(Some(account)) if is_repository(&account) => Ok(Some(account)),
+        Ok(Some(_)) => Err("its account is not a repository, as OWNER/NAME".to_owned()),
+        Ok(None) => Ok(None),
+        Err(e) => Err(e.to_string()),
+    }
 }
 
 /// The keychain item's account and password as a repository and a token, if they have the

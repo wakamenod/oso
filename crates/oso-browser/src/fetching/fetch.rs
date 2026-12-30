@@ -55,6 +55,7 @@ impl Fetch for Curl {
             path: into,
             most: limit,
             grew,
+            stop: &|| false,
         };
         match run_with(CURL, &args, cwd, &watch, most, None)? {
             Ended::Exited(0) => Ok(()),
@@ -71,7 +72,8 @@ impl Fetch for Curl {
 /// `limit` bytes in at most `seconds`, with the answer's headers written to `headers`. The
 /// configuration goes to curl's standard input, never its arguments or environment, and
 /// curl's arguments are kept out of the log. A redirect is not followed: the caller reads it
-/// from `headers`. `grew` is told now and then how many bytes are there.
+/// from `headers`. `grew` is told now and then how many bytes are there, and `stop` asked
+/// whether to end curl, which is then said to have ended by a signal.
 ///
 /// # Errors
 ///
@@ -83,6 +85,7 @@ pub(crate) fn fetch_configured(
     into: &Path,
     headers: &Path,
     grew: &dyn Fn(u64),
+    stop: &dyn Fn() -> bool,
 ) -> Result<(), String> {
     let args = configured_arguments(limit, seconds, into, headers);
     let cwd = into.parent().ok_or("no directory to fetch into")?;
@@ -91,6 +94,7 @@ pub(crate) fn fetch_configured(
         path: into,
         most: limit,
         grew,
+        stop,
     };
     match run_with(CURL, &args, cwd, &watch, most, Some(config))? {
         Ended::Exited(0) => Ok(()),

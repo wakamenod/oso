@@ -97,6 +97,7 @@ pub(crate) fn run(
         path: watched,
         most: bytes,
         grew: &|_| {},
+        stop: &|| false,
     };
     run_with(program, args, cwd, &watch, limit, None)
 }
@@ -109,6 +110,8 @@ pub(crate) struct Watch<'a> {
     pub(crate) most: u64,
     /// Told how many bytes it holds, at each look.
     pub(crate) grew: &'a dyn Fn(u64),
+    /// Asked at each look whether to end the run.
+    pub(crate) stop: &'a dyn Fn() -> bool,
 }
 
 /// As [`run`], looking at what `watch` says, with `input`, when given, written to the program's standard input and closed;
@@ -149,6 +152,7 @@ pub(crate) fn run_said(
         path: cwd,
         most: u64::MAX,
         grew: &|_| {},
+        stop: &|| false,
     };
     bounded(program, args, cwd, &watch, limit, None, true)
 }
@@ -217,7 +221,10 @@ fn bounded(
         }
         let holds = size(watch.path);
         (watch.grew)(holds);
-        let over = if started.elapsed() > limit {
+        let over = if (watch.stop)() {
+            // As its end by a signal, which it is: the caller knows that it asked.
+            Some(Ended::Signalled)
+        } else if started.elapsed() > limit {
             Some(Ended::TooLong)
         } else if holds > watch.most {
             Some(Ended::TooLarge)
@@ -362,6 +369,7 @@ mod tests {
             path: &file,
             most: u64::MAX,
             grew: &|bytes| most.set(bytes),
+            stop: &|| false,
         };
         let looked = run_with(
             "/bin/sleep",

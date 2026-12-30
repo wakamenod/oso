@@ -3207,7 +3207,8 @@ own colours, some of them fainter than in oso's own themes:
 
 Every theme but `dark`, `light` and `dusk` names a font, and it goes before the one `[ui] font` names.
 oso comes with none of them: it uses the first one here that you have installed. If you have none, it
-says so once and uses your own font. The first of each has Japanese too, two characters wide.
+says so once, names what you can install, and uses your own font. The first of each has Japanese
+too, two characters wide.
 
 | Theme | Fonts |
 |---|---|
@@ -3220,7 +3221,20 @@ says so once and uses your own font. The first of each has Japanese too, two cha
 | `cyberdream` | Geist Mono Square, Geist Mono |
 | `everforest-dark-hard` | BIZ UDGothic |
 
-To keep your own font in every theme:
+The fonts whose name has `Square` in it are not public. An oso whose Mac has the token for its
+updates can download them: when you pick a theme whose font is missing, and once after a start in
+one, it asks
+
+```text
+Download JB Mono Square, the font of dracula? 16 MB from OWNER/DISTS on github.com, 72 MB in ~/Library/Fonts
+```
+
+`y` downloads the font, checks it and installs it for all programs; the text changes to it when it is
+there. No file of yours is overwritten. After `n`, oso does not ask about that font again until its next
+start. `M-x theme-font-install` asks at any time, and `M-x theme-font-cancel` stops a download. If you
+installed the font by hand, oso finds it by its name and asks nothing.
+
+To keep your own font in every theme, and not be asked:
 
 ```toml
 [theme]

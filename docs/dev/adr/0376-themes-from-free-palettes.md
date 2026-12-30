@@ -93,7 +93,8 @@ Fourteen beside `dark`, `light` and `dusk`:
 - **`set-font`'s choice stays through a change of theme,** until the next start or a change of `[ui] font`, as
   [ADR 0338](0338-set-font-picks-an-installed-family.md) says.
 - **`load-theme`'s preview shows the colours alone.** The font follows on `RET`: a first load takes up to 11 ms and empties the glyph atlas.
-- **oso ships no font and fetches none.** A family that is not installed is passed over for the next in the order, and oso says so once.
+- **oso ships no font,** and fetches a theme's only after a yes ([ADR 0377](0377-a-themes-font-is-fetched-after-a-yes.md)). A family that is not
+  installed is passed over for the next in the order, and oso says so once, leaving out a family it cannot fetch.
 
 ### 7. What the eleven others needed, as amended
 

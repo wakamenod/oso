@@ -15,6 +15,19 @@
 use super::Editor;
 use crate::buffer::{Buffer, BufferId};
 
+/// What is asked of the host about the font of the theme in use, which it can download (ADR 0377).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ThemeFontRequest {
+    /// The person picked a theme: ask about its font, if it is missing and was not asked about.
+    Picked,
+    /// Ask about it now (`theme-font-install`).
+    Ask,
+    /// The person said `y` to the question.
+    Fetch,
+    /// Stop its download (`theme-font-cancel`).
+    Cancel,
+}
+
 /// What a browser command asks of the host, which has CEF.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum BrowserRequest {
@@ -79,6 +92,8 @@ pub enum BrowserRequest {
     InstallQuestion,
     /// The person answered the host's question: `true` for `yes`.
     InstallAnswer(bool),
+    /// Something about the font of the theme in use (ADR 0377).
+    ThemeFont(ThemeFontRequest),
     /// Ask the person whether to roll back from what oso installed last, a CEF build or a dist,
     /// which only the host knows to name (`browser-rollback`, ADR 0212).
     RollBackQuestion,

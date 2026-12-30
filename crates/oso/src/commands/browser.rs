@@ -16,6 +16,7 @@ pub(crate) mod downloads;
 pub(crate) mod find;
 pub(crate) mod page;
 pub(crate) mod page_list;
+pub(crate) mod theme_font;
 pub(crate) mod zoom;
 
 use oso_core::buffer::EditError;

@@ -4,7 +4,8 @@
   [ADR 0212](0212-a-dist-updates-itself.md) (the build number) and by
   [ADR 0272](0272-building-the-dist-on-the-authors-macbook.md) (the zip from the same Mac, as another user), and by
   [ADR 0271](0271-dev-installs-fetch-the-self-built-cef.md) (the self-built CEF's releases and index), and by
-  the author on 2026-12-12 (the smoke run before publishing)
+  the author on 2026-12-12 (the smoke run before publishing), and by
+  [ADR 0377](0377-a-themes-font-is-fetched-after-a-yes.md) (the fonts' releases)
 - Date: 2026-12-02
 
 ## Context
@@ -33,7 +34,8 @@ ADR's. What is published here only says which builds exist and where.
     `oso-<version>-arm64.zip`, as `just dist` made it;
   - on its default branch, one file, `dists.txt`, the index below.
 - Nothing else is in it but a README, made with it so that it has a default branch: no code,
-  no workflow, no other release.
+  no workflow, no other release. (Replaced: the self-built CEF's `cef-…` releases, since ADR 0271,
+  and the themes' fonts, `fonts-N`, since ADR 0377, are in it too.)
 
 ### Who publishes
 
