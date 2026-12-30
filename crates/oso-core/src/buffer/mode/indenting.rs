@@ -39,6 +39,8 @@ impl Mode {
             Self::Haskell | Self::LiterateHaskell | Self::Cabal => {
                 Settings::new(2, Style::Spaces, 8)
             }
+            // What `dune format` writes (ADR 0378).
+            Self::Dune => Settings::new(1, Style::Spaces, 8),
             // What `ocamlformat` writes (ADR 0378).
             Self::Ocaml => Settings::new(2, Style::Spaces, 8),
             // The author's usual style, Stroustrup at two spaces (ADR 0215).
@@ -128,9 +130,9 @@ impl Mode {
     }
 
     /// Whether its indentation is made of spaces whatever the setting says: YAML's, as a tab
-    /// cannot indent YAML (ADR 0164).
+    /// cannot indent YAML (ADR 0164), and dune's files', as `dune format` writes no other (ADR 0378).
     pub(crate) fn spaces_only(self) -> bool {
-        self == Self::Yaml
+        matches!(self, Self::Yaml | Self::Dune)
     }
 
     /// The rules its lines are indented by (ADR 0115), or none for the emergency copies' and
@@ -187,6 +189,7 @@ impl Mode {
             Self::Python => Some(indent::python),
             Self::Haskell => Some(indent::haskell),
             Self::Ocaml => Some(indent::ocaml),
+            Self::Dune => Some(indent::dune),
             Self::LiterateHaskell => Some(indent::literate),
             Self::Sql => Some(indent::sql),
             // ADR 0349.

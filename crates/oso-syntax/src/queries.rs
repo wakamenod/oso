@@ -16,7 +16,7 @@ pub(crate) use host::Host;
 
 use crate::language::Language;
 use crate::language::Language::{
-    Blade, Cabal, Diff, Groovy, Literate, ObjectiveC, Org, Sql, Vue, Xml,
+    Blade, Cabal, Diff, Dune, Groovy, Literate, ObjectiveC, Org, Sql, Vue, Xml,
 };
 
 const RUST: &str = include_str!("../queries/rust/highlights.scm");
@@ -257,6 +257,7 @@ impl Defined {
             | Language::Xml
             | Language::Groovy
             | Language::Cabal
+            | Language::Dune
             | Language::Vue
             | Language::Blade
             | Language::Literate
@@ -422,7 +423,7 @@ fn slot(kind: Kind) -> Option<usize> {
         Kind::Highlights(Language::Ocaml) => 56,
         Kind::Highlights(Language::OcamlInterface) => 57,
         Kind::Highlights(
-            Org | Diff | Sql | Xml | Groovy | Cabal | Vue | Blade | Literate | ObjectiveC,
+            Org | Diff | Sql | Xml | Groovy | Cabal | Dune | Vue | Blade | Literate | ObjectiveC,
         ) => return None,
     })
 }
@@ -489,7 +490,7 @@ fn source(kind: Kind) -> Option<(tree_sitter::Language, &'static str)> {
         Kind::Highlights(Language::Ocaml) => (Language::Ocaml, OCAML),
         Kind::Highlights(Language::OcamlInterface) => (Language::OcamlInterface, OCAML_INTERFACE),
         Kind::Highlights(
-            Org | Diff | Sql | Xml | Groovy | Cabal | Vue | Blade | Literate | ObjectiveC,
+            Org | Diff | Sql | Xml | Groovy | Cabal | Dune | Vue | Blade | Literate | ObjectiveC,
         ) => return None,
     };
     Some((language.grammar()?, text))

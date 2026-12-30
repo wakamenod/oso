@@ -1,6 +1,6 @@
 //! OCaml's keys in the running app (ADR 0378): `C-c C-a` goes from an implementation to its interface and
 //! back, and makes no file; `*` makes a comment of an empty pair. The moves by defun, `imenu` and the
-//! agent's `outline` have the grammar's items. `RET` and `TAB` go by the mode's rules.
+//! agent's `outline` have the grammar's items. `RET` and `TAB` go by the mode's rules. A `dune` file has a mode of its own.
 //!
 //! Must not depend on: OCaml or its server installed.
 
@@ -108,5 +108,53 @@ fn a_match_typed_with_ret_stands_where_it_should() {
             "  | _ ->",
             "      2"
         ])
+    );
+}
+
+/// A stanza typed with `RET` alone, then found by the reader's stanzas, and a comment.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_dune_file_has_its_indentation_stanzas_and_comments() {
+    let scratch = Scratch::new("dune");
+    // An agent reads the files of a project alone.
+    scratch.write("made/.git/HEAD", b"");
+    let file = scratch.write("made/dune", b"(library\n (name tide))\n\n");
+    let mut app = App::start(Some(&file), scratch.path());
+    app.wait_until_ready();
+    app.wait_for("highlights", |state| state["buffer"]["highlighted"] == true);
+
+    app.send_keys("M-> ( r u l e RET ( a l i a s SPC a RET b");
+    app.send_keys("M-< C-e M-; c");
+    let rows = app.call("get-text", Some(json!({ "start_row": 0, "rows": 6 })))["rows"].clone();
+    assert_eq!(
+        rows,
+        json!([
+            "(library ; c",
+            " (name tide))",
+            "",
+            "(rule",
+            " (alias a",
+            "  b))"
+        ])
+    );
+
+    // The rows are the worker's once it has read the last key.
+    app.wait_for("highlights", |state| state["buffer"]["highlighted"] == true);
+    app.send_keys("M-g i");
+    app.send_keys("r u l e RET");
+    assert_eq!(app.state()["cursor"]["row"], 3);
+
+    app.send_keys("C-x C-s");
+    app.wait_for("the save", |state| state["buffer"]["modified"] == false);
+    let mut agent = let_in(&mut app);
+    let outline = agent
+        .call("outline", Some(json!({ "path": file })))
+        .unwrap();
+    assert_eq!(
+        outline["text"],
+        format!(
+            "{}: dune, 6 lines, 2 definitions\n1-2 block library (name tide)\n4-6 block rule (alias a b)\n",
+            file.display()
+        )
     );
 }

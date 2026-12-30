@@ -549,6 +549,8 @@ wrap = true
 
 [modes.perl]
 indent-size = 4
+[modes.dune]
+indent-size = 2
 "#,
     );
     assert_eq!(
@@ -559,6 +561,7 @@ indent-size = 4
             "13:13: [modes.markdown] tab-width takes a number from 1 to 32, not 33",
             "14:1: unknown name \"wrap\" in [modes.markdown], skipped",
             "16:8: unknown name \"perl\" in [modes], skipped",
+            "19:1: [modes.dune] takes no indent-size: it is one column, as `dune format` writes, skipped",
         ]
     );
     let settings = &loaded.settings;

@@ -98,6 +98,8 @@ pub enum Language {
     /// A Blade template (ADR 0372): its HTML and its PHP read with their grammars, and Blade's marks by
     /// `oso_core::blade`'s reader.
     Blade,
+    /// dune's files (ADR 0378): read by `oso_core::dune`'s reader, with no tree-sitter grammar.
+    Dune,
     /// Literate Haskell (ADR 0375): its code read with Haskell's grammar, and found by `oso_core::literate`.
     Literate,
     /// Objective-C (ADR 0364): read by `oso_core::objc`'s reader, with no tree-sitter grammar.
@@ -106,7 +108,7 @@ pub enum Language {
 
 impl Language {
     /// Every language with a tree-sitter grammar, once each: all but [`Self::Org`],
-    /// [`Self::Diff`], [`Self::Sql`], [`Self::Xml`], [`Self::Groovy`], [`Self::Cabal`], [`Self::Vue`],
+    /// [`Self::Diff`], [`Self::Sql`], [`Self::Xml`], [`Self::Groovy`], [`Self::Cabal`], [`Self::Dune`], [`Self::Vue`],
     /// [`Self::Blade`], [`Self::Literate`] and [`Self::ObjectiveC`].
     pub(crate) const ALL: [Self; 31] = [
         Self::Rust,
@@ -188,6 +190,7 @@ impl Language {
             Mode::Xml => Some(Self::Xml),
             Mode::Groovy => Some(Self::Groovy),
             Mode::Cabal => Some(Self::Cabal),
+            Mode::Dune => Some(Self::Dune),
             Mode::Vue => Some(Self::Vue),
             Mode::Blade => Some(Self::Blade),
             Mode::LiterateHaskell => Some(Self::Literate),
@@ -310,6 +313,7 @@ impl Language {
             Self::Xml => "xml",
             Self::Groovy => "groovy",
             Self::Cabal => "cabal",
+            Self::Dune => "dune",
             Self::Vue => "vue",
             Self::Blade => "blade",
             Self::Literate => "literate-haskell",
@@ -318,8 +322,8 @@ impl Language {
     }
 
     /// The compiled-in grammar; none for Org, which `oso_core::org` reads, for a diff, which
-    /// `oso_core::diff` reads, for SQL, XML, Groovy, Cabal and Objective-C, which `oso_core::sql`,
-    /// `oso_core::xml`, `oso_core::groovy`, `oso_core::cabal` and `oso_core::objc` read, nor for Vue, Blade and literate Haskell,
+    /// `oso_core::diff` reads, for SQL, XML, Groovy, Cabal, dune and Objective-C, which `oso_core::sql`,
+    /// `oso_core::xml`, `oso_core::groovy`, `oso_core::cabal`, `oso_core::dune` and `oso_core::objc` read, nor for Vue, Blade and literate Haskell,
     /// whose parts have their own.
     pub(crate) fn grammar(self) -> Option<tree_sitter::Language> {
         Some(match self {
@@ -360,6 +364,7 @@ impl Language {
             | Self::Xml
             | Self::Groovy
             | Self::Cabal
+            | Self::Dune
             | Self::Vue
             | Self::Blade
             | Self::Literate

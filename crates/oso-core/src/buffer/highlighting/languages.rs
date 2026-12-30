@@ -54,7 +54,8 @@ pub(super) fn has_highlights(mode: Mode) -> bool {
         | Mode::Haskell
         | Mode::Ocaml
         | Mode::LiterateHaskell
-        | Mode::Cabal => true,
+        | Mode::Cabal
+        | Mode::Dune => true,
         Mode::Fundamental
         | Mode::Latex
         | Mode::CopyList

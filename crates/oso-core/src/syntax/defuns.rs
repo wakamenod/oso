@@ -48,7 +48,7 @@ pub enum DefunKind {
     /// An XML element that names itself (ADR 0362).
     Element,
     /// A Groovy call with a closure: a build file's block or task, a Jenkinsfile's stage (ADR 0363). A section of
-    /// a `.cabal` file (ADR 0375).
+    /// a `.cabal` file (ADR 0375), and a stanza of a `dune` file (ADR 0378).
     Block,
     /// A view's named preview, SwiftUI's `#Preview` (ADR 0360).
     Preview,

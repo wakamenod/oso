@@ -178,6 +178,7 @@ fn a_mode_command_gives_the_buffer_its_modes_indentation() {
         Mode::LiterateHaskell,
         Mode::Ocaml,
         Mode::Cabal,
+        Mode::Dune,
         Mode::Makefile,
         Mode::Dockerfile,
         Mode::Just,

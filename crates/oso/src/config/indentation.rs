@@ -113,6 +113,11 @@ fn mode(value: &Spanned<DeValue<'_>>, table_name: &str, found: &mut Found) -> Mo
     };
     for (name, value) in entries {
         match name.get_ref().as_ref() {
+            // One column whatever is set (ADR 0378).
+            "indent-size" if table_name == "[modes.dune]" => found.at(
+                name.span().start,
+                format_args!("{table_name} takes no indent-size: it is one column, as `dune format` writes, skipped"),
+            ),
             "indent-size" => indent.indent_size = width(value, table_name, "indent-size", found),
             "tab-width" => indent.tab_width = width(value, table_name, "tab-width", found),
             "indent-style" => indent.style = style(value, table_name, found),

@@ -105,6 +105,7 @@ fn configure_two_spaces(editor: &mut Editor) {
         Mode::LiterateHaskell,
         Mode::Ocaml,
         Mode::Cabal,
+        Mode::Dune,
         Mode::Makefile,
         Mode::Dockerfile,
         Mode::Just,

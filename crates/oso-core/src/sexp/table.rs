@@ -53,6 +53,8 @@ pub enum Table {
     Ocaml,
     /// `.cabal` files and `cabal.project` (ADR 0375, step 6).
     Cabal,
+    /// dune's files (ADR 0378, step 6).
+    Dune,
     /// Makefiles (ADR 0349).
     Makefile,
     /// Dockerfiles (ADR 0349).
@@ -107,6 +109,7 @@ impl Table {
             Mode::LiterateHaskell => Self::Literate,
             Mode::Ocaml => Self::Ocaml,
             Mode::Cabal => Self::Cabal,
+            Mode::Dune => Self::Dune,
             Mode::Makefile => Self::Makefile,
             Mode::Dockerfile => Self::Dockerfile,
             Mode::Just => Self::Just,

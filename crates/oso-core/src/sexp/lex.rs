@@ -106,6 +106,8 @@ fn rules(table: Table) -> Rules {
         Table::Literate => (&[], None, None),
         // Its comments, quoted strings and characters are read by `ocaml` (ADR 0378).
         Table::Ocaml => (&[(b'"', true)], None, None),
+        // A string that starts with `"\|` or `"\>` ends with its line: `lex` sees to it (ADR 0378).
+        Table::Dune => (&[(b'"', true)], SEMICOLON, None),
         // A comment is a line of its own: `comment_starts`.
         Table::Cabal => (&[(b'"', true)], DASHES, None),
         // A long string, `[[…]]`, is code here: it is rare on one line.
@@ -160,6 +162,9 @@ pub(super) fn lex(table: Table, line: &[u8], base: usize, out: &mut Vec<(Range<u
         let special = match table {
             Table::Haskell => haskell::special(&line[..text_end], at),
             Table::Ocaml => ocaml::special(&line[..text_end], at),
+            Table::Dune if rest.starts_with(b"\"\\|") || rest.starts_with(b"\"\\>") => {
+                Some((at..text_end, Kind::Str))
+            }
             _ => None,
         };
         if let Some((range, kind)) = special {
@@ -376,6 +381,24 @@ mod tests {
                 ("'b\\'", Kind::Str),
                 (" ", Code),
                 ("# c", Comment)
+            ]
+        );
+    }
+
+    #[test]
+    fn a_string_of_dunes_may_end_with_its_line() {
+        use Kind::{Code, Comment, Str};
+        assert_eq!(
+            runs(Table::Dune, r#"(a "\| b "c) ; d"#),
+            [("(a ", Code), (r#""\| b "c) ; d"#, Str)]
+        );
+        assert_eq!(
+            runs(Table::Dune, r#"(a# "b\"");c"#),
+            [
+                ("(a# ", Code),
+                (r#""b\"""#, Str),
+                (")", Code),
+                (";c", Comment)
             ]
         );
     }

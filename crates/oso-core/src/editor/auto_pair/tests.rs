@@ -196,6 +196,13 @@ fn quotes_pair_as_each_mode_quotes() {
     }
 }
 
+/// A `'` is a letter of a word in dune's files (ADR 0378).
+#[test]
+fn quotes_pair_as_dune_quotes() {
+    assert_eq!(after(Mode::Dune, "(a |)", "\""), "(a \"|\")");
+    assert_eq!(after(Mode::Dune, "(a |)", "'"), "(a '|)");
+}
+
 /// A `'` may end a name or promote a constructor, and a function between backticks is an operator
 /// (ADR 0375).
 #[test]

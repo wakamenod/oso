@@ -106,7 +106,7 @@ pub(super) fn quotes(mode: Mode) -> Option<Quotes> {
         // Org's markers, `=` and `~` among them, pair with nothing (ADR 0228).
         Mode::Fundamental | Mode::Answer | Mode::Org | Mode::Diff | Mode::Cabal => Some(prose),
         // Lisp's `'` and `` ` `` quote what follows them, and close nothing (ADR 0228).
-        Mode::EmacsLisp => Some(prose),
+        Mode::EmacsLisp | Mode::Dune => Some(prose),
         // A name may end in `'`, a type variable's promotion starts with one, and `` `div` `` is an
         // operator (ADR 0375).
         Mode::Haskell | Mode::LiterateHaskell => Some(markdown),

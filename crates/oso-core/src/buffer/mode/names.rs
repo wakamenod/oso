@@ -128,6 +128,12 @@ const JENKINSFILE_NAME: &str = "Jenkinsfile";
 /// Cabal's file of a project, whole or by its start before a dot: `cabal.project.local` (ADR 0375, step 6).
 const CABAL_PROJECT_NAME: &str = "cabal.project";
 
+/// dune's files by their whole name (ADR 0378, step 6): `dune.inc` is what a rule writes for a `dune` to take in.
+const DUNE_NAMES: [&str; 4] = ["dune", "dune-project", DUNE_WORKSPACE_NAME, "dune.inc"];
+
+/// dune's file of a workspace, whole or by its start before a dot: `dune-workspace.dev`.
+const DUNE_WORKSPACE_NAME: &str = "dune-workspace";
+
 /// The files that are Makefiles by their whole name (ADR 0349).
 const MAKEFILE_NAMES: [&str; 6] = [
     "Makefile",
@@ -275,6 +281,8 @@ impl Mode {
             Some(Self::Ocaml)
         } else if any(&["cabal"]) {
             Some(Self::Cabal)
+        } else if any(&["dune"]) {
+            Some(Self::Dune)
         } else if any(&["mk", "mak"]) {
             Some(Self::Makefile)
         } else if any(&["dockerfile", "containerfile"]) {
@@ -301,6 +309,8 @@ impl Mode {
             Some(Self::Dockerfile)
         } else if start == JENKINSFILE_NAME {
             Some(Self::Groovy)
+        } else if start == DUNE_WORKSPACE_NAME {
+            Some(Self::Dune)
         } else if (name.strip_prefix(CABAL_PROJECT_NAME)).is_some_and(|end| end.starts_with('.')) {
             Some(Self::Cabal)
         } else {
@@ -329,6 +339,8 @@ impl Mode {
             Some(Self::Dockerfile)
         } else if name == JENKINSFILE_NAME {
             Some(Self::Groovy)
+        } else if DUNE_NAMES.contains(&name) {
+            Some(Self::Dune)
         } else if name == CABAL_PROJECT_NAME {
             Some(Self::Cabal)
         } else if name == OCAML_INIT_NAME {

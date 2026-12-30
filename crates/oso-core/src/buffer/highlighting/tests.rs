@@ -292,6 +292,7 @@ fn modes_with_a_grammar_can_be_highlighted_unless_secret() {
         (Mode::Kotlin, true),
         (Mode::Groovy, true),
         (Mode::Cabal, true),
+        (Mode::Dune, true),
         (Mode::ObjectiveC, true),
         (Mode::Makefile, true),
         (Mode::Dockerfile, true),

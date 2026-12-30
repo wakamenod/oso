@@ -1,6 +1,6 @@
 # 0378. OCaml
 
-- Status: Accepted (the author, 2026-12-30), with the answers below. Steps 1 to 3 are built.
+- Status: Accepted (the author, 2026-12-30), with the answers below. Steps 1 to 3 are built, and of step 6 dune's files.
 - Date: 2026-12-30
 
 ## Context
@@ -116,6 +116,22 @@ By rules of oso's own, as other languages have them ([ADR 0115](0115-indentation
   of a `fun` most of all; `|` below the `let` of a `let f = function`, or further in than its `match`; `struct`'s and `object`'s contents at the line's start.
   Limits of the rules: arms of two and of four columns in one `match`, where all follow the first; the body of a `(fun x ->` that starts its line, three columns in from the bracket as in dune, where others write two; and
   the contents of `module M : sig`, which `ocamlformat` puts further in within a `.ml` file.
+
+## Step 6 as built: dune's files (2026-12-31)
+
+- **`Mode::Dune`** is for `dune`, `dune-project`, `dune-workspace`, that with an ending of the project's own (`dune-workspace.dev`), `dune.inc` and `*.dune`. `dune-mode` sets it by hand (reach `Look`).
+- **`oso_core::dune` reads it line by line,** as `oso_core::cabal` reads Cabal's files, with no grammar and no new dependency. The two grammars there are were a few weeks old. The colours, the outline and the
+  indentation share the reader. It knows no list of stanzas or fields, as each version of dune has more, and says of none that it is unknown.
+- **Colours:** a stanza's first word, the first word of a list in it, words that start with `:`, `%{…}` (in strings too), strings and comments. The first word of an inner list is a field, which oso's themes draw as text, as in the other languages (the author, 2026-12-31). `;` starts a comment, and there is no other.
+- **A `(` at the line's start opens a stanza,** whatever is still open, so a bracket that is not closed spoils the colours and the outline of its own stanza alone. Indentation counts every bracket.
+- **The outline names a stanza by its first word and the element after it,** as they stand (the author, 2026-12-31): `library (name tide)`, `rule (alias runtest)`, `lang dune 3.0`. A comment between the two is not shown.
+- **A line in a list goes one column in from the innermost open bracket,** as `dune format` writes. There is no setting for it, as `dune format` has none: an `.editorconfig` that gives the project two columns does not
+  change it, and the configuration's report says of an `indent-size` in `[modes.dune]` that there is none to set. A line that starts with `)` stands under its bracket, but the new line of a `RET` goes one column in also before the `)` of a typed pair. A string over lines keeps its indentation, and past the first 64 KiB a line keeps the column of the line before.
+  - **Tried on dune 3.25.0,** by reindenting whole files. Without its tests: 128 files, of whose 1,557 lines in lists 25 move (1.6 %), all in 6 files that do not go one column in themselves. With its tests alone: 1,755 files, 146 of 6,095
+    lines (2.4 %). A second run moves no line.
+- **Its files have OCaml's icon** (the author, 2026-12-31).
+- **A `dune` file in OCaml's syntax** (it starts with `(* -*- tuareg -*- *)`) opens in this mode too, and its colours are wrong. dune's documents advise against such files.
+- `Mode::Dune`, `sexp::Table::Dune`, `indent::dune`, `oso_core::dune` and `Language::Dune` join the public API, and `dune` the layer of `cabal` in `guardrails/layers.txt`.
 
 ## Changes to accepted ADRs
 
