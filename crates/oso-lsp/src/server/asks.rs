@@ -282,7 +282,8 @@ impl std::fmt::Debug for Completions {
 }
 
 /// One completion: its label, kind (1 to 25) and detail as the popup shows them, what the typed
-/// word is matched against, the text it inserts, plain, and the byte range of the text of
+/// word is matched against, the text it inserts, with a snippet's stops in it (ADR 0379), and the
+/// byte range of the text of
 /// [`Completions::revision`] that the text replaces, if the server gave one.
 #[derive(Clone, PartialEq, Eq)]
 pub struct Completion {
@@ -291,6 +292,7 @@ pub struct Completion {
     pub detail: String,
     pub filter: Option<String>,
     pub text: String,
+    pub stops: Vec<Vec<Range<usize>>>,
     pub range: Option<Range<usize>>,
     /// Its edits besides its own, if the answer gave them, in bytes of the same text (9b).
     pub extra: Vec<(Range<usize>, String)>,

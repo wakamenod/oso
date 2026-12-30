@@ -44,7 +44,8 @@ on synthetic buffers and candidate lists:
   the word as typed (the item's `filterText`, else its label, equal to it) opens no popup. An
   automatic ask then says nothing; `C-M-i` says `Sole match`. So `RET` breaks the line after a
   word typed whole, as in the author's Emacs. An answer that comes while a popup is open, as an
-  incomplete list's, opens as before.
+  incomplete list's, opens as before. As amended by [ADR 0379](0379-snippets-in-completion.md)
+  (2026-12-30): where the item has more to put in than the word, such as `()`, `C-M-i` puts it in.
 - **Public API:** `oso_core::editor::CompletionPopup::moved` is removed. Nothing is added.
   `Editor::open_completion_popup` gives `Err(Some("Sole match"))` for the new case.
 

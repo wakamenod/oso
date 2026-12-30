@@ -21,6 +21,7 @@ mod listed;
 mod listed_view;
 mod popup;
 mod server_edit;
+mod snippet;
 mod xref_list;
 
 use crate::buffer::{Buffer, BufferId, Mode};
@@ -74,6 +75,8 @@ pub(super) struct Servers {
     preview: Option<popup::Preview>,
     /// The items the person chose from the popup before, by mode (ADR 0295).
     history: popup::CompletionHistories,
+    /// The snippet being filled in (ADR 0379).
+    filling: Option<snippet::Filling>,
     /// Where the person last typed, for the host to judge whether to complete (step 9b).
     typed: Option<AskAt>,
     /// The description shown at point, `C-c C-d` (step 10).
@@ -193,7 +196,8 @@ impl Editor {
     }
 
     /// What servers' answers left in `buffer` follows an edit's `steps`, as the cursors do:
-    /// each window's history of jumps (step 8) and the completion popup's word (step 9).
+    /// each window's history of jumps (step 8), the completion popup's word (step 9) and the snippet's stops
+    /// (ADR 0379).
     pub(super) fn answers_follow(
         &mut self,
         buffer: BufferId,
@@ -201,13 +205,15 @@ impl Editor {
     ) {
         self.follow_jump_history(buffer, steps);
         self.completion_popup_follows(buffer, steps);
+        self.snippet_follows(buffer, steps);
     }
 
     /// `buffer` was read again, its offsets moved through `map`: the jumps' places move, and
-    /// the popup, which no longer knows its word, closes.
+    /// the popup, which no longer knows its word, closes, and a snippet ends.
     pub(super) fn answers_reloaded(&mut self, buffer: BufferId, map: impl FnMut(usize) -> usize) {
         self.map_jump_history(buffer, map);
         self.completion_popup_reloaded(buffer);
+        self.forget_snippet(buffer);
     }
 
     /// What commands asked about servers since the host last looked, oldest first.

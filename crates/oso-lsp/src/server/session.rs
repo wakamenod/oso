@@ -373,11 +373,7 @@ impl Session {
             classes_open: Vec::new(),
         };
         let root_uri = uri::from_path(&start.root).unwrap_or_default();
-        let root_name = start
-            .root
-            .file_name()
-            .map(|name| name.to_string_lossy().into_owned())
-            .unwrap_or_default();
+        let root_name = folder_name(&start.root);
         let off = self
             .reloads()
             .then(|| importing::import_off(start.options.as_ref(), &root_uri));
@@ -388,6 +384,7 @@ impl Session {
             under: (start.section.as_deref()).filter(|_| start.settings_by_section),
             trigger_file: start.trigger_file.as_deref(),
             shows_classes: start.shows_classes == Some(ClassText::Contents),
+            snippets: start.snippets,
         });
         self.say_codes_left_out();
         // A queue that is empty takes it.
@@ -572,4 +569,11 @@ impl Session {
         }
         None
     }
+}
+
+/// The name of the folder at `root`, its last component.
+fn folder_name(root: &std::path::Path) -> String {
+    root.file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default()
 }

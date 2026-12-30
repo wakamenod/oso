@@ -485,6 +485,8 @@ Every bound lives in `oso-lsp`'s `limits`:
   When one of them lies outside the view, the echo area says which line changed.
 - **No snippets (Q22):** oso claims no snippet support, so the server sends plain text. If one
   still comes, its `$1` and `${1:name}` markers are dropped and the placeholder's text kept.
+  As amended by [ADR 0379](0379-snippets-in-completion.md) (2026-12-30): a server whose entry has
+  `snippets` is told that oso takes them, clangd first, and `[lsp.servers.<name>]` takes the key too.
 - **With several cursors (Q21):** the item's text goes in at every cursor whose word before it
   is the primary's, as the person typed the same word at each. The `additionalTextEdits` apply
   once.

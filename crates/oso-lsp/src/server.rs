@@ -127,6 +127,8 @@ pub struct Start {
     /// How it names the classes of libraries and gives their text: a definition in one is then
     /// answered with it ([`Answered::Class`]). jdtls is told so in those wrapped settings (ADR 0356).
     pub shows_classes: Option<ClassText>,
+    /// It is told that oso takes snippets, and the stops of those it sends are kept (ADR 0379).
+    pub snippets: bool,
     /// How it imports the project's build when asked ([`Server::import_again`]).
     pub imports_by: Option<Import>,
     /// The language that only some of the servers it may be read.

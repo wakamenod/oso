@@ -87,6 +87,8 @@ budget too; this also bounds the motions by expressions on such lines.
 A closer (`)`, `]`, `}`, or a quote the mode pairs) typed right before the same closer **that an
 opener brought** steps over it instead of inserting, as VS Code's `autoClosingOvertype: auto`.
 A closer the person typed, or one that came from a yank or a file, is not stepped over.
+As amended by [ADR 0379](0379-snippets-in-completion.md) (2026-12-30): the one after the last argument that a
+completion put in is, also with `electric-pair-mode` off.
 
 The editor keeps where the closers it brought are, in one buffer at a time, at most 4,096; they
 follow the buffer's edits as marks do. One goes when an edit takes it or a closer steps over it;
@@ -106,7 +108,8 @@ With the region shown, an opener (a quote the mode pairs included) wraps each cu
 the opener and its closer, as `electric-pair-mode` and smartparens do. The cursor stays at its end
 of the region: after the closer if it was at the region's end, after the opener if at its start.
 The region is no longer shown, as after any edit, and as after a closer stepped over while an
-empty region showed.
+empty region showed. As amended by [ADR 0379](0379-snippets-in-completion.md) (2026-12-30): an
+argument's name that a completion put in and selected is replaced, not wrapped.
 
 - **Several cursors** (`C->`, `C-c C-<`): each wraps its own region.
 - **`C-x SPC`** (`edit-lines`) puts a cursor on each line with no region, so each cursor pairs

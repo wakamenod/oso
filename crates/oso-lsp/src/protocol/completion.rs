@@ -7,21 +7,26 @@
 //!
 //! - A label, a `filterText` and a detail are cut to their bounds; an item whose text to insert
 //!   is past [`INSERT_TEXT_BYTES_MAX`] is dropped, as a cut one would insert the wrong text.
-//! - oso claims no snippets yet; one that still comes is read by `snippet` (ADR 0379), and its text
-//!   goes in with its placeholders' text and without its stops.
+//! - A snippet is read by `snippet` (ADR 0379). Its stops are kept of a server told that oso takes
+//!   snippets, at most [`SNIPPET_PLACES_KEPT_MAX`] places of an answer. From any other server its
+//!   text goes in with its placeholders' text and no stops.
+//! - A template, an item of the kind `Snippet` that is one, is left out of a told server's answer
+//!   until oso indents its lines (ADR 0379, step 3).
 //! - A `textEdit` is read by its range, or an `InsertReplaceEdit` by its insert range, as the
 //!   person's text after the cursor is kept; the session thread keeps a range only on the
 //!   asked position's line and around it ([`Offered::range_around`]).
 //! - An item whose text to insert holds a control character other than a tab or a line feed,
 //!   or a carriage return, is dropped: what it inserts shows nowhere before it goes in.
 
+use std::ops::Range;
+
 use serde_json::{Value, json};
 
 use crate::json::{array, integer_in, string};
 use crate::limits::{
     ADDITIONAL_EDITS_BYTES_MAX, ADDITIONAL_EDITS_MAX, COMPLETION_ITEMS_MAX, DETAIL_BYTES_MAX,
-    EXTRA_EDIT_LINES_MAX, INSERT_TEXT_BYTES_MAX, LABEL_BYTES_MAX, SORT_TEXT_BYTES_MAX,
-    TRIGGERS_MAX,
+    EXTRA_EDIT_LINES_MAX, INSERT_TEXT_BYTES_MAX, LABEL_BYTES_MAX, SNIPPET_PLACES_KEPT_MAX,
+    SORT_TEXT_BYTES_MAX, TRIGGERS_MAX,
 };
 use crate::position::Position;
 
@@ -40,6 +45,8 @@ pub struct Offered {
     pub range: Option<(Position, Position)>,
     /// The text it inserts: its edit's, else its `insertText`, else its label.
     pub text: String,
+    /// The stops of `text`, if it is a snippet's ([`super::Snippet::stops`]), else none.
+    pub stops: Vec<Vec<Range<usize>>>,
     /// Its `additionalTextEdits`, as the server counts their ranges (step 9b).
     pub extra: Vec<Extra>,
 }
@@ -168,8 +175,9 @@ pub struct CompletionList {
     pub left: usize,
 }
 
-/// The items `result` offers. `null` offers none.
-pub fn completed(result: &Value) -> CompletionList {
+/// The items `result` offers. `null` offers none. `snippets` says whether the server was told that
+/// oso takes them, and so whether their stops are kept.
+pub fn completed(result: &Value, snippets: bool) -> CompletionList {
     let (items, incomplete) = match result {
         Value::Array(_) => (result, false),
         Value::Object(list) => (
@@ -186,7 +194,7 @@ pub fn completed(result: &Value) -> CompletionList {
     };
     let kept = array(items, COMPLETION_ITEMS_MAX).unwrap_or_default();
     let mut read: Vec<(Option<String>, Offered, usize)> = (kept.iter().enumerate())
-        .filter_map(|(at, value)| one(value).map(|(sort, item)| (sort, item, at)))
+        .filter_map(|(at, value)| one(value, snippets).map(|(sort, item)| (sort, item, at)))
         .collect();
     let left = given.len() - read.len();
     // The server's order: by `sortText`, else the label, then as they came.
@@ -195,6 +203,13 @@ pub fn completed(result: &Value) -> CompletionList {
         let b = b.as_deref().unwrap_or(&second.label);
         a.cmp(b)
     });
+    let mut places = 0usize;
+    for (_, item, _) in &mut read {
+        places += item.stops.iter().map(Vec::len).sum::<usize>();
+        if places > SNIPPET_PLACES_KEPT_MAX {
+            item.stops = Vec::new();
+        }
+    }
     let at = read.iter().map(|(_, _, at)| *at).collect();
     CompletionList {
         items: read.into_iter().map(|(_, item, _)| item).collect(),
@@ -209,8 +224,11 @@ fn text_of(value: Option<&Value>) -> Option<&str> {
     value.and_then(Value::as_str)
 }
 
-/// An item, with its `sortText`.
-fn one(value: &Value) -> Option<(Option<String>, Offered)> {
+/// The kind of a template, `Snippet`.
+const TEMPLATE: u8 = 15;
+
+/// An item, with its `sortText`, from a server told that oso takes snippets, or not.
+fn one(value: &Value, snippets: bool) -> Option<(Option<String>, Offered)> {
     let label = string(value.get("label")?, LABEL_BYTES_MAX)?.to_owned();
     let kind = value
         .get("kind")
@@ -228,6 +246,9 @@ fn one(value: &Value) -> Option<(Option<String>, Offered)> {
         .and_then(|sort| string(sort, SORT_TEXT_BYTES_MAX))
         .map(str::to_owned);
     let snippet = value.get("insertTextFormat").and_then(Value::as_i64) == Some(2);
+    if snippets && snippet && kind == Some(TEMPLATE) {
+        return None;
+    }
     let edit = value.get("textEdit");
     let range = edit.and_then(|edit| range_of(edit.get("range").or_else(|| edit.get("insert"))?));
     let text = match edit {
@@ -238,10 +259,11 @@ fn one(value: &Value) -> Option<(Option<String>, Offered)> {
     if text.len() > INSERT_TEXT_BYTES_MAX || has_controls(text) {
         return None;
     }
-    let text = if snippet {
-        super::snippet::snippet(text).text
+    let (text, stops) = if snippet {
+        let read = super::snippet::snippet(text);
+        (read.text, if snippets { read.stops } else { Vec::new() })
     } else {
-        text.to_owned()
+        (text.to_owned(), Vec::new())
     };
     Some((
         sort,
@@ -252,6 +274,7 @@ fn one(value: &Value) -> Option<(Option<String>, Offered)> {
             filter,
             range,
             text,
+            stops,
             extra: extra_edits(value.get("additionalTextEdits")),
         },
     ))

@@ -101,6 +101,7 @@ mod sexp;
 pub(crate) mod shell_command;
 pub mod side_question;
 mod smerge;
+mod snippet;
 mod sql;
 pub(crate) mod swift;
 pub(crate) mod terminal;
@@ -213,6 +214,7 @@ const TABLES: &[&[Command]] = &[
     lsp::COMMANDS,
     swift::COMMANDS,
     popup::COMMANDS,
+    snippet::COMMANDS,
     macros::COMMANDS,
     mark::COMMANDS,
     markdown::code_block::COMMANDS,
@@ -913,6 +915,10 @@ mod tests {
         "completion-popup-next",
         "completion-popup-previous",
         "completion-popup-quit",
+        // So are the stops of what it put in (ADR 0379).
+        "snippet-next",
+        "snippet-previous",
+        "snippet-quit",
         // A diff's hunk opens its file, at a path the diff names, which may be absolute or go
         // up with `..` (ADR 0334); letting a diff take typing is the person's choice too.
         "diff-goto-source",

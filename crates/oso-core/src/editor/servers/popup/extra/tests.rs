@@ -30,6 +30,7 @@ fn item(label: &str, extra: Vec<(Range<usize>, Box<str>)>) -> CompletionPopupIte
         annotation: "".into(),
         filter: None,
         text: label.into(),
+        stops: Box::default(),
         range: None,
         extra,
     }

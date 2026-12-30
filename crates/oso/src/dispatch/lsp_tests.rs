@@ -342,6 +342,7 @@ fn pop(editor: &mut Editor, labels: &[&str]) {
             annotation: "".into(),
             filter: None,
             text: (*label).into(),
+            stops: Box::default(),
             range: None,
             extra: Vec::new(),
         })

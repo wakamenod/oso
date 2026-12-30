@@ -5123,6 +5123,7 @@ pub oso_core::editor::CompletionPopupItem::extra: alloc::vec::Vec<(core::ops::ra
 pub oso_core::editor::CompletionPopupItem::filter: core::option::Option<alloc::boxed::Box<str>>
 pub oso_core::editor::CompletionPopupItem::label: alloc::boxed::Box<str>
 pub oso_core::editor::CompletionPopupItem::range: core::option::Option<core::ops::range::Range<usize>>
+pub oso_core::editor::CompletionPopupItem::stops: alloc::boxed::Box<[alloc::vec::Vec<core::ops::range::Range<usize>>]>
 pub oso_core::editor::CompletionPopupItem::text: alloc::boxed::Box<str>
 impl core::fmt::Debug for oso_core::editor::CompletionPopupItem
 pub fn oso_core::editor::CompletionPopupItem::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
@@ -5869,7 +5870,6 @@ pub fn oso_core::editor::Editor::drag_point(&mut self, oso_core::window::WindowI
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::close_completion_popup(&mut self)
 pub fn oso_core::editor::Editor::completion_popup(&self) -> core::option::Option<&oso_core::editor::CompletionPopup>
-pub fn oso_core::editor::Editor::completion_popup_insert(&mut self) -> core::result::Result<(), core::option::Option<oso_core::buffer::EditError>>
 pub fn oso_core::editor::Editor::completion_popup_move(&mut self, isize)
 pub fn oso_core::editor::Editor::completion_popup_regions(&self, &oso_core::window::Screen) -> core::option::Option<oso_core::frame::FloatRegions>
 pub fn oso_core::editor::Editor::follow_completion_popup(&mut self)
@@ -5923,6 +5923,8 @@ pub fn oso_core::editor::Editor::take_completion_job(&mut self) -> core::option:
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::completion_popup_click(&mut self, usize) -> core::result::Result<(), core::option::Option<oso_core::buffer::EditError>>
 pub fn oso_core::editor::Editor::scroll_completion_popup(&mut self, isize) -> bool
+impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::completion_popup_insert(&mut self) -> core::result::Result<(), core::option::Option<oso_core::buffer::EditError>>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::completion_resolved(&mut self, (u64, usize), u64, alloc::vec::Vec<(core::ops::range::Range<usize>, alloc::string::String)>) -> bool
 pub fn oso_core::editor::Editor::take_completion_resolve(&mut self) -> core::option::Option<(u64, usize)>
@@ -6213,6 +6215,12 @@ pub fn oso_core::editor::Editor::scroll_lines_of(&mut self, oso_core::window::Wi
 pub fn oso_core::editor::Editor::scroll_screen(&mut self, bool) -> core::result::Result<bool, oso_core::motion::Edge>
 pub fn oso_core::editor::Editor::scroll_screen_of(&mut self, oso_core::window::WindowId, bool) -> core::result::Result<bool, oso_core::motion::Edge>
 pub fn oso_core::editor::Editor::scroll_view(&mut self, oso_core::window::WindowId, isize) -> bool
+impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::follow_snippet(&mut self)
+pub fn oso_core::editor::Editor::snippet_filling(&self) -> bool
+pub fn oso_core::editor::Editor::snippet_next(&mut self) -> bool
+pub fn oso_core::editor::Editor::snippet_previous(&mut self) -> bool
+pub fn oso_core::editor::Editor::snippet_quit(&mut self) -> bool
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::follow_text(&mut self) -> bool
 impl oso_core::editor::Editor

@@ -121,7 +121,7 @@ enum Act {
     Plain,
     /// Goes in with its closer, the cursor between.
     Pair,
-    /// Steps over the closer an opener brought.
+    /// Steps over the closer an opener or a snippet brought, a stop's untouched text before it gone.
     Skip,
     /// Wraps the cursor's region in the opener and its closer.
     Wrap,
@@ -196,6 +196,10 @@ impl Plan {
                     shift += (open + close).cast_signed() - removed;
                 }
                 Act::Skip => {
+                    if removed > 0 {
+                        plan.edits.push((range, Piece::Gone));
+                        shift -= removed;
+                    }
                     plan.skipped.push(at(cursor, shift));
                     plan.targets.push(at(cursor, shift) + close);
                 }
@@ -268,7 +272,7 @@ impl BroughtClosers {
 
     /// Keeps `added`, ascending, in `buffer`, forgetting another buffer's, in one merge: the
     /// first [`MAX_BROUGHT_CLOSERS`] of them all are kept.
-    fn add(&mut self, buffer: BufferId, added: &[usize]) {
+    pub(super) fn add(&mut self, buffer: BufferId, added: &[usize]) {
         if self.buffer != Some(buffer) {
             self.buffer = Some(buffer);
             self.offsets.clear();
@@ -351,12 +355,22 @@ impl Editor {
     /// Turns typing brackets and quotes in pairs on or off.
     pub fn set_electric_pair(&mut self, on: bool) {
         self.electric_pair = on;
+        if !on {
+            // Off, only a snippet's closers are stepped over (ADR 0379).
+            self.brought_closers = BroughtClosers::default();
+        }
     }
 
     /// The quotes the selected window's buffer pairs, if typing pairs anything there now: with
-    /// `electric-pair-mode` on, no prompt open, and a buffer that can change, in a mode that pairs.
+    /// `electric-pair-mode` on, and where [`Editor::pairs_there`] says so.
     fn pairing(&self) -> Option<Quotes> {
-        if !self.electric_pair || self.prompt().is_some() {
+        self.pairs_there().filter(|_| self.electric_pair)
+    }
+
+    /// The quotes the selected window's buffer pairs with `electric-pair-mode` on: with no prompt
+    /// open, and a buffer that can change, in a mode that pairs.
+    fn pairs_there(&self) -> Option<Quotes> {
+        if self.prompt().is_some() {
             return None;
         }
         let (_, buffer) = self.current();
@@ -382,9 +396,13 @@ impl Editor {
         }
         let mode = self.current().1.mode();
         let own = matches!((typed, mode), (' ', Mode::Blade) | ('*', Mode::Ocaml));
-        let Some(quotes) = self.pairing() else {
+        let Some(quotes) = self.pairs_there() else {
             return Ok(false);
         };
+        // With the mode off, a snippet's closer is still stepped over (ADR 0379).
+        if !self.electric_pair && !matches!(typed, ')' | ']' | '}') {
+            return Ok(false);
+        }
         let closer = closer_of(typed, quotes);
         if closer.is_none() && !is_closer(typed, quotes) && !own {
             return Ok(false);
@@ -469,7 +487,8 @@ impl Editor {
         (window.selections.iter())
             .map(|selection| {
                 let cursor = selection.cursor;
-                let wraps = region && !selection.range().is_empty();
+                let stop = region && self.is_untouched_stop(selection);
+                let wraps = region && !selection.range().is_empty() && !stop;
                 if blade && !wraps {
                     let brought = |at| self.brought_closers.has(id, at);
                     if let Some(change) = echo::change(typed, rope, cursor, brought) {
@@ -498,13 +517,19 @@ impl Editor {
                         Act::Plain
                     };
                 }
+                // A stop's untouched text goes as what is typed comes (ADR 0379).
+                let start = if stop {
+                    selection.range().start
+                } else {
+                    cursor
+                };
                 let after = char_after(rope, cursor);
                 if closes && after == Some(typed) && self.brought_closers.has(id, cursor) {
                     return Act::Skip;
                 }
                 let paired = closer.is_some()
-                    && pairs_here(typed, char_before(rope, cursor), after, || {
-                        sexp::literal_at(&part, cursor, &mut budget)
+                    && pairs_here(typed, char_before(rope, start), after, || {
+                        sexp::literal_at(&part, start, &mut budget)
                     });
                 if paired { Act::Pair } else { Act::Plain }
             })

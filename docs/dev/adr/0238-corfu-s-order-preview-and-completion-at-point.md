@@ -83,6 +83,8 @@ Each of the three is built in its own pull request, in this order.
     or turn of the mouse.
   - An agent's command, and the popup closing for any other reason, take the preview away
     without inserting it: an agent never makes the person's choice.
+- **As amended by [ADR 0379](0379-snippets-in-completion.md) (2026-12-30):** a row with arguments to fill in shows
+  its name alone, and any key but `TAB` and `RET` puts in that. The common prefix is worked out over the names.
 - **Where (b) differs from Corfu with lsp-mode:** Corfu previews the candidate's label, as
   `push(…)`, and lsp-mode then inserts the item's text, as `push`. oso previews the text the row
   inserts.

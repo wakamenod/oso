@@ -11,12 +11,15 @@
 //!   it was worked out for, in the selected window with no prompt or isearch open.
 //! - A row whose text replaces more than what is before the cursor on its line, or holds a line
 //!   break, shows none: a preview hides only the cells before the cursor.
-//! - Committing it inserts the row as `TAB` does, as one undo step of its own, with its resolve
+//! - Of a snippet with stops the name alone shows, and goes in by a key not the popup's own, as the
+//!   typing goes on right after it (ADR 0379).
+//! - Committing it inserts what it shows as `TAB` does, as one undo step of its own, with its resolve
 //!   asked for after if it was not asked yet. Closing the popup any other way takes it away.
 
 use std::fmt;
 
 use super::super::super::Editor;
+use super::insert::Part;
 use crate::display_map::Preedit;
 use crate::window::WindowId;
 
@@ -67,7 +70,7 @@ impl Editor {
         }
         self.servers.preview = None;
         self.begin_undo_group();
-        self.insert_resolving_after();
+        self.insert_resolving_after(Part::Shown);
         self.end_undo_group();
     }
 
@@ -80,7 +83,8 @@ impl Editor {
         let popup = self.servers.popup.as_ref()?;
         let place = popup.matched.selected().filter(|&place| place > 0)?;
         let item = popup.matched.item_at(place)?;
-        let (insert, range) = popup.inserts.get(item)?;
+        let insert = popup.inserts.get(item)?;
+        let (range, insert) = (insert.range, insert.shown());
         let (window, buffer) = self.current();
         if window.id() != popup.window || !self.prompts.is_empty() || self.isearch().is_some() {
             return None;
@@ -88,7 +92,7 @@ impl Editor {
         let cursor = window.selections.primary().cursor;
         let at = |place: usize| popup.followed.get(place).copied();
         let (from, to) = match range {
-            Some((from, to)) => (at(*from)?, at(*to)?),
+            Some((from, to)) => (at(from)?, at(to)?),
             None => (at(popup.start)?, cursor),
         };
         if from > cursor || to > cursor || insert.contains('\n') {

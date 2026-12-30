@@ -30,6 +30,7 @@ fn item(label: &str, range: Option<Range<usize>>) -> CompletionPopupItem {
         annotation: "function".into(),
         filter: None,
         text: label.into(),
+        stops: Box::default(),
         range,
         extra: Vec::new(),
     }

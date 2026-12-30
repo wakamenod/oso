@@ -55,6 +55,7 @@ pub(crate) mod ocaml;
 mod org;
 mod point;
 mod popup;
+pub use popup::popup_keymap;
 mod prefix;
 pub(crate) mod previews;
 mod projects;
@@ -74,6 +75,8 @@ mod sexp;
 pub(crate) mod shell_command;
 mod side_question;
 mod smerge;
+mod snippet;
+pub use snippet::snippet_keymap;
 mod terminal;
 mod text_motion;
 pub mod text_size;
@@ -432,21 +435,6 @@ pub fn worktree_keymaps(registry: &Registry) -> [Keymap; 2] {
 /// for a registry without their commands, as in tests that bring their own.
 pub fn lsp_keymaps(registry: &Registry) -> [Keymap; 2] {
     [lsp::LSP, lsp::VERSION].map(|table| Keymap::from_table(registry, table).unwrap_or_default())
-}
-
-/// The completion popup's keymap while it is open (ADR 0138, step 9; ADR 0236), the commands
-/// that keep it open, its own and typing, and its own alone, which keep its preview
-/// (ADR 0238). Empty for a registry without their commands, as in tests that bring their own.
-pub fn popup_keymap(registry: &Registry) -> (Keymap, [Vec<oso_core::command::CommandId>; 2]) {
-    let keymap = Keymap::from_table(registry, popup::POPUP).unwrap_or_default();
-    let own: Vec<_> = (popup::POPUP.iter())
-        .filter_map(|&(_, name)| registry.lookup(name))
-        .collect();
-    let typing = popup::TYPING
-        .iter()
-        .filter_map(|name| registry.lookup(name));
-    let commands = own.iter().copied().chain(typing).collect();
-    (keymap, [commands, own])
 }
 
 /// The keymap of a terminal's copy (ADR 0203), with a key that types a character leaving it.

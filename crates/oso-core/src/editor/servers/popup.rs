@@ -20,8 +20,8 @@
 //!   a reload closes the popup. An item's edits besides its own are mapped only when it goes in.
 //! - Inserting replaces what the item covers at the primary cursor, and the word at each other
 //!   cursor whose word before it is the same, with the item's edits besides its own, in one
-//!   edit. With no word typed, only the primary's. Those edits, from the answer or the item's
-//!   resolve (step 9b), are `extra`'s.
+//!   edit. With no word typed, only the primary's. That is `insert`'s, and those edits, from the
+//!   answer or the item's resolve (step 9b), are `extra`'s.
 //! - What a closed popup or a dropped answer held is freed on the completion worker.
 //! - Nothing of an item reaches a log; `Debug` gives counts.
 
@@ -29,7 +29,7 @@ use std::fmt;
 use std::ops::Range;
 use std::sync::Arc;
 
-use crate::buffer::{Buffer, BufferId, Replacement};
+use crate::buffer::{Buffer, BufferId};
 use crate::complete::{Candidate, Candidates};
 use crate::frame::{Anchor, FloatRegions, at_px};
 use crate::selection::{OffsetEdit, follow_sorted};
@@ -60,6 +60,9 @@ pub struct CompletionPopupItem {
     pub annotation: Box<str>,
     pub filter: Option<Box<str>>,
     pub text: Box<str>,
+    /// The stops of `text` if it is a snippet's, each the ranges of `text` it has, the last where it
+    /// ends (ADR 0379); none for any other item.
+    pub stops: Box<[Vec<Range<usize>>]>,
     pub range: Option<Range<usize>>,
     /// Its edits besides its own, in the same text, such as an added `use` line (step 9b).
     pub extra: Vec<(Range<usize>, Box<str>)>,
@@ -86,9 +89,6 @@ pub struct CompletionPopupAnswer {
     pub incomplete: bool,
     pub invoked: bool,
 }
-
-/// What an item inserts, and the range it replaces as places in the offsets followed.
-type Insert = (Box<str>, Option<(usize, usize)>);
 
 /// An item's edits besides its own, as given, in the text of the revision with them: mapped
 /// only when the item goes in, as only one item ever does.
@@ -214,7 +214,12 @@ impl Editor {
         // has nothing to complete.
         let sole_exact = popup.matched.len() == 1
             && popup.matched.get(0).is_some_and(|only| only.text() == word);
-        if !was_open && sole_exact {
+        // `C-M-i` still puts in what a snippet has after its name (ADR 0379).
+        let more = invoked
+            && (popup.matched.item_at(0))
+                .and_then(|item| popup.inserts.get(item))
+                .is_some_and(Insert::has_more);
+        if !was_open && sole_exact && !more {
             self.free_on_the_worker(Box::new(popup));
             return Err(Some("Sole match"));
         }
@@ -251,68 +256,6 @@ impl Editor {
         if let Some(popup) = self.servers.popup.take() {
             self.free_on_the_worker(Box::new(popup));
         }
-    }
-
-    /// Inserts the popup's selected item and closes it: what the item covers replaced at the
-    /// primary cursor, and the word at each other cursor whose word before it is the same, in
-    /// one edit.
-    ///
-    /// # Errors
-    ///
-    /// The edit's [`crate::buffer::EditError`], or `None` with no popup open or nothing
-    /// selected.
-    pub fn completion_popup_insert(&mut self) -> Result<(), Option<crate::buffer::EditError>> {
-        self.follow_completion_popup();
-        let popup = self.servers.popup.take().ok_or(None)?;
-        let result = self.insert_selected(&popup);
-        self.free_on_the_worker(Box::new(popup));
-        result
-    }
-
-    fn insert_selected(
-        &mut self,
-        popup: &CompletionPopup,
-    ) -> Result<(), Option<crate::buffer::EditError>> {
-        let item = popup.matched.selected_item().ok_or(None)?;
-        let (insert, range) = popup.inserts.get(item).ok_or(None)?;
-        let (window, buffer) = self.current();
-        let text = buffer.text();
-        let cursor = window.selections.primary().cursor;
-        let at = |place: usize| popup.followed.get(place).copied();
-        let (ident, start) = (at(popup.ident).ok_or(None)?, at(popup.start).ok_or(None)?);
-        let (from, to) = range
-            .and_then(|(from, to)| Some((at(from)?, at(to)?)))
-            .map_or((start, cursor), |(from, to)| (from, to.max(cursor)));
-        let mut edits = vec![Replacement {
-            range: from..to,
-            text: insert,
-        }];
-        let word = text_of(text, ident..cursor);
-        edits.extend(
-            others_with_word(text, &window.selections, &word).map(|range| Replacement {
-                range,
-                text: insert,
-            }),
-        );
-        let id = window.buffer();
-        let main: Vec<Range<usize>> = edits.iter().map(|edit| edit.range.clone()).collect();
-        let extra = popup.extras.get(item).and_then(Option::as_ref);
-        let Some(extra) = self.extras_now(extra, &main) else {
-            return Err(None);
-        };
-        let began = self.buffer(id).map(Buffer::undo_mark);
-        let before = self.windows[self.selected].selections.clone();
-        edits.extend(extra.iter().map(|(range, text)| Replacement {
-            range: range.clone(),
-            text,
-        }));
-        let inserted = self.apply_edits(id, &edits).map_err(Some);
-        if inserted.is_ok() {
-            self.record_chosen(id, popup, item);
-            self.say_extra_changed(id, &edits, main.len());
-            self.note_inserted(popup, item, (began, before), &edits);
-        }
-        inserted
     }
 
     /// After a command: the popup follows the identifier as it is typed, matching it again, and
@@ -464,20 +407,6 @@ fn chosen_first(popup: &mut CompletionPopup, history: &mut CompletionHistories, 
         .chosen_first(|item| scores.get(shown.get(item)?.text()).copied());
 }
 
-impl Editor {
-    /// Records that the person chose `popup`'s item `item`, which went into the buffer `id`,
-    /// unless that may hold secrets (ADR 0295).
-    fn record_chosen(&mut self, id: BufferId, popup: &CompletionPopup, item: usize) {
-        let Some(buffer) = self.buffer(id).filter(|buffer| !buffer.is_secret()) else {
-            return;
-        };
-        let mode = buffer.mode().name();
-        if let Some(label) = popup.shown.get(item) {
-            self.servers.history.record(mode, label.text());
-        }
-    }
-}
-
 /// The popup over `answer` in `buffer`, shown by the window `window` with its primary cursor at
 /// `cursor`: the identifier and the replaced text's start, the items' ranges kept only on the
 /// cursor's line, around it and near it, their edits besides their own as given, and what is
@@ -514,10 +443,11 @@ fn popup_of(
         let label = shown_text(&item.label);
         matched.push(Candidate::new(item.filter.unwrap_or(item.label), "", ""));
         shown.push(Candidate::unmatched(label, shown_text(&item.annotation)));
-        inserts.push((
-            item.text,
-            range.map(|(start, end)| (place(start), place(end))),
-        ));
+        inserts.push(Insert {
+            text: item.text,
+            stops: item.stops,
+            range: range.map(|(start, end)| (place(start), place(end))),
+        });
         extras_at.push((!item.extra.is_empty()).then_some((answer.revision, item.extra)));
     }
     let (ident, start) = (place(ident), place(start));
@@ -540,11 +470,13 @@ fn popup_of(
 mod expand;
 mod extra;
 mod history;
+mod insert;
 mod mouse;
 mod preview;
 mod text;
 mod typed;
 
+use insert::Insert;
 use text::{moved_to, others_with_word, shown_text, text_holds, text_of, word_start};
 
 pub(in crate::editor) use extra::Inserted;

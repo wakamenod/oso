@@ -232,13 +232,15 @@ pub struct Initialize<'a> {
     pub trigger_file: Option<&'a str>,
     /// Said beside them then: oso shows classes of libraries ([`crate::server::Start::shows_classes`]).
     pub shows_classes: bool,
+    /// It is told that oso takes snippets (ADR 0379).
+    pub snippets: bool,
 }
 
 /// `initialize`'s parameters: oso's process, the root as the one workspace folder, the entry's
 /// settings, and the capabilities the steps so far use: positions in UTF-8 or UTF-16,
 /// progress, `workspace/configuration`, saves (step 4), diagnostics with their versions and
-/// tags (step 6), definitions, with links, and references (step 8), completion with no
-/// snippets (step 9), hover (step 10), code actions with edits by document version
+/// tags (step 6), definitions, with links, and references (step 8), completion (step 9), with
+/// snippets if `start` says so (ADR 0379), hover (step 10), code actions with edits by document version
 /// (step 13), pulled diagnostics (ADR 0192, step 4), and inlay hints (ADR 0369).
 pub fn initialize_params(start: &Initialize<'_>) -> Value {
     let mut params = json!({
@@ -278,10 +280,11 @@ pub fn initialize_params(start: &Initialize<'_>) -> Value {
                 "references": {},
                 // Places as definition's are (ADR 0316).
                 "implementation": {"linkSupport": true},
-                // Plain text only (Q22), and the edits besides an item's own resolved (9b).
+                // Snippets from the servers whose entry says so (ADR 0379), and the edits besides an
+                // item's own resolved (9b).
                 "completion": {
                     "completionItem": {
-                        "snippetSupport": false,
+                        "snippetSupport": start.snippets,
                         "insertReplaceSupport": true,
                         "resolveSupport": {"properties": ["additionalTextEdits"]},
                     },
