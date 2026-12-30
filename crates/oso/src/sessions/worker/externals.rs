@@ -10,7 +10,7 @@
 //! time of each process read, as a process that ends leaves its file behind. Each session's
 //! directory is resolved once, when first seen (ADR 0131): its real path, and the repository
 //! root nearest above it, for where the tree lists it. The same look `stat`s each watched
-//! project's `worktrees` directory, and says which changed.
+//! project's `worktrees` directory, and the `.git` of one git could not list, and says which changed.
 
 use std::collections::HashMap;
 use std::ffi::OsString;
@@ -87,9 +87,9 @@ pub struct Poll {
     told: Option<Vec<External>>,
     /// Each directory seen, resolved: its real path and its repository's root.
     places: HashMap<PathBuf, Resolved>,
-    /// Each watched project's root, its `worktrees` directory and when that last changed.
+    /// Each watched project's root, a directory of its git's and when that last changed.
     watched: Vec<(PathBuf, PathBuf, Option<SystemTime>)>,
-    /// The watched projects whose `worktrees` directory changed since taken.
+    /// The watched projects a directory of which changed since taken.
     moved: Vec<PathBuf>,
 }
 
@@ -167,7 +167,7 @@ impl Poll {
 }
 
 impl Poll {
-    /// Watches each project's `worktrees` directory, by `(root, directory)`, from the next look:
+    /// Watches directories of projects' git, by `(root, directory)`, from the next look:
     /// a change is said once.
     pub fn watch(&mut self, watched: Vec<(PathBuf, PathBuf)>) {
         let kept = std::mem::take(&mut self.watched);
@@ -183,7 +183,7 @@ impl Poll {
             .collect();
     }
 
-    /// The watched projects whose `worktrees` directory changed since the last call.
+    /// The watched projects a directory of which changed since the last call.
     pub fn take_moved(&mut self) -> Vec<PathBuf> {
         std::mem::take(&mut self.moved)
     }
@@ -275,6 +275,29 @@ mod tests {
     use std::time::{Duration, Instant};
 
     use super::Poll;
+
+    #[test]
+    fn a_project_git_could_not_list_is_said_as_its_repository_is_made() {
+        let dir = crate::review::tests::scratch_dir("externals-made-good");
+        let (root, now) = (dir.join("p"), Instant::now());
+        let git = root.join(".git");
+        std::fs::create_dir_all(&root).unwrap();
+        let mut poll = Poll::default();
+        poll.set(Some(dir.clone()), now);
+        poll.watch(vec![
+            (root.clone(), git.join("worktrees")),
+            (root.clone(), git.clone()),
+        ]);
+        let mut moved = |looks: u32| {
+            poll.tick(now + super::POLL_EVERY * looks);
+            poll.take_moved()
+        };
+        assert!((0..3).all(|looks| moved(looks).is_empty()));
+        std::fs::create_dir(&git).unwrap();
+        assert_eq!(moved(3), [root]);
+        assert!((4..7).all(|looks| moved(looks).is_empty()));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 
     #[test]
     fn nothing_is_looked_at_until_asked_and_an_empty_registry_is_told_once() {

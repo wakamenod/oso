@@ -236,7 +236,9 @@ only while it has something to turn.
   git pool (at most 2 jobs, 10 s each), with `GIT_TERMINAL_PROMPT=0`: when the project enters the
   pane, after oso makes or removes a worktree, on `g`, and when the sessions worker's existing 1 s
   poll sees the change time of the repository's `worktrees` directory in its git directory change
-  (one `stat` a project). No `gh`, no fetch.
+  (one `stat` a project). A project whose first listing failed is asked for again on `g`, when its
+  `.git` or `worktrees` directory changes (two `stat`s), when a session starts or when what is
+  trusted changes; never at once. No `gh`, no fetch.
 
 ### Keys and mouse
 

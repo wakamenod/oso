@@ -176,6 +176,7 @@ impl App {
             self.editor.message(said);
         }
         self.servers_follow_trust();
+        self.watch.try_failed_listings_again();
         self.starting.ask();
         self.settle_opens();
         // A native resume that waited for the record goes (ADR 0165, part 4a), unless all
