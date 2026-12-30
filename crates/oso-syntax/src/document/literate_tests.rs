@@ -130,7 +130,8 @@ fn an_edit_in_the_prose_keeps_the_function_around_it() {
 }
 
 /// Edits give the colours and the outline that reading the text anew gives, where no tree holds an error: with one,
-/// what the grammar makes of it goes by the edits too.
+/// what the grammar makes of it goes by the edits too. Most random edits leave an error. So two edits in a row may
+/// leave one, and are then undone, which gives a text to compare in nearly each case.
 #[test]
 fn prop_edits_give_what_a_fresh_read_gives() {
     // Compiled once for all cases; each case still reads its texts anew.
@@ -141,10 +142,22 @@ fn prop_edits_give_what_a_fresh_read_gives() {
         let mut queries = queries.borrow_mut();
         let mut document = Document::new(Language::Literate, Rope::from(LITERATE));
         prop_assert_eq!(document.highlight(&mut queries, &[], LONG, wall), Highlighted::Done);
-        for (at, len, with) in edits {
-            let size = document.text.len();
-            let start = at.min(size);
-            edit_with(&mut queries, &mut document, start..start + len.min(size - start), &with);
+        // What undoes the edits since the last text without an error.
+        let mut undo = Vec::new();
+        let last = edits.len() - 1;
+        for (index, (at, len, with)) in edits.into_iter().enumerate() {
+            let text = document.text.to_string();
+            let start = at.min(text.len());
+            let old = start..start + len.min(text.len() - start);
+            undo.push((start..start + with.len(), text[old.clone()].to_owned()));
+            edit_with(&mut queries, &mut document, old, &with);
+            if clean(&document) {
+                undo.clear();
+            } else if undo.len() == 2 || index == last {
+                while let Some((new, old)) = undo.pop() {
+                    edit_with(&mut queries, &mut document, new, &old);
+                }
+            }
         }
         let mut fresh = Document::new(Language::Literate, document.text.clone());
         prop_assert_eq!(fresh.highlight(&mut queries, &[], LONG, wall), Highlighted::Done);
