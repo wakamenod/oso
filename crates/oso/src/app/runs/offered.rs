@@ -30,7 +30,7 @@ use super::named::{MAX_BYTES, Reads, is_name, names};
 use super::program::Program;
 use super::results::TestTool;
 use super::test_command::TestCommand;
-use super::{App, UserEvent, own};
+use super::{App, UserEvent, haskell, own};
 use crate::config::OwnCommand;
 use crate::git::TrustedRoot;
 
@@ -92,6 +92,10 @@ impl Row {
                 TestTool::Dart { .. } => "pubspec.yaml, may get packages",
                 TestTool::Swift { .. } => "Package.swift, may get packages",
                 TestTool::Ctest => "CMakeLists.txt, may get packages",
+                TestTool::Haskell { stack: true, .. } => {
+                    "stack.yaml, may get packages and a compiler"
+                }
+                TestTool::Haskell { stack: false, .. } => ".cabal, may get packages",
             },
             program: command.program,
             words: command.words,
@@ -382,6 +386,11 @@ fn read_in(directory: &Path, real: &Path, below: &str, system: &str) -> Vec<Row>
                     words.iter().map(|word| (*word).to_owned()).collect(),
                 );
             }
+        }
+    }
+    if let Some((file, tool)) = haskell::here(directory, real) {
+        for words in tool.of_all() {
+            add(file, tool.program(), words);
         }
     }
     rows

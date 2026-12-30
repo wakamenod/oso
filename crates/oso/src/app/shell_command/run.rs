@@ -35,6 +35,7 @@ use oso_platform::process::{self, Executable, Signal, Sink, Source, Spawn};
 
 use super::text::{Decoder, End};
 use crate::app::runs::built::{self, Built};
+use crate::app::runs::haskell;
 use crate::app::runs::program::{PYTHON, Program, outside};
 use crate::app::runs::read::{Reader, split_front};
 use crate::app::runs::results::{self, TestTool};
@@ -443,8 +444,8 @@ fn recipe_args(file: &Path, name: &str) -> Vec<OsString> {
     vec!["--justfile".into(), file.into(), name.into()]
 }
 
-/// A dev build's end-to-end flow's stand-in for `just`, `cargo`, `rustc`, `node`, `swift`, or `cmake` and `ctest`, at the absolute path
-/// that `OSO_DEV_JUST`, `OSO_DEV_CARGO`, `OSO_DEV_RUSTC`, `OSO_DEV_NODE`, `OSO_DEV_SWIFT` or `OSO_DEV_CMAKE` names, as `PATH` is the
+/// A dev build's end-to-end flow's stand-in for `just`, `cargo`, `rustc`, `node`, `swift`, `cabal`, or `cmake` and `ctest`, at the absolute path
+/// that `OSO_DEV_JUST`, `OSO_DEV_CARGO`, `OSO_DEV_RUSTC`, `OSO_DEV_NODE`, `OSO_DEV_SWIFT`, `OSO_DEV_CABAL` or `OSO_DEV_CMAKE` names, as `PATH` is the
 /// platform's own and cannot be given to an instance.
 #[cfg(feature = "dev")]
 fn dev_tool(name: &str) -> Option<Executable> {
@@ -455,6 +456,7 @@ fn dev_tool(name: &str) -> Option<Executable> {
         "node" => "OSO_DEV_NODE",
         "swift" => "OSO_DEV_SWIFT",
         "cmake" | "ctest" => "OSO_DEV_CMAKE",
+        "cabal" => "OSO_DEV_CABAL",
         _ => return None,
     };
     Executable::absolute(std::env::var_os(named)?).ok()
@@ -476,6 +478,10 @@ fn spawn(start: &Start, what: &What) -> Result<Long, String> {
     } = what
     {
         inherit.extend(dart.variables());
+    }
+    if let What::Named { program, .. } = &start.what {
+        let names = haskell::variables(program).iter();
+        inherit.extend(names.map(|name| (*name).to_owned()));
     }
     let inherit: Vec<&str> = inherit.iter().map(String::as_str).collect();
     let mut set = vec![

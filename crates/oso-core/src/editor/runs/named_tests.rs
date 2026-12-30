@@ -74,7 +74,7 @@ fn tests_of(text: &Rope, defuns: &Defuns, mode: Mode) -> Vec<NamedTest> {
                 if mark.kind == DefunKind::Suite {
                     suites.push(mark);
                 } else if suites.len() <= MAX_MODULES {
-                    let said = |mark: &Defun| said(text, &mark.name).unwrap_or_default();
+                    let said = |mark: &Defun| said(text, &mark.name, mode).unwrap_or_default();
                     tests.push(NamedTest {
                         name: said(mark),
                         modules: suites.iter().map(|outer| said(outer)).collect(),
@@ -151,11 +151,14 @@ impl<'a, I: Iterator<Item = &'a Defun>> Functions<'a, I> {
 
 /// What the name at `range` says as the code runs: a literal's text, or that of several side by side,
 /// or the name of a constant. `None` where only running tells it.
-fn said(text: &Rope, range: &Range<usize>) -> Option<String> {
+fn said(text: &Rope, range: &Range<usize>, mode: Mode) -> Option<String> {
     if range.is_empty() || range.len() > MAX_NAME {
         return None;
     }
     let name = text.slice(range.clone()).to_string();
+    if mode == Mode::Haskell {
+        return haskell_literal(&name);
+    }
     if !name.strip_prefix('r').unwrap_or(&name).starts_with(QUOTES) {
         return Some(name);
     }
@@ -163,6 +166,22 @@ fn said(text: &Rope, range: &Range<usize>) -> Option<String> {
     let mut rest = name.as_str();
     while !rest.is_empty() {
         rest = literal(rest, &mut said)?.trim_start();
+    }
+    (!said.is_empty()).then_some(said)
+}
+
+/// What Haskell's literal `text` says, with no escape in it but `\"` and `\\`: `\&` is nothing, and `\^A` a
+/// sign that no name has.
+fn haskell_literal(text: &str) -> Option<String> {
+    let inner = text.strip_prefix('"')?.strip_suffix('"')?;
+    let mut said = String::new();
+    let mut chars = inner.chars();
+    while let Some(c) = chars.next() {
+        said.push(match c {
+            '\\' => chars.next().filter(|c| matches!(c, '"' | '\\'))?,
+            '"' | '\n' | '\r' => return None,
+            c => c,
+        });
     }
     (!said.is_empty()).then_some(said)
 }

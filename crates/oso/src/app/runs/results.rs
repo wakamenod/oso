@@ -1,6 +1,6 @@
 //! What a run of tests did (ADR 0361, step 4): how many passed, and each failure with its words and
-//! its place, from cargo's text, Go's and Dart's JSON, or what Python's, Ruby's, JavaScript's
-//! and Swift's tools and `ctest` write.
+//! its place, from cargo's text, Go's and Dart's JSON, or what Python's, Ruby's, JavaScript's,
+//! Swift's and Haskell's tools and `ctest` write.
 //!
 //! Must not depend on: the editor, the file system, threads or processes; these are rules over
 //! text.
@@ -17,6 +17,7 @@ mod cargo;
 mod ctest;
 mod dart;
 mod go;
+mod haskell;
 mod jest;
 mod minitest;
 mod node;
@@ -60,6 +61,12 @@ pub(in crate::app) enum TestTool {
     },
     /// CMake's `ctest`, after the build.
     Ctest,
+    /// hspec's, tasty's or HUnit's, run by Stack or by Cabal, with the project's packages by their names,
+    /// each with its directory.
+    Haskell {
+        stack: bool,
+        packages: Vec<(String, String)>,
+    },
 }
 
 impl TestTool {
@@ -77,6 +84,9 @@ impl TestTool {
             Self::Ctest => Reader::Ctest(Box::default()),
             Self::Dart { at } => Reader::Dart(Box::new(dart::Reader::new(at))),
             Self::Swift { at } => Reader::Swift(Box::new(swift::Reader::new(at))),
+            Self::Haskell { stack, packages } => {
+                Reader::Haskell(Box::new(haskell::Reader::new(*stack, packages)))
+            }
             Self::Go { at, module } => Reader::Go(Box::new(go::Reader::new(at, module))),
         }
     }
@@ -178,6 +188,7 @@ pub(in crate::app) enum Reader {
     Ctest(Box<ctest::Reader>),
     Dart(Box<dart::Reader>),
     Swift(Box<swift::Reader>),
+    Haskell(Box<haskell::Reader>),
 }
 
 impl Reader {
@@ -227,6 +238,7 @@ impl Reader {
             }
             Self::Dart(dart) => text.lines().for_each(|line| dart.line(line, show)),
             Self::Swift(swift) => text.lines().for_each(|line| swift.line(line, show)),
+            Self::Haskell(haskell) => text.lines().for_each(|line| haskell.line(line, show)),
             Self::Go(go) => text.lines().for_each(|line| go.line(line, show)),
         }
     }
@@ -245,6 +257,7 @@ impl Reader {
             Self::Ctest(ctest) => (ctest.finish(), String::new()),
             Self::Dart(dart) => dart.finish(),
             Self::Swift(swift) => (swift.finish(), String::new()),
+            Self::Haskell(haskell) => (haskell.finish(), String::new()),
             Self::Go(go) => go.finish(),
         }
     }
@@ -313,6 +326,8 @@ mod tests;
 mod ctest_tests;
 #[cfg(test)]
 mod dart_tests;
+#[cfg(test)]
+mod haskell_tests;
 #[cfg(test)]
 mod node_tests;
 #[cfg(test)]

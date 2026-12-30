@@ -20,3 +20,86 @@
 (signature) @definition.function
 (function) @definition.function
 (bind) @definition.function
+
+; A test (ADR 0361), as a mark: a call of hspec's or tasty's that is one, or that holds some, with what
+; it runs after `$` or beside it. Its name is its literal's; one that is made as it runs has none.
+
+((infix
+  left_operand: (apply
+    function: [
+      (variable) @_test
+      (qualified id: (variable) @_test)
+    ]
+    argument: (literal (string) @name))) @definition.case
+  (#any-of? @_test
+    "it" "specify" "prop" "xit" "xspecify" "xprop" "fit" "fspecify" "fprop"
+    "testCase" "testCaseSteps" "testCaseInfo" "testProperty"))
+
+((apply
+  function: (apply
+    function: [
+      (variable) @_test
+      (qualified id: (variable) @_test)
+    ]
+    argument: (literal (string) @name))) @definition.case
+  (#any-of? @_test
+    "it" "specify" "prop" "xit" "xspecify" "xprop" "fit" "fspecify" "fprop"
+    "testCase" "testCaseSteps" "testCaseInfo" "testProperty"))
+
+((infix
+  left_operand: (apply
+    function: [
+      (variable) @_test
+      (qualified id: (variable) @_test)
+    ])) @definition.case
+  (#any-of? @_test
+    "it" "specify" "prop" "xit" "xspecify" "xprop" "fit" "fspecify" "fprop"
+    "testCase" "testCaseSteps" "testCaseInfo" "testProperty"))
+
+((apply
+  function: (apply
+    function: [
+      (variable) @_test
+      (qualified id: (variable) @_test)
+    ])) @definition.case
+  (#any-of? @_test
+    "it" "specify" "prop" "xit" "xspecify" "xprop" "fit" "fspecify" "fprop"
+    "testCase" "testCaseSteps" "testCaseInfo" "testProperty"))
+
+((infix
+  left_operand: (apply
+    function: [
+      (variable) @_suite
+      (qualified id: (variable) @_suite)
+    ]
+    argument: (literal (string) @name))) @definition.suite
+  (#any-of? @_suite
+    "describe" "context" "xdescribe" "xcontext" "fdescribe" "fcontext" "testGroup"))
+
+((apply
+  function: (apply
+    function: [
+      (variable) @_suite
+      (qualified id: (variable) @_suite)
+    ]
+    argument: (literal (string) @name))) @definition.suite
+  (#any-of? @_suite
+    "describe" "context" "xdescribe" "xcontext" "fdescribe" "fcontext" "testGroup"))
+
+((infix
+  left_operand: (apply
+    function: [
+      (variable) @_suite
+      (qualified id: (variable) @_suite)
+    ])) @definition.suite
+  (#any-of? @_suite
+    "describe" "context" "xdescribe" "xcontext" "fdescribe" "fcontext" "testGroup"))
+
+((apply
+  function: (apply
+    function: [
+      (variable) @_suite
+      (qualified id: (variable) @_suite)
+    ])) @definition.suite
+  (#any-of? @_suite
+    "describe" "context" "xdescribe" "xcontext" "fdescribe" "fcontext" "testGroup"))

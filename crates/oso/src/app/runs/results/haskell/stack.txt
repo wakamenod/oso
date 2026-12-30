@@ -1,0 +1,9 @@
+st > test (suite: spec)
+sub> test (suite: spec)
+
+
+sub> 9 examples, 3 failures, 2 pending
+st > 9 examples, 3 failures, 2 pending
+st > Test suite spec failed
+sub> Test suite spec failed
+Completed 2 action(s).

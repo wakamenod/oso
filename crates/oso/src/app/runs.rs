@@ -54,6 +54,7 @@ mod cmake;
 mod dart;
 mod debugged;
 mod ended;
+pub(super) mod haskell;
 mod list;
 mod look;
 mod moved;

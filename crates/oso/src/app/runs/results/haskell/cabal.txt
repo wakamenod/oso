@@ -1,0 +1,117 @@
+In order, the following will be built (use -v for more details):
+ - runs-0.1.0.0 (test:spec) (first run)
+ - runs-0.1.0.0 (test:tasty) (first run)
+ - runs-0.1.0.0 (test:unit) (first run)
+Configuring test suite 'spec' for runs-0.1.0.0...
+Preprocessing test suite 'spec' for runs-0.1.0.0...
+Building test suite 'spec' for runs-0.1.0.0...
+[1 of 3] Compiling Weather.EvenSpec ( test/Weather/EvenSpec.hs, dist-newstyle/build/aarch64-osx/ghc-9.12.4/runs-0.1.0.0/t/spec/build/spec/spec-tmp/Weather/EvenSpec.o )
+[2 of 3] Compiling Weather.SumsSpec ( test/Weather/SumsSpec.hs, dist-newstyle/build/aarch64-osx/ghc-9.12.4/runs-0.1.0.0/t/spec/build/spec/spec-tmp/Weather/SumsSpec.o )
+[3 of 3] Compiling Main             ( test/Spec.hs, dist-newstyle/build/aarch64-osx/ghc-9.12.4/runs-0.1.0.0/t/spec/build/spec/spec-tmp/Main.o )
+[4 of 4] Linking dist-newstyle/build/aarch64-osx/ghc-9.12.4/runs-0.1.0.0/t/spec/build/spec/spec
+Running 1 test suites...
+Test suite spec: RUNNING...
+
+Weather.Even
+  even
+    is small [✘]
+    is two
+lines [✔]
+Weather.Sums
+  add
+    adds two [✔]
+    adds two more [✘]
+    with a / slash
+      is "quoted" [✔]
+  halve
+    halves [✔]
+    throws [✘]
+    is not yet [‐]
+      # PENDING: No reason given
+    waits [‐]
+      # PENDING: a reason
+
+Failures:
+
+  test/Weather/EvenSpec.hs:8:3: 
+  1) Weather.Even.even is small
+       Falsified (after 18 tests and 3 shrinks):
+         10
+
+  To rerun use: --match "/Weather.Even/even/is small/" --seed 334229690
+
+  test/Weather/SumsSpec.hs:10:34: 
+  2) Weather.Sums.add adds two more
+       expected: 5
+        but got: 4
+
+  To rerun use: --match "/Weather.Sums/add/adds two more/" --seed 334229690
+
+  src/Sums.hs:9:17: 
+  3) Weather.Sums.halve throws
+       uncaught exception: ErrorCall
+       odd
+
+  To rerun use: --match "/Weather.Sums/halve/throws/" --seed 334229690
+
+Randomized with seed 334229690
+
+Finished in 0.0013 seconds
+9 examples, 3 failures, 2 pending
+Test suite spec: FAIL
+Test suite logged to:
+/w/p/./dist-newstyle/build/aarch64-osx/ghc-9.12.4/runs-0.1.0.0/t/spec/test/runs-0.1.0.0-spec.log
+0 of 1 test suites (0 of 1 test cases) passed.
+Configuring test suite 'tasty' for runs-0.1.0.0...
+Preprocessing test suite 'tasty' for runs-0.1.0.0...
+Building test suite 'tasty' for runs-0.1.0.0...
+[1 of 1] Compiling Main             ( test-tasty/Main.hs, dist-newstyle/build/aarch64-osx/ghc-9.12.4/runs-0.1.0.0/t/tasty/build/tasty/tasty-tmp/Main.o )
+[2 of 2] Linking dist-newstyle/build/aarch64-osx/ghc-9.12.4/runs-0.1.0.0/t/tasty/build/tasty/tasty
+Running 1 test suites...
+Test suite tasty: RUNNING...
+All
+  add
+    adds two:      OK
+    adds two more: FAIL
+      test-tasty/Main.hs:11:
+      expected: 5
+       but got: 4
+      Use -p '/adds two more/' to rerun this test only.
+  halve
+    throws:        FAIL
+      Exception: odd
+      
+      HasCallStack backtrace:
+        error, called at src/Sums.hs:9:17 in runs-0.1.0.0-inplace:Sums
+      
+      Use -p '/throws/' to rerun this test only.
+    says:          FAIL
+      test-tasty/Main.hs:15:
+      not small
+      Use -p '/says/' to rerun this test only.
+
+3 out of 4 tests failed (0.00s)
+Test suite tasty: FAIL
+Test suite logged to:
+/w/p/./dist-newstyle/build/aarch64-osx/ghc-9.12.4/runs-0.1.0.0/t/tasty/test/runs-0.1.0.0-tasty.log
+0 of 1 test suites (0 of 1 test cases) passed.
+Preprocessing test suite 'unit' for runs-0.1.0.0...
+Building test suite 'unit' for runs-0.1.0.0...
+Running 1 test suites...
+Test suite unit: RUNNING...
+### Failure in: 1:adds more
+test-unit/Main.hs:9
+expected: 5
+ but got: 4
+### Error in:   2:throws
+odd
+Cases: 3  Tried: 3  Errors: 1  Failures: 1
+Test suite unit: FAIL
+Test suite logged to:
+/w/p/./dist-newstyle/build/aarch64-osx/ghc-9.12.4/runs-0.1.0.0/t/unit/test/runs-0.1.0.0-unit.log
+0 of 1 test suites (0 of 1 test cases) passed.
+Error: [Cabal-7125]
+Tests failed for test:spec from runs-0.1.0.0.
+Tests failed for test:tasty from runs-0.1.0.0.
+Tests failed for test:unit from runs-0.1.0.0.
+

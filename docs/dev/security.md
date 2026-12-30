@@ -913,10 +913,10 @@ features beyond the browser (T11).
   environment and the variables that `[run] env` names, no input and no terminal. `compile`, `recompile` and every other command of it are `Person`, and nothing
   runs by itself: not when a file or project opens, nor on a save. The log has the number of arguments alone.
   **What a project's own files offer to run** (a justfile's recipes, a makefile's targets, `package.json`'s scripts, and the
-  build and tests of cargo, go and swift) is listed in `compile`'s prompt only in a trusted project. In another, no file is
+  build and tests of cargo, go, swift, cabal and stack) is listed in `compile`'s prompt only in a trusted project. In another, no file is
   read for it. Only regular files whose real path is under the root are read, off the UI thread, to 1 MiB each. A name is at
   most 100 letters, digits and `_ - . : / @` and never starts with `-`, so it is no option and no variable; others are left
-  out. A row shows just what runs: one of nine programs, found on `PATH` and never in the project, and its words, with no shell.
+  out. A row shows just what runs: one of eleven programs, found on `PATH` and never in the project, and its words, with no shell.
   No row that came from a file is chosen until the person moves to it. The project's trust is looked at again just before the
   program starts, and taking it back stops the run. The same row picked again later, or run by `recompile`, is under the same
   rules; what the person types or edits is theirs, and goes to their shell in any project. `npm`, `pnpm`, `yarn` and `bun` put
@@ -1022,6 +1022,16 @@ features beyond the browser (T11).
   are code. **It may also fetch the package's dependencies** and change `Package.resolved`; the prompt of the first time says
   `may get packages`. That was not tried. The names of a test, of the types around it and of its target stand in a pattern, and
   hold only letters, digits and `_`; one with another sign runs nothing at the cursor, and of a file its whole target.
+
+  **Haskell's tests** run by `stack` or `cabal` from `PATH`, never one in the project, under the rules for `cargo` and `go` above, where
+  the nearest `stack.yaml`, `cabal.project` or `.cabal` file is, no higher than the root. Both run the project's build, with what a
+  `Setup.hs`, a `configure` or Template Haskell does. **Both may also download packages, and `stack` a compiler, which it installs;** the prompt of the
+  first time says so. That was not tried. The three files are only read, to 1 MiB each and never outside the root. The names of a
+  package and of a suite hold only letters, digits, `-` and `_`, and never start with `-`. A test's name is what the file says,
+  within one argument that starts with an option of oso's: quoted for tasty's pattern and for the words that `stack` takes apart. One with
+  a control character runs nothing, nor one with a `$` before a letter, which `cabal` would fill in. They get the variables that
+  `M-&` does, and those that say where the person's compilers, packages and settings are (`GHCUP_*`, `CABAL_*`, `STACK_*` and
+  `XDG_*`), as Haskell's server does.
 
   **`swift` alone is asked to stop by `SIGINT`** and has 30 s before `SIGKILL`, where every other run gets `SIGTERM` and 5 s; so is a program
   of `[run]` that is named `swift`. The signal goes to the same group, the one that oso made for the run. `swift test` runs the tests in
