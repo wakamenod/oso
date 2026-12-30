@@ -358,6 +358,8 @@ impl Document {
                 self.read_lines(deadline, &watch)
             } else if self.language == Language::Vue {
                 self.read_vue(deadline, watch)
+            } else if self.language == Language::Literate {
+                self.read_literate(deadline, watch)
             } else if self.language == Language::Blade {
                 self.read_blade(deadline, watch)
             } else if self.language == Language::Php {
@@ -499,6 +501,7 @@ impl Document {
             | Language::Cabal
             | Language::Vue
             | Language::Blade
+            | Language::Literate
             | Language::ObjectiveC => MAX_BYTES,
         }
     }
@@ -578,6 +581,7 @@ mod heredoc;
 mod highlight;
 mod inline;
 mod line_reader;
+mod literate;
 mod long_line;
 mod nested;
 mod objc;
@@ -627,6 +631,8 @@ mod kotlin_tests;
 mod last_child_tests;
 #[cfg(test)]
 mod lisp_lua_tests;
+#[cfg(test)]
+mod literate_tests;
 #[cfg(test)]
 mod make_tests;
 #[cfg(test)]

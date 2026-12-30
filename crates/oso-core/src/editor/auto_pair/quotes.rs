@@ -23,11 +23,12 @@ impl Quotes {
 
     /// Those a cursor pairs where the text reads by `table`: in a Vue component a template and a
     /// style have no backticks (ADR 0367), nor has the HTML around PHP (ADR 0366)
-    /// or in a Blade template (ADR 0372).
+    /// or in a Blade template (ADR 0372), nor the prose of a literate file (ADR 0375).
     pub(super) fn in_part(self, mode: Mode, table: Table) -> Self {
         let quoted = match mode {
             Mode::Vue => table == Table::Script,
             Mode::Php | Mode::Blade => table == Table::Php,
+            Mode::LiterateHaskell => table == Table::Haskell,
             _ => true,
         };
         Self {
@@ -108,7 +109,7 @@ pub(super) fn quotes(mode: Mode) -> Option<Quotes> {
         Mode::EmacsLisp => Some(prose),
         // A name may end in `'`, a type variable's promotion starts with one, and `` `div` `` is an
         // operator (ADR 0375).
-        Mode::Haskell => Some(markdown),
+        Mode::Haskell | Mode::LiterateHaskell => Some(markdown),
         // TeX quotes with `` and '', and `"` is no quote there.
         Mode::Latex => Some(Quotes::NONE),
         Mode::CopyList

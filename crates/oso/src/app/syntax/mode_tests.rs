@@ -59,6 +59,7 @@ every_mode!(
     Blade,
     ObjectiveC,
     Haskell,
+    LiterateHaskell,
     Cabal,
     CopyList,
     CopyView,

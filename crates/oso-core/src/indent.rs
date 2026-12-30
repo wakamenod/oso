@@ -25,6 +25,7 @@ mod haskell;
 mod java;
 mod just;
 mod kotlin;
+mod literate;
 mod makefile;
 mod markdown;
 mod nesting;
@@ -400,6 +401,33 @@ pub fn haskell(
     budget: &mut Budget,
 ) -> Vec<Answer> {
     pass::answers::<haskell::Haskell>(rope, settings, lines, budget)
+}
+
+/// The answers for `lines` of a literate Haskell file, as [`rust`] (ADR 0375, step 7): Haskell's in its code, in columns
+/// counted from where a line's code starts, and [`fundamental`]'s for a new line in its prose.
+pub fn literate(
+    rope: &Rope,
+    settings: Settings,
+    lines: &[Line],
+    budget: &mut Budget,
+) -> Vec<Answer> {
+    literate::answers(rope, settings, lines, budget)
+}
+
+/// The columns each of `rows`, ascending, of a literate file could take, counted as [`literate()`] counts them: none for
+/// prose.
+pub(crate) fn literate_places(
+    rope: &Rope,
+    settings: Settings,
+    rows: &[usize],
+    budget: &mut Budget,
+) -> Vec<Option<places::Places>> {
+    literate::places(rope, settings, rows, budget)
+}
+
+/// Whether each of `rows`, ascending, of a literate file is code: no past the budget.
+pub(crate) fn literate_is_code(rope: &Rope, rows: &[usize], budget: &mut Budget) -> Vec<bool> {
+    literate::is_code(rope, rows, budget)
 }
 
 /// The answers of SQL's rules for `lines`, as [`rust`] (ADR 0348): clause words at their statement's

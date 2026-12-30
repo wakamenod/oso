@@ -101,6 +101,8 @@ fn rules(table: Table) -> Rules {
         Table::Lisp => (&[(b'"', true)], SEMICOLON, None),
         // Its comments and characters are read by `haskell` (ADR 0375).
         Table::Haskell => (&[(b'"', true)], None, None),
+        // Read by the part a place is in: `part`.
+        Table::Literate => (&[], None, None),
         // A comment is a line of its own: `comment_starts`.
         Table::Cabal => (&[(b'"', true)], DASHES, None),
         // A long string, `[[…]]`, is code here: it is rare on one line.

@@ -35,9 +35,17 @@ fn the_test_at_the_cursor_runs_else_the_one_above() {
 }
 
 #[test]
+fn the_cursor_before_a_literate_line_s_text_is_on_it_too() {
+    let text = Rope::from("a\n>  it b\n");
+    let at = |mode| [2, 3, 5].map(|cursor| past_indentation(&text, mode, cursor));
+    assert_eq!(at(Mode::LiterateHaskell), [5; 3]);
+    assert_eq!(at(Mode::Haskell)[0], 2);
+}
+
+#[test]
 fn the_cursor_before_a_line_s_text_is_on_what_the_line_has() {
     let text = Rope::from("a\n \t it b\n  \n");
-    let at = |cursor| past_indentation(&text, cursor);
+    let at = |cursor| past_indentation(&text, Mode::Haskell, cursor);
     assert_eq!([at(0), at(1)], [0, 1]);
     assert_eq!([at(2), at(4), at(5)], [5; 3]);
     // Past the first letter, blanks are the text's own.

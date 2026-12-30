@@ -11,8 +11,8 @@
 use std::ops::Range;
 
 use super::leads::{leads_of, read_cost};
-use super::{IndentError, blanks_before, leading};
-use crate::buffer::{EditError, Replacement};
+use super::{IndentError, blanks_before, leading, margin};
+use crate::buffer::{EditError, Mode, Replacement};
 use crate::display_map::TabWidth;
 use crate::editor::Editor;
 use crate::rope::Rope;
@@ -33,11 +33,12 @@ impl Editor {
         let (window, buffer) = self.current_mut();
         let rope = buffer.text();
         let tab_width = buffer.tab_width();
+        let mode = buffer.mode();
         let display = buffer.display();
         window
             .selections
             .update(|selection| {
-                let start = rope.line_start(rope.offset_to_point(selection.cursor).row);
+                let start = margin(mode, rope, rope.offset_to_point(selection.cursor).row);
                 let end = start + leading(rope, start, tab_width).0;
                 selection.move_to(crate::motion::cluster_start(&display, end));
                 Ok::<(), ()>(())
@@ -73,7 +74,7 @@ impl Editor {
         if joins > MAX_JOINS || read_cost(rope, &read) > JOIN_READ {
             return Err(IndentError::TooLarge);
         }
-        let joined = joined(rope, buffer.tab_width(), &runs);
+        let joined = joined(rope, buffer.tab_width(), buffer.mode(), &runs);
         if joined.is_empty() {
             return Ok(());
         }
@@ -175,16 +176,16 @@ struct Join {
 /// the row before, the line break and the indentation after it go, and joins that meet over a
 /// blank line become one. A run of several rows is read in one pass; a single row, only at the
 /// edges of its two lines.
-fn joined(rope: &Rope, tab_width: TabWidth, runs: &[Range<usize>]) -> Vec<Join> {
+fn joined(rope: &Rope, tab_width: TabWidth, mode: Mode, runs: &[Range<usize>]) -> Vec<Join> {
     let mut joins: Vec<Join> = Vec::new();
     let mut leads = Vec::new();
     for run in runs {
         if run.len() == 1 {
-            add(&mut joins, edge_join(rope, tab_width, run.start));
+            add(&mut joins, edge_join(rope, tab_width, mode, run.start));
             continue;
         }
         leads.clear();
-        leads_of(rope, run.start - 1..run.end, tab_width, &mut leads);
+        leads_of(rope, run.start - 1..run.end, tab_width, mode, &mut leads);
         for pair in leads.windows(2) {
             let (before, line) = (pair[0], pair[1]);
             add(
@@ -218,11 +219,11 @@ fn add(joins: &mut Vec<Join>, join: Join) {
 
 /// The join of `row` to the row before, read at the edges of the two lines, at most
 /// [`SCAN`](super::SCAN) bytes at each. A blank a combining mark is on stays, as the mark's base.
-fn edge_join(rope: &Rope, tab_width: TabWidth, row: usize) -> Join {
-    let start = rope.line_start(row - 1);
+fn edge_join(rope: &Rope, tab_width: TabWidth, mode: Mode, row: usize) -> Join {
+    let start = margin(mode, rope, row - 1);
     let end = rope.line_end(row - 1);
     let text_end = end - blanks_before(rope, end, start);
-    let line = rope.line_start(row);
+    let line = margin(mode, rope, row);
     let (lead, _) = leading(rope, line, tab_width);
     let kept = lead.min(super::newline::blanks_after(rope, line));
     let after = line + kept;

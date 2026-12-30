@@ -583,3 +583,11 @@ fn a_quote_at_many_cursors_in_a_long_vue_script_pairs_as_in_javascript() {
     assert_eq!(paired(Mode::JavaScript, "", 900), 900);
     assert_eq!(paired(Mode::Vue, "<script>\n", 900), 900);
 }
+
+/// In the code of a literate file as in Haskell, and not in its prose (ADR 0375).
+#[test]
+fn a_backtick_pairs_in_the_code_of_a_literate_file() {
+    let literate = |before| after(Mode::LiterateHaskell, before, "`");
+    assert_eq!(literate("> a = b |"), "> a = b `|`");
+    assert_eq!(literate("a |"), "a `|");
+}

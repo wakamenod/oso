@@ -36,7 +36,9 @@ impl Mode {
             // What `dart format` writes (ADR 0343).
             Self::Dart => Settings::new(2, Style::Spaces, 8),
             // The author's choice (ADR 0375).
-            Self::Haskell | Self::Cabal => Settings::new(2, Style::Spaces, 8),
+            Self::Haskell | Self::LiterateHaskell | Self::Cabal => {
+                Settings::new(2, Style::Spaces, 8)
+            }
             // The author's usual style, Stroustrup at two spaces (ADR 0215).
             Self::C | Self::Cpp => Settings::new(2, Style::Spaces, 8),
             Self::Go => Settings::new(8, Style::Tabs, 8),
@@ -182,6 +184,7 @@ impl Mode {
             // ADR 0347.
             Self::Python => Some(indent::python),
             Self::Haskell => Some(indent::haskell),
+            Self::LiterateHaskell => Some(indent::literate),
             Self::Sql => Some(indent::sql),
             // ADR 0349.
             Self::Blade => Some(indent::blade),

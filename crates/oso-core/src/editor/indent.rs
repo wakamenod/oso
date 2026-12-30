@@ -11,7 +11,8 @@
 //! Markdown table (`table`, ADR 0286), which lays out the blanks between its pipes. Python's
 //! `TAB`, its `DEL` in a line's indentation and the clauses `RET` places are `python`'s (ADR 0347);
 //! what keeps the TAB of a Makefile's recipe lines is `makefile`'s (ADR 0349). Squeezing the blanks and the blank lines
-//! around the cursors is `blanks`'.
+//! around the cursors is `blanks`'; and what makes a literate file's lines start behind their `>` is `literate`'s (ADR
+//! 0375).
 //!
 //! Must not depend on: `command` or `keymap`; the commands call this.
 //!
@@ -38,6 +39,7 @@ mod endwise;
 mod justfile;
 mod leads;
 mod line;
+mod literate;
 mod makefile;
 mod markdown;
 mod newline;
@@ -54,6 +56,7 @@ pub(in crate::editor) use settings::compiled_modes;
 pub(super) use settings::{ModeIndents, compiled_mode_indents};
 
 pub use comment::{CommentAct, CommentError};
+use literate::margin;
 pub(super) use makefile::keeps_recipe_tabs;
 use newline::spots;
 pub(super) use org_src::src_mode;
@@ -149,6 +152,7 @@ fn reindenting(buffer: &Buffer) -> Option<Rules> {
             | Mode::ObjectiveC
             | Mode::Python
             | Mode::Haskell
+            | Mode::LiterateHaskell
             | Mode::Sql
             | Mode::Dockerfile
             | Mode::Just
@@ -212,6 +216,9 @@ impl Editor {
     /// Fundamental mode and internal buffers it runs [`Editor::tab_to_tab_stop`].
     pub fn indent_for_tab(&mut self) -> Result<(), EditError> {
         let (window, buffer) = self.current();
+        if self.in_literate_prose() {
+            return self.tab_to_tab_stop();
+        }
         if let Some(places) = python::places_of(buffer) {
             return self.tab_through(places);
         }
@@ -260,10 +267,11 @@ impl Editor {
     fn cursors_past_indentation(&mut self, rows: &[usize]) {
         let (window, buffer) = self.current_mut();
         let rope = buffer.text();
+        let mode = buffer.mode();
         window.selections.update(|selection| {
             let row = rope.offset_to_point(selection.cursor).row;
             if rows.binary_search(&row).is_ok() {
-                let start = rope.line_start(row);
+                let start = margin(mode, rope, row);
                 let end = start + leading(rope, start, buffer.tab_width()).0;
                 selection.cursor = selection.cursor.max(end);
             }
@@ -291,7 +299,7 @@ impl Editor {
                 let at = selection.cursor;
                 let closer = rope.byte_at(at.checked_sub(1)?)?;
                 let row = rope.offset_to_point(at).row;
-                let start = rope.line_start(row);
+                let start = margin(buffer.mode(), rope, row);
                 // Where the closer starts: a `</`'s `<`.
                 let from = match closer {
                     b'}' | b')' | b']' => at - 1,
@@ -344,7 +352,7 @@ impl Editor {
         let mut texts = Vec::new();
         let mut ranges = Vec::new();
         for &(row, column) in columns {
-            let start = rope.line_start(row);
+            let start = margin(buffer.mode(), rope, row);
             let (bytes, now) = leading(rope, start, settings.tab_width());
             if has_indentation(rope, start..start + bytes, now, column, settings) {
                 continue;

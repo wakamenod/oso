@@ -215,7 +215,13 @@ impl Editor {
         let mut bounds = Vec::with_capacity(runs.len());
         for run in &runs {
             let first = leads.len();
-            leads_of(rope, run.clone(), settings.tab_width(), &mut leads);
+            leads_of(
+                rope,
+                run.clone(),
+                settings.tab_width(),
+                buffer.mode(),
+                &mut leads,
+            );
             // A line whose indentation is longer than the scan reads is left as it is.
             let mut read = leads.split_off(first);
             read.retain(|lead| !lead.long);
@@ -529,7 +535,13 @@ fn org_targets(
     let mut added = Vec::with_capacity(outside.len());
     for (&row, &column) in &outside {
         let from = added.len();
-        leads_of(rope, row..row + 1, settings.tab_width(), &mut added);
+        leads_of(
+            rope,
+            row..row + 1,
+            settings.tab_width(),
+            Mode::Org,
+            &mut added,
+        );
         // A line whose indentation is longer than the scan reads is left as it is.
         if added.get(from).is_some_and(|lead| lead.long) {
             added.truncate(from);

@@ -23,7 +23,7 @@ use std::ops::Range;
 
 use super::leads::{Lead, leads_of, read_cost};
 use super::region::{MAX_CHANGED_LINES, REGION_INSERT, REGION_LIMIT, join_runs, region_rows};
-use super::{blanks_before, leading, reindenting};
+use super::{blanks_before, leading, margin, reindenting};
 use crate::buffer::{Buffer, EditError, Mode, Replacement};
 use crate::editor::Editor;
 use crate::indent::{Answer, Budget, Line};
@@ -31,7 +31,7 @@ use crate::kill::Direction;
 use crate::motion::WalkBudget;
 use crate::rope::Rope;
 use crate::selection::Selection;
-use crate::sexp::Parts;
+use crate::sexp::{Parts, Table};
 
 mod line;
 mod part;
@@ -133,7 +133,7 @@ fn markers_of(buffer: &Buffer) -> Result<Markers, CommentError> {
         // ADR 0228. A Lisp line commented whole takes `;;`, as Emacs's `comment-region` writes
         // it.
         Mode::EmacsLisp => (";;", ""),
-        Mode::Lua | Mode::Sql | Mode::Haskell | Mode::Cabal => ("--", ""),
+        Mode::Lua | Mode::Sql | Mode::Haskell | Mode::LiterateHaskell | Mode::Cabal => ("--", ""),
         Mode::Css => ("/*", "*/"),
         // A Vue component's script and style have their own (ADR 0367): `part::reading`.
         Mode::Html | Mode::Xml | Mode::Vue | Mode::Markdown => ("<!--", "-->"),
@@ -249,12 +249,13 @@ impl Editor {
                 }
             }
         }
+        let mode = buffer.mode();
         let planned = self.comment_plan(markers, asks, CommentAct::Toggle, limit)?;
         let spots = planned.spots.clone();
         self.apply_comment_plan(planned)?;
         self.move_comment_cursors(&rows, |rope, row| {
             let at = spots.binary_search_by_key(&row, |&(row, _)| row).ok()?;
-            Some((rope.line_start(row) + spots[at].1).min(rope.line_end(row)))
+            Some((margin(mode, rope, row) + spots[at].1).min(rope.line_end(row)))
         });
         Ok(())
     }
@@ -275,6 +276,7 @@ impl Editor {
         let shown = set.mark_active().is_active();
         let last = rope.offset_to_point(rope.len()).row;
         let tab_width = buffer.tab_width();
+        let mode = buffer.mode();
         let mut asks = Vec::with_capacity(set.len());
         let mut rows = Vec::with_capacity(set.len());
         for selection in set.iter() {
@@ -294,7 +296,7 @@ impl Editor {
             if to > last {
                 return Some(rope.len());
             }
-            let start = rope.line_start(to);
+            let start = margin(mode, rope, to);
             Some(start + leading(rope, start, tab_width).0)
         });
         Ok(())
@@ -326,7 +328,7 @@ impl Editor {
         }
         let mut leads = Vec::new();
         for run in runs {
-            leads_of(rope, run, buffer.tab_width(), &mut leads);
+            leads_of(rope, run, buffer.tab_width(), buffer.mode(), &mut leads);
         }
         let display = buffer.display();
         let unread = buffer.mode() == Mode::Markdown;
@@ -379,12 +381,16 @@ impl Editor {
         let mut parts = Parts::new();
         for run in runs {
             leads.clear();
-            leads_of(rope, run, tab_width, &mut leads);
+            leads_of(rope, run, tab_width, buffer.mode(), &mut leads);
             let at = (buffer, &display);
             region_edits(at, markers, &leads, act, &mut parts, &mut planned)?;
         }
         if !lines.is_empty() {
             dwim_edits(buffer, markers, &lines, &mut planned)?;
+        }
+        let nothing = planned.edits.is_empty() && planned.spots.is_empty();
+        if nothing && buffer.mode() == Mode::LiterateHaskell {
+            return Err(CommentError::NoSyntax);
         }
         Ok(planned)
     }
@@ -463,7 +469,13 @@ fn dwim_edits(
     let rope = buffer.text();
     let mut leads = Vec::with_capacity(rows.len());
     for &row in rows {
-        leads_of(rope, row..row + 1, buffer.tab_width(), &mut leads);
+        leads_of(
+            rope,
+            row..row + 1,
+            buffer.tab_width(),
+            buffer.mode(),
+            &mut leads,
+        );
     }
     let columns = blank_columns(buffer, &leads);
     let display = buffer.display();
@@ -479,6 +491,10 @@ fn dwim_edits(
         // `?>` (ADR 0366). A component's parts are whole lines.
         let (markers, syntax) = reading(buffer, &display, markers, lead.text_end, &mut parts)
             .ok_or(CommentError::TooLarge)?;
+        if syntax.table() == Table::Fundamental && buffer.mode() == Mode::LiterateHaskell {
+            // Prose has no comments (ADR 0375).
+            continue;
+        }
         let indented = lead.start + lead.bytes;
         let (range, mut text) = if lead.blank {
             match column {

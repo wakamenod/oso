@@ -263,6 +263,8 @@ impl Mode {
             Some(Self::Groovy)
         } else if any(&HASKELL_EXTENSIONS) {
             Some(Self::Haskell)
+        } else if any(&["lhs", "lhs-boot"]) {
+            Some(Self::LiterateHaskell)
         } else if any(&["cabal"]) {
             Some(Self::Cabal)
         } else if any(&["mk", "mak"]) {

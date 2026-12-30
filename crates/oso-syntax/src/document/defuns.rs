@@ -166,7 +166,7 @@ pub(super) fn put(
     piece: &Range<usize>,
     found: Vec<Defun>,
 ) {
-    if language == Language::Haskell {
+    if matches!(language, Language::Haskell | Language::Literate) {
         for function in haskell::reaching_out(piece, &found) {
             // The tests in it stay: `found` has only those that meet the piece.
             let meets =

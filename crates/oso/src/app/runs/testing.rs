@@ -119,10 +119,11 @@ impl App {
             TestsAsked::File => Wanted::File(tests),
             TestsAsked::AtPoint => {
                 let cursor = self.editor.window().selections.primary().cursor;
-                let Some(text) = self.editor.buffer(buffer).map(Buffer::text) else {
+                let Some(at_hand) = self.editor.buffer(buffer) else {
                     return;
                 };
-                let Some(at) = at_point(&tests, past_indentation(text, cursor)) else {
+                let (text, mode) = (at_hand.text(), at_hand.mode());
+                let Some(at) = at_point(&tests, past_indentation(text, mode, cursor)) else {
                     return match debug {
                         true => self.debug_last_test(buffer, &root),
                         false => self.last_test_again(root),
@@ -263,7 +264,7 @@ fn has_tests(path: &Path) -> bool {
     let end = path.extension().and_then(|end| end.to_str());
     matches!(
         end,
-        Some("rs" | "go" | "py" | "rb" | "dart" | "swift" | "hs")
+        Some("rs" | "go" | "py" | "rb" | "dart" | "swift" | "hs" | "lhs")
     ) || node::is_script(path)
 }
 
@@ -276,8 +277,8 @@ fn asked_from(root: &Path, directory: &Path, last: Option<&Path>) -> PathBuf {
 }
 
 /// `cursor`, or where the text of its line begins if only blanks are before that: at the start of a
-/// test's own line, that test is meant and not the one above it.
-fn past_indentation(text: &Rope, cursor: usize) -> usize {
+/// test's own line, that test is meant and not the one above it. In a literate file the text begins behind the `>`.
+fn past_indentation(text: &Rope, mode: Mode, cursor: usize) -> usize {
     let row = text.offset_to_point(cursor).row;
     let blanks = |range| {
         let bytes = text.chunks_in_range(range).flat_map(str::bytes);
@@ -285,7 +286,11 @@ fn past_indentation(text: &Rope, cursor: usize) -> usize {
             .take_while(|byte| matches!(byte, b' ' | b'\t'))
             .count()
     };
-    let start = text.line_start(row);
+    let line = text.line_start(row);
+    let first = text.chunks_in_range(line..text.line_end(row)).next();
+    let marked = mode == Mode::LiterateHaskell && first.is_some_and(|text| text.starts_with('>'));
+    let start = line + usize::from(marked);
+    let cursor = cursor.max(start);
     if blanks(start..cursor) < cursor - start {
         return cursor;
     }
@@ -349,7 +354,7 @@ fn found(
         _ if dart::is_dart(file) => of_dart()?,
         _ if swift::is_swift(file) => of_swift()?,
         _ if cmake::is_c(mode) && is_cmake() => of_cmake()?,
-        _ if is_of("hs") => of_haskell()?,
+        _ if is_of("hs") || is_of("lhs") => of_haskell()?,
         // A file of no language's asks for all of the project's.
         Err(Not::Package) if python::is_project(root, &real, file) => of_python()?,
         Err(Not::Package) if ruby::project(root, &real, file).is_some() => of_ruby()?,
