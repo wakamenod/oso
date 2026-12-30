@@ -94,6 +94,8 @@ enum What {
     Searched(owns::Searched),
     #[cfg(target_os = "macos")]
     Deleted(simulator::Deleted),
+    #[cfg(target_os = "macos")]
+    Models(simulator::models::Listed),
 }
 
 /// The list, once `preview-open` was run.
@@ -140,6 +142,8 @@ struct List {
     on: On,
     /// The iPhone's with the largest text size.
     large: bool,
+    /// The iPhone that the person picked: its place among the models, and its name.
+    model: Option<(usize, String)>,
     /// The block that was set, and the write it was set after.
     block: Option<(Option<Block>, u64)>,
     /// When the chosen one's picture begins to show as old.
@@ -157,6 +161,7 @@ impl List {
         As {
             on: self.on,
             large: self.large && self.on == On::IPhone,
+            model: (self.model.as_ref().filter(|_| self.on == On::IPhone)).map(|(at, _)| *at),
         }
     }
 }
@@ -188,6 +193,8 @@ impl App {
                 PreviewRequest::WholeScreen => self.turn_previews(false),
                 PreviewRequest::IPhone => self.turn_iphone(),
                 PreviewRequest::TextSize => self.turn_text_size(),
+                PreviewRequest::Models => self.look_for_models(),
+                PreviewRequest::Model(name) => self.use_model(&name),
                 PreviewRequest::Refresh => {
                     if let Some(list) = &mut self.previews.list {
                         list.owns.look_again();
@@ -229,6 +236,8 @@ impl App {
             What::Searched(searched) => self.owns_searched(searched),
             #[cfg(target_os = "macos")]
             What::Deleted(deleted) => self.simulator_deleted(deleted),
+            #[cfg(target_os = "macos")]
+            What::Models(listed) => self.models_listed(listed),
         }
     }
 
@@ -271,6 +280,7 @@ impl App {
             wants: picture::Kind::default(),
             on: On::default(),
             large: false,
+            model: None,
             block: None,
             old_at: None,
         });
@@ -433,7 +443,8 @@ impl App {
         let mut page = lines::page(of, &list.rows, chosen, columns);
         let picture = drawing.as_ref().and_then(|drawing| drawing.shown());
         let kind = picture.map(|picture| picture.kind).unwrap_or_default();
-        page.is_of(drawn_as, kind, shows, columns);
+        let model = list.model.as_ref().map(|(_, name)| name.as_str());
+        page.is_of((drawn_as.0, model, drawn_as.1), kind, shows, columns);
         let row_kept =
             window.buffer() != list.buffer || shown.text().offset_to_point(cursor).row == page.row;
         if list.written.as_ref() == Some(&page) && row_kept {

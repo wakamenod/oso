@@ -93,6 +93,7 @@ selection stays in the code. The chosen preview is the one the cursor is in, els
 | `preview-dark` | `d` | Dark mode, or light mode again |
 | `preview-iphone` | `i` | The iPhone's look, or the Mac's again |
 | `preview-text-size` | `t` | The largest text on the iPhone, or the usual size again |
+| `preview-model` | `m` | Pick another iPhone |
 | `preview-whole-screen` | `z` | The whole screen a small view stands on, or the view alone |
 | `preview-save-picture` | `s` | Save the PNG |
 | `quit-window` | `q` | Close the window |
@@ -342,15 +343,24 @@ is no different, and without the note the next number is far above all before it
 
 **The simulator**
 
-- **One, in a device set of its own** in oso's state directory. Every call for it names that set, so the person's
-  simulators are never touched, and the device pane ([ADR 0357](0357-a-device-pane.md)) does not list it.
-- **It is the plain iPhone of the newest iOS that is installed,** as an iPhone 17 (the author, 2026-12-29). Other devices
-  come with step 8b2. It stays that one until it is deleted, also if a newer iOS is installed. If its own iOS is gone, the
+- **One for each iPhone that the person picked, in a device set of oso's own** in its state directory. Every call for one
+  names that set, so the person's simulators are never touched, and the device pane ([ADR 0357](0357-a-device-pane.md)) does
+  not list them.
+- **Without a pick it is the plain iPhone of the newest iOS that is installed,** as an iPhone 17 (the author, 2026-12-29).
+  It stays that one until it is deleted, also if a newer iOS is installed. If its own iOS is gone, the
   next question is for a new one, which takes its place.
 - **`i` shows the list's SwiftUI previews as on the iPhone,** and `i` again as on the Mac. An app that does not build for the
   Mac goes to the simulator by itself, after the one question (the author, 2026-12-29).
   - The Mac's and the iPhone's pictures are kept apart, so going back draws nothing if the code is the same.
   - For an app that does not build for the Mac, `i` says so and changes nothing. oso remembers it until it ends.
+- **`m` lists the iPhones of the newest iOS that is installed,** by their number, the highest first and those with none
+  last, and shows the previews on the one that is picked, also from the Mac's look. The row below the list names it, as `iPhone 17e`.
+  - Each has a simulator of its own, made after the same question, and is kept until `preview-delete-simulator`, which deletes
+    all. The list says `made` beside those that are there. One that oso already has of that model is used, also on an older
+    iOS.
+  - **Only one is on at a time.** Picking another turns the first off, once the person has agreed to the new one.
+  - Each keeps its own pictures. The pick holds for the list that is shown; another list begins with the plain iPhone.
+  - iPads are not listed: in a trial on 2026-12-30 some of an iPad's pictures were taken before the system had drawn them.
 - **`t` shows the iPhone's previews with the largest text size that iOS has,** and `t` again with the usual one.
   - Each preview is drawn once at each size, with its four pictures, and both are kept. The same start does not draw the
     large ones too, as every save would then wait for four pictures more.
@@ -369,7 +379,7 @@ is no different, and without the note the next number is far above all before it
   on while the app is built, and the window says so if the build is done first.
 - **It is shut down** 10 minutes after the last drawing, when the last preview window closes, and at oso's exit. After a
   crash, oso's next start shuts it down.
-- `M-x preview-delete-simulator` (`Person`) deletes it, after a question, and shuts it down first.
+- `M-x preview-delete-simulator` (`Person`) deletes all of them, after a question, and shuts down the one that is on first.
 - **Traces stay outside:** the runtime's "last used" time, which all device sets share, and a folder of the simulator's logs
   in `~/Library/Logs/CoreSimulator`, named by its UDID. oso does not delete them.
 
@@ -394,6 +404,12 @@ is no different, and without the note the next number is far above all before it
 - 14.5 s after the simulator was off. Its later start took about 6 s of it.
 - 5.3 s for a program that hangs in dark mode. As with one that crashes there, its light pictures were kept.
 - 2.0 GB of disk. The memory was not measured.
+
+**Measured on 2026-12-30,** once and with the same small app, on a busy machine, with one simulator on at a time:
+
+- 54 and 41 s to the first picture of an iPhone 17 and a 17e, each with its simulator's making.
+- 19 s for the first iPhone's preview again after another device was on. 5 s for the other size of a preview's text.
+- 2.4 and 4.0 GB of memory while an iPhone's simulator was on.
 
 ### Compose's drawing (step 5)
 

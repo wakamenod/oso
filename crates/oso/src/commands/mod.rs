@@ -751,6 +751,8 @@ mod tests {
         "preview-dark",
         "preview-iphone",
         "preview-text-size",
+        "preview-model",
+        "preview-use-model",
         "preview-draw-project",
         "preview-use-scheme",
         #[cfg(target_os = "macos")]

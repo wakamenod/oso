@@ -9,20 +9,21 @@ use std::path::PathBuf;
 use super::*;
 
 /// A device is a file in the set, named by its UDID, that holds its state. `gone` beside the script
-/// says that its system is, and `none` that there is no system.
+/// says that its system is, and `none` that there is no system. The one ending in B is an iPhone 17e.
 pub(in crate::app::previews) const SIMCTL: &str = r#"
 here=$(dirname "$0"); echo "$3 $4" >> "$here/log"
-[ "$1" = --set ] || exit 9
-cd "$2" || exit 9; shift 2
+case "$1 $3" in "--set "*) cd "$2" || exit 9; shift 2 ;; "list runtimes") ;; *) exit 9 ;; esac
 case "$1 $3" in
 "list runtimes") [ -e "$here/none" ] && { echo '{"runtimes":[]}'; exit; }
-    echo '{"runtimes":[{"platform":"iOS","name":"iOS 26.5","identifier":"R","supportedDeviceTypes":[{"name":"iPhone 17","identifier":"K"}]}]}' ;;
+    echo '{"runtimes":[{"platform":"iOS","name":"iOS 26.5","identifier":"R","supportedDeviceTypes":[{"name":"iPhone 17","identifier":"K"},{"name":"iPhone 17e","identifier":"E"}]}]}' ;;
 "list devices") can=true; [ -e "$here/gone" ] && can=false; comma=
     printf '{"devices":{"R":['
     for of in *; do [ -f "$of" ] || continue
-        printf '%s{"udid":"%s","name":"n","state":"%s","isAvailable":%s}' "$comma" "$of" "$(cat "$of")" $can; comma=,
+        case $of in *B) kind=E ;; *) kind=K ;; esac
+        printf '%s{"udid":"%s","name":"%s","state":"%s","isAvailable":%s,"deviceTypeIdentifier":"%s"}' "$comma" "$of" "$(cat "$here/$of")" "$(cat "$of")" $can $kind; comma=,
     done; echo ']}}' ;;
-create*) rm -f "$here/gone"; echo Shutdown > 0A1B2C3D-0000-4000-8000-00000000000A; echo 0A1B2C3D-0000-4000-8000-00000000000A ;;
+create*) rm -f "$here/gone"; of=0A1B2C3D-0000-4000-8000-00000000000A; [ "$3" = E ] && of=${of%A}B
+    echo "$2" > "$here/$of"; echo Shutdown > $of; echo $of ;;
 boot*) [ "$1" = bootstatus ] && { [ "$(cat "$2")" = Booted ]; exit; }; [ -e "$here/boots-not" ] && { mv "$here/boots-not" "$here/asked-to"; exec sleep 300; }; [ "$(cat "$2")" = Booted ] && { echo "already on" >&2; exit 1; }; echo Booted > "$2" ;;
 shutdown*) [ "$(cat "$2")" = Booted ] || { echo "already off" >&2; exit 1; }; echo Shutdown > "$2" ;;
 delete*) rm "$2" ;;
@@ -83,19 +84,20 @@ impl Drop for Place {
 
 fn made(own: &Own) -> Udid {
     let handle = Handle::default();
-    let model = own.model(&handle).unwrap();
+    let Needs::New(model) = own.needs(None, &handle).unwrap() else {
+        panic!("it is made")
+    };
     assert_eq!((&*model.name, &*model.system), ("iPhone 17", "iOS 26.5"));
     assert!(
         question(&model).starts_with("Make a simulator for previews, iPhone 17 with iOS 26.5? ")
     );
-    own.make(&model, &handle).unwrap()
+    own.make((&model, false), &handle).unwrap()
 }
 
 #[test]
 fn it_is_made_once_and_found_again() {
     let (place, handle) = (Place::new("again"), Handle::default());
     let own = place.take().unwrap();
-    assert_eq!(own.made(&handle), Ok(None));
     let udid = made(&own);
     own.set().start(&udid, &handle).unwrap();
     own.set().wait(&udid, &handle).unwrap();
@@ -107,7 +109,7 @@ fn it_is_made_once_and_found_again() {
     assert_eq!(place.devices(), ["Shutdown\n"]);
     drop(own);
     let own = place.take().unwrap();
-    assert_eq!(own.made(&handle), Ok(Some(udid)));
+    assert_eq!(own.needs(None, &handle), Ok(Needs::Made(udid)));
 }
 
 #[test]
@@ -145,6 +147,16 @@ fn looking_for_one_that_was_never_made_leaves_nothing() {
     assert_eq!(place.log(), "");
 }
 
+/// The list for the person's choice too: with a set, each later start of oso would look in it.
+#[test]
+fn listing_the_models_makes_no_set() {
+    let place = Place::new("lists");
+    let listed = super::models(&place.state(), place.simctl()).unwrap();
+    assert!(!listed.is_empty() && listed.iter().all(|(_, made)| !*made));
+    assert!(!place.state().exists());
+    assert_eq!(place.log().lines().count(), 1, "{}", place.log());
+}
+
 #[test]
 fn one_that_was_left_on_is_shut_down_and_one_that_is_off_is_let_be() {
     let (place, handle) = (Place::new("left"), Handle::default());
@@ -176,7 +188,7 @@ fn a_deletion_shuts_it_down_first_and_says_whether_there_was_one() {
     own.set().wait(&udid, &handle).unwrap();
     assert_eq!(own.delete(&handle), Ok(true));
     assert!(place.devices().is_empty());
-    assert_eq!(own.made(&handle), Ok(None));
+    assert!(matches!(own.needs(None, &handle), Ok(Needs::New(_))));
 }
 
 #[test]
@@ -185,10 +197,41 @@ fn one_whose_system_is_gone_gives_way_to_a_new_one() {
     let own = place.take().unwrap();
     made(&own);
     fs::write(place.0.join("gone"), "").unwrap();
-    assert_eq!(own.made(&handle), Ok(None));
     let udid = made(&own);
-    assert_eq!(own.made(&handle), Ok(Some(udid)));
+    assert_eq!(own.needs(None, &handle), Ok(Needs::Made(udid)));
     assert_eq!(place.log().matches("delete").count(), 1);
     fs::write(place.0.join("none"), "").unwrap();
-    assert_eq!(own.model(&handle), Err(Not::NoSystem));
+    own.delete(&handle).unwrap();
+    assert_eq!(own.needs(None, &handle), Err(Not::NoSystem));
+    let none = super::models(&place.state(), place.simctl());
+    assert_eq!(none, Err(Not::NoSystem));
+}
+
+/// Without a pick it is the one used so far, and a model that is made is not made again.
+#[test]
+fn each_model_that_is_picked_has_one_of_its_own() {
+    let (place, handle) = (Place::new("models"), Handle::default());
+    let own = place.take().unwrap();
+    let plain = made(&own);
+    let listed = || super::models(&place.state(), place.simctl()).unwrap();
+    // While this oso holds the lock.
+    let all = listed();
+    let named: Vec<_> = (all.iter())
+        .map(|(model, made)| (&*model.name, *made))
+        .collect();
+    assert_eq!(named, [("iPhone 17", true), ("iPhone 17e", false)]);
+    let (picked, same) = (&all[1].0, &all[0].0);
+    assert_eq!(
+        own.needs(Some(picked), &handle),
+        Ok(Needs::New(picked.clone()))
+    );
+    let other = own.make((picked, true), &handle).unwrap();
+    assert_ne!(other, plain);
+    assert_eq!(own.needs(Some(picked), &handle), Ok(Needs::Made(other)));
+    for picked in [None, Some(same)] {
+        assert_eq!(own.needs(picked, &handle), Ok(Needs::Made(plain.clone())));
+    }
+    assert!(listed().iter().all(|(_, made)| *made));
+    assert_eq!(own.delete(&handle), Ok(true));
+    assert!(place.devices().is_empty(), "both");
 }

@@ -393,6 +393,8 @@ impl App {
             edited: None,
             drawn_as: list.shown_as(),
             #[cfg(target_os = "macos")]
+            picked: self.previews.simulator.models.picked(list.shown_as().model),
+            #[cfg(target_os = "macos")]
             makes: self.previews.simulator.agreed(),
             key: super::choice::key_of(&list.rows, at),
             scale: match scale {

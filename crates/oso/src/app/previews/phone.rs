@@ -22,7 +22,7 @@ use oso_platform::file_meta::open_regular_here;
 
 use super::build::Failed;
 use super::drawing::{NOT_THERE, Run};
-use super::simulator::own::{Not, Own};
+use super::simulator::own::{self, Needs, Not, Own};
 use crate::app::device::simctl::own_set::{Model, OwnSet};
 use crate::app::device::simctl::{self, Handle, Simctl, Udid};
 
@@ -37,6 +37,8 @@ const NO_SUCH: &str = "oso: the app has no such preview";
 pub(super) struct Phone {
     own: Own,
     udid: Udid,
+    /// The model that the person picked, for which it is used.
+    picked: Option<Model>,
     is_on: Cell<bool>,
     /// Whether its texts have the largest size, once this oso has set it: it is kept over a shutdown.
     large: Cell<Option<bool>>,
@@ -75,27 +77,29 @@ impl From<Not> for Failed {
 
 impl Phones {
     /// The simulator in the state directory `state`, which begins to turn on if it is off. A new one is
-    /// made only as the model the person `agreed` to.
+    /// made only as the model the person `agreed` to. One that is on as another model than the one `picked` is
+    /// turned off first.
     pub(super) fn take(
         &self,
         state: &Path,
-        agreed: Option<&Model>,
+        (picked, agreed): (Option<&Model>, Option<&Model>),
         handle: &Handle,
     ) -> Result<Turn<'_>, Failed> {
         let mut one = locked(&self.one);
-        if one.as_ref().is_some_and(|phone| phone.failed.get()) {
+        let ends = match one.as_mut() {
+            Some(phone) => phone.failed.get() || !phone.is_for((picked, agreed), handle)?,
+            None => false,
+        };
+        if ends {
             self.turn_off(&mut one)?;
         }
         if one.is_none() {
             let own = Own::take(state, self.simctl()?)?;
-            let udid = match own.made(handle)? {
-                Some(udid) => udid,
-                None => {
-                    let model = own.model(handle)?;
-                    if agreed != Some(&model) {
-                        return Err(Failed::Asks(model));
-                    }
-                    own.make(&model, handle)?
+            let udid = match own.needs(picked, handle)? {
+                Needs::Made(udid) => udid,
+                Needs::New(model) => {
+                    let model = agreed_to(model, agreed)?;
+                    own.make((&model, picked.is_some()), handle)?
                 }
             };
             *locked(&self.on) = Some((own.set().clone(), udid.clone()));
@@ -103,6 +107,7 @@ impl Phones {
             let phone = one.insert(Phone {
                 own,
                 udid,
+                picked: picked.cloned(),
                 is_on: Cell::new(false),
                 large: Cell::new(None),
                 // One that was stopped may never have begun, and would be waited for in vain.
@@ -111,6 +116,11 @@ impl Phones {
             phone.noted(started)?;
         }
         Ok(Turn(one))
+    }
+
+    /// The iPhones there are, and whether oso has a simulator of each.
+    pub(super) fn models(&self, state: &Path) -> Result<Vec<(Model, bool)>, Not> {
+        own::models(state, self.simctl()?)
     }
 
     /// Shuts it down, if this oso has turned it on, once no drawing uses it.
@@ -159,7 +169,35 @@ impl Phones {
     }
 }
 
+/// `model`, if the person `agreed` to it.
+fn agreed_to(model: Model, agreed: Option<&Model>) -> Result<Model, Failed> {
+    match agreed == Some(&model) {
+        true => Ok(model),
+        false => Err(Failed::Asks(model)),
+    }
+}
+
 impl Phone {
+    /// Whether it is the one for the model `picked`. If that one has to be made and the person has not
+    /// `agreed`, this one stays on meanwhile.
+    fn is_for(
+        &mut self,
+        (picked, agreed): (Option<&Model>, Option<&Model>),
+        handle: &Handle,
+    ) -> Result<bool, Failed> {
+        if self.picked.as_ref() == picked {
+            return Ok(true);
+        }
+        let is_it = match self.own.needs(picked, handle)? {
+            Needs::Made(udid) => udid == self.udid,
+            Needs::New(model) => agreed_to(model, agreed).map(|_| false)?,
+        };
+        if is_it {
+            self.picked = picked.cloned();
+        }
+        Ok(is_it)
+    }
+
     /// Waits until it is on, and says with `waits` when that begins and ends. Its texts then have the
     /// largest size if `large`, else the usual one.
     pub(super) fn wait(

@@ -89,6 +89,10 @@ pub enum PreviewRequest {
     IPhone,
     /// Show the iPhone's with the largest text size, or with the usual one again.
     TextSize,
+    /// List the iPhones they can be shown as on, for the person to pick one.
+    Models,
+    /// Show them as on the iPhone of this name, which the person picked.
+    Model(String),
     /// Go to the chosen one in the code.
     Visit,
     /// Draw the chosen one again.
@@ -103,7 +107,7 @@ pub enum PreviewRequest {
     SavePicture(String),
     /// The person agreed that oso makes a simulator for them: the `y` of the host's question.
     MakeSimulator,
-    /// Delete the simulator oso made for previews, after a question.
+    /// Delete every simulator oso made for previews, after a question.
     DeleteSimulator,
     /// That question's `y`.
     ConfirmDeleteSimulator,

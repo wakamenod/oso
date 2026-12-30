@@ -55,6 +55,8 @@ pub(super) struct Job {
     /// alone may come first.
     pub(super) edited: Option<PathBuf>,
     pub(super) drawn_as: As,
+    /// The iPhone that the person picked, if they did.
+    pub(super) picked: Option<Model>,
     /// The simulator that the person agreed to, if there is none yet.
     pub(super) makes: Option<Model>,
 }
@@ -196,8 +198,9 @@ pub(super) fn draw(
     )
     .map_err(Failed::Because)?;
     // Before the build, as it turns on meanwhile, and the person may have to be asked.
+    let models = (job.picked.as_ref(), job.makes.as_ref());
     let turn = (job.drawn_as.on == On::IPhone)
-        .then(|| (place.phones).take(&tools.state, job.makes.as_ref(), &handle.simctl))
+        .then(|| (place.phones).take(&tools.state, models, &handle.simctl))
         .transpose()?;
     let phone = turn.as_ref().and_then(Turn::phone);
     let waits = |waits| tells(Tells::Waits(waits));

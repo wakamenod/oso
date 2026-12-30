@@ -57,7 +57,8 @@ fn each_look_has_its_own_picture_and_an_iphones_first_waits_for_the_simulator() 
     let (mut all, now) = (Drawings::default(), Instant::now());
     let as_iphone = |large| {
         let on = On::IPhone;
-        (As { on, large }, key().1)
+        let model = None;
+        (As { on, large, model }, key().1)
     };
     let iphone = as_iphone(false);
     all.drew(key(), Drawn::Picture("mac.png".into()), None);
