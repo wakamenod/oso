@@ -4,7 +4,9 @@
 
 use std::time::{Duration, Instant};
 
-use oso_core::frame::CellRect;
+use oso_core::editor::Editor;
+use oso_core::frame::{CellRect, Way};
+use oso_core::window::WindowId;
 use oso_render::{Bands, Layer, Lift, Pane, PaneContent, PaneId, PaneRows, Rules};
 
 use super::{FADE, FIRST, Group, Motion, OPEN, REOPEN, RISE, opening};
@@ -223,4 +225,86 @@ fn a_toast_whose_picture_is_dropped_while_it_fades_leaves_no_frame_due() {
     assert!(!frame(&mut motion, gone + ms(8), &[]).1);
     let (lifts, _) = frame(&mut motion, gone + REOPEN, &[Group::Toast]);
     assert_eq!(lifts[0], opening(FIRST), "the next opens as ever");
+}
+
+/// A frame at `now` that shows conversations with these composers, each hidden or not: how far their
+/// lights are, and whether another frame is due.
+fn lit(motion: &mut Motion, now: Instant, shown: &[(WindowId, bool)]) -> (Vec<Option<f32>>, bool) {
+    motion.begin_frame(now, true);
+    let lights = (shown.iter())
+        .map(|&(composer, hidden)| motion.composer(composer, hidden).light)
+        .collect();
+    (lights, motion.end_frame(now, true))
+}
+
+/// The ids of two windows.
+fn two() -> [WindowId; 2] {
+    let mut editor = Editor::default();
+    let other = editor.split_window(Way::Down, false).unwrap();
+    [editor.window().id(), other]
+}
+
+#[test]
+fn a_composer_shown_again_has_a_light_go_round_once() {
+    let (mut motion, start, [one, other]) = (Motion::default(), Instant::now(), two());
+    assert_eq!(
+        lit(&mut motion, start, &[(one, false)]),
+        (vec![None], false),
+        "it was in sight"
+    );
+    assert_eq!(lit(&mut motion, start, &[(one, true)]), (vec![None], false));
+    let shown = start + ms(1000);
+    let (first, due) = lit(&mut motion, shown, &[(one, false), (other, false)]);
+    assert!(
+        first[0].is_some_and(|along| (0.0..0.1).contains(&along)),
+        "{first:?}"
+    );
+    assert_eq!(
+        (first[1], due),
+        (None, true),
+        "a window that comes has none"
+    );
+    let mut last = first[0];
+    for at in [20, 60, 100, 160] {
+        let (lights, due) = lit(&mut motion, shown + ms(at), &[(one, false), (other, false)]);
+        assert!(lights[0] > last && due, "{at}: {lights:?}");
+        last = lights[0];
+    }
+    let rest = lit(&mut motion, shown + ms(180), &[(one, false)]);
+    assert_eq!(rest, (vec![None], false), "round");
+    assert_eq!(
+        lit(&mut motion, shown + ms(400), &[(one, false)]),
+        (vec![None], false)
+    );
+}
+
+#[test]
+fn a_composer_hidden_for_a_moment_or_with_motion_off_has_no_light() {
+    let (mut motion, start, [one, _]) = (Motion::default(), Instant::now(), two());
+    lit(&mut motion, start, &[(one, false)]);
+    lit(&mut motion, start + ms(10), &[(one, true)]);
+    assert_eq!(
+        lit(&mut motion, start + ms(150), &[(one, false)]),
+        (vec![None], false)
+    );
+    lit(&mut motion, start + ms(200), &[(one, true)]);
+    // Off, as `[ui] motion` or the system's setting says.
+    motion.begin_frame(start + ms(900), false);
+    assert_eq!(motion.composer(one, false), Lift::NONE);
+    assert!(!motion.end_frame(start + ms(900), true));
+    // One that runs ends as it is hidden, and in a frame that was not presented.
+    for (ends, at) in [(true, 1000), (false, 4000)] {
+        lit(&mut motion, start + ms(at), &[(one, true)]);
+        lit(&mut motion, start + ms(at + 1000), &[(one, false)]);
+        if ends {
+            assert_eq!(
+                lit(&mut motion, start + ms(at + 1020), &[(one, true)]),
+                (vec![None], false)
+            );
+        } else {
+            motion.begin_frame(start + ms(at + 1020), true);
+            assert!(motion.composer(one, false).light.is_some());
+            assert!(!motion.end_frame(start + ms(at + 1020), false));
+        }
+    }
 }

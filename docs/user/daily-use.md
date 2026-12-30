@@ -3284,7 +3284,8 @@ A change applies at once.
 
 A float, such as a prompt, a menu or the completion list, opens with a short motion: it fades in
 and rises into place in 120 ms. A toast does so too, and fades out in 90 ms. Nothing you type waits
-for it: keys take effect at once while a float still opens. To turn it off:
+for it: keys take effect at once while a float still opens. When you show a session's composer again,
+a light runs once round its edge, and you can type from its first frame. To turn both off:
 
 ```toml
 [ui]

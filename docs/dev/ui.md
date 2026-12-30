@@ -204,6 +204,8 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
   frame, and no key waits for the motion or ends it. One that follows another of its kind shows
   at once. A toast also fades out, in 90 ms. `[ui] motion = false` and macOS's "Reduce motion"
   turn it off; captures show floats in place. The values are constants in `app/motion.rs`.
+  A session's composer has another: as the person shows it again, a light runs once round its edge
+  in 180 ms, and the box and its text are whole from the first frame ("The composer's light").
 - It takes **68 columns** ([ADR 0241](adr/0241-the-prompt-float-opens-where-completion-does.md), as
   amended), or what its anchor (ADR 0315) has 2 columns from each edge, with 2 columns of padding at
   its sides. Its width does not change while typing.

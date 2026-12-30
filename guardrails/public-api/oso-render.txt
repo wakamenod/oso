@@ -842,6 +842,7 @@ impl core::marker::Copy for oso_render::Layer
 impl core::marker::StructuralPartialEq for oso_render::Layer
 pub struct oso_render::Lift
 pub oso_render::Lift::down: f32
+pub oso_render::Lift::light: core::option::Option<f32>
 pub oso_render::Lift::opacity: f32
 impl oso_render::Lift
 pub const oso_render::Lift::NONE: Self

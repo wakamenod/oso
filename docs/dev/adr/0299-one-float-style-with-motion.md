@@ -1,6 +1,6 @@
 # 0299. One float style for every float, with a short motion on open
 
-- Status: Accepted (the author, 2026-12-13, through the orchestrator), amended by 0308 (the composer takes the float's frame), 0310 (the questions float) and 0326 (a float's edge while it has the keys). Amended 2026-12-24 (the author, from pictures): room around what a float shows, in ["The room inside a float, as amended"](#the-room-inside-a-float-as-amended). Amended 2026-12-25 by 0301 (a message's toast is placed in points, off the cells). Its motion was amended before it was built (the author, 2026-12-24: "Motion, as amended")
+- Status: Accepted (the author, 2026-12-13, through the orchestrator), amended by 0308 (the composer takes the float's frame), 0310 (the questions float) and 0326 (a float's edge while it has the keys). Amended 2026-12-24 (the author, from pictures): room around what a float shows, in ["The room inside a float, as amended"](#the-room-inside-a-float-as-amended). Amended 2026-12-25 by 0301 (a message's toast is placed in points, off the cells). Its motion was amended before it was built (the author, 2026-12-24: "Motion, as amended"), and the composer's part of it again on 2026-12-29 (the author: "The composer's light")
 - Date: 2026-12-13
 
 ## Context
@@ -176,7 +176,8 @@ ADR 0323 (chips over a page), so the author decided it again.
     the toast's motion both ways.
 - **What never moves:** the composer, its pill and the mark of rows below (this replaces ADR
   0308's Q10), a header's notes and done words, a prompt or a search on the echo row or on a
-  page's ask line, and a page's hints.
+  page's ask line, and a page's hints. The author reversed the composer's part on 2026-12-29: "The
+  composer's light", below.
 - **A float that takes another's place shows at once:** one whose clock's last float is still
   in the last frame, or was less than 200 ms ago. So a menu's next page, a prompt after a
   prompt and a popup that comes back between two letters do not flash.
@@ -211,6 +212,30 @@ ADR 0323 (chips over a page), so the author decided it again.
   of that crate's features.
 - **Captures** show floats in their places, and no toast that is fading.
 
+### The composer's light (the author, 2026-12-29)
+
+This reverses "What never moves: the composer" for one case: the person shows it again after hiding it (ADR
+0308, "Called and put away, as amended"). The author chose it from six samples that could be played.
+
+- **A light runs once round its edge,** clockwise from the top left, in 180 ms, with a tail of 30% of the edge.
+  The box is whole and its text readable in the first frame, and nothing else moves or fades. So its first
+  letter is never faint, as a float's is for some frames.
+- **Hiding is at once,** as every float's.
+- **When:** in the first frame that shows a composer which the frame before showed hidden, in a window on the
+  same conversation. Not as a window opens, a session is switched to, oso restarts, or point comes to a
+  composer in sight; nor for one hidden less than 200 ms ago.
+- **Keys** neither wait for it nor end it; hiding the composer does. `[ui] motion = false` and "Reduce motion"
+  turn it off, as every motion.
+- **Its colour** is the theme's own: the text's, in every theme (the author, 2026-12-30, from pictures). It is a
+  pixel wider than the edge.
+- **How it is drawn:** one rounded box more in the composer's panel, an edge alone, whose shader lights the part
+  the light is on. No pass is added, and nothing is shaped or laid out for it.
+- **Frames:** at every second refresh, as above. By calculation 7, 10 and 12 at 60, 100 and 120 Hz, counting
+  the last, which has no light.
+- **60 Hz is neither measured nor seen.** There the light goes about a quarter of the edge a frame, and its tail
+  is longer than that, so by calculation each frame's light still touches the last one's. If it looks stepped, a
+  longer tail costs nothing; a frame at every refresh at 60 Hz alone would have to be measured first.
+
 It is built in these pull requests: the perf scenario; the renderer's opacity and offset for
 each pane, with this amendment; the floats; the toasts; the chips over a page.
 
@@ -224,7 +249,8 @@ each pane, with this amendment; the floats; the toasts; the chips over a page.
 - **ADR 0202:96:** the floating terminal now has the shadow it says it has. Until this lands,
   an erratum bullet there says the code draws none.
 - **ADR 0241:** unchanged but for the motion. Its fill is the prompt role's fill.
-- **ADR 0308, Q10:** the composer does not move (the author, 2026-12-24).
+- **ADR 0308, Q10:** the composer does not move (the author, 2026-12-24). Since 2026-12-29 a light runs round
+  its edge as the person shows it ("The composer's light").
 
 ## REVIEW.md gates
 

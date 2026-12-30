@@ -343,6 +343,7 @@ pub(super) fn with_frame<R>(
     let thumbs = (&cells.thumbs, &cells.no_pixels);
     thumbs::row_pictures(editor, &cells.windows, thumbs, into, thumbs_seen);
     thumbs::show(&pictures, &placed, &mut list);
+    tiled::composer::lit(editor, natives, &mut cells.motion, &mut list);
     tiled::composer::doing::panes(&doing, &doing_lines, &mut list);
     tiled::composer::pill::panes(&pills, &pill_lines, &mut list);
     tiled::composer::below::panes(&belows, &below_lines, as_text, &mut list);

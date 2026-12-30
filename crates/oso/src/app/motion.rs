@@ -12,11 +12,16 @@
 //!   less than [`REOPEN`] ago.
 //! - **It ends by itself**: each frame presented asks for the next only while a float moves, and
 //!   a frame that was not presented, as in a hidden window, ends it.
+//! - **A composer the person shows has a light run round its edge** ([`light`]), and nothing else of it
+//!   moves.
 //! - A default [`Motion`] draws every float in its place, as captures want it.
 
 use std::time::{Duration, Instant};
 
+use oso_core::window::WindowId;
 use oso_render::{Layer, Lift, Pane};
+
+mod light;
 
 /// How long a float takes to open (the author, 2026-12-24).
 const OPEN: Duration = Duration::from_millis(120);
@@ -68,6 +73,7 @@ fn opening(since: Duration) -> Lift {
     Lift {
         opacity: there,
         down: RISE * (1.0 - there),
+        light: None,
     }
 }
 
@@ -106,6 +112,7 @@ struct Clock {
 #[derive(Debug, Default)]
 pub(super) struct Motion {
     clocks: [Clock; GROUPS],
+    lights: light::Lights,
     /// `None` for a frame that draws every float in its place.
     now: Option<Instant>,
 }
@@ -114,6 +121,7 @@ impl Motion {
     /// A frame is built at `now`, with motion if `on`.
     pub(super) fn begin_frame(&mut self, now: Instant, on: bool) {
         self.now = on.then_some(now);
+        self.lights.begin_frame();
         for clock in &mut self.clocks {
             clock.shown = false;
             clock.fades = false;
@@ -176,7 +184,19 @@ impl Motion {
             clock.gone = Some(now);
         }
         clock.fades = opacity.is_some();
-        opacity.map(|opacity| Lift { opacity, down: 0.0 })
+        opacity.map(|opacity| Lift {
+            opacity,
+            ..Lift::NONE
+        })
+    }
+
+    /// The frame being built shows the conversation of `composer`, `hidden` or not: how the panel of one
+    /// that shows is drawn.
+    pub(super) fn composer(&mut self, composer: WindowId, hidden: bool) -> Lift {
+        Lift {
+            light: self.lights.of(composer, hidden, self.now),
+            ..Lift::NONE
+        }
     }
 
     /// A float covers a page whose view still shows, over the frame, until its snapshot comes
@@ -200,7 +220,7 @@ impl Motion {
     /// moves, so that another frame is due.
     pub(super) fn end_frame(&mut self, now: Instant, presented: bool) -> bool {
         let drawn_at = self.now.take();
-        let mut moves = false;
+        let mut moves = self.lights.end_frame(drawn_at, presented);
         for clock in &mut self.clocks {
             if !presented {
                 clock.began = None;
@@ -229,6 +249,7 @@ impl Motion {
 
     /// Every float goes to its place, as when the window is hidden.
     pub(super) fn end(&mut self) {
+        self.lights.end();
         for clock in &mut self.clocks {
             clock.began = None;
             clock.left = None;
