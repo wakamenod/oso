@@ -1,6 +1,6 @@
 # 0188. No CI on pull requests, and main's runs never cancelled
 
-- Status: Accepted; "Perf queued, Wayland per push, as amended" (2026-11-29); Perf's queue amended by 0046 (2026-12-05); "Mac e2e on the newest push, as amended" (2026-12-06); "Mac just ci on the newest push, as amended" (2026-12-07)
+- Status: Accepted; "Perf queued, Wayland per push, as amended" (2026-11-29); Perf's queue amended by 0046 (2026-12-05); "Mac e2e on the newest push, as amended" (2026-12-06); "Mac just ci on the newest push, as amended" (2026-12-07); "Windows' just ci in two parts, as amended" (2026-12-31)
 - Date: 2026-11-28
 
 ## Context
@@ -297,3 +297,35 @@ What this changes above:
   newest push.
 - "How long the queue takes": the last commit's `just ci (macos)` ends at most about two jobs
   after its push, however many merges came before it.
+
+## Windows' just ci in two parts, as amended
+
+Amended on 2026-12-31, with the author's choice through the orchestrator. The Windows job had been
+cut at its limit of 30 minutes in 32 of the last 60 runs of `main`. GitHub's Windows machines come
+in three speeds, the slowest taking about 1.7 times as long as the fastest, and no run on the
+slowest passed. With the needless work in two test helpers gone, the whole job is estimated at 29
+minutes there.
+
+- **On Windows, `just-ci.yml` runs `just ci` as two jobs at once.**
+  - `just ci (windows-latest, dev)` runs `just ci dev`: check, lint, fmt-check, script-tests and
+    the tests with the dev features.
+  - `just ci (windows-latest, plain)` runs `just test plain`: the tests without them.
+- The two together run what `just ci` runs. `ci` and `test` in the Justfile take the passes to run,
+  and both is the default, so the commit hook, Linux and the Mac run what they did. A check added to
+  `ci` or `ci-tests` runs on Windows in the `dev` part.
+- Each part has a build cache of its own, as the two build different things and a cache is written
+  once for its key.
+- **The limit of the `just ci` job is 45 minutes, not 30, on all three systems.** It is a net: a run
+  on a slow machine with a cold cache ends and so saves its cache, which a cut run does not.
+
+The estimate for the slowest machine is about 18 minutes for `dev` and 15 for `plain`, with full
+caches.
+
+What this costs: one more Windows machine for each push, a second cache of up to about 315 MB, and
+some crates built in both jobs.
+
+What this changes above:
+
+- The names of `main`'s checks: `ci / just ci (windows-latest)` is now
+  `ci / just ci (windows-latest, dev)` and `ci / just ci (windows-latest, plain)`. `ci-ok` waits for
+  both, as before for the one.

@@ -711,8 +711,9 @@ fmt-check:
 # hooks folder. So the link sits in a bin folder whose libexec and share link to the real ones.
 # Each run is built first, so that the time it prints leaves out compiling. With TEST_LIMIT_S set,
 # as in CI on Linux and by `test-time`, a longer time warns, and never fails (ADR 0050).
+# `passes` is for CI's Windows job, which runs in two parts (just-ci.yml): `plain`, `dev` or both.
 # Run tests, with and without dev features (the control socket)
-test: snapshots-pending
+test passes="plain dev": snapshots-pending
     set -e; \
     if [ "$(uname -s)" = Darwin ] && [ "$(command -v git || true)" = /usr/bin/git ] \
         && xcode-select -p >/dev/null 2>&1 && real=$(xcrun --find git 2>/dev/null) \
@@ -729,8 +730,14 @@ test: snapshots-pending
         cargo test --locked --workspace "$@" --no-run; from=$(date +%s); \
         cargo test --locked --workspace "$@"; took=$((took + $(date +%s) - from)); \
     }; \
-    run; \
-    run --all-features --exclude oso-core --exclude oso-syntax; \
+    [ -n "{{passes}}" ] || { echo "error: no pass named: plain, dev or both"; exit 1; }; \
+    for pass in {{passes}}; do \
+        case "$pass" in \
+            plain) run;; \
+            dev) run --all-features --exclude oso-core --exclude oso-syntax;; \
+            *) echo "error: no such pass: $pass (plain or dev)"; exit 1;; \
+        esac; \
+    done; \
     echo "test time: $took s, without the builds; the budget is {{test_budget_s}} s on the author's Mac (ADR 0037)"; \
     if [ -n "${TEST_LIMIT_S:-}" ] && [ "$took" -gt "$TEST_LIMIT_S" ]; then \
         message="the test runs took $took s, past the limit of $TEST_LIMIT_S s (ADR 0037)"; \
@@ -808,15 +815,17 @@ snapshots:
 
 # prune-target repeats the builds of check, lint and test: keep it in step.
 
+# CI's Windows job is this in two parts, `just ci dev` and `just test plain`: a new check goes in
+# here or in `ci-tests`, never in just-ci.yml, and so runs in the first part.
 # Run check and lint, then fmt-check, script-tests and test at once (equivalent to CI)
-ci: check lint ci-tests
+ci passes="plain dev": check lint (ci-tests passes)
 
 # At once, as the first two take a few cores at most and end long before the tests. `just`
 # starts them, not a shell's `&`, whose children ignore SIGINT, which a test needs. A failure's
 # output may be far above the end; the last line names its recipe.
 [parallel]
 [private]
-ci-tests: fmt-check script-tests test
+ci-tests passes: fmt-check script-tests (test passes)
 
 # The commit hook runs this in place of `ci` when only docs/**/*.md is staged, as
 # .claude/hooks/docs-only.sh decides (ADR 0342). A new check in `ci` that reads docs/ goes

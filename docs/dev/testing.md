@@ -743,6 +743,8 @@ On pushes to `main`, in `ci.yml`, and on a branch when started by hand:
   `oso-platform`'s macOS API, with the native window
   layer ([ADR 0070](adr/0070-windowing-and-input-without-winit.md)), and `oso-browser`'s, whose
   browser is on macOS only ([ADR 0206](adr/0206-a-browser-in-a-pane-through-cef.md)).
+  Windows runs it as two jobs at once, `just ci dev` and `just test plain`, which together run
+  the same checks (ADR 0188, "Windows' just ci in two parts").
 - `just release-safety` on Linux, and on macOS in a job of its own, `release-safety (macos)`:
   release builds contain no dev-only features, crates or code
   ([ADR 0032](adr/0032-control-socket-transport.md))
