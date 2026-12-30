@@ -154,16 +154,13 @@ fn mode() -> Value {
     })
 }
 
-/// `properties` of a start with its `driver`, which only a dev build shows, as only it reads
-/// `[sessions] agent_drivers` (ADR 0341).
+/// `properties` of a start with its `driver` (ADR 0341).
 fn with_driver(mut properties: Value) -> Value {
-    if cfg!(feature = "dev") {
-        properties["driver"] = json!({
-            "type": "string",
-            "enum": DRIVERS,
-            "description": "What the new session runs on: claude, Claude Code, or opencode; what you run on if not given. Only those the person's configuration lets agents use.",
-        });
-    }
+    properties["driver"] = json!({
+        "type": "string",
+        "enum": DRIVERS,
+        "description": "What the new session runs on: claude, Claude Code, or opencode; what you run on if not given. Only those the person's configuration lets agents use.",
+    });
     properties
 }
 

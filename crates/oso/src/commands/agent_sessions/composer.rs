@@ -101,7 +101,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "native-composer-send",
-        doc: "Send the composer's text to its native session: while a turn runs, into it, where the session takes a message so, and else in the queue.\n\nClaude reads a message sent into a turn after its current tool calls. While a queued message is edited in the composer, put it back in its place. With C-u C-u, queue the text for the turn's end. With another prefix argument, interrupt the turn under way and send it first, ahead of the queue, once that turn ends; with no turn to interrupt, send it as without one.",
+        doc: "Send the composer's text to its native session: while a turn runs, into it, where the session takes a message so, and else in the queue.\n\nThe agent reads a message sent into a turn after its current tool calls. While a queued message is edited in the composer, put it back in its place. With C-u C-u, queue the text for the turn's end. With another prefix argument, interrupt the turn under way and send it first, ahead of the queue, once that turn ends; with no turn to interrupt, send it as without one.",
         args: ArgSpec::Count,
         reach: Reach::Person,
         run: send,
@@ -175,7 +175,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "native-session-interrupt",
-        doc: "Interrupt the turn under way of the native session whose transcript this is: nothing queued goes until the next send.\n\nThe `interrupt` control request where the session's claude takes it; else claude is interrupted with a signal and resumes its conversation.",
+        doc: "Interrupt the turn under way of the native session whose transcript this is: nothing queued goes until the next send.\n\nThe `interrupt` control request where the session's claude takes it; else claude is interrupted with a signal and resumes its conversation. A session on opencode gets opencode's own cancel, once more after a second, and its process stays.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: interrupt,

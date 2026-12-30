@@ -237,7 +237,6 @@ fn enabled_starts_spaces_on_unless_false_and_a_bad_value_is_said() {
     );
 }
 
-#[cfg(feature = "dev")]
 #[test]
 fn orchestrators_run_on_claude_code_unless_the_file_names_opencode() {
     use crate::sessions::driver::Driver;
@@ -259,16 +258,4 @@ fn orchestrators_run_on_claude_code_unless_the_file_names_opencode() {
         assert!(said[0].ends_with(&format!("{takes}{what}")), "{}", said[0]);
         assert_eq!(loaded.settings.spaces.orchestrators, Driver::Claude);
     }
-}
-
-#[cfg(not(feature = "dev"))]
-#[test]
-fn a_release_knows_no_driver_for_orchestrators() {
-    let f = Fixture::new();
-    let loaded = f.parse("[spaces]\norchestrator-driver = \"opencode\"\n");
-    assert_eq!(messages(&loaded).len(), 1);
-    assert_eq!(
-        loaded.settings.spaces.orchestrators,
-        crate::sessions::driver::Driver::Claude
-    );
 }

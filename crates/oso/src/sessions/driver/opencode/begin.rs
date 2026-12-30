@@ -3,7 +3,7 @@
 //!
 //! Must not depend on: threads, clocks, processes or the UI; [`Clock`] is given the time.
 //!
-//! - No session is asked for of a version oso does not know.
+//! - No session is asked for of a version oso does not know; one that oso was not tested with is told.
 //! - **No message goes unless the session is open and the plugin's word stands,** at the start and
 //!   at any time after: without the word nothing says that opencode asks (section 5). The first
 //!   message waits for both, whichever comes first.
@@ -27,6 +27,8 @@ pub const SLOW: Duration = Duration::from_secs(10);
 pub const AGAIN: Duration = Duration::from_secs(1);
 /// The first version oso knows, and the first it does not know any more.
 const VERSIONS: [(u64, u64); 2] = [(2, 6), (3, 0)];
+/// The one oso was tested with.
+const TESTED: (u64, u64) = (2, 6);
 
 /// What an answer brings.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -79,6 +81,8 @@ pub struct Begin {
     word: bool,
     /// [`Next::Ready`] was given.
     begun: bool,
+    /// Its version, if oso knows it and was not tested with it.
+    untested: Option<String>,
 }
 
 impl Begin {
@@ -105,17 +109,25 @@ impl Begin {
         matches!(self.step, Step::Greeted | Step::Asked | Step::Waits)
     }
 
+    /// The version opencode says it is, if oso was not tested with it but starts it.
+    pub fn untested(&self) -> Option<&str> {
+        self.untested.as_deref()
+    }
+
     /// `initialize` was answered.
     pub fn greeted(&mut self, answer: &Outcome<Agent>) -> Option<Next> {
         if self.step != Step::Greeted {
             return None;
         }
         Some(match answer {
-            Ok(agent) if known(&agent.version.text) => {
-                self.step = Step::Asked;
-                Next::Open
-            }
-            Ok(agent) => self.fail(Why::Version(agent.version.text.clone())),
+            Ok(agent) => match numbers(&agent.version.text).filter(known) {
+                Some(version) => {
+                    self.untested = (version != TESTED).then(|| agent.version.text.clone());
+                    self.step = Step::Asked;
+                    Next::Open
+                }
+                None => self.fail(Why::Version(agent.version.text.clone())),
+            },
             Err(refusal) => self.fail(why(refusal)),
         })
     }
@@ -170,14 +182,16 @@ impl Begin {
     }
 }
 
-/// Whether oso knows the version `text`, which starts with its two numbers.
-fn known(text: &str) -> bool {
+/// The two numbers that the version `text` starts with.
+fn numbers(text: &str) -> Option<(u64, u64)> {
     let mut parts = text.split('.').map(|part| part.parse::<u64>().ok());
-    let (Some(Some(major)), Some(Some(minor))) = (parts.next(), parts.next()) else {
-        return false;
-    };
+    Some((parts.next()??, parts.next()??))
+}
+
+/// Whether oso knows `version`.
+fn known(version: &(u64, u64)) -> bool {
     let [from, below] = VERSIONS;
-    (from..below).contains(&(major, minor))
+    (from..below).contains(version)
 }
 
 /// Whether opencode refused only because its models are not read yet.

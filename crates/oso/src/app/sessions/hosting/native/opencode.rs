@@ -65,6 +65,10 @@ pub(super) struct Watch {
     own: bool,
     /// What a resume's row says once its start is over.
     pub(super) resumed: Option<String>,
+    /// What is said once its start is over of a version that oso was not tested with, but not after a restart.
+    untested: Option<String>,
+    /// It resumes a session after `oso-restart` or a crash.
+    pub(super) after_restart: bool,
     /// The turns opencode starts itself.
     pub(super) turning: turning::Turning,
     /// The first message, until opencode has it: its host keeps it for the next oso.
@@ -111,6 +115,8 @@ impl Watch {
             failed: false,
             own,
             resumed: None,
+            untested: None,
+            after_restart: false,
             turning: turning::Turning::default(),
             first: None,
             declined: None,
@@ -315,6 +321,15 @@ impl App {
                         clock.waits(Instant::now());
                     }
                 }
+                Start::Untested(version) => {
+                    let said = (!watch.after_restart).then(|| untested(version));
+                    if watch.clock.is_some() {
+                        watch.untested = said;
+                    } else if let Some(said) = said {
+                        // The plugin's word ended the start before this was heard.
+                        self.native_note_row(key, &said);
+                    }
+                }
                 Start::Ready => self.opencode_takes_messages(key),
                 Start::Failed(why) => {
                     let why = not_started(why);
@@ -500,15 +515,28 @@ fn short(said: &str) -> String {
     said.chars().filter(|c| !c.is_control()).take(200).collect()
 }
 
+/// `version` as opencode says it, cut and with no control characters.
+fn short_version(version: &str) -> String {
+    version
+        .chars()
+        .filter(|c| !c.is_control())
+        .take(32)
+        .collect()
+}
+
+/// The row of a session whose opencode is `version`, which oso was not tested with.
+fn untested(version: &str) -> String {
+    let version = short_version(version);
+    format!(
+        "oso was tested with opencode 2.6, and this is {version}: look closely at what it asks you, and at what it does not."
+    )
+}
+
 /// Why a start came to nothing, for the person.
 fn not_started(why: &Why) -> String {
     match why {
         Why::Version(version) => {
-            let version: String = version
-                .chars()
-                .filter(|c| !c.is_control())
-                .take(32)
-                .collect();
+            let version = short_version(version);
             format!("oso knows opencode from 2.6 up to 3.0, and this is \"{version}\"")
         }
         Why::SignedOut => "opencode is not signed in; run opencode auth login in a terminal".into(),
@@ -525,7 +553,7 @@ fn not_started(why: &Why) -> String {
 mod tests {
     use std::time::Instant;
 
-    use super::{Run, Watch, Why, not_started};
+    use super::{Run, Watch, Why, not_started, untested};
 
     /// Once its session is open and its plugin's word stands, until the word is away or it stops.
     #[test]
@@ -549,6 +577,13 @@ mod tests {
         assert_eq!(
             not_started(&Why::Version("3.1.0\u{1b}[2J".into())),
             "oso knows opencode from 2.6 up to 3.0, and this is \"3.1.0[2J\""
+        );
+        assert_eq!(
+            untested(&format!("2.7.0\u{1b}[2J{}", "x".repeat(90))),
+            format!(
+                "oso was tested with opencode 2.6, and this is 2.7.0[2J{}: look closely at what it asks you, and at what it does not.",
+                "x".repeat(24)
+            )
         );
         assert_eq!(
             not_started(&Why::Elsewhere("/w/o\u{1b}ther".into())),

@@ -111,6 +111,8 @@ pub enum Own {
 pub enum Start {
     /// `session/new` is to be sent again in a moment, by [`Reader::again`].
     Waits,
+    /// It is this version of opencode, which oso was not tested with, and starts.
+    Untested(String),
     /// It takes messages, and the first one went, if there was one.
     Ready,
     Failed(Why),

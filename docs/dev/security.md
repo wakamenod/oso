@@ -3067,7 +3067,7 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   shell's `PATH` as in any terminal the person opens, outside the session's directory and its
   project, unless `[sessions] claude` names it by absolute path. `[sessions] env` cannot pass `PATH` or the loader's variables.
   `opencode` ([ADR 0341](adr/0341-agent-drivers-per-session.md)) is found by the same rules, with
-  `[sessions] opencode`; only a dev build reads its settings, which are the person's, never a project's.
+  `[sessions] opencode`; its settings are the person's, never a project's.
   What an agent's start runs on is the agent's own driver, or one of `[sessions] agent_drivers`, read at
   oso's start only and never from a file other users in a group can change. An agent's start on opencode
   runs only in a trusted project that is open.

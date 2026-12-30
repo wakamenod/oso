@@ -145,10 +145,7 @@ pub(super) fn spaces(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Spaces 
                 Some(patterns) => spaces.answers_deny = patterns,
                 None => spaces.answers_refused = true,
             },
-            "orchestrator-driver" => match for_orchestrators(value, found) {
-                Some(driver) => spaces.orchestrators = driver,
-                None => unknown(found, name.span().start, "orchestrator-driver", "[spaces]"),
-            },
+            "orchestrator-driver" => spaces.orchestrators = for_orchestrators(value, found),
             other => unknown(found, name.span().start, other, "[spaces]"),
         }
     }

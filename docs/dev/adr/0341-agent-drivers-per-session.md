@@ -1710,6 +1710,22 @@ first, and names the call.
 - With `opencode_permissions = "own"` the hook is off, and opencode's request comes as it is.
 - With each new version of opencode this is measured again.
 
+## As built, step 9.6 (2026-12-29)
+
+Every build reads the five settings: `[sessions] driver`, `opencode`, `opencode_permissions`, `agent_drivers` and
+`[spaces] orchestrator-driver` (the author, 2026-12-29). Before, only a dev build did, as the parts above say. The start tools
+show `driver` in every build.
+
+- **Nothing changes for a person who writes none of them,** but that argument.
+- **A version that oso was not tested with starts,** and its session says so (the author, 2026-12-29): once at each start and
+  each resume, and not after `oso-restart` or a crash of oso's. Tested is 2.6; measured was 2.6.7. What is older, and 3.0 and
+  later, is refused as before.
+- **The guide calls it experimental** (the author, 2026-12-29).
+- **A trial with a real model** came before this step, and what it found was mended. The cards for the calls of a script came
+  after it. They ran with a real opencode 2.6.7, first with a stand-in for the model, then with a real one on the same Mac
+  (2026-12-30). Both were told the scripts, and each card came as expected. Not tried: a script that a model writes of its own
+  accord, and a hosted model, as the free one's service refused each request.
+
 ## Changes to accepted ADRs
 
 - **ADR 0085:** a session tool that changes something with no question of oso's waits for the person's typing to be over ("A session

@@ -2346,6 +2346,7 @@ wakes = false                        # a worker's turn end wakes its space's orc
 wake = "end"                         # which ends wake it: "end", "failure", "all", "quiet" or "none" ("failure" by default)
 ret_sends = true                     # RET sends in a native session's composer, and S-RET breaks the line (off by default)
 host = false                         # start new native sessions with no host (on macOS each starts through a host that outlives a crash, unless false)
+driver = "opencode"                  # new sessions run on opencode, an experiment ("claude" by default); see Sessions on opencode, with `opencode`, `opencode_permissions` and `agent_drivers`
 
 [sessions.notify]                    # which states ask for your attention, and how
 needs_input = true
@@ -2821,6 +2822,55 @@ session its to-do tools only when you turn them on, in `~/.claude/settings.json`
 ```json
 { "env": { "CLAUDE_CODE_ENABLE_TODO_TOOLS": "1" } }
 ```
+
+## Sessions on opencode
+
+**Experimental, on macOS only.** oso can run a session on [opencode](https://opencode.ai) in place of Claude Code. It shows as a native session, in
+`*opencode: NAME*`. You need opencode 2.6 or later, below 3.0; oso was measured with 2.6.7. With 2.7 or later the session starts and says that
+oso was not tested with it. oso neither installs nor updates opencode, and where your model needs a sign-in, you do it with `opencode auth login` in a terminal.
+
+```toml
+[sessions]
+driver = "opencode"                  # new sessions run on opencode ("claude" by default)
+opencode = "/usr/local/bin/opencode" # its executable, by absolute path; else found on PATH
+opencode_permissions = "ask"         # oso's rules decide what asks (the default); "own" leaves it to your opencode configuration alone
+agent_drivers = ["claude", "opencode"] # what your sessions may start sessions on (what they run on themselves, by default)
+
+[spaces]
+orchestrator-driver = "opencode"     # what new orchestrators run on ("claude" by default)
+```
+
+With `driver` or `opencode` set, `C-u` before `M-x claude` also asks which of the two to run. The last three settings are read when oso starts, and never
+from a file that other users in a group can change.
+
+**If you name a wrapper** in `[sessions] opencode`, oso does not run it to read a session's earlier turns. For that it starts the opencode that is at work itself.
+
+**What asks.** Reading and searching in the project run unasked; edits, commands, web pages and nearly all else ask you. A read asks too where it leads out of the
+project, or to a `.env` file. opencode often writes a script that makes several calls: each asks by itself, and the card names the call, with the script below
+it. Now and then the same call asks twice, where oso cannot tell two of them apart. "Always allow" is not offered. This is no sandbox: a command you allow can do what you can.
+
+**What runs with no question all the same:**
+
+- a shell block in a command file that you send;
+- the plugins and MCP servers that the project's own opencode configuration names, once you trust the project;
+- in a session you started yourself, opencode's own tools that start sessions, make worktrees and set up automations;
+- a search that shows a line of a `.env` file without naming the file.
+
+With `opencode_permissions = "own"` none of these rules hold. What runs unasked is your opencode configuration's to say, and the footer says so. A space's
+orchestrator keeps oso's rules all the same.
+
+**What is different from Claude Code:**
+
+- It runs in a trusted project, and never in a terminal.
+- There is no side question, no Remote Control, no copy of a session, no plan to approve, no to-do strip, no suggested prompts and no usage limits.
+- `S-TAB` goes to opencode's next agent, where Claude Code has its modes. An agent called `plan` is not read-only in oso's eyes: its commands ask as any other's.
+- A denial ends the turn, unless it is of a call in a script. Deny with a reason, `C-c D`, to let the agent go on.
+- Declining its questions ends the turn too.
+- oso turns opencode's `machines` off in its sessions, so there are no paired computers.
+
+**Agents and spaces.** An agent starts sessions on what it runs on itself, unless `agent_drivers` says otherwise. A worker on opencode reads the repositories of
+its space unasked, and files its report unasked. An orchestrator on opencode writes to its workers with `session_message`. Only you answer what a worker on
+opencode asks. For a message to a worker on Claude Code oso may say that it is not known whether the worker read it: look at the worker before you have it sent again.
 
 ## Dictation
 

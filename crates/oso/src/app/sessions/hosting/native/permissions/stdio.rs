@@ -349,16 +349,15 @@ impl App {
             _ => {}
         }
         let why = match gone {
-            Gone::Unasked => "Denied: oso could not ask the person.",
-            Gone::Twice => "Denied: Claude Code gave this request's id twice.",
+            Gone::Unasked => "Denied: oso could not ask the person.".to_owned(),
+            Gone::Twice => {
+                let native = self.hosting.natives.map.get(&ask.key);
+                let name = native.map_or("Claude Code", |native| native.driver.name());
+                format!("Denied: {name} gave this request's id twice.")
+            }
             Gone::Stopped | Gone::Cancelled => return,
         };
-        self.write_answer(
-            ask.key,
-            ask.from,
-            &ask.request_id,
-            Reply::Deny(why.to_owned()),
-        );
+        self.write_answer(ask.key, ask.from, &ask.request_id, Reply::Deny(why));
     }
 
     /// The row of `ask`'s call says that the CLI stopped waiting for the person's answer, in

@@ -345,7 +345,6 @@ mod tests {
         );
     }
 
-    #[cfg(feature = "dev")]
     #[test]
     fn opencode_s_own_permissions_are_never_a_group_s_file_s_and_a_restart_names_them() {
         let text = "[sessions]\nopencode_permissions = \"own\"\n";
@@ -370,7 +369,6 @@ mod tests {
         );
     }
 
-    #[cfg(feature = "dev")]
     #[test]
     fn the_orchestrators_driver_is_never_a_group_s_file_s_and_a_restart_names_it() {
         use crate::sessions::driver::Driver;

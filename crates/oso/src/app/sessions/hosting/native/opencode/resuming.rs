@@ -142,8 +142,9 @@ impl App {
         watch.clock = None;
         // It is in the host's log now, which says so to the next oso whatever the blob says.
         let first = watch.first.take().is_some();
-        if let Some(said) = watch.resumed.take() {
-            self.native_note_row(key, &said);
+        let rows = [watch.resumed.take(), watch.untested.take()];
+        for said in rows.iter().flatten() {
+            self.native_note_row(key, said);
         }
         if first {
             self.keep_in_host(key);

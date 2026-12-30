@@ -50,9 +50,16 @@ pub(super) fn resumable() -> Value {
 
 /// A session whose first message was answered and whose turn ended, on an opencode that `runs` so.
 fn answered(test: &str, runs: &str) -> (Flow, App) {
+    answered_by(test, runs, "2.6.7")
+}
+
+/// [`answered`], of an opencode that says it is `version`.
+fn answered_by(test: &str, runs: &str, version: &str) -> (Flow, App) {
+    let mut script = resumable();
+    script["rules"][0]["do"][0]["reply"]["agentInfo"]["version"] = json!(version);
     let (flow, mut app) = begun_with(
         test,
-        &resumable(),
+        &script,
         &WATCHED.replace("RUN", runs),
         "host = false\n",
     );
@@ -165,6 +172,33 @@ fn a_restart_ends_a_session_on_opencode_and_the_new_oso_resumes_it() {
     let state = new.wait_for("the composer", in_composer);
     assert_eq!(text(&state), "half a thought");
     never_two(&flow, 2);
+    let _ = new.exchange("exit", None);
+}
+
+/// A version oso was not tested with is told once at a start and once at a resume, and not after a restart.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_version_oso_was_not_tested_with_is_told_at_a_start_and_a_resume_and_not_after_a_restart() {
+    const ROW: &str = "oso was tested with opencode 2.6, and this is 2.7.0:";
+    let (_flow, mut old) = answered_by("opencode-untested", ENDS, "2.7.0");
+    let shown = shows(&mut old, ROW);
+    assert_eq!(shown.matches(ROW).count(), 1, "{shown}");
+    let before = old.instances_beside();
+    restart(&mut old);
+    let mut new = App::started_by_a_restart_of(&old, &before);
+    assert!(old.wait_for_exit().success(), "the instance going exits");
+    new.wait_until_ready();
+    show(&mut new);
+    let shown = shows(&mut new, "Resumed after oso-restart.");
+    assert!(!shown.contains(ROW), "{shown}");
+    new.run_command("session-stop", None).unwrap();
+    new.wait_for("the session stopped", |state| tracked(state) == "stopped");
+    new.run_command("session-resume", None).unwrap();
+    show(&mut new);
+    // The second row may come a moment after the first.
+    shows(&mut new, "Resumed.");
+    let shown = shows(&mut new, ROW);
+    assert_eq!(shown.matches(ROW).count(), 1, "{shown}");
     let _ = new.exchange("exit", None);
 }
 
