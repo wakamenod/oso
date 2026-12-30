@@ -48,6 +48,7 @@ class Value:
     def GetNonSyntheticValue(self): return self
     def GetSyntheticValue(self): return self
     def GetData(self): return Data(self.memory and self.memory[self.at:self.at + self.kind.size])
+    def Dereference(self): return self.kind.leads_to
     def GetNumChildren(self): return len(self.kind.fields)
     def GetChildAtIndex(self, at):
         name, offset, kind = self.kind.fields[at]
@@ -129,17 +130,92 @@ class Formatter(unittest.TestCase):
         self.assertIsNone(ours.decide(0xFFFFFFFF, 4, [255, 0], False, ours.OTHER, []), "named otherwise than it is held")
 
 
-class Place(unittest.TestCase):
-    """What the script does as LLDB loads it, with a stand-in for the toolchain's module."""
+    def test_an_enum_is_known_by_its_shape_and_nothing_else_is(self):
+        for kind in (text, pointer, nonzero, shape, wide, narrow, close, enum(1, U8, [("Only", None, U8)])):
+            self.assertIs(ours.is_enum(kind, {}), True)
+        struct = Kind("p::Cart", 16, [("sum", 0, U64), ("count", 8, U64)])
+        union = Kind("p::Bits", 8, [("whole", 0, U64), ("low", 0, U32)])
+        beside = Kind("p::E", 16, [("$variants$", 0, U64), ("another", 8, U64)])
+        # An enum without fields is a type of numbers with names, which LLDB shows by itself.
+        for kind in (struct, union, beside, STRING, U64, POINTER, EMPTY, Kind("p::Color", 1), None):
+            self.assertIs(ours.is_enum(kind, {}), False, kind and kind.name)
 
-    def load(self, **names):
+    def test_a_text_is_never_an_error_s(self):
+        def fails(_value, _dict): raise ValueError
+        sys.modules["lldb_providers"] = types.SimpleNamespace(TupleSummaryProvider=fails, StructSummaryProvider=fails)
+        self.addCleanup(sys.modules.pop, "lldb_providers")
+        held = Value("v", text, b"".join(word.to_bytes(8, "little") for word in (4, 1, 4)), 0)
+        self.assertEqual(ours.summary(held, {}), "Some")
+        self.assertEqual(ours.summary(Value("v", text, None, 0), {}), "not known: None or Some")
+        self.assertEqual(ours.summary(Value("v", U64, b"\0" * 8, 0), {}), "not known")
+
+    def names_the_parts(self):
+        """Stands in for the toolchain's functions: they write the names of the parts of what they are given."""
+        def words(ends):
+            return lambda value, _dict: ends[0] + ",".join(
+                value.GetChildAtIndex(at).name for at in range(value.GetNumChildren())) + ends[1]
+        sys.modules["lldb_providers"] = types.SimpleNamespace(TupleSummaryProvider=words("()"), StructSummaryProvider=words("{}"))
+        self.addCleanup(sys.modules.pop, "lldb_providers")
+
+    def test_a_text_has_the_variant_s_parts_whether_the_value_is_raw_or_a_formatter_s(self):
+        self.names_the_parts()
+        for kind, words, wanted in ((text, (4, 1, 4), "Some(__0)"), (text, (HIGH,), "None"), (shape, (1, 1, 1), "Named{name}"),
+                                    (shape, (HIGH,), "Dot")):
+            raw = Value("v", kind, b"".join(word.to_bytes(8, "little") for word in words).ljust(kind.size, b"\0"), 0)
+            self.assertEqual(raw.GetChildAtIndex(0).name, "$variants$")
+            parts = ours.look(raw)[0].GetChildMemberWithName("value")
+            shown_by_formatter = types.SimpleNamespace(
+                GetType=raw.GetType, GetNonSyntheticValue=lambda raw=raw: raw,
+                GetNumChildren=parts.GetNumChildren, GetChildAtIndex=parts.GetChildAtIndex)
+            for given in (raw, shown_by_formatter):
+                with self.subTest(wanted=wanted, raw=given is raw):
+                    self.assertEqual(ours.summary(given, {}), wanted)
+
+    def test_a_pointer_to_an_enum_has_the_text_of_the_enum(self):
+        self.names_the_parts()
+        held = Value("v", text, b"".join(word.to_bytes(8, "little") for word in (4, 1, 4)), 0)
+        to = Kind("p::E *", 8, pointer=True)
+        to.leads_to = held
+        self.assertEqual(ours.summary(Value("r", to, b"\0" * 8, 0), {}), "Some(__0)")
+        to.leads_to = Value("*r", text, None, 0)
+        self.assertEqual(ours.summary(Value("r", to, b"\0" * 8, 0), {}), "not known: None or Some")
+        self.assertEqual(ours.summary(Value("r", POINTER, b"\0" * 8, 0), {}), "not known")
+
+
+class Place(unittest.TestCase):
+    """What the script does as LLDB loads it, with stand-ins for the toolchain's module and LLDB's."""
+
+    def load(self, callback=True, takes=True, **names):
         module = types.SimpleNamespace(**names)
-        sys.modules["lldb_lookup"] = module
-        self.addCleanup(sys.modules.pop, "lldb_lookup")
-        ran, said = [], io.StringIO()
+        lldb = types.SimpleNamespace(
+            SBTypeNameSpecifier=lambda name, how: (name, how),
+            SBTypeSummary=types.SimpleNamespace(CreateWithFunctionName=lambda name: name))
+        if callback:
+            lldb.eFormatterMatchCallback = "callback"
+        sys.modules.update(lldb_lookup=module, lldb=lldb)
+        self.addCleanup(sys.modules.pop, "lldb_lookup", None)
+        self.addCleanup(sys.modules.pop, "lldb", None)
+        ran, said, self.given = [], io.StringIO(), []
+        category = lambda name: types.SimpleNamespace(
+            AddTypeSummary=lambda of, text: self.given.append((name, of, text)) or takes)
         with contextlib.redirect_stdout(said):
-            getattr(ours, "__lldb_init_module")(types.SimpleNamespace(HandleCommand=ran.append), {})
+            getattr(ours, "__lldb_init_module")(types.SimpleNamespace(HandleCommand=ran.append, GetCategory=category), {})
         return module, ran, said.getvalue()
+
+    ALL = dict(ClangEncodedEnumProvider=1, ClangEncodedEnumSummaryProvider=2, synthetic_lookup=3)
+
+    def test_the_text_is_given_as_the_script_loads_and_waits_for_no_part_to_be_asked_for(self):
+        self.load(**self.ALL)
+        self.assertEqual(self.given, [("Rust", ("oso_rust_enums.is_enum", "callback"), "oso_rust_enums.summary")])
+        for name in ("is_enum", "summary"):
+            self.assertTrue(callable(getattr(ours, name)))
+
+    def test_an_lldb_that_takes_no_such_text_is_told_of(self):
+        for how in ({"callback": False}, {"takes": False}):
+            module, ran, said = self.load(**how, **self.ALL)
+            self.assertIs(module.ClangEncodedEnumProvider, ours.Enum)
+            self.assertEqual(ran, [])
+            self.assertIn("as raw values", said)
 
     def test_it_takes_the_place_of_the_toolchain_s(self):
         module, ran, said = self.load(ClangEncodedEnumProvider=1, ClangEncodedEnumSummaryProvider=2, synthetic_lookup=3)
@@ -149,6 +225,7 @@ class Place(unittest.TestCase):
 
     def test_without_that_place_no_rust_formatter_is_used(self):
         _, ran, said = self.load(ClangEncodedEnumProvider=1, synthetic_lookup=3)
+        self.assertEqual(self.given, [])
         self.assertEqual(ran, ["type category disable Rust"])
         self.assertIn("are not used", said)
 

@@ -5,6 +5,9 @@ it says "not known" and which ones are possible, and shows no parts.
 
 LLDB names a variant's part `$variant$N`, and N may be cut to its low 32 bits. So a tag of 8 bytes is told by them only
 where nothing else fits.
+
+The toolchain gives an enum its text only once LLDB asks for the enum's parts, which it does not while oso has it leave real types
+alone (`target.prefer-dynamic-value no-dynamic-values`). So the text is given here, for every type that `is_enum` knows.
 """
 import re
 
@@ -160,20 +163,53 @@ class Enum:
         return self.value.GetChildAtIndex(index) if self.value else None
 
 
+def is_enum(kind, _dict):
+    """Whether LLDB built the type `kind` of a Rust enum with variants, from its shape. Another type keeps what it shows."""
+    try:
+        return kind.GetNumberOfFields() == 1 and kind.GetFieldAtIndex(0).GetName() == "$variants$"
+    except Exception:
+        return False
+
+
 def summary(valobj, internal):
+    """The text of an enum, or of the one that a pointer leads to: LLDB asks for `&Shape` and `Box<Shape>` here too. It is
+    always a text, as LLDB writes Python's `None` out, which would read as a variant.
+    """
     import lldb_providers
 
+    try:
+        if valobj.GetType().IsPointerType():
+            valobj = valobj.Dereference()
+    except Exception:
+        return "not known"
     variant, names = look(valobj)
     if variant is None:
         names = names[:8] + (["\u2026"] if len(names) > 8 else [])
         of = ", ".join(names[:-1]) + " or " + names[-1] if len(names) > 1 else "".join(names)
         return f"not known: {of}" if of else "not known"
     name = name_of(variant)
-    if valobj.GetNumChildren() == 0:
+    try:
+        # The variant's own value, so that it is the same whether LLDB gave `valobj` with a formatter's parts or raw.
+        value = variant.GetChildMemberWithName("value").GetSyntheticValue()
+        if value.GetNumChildren() == 0:
+            return name
+        parts = value.GetChildAtIndex(0).name in ("0", "__0")
+        words = lldb_providers.TupleSummaryProvider if parts else lldb_providers.StructSummaryProvider
+        return name + words(value, internal)
+    except Exception:  # The variant is sure, and its parts cannot be told.
         return name
-    parts = valobj.GetChildAtIndex(0).name in ("0", "__0")
-    words = lldb_providers.TupleSummaryProvider if parts else lldb_providers.StructSummaryProvider
-    return name + words(valobj, internal)
+
+
+def give_text(debugger):
+    """Has LLDB show `summary` for each type that `is_enum` knows; whether it can."""
+    import lldb
+
+    try:
+        of = lldb.SBTypeNameSpecifier(f"{__name__}.is_enum", lldb.eFormatterMatchCallback)
+        text = lldb.SBTypeSummary.CreateWithFunctionName(f"{__name__}.summary")
+        return debugger.GetCategory("Rust").AddTypeSummary(of, text)
+    except Exception:  # An LLDB that has no such way.
+        return False
 
 
 def __lldb_init_module(debugger, _dict):
@@ -187,3 +223,5 @@ def __lldb_init_module(debugger, _dict):
             return
     lldb_lookup.ClangEncodedEnumProvider = Enum
     lldb_lookup.ClangEncodedEnumSummaryProvider = summary
+    if not give_text(debugger):
+        print("oso: this LLDB shows Rust's enums as raw values")

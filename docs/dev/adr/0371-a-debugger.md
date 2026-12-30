@@ -180,6 +180,9 @@ the one for enums, so an enum shows its variants as raw parts, with none marked 
   comes that has no such place, no Rust formatter is used at all.
 - Without a toolchain, or with one inside the project, the program is debugged without them, and its output says so and why.
 - What LLDB repeats of a file of commands is left out of the output. What a command answered stays.
+- **oso's file gives the enums their text itself** (the author, 2026-12-30). It does so for each type that has the shape LLDB gives a Rust enum, and for a pointer to one, as `&Shape` and `Box<Shape>` are. The toolchain's formatters give it only
+  once LLDB asks for an enum's parts, which it does not with `target.prefer-dynamic-value no-dynamic-values`. A type of another shape shows as without it.
+- **What opens is raw:** a `Vec` opens to `buf` and `len`, and an enum to `$variants$`. The setting stays, as without it a program hung (below).
 
 **The test at the cursor** (step 3; the author, 2026-12-30, for the last four points), in Rust alone:
 
@@ -236,6 +239,13 @@ The text for `security.md`, each start of a process, and the file for breakpoint
 - **A trial of oso's formatter for enums, on 2026-12-29,** with a Rust program of 50 values, Rust 1.96.0 and Xcode's `lldb-dap`, on the same Mac: 49 were
   right, none was wrong, and one was "not known": a variant numbered -1 in an enum of `repr(i32)`, which LLDB names by another number than it holds. With the
   one for enums left out, every enum was "(an enum)". A `u8` in an enum shows as a character, `First('\x01')`. Other versions were not tried.
+- **A trial on 2026-12-30,** by oso itself with a small Rust program, was the first of the formatters together with that setting: all six enums showed as raw values,
+  `shop::Answer @ 0x…`, and a `Vec` opened to its raw parts. A `String` and a `Vec`'s length showed well. In LLDB's public source the setting also turns off the parts that formatters
+  give to the variables of a call. That fits what was seen.
+- **A second trial on 2026-12-30** tried the text that oso's file gives itself, with Rust 1.96.0 and Xcode's `lldb-dap`, on the same Mac. In oso's own window and in a program of
+  57 values no variant was wrong and none was raw. The variant numbered -1 was "not known", as before. `&Shape` and `Box<Shape>` showed the text of the enum after their address.
+  - Without the setting a `Vec` opened to its items and an enum to its variant's parts. 20 starts of a Rust program with seven waiting threads did not hang then, and neither did 3 with
+    it. **That does not show that Rust can do without the setting:** the C program that hung before was to hang in this trial too, and did not, as the trial never asked for its waiting threads.
 - An exit during a debugging session can take a second longer.
 - A file written with the same time, size and identity as before is taken for the same, as a save takes it.
 
