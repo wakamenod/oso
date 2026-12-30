@@ -4,6 +4,8 @@
 
 use std::path::{Path, PathBuf};
 
+use oso_core::buffer::FileStamp;
+
 use super::lexically_clean;
 use super::visit::{Displayed, displayed, entry_named, nth_dirline};
 use crate::dired::Row;
@@ -399,4 +401,120 @@ fn the_header_names_no_row_for_ret_or_an_operation() {
     assert_eq!(chosen(&[0]), 0);
     assert_eq!(chosen(&[1]), 0);
     assert_eq!(chosen(&[3]), 1);
+}
+
+/// A listing of a directory whose metadata says `now`, as the app asks for it and takes in the
+/// lister's answers and the watcher's looks.
+struct Listed {
+    listing: super::Listing,
+    now: Option<FileStamp>,
+    asked: u64,
+}
+
+impl Listed {
+    fn new(now: Option<FileStamp>) -> Self {
+        let listing = shown_listing(&[".", ".."]);
+        let mut listed = Self {
+            listing,
+            now,
+            asked: 0,
+        };
+        listed.ask();
+        assert_eq!(listed.answers(), 0);
+        listed
+    }
+
+    /// As `list_again` asks.
+    fn ask(&mut self) {
+        self.asked += 1;
+        self.listing.asked(self.asked);
+    }
+
+    /// The whole listing of the newest request comes, read with `stamp`: whether it is asked for
+    /// again.
+    fn answer(&mut self, stamp: Option<FileStamp>) -> bool {
+        let again = super::show::whole_listing_in(&mut self.listing, None, stamp);
+        if again {
+            self.ask();
+        }
+        again
+    }
+
+    /// Answers until none asks again, and says how many did.
+    fn answers(&mut self) -> usize {
+        let again = (0..100).take_while(|_| self.answer(self.now)).count();
+        assert!(again < 100, "its own answers ask for it without end");
+        again
+    }
+
+    /// The watcher looks: whether it is asked for again.
+    fn look(&mut self) -> bool {
+        let again = self.listing.looked(self.now);
+        if again {
+            self.ask();
+        }
+        again
+    }
+}
+
+/// What the metadata of a directory changed `at` seconds in says.
+fn changed(at: u64) -> Option<FileStamp> {
+    Some(FileStamp {
+        modified: std::time::UNIX_EPOCH + std::time::Duration::from_secs(at),
+        len: 64,
+        mode: 0o755,
+        identity: Some((1, 2)),
+    })
+}
+
+/// Hidden, or shown between two of the watcher's looks: the last look is older than the change.
+#[test]
+fn a_directory_changed_since_the_last_look_is_listed_once_when_asked_for() {
+    let mut listed = Listed::new(changed(1));
+    assert!(!listed.look());
+    for at in 2..5 {
+        listed.now = changed(at);
+        listed.ask();
+        assert_eq!(listed.answers(), 0);
+    }
+    // Looked at again, as once a window shows it: nothing is new.
+    assert!(!listed.look());
+    // Gone, or no longer readable, and back.
+    for now in [None, changed(9)] {
+        listed.now = now;
+        listed.ask();
+        assert_eq!(listed.answers(), 0);
+        assert!(!listed.look());
+    }
+}
+
+#[test]
+fn a_change_seen_while_a_listing_is_read_lists_it_once_more() {
+    let mut listed = Listed::new(changed(1));
+    listed.ask();
+    listed.now = changed(2);
+    assert!(listed.look(), "the one shown is old");
+    // Read before the change, and looked at after it.
+    listed.now = changed(3);
+    assert!(!listed.look(), "one is on its way");
+    assert!(listed.answer(changed(2)));
+    assert_eq!(listed.answers(), 0);
+    assert!(!listed.look());
+}
+
+#[test]
+fn a_directory_that_changes_all_the_time_is_listed_once_a_look() {
+    let mut listed = Listed::new(changed(0));
+    let before = listed.asked;
+    for look in 1..=20 {
+        // Every answer finds it changed since the last.
+        listed.now = changed(10 * look);
+        listed.look();
+        for answer in 1..=5 {
+            if !listed.answer(changed(10 * look + answer)) {
+                break;
+            }
+        }
+    }
+    assert_eq!(listed.asked - before, 20);
 }

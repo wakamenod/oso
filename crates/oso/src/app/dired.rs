@@ -62,7 +62,8 @@ struct Listing {
     line: Option<usize>,
     /// What the directory's metadata said when the listing shown was read, once it is whole.
     stamp: Option<Option<FileStamp>>,
-    /// What the watcher last saw of it.
+    /// What the watcher saw of it since the newest request was asked for, which reads the
+    /// directory's metadata itself: a look from before says nothing of its answer.
     seen: Option<Option<FileStamp>>,
     /// The directory's device and inode, from the listing shown.
     identity: Option<(u64, u64)>,
@@ -84,6 +85,24 @@ struct Listing {
 }
 
 impl Listing {
+    /// It is asked for as `generation`. Only a look from now on can say that the answer is old,
+    /// so an answer never asks again by itself, without a new look (ADR 0134).
+    fn asked(&mut self, generation: u64) {
+        self.generation = generation;
+        self.seen = None;
+    }
+
+    /// The watcher saw `stamp`. Whether it is to be listed again, as the directory changed since
+    /// it was listed: once, until the listing asked for comes whole.
+    fn looked(&mut self, stamp: Option<FileStamp>) -> bool {
+        self.seen = Some(stamp);
+        let changed = self.stamp.is_some_and(|listed| listed != stamp);
+        if changed {
+            self.stamp = None;
+        }
+        changed
+    }
+
     /// The row at `line`, while the rows shown are of the directory it lists, and only one whose
     /// name is one entry's, so that joining it to the directory names that entry.
     fn row_at(&self, line: usize) -> Option<&Row> {
@@ -363,7 +382,7 @@ impl App {
         let Some(listing) = self.dired.by_buffer.get_mut(&buffer) else {
             return;
         };
-        listing.generation = generation;
+        listing.asked(generation);
         self.lister.list_for_dired(dired::Request {
             buffer,
             generation,

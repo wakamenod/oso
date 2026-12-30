@@ -166,10 +166,7 @@ impl App {
             let Some(listing) = self.dired.by_buffer.get_mut(&id) else {
                 continue;
             };
-            listing.seen = Some(stamp);
-            // Once, until the listing asked for comes whole.
-            if listing.stamp.is_some_and(|listed| listed != stamp) {
-                listing.stamp = None;
+            if listing.looked(stamp) {
                 changed.push(id);
             }
         }
@@ -227,7 +224,7 @@ fn record_of(listing: &super::Listing, built: &dired::Built) -> Record {
 /// Notes that the whole listing asked for is in: what a command asked for is done, the marks
 /// its remarks made, as `t` and `% m` asked, are the ones kept from now on, and the stamp read
 /// before it is the listing's. Whether the watcher saw the directory change while it was read.
-fn whole_listing_in(
+pub(super) fn whole_listing_in(
     listing: &mut super::Listing,
     remarked: Option<dired::Remarked>,
     stamp: Option<FileStamp>,
