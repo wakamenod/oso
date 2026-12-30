@@ -239,3 +239,74 @@ fn a_list_opened_before_the_host_said_what_the_session_reads_goes_by_it() {
         assert_eq!(draft(&editor, id), put_in);
     }
 }
+
+/// A composer that holds `see @`, with `walker` typed in its list, whose files are being found: the
+/// composer and the walk.
+fn finding() -> (Editor, BufferId, u64) {
+    let mut buffer = Buffer::from_text("*compose: x*", "see @");
+    buffer.set_mode(Mode::Composer);
+    let mut editor = Editor::default();
+    let id = editor.add_buffer(buffer);
+    editor.show(id);
+    editor.current_mut().0.selections.move_primary(5);
+    let files = ReferenceFiles {
+        root: "/work".into(),
+        directory: "/work".into(),
+        mentions: true,
+        put,
+    };
+    editor
+        .open_reference_list(vec![], true, Some(files))
+        .unwrap();
+    let walk = editor.take_walk_request().unwrap().generation;
+    type_in(&mut editor, "walker");
+    editor.note_references_drawn();
+    (editor, id, walk)
+}
+
+fn said(editor: &Editor) -> Option<&str> {
+    editor.prompt().unwrap().message()
+}
+
+/// Left there, `@walker` would stay as text, with the file not attached and nothing said.
+#[test]
+fn an_answer_before_the_files_are_found_says_so_and_takes_the_row_once_drawn() {
+    let (mut editor, id, walk) = finding();
+    assert_eq!(editor.submit_prompt(), Err(PromptError::Invalid));
+    assert!(editor.lists_references());
+    assert_eq!(draft(&editor, id), "see @");
+    // A frame, and files that do not match, change nothing.
+    editor.note_references_drawn();
+    editor.files_walked(walk, vec!["src/a.rs".into()], None);
+    editor.note_references_drawn();
+    assert_eq!(said(&editor), Some("Still finding files"));
+
+    editor.files_walked(walk, vec!["src/walker.txt".into()], None);
+    editor.submit_prompt().unwrap();
+    assert!(editor.lists_references(), "never drawn");
+    editor.note_references_drawn();
+    assert_eq!(said(&editor), None, "beside a row that can be taken");
+    editor.submit_prompt().unwrap();
+    assert_eq!(draft(&editor, id), "see @src/walker.txt ");
+}
+
+#[test]
+fn an_answer_with_no_match_leaves_the_list_once_all_files_were_found() {
+    let (mut editor, id, walk) = finding();
+    assert_eq!(editor.submit_prompt(), Err(PromptError::Invalid));
+    editor.files_walked(walk, vec!["src/a.rs".into()], Some(WalkEnd { cut: false }));
+    editor.note_references_drawn();
+    assert_eq!(said(&editor), None, "nothing is being found");
+    editor.submit_prompt().unwrap();
+    assert!(editor.prompt().is_none());
+    assert_eq!(draft(&editor, id), "see @walker");
+}
+
+/// `M-RET` asks for what is typed as it is, whatever may be found.
+#[test]
+fn what_is_typed_is_given_as_it_is_while_files_are_found() {
+    let (mut editor, id, _) = finding();
+    editor.submit_typed().unwrap();
+    assert!(editor.prompt().is_none());
+    assert_eq!(draft(&editor, id), "see @walker");
+}

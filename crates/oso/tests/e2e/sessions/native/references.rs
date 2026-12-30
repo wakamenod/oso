@@ -35,6 +35,24 @@ fn choose(app: &mut App, typed: &str) {
     app.send_keys("@");
     app.wait_for("the list of names", listing);
     app.send_keys(&keys(typed));
+    take(app);
+}
+
+/// [`choose`], of a project's file: its row comes once the file was found.
+#[cfg(unix)]
+fn choose_file(app: &mut App, typed: &str, path: &str) {
+    app.send_keys("@");
+    app.wait_for("the list of names", listing);
+    app.send_keys(&keys(typed));
+    app.wait_for("the file's row", |state| {
+        let rows = state["prompts"][0]["completion"]["rows"].as_array();
+        rows.is_some_and(|rows| rows.iter().any(|row| row.as_str() == Some(path)))
+    });
+    take(app);
+}
+
+/// Takes the selected row, once it was drawn.
+fn take(app: &mut App) {
     for _ in 0..50 {
         app.send_keys("RET");
         if !listing(&app.state()) {
@@ -198,7 +216,7 @@ fn a_projects_file_goes_in_as_its_mention_and_a_secret_one_as_its_path() {
         in_composer(state) && text(state) == "see @"
     });
     app.send_keys("DEL");
-    choose(&mut app, "walker");
+    choose_file(&mut app, "walker", "src/walker.txt");
     app.wait_for("the mention", |state| text(state) == "see @src/walker.txt ");
     app.wait_for("its size", |state| {
         goes(state).ends_with("/walker.txt, 20 bytes")
@@ -222,7 +240,7 @@ fn a_projects_file_goes_in_as_its_mention_and_a_secret_one_as_its_path() {
         in_composer(state) && text(state) == "see @src/walker.txt @.env"
     });
     app.send_keys("DEL DEL DEL DEL DEL");
-    choose(&mut app, ".env");
+    choose_file(&mut app, ".env", ".env");
     let state = app.wait_for("the path alone", |state| {
         text(state) == "see @src/walker.txt .env "
     });
