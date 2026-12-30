@@ -36,6 +36,7 @@ fn popped(text: &str, (rows, columns): (usize, usize), at: usize, labels: &[&str
             annotation: "function fn()".into(),
             filter: None,
             text: (*label).into(),
+            stops: Box::default(),
             range: None,
             extra: Vec::new(),
         })

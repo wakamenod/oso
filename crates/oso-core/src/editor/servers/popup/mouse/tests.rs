@@ -26,6 +26,7 @@ fn popup(text: &str, at: usize, labels: &[String]) -> Editor {
             annotation: "function".into(),
             filter: None,
             text: label.as_str().into(),
+            stops: Box::default(),
             range: None,
             extra: Vec::new(),
         })

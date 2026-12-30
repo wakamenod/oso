@@ -252,7 +252,7 @@ fn overlaps(a: &Range<usize>, b: &Range<usize>) -> bool {
 }
 
 /// The ranges `edits`, of the text before them, cover in the text after them, in their order.
-fn covered_after(edits: &[Replacement<'_>]) -> Vec<Range<usize>> {
+pub(super) fn covered_after(edits: &[Replacement<'_>]) -> Vec<Range<usize>> {
     let mut order: Vec<usize> = (0..edits.len()).collect();
     order.sort_by_key(|&at| edits[at].range.start);
     let mut shift = 0isize;

@@ -7,6 +7,7 @@
 //! completing by itself (step 9b). While the popup previews its selected row, any of the
 //! person's commands but the popup's own inserts that row first, and anything else's takes the
 //! preview away with the popup (ADR 0238).
+//! A snippet's layer (ADR 0379) stays through any command that leaves the cursor in it.
 //!
 //! Must not depend on: `app` or winit; key sequences stay testable without a window.
 
@@ -31,6 +32,7 @@ impl Dispatcher {
     /// the agent's, a replayed macro's or a host's.
     pub(super) fn after_command(&self, editor: &mut Editor, id: CommandId, ran: bool) {
         editor.follow_completion_popup();
+        editor.follow_snippet();
         // A popup asks a server, so a macro's replay asks none.
         if ran && self.persons_typing(editor, id) && !editor.macro_replaying() {
             editor.note_completion_typed();
@@ -109,7 +111,7 @@ impl Dispatcher {
         }
         // A preview goes in for the person's command not the popup's own, and goes away for
         // anything else's (ADR 0238).
-        let own = step != Step::Apart && self.keymaps.popup_own.contains(&id);
+        let own = step != Step::Apart && self.keymaps.popup_commands[1].contains(&id);
         if editor.completion_preview().is_some() && !own {
             if self.not_input || editor.runs_for_agent() {
                 editor.close_completion_popup();
@@ -118,7 +120,7 @@ impl Dispatcher {
             }
         }
         if editor.completion_popup().is_some()
-            && (step == Step::Apart || !self.keymaps.popup_commands.contains(&id))
+            && (step == Step::Apart || !self.keymaps.popup_commands[0].contains(&id))
         {
             editor.close_completion_popup();
         }

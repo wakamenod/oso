@@ -5,8 +5,11 @@
 //!
 //! Must not depend on: `dispatch`, `app` or winit; bindings are data.
 
+use oso_core::command::{CommandId, Registry};
+use oso_core::keymap::Keymap;
+
 /// The popup's keys.
-pub const POPUP: &[(&str, &str)] = &[
+const POPUP: &[(&str, &str)] = &[
     ("C-n", "completion-popup-next"),
     ("<down>", "completion-popup-next"),
     ("C-p", "completion-popup-previous"),
@@ -18,4 +21,17 @@ pub const POPUP: &[(&str, &str)] = &[
 
 /// The commands typed into the buffer that keep the popup open, as they edit the word it
 /// narrows by.
-pub const TYPING: &[&str] = &["self-insert-command", "delete-backward-char"];
+const TYPING: &[&str] = &["self-insert-command", "delete-backward-char"];
+
+/// The completion popup's keymap while it is open (ADR 0138, step 9; ADR 0236), the commands
+/// that keep it open, its own and typing, and its own alone, which keep its preview
+/// (ADR 0238). Empty for a registry without their commands, as in tests that bring their own.
+pub fn popup_keymap(registry: &Registry) -> (Keymap, [Vec<CommandId>; 2]) {
+    let keymap = Keymap::from_table(registry, POPUP).unwrap_or_default();
+    let own: Vec<_> = (POPUP.iter())
+        .filter_map(|&(_, name)| registry.lookup(name))
+        .collect();
+    let typing = TYPING.iter().filter_map(|name| registry.lookup(name));
+    let commands = own.iter().copied().chain(typing).collect();
+    (keymap, [commands, own])
+}

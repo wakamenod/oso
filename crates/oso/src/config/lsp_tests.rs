@@ -14,6 +14,7 @@ mod java;
 mod just;
 mod kotlin;
 mod php;
+mod snippets;
 mod sql;
 mod swift_python;
 mod vue;

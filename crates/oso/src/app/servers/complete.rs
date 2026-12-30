@@ -90,6 +90,7 @@ impl App {
                     annotation: annotation.into(),
                     filter: item.filter.map(Into::into),
                     text: item.text.into(),
+                    stops: item.stops.into(),
                     range: item.range,
                     extra: (item.extra.into_iter())
                         .map(|(range, text)| (range, text.into()))

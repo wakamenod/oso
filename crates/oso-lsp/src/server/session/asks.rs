@@ -358,7 +358,7 @@ impl Session {
         result: serde_json::Value,
         took: u128,
     ) {
-        let completed = protocol::completed(&result);
+        let completed = protocol::completed(&result, self.start.snippets);
         // Kept for their resolve, taken out of the answer, while they are the document's last;
         // the last ones go first.
         run.last_items = None;
@@ -391,6 +391,7 @@ impl Session {
                 detail: offered.detail,
                 filter: offered.filter,
                 text: offered.text,
+                stops: offered.stops,
             })
             .collect();
         self.reporter.log(format!(

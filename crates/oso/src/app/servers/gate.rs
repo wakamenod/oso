@@ -40,6 +40,7 @@ pub(super) fn start_of(
         settings_by_section: entry.settings_by_section,
         trigger_file: visited.map(str::to_owned),
         shows_classes: entry.shows_classes,
+        snippets: entry.snippets,
         imports_by: entry.imports_by,
         needs: entry.needs.map(|needs| needs.of),
         leaves_out: entry.leaves_out.clone(),

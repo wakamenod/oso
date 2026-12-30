@@ -64,6 +64,9 @@ pub const SNIPPET_NUMBER_DIGITS_MAX: usize = 4;
 /// The most bytes of the first of a stop's choices, as written; a longer one goes in as none
 /// (ADR 0379).
 pub const SNIPPET_CHOICE_BYTES_MAX: usize = 256;
+/// The most places of stops kept of all the snippets of an answer: the items after them go in with no
+/// stops.
+pub const SNIPPET_PLACES_KEPT_MAX: usize = 20_000;
 /// The most trigger characters of a server's kept (step 9b).
 pub const TRIGGERS_MAX: usize = 16;
 /// The most lines an edit besides a completion's own may replace; a list with one past it is

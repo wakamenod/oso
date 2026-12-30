@@ -842,6 +842,49 @@ fn a_cpp_file_starts_clangd_and_no_database_is_said_once() {
     assert!(modeline.contains("C++"), "a header is C++'s: {modeline}");
 }
 
+/// ADR 0379, step 2: clangd is told that oso takes snippets, and a call it offers goes in with its
+/// arguments, each selected in turn: typing replaces it, `TAB` goes on and `)` steps out.
+#[cfg(unix)]
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_call_goes_in_with_its_arguments_and_tab_goes_through_them() {
+    let scratch = Scratch::new("lsp-snippet");
+    set_mode(scratch.path(), 0o700);
+    let rules = json!([
+        {"method": "initialize", "do": [{"reply": {"capabilities": {
+            "positionEncoding": "utf-8",
+            "textDocumentSync": {"openClose": true, "change": 2, "save": true},
+            "completionProvider": {},
+        }}}]},
+        {"method": "textDocument/completion", "do": [{"reply": {"isIncomplete": false, "items": [
+            {
+                "label": " add(int a, int b)",
+                "filterText": "add",
+                "kind": 3,
+                "insertTextFormat": 2,
+                "insertText": "add(${1:int a}, ${2:int b})",
+            },
+        ]}}]},
+        {"method": "shutdown", "do": [{"reply": null}]},
+    ]);
+    let config = fake_as(&scratch, "clangd", &rules);
+    scratch.write("proj-call/main.cpp", b"\n");
+    let root = project(&scratch, "proj-call", &[]);
+    let record = scratch.write("conf/trusted-projects", record_line(&root).as_bytes());
+    set_mode(&record, 0o600);
+    let mut app =
+        App::start_with_file_config_and_env(&root.join("main.cpp"), scratch.path(), &config, &[]);
+    app.wait_until_ready();
+    // The modeline reads the same while the server starts; it is ready once it has the document.
+    lsp_log_with(&mut app, "main.cpp", "stderr: doc ", 1);
+    let row = |state: &Value| state["text"]["rows"][0].as_str().unwrap_or("").to_owned();
+    app.send_keys("a d C-M-i");
+    app.wait_for("the call", |state| row(state) == "add(int a, int b)");
+    app.send_keys("1 TAB 2 )");
+    let state = app.wait_for("its arguments", |state| row(state) == "add(1, 2)");
+    assert_eq!(state["cursor"]["column"], 9, "{state}");
+}
+
 /// Step 6 (ADR 0138, Diagnostics): a report for `main.rs`'s first version, which the fake server
 /// sends as the file opens, shows its counts in the modeline; `M-g n` and `M-g p` move to each
 /// diagnostic and wrap, and the echo area says the one at point once the cursor stays on it;

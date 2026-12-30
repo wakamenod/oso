@@ -76,6 +76,8 @@ impl Editor {
                 .follow(buffer, std::slice::from_ref(edits));
             self.code_blocks.follow(buffer, std::slice::from_ref(edits));
             self.registers_follow(buffer, std::slice::from_ref(edits));
+        } else {
+            self.forget_snippet(buffer);
         }
         match (span_steps, &batch) {
             (Some(steps), _) => self.dictation_spans_follow(buffer, steps),

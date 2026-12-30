@@ -13,6 +13,7 @@ use crate::buffer::EditError;
 
 use super::super::super::Editor;
 use super::COMPLETION_POPUP_ROWS;
+use super::insert::Part;
 
 impl Editor {
     /// Inserts the `row`th row the completion popup shows, counted from its first in view, as
@@ -31,7 +32,7 @@ impl Editor {
         // The row goes in itself, not the one previewed before.
         self.servers.preview = None;
         self.begin_undo_group();
-        let inserted = self.insert_then_resolve();
+        let inserted = self.insert_then_resolve(Part::Whole);
         self.end_undo_group();
         inserted
     }

@@ -98,6 +98,9 @@ pub struct Entry {
     /// How its definitions in a library's class are shown, if they are (ADR 0356, ADR 0359): only a
     /// built-in entry has it.
     pub shows_classes: Option<oso_lsp::protocol::ClassText>,
+    /// It is told that oso takes snippets (ADR 0379): a built-in entry whose server's were seen, or as
+    /// the person's `snippets` says.
+    pub snippets: bool,
     /// It stands beside its modes' own server (ADR 0347, step 6): it formats, and both report
     /// and offer code actions. Only a built-in entry has it.
     pub beside: bool,
@@ -260,6 +263,7 @@ struct Change {
     command: Option<Vec<String>>,
     env: Option<Vec<String>>,
     options: Option<Value>,
+    snippets: Option<bool>,
     leaves_out: Vec<(Mode, Vec<String>)>,
 }
 
@@ -362,6 +366,7 @@ fn server(
             "command" => change.command = command(value, &format!("{label} command"), found),
             "env" => change.env = Some(env_names(value, &label, found)),
             "options" => change.options = options(value, &label, found),
+            "snippets" => change.snippets = switch(value, &label, "snippets", found),
             "leave-out" => change.leaves_out = leave_out::leave_out(value, &label, found),
             other => unknown(found, key.span().start, other, &label),
         }
@@ -545,6 +550,7 @@ fn apply(mut entries: Vec<Entry>, changes: Vec<Change>, found: &mut Found) -> Ve
                 .get_or_insert_with(|| Value::Object(Map::new()));
             oso_lsp::protocol::merge(base, options);
         }
+        entry.snippets = change.snippets.unwrap_or(entry.snippets);
         for (mode, codes) in change.leaves_out {
             // The person's list takes the place of oso's for that mode.
             entry.leaves_out.retain(|(of, _)| *of != mode);

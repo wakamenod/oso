@@ -149,6 +149,7 @@ fn initialize_claims_only_what_the_steps_use() {
         under: None,
         trigger_file: Some("file:///w/oso/a.rs"),
         shows_classes: true,
+        snippets: true,
     });
     assert_eq!(params["rootUri"], "file:///w/oso");
     assert_eq!(
@@ -181,7 +182,7 @@ fn initialize_claims_only_what_the_steps_use() {
                 "implementation": {"linkSupport": true},
                 "completion": {
                     "completionItem": {
-                        "snippetSupport": false,
+                        "snippetSupport": true,
                         "insertReplaceSupport": true,
                         "resolveSupport": {"properties": ["additionalTextEdits"]},
                     },
@@ -214,6 +215,7 @@ fn initialize_claims_only_what_the_steps_use() {
         under: Some("java"),
         trigger_file: None,
         shows_classes: false,
+        snippets: false,
     });
     assert!(params.get("initializationOptions").is_none());
 }
@@ -233,6 +235,7 @@ fn the_first_settings_go_under_their_section_when_asked() {
             under: Some("java"),
             trigger_file,
             shows_classes: false,
+            snippets: false,
         });
         assert_eq!(
             params["initializationOptions"],
@@ -491,6 +494,7 @@ fn a_client_that_shows_classes_says_so_beside_the_settings() {
         under: Some("java"),
         trigger_file: None,
         shows_classes: true,
+        snippets: true,
     });
     assert_eq!(
         params["initializationOptions"],

@@ -686,7 +686,13 @@ goes on after it, and `C-g` leaves the word as you typed it. A click on a row pu
 the wheel over the popup scrolls its rows, and a click or a wheel turn elsewhere puts the shown
 item in first, as another key does. No popup opens when the only item is the word you typed, so
 `RET` after it breaks the line. An item that needs a `use` line adds it as it goes in; when that
-line is out of view, the echo area says which it is. The items you put in before come first,
+line is out of view, the echo area says which it is. In C and C++, a function goes in with its
+parentheses and the names of its arguments, the first selected: type over it, `TAB` goes to the
+next and `S-TAB` back, and after the last one `TAB` goes past the `)`, as typing `)` does. `C-g`, or
+moving out of the call, ends that, and a name you did not type over stays as text. Before a `(` that
+is there already, and with several cursors, only the name goes in. `snippets = false` under
+`[lsp.servers.clangd]` turns it off; `snippets = true` under another server's name tries it there.
+The items you put in before come first,
 those you put in last and most often leading, one history for each major mode, as
 corfu-history does; an exact match of what you typed still leads. oso keeps the history across
 restarts in `completion/completion-history` in its state directory, the labels only, never from

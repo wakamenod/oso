@@ -1,6 +1,6 @@
 # 0379. Snippets in completion
 
-- Status: Accepted (the author, 2026-12-30). Step 1 is built.
+- Status: Accepted (the author, 2026-12-30). Step 1 and step 2 without its frame are built.
 - Date: 2026-12-30
 
 ## Context
@@ -91,7 +91,8 @@ the server itself, in step 5. An entry the person adds has it off until they tur
 ### Steps
 
 1. The reader. No server is told anything new.
-2. Parentheses and stops for clangd, at one cursor. At several, the name alone.
+2. Parentheses and stops for clangd, at one cursor. At several, the name alone. The frame around the stops not
+   yet reached is a change of its own, 2b.
 3. Templates, their lines' indentation, `M-RET`, and `&`.
 4. A completion inside a stop, mirrors, and several cursors.
 5. The other servers, one or a few at a time.
@@ -138,3 +139,21 @@ this changes only one that comes unasked. Four cases went in wrong before:
 - A `\,` in a choice ended the choice.
 - A transform left parts of itself in the text, and an unknown variable was dropped.
 - A number given again was left out of the text.
+
+### Step 2a: parentheses and stops for clangd (2026-12-30)
+
+Until 2b, only the stop the cursor is at shows.
+
+- **The claim:** an entry's `snippets`, true for clangd alone, goes to `initialize` as `snippetSupport`. `[lsp.servers.<name>]` takes
+  `snippets = true` or `false`. From a server not told, a snippet still goes in as text, with no stops.
+- **At most 20,000 places** of stops are kept of one answer. The items after them go in with no stops.
+- **A template** (the kind `Snippet`) is left out of a told server's answer until step 3 indents its lines.
+- **The stops** are ranges in `editor/servers/snippet/stops.rs`, which follow every edit of the buffer. What is typed at an edge goes in the stop
+  the cursor is at, and in those around it that end there too. An edit that takes a stop whole drops it; one that takes a part ends the snippet.
+- **An edit elsewhere,** such as an added `#include` line that comes late, hides a window's regions as before. The stop's is then shown again.
+- **The region is a Shift motion's,** so `C-b` hides it and the name can be edited.
+- **A `)` typed over an untouched last argument** deletes the argument and steps over the closer, as typing replaces it and the closer is there.
+- **The name** of a snippet is its text before the opener of its first stop, or before its first `(` or `<`.
+- **Inside a stop,** until step 4, a completion with arguments goes in by its name, and the first snippet goes on. One with nothing to fill in goes in
+  whole. Of a stop with several places, only the first is gone to; the others are text.
+- **Not done yet:** an empty stop on a blank line gets no indentation, as clangd sends none outside a template (step 3).

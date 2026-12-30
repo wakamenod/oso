@@ -63,6 +63,7 @@ pub(super) fn entry(name: &str, modes: &[Mode], command: &[&str]) -> Entry {
         keeps_data: None,
         imports_by: None,
         shows_classes: None,
+        snippets: false,
         beside: false,
         needs: None,
         leaves_out: Vec::new(),
@@ -520,6 +521,8 @@ fn clangd() -> Entry {
             "build/compile_commands.json",
             "compile_flags.txt",
         ],
+        // Calls with the names of their arguments; what it sends was seen (ADR 0379).
+        snippets: true,
         ..entry("clangd", &[Mode::C, Mode::Cpp], &["clangd"])
     }
 }

@@ -5,9 +5,10 @@
 //!
 //! Must not depend on: `command`, `keymap` or the host; the host says that `C-M-i` asked.
 //!
-//! - The prefix is the one the matches' insert texts share, and only when it starts with the
-//!   word, case-sensitively, every match's text starts with it too, so that each still matches,
-//!   and every match replaces the word and no more, as the prefix does.
+//! - The prefix is the one the matches' insert texts share, of a snippet its name alone (ADR
+//!   0379), and only when it starts with the word, case-sensitively, every match's text starts
+//!   with it too, so that each still matches, and every match replaces the word and no more, as
+//!   the prefix does.
 //! - It goes in as one edit, at the primary cursor and at each other whose word before it is
 //!   the same, as an item does (ADR 0138, Q21).
 //! - A match inserted whole has its resolve asked for after the insert, so that its edits
@@ -17,6 +18,7 @@
 use crate::buffer::{EditError, Replacement};
 
 use super::super::super::Editor;
+use super::insert::Part;
 use super::{others_with_word, text_of};
 
 impl Editor {
@@ -27,7 +29,7 @@ impl Editor {
             return;
         };
         if popup.matched.len() == 1 {
-            self.insert_resolving_after();
+            self.insert_resolving_after(Part::Whole);
             return;
         }
         let Some(prefix) = self.common_prefix() else {
@@ -59,17 +61,17 @@ impl Editor {
         }
     }
 
-    /// Inserts the selected item as `TAB` does, its resolve, if it needs one and was not asked
+    /// Inserts `part` of the selected item, its resolve, if it needs one and was not asked
     /// for yet, asked for once it went in; an error goes to the echo area.
-    pub(super) fn insert_resolving_after(&mut self) {
-        if let Err(Some(error)) = self.insert_then_resolve() {
+    pub(super) fn insert_resolving_after(&mut self, part: Part) {
+        if let Err(Some(error)) = self.insert_then_resolve(part) {
             self.error(error.to_string());
         }
     }
 
-    /// Inserts the selected item as [`Editor::insert_resolving_after`] does, and says how it
+    /// Inserts `part` of the selected item as [`Editor::insert_resolving_after`] does, and says how it
     /// went, as [`Editor::completion_popup_insert`] does.
-    pub(super) fn insert_then_resolve(&mut self) -> Result<(), Option<EditError>> {
+    pub(super) fn insert_then_resolve(&mut self, part: Part) -> Result<(), Option<EditError>> {
         let popup = self.servers.popup.as_mut().ok_or(None)?;
         let item = popup.matched.selected_item().ok_or(None)?;
         let asked = popup.resolving == Some(item);
@@ -77,7 +79,7 @@ impl Editor {
             popup.resolving = Some(item);
             self.servers.resolve_inserted = Some((popup.serial, item));
         }
-        let inserted = self.completion_popup_insert();
+        let inserted = self.insert_part(part);
         if inserted.is_err() {
             self.servers.resolve_inserted = None;
         }
@@ -95,15 +97,16 @@ impl Editor {
         let mut prefix: Option<&str> = None;
         for place in 0..popup.matched.len() {
             let item = popup.matched.item_at(place)?;
-            let (insert, range) = popup.inserts.get(item)?;
-            let (from, to) = match range {
-                Some((from, to)) => (at(*from)?, at(*to)?.max(cursor)),
+            let insert = popup.inserts.get(item)?;
+            let (from, to) = match insert.range {
+                Some((from, to)) => (at(from)?, at(to)?.max(cursor)),
                 None => (at(popup.start)?, cursor),
             };
             if (from, to) != (ident, cursor) {
                 return None;
             }
-            prefix = Some(prefix.map_or(insert, |prefix| shared(prefix, insert)));
+            let name = insert.name();
+            prefix = Some(prefix.map_or(name, |prefix| shared(prefix, name)));
         }
         let prefix = prefix?;
         let word = text_of(buffer.text(), ident..cursor);

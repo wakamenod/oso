@@ -81,6 +81,7 @@ impl Editor {
             self.windows[index].selections = set;
         }
         self.commit_views(id, views);
+        self.show_stop_again();
         self.note_edited(id);
         // The line count may have another digit (ADR 0097).
         self.fit_gutter();

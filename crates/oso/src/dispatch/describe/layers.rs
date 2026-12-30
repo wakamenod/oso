@@ -158,7 +158,7 @@ impl Dispatcher {
     /// The head and the name of a keymap that is no major mode's.
     fn minor_names(&self, keymap: &Keymap) -> (&'static str, &'static str) {
         let k = &self.keymaps;
-        let named: [(&Keymap, &str, &str); 15] = [
+        let named: [(&Keymap, &str, &str); 16] = [
             (&k.global, "Global keys", "the global keymap"),
             (&k.prefix[0], "Prefix argument", "the prefix argument"),
             (&k.prefix[1], "Prefix argument", "the prefix argument"),
@@ -182,7 +182,8 @@ impl Dispatcher {
                 "the floating terminal",
             ),
             (&k.rigid, "Indent rigidly (C-x TAB)", "C-x TAB"),
-            (&k.popup, "Completion popup", "the completion popup"),
+            (&k.popup[0], "Completion popup", "the completion popup"),
+            (&k.popup[1], "Snippet", "the snippet to fill in"),
             (&k.hover, "Server description", "the server's description"),
             (&k.buffer_float, "Buffer float", "the buffer float"),
             (&k.page_float, "Page float", "the page float"),

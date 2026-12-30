@@ -80,12 +80,11 @@ pub(super) struct Keymaps {
     /// The commands the layer runs rather than closes for.
     pub(super) rigid_commands: Vec<CommandId>,
     /// The completion popup's keys while it is open, in the place of `C-x TAB`'s (ADR 0138,
-    /// step 9).
-    pub(super) popup: Keymap,
-    /// The commands the popup stays open for: its own, and typing.
-    pub(super) popup_commands: Vec<CommandId>,
-    /// Its own alone, which keep its preview; any other of the person's commits it (ADR 0238).
-    pub(super) popup_own: Vec<CommandId>,
+    /// step 9), and those of a snippet being filled in, in that place too (ADR 0379).
+    pub(super) popup: [Keymap; 2],
+    /// The commands the popup stays open for: its own, and typing. Then its own alone, which keep
+    /// its preview; any other of the person's commits it (ADR 0238).
+    pub(super) popup_commands: [Vec<CommandId>; 2],
     /// `self-insert-command`, the person's typing of which may complete by itself (step 9b).
     pub(super) self_insert: Option<CommandId>,
     /// `keyboard-quit`, which stops a rename waiting for its server (step 14, Q7).
@@ -137,7 +136,7 @@ impl Keymaps {
         let [minibuffer, question, completing, draft, date, keyed] =
             bindings::prompt_keymaps(registry);
         let modes = Modes::new(registry);
-        let (popup, [popup_commands, popup_own]) = bindings::popup_keymap(registry);
+        let (popup, popup_commands) = bindings::popup_keymap(registry);
         let [lsp, version] = bindings::lsp_keymaps(registry);
         Self {
             global,
@@ -168,9 +167,8 @@ impl Keymaps {
             pdf_searching: None,
             rigid: bindings::rigid_keymap(registry),
             rigid_commands: bindings::rigid_commands(registry),
-            popup,
+            popup: [popup, bindings::snippet_keymap(registry)],
             popup_commands,
-            popup_own,
             self_insert: registry.lookup("self-insert-command"),
             keyboard_quit: registry.lookup("keyboard-quit"),
             hover: bindings::hover_keymap(registry),
@@ -217,9 +215,8 @@ impl Keymaps {
             pdf_searching: _,
             rigid,
             rigid_commands: _,
-            popup,
+            popup: [popup, snippet],
             popup_commands: _,
-            popup_own: _,
             self_insert: _,
             keyboard_quit: _,
             hover,
@@ -258,6 +255,7 @@ impl Keymaps {
             pdf_search,
             rigid,
             popup,
+            snippet,
             hover,
             buffer_float,
             reading_float,
@@ -302,12 +300,14 @@ impl Keymaps {
         } else {
             &self.lsp
         };
-        // One place for a layer a key opens for a while: the popup's, a description's or
-        // `C-x TAB`'s.
+        // One place for a layer a key opens for a while: the popup's, a description's, a
+        // snippet's or `C-x TAB`'s.
         let transient = if editor.completion_popup().is_some() {
-            &self.popup
+            &self.popup[0]
         } else if editor.hover().is_some() {
             &self.hover
+        } else if editor.snippet_filling() {
+            &self.popup[1]
         } else {
             &self.rigid
         };
@@ -419,7 +419,8 @@ impl Keymaps {
             Some(_) => &reading[2..3 + minor_len],
             _ if editor.indent_rigidly_layer()
                 || editor.completion_popup().is_some()
-                || editor.hover().is_some() =>
+                || editor.hover().is_some()
+                || editor.snippet_filling() =>
             {
                 &reading[4..5 + minor_len]
             }

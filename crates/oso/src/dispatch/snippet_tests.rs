@@ -1,0 +1,203 @@
+//! Scenario tests of filling in what a completion put in with its keys, through the
+//! [`Dispatcher`] (ADR 0379): `TAB`, `S-TAB` and `C-g`, what is typed over an argument, a bracket
+//! or a quote there, the closer typed over, `DEL`, undo, the popup's keys first, and that the
+//! agent has none of it.
+//!
+//! Must not depend on: `app`, winit, the renderer or the GPU; these run on every OS with no
+//! window.
+
+use std::ops::Range;
+
+use oso_core::buffer::{Buffer, ServerMark};
+use oso_core::command::Reach;
+use oso_core::editor::{CompletionPopupAnswer, CompletionPopupItem, Editor};
+use oso_core::key::KeySequence;
+use oso_core::selection::SelectionSet;
+use oso_core::window::ViewSize;
+
+use super::Dispatcher;
+use super::args::Given;
+
+fn send(dispatcher: &mut Dispatcher, editor: &mut Editor, keys: &str) {
+    let keys: KeySequence = keys.parse().unwrap();
+    dispatcher.handle_keys(editor, keys.0);
+}
+
+/// A stop with one place.
+fn one(place: Range<usize>) -> Vec<Range<usize>> {
+    std::iter::once(place).collect()
+}
+
+/// Opens the popup over a call of `name` with `arguments`.
+fn offer(editor: &mut Editor, name: &str, arguments: &[&str]) {
+    let mut text = format!("{name}(");
+    let mut stops = Vec::new();
+    for (at, argument) in arguments.iter().enumerate() {
+        text.push_str(if at == 0 { "" } else { ", " });
+        stops.push(one(text.len()..text.len() + argument.len()));
+        text.push_str(argument);
+    }
+    text.push(')');
+    stops.push(one(text.len()..text.len()));
+    let at = editor.ask_at();
+    let answer = CompletionPopupAnswer {
+        serial: 1,
+        incomplete: false,
+        invoked: false,
+        at,
+        revision: at.revision,
+        items: vec![CompletionPopupItem {
+            label: name.into(),
+            annotation: "".into(),
+            filter: None,
+            text: text.into(),
+            stops: stops.into(),
+            range: None,
+            extra: Vec::new(),
+        }],
+    };
+    editor.open_completion_popup(answer).unwrap();
+}
+
+/// A dispatcher and an editor of C++ where `RET` put in `add(int a, char *b)` for `ad`, before a `;`.
+fn called() -> (Dispatcher, Editor) {
+    let mut editor = Editor::with_buffer(Buffer::from_text("t.cpp", "ad;\n"));
+    editor.set_view_size(ViewSize::new(10, 60));
+    let id = editor.window().buffer();
+    let buffer = editor.buffer_mut(id).unwrap();
+    buffer.set_followed(true);
+    buffer.set_server(Some(ServerMark::Ready));
+    editor.current_mut().0.selections = SelectionSet::new(2);
+    let mut dispatcher = Dispatcher::new();
+    offer(&mut editor, "add", &["int a", "char *b"]);
+    send(&mut dispatcher, &mut editor, "RET");
+    assert_eq!(text(&editor), "add(int a, char *b);\n");
+    (dispatcher, editor)
+}
+
+fn text(editor: &Editor) -> String {
+    editor.current().1.text().to_string()
+}
+
+fn cursor(editor: &Editor) -> usize {
+    editor.window().selections.primary().cursor
+}
+
+fn after(keys: &str) -> (String, usize) {
+    let (mut d, mut editor) = called();
+    send(&mut d, &mut editor, keys);
+    (text(&editor), cursor(&editor))
+}
+
+#[test]
+fn typing_replaces_each_argument_and_tab_goes_on() {
+    assert_eq!(after("1 TAB s TAB"), ("add(1, s);\n".into(), 9));
+    // Past the last one, `TAB` is what it is in the buffer.
+    let (mut d, mut editor) = called();
+    send(&mut d, &mut editor, "1 TAB s TAB");
+    assert!(!editor.snippet_filling());
+    send(&mut d, &mut editor, "TAB");
+    assert_ne!(text(&editor), "add(1, s);\n", "it indents");
+    // Back to the first, which is selected again.
+    assert_eq!(after("1 2 TAB S-TAB 3"), ("add(3, char *b);\n".into(), 5));
+    // Skipped, a name stays as text.
+    assert_eq!(after("TAB s TAB"), ("add(int a, s);\n".into(), 13));
+}
+
+#[test]
+fn c_g_ends_it_and_leaves_the_text() {
+    let (mut d, mut editor) = called();
+    send(&mut d, &mut editor, "1 C-g");
+    assert!(!editor.snippet_filling());
+    assert_eq!(
+        (text(&editor), cursor(&editor)),
+        ("add(1, char *b);\n".into(), 5)
+    );
+}
+
+#[test]
+fn a_bracket_or_a_quote_replaces_an_argument_and_pairs() {
+    assert_eq!(after("("), ("add((), char *b);\n".into(), 5));
+    assert_eq!(after("TAB \""), ("add(int a, \"\");\n".into(), 12));
+    assert_eq!(
+        after("TAB \" x \" TAB"),
+        ("add(int a, \"x\");\n".into(), 15)
+    );
+    // Over a region the person made, it wraps, as anywhere (ADR 0218).
+    assert_eq!(after("x C-SPC C-b ("), ("add((x), char *b);\n".into(), 5));
+}
+
+#[test]
+fn the_closer_is_stepped_over_and_that_ends_it() {
+    let (mut d, mut editor) = called();
+    send(&mut d, &mut editor, "1 TAB s )");
+    assert_eq!((text(&editor), cursor(&editor)), ("add(1, s);\n".into(), 9));
+    assert!(!editor.snippet_filling());
+    // Over an argument not typed yet, it goes too.
+    assert_eq!(after("1 TAB )"), ("add(1, );\n".into(), 8));
+    // In the first one it is a character as any.
+    assert_eq!(after(")"), ("add(), char *b);\n".into(), 5));
+}
+
+#[test]
+fn with_pairs_off_only_the_snippet_s_closer_is_stepped_over() {
+    let (mut d, mut editor) = called();
+    send(&mut d, &mut editor, "C-g");
+    editor.undo().unwrap();
+    editor.set_electric_pair(false);
+    offer(&mut editor, "add", &["int a"]);
+    send(&mut d, &mut editor, "RET ( ) )");
+    assert_eq!((text(&editor), cursor(&editor)), ("add(());\n".into(), 7));
+    send(&mut d, &mut editor, ")");
+    assert_eq!(text(&editor), "add(()));\n");
+}
+
+#[test]
+fn deleting_clears_an_argument_and_motions_edit_it() {
+    assert_eq!(after("DEL 2"), ("add(2, char *b);\n".into(), 5));
+    assert_eq!(after("C-d 2"), ("add(2, char *b);\n".into(), 5));
+    // A motion hides the region, so typing goes in the name.
+    assert_eq!(after("C-b x"), ("add(int xa, char *b);\n".into(), 9));
+    // Out of the call, `TAB` is the buffer's again.
+    let (mut d, mut editor) = called();
+    send(&mut d, &mut editor, "C-e");
+    assert!(!editor.snippet_filling());
+}
+
+#[test]
+fn undo_goes_back_through_the_arguments_to_the_word() {
+    let (mut d, mut editor) = called();
+    send(&mut d, &mut editor, "1 C-z");
+    assert_eq!(text(&editor), "add(int a, char *b);\n");
+    assert!(editor.snippet_filling());
+    send(&mut d, &mut editor, "TAB s TAB");
+    assert_eq!(text(&editor), "add(int a, s);\n");
+    let (mut d, mut editor) = called();
+    send(&mut d, &mut editor, "C-z");
+    assert_eq!(text(&editor), "ad;\n");
+    assert!(!editor.snippet_filling());
+}
+
+#[test]
+fn the_popup_s_keys_come_first_while_it_is_open() {
+    let (mut d, mut editor) = called();
+    send(&mut d, &mut editor, "t w");
+    offer(&mut editor, "twice", &["int x"]);
+    send(&mut d, &mut editor, "C-g");
+    assert!(editor.completion_popup().is_none() && editor.snippet_filling());
+    offer(&mut editor, "twice", &["int x"]);
+    send(&mut d, &mut editor, "TAB TAB");
+    assert_eq!(text(&editor), "add(twice, char *b);\n");
+    let range = editor.window().selections.primary().range();
+    assert_eq!(&text(&editor)[range], "char *b", "the next TAB goes on");
+}
+
+#[test]
+fn the_agent_goes_to_no_stop() {
+    let (mut d, mut editor) = called();
+    for name in ["snippet-next", "snippet-previous", "snippet-quit"] {
+        let ran = d.run_for_agent(&mut editor, name, Given::Nothing, Reach::Look);
+        assert!(ran.is_err(), "{name} is the person's");
+    }
+    assert!(editor.snippet_filling());
+}

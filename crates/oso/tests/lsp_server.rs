@@ -57,6 +57,7 @@ fn start_of(dir: &std::path::Path, script: &Value) -> Start {
         section: Some("fake".into()),
         options: Some(json!({"answer": 42, "inner": {"x": "y"}})),
         settings_by_section: false,
+        snippets: false,
         trigger_file: None,
         shows_classes: None,
         imports_by: None,

@@ -146,6 +146,7 @@ pub const oso_lsp::limits::SHUTDOWN_WAIT: core::time::Duration
 pub const oso_lsp::limits::SNIPPET_CHOICE_BYTES_MAX: usize
 pub const oso_lsp::limits::SNIPPET_NESTING_MAX: usize
 pub const oso_lsp::limits::SNIPPET_NUMBER_DIGITS_MAX: usize
+pub const oso_lsp::limits::SNIPPET_PLACES_KEPT_MAX: usize
 pub const oso_lsp::limits::SNIPPET_PLACES_MAX: usize
 pub const oso_lsp::limits::SNIPPET_STOPS_MAX: usize
 pub const oso_lsp::limits::SORT_TEXT_BYTES_MAX: usize
@@ -403,6 +404,7 @@ pub oso_lsp::protocol::Initialize::options: core::option::Option<&'a serde_json:
 pub oso_lsp::protocol::Initialize::root_name: &'a str
 pub oso_lsp::protocol::Initialize::root_uri: &'a str
 pub oso_lsp::protocol::Initialize::shows_classes: bool
+pub oso_lsp::protocol::Initialize::snippets: bool
 pub oso_lsp::protocol::Initialize::trigger_file: core::option::Option<&'a str>
 pub oso_lsp::protocol::Initialize::under: core::option::Option<&'a str>
 impl<'a> core::clone::Clone for oso_lsp::protocol::Initialize<'a>
@@ -443,6 +445,7 @@ pub oso_lsp::protocol::Offered::filter: core::option::Option<alloc::string::Stri
 pub oso_lsp::protocol::Offered::kind: core::option::Option<u8>
 pub oso_lsp::protocol::Offered::label: alloc::string::String
 pub oso_lsp::protocol::Offered::range: core::option::Option<(oso_lsp::position::Position, oso_lsp::position::Position)>
+pub oso_lsp::protocol::Offered::stops: alloc::vec::Vec<alloc::vec::Vec<core::ops::range::Range<usize>>>
 pub oso_lsp::protocol::Offered::text: alloc::string::String
 impl oso_lsp::protocol::Offered
 pub fn oso_lsp::protocol::Offered::range_around(&self, oso_lsp::position::Position) -> core::option::Option<(oso_lsp::position::Position, oso_lsp::position::Position)>
@@ -583,7 +586,7 @@ pub fn oso_lsp::protocol::chosen_encoding(&serde_json::value::Value) -> core::op
 pub fn oso_lsp::protocol::classify(serde_json::value::Value) -> core::result::Result<oso_lsp::protocol::Incoming, oso_lsp::protocol::NotRpc>
 pub fn oso_lsp::protocol::code_action_params(&str, (oso_lsp::position::Position, oso_lsp::position::Position), &[&oso_lsp::protocol::Reported]) -> serde_json::value::Value
 pub fn oso_lsp::protocol::code_actions(&serde_json::value::Value) -> oso_lsp::protocol::ActionList
-pub fn oso_lsp::protocol::completed(&serde_json::value::Value) -> oso_lsp::protocol::CompletionList
+pub fn oso_lsp::protocol::completed(&serde_json::value::Value, bool) -> oso_lsp::protocol::CompletionList
 pub fn oso_lsp::protocol::completing(&serde_json::value::Value) -> oso_lsp::protocol::Completing
 pub fn oso_lsp::protocol::completion_params(&str, oso_lsp::position::Position, oso_lsp::protocol::Invoked) -> serde_json::value::Value
 pub fn oso_lsp::protocol::execute_command_params(&serde_json::value::Value) -> core::option::Option<(alloc::string::String, serde_json::value::Value)>
@@ -922,6 +925,7 @@ pub oso_lsp::server::Completion::filter: core::option::Option<alloc::string::Str
 pub oso_lsp::server::Completion::kind: core::option::Option<u8>
 pub oso_lsp::server::Completion::label: alloc::string::String
 pub oso_lsp::server::Completion::range: core::option::Option<core::ops::range::Range<usize>>
+pub oso_lsp::server::Completion::stops: alloc::vec::Vec<alloc::vec::Vec<core::ops::range::Range<usize>>>
 pub oso_lsp::server::Completion::text: alloc::string::String
 impl core::clone::Clone for oso_lsp::server::Completion
 pub fn oso_lsp::server::Completion::clone(&self) -> oso_lsp::server::Completion
@@ -1106,6 +1110,7 @@ pub oso_lsp::server::Start::root: std::path::PathBuf
 pub oso_lsp::server::Start::section: core::option::Option<alloc::string::String>
 pub oso_lsp::server::Start::settings_by_section: bool
 pub oso_lsp::server::Start::shows_classes: core::option::Option<oso_lsp::protocol::ClassText>
+pub oso_lsp::server::Start::snippets: bool
 pub oso_lsp::server::Start::trigger_file: core::option::Option<alloc::string::String>
 impl core::clone::Clone for oso_lsp::server::Start
 pub fn oso_lsp::server::Start::clone(&self) -> oso_lsp::server::Start
