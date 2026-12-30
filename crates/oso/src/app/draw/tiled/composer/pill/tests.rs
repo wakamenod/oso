@@ -109,14 +109,16 @@ fn a_secret_drafts_pill_says_nothing_of_it() {
     let (text, _, count) = texts(true, Some("\"TOKEN=abc\""), Some("9 chars"), Some("i"));
     assert_eq!(text, "✎ draft · secret · i");
     assert_eq!(count, 5);
-    // One that holds a secret, hidden.
-    let mut secret = Buffer::visiting(std::path::PathBuf::from("/tmp/.env"));
-    secret.apply_load(decode_all(b"", TabWidth::default()));
-    secret.set_mode(Mode::Composer);
-    let (mut editor, host, natives) = drafted((30, 120), secret, "TOKEN=abc");
-    editor.set_dock_hidden(host, DockSlot::Composer, true);
-    let said = shown(&editor, &natives).into_iter().next();
-    assert_eq!(said.map(|(text, _)| text).as_deref(), Some(&*text));
+    // One that holds a secret, hidden; narrow, the word goes, and nothing of the draft comes.
+    for (columns, says) in [(120, Some(&*text)), (40, Some("✎ draft · i")), (20, None)] {
+        let mut secret = Buffer::visiting(std::path::PathBuf::from("/tmp/.env"));
+        secret.apply_load(decode_all(b"", TabWidth::default()));
+        secret.set_mode(Mode::Composer);
+        let (mut editor, host, natives) = drafted((30, columns), secret, "TOKEN=abc");
+        editor.set_dock_hidden(host, DockSlot::Composer, true);
+        let said = shown(&editor, &natives).into_iter().next();
+        assert_eq!(said.map(|(text, _)| text).as_deref(), says, "{columns}");
+    }
 }
 
 /// A host too short for the composer's float leaves the pill as the person's hiding does.

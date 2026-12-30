@@ -26,6 +26,9 @@ fn a_turn_under_way_goes_on_in_the_next_oso_with_its_own_process() {
     // Counted while the turn is under way: its end may fold what it drew (ADR 0200).
     assert_eq!(shown.matches("First half.").count(), 1, "{shown}");
     hosted.end();
+    // One brought back has its composer hidden, whose state row says the turn's end (ADR 0308).
+    assert_eq!(next.state()["composer"]["hidden"], true);
+    next.send_keys("a");
     turn_ends(&mut next);
     assert!(!gone_within(pid, Duration::ZERO), "its claude {pid} ended");
     assert!(!hosted.started_again(), "a second process");

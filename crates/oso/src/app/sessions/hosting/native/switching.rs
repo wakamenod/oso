@@ -22,6 +22,7 @@
 //!   the table.
 
 use oso_core::buffer::BufferId;
+use oso_core::window::DockSlot;
 
 use super::note::NativeState;
 use super::{Native, NativeSessions, draw};
@@ -97,6 +98,8 @@ impl App {
         self.editor
             .rename_terminal_buffer(buffer, &super::super::buffer_name(Driver::Claude, name));
         self.hosting.natives.map.insert(key, native);
+        // As any session with a conversation opens (ADR 0308, "Called and put away, as amended").
+        (self.editor).set_dock_hidden(buffer, DockSlot::Composer, true);
         self.mark_session_buffer(key, buffer);
         if let Some(session) = self.hosting.table.get_mut(key) {
             session.buffer = Some(buffer);

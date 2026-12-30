@@ -60,6 +60,11 @@ fn an_adopted_conversation_is_native_at_a_trusted_root_and_a_terminal_elsewhere(
     let args = flow.wait_for_file("run.2");
     assert!(args.contains(&format!("arg --resume={AT_ROOT}")), "{args}");
     assert!(args.contains("arg --input-format=stream-json"), "{args}");
+    // As one with a conversation it opens with its composer hidden (ADR 0308).
+    app.wait_for("the conversation", |state| {
+        state["buffer"]["name"] == "*claude: at-root*" && state["composer"]["hidden"] == true
+    });
+    app.send_keys("a");
     app.wait_for("the composer", in_composer);
     app.send_keys(&keys("go on"));
     app.send_keys("C-c C-c");

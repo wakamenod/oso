@@ -2578,6 +2578,9 @@ begins, and `a` or a click on the pill brings it back. `C-g` first ends what els
 never stops Claude; `C-c C-k` does that. Other letters are commands in the conversation, so typing one does not bring the
 composer. `C-c C-o` goes back to the conversation and leaves the composer in sight.
 
+A new session shows the composer, ready to type. One that has a conversation, such as a fork or one you come back to in
+a new oso, opens with it hidden, so that you read first. A restart of oso keeps what you had.
+
 While the composer is empty it says in grey whom you write to. `C-c C-c` sends (`RET` too with `ret_sends = true` in
 [Session settings](#session-settings)), and `M-p` and `M-n` bring back what you
 sent, from any native session, also before a restart; past the newest, what you were writing comes

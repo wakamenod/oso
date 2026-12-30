@@ -318,12 +318,11 @@ fn back_natively(state: &Value) -> bool {
         && text(state).contains("Back from the TUI, in mode plan.")
 }
 
-/// The session, resumed natively, selects its composer: back in its transcript, which is the
-/// one set aside, taken back.
+/// The session, resumed natively, shows its transcript, which is the one set aside, taken back: its
+/// composer hidden, as of any session with a conversation (ADR 0308).
 pub(super) fn taken_back(app: &mut super::super::super::harness::App) {
-    app.wait_for("the composer", in_composer);
-    app.send_keys("C-c C-o");
-    app.wait_for("the transcript taken back", back_natively);
+    let state = app.wait_for("the transcript taken back", back_natively);
+    assert_eq!(state["composer"]["hidden"], true, "{state}");
 }
 
 /// `C-c a t` in the TUI's terminal (its `C-c C-t` is copy mode's, ADR 0203), again until the tracker has judged the TUI's screen: until

@@ -20,7 +20,7 @@ use super::super::super::harness::App;
 use super::restart::{idle_with_no_host, session_id, shown_again, transcript_says};
 use super::resume::spoken_and_stopped;
 use super::switch::{in_the_tui, switch_back, taken_back};
-use super::{Flow, in_composer, text};
+use super::{Flow, text};
 
 /// The recorded transcript, scrubbed, run in `/w/proj`.
 const RECORDED: &str =
@@ -84,8 +84,6 @@ fn a_native_fork_shows_the_turns_it_copies() {
     app.run_command("session-fork", None).unwrap();
     let args = flow.wait_for_file("run.2");
     assert!(args.contains("arg --fork-session"), "{args}");
-    app.wait_for("the fork's composer", in_composer);
-    app.send_keys("C-c C-o");
     app.wait_for("the fork's transcript, at its end", |state| {
         state["buffer"]["name"] != "*claude: proj*" && opens_at_its_end(state, "Forked from proj.")
     });
@@ -136,8 +134,6 @@ fn a_fork_with_no_transcript_says_why_and_still_starts() {
     let mut app = spoken_and_stopped(&flow);
     app.run_command("session-fork", None).unwrap();
     flow.wait_for_file("run.2");
-    app.wait_for("the fork's composer", in_composer);
-    app.send_keys("C-c C-o");
     let state = app.wait_for("the fork's transcript", |state| {
         state["buffer"]["name"] != "*claude: proj*" && text(state).contains("Forked from")
     });

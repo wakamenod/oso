@@ -9,6 +9,7 @@ use std::path::PathBuf;
 
 use oso_core::buffer::BufferId;
 use oso_core::editor::Editor;
+use oso_core::window::DockSlot;
 
 use super::note::NativeState;
 use super::widths::Widths;
@@ -66,7 +67,9 @@ impl App {
     /// A new native session `key`'s buffer, as [`App::native_session_buffer`] makes it, with
     /// `brief` as its first message, `from` whose it is, if an agent's: none when blank, as the
     /// person writes it in the composer, and none when it would clear the conversation (step
-    /// 2d), which waits in the composer instead and is taken out of `brief`.
+    /// 2d), which waits in the composer instead and is taken out of `brief`. The person's composer
+    /// shows, and is selected if the session is `shown`; one an agent started comes with it hidden,
+    /// but for a message that waits there (ADR 0308, "Called and put away, as amended").
     pub(in crate::app::sessions::hosting) fn native_start_buffer(
         &mut self,
         key: SessionKey,
@@ -88,14 +91,20 @@ impl App {
         if let Some(native) = self.hosting.natives.map.get_mut(&key) {
             native.rows.starts_new();
         }
+        if from.is_none() || held.is_some() {
+            (self.editor).set_dock_hidden(order.buffer, DockSlot::Composer, false);
+        }
         if let Some(held) = held {
             self.hold_in_composer(key, &held);
+        }
+        if shown {
+            self.composer_back(key);
         }
         order
     }
 
     /// The buffer a native session `key`, named `name`, in `directory`, is shown in: made now,
-    /// and shown unless not `shown`. Its start's order for the start thread, which writes
+    /// and shown unless not `shown`, its composer hidden. Its start's order for the start thread, which writes
     /// `first` as its first message: its replay is the person's, or a brief.
     pub(in crate::app::sessions::hosting) fn native_session_buffer(
         &mut self,
@@ -112,10 +121,6 @@ impl App {
         self.set_native_state(key, NativeState::Starting);
         if shown {
             self.editor.show(buffer);
-            // With no first message, the person writes it there (step 2).
-            if first.is_none() {
-                self.composer_go(key, true);
-            }
         }
         self.hosting.starting.insert(key, buffer);
         self.native_order(key, buffer, None)
@@ -265,8 +270,10 @@ impl App {
             ran,
         };
         self.hosting.natives.map.insert(key, native);
-        // Its composer, docked under it (ADR 0170).
+        // Its composer, docked under it (ADR 0170), hidden as a session with a conversation opens: a new
+        // one's start shows it (ADR 0308, "Called and put away, as amended").
         self.dock_composer(key, buffer, name);
+        (self.editor).set_dock_hidden(buffer, DockSlot::Composer, true);
         buffer
     }
 

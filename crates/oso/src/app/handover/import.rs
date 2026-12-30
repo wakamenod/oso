@@ -108,6 +108,7 @@ impl App {
         let native_carried = (std::mem::take(&mut state.native_carried).into_iter())
             .map(|entry| carried_native(entry, &mut take))
             .collect::<Result<Vec<_>, String>>()?;
+        let native_composers = std::mem::take(&mut state.native_composers);
         let native_drafts = (std::mem::take(&mut state.native_drafts).into_iter())
             .map(|draft| take(draft.item).map(|text| (draft, text.text().clone())))
             .collect::<Result<Vec<_>, _>>()?;
@@ -271,6 +272,7 @@ impl App {
             .collect();
         self.take_view(&named, state);
         // Into their composers, once the windows are in (ADR 0165, "Drafts across `oso-restart`").
+        self.native_composers_carried(native_composers);
         self.native_drafts_carried(native_drafts);
         self.native_outputs_carried(native_outputs);
         // After spaces are on or off as they were: the floating terminals of no space's side

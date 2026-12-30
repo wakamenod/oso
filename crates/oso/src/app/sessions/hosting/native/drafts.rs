@@ -33,6 +33,8 @@ use crate::carry::native_outputs::CarriedOutput;
 #[derive(Debug, Default)]
 pub(super) struct Coming {
     drafts: Vec<(NativeDraft, Rope)>,
+    /// The sessions whose composers showed.
+    composers: Vec<String>,
     /// And the output of their shell commands (ADR 0374).
     pub(super) outputs: Vec<CarriedOutput>,
 }
@@ -67,6 +69,25 @@ impl App {
         self.put_native_drafts_back();
     }
 
+    /// A restart's state names the sessions `ids` whose composers showed: each shows again, now if the
+    /// record is read, else as it is read. Every other comes hidden (ADR 0308, "Called and put away,
+    /// as amended").
+    pub(in crate::app) fn native_composers_carried(&mut self, ids: Vec<String>) {
+        self.hosting.natives.resuming.drafts.composers = ids;
+        self.put_native_drafts_back();
+    }
+
+    fn show_native_composers_carried(&mut self) {
+        let ids = std::mem::take(&mut self.hosting.natives.resuming.drafts.composers);
+        let shown: Vec<BufferId> = (self.hosting.table.iter())
+            .filter(|session| session.native && ids.iter().any(|id| id == session.id.as_str()))
+            .filter_map(|session| Some(self.hosting.natives.map.get(&session.key)?.buffer))
+            .collect();
+        for transcript in shown {
+            (self.editor).set_dock_hidden(transcript, DockSlot::Composer, false);
+        }
+    }
+
     /// Once the record of sessions is read, or if it never will be: the drafts a restart's state
     /// carries go back, each into its session's composer or a buffer of its own.
     pub(in crate::app) fn put_native_drafts_back(&mut self) {
@@ -74,6 +95,7 @@ impl App {
             return;
         }
         self.put_native_outputs_back();
+        self.show_native_composers_carried();
         let drafts = std::mem::take(&mut self.hosting.natives.resuming.drafts.drafts);
         if drafts.is_empty() {
             return;
@@ -122,10 +144,7 @@ impl App {
         if let Some((window, buffer)) = window.and_then(|w| self.editor.window_mut_of(w)) {
             window.selections = SelectionSet::new(clip(&buffer.display(), draft.point));
         }
-        if draft.hidden {
-            self.editor
-                .set_dock_hidden(transcript, DockSlot::Composer, true);
-        }
+        (self.editor).set_dock_hidden(transcript, DockSlot::Composer, draft.hidden);
         true
     }
 

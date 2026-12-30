@@ -60,8 +60,12 @@ fn a_split_follows_the_session_both_ways_and_its_composer_is_docked() {
     let terminal = terminal_in_both(&state, &transcript).unwrap();
 
     // And back, as `/exit` in a TUI the hand-off started brings it, through the same take-back
-    // as `C-c C-t`: both show the transcript, its composer docked and selected.
+    // as `C-c C-t`: both show the transcript, its composer hidden, and docked and selected by `a`.
     flow.scratch.write("quit", b"");
+    app.wait_for("the transcript in the selected half", |state| {
+        state["buffer"]["id"] != terminal && state["composer"]["hidden"] == true
+    });
+    app.send_keys("a");
     app.wait_for("the transcript in both halves", |state| {
         native_in_both(state, &terminal)
     });
