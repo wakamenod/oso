@@ -14,6 +14,7 @@ use super::harness::{App, Scratch};
 use super::starts::{project, record_line};
 
 mod cmake;
+mod gradle;
 mod haskell;
 mod own;
 mod restart;

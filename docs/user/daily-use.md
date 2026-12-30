@@ -2169,7 +2169,7 @@ session's worktree, so you can check what an agent wrote. `C-c c` opens a menu o
   match: `C-n` moves to a row. oso forgets them when it ends; `oso-restart` keeps them. It never lists one that you yanked a secret into.
 - **In a project you trust,** the commands that its files name come below: the recipes of a `justfile`, the targets of a
   `Makefile`, the scripts of `package.json`, and the build and tests of cargo, go, swift, cabal and stack. The row is just what runs.
-- **Tests** of Rust, Go, Python, Ruby, JavaScript, Dart, Swift, Haskell and C or C++ run by those languages' own tools, only in a project you trust. The first time in a project oso shows the command, and
+- **Tests** of Rust, Go, Python, Ruby, JavaScript, Dart, Swift, Haskell, Java, Kotlin and C or C++ run by those languages' own tools, only in a project you trust. The first time in a project oso shows the command, and
   `RET` runs it; `C-u C-c c t` always shows it. With no test at the cursor or above it, the test command that ran last runs
   again, so you can mend the code and press `C-c c t` there. The end says what ran: `a::tests::adds passed`, `2 failed, 14 passed`
   or `No test ran: 1 ignored`. In Rust a file's tests are those whose path has the file's module, so those of `ba::x` run with `a`'s.
@@ -2188,6 +2188,10 @@ session's worktree, so you can check what an agent wrote. `C-c c` opens a menu o
   file must be in `Tests/TARGET/`. A test with its name in backquotes is not run at the cursor: `C-c c f` runs the file. Stopping
   can take up to 30 s, as `swift` ends the tests itself; **stop it a second time, and a test that hangs may go on without it.** So may
   one of a `swift test` that you typed, or that a recipe runs. The tests of an Xcode project with no `Package.swift` are not run.
+- **A Gradle project's tests**, in Java and Kotlin, run by the project's own `./gradlew`, or by `gradle` from `PATH` where there is none. **`./gradlew`
+  may download the Gradle that the project names;** the first prompt says so. If others can change it, oso says so and runs nothing. The file must be in
+  `src/test/`, and Gradle must be 7.6 or newer. oso adds a small script of its own, so that Gradle says why a test failed. Gradle's background process
+  ends after 10 idle minutes. Tests of an Android app are not run here: `C-c c c` runs a command.
 - **The tests of a CMake project**, for C and C++, run by `C-c c a`: `cmake --build build`, then `ctest` if that went well. The project must be
   set up in `build/` first, with `cmake -B build`; oso says so if it is not. A build may get what the project depends on. The name of a
   test is only in CMake's files, so none runs at the cursor or by its file. A failure has a place if the test's program wrote one. A
@@ -2254,7 +2258,7 @@ all = ["just", "test"]
 - `C-c c t` works in the languages whose tests oso finds: Rust, Go, Python, Ruby, JavaScript, TypeScript, Dart, Swift, Haskell, Java and Kotlin. In others `C-c c f` and
   `C-c c a` do.
 - The words go to the program as they are, with no shell. The program is a name on `PATH` or a whole path outside the project, not
-  `./gradlew`. It runs only in a project you trust, and oso shows it the first time.
+  the project's own `./gradlew`, which oso takes by itself. It runs only in a project you trust, and oso shows it the first time.
 - **`reads`** is `cargo`, `unittest`, `pytest`, `rspec` or `minitest`, with its usual output, for `unittest` with `-v`. Without it `` C-x ` `` still
   goes to the errors and oso says how the run ended, but it does not count the tests or list those that failed.
 - **A variable in `env` goes to the tests of every project you trust,** and to what you type at `C-c c c`. Name no secret there that

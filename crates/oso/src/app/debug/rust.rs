@@ -21,7 +21,7 @@ use oso_platform::process::{self, Sink, Source, Spawn};
 
 use crate::app::shell_command::run::trusted_program;
 use crate::git::{Long, Next, TrustedRoot};
-use crate::sessions::driver::opencode::kept::{is_right, replace};
+use crate::own_file::{is_right, replace};
 
 /// oso's formatter for enums, lists and strings.
 const ENUMS: &str = include_str!("rust/oso_rust_enums.py");

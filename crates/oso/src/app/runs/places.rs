@@ -7,7 +7,8 @@
 //!   from its workspace. The first regular file counts.
 //! - A name with no directory that is in none of those, as Go, Swift, Java and a C compiler below
 //!   `make` write it, is looked for among the project's files, as `project-find-file` lists them
-//!   (ADR 0114), but no link, and within its limits. The one the person picked for it before is
+//!   (ADR 0114), but no link, and within its limits. Where the output tells its directory, as a call of Java's does
+//!   by the package, only those there count ([`of_directory`]). The one the person picked for it before is
 //!   taken. Several are never guessed among: all are given, the nearest to the root first.
 //! - The project is walked once a look at most, never a root that is or holds the home directory,
 //!   and a newer look stops it.
@@ -142,12 +143,14 @@ pub(super) fn each(
                             let name = bare(&named.path)?;
                             if let Some(picked) = base.picked.get(name)
                                 && let Some((path, false)) = regular(picked.clone(), &root)
+                                && !of_directory(std::slice::from_ref(&path), named).is_empty()
                             {
                                 return Some((vec![path], false));
                             }
                             let alike =
                                 alike.get_or_insert_with(|| walked(failures, base, &root, stopped));
-                            Some((alike.get(name)?.clone(), false))
+                            let files = of_directory(alike.get(name)?, named);
+                            (!files.is_empty()).then_some((files, false))
                         })
                 })
                 .as_ref()?;
@@ -194,6 +197,26 @@ pub(super) fn bare(path: &str) -> Option<&str> {
     match (parts.next(), parts.next()) {
         (Some(Component::Normal(name)), None) => name.to_str(),
         _ => None,
+    }
+}
+
+/// Those of `files`, which have the name of `named`, that are in the directory it tells, as a call of Java's tells
+/// one by its class's package. A file of Java's is in no other. In other languages, as Kotlin may leave the first
+/// parts of a package out of the path, those count that are in as much of its end as any is, or else all.
+fn of_directory(files: &[PathBuf], named: &Named) -> Vec<PathBuf> {
+    let told = named.directory.as_deref().map(Path::new);
+    let Some(mut directory) = told.filter(|directory| directory.is_relative()) else {
+        return files.to_vec();
+    };
+    let strict = named.path.ends_with(".java");
+    loop {
+        let within = |file: &&PathBuf| (file.parent()).is_some_and(|of| of.ends_with(directory));
+        let found: Vec<PathBuf> = files.iter().filter(within).cloned().collect();
+        let mut parts = directory.components();
+        if !found.is_empty() || strict || parts.next().is_none() {
+            return found;
+        }
+        directory = parts.as_path();
     }
 }
 
@@ -379,6 +402,54 @@ mod tests {
         let whole = scratch.0.join("w/a");
         assert_eq!(found(whole.to_str()), Some(scratch.0.join("w/a/x.c")));
         assert_eq!(found(Some("gone")), Some(scratch.0.join("w/x.c")));
+    }
+
+    /// Java's files are in the directory of their package; Kotlin leaves out what all packages share.
+    #[test]
+    fn a_name_whose_directory_is_told_is_looked_for_there() {
+        let scratch = Scratch::new("told");
+        for file in [
+            "w/src/java/p/a/T.java",
+            "w/src/java/p/b/T.java",
+            "w/src/kotlin/a/K.kt",
+            "w/src/kotlin/b/K.kt",
+            "w/src/kotlin/L.kt",
+        ] {
+            let file = scratch.0.join(file);
+            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+            std::fs::write(file, "text\n").unwrap();
+        }
+        let mut base = scratch.base("w");
+        let found = |path: &str, directory: &str, base: &Base| {
+            let failure = [vec![one(0, path, Some(directory))]];
+            Some(find(&failure, base, NEXT)?.paths)
+        };
+        let all = |files: &[&str]| Some(files.iter().map(|file| scratch.0.join(file)).collect());
+        assert_eq!(
+            found("T.java", "p/b", &base),
+            all(&["w/src/java/p/b/T.java"])
+        );
+        assert_eq!(found("T.java", "org/junit", &base), None, "another's");
+        assert_eq!(
+            found("K.kt", "com/shop/b", &base),
+            all(&["w/src/kotlin/b/K.kt"])
+        );
+        let both = all(&["w/src/kotlin/a/K.kt", "w/src/kotlin/b/K.kt"]);
+        assert_eq!(found("K.kt", "com/shop", &base), both);
+        assert_eq!(
+            found("L.kt", "com/shop", &base),
+            all(&["w/src/kotlin/L.kt"])
+        );
+        // One picked for the name counts only where it is in that directory.
+        (base.picked).insert("T.java".to_owned(), scratch.0.join("w/src/java/p/a/T.java"));
+        assert_eq!(
+            found("T.java", "p/b", &base),
+            all(&["w/src/java/p/b/T.java"])
+        );
+        assert_eq!(
+            found("T.java", "p/a", &base),
+            all(&["w/src/java/p/a/T.java"])
+        );
     }
 
     #[test]

@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 
 use oso_platform::privacy::PrivateDir;
 
-use super::kept::{is_right, replace};
+use crate::own_file::{is_right, replace};
 
 /// The directory of the spaces' directories, in oso's state directory.
 const DIRECTORY: &str = "opencode-space";

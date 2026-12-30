@@ -91,6 +91,11 @@ impl Row {
         Some(Self {
             text: in_directory(below, &shown),
             file: Cow::Borrowed(match tests {
+                // The script gets the Gradle that the file beside it names, from the address there.
+                TestTool::Gradle if matches!(command.program, Program::Wrapper(_)) => {
+                    "may download Gradle, as gradle-wrapper.properties says, and packages"
+                }
+                TestTool::Gradle => "Gradle's build files, may get packages",
                 TestTool::Cargo => "Cargo.toml",
                 TestTool::Go { .. } => "go.mod",
                 TestTool::Unittest => "unittest",

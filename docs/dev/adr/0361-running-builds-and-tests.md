@@ -524,8 +524,37 @@ Built on 2026-12-30.
 - **Not one:** a method of an interface, which runs as those of the classes that take it in, and a Kotlin function in no class, which JUnit
   does not run.
 - **Its name** in Kotlin is what stands between the backquotes.
-- **Only `[run]` uses them until Gradle's and Maven's steps:** `{test}` is `SumsTest$Inner.adds`, with no package. In Swift it is now
+- **`[run]` uses them too:** `{test}` is `SumsTest$Inner.adds`, with no package. In Swift it is now
   `Sums/adds`, as in `swift test`.
+
+## Step 7d, as built: the tests of a Gradle project
+
+Built on 2026-12-30 from trials of Gradle 9.9.4 with JUnit 5 and Kotlin 2.5.0 on a Mac, in a sandbox with no network.
+
+- **The program** is the project's own `gradlew`, the nearest above the file, else `gradle` from `PATH` (the author, 2026-12-29). `gradlew`
+  passes the check that `.venv/bin/python` passes, and one that does not is a reason: no `gradle` runs in its place. The first prompt says that it
+  may download the Gradle that `gradle-wrapper.properties` names.
+- **The command** is `test --rerun --tests p.OneTest.adds`, in the directory of the part that the file is in: from the top, Gradle ends at the first
+  part without that test. A file runs by its classes, and all of the tests by `test --rerun --continue` where the nearest settings file is.
+  `--rerun` is Gradle 7.6's; without it a test that passed does not run again.
+- **The package** is the one that the file declares on disk, as Kotlin may leave a part of it out of the path.
+- **Only files in `src/test/`:** which task runs others is in the build's code alone.
+- **oso's own script** (the author, 2026-12-29), handed over by `--init-script`, has Gradle write each test's end, the whole reason of a failure, and
+  the counts of each part. Without it Gradle tells no reason and not how many passed. It is `runs/oso.gradle` in oso's state directory, is looked at
+  before each run, and stays there. What writes such a file for opencode ([ADR 0341](0341-agent-drivers-per-session.md)) writes this one too, so it is
+  a module of its own now, `own_file`, below `sessions` and `app` in `guardrails/layers.txt`.
+- **Gradle's background process** ends after 10 idle minutes (the author, 2026-12-29) if this run started it. One that is there already is used as it is.
+- **The end alone is not enough:** a test that calls `System.exit(0)` is `SKIPPED`, as one that is switched off, and Gradle ends with 0. But
+  Gradle calls a class and a test program so only if they never told their end (the sources of 6.9, 7.6 and 9.9). oso's script says it, and the run is
+  no good one: `1 program ended early, 5 passed, 1 ignored`, where the ignored one is the test that did not finish. If Gradle was told of
+  a failed test in that program before, it calls the program failed (by its source): the run is said as failed, and not that it ended early.
+- **A failure told just before such an end may be missing** from Gradle's words, as seen once with 9.9.4: a test failed, the next one ended the
+  program, and Gradle said `SKIPPED` of the first and `BUILD SUCCESSFUL`. That the program ended early is then the only sign.
+- **A failure's place** is the first call in the test's own class. Java names the file alone, so oso looks for it in the directory of the class's
+  package, `p/OneTest.java`, in every run's output. Kotlin's files count with less of that directory too.
+- **Errors that Gradle says again** below `* What went wrong:` are notes, so that each counts once.
+- **Not tried:** TestNG, a Gradle older than 9.9.4, and Kotlin's compiler in a background process of its own.
+- **Not done:** Android's and Kotlin Multiplatform's test tasks, which have other names; Windows, where `gradlew` is another file.
 
 ## Step 8a, as built: the person's own commands
 

@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 
 use oso_platform::process::Executable;
 
-use super::{Dart, Package, Program, Python, SdkTool, outside};
+use super::{Dart, Package, Program, Python, SdkTool, Wrapper, outside};
 use crate::config::Flutter;
 
 /// A main repository and a worktree of it, as git leaves them.
@@ -204,6 +204,51 @@ fn a_package_s_program_runs_only_where_it_passes_the_check() {
     why("leads outside the project");
     fs::remove_file(&link).unwrap();
     why("not there");
+}
+
+/// The nearest `gradlew` runs, and one that fails the check is a reason: no other runs in its place.
+#[test]
+fn a_project_s_gradlew_is_the_nearest_and_passes_the_check() {
+    let trees = Trees::new("wrapper");
+    let root = &trees.tree;
+    let part = root.join("a/b");
+    fs::create_dir_all(&part).unwrap();
+    mode(&root.join("a"), 0o755);
+    let of = |directory: &Path| Wrapper::of(root, directory, "gradlew");
+    assert_eq!(of(&part), None);
+    // What is above the root is none of the project's.
+    fs::write(trees.base.join("gradlew"), "").unwrap();
+    assert_eq!(of(&part), None);
+    let script = root.join("gradlew");
+    fs::write(&script, "").unwrap();
+    mode(&script, 0o755);
+    let wrapper = of(&part).unwrap();
+    assert_eq!(wrapper.executable(root).unwrap().path(), script);
+    let typed = Program::Wrapper(wrapper.clone());
+    assert_eq!(
+        (typed.typed(0), typed.typed(2)),
+        ("./gradlew".into(), "../../gradlew".into())
+    );
+    assert_eq!(typed.variables(), ["JAVA_HOME", "GRADLE_USER_HOME"]);
+
+    let why = |wrapper: &Wrapper, says: &str| {
+        let why = wrapper.executable(root).unwrap_err();
+        assert!(
+            why.contains("gradlew is not used: ") && why.contains(says),
+            "{why}"
+        );
+    };
+    mode(&script, 0o775);
+    why(&wrapper, "others can change it");
+    mode(&script, 0o644);
+    why(&wrapper, "cannot be run");
+    mode(&script, 0o755);
+    // A nearer one that leads out of the project is taken, and refused.
+    let nearer = root.join("a/gradlew");
+    std::os::unix::fs::symlink(trees.base.join("gradlew"), &nearer).unwrap();
+    let nearer = of(&part).unwrap();
+    assert_eq!(Program::Wrapper(nearer.clone()).typed(2), "../gradlew");
+    why(&nearer, "leads outside the project");
 }
 
 /// The SDK that is found as the program starts may be another than the one the prompt showed.

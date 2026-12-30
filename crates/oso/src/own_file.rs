@@ -1,7 +1,8 @@
-//! A file of oso's that another program, opencode or a debugger, reads by its path, in a private directory:
-//! whether it is right, and a new one in its place, whole or not at all.
+//! A file of oso's own that another program reads by its path, in a private directory: whether it is right, and a new
+//! one in its place, whole or not at all. opencode's plugin and orders (ADR 0341), the debugger's (ADR 0371) and Gradle's
+//! script (ADR 0361) are such.
 //!
-//! Must not depend on: `app`, threads or processes. It reads and writes the disk, so its callers
+//! Must not depend on: `app`, `sessions`, threads or processes. It reads and writes the disk, so its callers
 //! run it off the UI thread.
 
 use std::fs::{self, File};

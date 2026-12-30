@@ -105,6 +105,7 @@ fn tool_words(tool: &TestTool) -> Vec<String> {
                 .chain(packages.iter().flat_map(of))
                 .collect();
         }
+        TestTool::Gradle => vec!["gradle"],
     };
     words.into_iter().map(str::to_owned).collect()
 }
@@ -141,6 +142,7 @@ fn tool(words: &[String]) -> Option<TestTool> {
                     .collect(),
             }
         }
+        ["gradle"] => TestTool::Gradle,
         _ => return None,
     })
 }

@@ -27,7 +27,7 @@ use super::program::Program;
 use super::results::TestTool;
 use super::test_command::{Not, TestCommand, Which, test_command};
 use super::{App, Asked, NOT_TRUSTED, UserEvent};
-use super::{cmake, dart, haskell, node, own, python, ruby, swift};
+use super::{cmake, dart, gradle, haskell, jvm, node, own, python, ruby, swift};
 use crate::commands::runs::COMPILE;
 use crate::config::{Flutter, OwnCommand, RunSettings};
 
@@ -266,6 +266,7 @@ fn has_tests(path: &Path) -> bool {
         end,
         Some("rs" | "go" | "py" | "rb" | "dart" | "swift" | "hs" | "lhs")
     ) || node::is_script(path)
+        || jvm::is_jvm(path)
 }
 
 /// Where all tests of `root` are asked for from a buffer with no file that stands in `directory`. One of the
@@ -344,6 +345,7 @@ fn found(
     let of_ruby = || ruby::command(root, &real, file, which, line);
     let of_dart = || dart::command(root, &real, file, which, (flutter, trusted));
     let of_swift = || swift::command(root, &real, file, which);
+    let of_gradle = || gradle::command(root, &real, file, which);
     let of_cmake = || cmake::command(root, &real, file, which);
     let is_cmake = || cmake::is_project(root, &real, file);
     let of_haskell = || haskell::command(root, &real, file, which);
@@ -353,6 +355,7 @@ fn found(
         _ if node::is_script(file) => of_node()?,
         _ if dart::is_dart(file) => of_dart()?,
         _ if swift::is_swift(file) => of_swift()?,
+        _ if jvm::is_jvm(file) => of_gradle()?,
         _ if cmake::is_c(mode) && is_cmake() => of_cmake()?,
         _ if is_of("hs") || is_of("lhs") => of_haskell()?,
         // A file of no language's asks for all of the project's.
@@ -361,6 +364,7 @@ fn found(
         Err(Not::Package) if node::project(root, file).is_some() => of_node()?,
         Err(Not::Package) if dart::project(root, file).is_some() => of_dart()?,
         Err(Not::Package) if swift::project(root, &real, file).is_some() => of_swift()?,
+        Err(Not::Package) if gradle::project(root, &real, file).is_some() => of_gradle()?,
         Err(Not::Package) if is_cmake() => of_cmake()?,
         Err(Not::Package) if haskell::project(root, &real, file).is_some() => of_haskell()?,
         command => {
@@ -393,6 +397,7 @@ fn named(test: &NamedTest, tool: &TestTool) -> String {
         TestTool::Pytest => "::",
         TestTool::Minitest if !test.call => "#",
         TestTool::Swift { .. } => "/",
+        TestTool::Gradle => ".",
         _ => " ",
     };
     let names: Vec<&str> = (test.modules.iter().chain([&test.name]))
@@ -426,10 +431,10 @@ fn tool_of(command: &TestCommand, real: &Path) -> Result<TestTool, Not> {
 fn why(not: Not) -> String {
     let why = match not {
         Not::Language => {
-            "oso runs the tests of Rust, Go, Python, Ruby, JavaScript, Dart, Swift and Haskell files, and CMake's by C-c c a"
+            "oso runs the tests of Rust, Go, Python, Ruby, JavaScript, Dart, Swift, Haskell, Java and Kotlin files, and CMake's by C-c c a"
         }
         Not::Package => {
-            "No Cargo.toml, go.mod, package.json, pubspec.yaml, Package.swift, CMakeLists.txt, stack.yaml, .cabal file, or file of a Python or Ruby project is above this file"
+            "No Cargo.toml, go.mod, package.json, pubspec.yaml, Package.swift, build.gradle, CMakeLists.txt, stack.yaml, .cabal file, or file of a Python or Ruby project is above this file"
         }
         Not::Tests => "This file has no tests",
         Not::Unclear => {

@@ -43,15 +43,118 @@ fn each_pattern_is_one_the_crate_takes() {
         call,
         made,
         jest,
+        java,
+        kotlin,
         dart: [dart, frame],
         head,
         after,
     } = Patterns::new();
     for pattern in [
-        place, arrow, absolute, python, assertion, call, made, jest, dart, frame, head, after,
+        place, arrow, absolute, python, assertion, call, made, jest, java, kotlin, dart, frame,
+        head, after,
     ] {
         assert!(pattern.is_some());
     }
+}
+
+/// Java names the file alone; the class's package tells the directory.
+#[test]
+fn a_call_of_java_s_is_in_the_directory_of_its_package() {
+    let text = "    java.lang.IllegalStateException: at x (y)\n\
+        \x20       at app//p.q.OneTest$Inner.deep(OneTest.java:20)\n\
+        \x20       at java.base/java.lang.reflect.Method.invoke(Method.java:565)\n\
+        \x20       at java.base/jdk.internal.Native.invoke0(Native Method)\n\
+        \x20       at shop.SumsTest.adds two numbers(SumsTest.kt:7) ~[test/:na]\n\
+        \x20       at Bare.<init>(Bare.java:3)\n";
+    let places = read(text).places;
+    let told: Vec<_> = (places.iter())
+        .map(|of| (of.directory.as_deref(), of.path.as_str(), of.line))
+        .collect();
+    assert_eq!(
+        told,
+        [
+            (Some("p/q"), "OneTest.java", 20),
+            (Some("java/lang/reflect"), "Method.java", 565),
+            (Some("shop"), "SumsTest.kt", 7),
+            (None, "Bare.java", 3),
+        ]
+    );
+    // They are the calls of one failure.
+    assert!(
+        places
+            .iter()
+            .all(|of| of.trace.is_some() && of.trace == places[0].trace)
+    );
+}
+
+/// The forms of Java's tools are read in every run, and take nothing from the others'.
+#[test]
+fn other_tools_places_are_as_they_were() {
+    let cargo = "error[E0425]: cannot find value `x` in this scope\n  --> src/main.rs:4:5\n   |\n\
+        warning: unused variable: `e`\n  --> src/at.rs:9:1\n\
+        thread 'at::adds' panicked at src/lib.rs:7:9:\nassertion failed\n   3: a::b\n\
+        \x20            at ./src/lib.rs:7:9\n";
+    let of = |path: &str, line, column, bad| (path.to_owned(), line, column, bad);
+    let expected = [
+        of("src/main.rs", 4, Some(5), Error),
+        of("src/at.rs", 9, Some(1), Warning),
+        of("src/lib.rs", 7, Some(9), Error),
+    ];
+    assert_eq!(named(cargo)[..3], expected);
+    let tsc = "src/b.ts:8:2 - error TS2304: Cannot find name 'at'.\n";
+    assert_eq!(named(tsc), one("src/b.ts", 8, Some(2), Error));
+    let python = "Traceback (most recent call last):\n  File \"/w/a.py\", line 3, in at\n    b()\n\
+        \x20 File \"/w/b.py\", line 12, in b\n    raise ValueError(1)\nValueError: 1\n";
+    let expected = [
+        of("/w/a.py", 3, None, Error),
+        of("/w/b.py", 12, None, Error),
+    ];
+    assert_eq!(named(python), expected);
+}
+
+/// As Gradle wrote them; the words of Java's compiler are in the person's language.
+#[test]
+fn what_gradle_says_again_of_an_error_is_a_note() {
+    let text = "/w/BadTest.java:4: エラー: 不適合な型\n  int a = \"a\";\n\n\
+        FAILURE: Build failed with an exception.\n\n* What went wrong:\n\
+        Execution failed for task ':compileTestJava'.\n\
+        \x20 /w/BadTest.java:4: エラー: 不適合な型\n\n* Try:\n/w/b.gradle:1: x\n";
+    let of = |path: &str, line, bad| (path.to_owned(), line, None, bad);
+    let expected = [
+        of("/w/BadTest.java", 4, Error),
+        of("/w/BadTest.java", 4, Note),
+        of("/w/b.gradle", 1, Error),
+    ];
+    assert_eq!(named(text), expected);
+    // One that was not named before is an error.
+    let alone = "* What went wrong:\n/w/b.gradle:1: x\n";
+    assert_eq!(named(alone), one("/w/b.gradle", 1, None, Error));
+}
+
+/// What Gradle wrote of an error of Kotlin's compiler: what it says again is no second error.
+#[test]
+fn an_error_of_kotlin_s_compiler_in_gradle_counts_once() {
+    let text = "e: file:///w/src/test/kotlin/p/BadTest.kt:5:14 Initializer type mismatch: expected 'Int', actual 'String'.\n\n\
+        FAILURE: Build failed with an exception.\n\n* What went wrong:\n\
+        Execution failed for task ':compileTestKotlin' (registered by plugin 'org.jetbrains.kotlin.jvm').\n\
+        \x20  > Kotlin compiler: INITIALIZER_TYPE_MISMATCH\n\
+        \x20        Location: /w/src/test/kotlin/p/BadTest.kt:5\n";
+    let errors = named(text).into_iter().filter(|of| of.3 == Error);
+    let expected = one("/w/src/test/kotlin/p/BadTest.kt", 5, Some(14), Error);
+    assert_eq!(errors.collect::<Vec<_>>(), expected);
+}
+
+/// The form is from the previews' drawings, which read the same compiler.
+#[test]
+#[cfg(unix)]
+fn an_error_of_kotlin_s_compiler_is_a_place() {
+    let text =
+        "e: file:///a%20b/src/Card.kt:93:9 Unresolved reference: x\nw: /w/A.kt:3:5 Unused\ne: no\n";
+    let expected = [
+        ("/a b/src/Card.kt".to_owned(), 93, Some(9), Error),
+        ("/w/A.kt".to_owned(), 3, Some(5), Warning),
+    ];
+    assert_eq!(named(text), expected);
 }
 
 /// None in a package or in Dart itself is a place, and prose that ends as one is none.

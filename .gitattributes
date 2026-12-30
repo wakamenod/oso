@@ -17,3 +17,4 @@ crates/oso/src/app/runs/results/dart*.jsonl text eol=lf
 # What `cabal test` and `stack test` wrote, read the same way.
 crates/oso/src/app/runs/results/haskell/*.txt text eol=lf
 crates/oso/src/app/runs/results/flutter*.jsonl text eol=lf
+crates/oso/src/app/runs/gradle/oso.gradle text eol=lf

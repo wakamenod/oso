@@ -6,7 +6,8 @@
 //!
 //! - A program is one of a few names that `PATH` finds, never one in the project, but for Python, whose
 //!   tests the project's own `.venv` runs, or for a worktree with none its main repository's; and for
-//!   vitest and jest, which are the project's own in `node_modules/.bin`. Dart's and Flutter's are of the
+//!   vitest and jest, which are the project's own in `node_modules/.bin`. A project's own `gradlew` goes before the
+//!   `gradle` of `PATH`. Dart's and Flutter's are of the
 //!   SDK which Dart's server is of (`flutter/find.rs`).
 //! - The person's own command of `[run]` names its program, on `PATH` or by an absolute path, and never one in
 //!   the project.
@@ -40,6 +41,7 @@ pub(in crate::app) enum Program {
     Own(String),
     Python(Python),
     Package(Package),
+    Wrapper(Wrapper),
     Dart(Dart),
 }
 
@@ -67,6 +69,14 @@ pub(in crate::app) struct Dart {
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub(in crate::app) struct Package {
     /// The directory, below the root, whose `node_modules` has it.
+    at: PathBuf,
+    name: &'static str,
+}
+
+/// The script by which a project brings its own build tool: `gradlew`.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub(in crate::app) struct Wrapper {
+    /// The directory, below the root, that has it.
     at: PathBuf,
     name: &'static str,
 }
@@ -171,6 +181,29 @@ impl Package {
     }
 }
 
+impl Wrapper {
+    /// The nearest one named `name` in `directory` or above it, no higher than `root`. `None` where nothing
+    /// is at its place.
+    pub(super) fn of(root: &Path, directory: &Path, name: &'static str) -> Option<Self> {
+        let at = above(root, &directory.join(name))
+            .find(|at| at.join(name).symlink_metadata().is_ok())?
+            .strip_prefix(root)
+            .ok()?
+            .to_path_buf();
+        Some(Self { at, name })
+    }
+
+    /// The program itself for the project at `root`, checked now.
+    pub(in crate::app) fn executable(&self, root: &Path) -> Result<Executable, String> {
+        of_package(root, &self.path()).map_err(|why| format!("{} is not used: {why}", self.path()))
+    }
+
+    /// Its path from the root.
+    fn path(&self) -> String {
+        self.at.join(self.name).display().to_string()
+    }
+}
+
 impl Dart {
     /// The one for the package in `package`, of the project whose real path is `root`; or why there is
     /// none, for a person. `flutter` is `[flutter]`, and `trusted` the roots that the person trusts now.
@@ -227,7 +260,7 @@ impl Dart {
 
     /// The variables that it gets besides those of any command: where packages are kept, and come from.
     /// `flutter` also gets where its SDK's parts come from, and those that `[flutter] env` names.
-    pub(in crate::app) fn variables(&self) -> Vec<String> {
+    fn variables(&self) -> Vec<String> {
         let mut names = ["PUB_CACHE", "PUB_HOSTED_URL"].map(str::to_owned).to_vec();
         if self.tool == SdkTool::Flutter {
             names.push("FLUTTER_STORAGE_BASE_URL".to_owned());
@@ -260,7 +293,28 @@ impl Program {
                 let up = depth.saturating_sub(at.components().count());
                 format!("{}{BIN}/{name}", "../".repeat(up))
             }
+            Self::Wrapper(Wrapper { at, name }) => {
+                match depth.saturating_sub(at.components().count()) {
+                    0 => format!("./{name}"),
+                    up => format!("{}{name}", "../".repeat(up)),
+                }
+            }
             _ => self.to_string(),
+        }
+    }
+
+    /// The variables that it gets besides those of any command, by name.
+    pub(in crate::app) fn variables(&self) -> Vec<String> {
+        match self {
+            Self::Dart(dart) => dart.variables(),
+            // Which Java runs it, and where it keeps what it gets.
+            Self::Wrapper(Wrapper {
+                name: "gradlew", ..
+            })
+            | Self::Named("gradle") => ["JAVA_HOME", "GRADLE_USER_HOME"]
+                .map(str::to_owned)
+                .to_vec(),
+            _ => Vec::new(),
         }
     }
 }
@@ -276,6 +330,7 @@ impl fmt::Display for Program {
             }
             Self::Python(Python::OnPath) => f.write_str(PYTHON),
             Self::Package(package) => f.write_str(&package.path()),
+            Self::Wrapper(wrapper) => f.write_str(&wrapper.path()),
             Self::Dart(dart) => write!(f, "{}", dart.path.display()),
         }
     }
