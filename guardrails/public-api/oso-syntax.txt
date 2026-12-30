@@ -52,6 +52,8 @@ pub oso_syntax::Language::Make
 pub oso_syntax::Language::Markdown
 pub oso_syntax::Language::MarkdownInline
 pub oso_syntax::Language::ObjectiveC
+pub oso_syntax::Language::Ocaml
+pub oso_syntax::Language::OcamlInterface
 pub oso_syntax::Language::Org
 pub oso_syntax::Language::Php
 pub oso_syntax::Language::PhpOnly
@@ -67,11 +69,12 @@ pub oso_syntax::Language::Vue
 pub oso_syntax::Language::Xml
 pub oso_syntax::Language::Yaml
 impl oso_syntax::Language
-pub fn oso_syntax::Language::has_interfaces(self) -> bool
-pub fn oso_syntax::Language::may_declare_only(self, &str) -> bool
-impl oso_syntax::Language
+pub fn oso_syntax::Language::for_file(oso_core::buffer::mode::Mode, core::option::Option<&std::path::Path>) -> core::option::Option<Self>
 pub fn oso_syntax::Language::name(self) -> &'static str
 pub fn oso_syntax::Language::of(oso_core::buffer::mode::Mode) -> core::option::Option<Self>
+impl oso_syntax::Language
+pub fn oso_syntax::Language::has_interfaces(self) -> bool
+pub fn oso_syntax::Language::may_declare_only(self, &str) -> bool
 impl core::clone::Clone for oso_syntax::Language
 pub fn oso_syntax::Language::clone(&self) -> oso_syntax::Language
 impl core::cmp::Eq for oso_syntax::Language

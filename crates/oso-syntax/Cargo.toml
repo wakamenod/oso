@@ -37,6 +37,7 @@ tree-sitter-java.workspace = true
 tree-sitter-kotlin-codanna.workspace = true
 tree-sitter-php.workspace = true
 tree-sitter-haskell.workspace = true
+tree-sitter-ocaml.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true

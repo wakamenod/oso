@@ -13,7 +13,7 @@ use super::super::Mode;
 pub(super) fn has_highlights(mode: Mode) -> bool {
     // The host highlights a commit's message, with no parser (ADR 0127). Org's is an engine with
     // no grammar (ADR 0228), SQL's (ADR 0348), XML's (ADR 0362), Groovy's (ADR 0363) and Objective-C's (ADR 0364); LaTeX
-    // (ADR 0138) and OCaml (ADR 0378) have none yet.
+    // (ADR 0138) has none yet.
     match mode {
         Mode::Rust
         | Mode::Markdown
@@ -52,11 +52,11 @@ pub(super) fn has_highlights(mode: Mode) -> bool {
         | Mode::Vue
         | Mode::ObjectiveC
         | Mode::Haskell
+        | Mode::Ocaml
         | Mode::LiterateHaskell
         | Mode::Cabal => true,
         Mode::Fundamental
         | Mode::Latex
-        | Mode::Ocaml
         | Mode::CopyList
         | Mode::CopyView
         | Mode::Brief

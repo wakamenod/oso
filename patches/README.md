@@ -259,6 +259,22 @@ bytes (`.gitattributes`), never with its line breaks converted.
 - `cargo audit` does not look this crate up either: check RustSec for `tree-sitter-haskell` by hand,
   as for tree-sitter-yaml.
 
+## tree-sitter-ocaml 0.26.0
+
+- **Source:** `tree-sitter-ocaml-0.26.0.crate` from crates.io, sha256
+  `43adb10fcccbcbbce0f4adc9dab7cd55f0a5eafc2d71bd4c03fcc5d6767066e0` (the checksum crates.io's
+  index gives it), from upstream commit `e3c9cf368f68bffd2f81188229aefa7b434eda65`
+  (`.cargo_vcs_info.json`). MIT, whose text in `LICENSE` is unchanged. The release was not compared
+  with the upstream commit. oso uses its grammars `ocaml` and `interface`; the third, `type`, is
+  in the copy as it is in the release.
+- **oso's changes** ([ADR 0378](../docs/dev/adr/0378-ocaml.md)), marked `oso:` in
+  `common/scanner.h`:
+  - nested comments are bounded;
+  - the name of a quoted string, as `id` in `{id|a|id}`, is kept whole.
+- **At a bump:** as for tree-sitter-yaml above.
+- `cargo audit` does not look this crate up either: check RustSec for `tree-sitter-ocaml` by hand,
+  as for tree-sitter-yaml.
+
 ## tree-sitter-html 0.23.2
 
 - **Source:** `tree-sitter-html-0.23.2.crate` from crates.io, sha256

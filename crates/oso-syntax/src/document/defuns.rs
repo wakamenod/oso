@@ -24,6 +24,7 @@
 //!   for each piece, and take time by the square of the file (ADR 0111).
 //! - Haskell's grammar has a node for a function's signature and for each equation: `haskell` makes
 //!   them one (ADR 0375).
+//! - OCaml's are found by a walk of the tree, with no query (ADR 0378): `ocaml` says why.
 //! - A piece the slice stops is done again; one past the match limit finds none.
 
 use std::ops::Range;
@@ -46,6 +47,11 @@ const MOST_ABOVE: usize = 100;
 
 /// The most parts of a Dart string that are looked at for code: a name is shorter than that.
 const MOST_PARTS: usize = 512;
+
+/// Whether the defuns of `language` are found by a walk of its tree, with no query.
+pub(super) fn by_walk(language: Language) -> bool {
+    matches!(language, Language::Ocaml | Language::OcamlInterface)
+}
 
 impl Document {
     /// Gives a Dockerfile's stages their ends, once all of the text is highlighted: each lasts to
@@ -82,6 +88,10 @@ impl Document {
         piece: Range<usize>,
         deadline: Instant,
     ) -> Result<Option<Vec<Defun>>, Piece> {
+        if by_walk(language) {
+            let found = ocaml::find(tree, &piece, deadline).ok_or(Piece::Stopped)?;
+            return Ok(Some(found));
+        }
         let Some(prepared) =
             Defined::of(language).and_then(|defined| queries.get(Kind::Definitions(defined)))
         else {
@@ -371,5 +381,6 @@ fn is_annotation(node: Node) -> bool {
 mod haskell;
 #[cfg(test)]
 mod marked_tests;
+mod ocaml;
 #[cfg(test)]
 mod tests;

@@ -3,6 +3,8 @@
 //!
 //! Must not depend on: `document` or `edit`.
 
+use std::path::Path;
+
 use oso_core::buffer::Mode;
 
 /// A grammar oso parses with.
@@ -70,6 +72,10 @@ pub enum Language {
     PhpOnly,
     /// Haskell (`tree-sitter-haskell`, built from oso's copy).
     Haskell,
+    /// An OCaml implementation (`tree-sitter-ocaml`, built from oso's copy).
+    Ocaml,
+    /// An OCaml interface, an `.mli` file (`tree-sitter-ocaml`'s second grammar).
+    OcamlInterface,
     /// Org (ADR 0228): read by `oso_core::org`'s line parser, with no tree-sitter grammar.
     Org,
     /// A unified diff (ADR 0334): read by `oso_core::diff`'s line reader, with no tree-sitter
@@ -102,7 +108,7 @@ impl Language {
     /// Every language with a tree-sitter grammar, once each: all but [`Self::Org`],
     /// [`Self::Diff`], [`Self::Sql`], [`Self::Xml`], [`Self::Groovy`], [`Self::Cabal`], [`Self::Vue`],
     /// [`Self::Blade`], [`Self::Literate`] and [`Self::ObjectiveC`].
-    pub(crate) const ALL: [Self; 29] = [
+    pub(crate) const ALL: [Self; 31] = [
         Self::Rust,
         Self::Markdown,
         Self::MarkdownInline,
@@ -132,10 +138,13 @@ impl Language {
         Self::Php,
         Self::PhpOnly,
         Self::Haskell,
+        Self::Ocaml,
+        Self::OcamlInterface,
     ];
 
     /// The grammar a buffer in `mode` is parsed with, if any. Markdown's inline grammar is never
-    /// a buffer's: it parses the text inside Markdown's blocks.
+    /// a buffer's: it parses the text inside Markdown's blocks. A caller that knows the file asks
+    /// [`Self::for_file`], as a mode may have two grammars.
     #[expect(
         clippy::too_many_lines,
         reason = "an arm for each mode, with no wildcard, so that a new mode says"
@@ -172,6 +181,7 @@ impl Language {
             Mode::Kotlin => Some(Self::Kotlin),
             Mode::Php => Some(Self::Php),
             Mode::Haskell => Some(Self::Haskell),
+            Mode::Ocaml => Some(Self::Ocaml),
             Mode::Org => Some(Self::Org),
             Mode::Diff => Some(Self::Diff),
             Mode::Sql => Some(Self::Sql),
@@ -182,10 +192,9 @@ impl Language {
             Mode::Blade => Some(Self::Blade),
             Mode::LiterateHaskell => Some(Self::Literate),
             Mode::ObjectiveC => Some(Self::ObjectiveC),
-            // LaTeX (ADR 0138) and OCaml (ADR 0378) have no grammar yet.
+            // LaTeX has no grammar yet (ADR 0138).
             Mode::Fundamental
             | Mode::Latex
-            | Mode::Ocaml
             | Mode::CopyList
             | Mode::CopyView
             | Mode::Brief
@@ -248,6 +257,19 @@ impl Language {
         }
     }
 
+    /// The grammar the file at `path` is parsed with in `mode`, if any: [`Self::of`]'s, but for an
+    /// OCaml interface, which its name alone tells (ADR 0378). With no path, an implementation's.
+    pub fn for_file(mode: Mode, path: Option<&Path>) -> Option<Self> {
+        let is_interface = || {
+            path.and_then(Path::extension)
+                .is_some_and(|extension| extension.eq_ignore_ascii_case("mli"))
+        };
+        match mode {
+            Mode::Ocaml if is_interface() => Some(Self::OcamlInterface),
+            mode => Self::of(mode),
+        }
+    }
+
     /// The grammar's name, for log lines.
     pub fn name(self) -> &'static str {
         match self {
@@ -280,6 +302,8 @@ impl Language {
             Self::Php => "php",
             Self::PhpOnly => "php_only",
             Self::Haskell => "haskell",
+            Self::Ocaml => "ocaml",
+            Self::OcamlInterface => "ocaml-interface",
             Self::Org => "org",
             Self::Diff => "diff",
             Self::Sql => "sql",
@@ -328,6 +352,8 @@ impl Language {
             Self::Php => tree_sitter_php::LANGUAGE_PHP.into(),
             Self::PhpOnly => tree_sitter_php::LANGUAGE_PHP_ONLY.into(),
             Self::Haskell => tree_sitter_haskell::LANGUAGE.into(),
+            Self::Ocaml => tree_sitter_ocaml::LANGUAGE_OCAML.into(),
+            Self::OcamlInterface => tree_sitter_ocaml::LANGUAGE_OCAML_INTERFACE.into(),
             Self::Org
             | Self::Diff
             | Self::Sql
@@ -351,6 +377,8 @@ impl Language {
 
 #[cfg(test)]
 mod tests {
+    use std::path::Path;
+
     use oso_core::buffer::Mode;
 
     use super::Language;
@@ -382,6 +410,22 @@ mod tests {
         assert_eq!(Language::of(Mode::Php), Some(Language::Php));
         assert_eq!(Language::of(Mode::Java), Some(Language::Java));
         assert_eq!(Language::of(Mode::Kotlin), Some(Language::Kotlin));
+    }
+
+    #[test]
+    fn an_ocaml_interface_is_told_by_its_name() {
+        let named = |mode, name: &str| Language::for_file(mode, Some(Path::new(name)));
+        for name in ["/p/tide.mli", "/p/TIDE.MLI"] {
+            assert_eq!(Mode::for_path(Path::new(name)), Mode::Ocaml);
+            assert_eq!(named(Mode::Ocaml, name), Some(Language::OcamlInterface));
+            assert_eq!(named(Mode::Fundamental, name), None);
+        }
+        for name in ["/p/tide.ml", "/p/mli", "/p/.ocamlinit"] {
+            assert_eq!(named(Mode::Ocaml, name), Some(Language::Ocaml));
+        }
+        assert_eq!(Language::of(Mode::Ocaml), Some(Language::Ocaml));
+        assert_eq!(Language::for_file(Mode::Ocaml, None), Some(Language::Ocaml));
+        assert_eq!(named(Mode::Rust, "/p/a.mli"), Some(Language::Rust));
     }
 
     #[test]

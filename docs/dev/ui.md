@@ -2223,7 +2223,7 @@ step 3):
 - `C-M-l` (`reposition-window`) scrolls so that the defun point is in starts at the window's
   top, its comment with it, unless point would then be below the window: then point's line is
   at the bottom.
-- With no highlights (LaTeX, OCaml, Fundamental, a buffer past 12 MiB, 2 MiB in Markdown, or
+- With no highlights (LaTeX, Fundamental, a buffer past 12 MiB, 2 MiB in Markdown, or
   before the first report), a head inside a string or a block comment that spans lines is taken
   as one. A defun's head must be among the first 512 bytes of its line. A key reads at most 4 MiB, about
   25 ms; past that it stops at the last defun it found whole and says "Count too large".
@@ -2239,7 +2239,7 @@ step 3):
   annotations it starts with (ADR 0356); Kotlin's types, objects, functions and constructors, and the properties
   of a file or a class, each from after its annotations and context parameters (ADR 0359); a Dockerfile's stages, named by their `AS` or their image, and a Makefile's rules, named by their targets, and `define`s, and a Justfile's recipes (ADR 0349); and Swift's types, protocols, extensions, functions,
   initializers, subscripts and computed properties, each from after its attributes (ADR 0346), and its previews, `#Preview`
-  by its name and a `PreviewProvider` by its type's (ADR 0360). SQL's reader gives
+  by its name and a `PreviewProvider` by its type's (ADR 0360). OCaml's items are found in its tree so too, each `and` as one of its own (ADR 0378). SQL's reader gives
   its tables, views, indexes, functions, procedures, triggers and types, each to its `;`
   ([ADR 0348](adr/0348-sql.md)), and XML's the elements with a `name`, `id` or `key`, whatever its prefix, and
   a property list's own keys, each to its end tag ([ADR 0362](adr/0362-xml.md)), and Groovy's types, methods, a build
@@ -2536,7 +2536,7 @@ code in fences tagged `emacs-lisp` or `elisp`, and `lua` (ADR 0228): in Lisp the
 common macros and definers at a list's head are keywords, `:keywords`, `nil`, `t`, numbers and
 characters constants, and a definition's name a function's or a variable's; an unclosed long
 string or comment in Lua runs to the end, as Lua reads it. They have no mode command. LaTeX
-has no highlighting yet: it is there for its language server (ADR 0138). Nor has OCaml (`.ml`, `.mli`, `.ocamlinit`, and a script whose `#!` line runs `ocaml` or `ocamlrun`; [ADR 0378](adr/0378-ocaml.md)), where
+has no highlighting yet: it is there for its language server (ADR 0138). OCaml (`.ml`, `.mli`, `.ocamlinit`, and a script whose `#!` line runs `ocaml` or `ocamlrun`; [ADR 0378](adr/0378-ocaml.md)) is highlighted, and in fences tagged `ocaml` or `ml`: an `.mli` file by a grammar of its own. There
 `C-c C-a` (`ocaml-find-alternate-file`) goes from `tide.ml` to `tide.mli` in the same directory and back, or says that there is none. Haskell (`.hs`, `.hs-boot`, `.hsc`, and a script whose `#!` line runs
 `runghc`, `runhaskell`, `stack` or `cabal`; [ADR 0375](adr/0375-haskell.md)) is highlighted, and in fences tagged `haskell` or `hs`; what follows an `#else` or `#elif` up to its `#endif` stays plain. Of a literate file (`.lhs`, `.lhs-boot`) the code is highlighted so, on lines that start with `>` and between `\begin{code}` and `\end{code}`: the `>` is drawn as a comment, the two words as keywords, and the prose is plain. After the first 4,000 pieces of code (a line with a `>` is one), the rest is plain. Cabal's files (`.cabal`, `cabal.project` and `cabal.project.local` and the like) are highlighted, and in fences tagged `cabal`: a section's word is a keyword
 and its name a function's, a field's name a property, and a value plain but for what is in quotes. Vue (`.vue`, [ADR 0367](adr/0367-vue.md)) is highlighted by its parts,

@@ -19,6 +19,7 @@ mod haskell;
 mod java;
 mod kotlin;
 mod kotlin_previews;
+mod ocaml;
 mod php;
 mod swift_previews;
 mod top_level;

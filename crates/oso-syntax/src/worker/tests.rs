@@ -304,7 +304,7 @@ fn a_buffer_says_it_is_done_once_for_each_revision_highlighted_whole() {
 }
 
 #[test]
-fn only_a_done_report_carries_defuns_and_only_where_a_query_finds_them() {
+fn only_a_done_report_carries_defuns_and_only_where_its_language_has_them() {
     let mut scheduler = Scheduler::new();
     let mut queries = Queries::new();
     scheduler.submit(shown(job(3, 1, "fn a() {}\nfn b() {}\n", None)));
@@ -314,6 +314,15 @@ fn only_a_done_report_carries_defuns_and_only_where_a_query_finds_them() {
     }
     let defuns = reports.iter().find_map(|report| report.defuns.as_ref());
     assert_eq!(defuns.map(|defuns| defuns.iter().count()), Some(2));
+    // OCaml's are found with no query.
+    for (id, language) in [(5, Language::Ocaml), (6, Language::OcamlInterface)] {
+        let mut ocaml = job(id, 1, "type t = A\nexception B\n", None);
+        ocaml.language = language;
+        scheduler.submit(shown(ocaml));
+        let reports = drain(&mut scheduler, &mut queries);
+        let defuns = reports.iter().find_map(|report| report.defuns.as_ref());
+        assert_eq!(defuns.map(|defuns| defuns.iter().count()), Some(2));
+    }
     // TOML has no definitions query: its done report has none.
     let mut toml = job(4, 1, "a = 1\n", None);
     toml.language = Language::Toml;

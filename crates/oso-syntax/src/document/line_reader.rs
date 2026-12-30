@@ -588,13 +588,13 @@ impl Document {
             || self.parts.is_some()
     }
 
-    /// Whether the defuns of the document's language are found with its highlights, by a query
-    /// or by its line reader's pass.
+    /// Whether the defuns of its language are found with its highlights: by a query, a walk or a line reader's pass.
     pub(crate) fn finds_defuns(&self) -> bool {
         matches!(
             self.language,
             Language::Vue | Language::Blade | Language::Literate
         ) || of(self.language).is_some()
             || Defined::of(self.language).is_some()
+            || super::defuns::by_walk(self.language)
     }
 }

@@ -15,9 +15,10 @@ const ITEMS: &[&[u8]] = &[
     b"external",
     b"class",
     b"val",
-    b"open",
-    b"include",
 ];
+
+/// What brings in other modules' items: no item to go to, but the one above it ends there.
+const IMPORTS: &[&[u8]] = &[b"open", b"include"];
 
 /// Whether `text`, a line past its blanks, may start an item: not if it ends in `in`, as the `let` of an
 /// expression does.
@@ -56,9 +57,9 @@ pub(in crate::sexp) fn holds_items(text: &[u8]) -> bool {
 }
 
 /// Whether `text`, a line past its blanks, stands between items and is of none: an attribute of what
-/// holds it (`[@@@…]`), or a directive of the toplevel (`#use`).
+/// holds it (`[@@@…]`), a directive of the toplevel (`#use`), an `open` or an `include`.
 pub(in crate::sexp) fn stands_alone(text: &[u8]) -> bool {
-    text.starts_with(b"[@@@") || text.starts_with(b"#")
+    text.starts_with(b"[@@@") || text.starts_with(b"#") || keyword(text, IMPORTS)
 }
 
 /// Whether `text`, a line past its blanks, starts with `end`, which holds nothing.
@@ -105,8 +106,6 @@ mod tests {
             "external f : int -> int = \"f\"",
             "class virtual c = object",
             "val f : int",
-            "open! Base",
-            "include M",
             "let x = 1 (* in *)",
             "let within = 1",
         ] {
@@ -116,6 +115,8 @@ mod tests {
             "let x = 1 in",
             "let x = 1 in (* a *)",
             "let open M in",
+            "open! Base",
+            "include M",
             "and y = 2 in",
             "let* x = f y in",
             "let+ x =",

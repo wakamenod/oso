@@ -16,7 +16,9 @@ fn items_are_defuns_and_an_expressions_let_is_none() {
     let go = |from: &str, motion, n| go(Table::Ocaml, &at(TIDES, from), motion, n);
     assert_eq!(go("down y", BEGIN, 1), at(TIDES, "let rec"));
     assert_eq!(go("let rec", BEGIN, 1), at(TIDES, "type t"));
+    // Past the first item it goes to the start: an `open` is none.
     assert_eq!(go("type t", BEGIN, 1), at(TIDES, "open"));
+    assert_eq!(go("open", BEGIN, -1), at(TIDES, "type t"));
     assert_eq!(go("let rec", BEGIN, -1), at(TIDES, "and down"));
     assert_eq!(go("and down", BEGIN, -1), at(TIDES, "module"));
     assert_eq!(go("module", BEGIN, -1), at(TIDES, "let depth"));
@@ -63,6 +65,10 @@ fn an_item_lasts_to_the_next_or_past_its_semicolons() {
         end("|let x = (\n  1\n)\n#use \"a.ml\"\n"),
         "let x = (\n  1\n)\n|#use \"a.ml\"\n"
     );
+    assert_eq!(
+        end("|let x =\n  1\n\nopen A\n\nlet y = 2\n"),
+        "let x =\n  1\n|\nopen A\n\nlet y = 2\n"
+    );
     // Nothing but blanks after it, and no last line break.
     assert_eq!(end("|let x =\n  1\n\n"), "let x =\n  1\n|\n");
     assert_eq!(end("|let x =\n  1"), "let x =\n  1|");
@@ -100,13 +106,7 @@ fn what_holds_a_line_tells_whether_it_is_an_item() {
         starts(
             "module Make\n    (A : S)\n    (B : sig\n      type u\n    end) = struct\n  module E = struct\n  end\n\n  (* a *)\n  let a =\n    let b =\n      1\n    in\n    b\n\n  include A\nend\n"
         ),
-        [
-            "module Make",
-            "type u",
-            "module E = struct",
-            "let a =",
-            "include A"
-        ]
+        ["module Make", "type u", "module E = struct", "let a ="]
     );
     assert_eq!(
         starts(

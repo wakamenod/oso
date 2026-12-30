@@ -10,6 +10,7 @@ exclude = [
     "patches/tree-sitter-html",
     "patches/tree-sitter-lua",
     "patches/tree-sitter-make",
+    "patches/tree-sitter-ocaml",
     "patches/tree-sitter-php",
     "patches/tree-sitter-python",
     "patches/tree-sitter-ruby",
@@ -199,6 +200,9 @@ tree-sitter-php = "=0.26.0"
 # ADR 0375. Its external scanner keeps the layouts open, checked against tree-sitter's buffer before
 # each write. Built from oso's copy in `patches/` (see `[patch.crates-io]`).
 tree-sitter-haskell = "=0.24.1"
+# ADR 0378. Two grammars, for implementations and interfaces, with one external scanner, which keeps
+# the name of an open quoted string. Built from oso's copy in `patches/` (see `[patch.crates-io]`).
+tree-sitter-ocaml = "=0.26.0"
 
 # Deflate for the PNG of a picture of the window, for the agent channel (ADR 0259) and the
 # dev socket's screenshot. Pure Rust, forbids `unsafe`.
@@ -251,6 +255,7 @@ tree-sitter-haskell = { path = "patches/tree-sitter-haskell" }
 tree-sitter-html = { path = "patches/tree-sitter-html" }
 tree-sitter-lua = { path = "patches/tree-sitter-lua" }
 tree-sitter-make = { path = "patches/tree-sitter-make" }
+tree-sitter-ocaml = { path = "patches/tree-sitter-ocaml" }
 tree-sitter-php = { path = "patches/tree-sitter-php" }
 tree-sitter-python = { path = "patches/tree-sitter-python" }
 tree-sitter-ruby = { path = "patches/tree-sitter-ruby" }

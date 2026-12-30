@@ -6,6 +6,8 @@
 //! - A defun starts at its range's start, and ends at the start of the line after its last
 //!   byte, as a defun found by its line does.
 //! - Its bounds are whole lines from the comment above it, as [`ByLines`] finds them.
+//! - An OCaml item ends past the comment just below it, as by its lines (ADR 0378): the tree does not
+//!   say whose a comment is.
 //! - Each answer reads the defuns before or around its offset once, at [`PER_DEFUN`] bytes of
 //!   the budget each.
 
@@ -14,7 +16,7 @@ use std::ops::Range;
 use super::lines::LinesAhead;
 use super::{ByLines, Find, line_after, line_of};
 use crate::motion::{SEEK_COST, WalkBudget};
-use crate::sexp::{ScanError, Syntax, charge};
+use crate::sexp::{ScanError, Syntax, Table, charge};
 use crate::syntax::{Defun, Defuns};
 
 /// What reading one defun costs, in bytes of the budget.
@@ -44,6 +46,41 @@ impl<'a> ByRanges<'a> {
         line_after(self.syntax().display, last)
     }
 
+    /// `end`, where a defun ends, or past the comment just below that if a blank line or nothing follows
+    /// it, in OCaml.
+    fn with_comment(&mut self, end: usize, budget: &mut WalkBudget) -> Result<usize, ScanError> {
+        if self.syntax().table != Table::Ocaml {
+            return Ok(end);
+        }
+        let mut lines = LinesAhead::new(self.syntax().display, end);
+        let mut past = end;
+        while let Some(line) = lines.next(budget)? {
+            if line.blank {
+                break;
+            }
+            if !self.lines.is_above(line, lines.text(), budget)? {
+                return Ok(end);
+            }
+            past = line.end;
+        }
+        Ok(past)
+    }
+
+    /// The defun that starts before `limit` and ends last before `offset`, or at it, with its end; of
+    /// some that end together, the outermost.
+    fn above(
+        &self,
+        limit: usize,
+        offset: usize,
+        budget: &mut WalkBudget,
+    ) -> Result<Option<(&'a Defun, usize)>, ScanError> {
+        Ok(self
+            .back_from(limit, budget)?
+            .map(|d| (d, self.end(d)))
+            .filter(|(_, end)| *end <= offset)
+            .max_by_key(|(_, end)| *end))
+    }
+
     /// The defuns that start before `limit`, read from the nearest back, charged.
     fn back_from(
         &self,
@@ -61,7 +98,7 @@ impl<'a> ByRanges<'a> {
     /// it, with its end; or past the last, the last if `last` says so. As
     /// `ByLines::at_or_after`, a defun counts from the line its start is on.
     fn at_or_after(
-        &self,
+        &mut self,
         offset: usize,
         last: bool,
         budget: &mut WalkBudget,
@@ -73,7 +110,15 @@ impl<'a> ByRanges<'a> {
         if let Some(nearest) = nearest {
             let end = self.end(nearest);
             if end > offset {
-                return Ok(Some((nearest, end)));
+                return Ok(Some((nearest, self.with_comment(end, budget)?)));
+            }
+        }
+        if self.syntax().table == Table::Ocaml
+            && let Some((defun, end)) = self.above(next_line, offset, budget)?
+        {
+            let end = self.with_comment(end, budget)?;
+            if end > offset {
+                return Ok(Some((defun, end)));
             }
         }
         // The innermost that holds `offset`, and the first defun after it inside that.
@@ -86,12 +131,14 @@ impl<'a> ByRanges<'a> {
         let after = defuns.get(defuns.partition_point(|d| d.range.start < next_line));
         charge(budget, SEEK_COST)?;
         if let Some(next) = after.filter(|d| d.range.start < limit) {
-            return Ok(Some((next, self.end(next))));
+            return Ok(Some((next, self.with_comment(self.end(next), budget)?)));
         }
-        if container.is_some() {
-            return Ok(container);
-        }
-        Ok(nearest.filter(|_| last).map(|d| (d, self.end(d))))
+        let Some((defun, end)) =
+            container.or_else(|| nearest.filter(|_| last).map(|d| (d, self.end(d))))
+        else {
+            return Ok(None);
+        };
+        Ok(Some((defun, self.with_comment(end, budget)?)))
     }
 }
 
@@ -127,12 +174,19 @@ impl Find for ByRanges<'_> {
         offset: usize,
         budget: &mut WalkBudget,
     ) -> Result<Option<usize>, ScanError> {
-        let ends = self
-            .back_from(offset, budget)?
-            .map(|d| self.end(d))
-            .filter(|&end| end < offset)
-            .max();
-        Ok(ends)
+        let mut before = offset;
+        // Of the last, the comment below may go past `offset`; the one before it ends above that.
+        while let Some(last) = before.checked_sub(1) {
+            let Some((_, end)) = self.above(offset, last, budget)? else {
+                break;
+            };
+            let past = self.with_comment(end, budget)?;
+            if past < offset {
+                return Ok(Some(past));
+            }
+            before = end;
+        }
+        Ok(None)
     }
 
     fn bounds(
@@ -153,7 +207,8 @@ impl Find for ByRanges<'_> {
                     .filter(|d| d.range.start < line.end);
                 if let Some(defun) = starts {
                     let start = self.lines.above_line(line.start, 0, budget)?;
-                    return Ok(Some(start..self.end(defun)));
+                    let end = self.with_comment(self.end(defun), budget)?;
+                    return Ok(Some(start..end));
                 }
             }
             if !self.lines.is_above(line, lines.text(), budget)? {

@@ -24,7 +24,7 @@ use std::collections::HashMap;
 use std::ops::Range;
 use std::time::{Duration, Instant};
 
-use oso_core::buffer::{Buffer, BufferId, Mode};
+use oso_core::buffer::{Buffer, BufferId};
 use oso_core::editor::{Editor, Preview, ReviewId};
 use oso_core::syntax::Highlights;
 use oso_core::window::{Scroll, ViewSize, Window, WindowId};
@@ -74,8 +74,8 @@ pub(super) struct Syntax {
     /// What `shown` was built from: each window's buffer, that buffer's revision, the
     /// window's scroll and size, and whether it wraps.
     views: Vec<View>,
-    /// Each buffer's mode and whether the worker may have it, reused between calls.
-    present: HashMap<BufferId, (Mode, bool)>,
+    /// Each buffer's language, none if the worker may not have it, reused between calls.
+    present: HashMap<BufferId, Option<Language>>,
     /// The epoch and revision each buffer was last reported highlighted whole at (ADR 0122,
     /// step 9): a new start at the same revision, as a mode set again or highlighting turned
     /// off and on, is not whole until its own done report.
@@ -103,7 +103,8 @@ type View = (WindowId, BufferId, u64, Scroll, ViewSize, bool);
 struct Sent {
     epoch: u64,
     revision: u64,
-    mode: Mode,
+    /// By its mode and its name: a file moved to another name may change it, and the mode stays.
+    language: Language,
     /// The buffer's mode revision: a mode set since, the same one too, starts from nothing.
     mode_revision: u64,
     shown: Vec<Range<usize>>,
@@ -154,15 +155,11 @@ impl Syntax {
             return drops;
         }
         self.present.clear();
-        self.present.extend(
-            highlightable(editor)
-                .map(|(id, buffer)| (id, (buffer.mode(), allowed(editor, buffer)))),
-        );
+        self.present
+            .extend(highlightable(editor).map(|(id, buffer)| (id, allowed(editor, buffer))));
         let present = &self.present;
         self.sent.retain(|id, sent| {
-            let keep = present
-                .get(id)
-                .is_some_and(|(mode, allowed)| *mode == sent.mode && *allowed);
+            let keep = present.get(id) == Some(&Some(sent.language));
             if !keep {
                 drops.push(*id);
             }
@@ -192,7 +189,7 @@ impl Syntax {
                 let held = self.stopped.get(id).is_some_and(|(stopped, at)| {
                     *stopped == revision || at.elapsed() < RETRY_EVERY
                 });
-                allowed(editor, buffer) && !held
+                !held && allowed(editor, buffer).is_some()
             })
             .peekable();
         if wanted.peek().is_none() {
@@ -211,10 +208,9 @@ impl Syntax {
     /// The job for buffer `id`, if its text or what windows show of it moved.
     fn job(&mut self, editor: &Editor, id: BufferId) -> Option<Job<BufferId>> {
         let buffer = editor.buffer(id)?;
-        let mode = buffer.mode();
         // A mode set again gives a buffer whose highlighting failed another try (ADR 0111).
         self.stopped.remove(&id);
-        let language = Language::of(mode)?;
+        let language = language_of(buffer)?;
         let loading = buffer.loading().is_some();
         let last = self.sent.get(&id);
         let same_shown = |last: &Sent| {
@@ -226,6 +222,7 @@ impl Syntax {
         let mode_revision = buffer.mode_revision();
         let unchanged = last.is_some_and(|last| {
             last.mode_revision == mode_revision
+                && last.language == language
                 && ((loading && last.loading)
                     || (last.revision == buffer.revision() && same_shown(last)))
         });
@@ -233,7 +230,7 @@ impl Syntax {
             return None;
         }
         let edits = last
-            .filter(|last| last.mode == mode && last.mode_revision == mode_revision)
+            .filter(|last| last.language == language && last.mode_revision == mode_revision)
             .and_then(|last| buffer.splices_since(last.revision));
         let (epoch, stamp) = match (&edits, last) {
             (Some(_), Some(last)) => (last.epoch, last.stamp),
@@ -251,7 +248,7 @@ impl Syntax {
         let sent = Sent {
             epoch,
             revision: buffer.revision(),
-            mode,
+            language,
             mode_revision,
             shown: shown.clone(),
             loading,
@@ -416,9 +413,15 @@ fn rekeyed<Key, Other>(report: Report<Key>, key: Other) -> Report<Other> {
     }
 }
 
-/// Whether the worker may have `buffer`: highlighting is on, and the buffer may be highlighted.
-fn allowed(editor: &Editor, buffer: &oso_core::buffer::Buffer) -> bool {
-    editor.font_lock() && Language::of(buffer.mode()).is_some() && buffer.can_highlight()
+/// The language `buffer` is highlighted in, if it is in one.
+fn language_of(buffer: &Buffer) -> Option<Language> {
+    Language::for_file(buffer.mode(), buffer.path())
+}
+
+/// The language of `buffer` if the worker may have it: highlighting is on, and the buffer may be
+/// highlighted.
+fn allowed(editor: &Editor, buffer: &Buffer) -> Option<Language> {
+    language_of(buffer).filter(|_| editor.font_lock() && buffer.can_highlight())
 }
 
 /// Why a buffer's highlighting stopped, for the echo area: nothing of its text or its path.
@@ -572,6 +575,8 @@ impl App {
 mod deep_tests;
 #[cfg(test)]
 mod mode_tests;
+#[cfg(test)]
+mod name_tests;
 #[cfg(test)]
 mod side_tests;
 #[cfg(test)]

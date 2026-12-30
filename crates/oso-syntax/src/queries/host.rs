@@ -1,0 +1,81 @@
+//! The languages whose trees hold text other grammars parse.
+//!
+//! Must not depend on: `document`; it only names them.
+
+use crate::language::Language;
+
+/// A language whose tree holds text other grammars parse.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Host {
+    /// Inline text and fenced code (ADR 0111).
+    Markdown,
+    /// `<script>` and `<style>` elements (ADR 0157).
+    Html,
+    /// The shell commands of `RUN`, `CMD` and `ENTRYPOINT` (ADR 0349).
+    Dockerfile,
+    /// Recipes and `$(shell …)` (ADR 0349).
+    Make,
+    /// Recipes and backticks (ADR 0349).
+    Just,
+    /// Heredocs named for a language (ADR 0366).
+    Php,
+}
+
+impl Host {
+    /// Every host, once each.
+    pub(super) const ALL: [Self; 6] = [
+        Self::Markdown,
+        Self::Html,
+        Self::Dockerfile,
+        Self::Make,
+        Self::Just,
+        Self::Php,
+    ];
+
+    /// The host `language` is, if its tree holds text other grammars parse.
+    pub(crate) fn of(language: Language) -> Option<Self> {
+        match language {
+            Language::Markdown => Some(Self::Markdown),
+            Language::Html => Some(Self::Html),
+            Language::Dockerfile => Some(Self::Dockerfile),
+            Language::Make => Some(Self::Make),
+            Language::Just => Some(Self::Just),
+            Language::Php => Some(Self::Php),
+            Language::Rust
+            | Language::MarkdownInline
+            | Language::Toml
+            | Language::Go
+            | Language::JavaScript
+            | Language::TypeScript
+            | Language::Tsx
+            | Language::Css
+            | Language::Json
+            | Language::Yaml
+            | Language::C
+            | Language::Cpp
+            | Language::Ruby
+            | Language::Bash
+            | Language::Elisp
+            | Language::Lua
+            | Language::Dart
+            | Language::Swift
+            | Language::Python
+            | Language::Java
+            | Language::Kotlin
+            | Language::PhpOnly
+            | Language::Haskell
+            | Language::Ocaml
+            | Language::OcamlInterface
+            | Language::Org
+            | Language::Diff
+            | Language::Sql
+            | Language::Xml
+            | Language::Groovy
+            | Language::Cabal
+            | Language::Vue
+            | Language::Blade
+            | Language::Literate
+            | Language::ObjectiveC => None,
+        }
+    }
+}

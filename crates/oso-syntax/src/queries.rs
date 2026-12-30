@@ -12,6 +12,8 @@
 use oso_core::syntax::{DefunKind, Highlight};
 use tree_sitter::Query;
 
+pub(crate) use host::Host;
+
 use crate::language::Language;
 use crate::language::Language::{
     Blade, Cabal, Diff, Groovy, Literate, ObjectiveC, Org, Sql, Vue, Xml,
@@ -116,6 +118,12 @@ const JUST_DEFINITIONS: &str = include_str!("../queries/just/definitions.scm");
 const JAVA_DEFINITIONS: &str = include_str!("../queries/java/definitions.scm");
 const PHP_DEFINITIONS: &str = include_str!("../queries/php/definitions.scm");
 const KOTLIN_DEFINITIONS: &str = include_str!("../queries/kotlin/definitions.scm");
+// Of both grammars, which name what they share alike (ADR 0378).
+const OCAML_INTERFACE: &str = include_str!("../queries/ocaml/highlights.scm");
+const OCAML: &str = concat!(
+    include_str!("../queries/ocaml/highlights.scm"),
+    include_str!("../queries/ocaml/implementation.scm"),
+);
 const HASKELL: &str = include_str!("../queries/haskell/highlights.scm");
 const HASKELL_DEFINITIONS: &str = include_str!("../queries/haskell/definitions.scm");
 
@@ -232,7 +240,10 @@ impl Defined {
             Language::Kotlin => Some(Self::Kotlin),
             Language::Php => Some(Self::Php),
             Language::Haskell => Some(Self::Haskell),
-            Language::Markdown
+            // `document::defuns::ocaml` walks the tree (ADR 0378).
+            Language::Ocaml
+            | Language::OcamlInterface
+            | Language::Markdown
             | Language::MarkdownInline
             | Language::Toml
             | Language::Html
@@ -240,80 +251,6 @@ impl Defined {
             | Language::Json
             | Language::Yaml
             | Language::PhpOnly
-            | Language::Org
-            | Language::Diff
-            | Language::Sql
-            | Language::Xml
-            | Language::Groovy
-            | Language::Cabal
-            | Language::Vue
-            | Language::Blade
-            | Language::Literate
-            | Language::ObjectiveC => None,
-        }
-    }
-}
-
-/// A language whose tree holds text other grammars parse.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Host {
-    /// Inline text and fenced code (ADR 0111).
-    Markdown,
-    /// `<script>` and `<style>` elements (ADR 0157).
-    Html,
-    /// The shell commands of `RUN`, `CMD` and `ENTRYPOINT` (ADR 0349).
-    Dockerfile,
-    /// Recipes and `$(shell …)` (ADR 0349).
-    Make,
-    /// Recipes and backticks (ADR 0349).
-    Just,
-    /// Heredocs named for a language (ADR 0366).
-    Php,
-}
-
-impl Host {
-    /// Every host, once each.
-    const ALL: [Self; 6] = [
-        Self::Markdown,
-        Self::Html,
-        Self::Dockerfile,
-        Self::Make,
-        Self::Just,
-        Self::Php,
-    ];
-
-    /// The host `language` is, if its tree holds text other grammars parse.
-    pub(crate) fn of(language: Language) -> Option<Self> {
-        match language {
-            Language::Markdown => Some(Self::Markdown),
-            Language::Html => Some(Self::Html),
-            Language::Dockerfile => Some(Self::Dockerfile),
-            Language::Make => Some(Self::Make),
-            Language::Just => Some(Self::Just),
-            Language::Php => Some(Self::Php),
-            Language::Rust
-            | Language::MarkdownInline
-            | Language::Toml
-            | Language::Go
-            | Language::JavaScript
-            | Language::TypeScript
-            | Language::Tsx
-            | Language::Css
-            | Language::Json
-            | Language::Yaml
-            | Language::C
-            | Language::Cpp
-            | Language::Ruby
-            | Language::Bash
-            | Language::Elisp
-            | Language::Lua
-            | Language::Dart
-            | Language::Swift
-            | Language::Python
-            | Language::Java
-            | Language::Kotlin
-            | Language::PhpOnly
-            | Language::Haskell
             | Language::Org
             | Language::Diff
             | Language::Sql
@@ -482,6 +419,8 @@ fn slot(kind: Kind) -> Option<usize> {
         Kind::Definitions(Defined::Php) => 53,
         Kind::Highlights(Language::Haskell) => 54,
         Kind::Definitions(Defined::Haskell) => 55,
+        Kind::Highlights(Language::Ocaml) => 56,
+        Kind::Highlights(Language::OcamlInterface) => 57,
         Kind::Highlights(
             Org | Diff | Sql | Xml | Groovy | Cabal | Vue | Blade | Literate | ObjectiveC,
         ) => return None,
@@ -547,6 +486,8 @@ fn source(kind: Kind) -> Option<(tree_sitter::Language, &'static str)> {
         Kind::Definitions(Defined::Php) => (Language::Php, PHP_DEFINITIONS),
         Kind::Highlights(Language::Haskell) => (Language::Haskell, HASKELL),
         Kind::Definitions(Defined::Haskell) => (Language::Haskell, HASKELL_DEFINITIONS),
+        Kind::Highlights(Language::Ocaml) => (Language::Ocaml, OCAML),
+        Kind::Highlights(Language::OcamlInterface) => (Language::OcamlInterface, OCAML_INTERFACE),
         Kind::Highlights(
             Org | Diff | Sql | Xml | Groovy | Cabal | Vue | Blade | Literate | ObjectiveC,
         ) => return None,
@@ -596,5 +537,6 @@ pub(crate) fn defun_kind(capture: &str) -> Option<DefunKind> {
     })
 }
 
+mod host;
 #[cfg(test)]
 mod tests;
