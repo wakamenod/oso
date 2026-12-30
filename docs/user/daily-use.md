@@ -2157,7 +2157,7 @@ session's worktree, so you can check what an agent wrote. `C-c c` opens a menu o
 
 - The command runs as `M-&`'s does (see [Shell commands](#shell-commands)), on the files as they are on disk.
 - **The prompt lists** the project's last 20 commands, the newest first. What you type runs as you typed it, even while rows
-  match: `C-n` moves to a row. oso forgets them when it ends, and never lists one that you yanked a secret into.
+  match: `C-n` moves to a row. oso forgets them when it ends; `oso-restart` keeps them. It never lists one that you yanked a secret into.
 - **In a project you trust,** the commands that its files name come below: the recipes of a `justfile`, the targets of a
   `Makefile`, the scripts of `package.json`, and the build and tests of cargo, go, swift, cabal and stack. The row is just what runs.
 - **Tests** of Rust, Go, Python, Ruby, JavaScript, Dart, Swift, Haskell and C or C++ run by those languages' own tools, only in a project you trust. The first time in a project oso shows the command, and
@@ -2215,7 +2215,8 @@ session's worktree, so you can check what an agent wrote. `C-c c` opens a menu o
 - `M-g n` and `M-g p` go by the diagnostics again once a run passes, while one goes on, or after you pick one in `M-g d`'s list.
 - One command runs for a project, and 4 in all; a worktree is a project of its own. The same command again stops the one
   before; another one asks.
-- `C-x C-c` and `oso-restart` name a run that goes on, and end it. The last command is forgotten when oso ends.
+- `C-x C-c` and `oso-restart` name a run that goes on, and end it. After `oso-restart` the last command is still there for `C-c c r`,
+  and the tests run without showing their command again; what the runs wrote is gone. When oso ends, all of it is forgotten.
 - Agents never start a run through oso, nor read what it wrote. A run has your rights: what an agent wrote runs as your
   own code does.
 

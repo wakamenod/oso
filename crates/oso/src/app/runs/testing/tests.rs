@@ -249,7 +249,7 @@ fn a_python_row_says_the_path_of_its_program() {
     let words = "-m unittest -v t.test_a.Adds.test_in";
     assert_eq!(row.text, format!("cd a && ../.venv/bin/python {words}"));
     assert_eq!(
-        (row.file, &row.tests),
+        (&*row.file, &row.tests),
         ("unittest", &Some(TestTool::Unittest))
     );
     let all = project.row("a/notes.md", &Wanted::All).unwrap();

@@ -934,7 +934,7 @@ features beyond the browser (T11).
   makes the command from the path of the file, the names of the tests in it, and which of `Cargo.toml`, `go.mod`, `lib.rs` and
   `main.rs` are there, links out of the root left out. A name is an argument of its own, holds only what the language allows in one, and
   is never an option or a pattern of its own. The first time for each project and tool the command is shown in `compile`'s prompt,
-  selected, and `RET` runs it; that is forgotten as oso ends. A test is the project's code. `cargo` and `go` may also fetch crates,
+  selected, and `RET` runs it; that is forgotten as oso ends, but for `oso-restart`. A test is the project's code. `cargo` and `go` may also fetch crates,
   modules, and the version of themselves that `rust-toolchain.toml` or `go.mod` names: that was not tried. What a test wrote is
   read for the counts, the names and the places that the echo area and `*tests: NAME*` say. A test can fake them, so a run whose
   program failed is never said to have passed. `*tests: NAME*` is withheld from agents, as the output is.
@@ -1076,6 +1076,14 @@ features beyond the browser (T11).
   **The build runs the project's code with the person's rights,** outside any limit an agent works under. An agent that may
   edit but not run commands can write a test that the person's key then runs, as it can write what a language server of a
   trusted project runs. The person decides by looking at the change first.
+
+  **`oso-restart` hands over** the commands that ran, the last one and the last test of each project, and which test commands
+  the person has seen, so that those do not show again. They go in the restart's state, between the two instances alone and never
+  through a file. A command that a secret was yanked into never goes, nor does what a run wrote. A command that ran with no shell
+  goes as its program and its words. If the new oso cannot read those whole, or finds a program that oso itself would not make, it
+  drops the command: as text the person's shell would run it. Nothing runs by the restart, and the project's trust is looked at
+  before each start as ever. **What this changes:** a test command that the person agreed to once runs at their key in the
+  new version too, until oso ends. For cargo's tests that also holds for debugging the one at the cursor, as both are agreed to together.
 
   What a run wrote is outside text. It is cleaned as an `M-&`'s, kept in memory alone, to 8 MiB and 2,000 places, and
   withheld from agents, as a command may print a token; so are the echo area's words of it. A path it names is looked at

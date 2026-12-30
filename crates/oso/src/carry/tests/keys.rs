@@ -44,6 +44,7 @@ use super::super::native_outputs;
 use super::super::native_windows::{self, Shown};
 use super::super::natives::{self, NativeResume, RemoteResume};
 use super::super::reviews::{self, ReviewEntry};
+use super::super::runs;
 use super::super::terminals::{self, CarriedBridge, SessionState, TerminalState};
 use super::super::wakes::{self, CarriedEnd, SpaceWakes};
 use super::super::{
@@ -337,6 +338,37 @@ fn add_natives(state: &mut Value, editor: &Editor, scratch: BufferId) {
         text: "fix".to_owned(),
     };
     letters::add(state, &[letter]);
+    runs::add(state, &[every_run()]);
+}
+
+/// A project's runs with every field (ADR 0361, step 8c).
+fn every_run() -> runs::CarriedRuns {
+    let one = || vec!["one".to_owned()];
+    let row = runs::CarriedRow {
+        file: "Cargo.toml".to_owned(),
+        program: one(),
+        words: one(),
+        below: String::new(),
+        tests: Some(one()),
+        one: Some("adds".to_owned()),
+        own: Some(vec![one()]),
+        builds: Some("VARIABLE".to_owned()),
+        then: Some("ctest".to_owned()),
+    };
+    let command = runs::CarriedCommand {
+        text: "cargo test".to_owned(),
+        kind: runs::CarriedKind::Row(Box::new(row)),
+    };
+    runs::CarriedRuns {
+        root: PathBuf::from(absolute("/fixture")),
+        directory: Some(PathBuf::from(absolute("/fixture"))),
+        commands: vec![command.clone()],
+        test: Some(command),
+        agreed: vec![runs::CarriedAgreed {
+            program: one(),
+            own: Some(vec![one()]),
+        }],
+    }
 }
 
 /// Adds a native session carried running (ADR 0281), its six items after the others.
@@ -587,6 +619,7 @@ fn the_state_with_every_key_reads_back() {
     assert_eq!(state.terminals.len(), 1);
     assert!(state.area.is_some());
     assert_eq!(state.reviews.len(), 9);
+    assert!(state.runs == [every_run()]);
 }
 
 /// Prints the state with every key, which is the frozen fixture of the newest version:

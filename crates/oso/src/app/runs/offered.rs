@@ -16,6 +16,7 @@
 //!   typed, edited or put there by a key, is the person's own command, which their shell runs.
 //! - A tool finds its own file, so the file read is the one that it would take there.
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::ffi::{OsStr, OsString};
 use std::io::Read;
@@ -34,6 +35,10 @@ use super::{App, UserEvent, haskell, own};
 use crate::config::OwnCommand;
 use crate::git::TrustedRoot;
 
+mod carried;
+
+pub(super) use carried::{agreed_carried, agreed_to_carry};
+
 /// The most rows of a project.
 const MAX_ROWS: usize = 200;
 /// The most directories looked in between a buffer's file and the root.
@@ -50,7 +55,7 @@ pub(super) struct Row {
     /// What the row reads, and the run's buffer says.
     pub(super) text: String,
     /// The file that offers it.
-    pub(super) file: &'static str,
+    pub(super) file: Cow<'static, str>,
     pub(super) program: Program,
     pub(super) words: Vec<String>,
     /// The program that runs after it, if it ended well, and its words.
@@ -76,11 +81,16 @@ impl Row {
         if !(below.is_empty() || is_name(below)) {
             return None;
         }
+        debug_assert!(
+            command.program.is_listed(),
+            "{} is not in program/carried.rs",
+            command.program
+        );
         let depth = Path::new(below).components().count();
         let shown = shown(&command.program.typed(depth), &command.words);
         Some(Self {
             text: in_directory(below, &shown),
-            file: match tests {
+            file: Cow::Borrowed(match tests {
                 TestTool::Cargo => "Cargo.toml",
                 TestTool::Go { .. } => "go.mod",
                 TestTool::Unittest => "unittest",
@@ -96,7 +106,7 @@ impl Row {
                     "stack.yaml, may get packages and a compiler"
                 }
                 TestTool::Haskell { stack: false, .. } => ".cabal, may get packages",
-            },
+            }),
             program: command.program,
             words: command.words,
             tests: Some(tests),
@@ -122,7 +132,7 @@ impl Row {
     pub(super) fn of_own(own: OwnCommand, words: Vec<String>, tests: Option<TestTool>) -> Self {
         Self {
             text: shown(&own.program, &words),
-            file: "config.toml",
+            file: "config.toml".into(),
             program: Program::Own(own.program.clone()),
             words,
             tests,
@@ -144,7 +154,7 @@ impl Row {
         };
         Self {
             text: in_directory(of, &command),
-            file: "Cargo.toml",
+            file: "Cargo.toml".into(),
             program: Program::Named("cargo"),
             words: words.to_vec(),
             tests: None,
@@ -264,13 +274,13 @@ impl App {
         let last = self.editor.run_command(&offered.root).is_some();
         let earlier = before.iter().map(|text| {
             let row = self.runs.ran.of(&offered.root, text);
-            Candidate::new(text.as_str(), "", row.map_or("", |row| row.file))
+            Candidate::new(text.as_str(), "", row.map_or("", |row| &*row.file))
         });
         let new = offered
             .rows
             .iter()
             .filter(|row| !before.contains(&row.text));
-        let new = new.map(|row| Candidate::new(row.text.as_str(), "", row.file));
+        let new = new.map(|row| Candidate::new(row.text.as_str(), "", &*row.file));
         let compile = (offered.compile.as_ref())
             .filter(|compile| !before.contains(compile))
             .map(|compile| Candidate::new(compile.as_str(), "", "config.toml"));
@@ -350,10 +360,15 @@ fn read_in(directory: &Path, real: &Path, below: &str, system: &str) -> Vec<Row>
     let mut rows = Vec::new();
     let mut add = |file: &'static str, program: &'static str, words: Vec<String>| {
         let shown = format!("{program} {}", words.join(" "));
+        let program = Program::Named(program);
+        debug_assert!(
+            program.is_listed(),
+            "{program} is not in program/carried.rs"
+        );
         rows.push(Row {
             text: in_directory(below, &shown),
-            file,
-            program: Program::Named(program),
+            file: file.into(),
+            program,
             words,
             tests: None,
             one: None,
@@ -426,15 +441,17 @@ const BUILDS: &[(&str, &str, &[&[&str]])] = &[
     ("Package.swift", "swift", &[&["build"], &["test"]]),
 ];
 
+/// The programs that run a package's scripts, and the lock files of each.
+const LOCKS: &[(&str, &[&str])] = &[
+    ("npm", &["package-lock.json", "npm-shrinkwrap.json"]),
+    ("pnpm", &["pnpm-lock.yaml"]),
+    ("yarn", &["yarn.lock"]),
+    ("bun", &["bun.lock", "bun.lockb"]),
+];
+
 /// The program that runs the scripts beside the lock files that are `there`: `npm`, unless those of
 /// one other alone are.
 fn package_program(there: impl Fn(&str) -> bool) -> &'static str {
-    const LOCKS: &[(&str, &[&str])] = &[
-        ("npm", &["package-lock.json", "npm-shrinkwrap.json"]),
-        ("pnpm", &["pnpm-lock.yaml"]),
-        ("yarn", &["yarn.lock"]),
-        ("bun", &["bun.lock", "bun.lockb"]),
-    ];
     let mut found = (LOCKS.iter()).filter(|(_, files)| files.iter().any(|file| there(file)));
     match (found.next(), found.next()) {
         (Some((program, _)), None) => program,

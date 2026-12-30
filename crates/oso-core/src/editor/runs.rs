@@ -36,6 +36,7 @@ mod texts;
 mod unsaved;
 mod view;
 
+pub use earlier::CommandsRun;
 pub use named_tests::NamedTest;
 pub use texts::RunOpen;
 pub(in crate::editor) use texts::in_root;
@@ -275,7 +276,9 @@ impl Editor {
     /// The last command of `root`: where it ran, the command, and whether a secret was yanked
     /// into it.
     pub fn run_command(&self, root: &Path) -> Option<(&Path, &str, bool)> {
-        let run = self.runs.kept.iter().find(|run| run.root == root)?;
+        let Some(run) = self.runs.kept.iter().find(|run| run.root == root) else {
+            return self.carried_command(root);
+        };
         Some((&run.directory, &run.command, run.secret))
     }
 
