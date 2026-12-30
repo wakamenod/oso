@@ -2812,10 +2812,11 @@ keeping your picks, until `C-c C-j` brings it back.
 
 A plan comes at the end of the conversation in the same way, under `⚠ Claude asks to approve a plan`, and you stay
 where you are: `C-c C-j` goes to its keys. It is drawn as Claude's replies are, with every word and the address of
-every link; `RET` shows it as Claude wrote it, and `RET` again as before. On its keys' row `y` approves it, `a`
+every link; `RET` shows it as Claude wrote it, and `RET` again as before. On its keys' row `y` approves it, `Y`
 approves it and lets Claude edit files without asking, and `A` does so in auto mode, after a question. All three take
 it only once all of it was on screen, and before that show what is left; `SPC` goes on and
-`DEL` back. `C-u y` approves it unread, after a question that says how much that is. `e` opens it to edit before you
+`DEL` back. `a` or `i` goes to the composer to write, and approves nothing. `C-u y` approves it unread, after a
+question that says how much that is. `e` opens it to edit before you
 approve it, `n` keeps Claude planning and `N` does so with a note. Anything else Claude Code sends with the plan, as
 the path of its file, is listed under it and is read with it. When its rows change, as with the window's width, the keys
 wait half a second again. From the composer, with or without a draft, `C-c y` approves it, `C-c d` keeps Claude

@@ -3,7 +3,7 @@
 - Status: Accepted (the author, 2026-12-24, through the orchestrator), with the answers below. The steps of
   "Order" are built (steps 1 and 2 on 2026-12-24, steps 3 to 7 on 2026-12-25).
   "What does not change" amended by 0315's "A going takes no wait, as amended" (2026-12-25): the 500 ms of reading
-  and the quiet waits after a going.
+  and the quiet waits after a going. Answer 6 amended by "What approves a plan, as amended" (2026-12-30).
 - Date: 2026-12-24
 
 ## Context
@@ -101,8 +101,9 @@ waits, and its last row the keys that answer. Questions stay the float of ADR 03
 - **`RET` shows it as written.** With `global-font-lock-mode` off the card draws it as written too, as bold and
   code could not be told apart.
 - **Its other fields stand under it,** as ADR 0182 has them ("Reading").
-- **Its keys are those of today's card:** once it was read, `y` approves, `a` with edits, `A` with auto, which asks
-  first, and `e` opens its edit. From the composer, `C-c y`, `C-c d` and `C-c D`.
+- **Its keys are those of today's card:** once it was read, `y` approves, `Y` with edits (since
+  2026-12-30; `a` before), `A` with auto, which asks first, and `e` opens its edit. From the
+  composer, `C-c y`, `C-c d` and `C-c D`.
 - **What was read of it is kept in its own bytes.** A table's rows change with the width, so a table is read as one
   piece, once all its rows were seen. A new width starts an unread table again.
 - **A tool's row** says `a plan of 60 lines`.
@@ -240,6 +241,19 @@ Built on 2026-12-25.
   under the line and the composer.
 - **Its tool's row** says `a plan of 60 lines · waiting for you`, and then `approved`.
 - **Not built:** a fence's code has no colours of its language.
+
+## What approves a plan, as amended
+
+The author, 2026-12-30. This changes answer 6 of 2026-12-24.
+
+- **`Y` approves with edits,** as `a` did: once all of the plan was read, by the same gate. `y` and `A` are as they
+  were.
+- **`a` writes,** as `i` does and as both do in the conversation (ADR 0308, "Called and put away, as amended"): it goes
+  to the composer, shown again if it was hidden, and answers nothing. Before, the letter that starts a message in the
+  conversation let Claude edit files unasked when point was on a plan's line.
+- **It is so on a call's line too,** where `a` said that only a plan is approved with a mode. `Y` says that there now.
+- **The line says** `y approve  Y +edits  A +auto  e edit`. It does not name `a`, as it does not name `i`.
+- **In the edit of a plan** nothing changes: `C-c C-a` approves it with edits.
 
 ## The questions' float, as amended
 

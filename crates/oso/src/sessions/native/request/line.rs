@@ -138,7 +138,7 @@ impl Key {
             Self::GoIt => ("C-c C-j", "answers it", "answers"),
             Self::GoThem => ("C-c C-j", "answers them", "answers"),
             Self::Approve => ("y", "approve", "approve"),
-            Self::Edits => ("a", "+edits", "+edits"),
+            Self::Edits => ("Y", "+edits", "+edits"),
             Self::Auto => ("A", "+auto", "+auto"),
             Self::ApproveUnread => ("C-u y", "approve unread", "unread"),
             Self::Edit => ("e", "edit", "edit"),

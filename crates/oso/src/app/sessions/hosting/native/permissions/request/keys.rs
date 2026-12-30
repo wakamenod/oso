@@ -1,7 +1,7 @@
 //! The keys of a request's line carried out (ADR 0182, "The line"): `y` allows the call once all of
 //! it was read, `n` and `N` deny it, `C-u y` asks about what was not read, and the others show more of
 //! it or leave it. `C-c y`, `C-c d` and `C-c D` in the session's composer answer as `y`, `n` and `N`
-//! do (ADR 0308). A plan's are `y`, `a` and `A`, which approve it, with the mode after it, `e`, which edits
+//! do (ADR 0308). A plan's are `y`, `Y` and `A`, which approve it, with the mode after it, `e`, which edits
 //! it, and `RET`, which shows it as written (ADR 0353). And `C-c C-j`, which goes to it, or opens a call's questions' float (ADR 0310).
 //!
 //! Must not depend on: key presses or how a frame is drawn; the commands ask, and this carries out.

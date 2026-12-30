@@ -1,5 +1,5 @@
 //! A native session's plan, as commands (ADR 0165, part 3d; ADR 0353): on its request's line it is
-//! approved with accept edits (`a`) or auto (`A`, after `y` to a question) after it, or edited (`e`)
+//! approved with accept edits (`Y`) or auto (`A`, after `y` to a question) after it, or edited (`e`)
 //! in `*plan: NAME*`, where `C-c C-c` approves the edit, `C-c C-a` and `C-c C-A` with those modes,
 //! after `y` to a question if it differs, and `C-c C-k` gives it up. The line's other keys are a
 //! call's (`request`). Each asks the host, which holds the call and answers its bridge; a note is read
@@ -25,7 +25,7 @@ pub const REQUEST_NOTE: &str = "native-request-note-text";
 pub const COMMANDS: &[Command] = &[
     Command {
         name: "native-plan-approve-accept-edits",
-        doc: "Approve the plan a native session's request shows, or as edited in *plan: NAME*, and let the session's edits run unasked after it (accept edits): `a` on its line, `C-c C-a` in the edit, after `y` to a question if it differs from Claude's plan.",
+        doc: "Approve the plan a native session's request shows, or as edited in *plan: NAME*, and let the session's edits run unasked after it (accept edits): `Y` on its line, `C-c C-a` in the edit, after `y` to a question if it differs from Claude's plan.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: approve_accept_edits,

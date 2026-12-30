@@ -2974,13 +2974,14 @@ a switch made with its command stands until that setting changes in the file
   `Its request also gives, beside the plan:`. It is drawn for the narrowest window on the session. Another width
   changes only its tables; what was read stays read, and a window in the middle of it stays at its place, but the
   half second before an answer starts again.
-  Its line says `y  approve  a +edits  A +auto  e edit  n keep planning  N say why  RET as written`, and in the
+  Its line says `y  approve  Y +edits  A +auto  e edit  n keep planning  N say why  RET as written`, and in the
   composer, whatever is written there, `C-c y  approve  C-c d keep planning  C-c D say why  C-c C-j more`, under the
   same gate as a call's, and a letter there is text (ADR 0308, "A plan answered from the composer"). `y` approves it
   once all of it was read, by a call's rule (ADR 0182, "Reading"), a table once all its rows were, and shows what was
-  not before; `C-u y` approves it unread, after a question that says how many of its rows were not read. `a`, once
+  not before; `C-u y` approves it unread, after a question that says how many of its rows were not read. `Y`, once
   all was read too, approves it and leaves the session in accept
-  edits, `A` in auto, after a y-or-n question, as Claude Code's own dialog offers; `e` edits it
+  edits, `A` in auto, after a y-or-n question, as Claude Code's own dialog offers; `a` and `i` go to the
+  composer and answer nothing; `e` edits it
   in `*plan: NAME*`, in the session's window in place of the transcript, Markdown, withheld
   from agents, where `C-c C-c` approves the plan as edited, `C-c C-a` with accept edits and
   `C-c C-A` with auto, and `C-c C-k` gives the edit up, back to the plan, which waits. The

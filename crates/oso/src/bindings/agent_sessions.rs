@@ -129,9 +129,11 @@ pub const REQUEST: &[(&str, &str)] = &[
     ("M-<", "native-request-first"),
     ("M->", "native-request-last"),
     // A plan's alone (ADR 0353): approved with the mode after it, as the TUI offers, or edited.
-    ("a", "native-plan-approve-accept-edits"),
+    // Capitals: `a` and `i` write, here as in the conversation.
+    ("Y", "native-plan-approve-accept-edits"),
     ("A", "native-plan-approve-auto"),
     ("e", "native-plan-edit"),
+    ("a", "native-session-compose"),
     ("i", "native-session-compose"),
     ("C-c C-o", "native-request-leave"),
     ("C-g", "native-request-leave"),
@@ -261,7 +263,7 @@ pub fn session_pick_keymap(registry: &Registry) -> Keymap {
 
 #[cfg(test)]
 mod tests {
-    use super::LIST;
+    use super::{LIST, NATIVE, REQUEST};
     use crate::commands::agent_sessions::LEGEND;
 
     /// The keys `?` in `*Spaces*` names, as [`LIST`] spells them: `n/p` is `n` and `p`, `←`
@@ -283,6 +285,29 @@ mod tests {
             }));
         }
         named
+    }
+
+    /// `a` and `i` write on a request's line as in the conversation, and never approve; what approves a
+    /// plan with a mode after it is a capital (ADR 0353, "What approves a plan, as amended").
+    #[test]
+    fn a_requests_line_writes_with_a_and_approves_a_plan_with_capitals() {
+        let bound = |table: &[(&str, &'static str)], key: &str| {
+            let mut commands = table.iter().filter(|(keys, _)| *keys == key);
+            let command = commands.next().map(|(_, command)| *command);
+            assert!(commands.next().is_none(), "{key} is bound twice");
+            command
+        };
+        for key in ["a", "i"] {
+            assert_eq!(bound(REQUEST, key), Some("native-session-compose"), "{key}");
+            assert_eq!(bound(REQUEST, key), bound(NATIVE, key), "{key}");
+        }
+        for (key, command) in [
+            ("y", "native-request-allow"),
+            ("Y", "native-plan-approve-accept-edits"),
+            ("A", "native-plan-approve-auto"),
+        ] {
+            assert_eq!(bound(REQUEST, key), Some(command), "{key}");
+        }
     }
 
     #[test]

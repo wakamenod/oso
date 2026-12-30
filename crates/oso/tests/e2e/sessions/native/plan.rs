@@ -3,7 +3,7 @@
 //! is edited in `*plan: proj*`, where an approval at once only waits, and approved with auto by
 //! `C-c C-A`, after `n` and then `y` to its question, its edit going back in the call's input.
 //! The second's edit is approved by `C-c C-c`, which asks first too. The third's edit is given
-//! up with `C-c C-k`, back to its line, where `a` approves it as Claude wrote it with accept
+//! up with `C-c C-k`, back to its line, where `Y` approves it as Claude wrote it with accept
 //! edits after it. Once the session stopped, its resume starts in accept edits, the mode the
 //! person chose last (part 3b).
 //!
@@ -229,7 +229,7 @@ fn a_plan_is_edited_before_it_is_approved_and_approved_with_a_mode() {
     app.send_keys("C-c C-k");
     plan_saying(&mut app, "the third plan again", "Tidy up.");
     all_read(&mut app);
-    answer(&mut app, "a");
+    answer(&mut app, "Y");
 
     check_answers(&flow);
     app.wait_for("the third approved", in_composer);
@@ -250,7 +250,7 @@ fn runs(flow: &Flow) -> Vec<String> {
 }
 
 /// Once the session stopped, its resume is given the mode its last plan was approved with,
-/// `a`'s accept edits, as `--resume` keeps none (part 3b); its first process was given none.
+/// `Y`'s accept edits, as `--resume` keeps none (part 3b); its first process was given none.
 fn the_next_process_starts_in_the_approved_mode(flow: &Flow, app: &mut App) {
     app.send_keys("C-c C-o");
     app.wait_for("the session stopped", |state| {
@@ -323,10 +323,10 @@ fn the_composers_chord_shows_what_is_left(app: &mut App) {
     line_says(app, "C-c d");
 }
 
-/// On its line none of `y`, `a` and `A` approves a plan not all read.
+/// On its line none of `y`, `Y` and `A` approves a plan not all read.
 fn the_lines_keys_approve_nothing_unread(app: &mut App) {
     plan_asked(app, "the plan");
-    for key in ["y", "a", "A"] {
+    for key in ["y", "Y", "A"] {
         answer(app, key);
         shows_what_is_left(app, key);
         assert_eq!(app.state()["prompts"], json!([]), "{key}");
@@ -348,7 +348,8 @@ fn ret_keeps_what_was_read(app: &mut App) {
 }
 
 /// A plan of several pages is approved once all of it was read (ADR 0182, "Reading"): before, `C-c y` and
-/// `y` show what was not, `a` grants nothing, and `C-u y` asks, naming how much that is.
+/// `y` show what was not, `Y` grants nothing, and `C-u y` asks, naming how much that is. `a` on its line
+/// goes to the composer and approves nothing, though all of it was read.
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
 fn a_plan_is_read_to_its_end_before_it_is_approved() {
@@ -385,11 +386,17 @@ fn a_plan_is_read_to_its_end_before_it_is_approved() {
     app.send_keys("n");
     app.wait_for("the question closed", |state| state["prompts"][0].is_null());
 
-    // Read to its end, page by page, `a` approves it.
+    // Read to its end, page by page, `a` writes and leaves it waiting, and `Y` approves it.
     app.send_keys("M-<");
     read_on(&mut app);
     assert_eq!(read(&app.state()), ROWS);
     answer(&mut app, "a");
+    let state = app.wait_for("the composer, the plan waiting", in_composer);
+    assert_eq!(state["request"]["plan"], true, "{state}");
+    assert!(!flow.scratch.path().join("answers").exists(), "{state}");
+    app.send_keys("C-c C-j");
+    until(&mut app, "the plan's line again", super::request::on_line);
+    answer(&mut app, "Y");
     app.wait_for("the plan approved", in_composer);
 
     // The next is approved unread, once `y` answered that question.

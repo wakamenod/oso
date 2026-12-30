@@ -1,5 +1,5 @@
 //! A plan's approvals in the app (ADR 0165, part 3d, the author's (a) on Q-D1 and Q-D2; ADR 0353): `y`
-//! approves the plan as Claude wrote it, `a` with accept edits after it and `A` with auto, as
+//! approves the plan as Claude wrote it, `Y` with accept edits after it and `A` with auto, as
 //! the TUI offers; `e` edits it in `*plan: NAME*`, in the session's window in place of its
 //! transcript, where `C-c C-c` approves the edit and `C-c C-k` gives it up, back to the plan's line,
 //! which waits all the while.
@@ -125,7 +125,7 @@ pub(super) fn answered(
 }
 
 impl App {
-    /// `y`, `a` or `A` on session `key`'s plan's line: the plan approved as Claude wrote it,
+    /// `y`, `Y` or `A` on session `key`'s plan's line: the plan approved as Claude wrote it,
     /// once all of it was read, unless an edit of it that differs waits; with auto, once `y`
     /// answered the question.
     pub(in super::super) fn approve_plan(&mut self, key: SessionKey, approval: Approval) {
