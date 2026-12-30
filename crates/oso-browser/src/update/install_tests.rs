@@ -34,8 +34,8 @@ fn plist(name: &str, id: &str) -> String {
     )
 }
 
-/// A flat framework like CEF's at `framework`.
-fn framework(at: &Path) {
+/// A flat framework like CEF's at `at`.
+pub(in crate::update) fn framework(at: &Path) {
     fs::create_dir_all(at.join("Libraries")).unwrap();
     fs::create_dir_all(at.join("Resources")).unwrap();
     fs::copy(TRUE, at.join("Chromium Embedded Framework")).unwrap();

@@ -3621,7 +3621,12 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   metadata, bounded, into a private directory, and walked as a framework is.
   The app must be signed strictly with its nested code for this process's own
   team as oso, notarized, taken by spctl as a notarized Developer ID, with
-  exactly the Developer ID entitlements on each Mach-O, and its `Info.plist`
+  exactly the Developer ID entitlements on each Mach-O, and no Mach-O but those
+  oso knows: its own, the view helper, a session's host and the device helper
+  where there is one, the browser's helpers and the framework's. A program added
+  to the bundle must be in that list first, in a dist already installed, or
+  every dist refuses the new one; a test compares the list with what
+  `packaging/macos` puts in the bundle. Its `Info.plist`
   and `cef-version` must say what the index line says, with a higher number
   and a CEF not older. A verified dist waits under the state directory. Only
   the person's `yes` installs it (an agent can neither open nor answer the

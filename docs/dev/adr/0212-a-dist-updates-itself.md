@@ -228,6 +228,14 @@ Each its own pull request:
     Mac through `dist-install.sh`, which does not run this check. Unit tests take a stand-in
     bundle with the view helper, refuse one without it, with another Mach-O, or with the view
     helper's entitlements wrong, and pin which identifier each piece is checked as.
+  - **Fixed 2026-12-31:** the check refused every dist with ADR 0357's device helper, as its
+    list did not have `Contents/MacOS/oso-device-helper`. Now a bundle may hold it or not, as a
+    session's host (ADR 0312): where it is, a file of its own and a Mach-O, with no
+    entitlements, checked as `io.github.wakamenod.oso.device-helper` with the team and
+    `notarized`. A dist from before this takes no dist with the helper by itself:
+    `dist-install.sh` installs one over it. Unit tests now compare the list with the programs
+    `packaging/macos` names, and put a bundle its scripts assemble and sign ad hoc through the
+    check and a CEF install.
 - **Waiting:** `browser/dist/<N>/` holds `oso.app` and `waiting` (number, version, CEF,
   SHA-256), moved in whole through a `.keep-*` directory. A later check that finds it fetches
   only the index; every other `browser/dist/<N>/` goes, also once the running dist is that N.
