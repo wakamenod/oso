@@ -98,7 +98,7 @@ fn a_spaces_orchestrator_starts_on_opencode_and_not_without_what_it_is_told() {
     // Stopped and resumed, it is told the same, by files that oso looked at again.
     let stop = |app: &mut App| {
         app.send_keys(&format!("C-x b {} RET", keys(NAME)));
-        app.wait_for("its buffer", |state| state["buffer"]["name"] == NAME);
+        super::conversation(app, NAME);
         // `session-stop` asks while it works, and its reply shows before the tracker hears that its turn ended.
         app.wait_for("its turn over", |state| tracked(state) != "working");
         app.run_command("session-stop", None).unwrap();

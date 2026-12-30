@@ -6,7 +6,7 @@
 
 use oso_core::buffer::{Buffer, Mode};
 use oso_core::editor::Editor;
-use oso_core::frame::{FrameSize, Side, Way};
+use oso_core::frame::{FrameSize, Way};
 use oso_core::window::{DockSlot, WindowId};
 
 use super::{PROBLEM_ACROSS, judge_or_other, other_or_split};
@@ -108,6 +108,14 @@ fn show_a_page(editor: &mut Editor) -> WindowId {
     other
 }
 
+/// Selects the composer docked under `transcript`, and gives its window.
+fn select_the_composer(editor: &mut Editor, transcript: oso_core::buffer::BufferId) -> WindowId {
+    let composer = editor.dock_window(transcript, DockSlot::Composer).unwrap();
+    editor.select_window(composer);
+    assert_eq!(editor.window().id(), composer);
+    composer
+}
+
 /// What window `id` shows.
 fn shown(editor: &Editor, id: WindowId) -> oso_core::buffer::BufferId {
     editor.window_by_id(id).unwrap().buffer()
@@ -130,8 +138,7 @@ fn a_page_never_goes_to_a_composer_and_so_never_over_its_transcript() {
     // transcript's window either.
     let (mut editor, host) = transcript(PAGE_ACROSS);
     let session = editor.window().buffer();
-    editor.windmove(Side::Down).unwrap();
-    let composer = editor.window().id();
+    let composer = select_the_composer(&mut editor, session);
     assert_ne!(composer, host);
     let other = show_a_page(&mut editor);
     assert!(other != composer && other != host);
@@ -144,7 +151,7 @@ fn a_page_never_goes_to_a_composer_and_so_never_over_its_transcript() {
         let session = editor.window().buffer();
         let notes = editor.split_window(Way::Down, false).unwrap();
         if from_composer {
-            editor.windmove(Side::Down).unwrap();
+            select_the_composer(&mut editor, session);
         }
         assert_eq!(show_a_page(&mut editor), notes, "{from_composer}");
         assert_eq!(shown(&editor, host), session, "{from_composer}");
@@ -157,7 +164,7 @@ fn a_problem_page_beside_a_transcript_and_its_composer_splits_it_at_the_right() 
         let (mut editor, host) = transcript(PROBLEM_ACROSS + 40);
         let session = editor.window().buffer();
         if from_composer {
-            editor.windmove(Side::Down).unwrap();
+            select_the_composer(&mut editor, session);
         }
         let here = editor.window().id();
         let other = other_or_split(&mut editor, Some(PROBLEM_ACROSS)).unwrap();

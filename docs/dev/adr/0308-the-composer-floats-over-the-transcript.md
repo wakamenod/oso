@@ -664,22 +664,25 @@ The author's choices of 2026-12-19. To read back while writing, point had to lea
 - **`C-x o` counts a session as one stop:** its conversation and all that is docked in it. It comes back to
   the side used last. A side that went since, as a card answered or a composer hidden, gives way to the one
   used before it, and at last to the conversation. A session shown in two windows is two stops: what is
-  docked is in the one selected last, so `C-x o` comes to the conversation in each.
+  docked is in the one selected last, so `C-x o` comes to the conversation in each. (The side used last no longer counts: "The session as one
+  window, as amended".)
 - **Where the session is the only stop,** `C-x o` goes through its sides as before: the conversation, the
   to-do line, the card or the request's line, the composer.
 - **So with another window open, `C-x o` no longer walks onto a card, a request's line or the to-do line
-  where point was not last.** `C-c C-j`, a click and `windmove` go there, as before.
+  where point was not last.** `C-c C-j`, a click and `windmove` go there, as before. (`windmove` no longer
+  does: "The session as one window, as amended".)
 - **`C-p` and `C-n` do not cross** between the two. `i` and `C-c C-o` are as they were.
 - **The other commands on windows are unchanged** ([ADR 0170](0170-docked-windows-under-a-sessions-transcript.md),
   "Selecting and input"): `C-x 0`, `C-x 1`, the splits and what is shown in another window act on the
-  conversation's window, and `windmove` and a click go to each window.
+  conversation's window, and `windmove` and a click go to each window. (`windmove` has since changed: "The
+  session as one window, as amended".)
 - **What counts as read is unchanged** ([ADR 0182](0182-a-native-sessions-requests-in-its-conversation.md),
   "Reading"): a row scrolled into view from the composer is read by the same rule as one the wheel brought
   there, with the composer selected.
 - **An agent's `other-window`** that comes to a composer used last is undone, as any of its moves into a
-  docked window is. While a request waits in the session in front, none of its commands runs, so it
+  docked window is. (The side used last no longer counts: "The session as one window, as amended".) While a request waits in the session in front, none of its commands runs, so it
   scrolls no conversation with one.
-- **A keyboard macro** runs the same commands, so its `C-x o` goes by the side used last as it runs.
+- **A keyboard macro** runs the same commands, so its `C-x o` goes by what the session shows as it runs.
 
 `editor/windows/step.rs` in oso-core carries it out. `Editor::next_window` is the window the
 `-other-window` commands act on, no longer always the one `C-x o` selects, and
@@ -734,3 +737,34 @@ rest is this design's.
   move nothing, and turn the arrow above the composer blue. A send goes to the end, and the window follows again.
   So does the wheel down once the last row is in view, also where hiding the composer uncovered that row and the view
   has nowhere to go.
+
+## The session as one window, as amended
+
+The conversation and what floats in it look like one window, and the keys between windows now treat them so. What is
+marked so is the author's, 2026-12-29; the rest is this design's.
+
+- **`windmove` leaves the session as a whole** (the author), from the conversation or anything docked in it, for the
+  window beside it at the cursor, or says that there is none. It stops at no composer, strip or request's line.
+- **Coming into the session lands in the composer if it shows, and else in the conversation** (the author): by `windmove`,
+  by `C-x b`, by the commands that go to a session, and as the window the person was in closes (`C-x 0`, `q`, `*Spaces*`
+  or the browser area put away), from another window or buffer. One who is in the session already stays where they
+  are, also as one of two windows on the conversation closes. A click goes to where it is, and a jump to its place.
+- **A composer that sends nothing is not come into:** that of a transcript set aside while its session runs in the TUI
+  ([ADR 0165](0165-native-claude-sessions-the-route.md), part 4d). The person lands in the conversation there, though
+  the composer shows.
+- **An agent's command comes into no composer.** Its `other-window` to a session whose composer shows is undone, as any
+  of its moves into a docked window is, also where the person used the conversation last; its other commands that go
+  to a session come to the conversation.
+- **A window that closes by itself while selected,** as a terminal whose shell ends, may come into the composer too: a
+  stray key is text there, and would be a command in the conversation.
+- **A layout undone** (`winner-undo`) puts back exactly what was selected then, the composer or the conversation.
+- **From the composer to the conversation** go `C-c C-o` and a click; `C-v` and `M-v` scroll it without leaving. A
+  request's line is reached by `C-c C-j` or a click, and the strip by a click or, where the session is the only
+  window, by `C-x o`.
+- **`C-x o` with another window open takes the session as one window too** (the author, 2026-12-30): it comes in at the
+  composer if it shows, else at the conversation, and no longer at the side used last. Where the session is the only
+  window it goes on stepping through its parts, as the one key that reaches them all. Coming all the way around to the
+  session point is in, it stays there.
+- **The swaps move the whole session** (the author, 2026-12-30), from the composer or anything else docked in it as from
+  the conversation, and point stays where it was
+  ([ADR 0235](0235-swapping-windows.md)). Before, they refused in the composer.

@@ -5669,7 +5669,6 @@ pub fn oso_core::editor::Editor::delete_indentation(&mut self, bool) -> core::re
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::balance_windows(&mut self) -> bool
 pub fn oso_core::editor::Editor::delete_other_windows(&mut self) -> bool
-pub fn oso_core::editor::Editor::delete_window(&mut self) -> core::result::Result<(), oso_core::editor::SoleWindow>
 pub fn oso_core::editor::Editor::resize_window(&mut self, oso_core::frame::Way, isize) -> core::result::Result<(), oso_core::editor::CannotResize>
 pub fn oso_core::editor::Editor::select_window(&mut self, oso_core::window::WindowId)
 pub fn oso_core::editor::Editor::selected_window(&self) -> usize
@@ -5944,6 +5943,10 @@ pub fn oso_core::editor::Editor::take_agent_trim_saves(&mut self) -> alloc::vec:
 pub fn oso_core::editor::Editor::take_trim_jobs(&mut self) -> alloc::vec::Vec<oso_core::editor::TrimJob>
 pub fn oso_core::editor::Editor::trim_failed(&mut self, oso_core::editor::TrimId)
 pub fn oso_core::editor::Editor::trim_reported(&mut self, oso_core::editor::TrimReport) -> core::option::Option<oso_core::editor::TrimOutcome>
+impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::delete_window(&mut self) -> core::result::Result<(), oso_core::editor::SoleWindow>
+pub fn oso_core::editor::Editor::set_composer_idle(&mut self, oso_core::buffer::BufferId, bool)
+pub fn oso_core::editor::Editor::way_in(&self, oso_core::window::WindowId) -> oso_core::window::WindowId
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::deletes_to_level(&self) -> alloc::vec::Vec<core::option::Option<(core::ops::range::Range<usize>, alloc::string::String)>>
 impl oso_core::editor::Editor

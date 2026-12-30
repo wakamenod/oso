@@ -238,6 +238,7 @@ impl App {
             ));
         };
         let space = self.space_of_session(session);
+        let from = self.person_in();
         if let Some(at) = space
             && self.watch.spaces.current() != Some(at)
         {
@@ -261,6 +262,7 @@ impl App {
                 }
             }
         }
+        self.come_into_composer(from, buffer);
         if let Some(at) = space {
             self.watch.spaces.showed(at, Some(buffer), None);
         }

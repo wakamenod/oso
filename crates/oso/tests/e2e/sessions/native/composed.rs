@@ -173,7 +173,7 @@ fn a_send_goes_into_the_composer_escaped_and_a_reviews_question_goes_at_once() {
     flow.scratch.write("release.3", b"");
     app.send_keys("C-x b");
     app.send_keys(&format!("{} RET", keys("*claude: proj*")));
-    app.send_keys("i");
+    app.wait_for("the composer, which shows", in_composer);
     assert_eq!(composer_text(&mut app), "kept");
     let _ = app.exchange("exit", None);
     app.wait_for_exit();

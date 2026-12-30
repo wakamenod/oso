@@ -8,7 +8,7 @@
 //! Must not depend on: how a frame is drawn: the pill's and the mark's places are the drawing's
 //! to say.
 
-use oso_core::buffer::Mode;
+use oso_core::buffer::{BufferId, Mode};
 use oso_core::editor::Editor;
 use oso_core::window::{DockSlot, Window, WindowId};
 use oso_platform::window::Position;
@@ -48,6 +48,25 @@ impl App {
         if let Some(window) = window {
             self.editor.select_window(window);
         }
+    }
+
+    /// The buffer of the window the person is in: of a docked one, the transcript it is docked in.
+    pub(in crate::app) fn person_in(&self) -> BufferId {
+        let (window, _) = self.editor.tiled();
+        window.docked().map_or(window.buffer(), |(host, _)| host)
+    }
+
+    /// The person came to the session whose transcript is `transcript`, which is selected, from the
+    /// buffer `from` ([`App::person_in`]): to its composer, if they come in there
+    /// ([`Editor::way_in`]). One who was in it already stays where they are.
+    pub(in crate::app) fn come_into_composer(&mut self, from: BufferId, transcript: BufferId) {
+        let (window, _) = self.editor.tiled();
+        if from == transcript || window.buffer() != transcript {
+            return;
+        }
+        // No agent's command reaches this. One opened to agents later must carry who asked, as
+        // `runs_for_agent` is false again by the time its request is carried out.
+        self.editor.select_window(self.editor.way_in(window.id()));
     }
 
     /// A message of the person's that was not taken is in native session `key`'s composer again:

@@ -103,12 +103,12 @@ pub(super) fn sent_until(flow: &Flow, count: usize) -> Vec<String> {
     }
 }
 
-/// Selects buffer `name`.
+/// Selects buffer `name`: of a session its conversation, not the composer.
 pub(super) fn select(app: &mut crate::harness::App, name: &str) {
     app.send_keys("C-x b");
     app.send_keys(&keys(name));
     app.send_keys("RET");
-    app.wait_for(name, |state| state["buffer"]["name"] == name);
+    super::conversation(app, name);
 }
 
 /// Sends `message` from the orchestrator's composer: as its turn runs, it is queued.

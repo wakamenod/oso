@@ -384,6 +384,7 @@ fn an_output_that_waits_goes_over_a_restart_and_one_that_may_hold_a_secret_does_
     app.wait_until_ready();
     messages_say(&mut app, &["1 output that may hold a secret was not kept"]);
     app.send_keys(&format!("C-x b {} RET", keys("*claude: proj*")));
+    super::conversation(&mut app, "*claude: proj*");
     let shown = "! echo it wrote this\n  it wrote this\n  done · ";
     until(&mut app, "the row", &|state| {
         text(state).contains(shown) && !text(state).contains("hunter")
@@ -458,9 +459,7 @@ fn a_command_ends_with_its_children_by_d_by_its_buffers_kill_and_as_oso_quits() 
     app.send_keys("C-x b");
     app.send_keys(&keys("*claude: proj*"));
     app.send_keys("RET");
-    app.wait_for("the conversation", |state| {
-        state["buffer"]["name"] == "*claude: proj*"
-    });
+    super::conversation(&mut app, "*claude: proj*");
     app.send_keys("C-x 1");
 
     let beat = beats(&flow, &mut app, "by-quit");

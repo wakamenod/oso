@@ -141,6 +141,7 @@ fn a_transcript_follows_behind_its_composer_until_the_wheel_leaves_its_end() {
     app.open_file(&flow.project.join("notes.md"));
     super::end_turn(&flow, &mut app, "release.4");
     super::restart::show_transcript(&mut app);
+    super::conversation(&mut app, "*claude: proj*");
     let state = app.wait_for("the transcript's end", |state| {
         text(state).contains("reply 4 line 60.")
     });
@@ -225,11 +226,11 @@ fn in_conversation(state: &Value) -> bool {
 }
 
 /// `C-v` and `M-v` in the composer scroll the conversation, and a draft taller than its window itself;
-/// `C-x o` goes between the two while the session is alone, and beside a file comes back to the one
-/// used last (ADR 0308).
+/// `C-x o` goes between the two while the session is alone, and beside a file comes to the composer
+/// while it shows, whichever was used last, else to the conversation (ADR 0308).
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
-fn the_composer_scrolls_its_conversation_and_c_x_o_comes_back_to_it() {
+fn the_composer_scrolls_its_conversation_and_c_x_o_comes_into_it() {
     let (flow, mut app) = started("native-between");
     say(&flow, &mut app, 1, "one");
     super::end_turn(&flow, &mut app, "release.1");
@@ -253,21 +254,27 @@ fn the_composer_scrolls_its_conversation_and_c_x_o_comes_back_to_it() {
     app.wait_for("the conversation", in_conversation);
     app.send_keys("C-x o");
     app.wait_for("the composer", in_composer);
-    // The file beside the session, and back to the side used last.
+    // The file beside the session, and back.
     app.send_keys("C-x 3");
     app.open_file(&flow.project.join("notes.md"));
     let in_file = |state: &Value| state["buffer"]["name"] == "notes.md";
     app.wait_for("the file", in_file);
     app.send_keys("C-x o");
-    app.wait_for("the conversation, split from", in_conversation);
-    app.send_keys("i");
     app.wait_for("the composer", in_composer);
-    for _ in 0..2 {
-        app.send_keys("C-x o");
-        app.wait_for("the file", in_file);
-        app.send_keys("C-x o");
-        app.wait_for("the composer again", in_composer);
-    }
+    app.send_keys("C-c C-o");
+    app.wait_for("the conversation", in_conversation);
+    app.send_keys("C-x o");
+    app.wait_for("the file", in_file);
+    app.send_keys("C-x o");
+    app.wait_for("the composer, though it was not used last", in_composer);
+    app.send_keys("C-g");
+    app.wait_for("the conversation alone", in_conversation);
+    app.send_keys("C-x o");
+    app.wait_for("the file", in_file);
+    app.send_keys("C-x o");
+    app.wait_for("the conversation, its composer hidden", in_conversation);
+    app.send_keys("a");
+    app.wait_for("the composer again", in_composer);
 
     // Taller than its window, the draft scrolls itself, and `C-M-v`'s is the conversation still.
     for _ in 0..30 {

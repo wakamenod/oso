@@ -1,6 +1,6 @@
 # 0170. Docked windows under a session's transcript
 
-- Status: Accepted, amended by 0180, 0182, 0300, 0304, 0305, 0307, 0353 (no card is docked, and the request's line is above the composer's float) and 0308 (the composer floats over the transcript, reversing this ADR's choice of a dock over a float, by the author, 2026-12-13); "An empty composer's placeholder, as amended" (2026-11-24); "The composer's rules, as amended" (2026-11-24); "The composer's padding and the footer, as amended" (2026-11-24); a composer's draft is carried over a restart, by ADR 0165's "Drafts across `oso-restart`, as amended" (2026-12-15); an empty composer's placeholder names no key, and the footer is inside the composer's float while it shows, by ADR 0308's "One row under its text, as amended" (2026-12-19); `C-x o` takes a host and its docks as one stop beside another window, by ADR 0308's "Between the composer and the conversation, as amended" (2026-12-19)
+- Status: Accepted, amended by 0180, 0182, 0300, 0304, 0305, 0307, 0353 (no card is docked, and the request's line is above the composer's float) and 0308 (the composer floats over the transcript, reversing this ADR's choice of a dock over a float, by the author, 2026-12-13); "An empty composer's placeholder, as amended" (2026-11-24); "The composer's rules, as amended" (2026-11-24); "The composer's padding and the footer, as amended" (2026-11-24); a composer's draft is carried over a restart, by ADR 0165's "Drafts across `oso-restart`, as amended" (2026-12-15); an empty composer's placeholder names no key, and the footer is inside the composer's float while it shows, by ADR 0308's "One row under its text, as amended" (2026-12-19); `C-x o` takes a host and its docks as one stop beside another window, by ADR 0308's "Between the composer and the conversation, as amended" (2026-12-19); `windmove` takes a host and its docks as one window, by ADR 0308's "The session as one window, as amended" (the author, 2026-12-29)
 - Date: 2026-11-22
 
 ## Context
@@ -123,7 +123,9 @@ The facts it builds on (`frame`, `window`, `draw`):
   window's own buffer changes only by its host's `set_dock`, which takes no host docked under
   itself and no buffer docked in another slot.
 - **Up and down** (`windmove`) step from a host to its docks and back, top to bottom; down from
-  the last dock goes to the window under the host. Left and right go as the host does.
+  the last dock goes to the window under the host. Left and right go as the host does. Amended by the
+  author on 2026-12-29: each way leaves a host and its docks as one window (ADR 0308, "The session as
+  one window, as amended").
 - **The modeline:** while a docked window is selected, its host's modeline speaks for it, as
   the selected window's, with the frame's segments; a docked window's own warnings stay off
   the echo row.

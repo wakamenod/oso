@@ -3,7 +3,7 @@
 //!
 //! Must not depend on: `app` or winit; an editor with a composer docked.
 
-use oso_core::buffer::Buffer;
+use oso_core::buffer::{Buffer, Mode};
 use oso_core::command::Reach;
 use oso_core::editor::Editor;
 use oso_core::frame::{FrameSize, Way};
@@ -20,15 +20,17 @@ fn docked() -> Editor {
         columns: 80,
     });
     let host = editor.window().buffer();
-    let input = editor.add_buffer(Buffer::from_text("*compose: s*", ""));
+    let mut input = Buffer::from_text("*compose: s*", "");
+    input.set_mode(Mode::Composer);
+    let input = editor.add_buffer(input);
     editor.set_dock(host, DockSlot::Composer, Some(input));
     editor
 }
 
-/// `C-x o` comes back to the composer where the person used it last (ADR 0308): an agent's does not
-/// leave point there, as keys meant for the file would be typed in it.
+/// `C-x o` comes into a session's composer while it shows (ADR 0308): an agent's does not leave point
+/// there, as keys meant for the file would be typed in it.
 #[test]
-fn an_agents_move_to_a_session_whose_composer_was_used_last_is_undone() {
+fn an_agents_move_to_a_session_whose_composer_shows_is_undone() {
     let mut editor = docked();
     let host = editor.window().buffer();
     let composer = editor.dock_window(host, DockSlot::Composer).unwrap();

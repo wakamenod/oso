@@ -100,6 +100,7 @@ impl App {
         self.hosting.natives.map.insert(key, native);
         // As any session with a conversation opens (ADR 0308, "Called and put away, as amended").
         (self.editor).set_dock_hidden(buffer, DockSlot::Composer, true);
+        self.editor.set_composer_idle(buffer, false);
         self.mark_session_buffer(key, buffer);
         if let Some(session) = self.hosting.table.get_mut(key) {
             session.buffer = Some(buffer);
@@ -162,6 +163,8 @@ impl App {
         self.editor
             .set_mode_note(native.buffer, "in the TUI".to_owned());
         self.editor.set_footer(native.buffer, None);
+        // Its composer sends nothing now, so who comes in is not put there (ADR 0308).
+        self.editor.set_composer_idle(native.buffer, true);
         // One set aside before, whose session came back natively in a buffer of its own,
         // goes: a session keeps one transcript aside.
         if let Some(old) = self.hosting.natives.aside.insert(key, native) {

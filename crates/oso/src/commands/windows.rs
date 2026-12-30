@@ -63,7 +63,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "other-window",
-        doc: "Select another window, N windows on in cyclic order.\n\nWindows are ordered left to right, top to bottom. A negative N goes back. A session's conversation and what is docked under it, such as its composer, are one window here, entered at the side used last; where it is the only window, these are what is gone through.",
+        doc: "Select another window, N windows on in cyclic order.\n\nWindows are ordered left to right, top to bottom. A negative N goes back. A session's conversation and what is docked under it, such as its composer, are one window here, entered at the composer if it shows; where it is the only window, these are what is gone through.",
         args: ArgSpec::Count,
         reach: Reach::Look,
         run: other_window,
@@ -143,7 +143,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "windmove-swap-states-left",
-        doc: "Swap the selected window with the window to the left of it, and keep the selection on the selected window's buffer.\n\nEach window takes the other's place with its buffer, cursors, view and history; the places keep their sizes. As Emacs's windmove-swap-states-left. Refused for the Spaces side window, a docked window, a review's paired panes, and between the browser area and the other windows; two of the area's trade places in it.",
+        doc: "Swap the selected window with the window to the left of it, and keep the selection on the selected window's buffer.\n\nEach window takes the other's place with its buffer, cursors, view and history; the places keep their sizes. As Emacs's windmove-swap-states-left. From a session's composer or conversation, the whole session is swapped. Refused for the Spaces side window, a review's paired panes, and between the browser area and the other windows; two of the area's trade places in it.",
         args: ArgSpec::None,
         reach: Reach::Look,
         run: windmove_swap_states_left,
@@ -151,7 +151,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "windmove-swap-states-right",
-        doc: "Swap the selected window with the window to the right of it, and keep the selection on the selected window's buffer.\n\nEach window takes the other's place with its buffer, cursors, view and history; the places keep their sizes. As Emacs's windmove-swap-states-right. Refused for the Spaces side window, a docked window, a review's paired panes, and between the browser area and the other windows; two of the area's trade places in it.",
+        doc: "Swap the selected window with the window to the right of it, and keep the selection on the selected window's buffer.\n\nEach window takes the other's place with its buffer, cursors, view and history; the places keep their sizes. As Emacs's windmove-swap-states-right. From a session's composer or conversation, the whole session is swapped. Refused for the Spaces side window, a review's paired panes, and between the browser area and the other windows; two of the area's trade places in it.",
         args: ArgSpec::None,
         reach: Reach::Look,
         run: windmove_swap_states_right,
@@ -159,7 +159,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "windmove-swap-states-up",
-        doc: "Swap the selected window with the window above it, and keep the selection on the selected window's buffer.\n\nEach window takes the other's place with its buffer, cursors, view and history; the places keep their sizes. As Emacs's windmove-swap-states-up. Refused for the Spaces side window, a docked window, a review's paired panes, and between the browser area and the other windows; two of the area's trade places in it.",
+        doc: "Swap the selected window with the window above it, and keep the selection on the selected window's buffer.\n\nEach window takes the other's place with its buffer, cursors, view and history; the places keep their sizes. As Emacs's windmove-swap-states-up. From a session's composer or conversation, the whole session is swapped. Refused for the Spaces side window, a review's paired panes, and between the browser area and the other windows; two of the area's trade places in it.",
         args: ArgSpec::None,
         reach: Reach::Look,
         run: windmove_swap_states_up,
@@ -167,7 +167,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "windmove-swap-states-down",
-        doc: "Swap the selected window with the window below it, and keep the selection on the selected window's buffer.\n\nEach window takes the other's place with its buffer, cursors, view and history; the places keep their sizes. As Emacs's windmove-swap-states-down. Refused for the Spaces side window, a docked window, a review's paired panes, and between the browser area and the other windows; two of the area's trade places in it.",
+        doc: "Swap the selected window with the window below it, and keep the selection on the selected window's buffer.\n\nEach window takes the other's place with its buffer, cursors, view and history; the places keep their sizes. As Emacs's windmove-swap-states-down. From a session's composer or conversation, the whole session is swapped. Refused for the Spaces side window, a review's paired panes, and between the browser area and the other windows; two of the area's trade places in it.",
         args: ArgSpec::None,
         reach: Reach::Look,
         run: windmove_swap_states_down,

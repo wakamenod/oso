@@ -1,6 +1,6 @@
 # 0235. Swapping windows
 
-- Status: Accepted
+- Status: Accepted, amended 2026-12-30 (from a docked window, the session it is docked in is swapped)
 - Date: 2026-12-06
 
 ## Context
@@ -46,6 +46,10 @@ Some of oso's windows are not the tree's: the Spaces side window
   - Amended 2026-12-07 ([ADR 0234](0234-a-browser-area-at-the-frames-right.md), "Amendment
     (2026-12-07)"): two of the browser area's windows trade places in the area; a window of the
     area and one of the tree still never do.
+  - Amended 2026-12-30 (the author; [ADR 0308](0308-the-composer-floats-over-the-transcript.md), "The
+    session as one window, as amended"): from a session's composer, or anything else docked in its
+    conversation, the whole session trades places with the window beside it, and point stays where it
+    was. A docked window by itself still never trades places.
 - **Inside a prompt** the commands say "Can't swap window with the minibuffer", as Emacs's do.
 - **Public API:** `Editor::windmove_swap_states(&mut self, Side) -> Result<(), NoWindow>`, the
   refusal being ADR 0112's `NoWindow`. No new public module.

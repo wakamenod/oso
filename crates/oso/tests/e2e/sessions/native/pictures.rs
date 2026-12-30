@@ -379,9 +379,7 @@ fn a_pictures_label_shows_its_file_is_kept_private_and_ret_opens_it() {
     // A picture whose file is gone says so, and opens no empty buffer in its place.
     fs::remove_file(&files[1]).unwrap();
     app.send_keys("C-x o");
-    app.wait_for("the session again", |state| {
-        state["buffer"]["name"] == "*claude: proj*"
-    });
+    super::conversation(&mut app, "*claude: proj*");
     let label = (shown.lines())
         .position(|line| line.starts_with("  image · u-1-0.png"))
         .unwrap();

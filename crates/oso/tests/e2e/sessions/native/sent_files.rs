@@ -131,9 +131,7 @@ fn a_sent_picture_shows_kept_privately_and_a_sent_files_card_opens() {
     let windows = state["windows"].as_array().map_or(0, Vec::len);
     assert!(windows >= 2, "beside the session: {state}");
     app.send_keys("C-x o");
-    app.wait_for("the session again", |state| {
-        state["buffer"]["name"] == "*claude: proj*"
-    });
+    super::conversation(&mut app, "*claude: proj*");
 
     // The turn ends and folds: the caption and the picture stay under its line.
     flow.scratch.write("after.jsonl", after().as_bytes());

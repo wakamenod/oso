@@ -59,6 +59,8 @@ pub(in crate::editor) struct Docks {
     wanted: Vec<(WindowId, usize)>,
     /// The docked windows the person hid (ADR 0308).
     hidden: Vec<WindowId>,
+    /// The hosts whose composer sends nothing: the person is not come into it ([`Editor::set_composer_idle`]).
+    pub(in crate::editor) idle: Vec<BufferId>,
     /// The hosts whose composer's draft takes something with it (ADR 0373).
     attached: Vec<BufferId>,
     /// The hosts whose session reads the file an `@PATH` in a message names (ADR 0373).

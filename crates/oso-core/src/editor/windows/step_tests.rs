@@ -66,59 +66,59 @@ fn alone_a_session_is_gone_through_side_by_side() {
     assert_eq!(editor.next_window(), None);
 }
 
+/// Whatever part of it was used last, `C-x o` comes to the composer while it shows, else to the
+/// conversation, as `windmove` does.
 #[test]
-fn beside_another_window_a_session_is_one_stop_at_the_side_used_last() {
-    let (mut editor, host, [conversation, composer, _, card]) = session();
-    let file = editor.split_window(Way::Across, false).unwrap();
-    let notes = editor.add_buffer(Buffer::from_text("notes", "n\n"));
-    editor.show_in(file, notes);
-    // Never used, the docks are not come to.
-    assert_eq!(on(&mut editor, 1), file);
-    assert_eq!(on(&mut editor, 1), conversation);
-    for side in [composer, card, conversation, composer] {
-        editor.select_window(side);
-        for count in [1, -1, 3] {
-            assert_eq!(on(&mut editor, count), file);
-            assert_eq!(on(&mut editor, count), side, "by {count}");
+fn beside_another_window_a_session_is_one_stop_come_into_at_its_composer() {
+    let (mut editor, host, [conversation, composer, strip, card], file) = beside_a_file();
+    for (hidden, to) in [(false, composer), (true, conversation)] {
+        editor.set_dock_hidden(host, DockSlot::Composer, hidden);
+        for part in [conversation, strip, card, to] {
+            for count in [1, -1, 3] {
+                editor.select_window(part);
+                assert_eq!(on(&mut editor, count), file);
+                assert_eq!(on(&mut editor, count), to, "{hidden}, by {count}");
+            }
+            // All the way around, it stays where it is.
+            editor.select_window(part);
+            assert_eq!(on(&mut editor, 2), part);
         }
-        assert_eq!(on(&mut editor, 2), side);
     }
-    // A composer hidden since is no place to come back to.
-    assert_eq!(on(&mut editor, 1), file);
-    editor.set_dock_hidden(host, DockSlot::Composer, true);
-    assert_eq!(on(&mut editor, 1), conversation);
 }
 
 #[test]
-fn two_sessions_are_come_back_to_each_at_its_own_side() {
+fn of_two_sessions_each_is_come_into_by_what_it_shows() {
     let (mut editor, _, [first, composer, ..]) = session();
     let second = editor.split_window(Way::Across, false).unwrap();
     let host = editor.add_native_session_buffer("*claude: t*");
     editor.show_in(second, host);
-    let draft = editor.add_buffer(Buffer::from_text("*compose: t*", ""));
+    let mut draft = Buffer::from_text("*compose: t*", "");
+    draft.set_mode(Mode::Composer);
+    let draft = editor.add_buffer(draft);
     editor.set_dock(host, DockSlot::Composer, Some(draft));
-    editor.select_window(composer);
-    assert_eq!(on(&mut editor, 1), second);
-    assert_eq!(on(&mut editor, 1), composer);
     let its = editor.dock_window(host, DockSlot::Composer).unwrap();
-    editor.select_window(its);
     editor.select_window(first);
     assert_eq!(on(&mut editor, 1), its);
-    assert_eq!(on(&mut editor, 1), first);
+    assert_eq!(on(&mut editor, 1), composer);
+    editor.set_dock_hidden(host, DockSlot::Composer, true);
+    assert_eq!(on(&mut editor, 1), second);
+    assert_eq!(on(&mut editor, 1), composer);
 }
 
-/// From the side window, `C-x o` goes back to the side used last; the other window of either is the
+/// From the side window, `C-x o` goes to the session at its composer; the other window of either is the
 /// conversation (ADR 0121, ADR 0190).
 #[test]
-fn from_the_side_window_the_composer_used_last_is_come_back_to() {
-    let (mut editor, _, [conversation, composer, ..]) = session();
-    editor.select_window(composer);
+fn from_the_side_window_a_session_is_come_into_at_its_composer() {
+    let (mut editor, host, [conversation, composer, ..]) = session();
     let list = editor.add_internal_buffer("*Spaces*", Mode::Sessions);
     let side = editor.show_side_window(list, 32);
-    editor.select_window(side);
-    assert_eq!(selected(&editor), side);
-    assert_eq!(editor.next_window(), Some(conversation));
-    assert_eq!(on(&mut editor, 1), composer);
+    for (hidden, to) in [(false, composer), (true, conversation)] {
+        editor.set_dock_hidden(host, DockSlot::Composer, hidden);
+        editor.select_window(side);
+        assert_eq!(selected(&editor), side);
+        assert_eq!(editor.next_window(), Some(conversation));
+        assert_eq!(on(&mut editor, 1), to);
+    }
 }
 
 #[test]
@@ -133,7 +133,7 @@ fn the_other_window_of_a_session_is_its_conversation() {
         editor.select_window(dock);
         assert_eq!(editor.next_window(), Some(conversation));
     }
-    // The composer used last, a file's is the conversation.
+    // From the composer to a file, the file's is the conversation.
     editor.select_window(composer);
     editor.select_window(file);
     assert_eq!(editor.next_window(), Some(conversation));
@@ -148,24 +148,6 @@ fn beside_a_file() -> (Editor, BufferId, [WindowId; 4], WindowId) {
     let notes = editor.add_buffer(Buffer::from_text("notes", "n\n"));
     editor.show_in(file, notes);
     (editor, host, windows, file)
-}
-
-/// A card answered or a to-do line closed while the person was elsewhere: the side used before it.
-#[test]
-fn a_side_that_went_is_not_come_back_to() {
-    for slot in [DockSlot::Request, DockSlot::Strip] {
-        for (before, used) in [(0, false), (1, true)] {
-            let (mut editor, host, windows, file) = beside_a_file();
-            if used {
-                editor.select_window(windows[before]);
-            }
-            let dock = editor.dock_window(host, slot).unwrap();
-            editor.select_window(dock);
-            editor.select_window(file);
-            editor.set_dock(host, slot, None);
-            assert_eq!(on(&mut editor, 1), windows[before], "{slot:?}");
-        }
-    }
 }
 
 /// A session in two windows is two stops: its docks go to the one selected last, and `C-x o` comes to

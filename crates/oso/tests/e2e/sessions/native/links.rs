@@ -89,7 +89,7 @@ fn ret_opens_the_file_a_reply_names_and_copies_an_http_address() {
     assert!(text(&state).contains("three"), "{state}");
     // The transcript is still shown, in the other window.
     app.send_keys("C-x o");
-    app.wait_for("back in the transcript", in_transcript);
+    super::conversation(&mut app, "*claude: proj*");
 
     // A file that is not there opens nothing: point stays in the transcript, where the next
     // search finds the address, and no buffer of it is made (checked at the end).
@@ -157,7 +157,7 @@ fn ret_offers_the_files_a_short_name_may_be_and_remembers_the_pick() {
 
     // The next `RET` opens it at once.
     app.send_keys("C-x o");
-    app.wait_for("back in the transcript", in_transcript);
+    super::conversation(&mut app, "*claude: proj*");
     app.send_keys("C-x 1 RET");
     let state = app.wait_for("the file again", |state| {
         state["buffer"]["name"] == "c.rs" && text(state).contains("bee")
