@@ -22,7 +22,7 @@ fn the_question_names_the_font_its_theme_its_size_and_both_places() {
 #[test]
 fn only_the_first_of_a_theme_s_several_families_has_a_package() {
     let mut families = Vec::new();
-    for theme in oso_render::theme::themes() {
+    for theme in oso_render::theme::sources() {
         let Some((first, others)) = theme.fonts().split_first() else {
             continue;
         };

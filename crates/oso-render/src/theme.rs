@@ -12,13 +12,15 @@ mod borrowed;
 mod edges;
 mod faces;
 mod fonts;
+mod made;
 mod order;
 mod palettes;
 mod sources;
 
+pub(crate) use made::Made;
 use order::{FACES, index};
 use palettes::Name;
-use sources::{SOURCES, Source};
+pub use sources::{Source, sources};
 
 /// Whether a theme is drawn on a dark background or a light one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -159,10 +161,6 @@ pub struct Theme {
     inactive_cap: [f32; FACES.len()],
     panel: FloatStyle,
     text: TextGamma,
-    terminal: TerminalPalette,
-    /// A float's background in sRGB bytes, for the host's pictures drawn on it (ADR 0253).
-    float_background: [u8; 3],
-    fonts: &'static [&'static str],
 }
 
 impl Theme {
@@ -173,23 +171,6 @@ impl Theme {
 
     pub fn kind(&self) -> Kind {
         self.kind
-    }
-
-    /// The font families it asks for its text, the first installed one to be used; none where
-    /// it leaves the font to the settings (ADR 0376).
-    pub fn fonts(&self) -> &'static [&'static str] {
-        self.fonts
-    }
-
-    /// Its colours as a terminal's engine is given them (ADR 0120).
-    pub fn terminal_palette(&self) -> TerminalPalette {
-        self.terminal
-    }
-
-    /// A float's background, in sRGB bytes: what the list of pages' icons are measured against
-    /// (ADR 0253, "Icons").
-    pub fn float_background(&self) -> [u8; 3] {
-        self.float_background
     }
 
     /// `face`'s foreground and background in sRGB bytes: for what oso draws outside its
@@ -268,15 +249,6 @@ impl Theme {
             FACES.map(|face| (source.palette)(pick((source.faces)(face))).linear())
         };
         let palette = |name| (source.palette)(name).linear();
-        let bytes = |face, pick: fn((Name, Name)) -> Name| {
-            (source.palette)(pick((source.faces)(face))).bytes()
-        };
-        let terminal = TerminalPalette {
-            foreground: bytes(Face::Text, |(fg, _)| fg),
-            background: bytes(Face::Text, |(_, bg)| bg),
-            cursor: bytes(Face::Cursor, |(_, bg)| bg),
-            ansi: TERMINAL.map(|face| bytes(face, |(fg, _)| fg)),
-        };
         let faded = FACES.map(|face| faded(source, face));
         let inactive_cap = FACES.map(|face| inactive_cap(source, face));
         let mut foreground = colors(|(fg, _)| fg);
@@ -299,9 +271,6 @@ impl Theme {
                 ..SIZES
             },
             text: source.text,
-            terminal,
-            float_background: bytes(Face::Float, |(_, bg)| bg),
-            fonts: source.fonts,
         }
     }
 }
@@ -517,10 +486,12 @@ pub(crate) const SYNTAX_FILLS: [Face; 40] = [
     Face::GitUncommitted,
 ];
 
-/// The built-in themes, the default first, in linear colours. The renderer makes them once and
-/// keeps them: there is no global state (ADR 0038).
-pub fn themes() -> Vec<Theme> {
-    SOURCES.iter().map(Theme::resolve).collect()
+/// The built-in themes, the default first, in linear colours, for the tests. It takes about
+/// 0.6 ms a theme, so the renderer makes only those it draws in ([`Made`]), and the host asks
+/// [`sources`] for what it wants of them.
+#[cfg(test)]
+pub(crate) fn themes() -> Vec<Theme> {
+    sources().iter().map(Theme::resolve).collect()
 }
 
 /// An sRGB value in linear light.
@@ -1628,7 +1599,7 @@ pub(crate) mod tests {
     /// the palette's, in sRGB bytes.
     #[test]
     fn a_face_s_colours_are_given_in_the_srgb_bytes_its_theme_names() {
-        for source in &SOURCES {
+        for source in sources() {
             let theme = Theme::resolve(source);
             for face in [Face::Text, Face::Float, Face::Warning, Face::Modeline] {
                 let (fg, bg) = (source.faces)(face);
@@ -1644,7 +1615,7 @@ pub(crate) mod tests {
 
     #[test]
     fn a_float_s_background_is_given_in_srgb_bytes() {
-        let backgrounds: Vec<_> = themes().iter().map(Theme::float_background).collect();
+        let backgrounds: Vec<_> = sources().iter().map(Source::float_background).collect();
         assert_eq!(
             backgrounds,
             [
@@ -2616,8 +2587,8 @@ pub(crate) mod tests {
     #[test]
     fn a_terminal_palette_is_the_faces_colours() {
         let linear = |[r, g, b]: [u8; 3]| rgb(u32::from_be_bytes([0, r, g, b])).linear();
-        for theme in &themes() {
-            let palette = theme.terminal_palette();
+        for (theme, source) in themes().iter().zip(sources()) {
+            let palette = source.terminal_palette();
             let name = theme.name();
             assert_eq!(
                 linear(palette.foreground),
@@ -2639,7 +2610,7 @@ pub(crate) mod tests {
                 assert_eq!(linear(*colour), theme.foreground(face), "{name}: {face:?}");
             }
         }
-        let dark = themes()[0].terminal_palette();
+        let dark = sources()[0].terminal_palette();
         assert_eq!(dark.background, [0x0d, 0x0e, 0x12]);
         assert_eq!(dark.ansi[1], [0xff, 0x8f, 0x87]);
     }

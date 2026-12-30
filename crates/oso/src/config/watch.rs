@@ -218,7 +218,7 @@ fn watch(file: &Path, mut rules: Option<RulesWatch>, mut claude: ClaudeWatch, sh
     let defaults = bindings::global_keymap(&registry);
     let session = bindings::session_keymap(&registry);
     let menus = bindings::built_in_menus(&registry);
-    let themes: Vec<&str> = oso_render::theme::themes()
+    let themes: Vec<&str> = oso_render::theme::sources()
         .iter()
         .map(|theme| theme.name())
         .collect();

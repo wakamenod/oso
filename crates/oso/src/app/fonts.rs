@@ -55,14 +55,14 @@ pub(super) struct Fonts {
 }
 
 impl Fonts {
-    /// No font chosen or configured, with those the renderer's `themes` name.
-    pub(super) fn named_by(themes: &[oso_render::theme::Theme]) -> Self {
-        let families = |theme: &oso_render::theme::Theme| -> Families {
+    /// No font chosen or configured, with those the renderer's themes name.
+    pub(super) fn named() -> Self {
+        let families = |theme: &oso_render::theme::Source| -> Families {
             let named = theme.fonts();
             (!named.is_empty()).then(|| named.iter().map(|&family| family.to_owned()).collect())
         };
         Self {
-            themes: themes.iter().map(families).collect(),
+            themes: oso_render::theme::sources().iter().map(families).collect(),
             ..Self::default()
         }
     }
@@ -471,8 +471,8 @@ mod tests {
 
     #[test]
     fn every_theme_of_the_renderer_has_the_font_it_names() {
-        let themes = oso_render::theme::themes();
-        let fonts = Fonts::named_by(&themes);
+        let themes = oso_render::theme::sources();
+        let fonts = Fonts::named();
         assert_eq!(fonts.themes.len(), themes.len());
         for (theme, families) in themes.iter().zip(&fonts.themes) {
             let own = ["dark", "light", "dusk"].contains(&theme.name());
