@@ -10,9 +10,9 @@
 //! outside any string or comment, at most [`LINE_LOOKBACK`] back from the line; the lines of one
 //! command share one pass, in order, and at most [`COMMAND_READ`] across all of them. Past
 //! either, a new line takes the indentation of the nearest non-blank line before it (in the
-//! languages of brackets and tags, and in Blade, Ruby, C, C++, Bash, Dart, Swift, Python, Haskell, SQL, Java, Kotlin, Groovy, Objective-C and XML, a level more
+//! languages of brackets and tags, and in Blade, Ruby, C, C++, Bash, Dart, Swift, Python, Haskell, OCaml, SQL, Java, Kotlin, Groovy, Objective-C and XML, a level more
 //! after an opener and one less before a closer, ADR 0164, ADR 0215, ADR 0343, ADR 0346, ADR 0347,
-//! ADR 0348, ADR 0356, ADR 0359, ADR 0362, ADR 0363, ADR 0364 and ADR 0372), and an existing line keeps its own.
+//! ADR 0348, ADR 0356, ADR 0359, ADR 0362, ADR 0363, ADR 0364, ADR 0372 and ADR 0378), and an existing line keeps its own.
 
 mod bash;
 mod blade;
@@ -29,6 +29,7 @@ mod literate;
 mod makefile;
 mod markdown;
 mod nesting;
+mod ocaml;
 mod org;
 mod org_src;
 mod origin;
@@ -403,6 +404,12 @@ pub fn haskell(
     pass::answers::<haskell::Haskell>(rope, settings, lines, budget)
 }
 
+/// The answers of OCaml's rules for `lines`, as [`rust`] (ADR 0378), as `ocamlformat` writes: one level in for what
+/// a word opens, a `match` arm's body two, or as the arms before it, and a line in a string kept.
+pub fn ocaml(rope: &Rope, settings: Settings, lines: &[Line], budget: &mut Budget) -> Vec<Answer> {
+    pass::answers::<ocaml::Ocaml>(rope, settings, lines, budget)
+}
+
 /// The answers for `lines` of a literate Haskell file, as [`rust`] (ADR 0375, step 7): Haskell's in its code, in columns
 /// counted from where a line's code starts, and [`fundamental`]'s for a new line in its prose.
 pub fn literate(
@@ -547,6 +554,8 @@ mod fixed_point;
 #[cfg(test)]
 mod nesting_tests;
 #[cfg(test)]
+mod ocaml_tests;
+#[cfg(test)]
 mod php_tests;
 #[cfg(test)]
 mod python_tests;
@@ -568,6 +577,7 @@ pub(crate) use makefile::{
     untabbed as untabbed_recipe_lines,
 };
 pub(crate) use nesting::{is_void, tag_name_of};
+pub(crate) use ocaml::starts_with_closing_word as ocaml_starts_with_closing_word;
 pub(crate) use org_src::{CodeLine, Native, code_line, region_blocks};
 pub(crate) use pass::MAX_COLUMN;
 pub(crate) use places::{PlacesOf, haskell_places, python_places};
