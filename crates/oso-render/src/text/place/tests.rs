@@ -46,7 +46,7 @@ fn layout() -> Layout {
 }
 
 fn theme() -> Theme {
-    crate::theme::themes()[0]
+    crate::theme::theme_at(0)
 }
 
 fn glyph(column: usize) -> PlacedGlyph {

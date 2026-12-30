@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use oso_core::rope::Rope;
 use oso_core::syntax::{DefunKind, Splice};
 
-use super::super::highlight_tests::highlighted;
+use super::super::highlight_tests::{highlighted, highlighted_with};
 use super::super::tests::{LONG, apply};
 use super::super::{Document, Highlighted, wall};
 use crate::language::Language;

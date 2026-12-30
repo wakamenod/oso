@@ -7,7 +7,7 @@ use super::*;
 use crate::pane::{DeviceFrame, DeviceView, PaneContent, PaneImage, Picture};
 use crate::scene::Scene;
 use crate::scene::tests::{FakeAtlas, LIMITS, build, pane, rect};
-use crate::theme::themes;
+use crate::theme::theme_at;
 
 /// The orange boxes for this place on a device's picture, and the screen.
 fn drawn(agent: Option<[u32; 4]>) -> (Vec<Rect>, usize, [f32; 4]) {
@@ -30,7 +30,7 @@ fn drawn(agent: Option<[u32; 4]>) -> (Vec<Rect>, usize, [f32; 4]) {
         agent,
     };
     let device = pane(0, rect(0, 0, 20, 40), 0, PaneContent::Device(view));
-    let mut scene = Scene::new(LIMITS, themes()[0]);
+    let mut scene = Scene::new(LIMITS, theme_at(0));
     build(&mut scene, &[device], &mut FakeAtlas::default());
     let ours = (scene.rects().iter())
         .filter(|rect| rect.color == colour(RING))

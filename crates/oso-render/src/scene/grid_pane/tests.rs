@@ -295,7 +295,7 @@ fn a_switch_of_theme_recolours_cells_and_shapes_nothing() {
     let panes = [grid_pane(rect(0, 0, 1, 10), grid(&rows, None))];
     let mut scene = Scene::new(LIMITS, theme());
     build(&mut scene, &panes, &mut FakeAtlas::default());
-    let light = crate::theme::themes()[1];
+    let light = crate::theme::theme_at(1);
     scene.set_theme(light);
     let system = build(&mut scene, &panes, &mut FakeAtlas::default());
     assert!(system.shaped.is_empty());

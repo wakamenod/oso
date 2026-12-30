@@ -188,7 +188,7 @@ mod tests {
     use crate::pane::{DeviceFrame, DeviceView, Face, PaneContent, PaneImage, Picture, Span};
     use crate::scene::Scene;
     use crate::scene::tests::{FakeAtlas, LIMITS, build, pane, rect};
-    use crate::theme::themes;
+    use crate::theme::{sources, theme_at};
 
     /// A pane of 20 rows of 20 px by 40 cells of 10 and what it draws in the theme at `theme`.
     fn drawn(theme: usize, image: Option<&Picture>, dim: f32) -> Scene {
@@ -217,14 +217,14 @@ mod tests {
         };
         let mut device = pane(0, rect(0, 0, 20, 40), 0, PaneContent::Device(view));
         device.dim = dim;
-        let mut scene = Scene::new(LIMITS, themes()[theme]);
+        let mut scene = Scene::new(LIMITS, theme_at(theme));
         build(&mut scene, &[device], &mut FakeAtlas::default());
         scene
     }
 
     #[test]
     fn an_empty_screen_is_dark_with_light_words_in_every_theme_and_in_a_window_not_in_use() {
-        for theme in 0..themes().len() {
+        for theme in 0..sources().len() {
             for dim in [0.0, 0.3] {
                 let scene = drawn(theme, None, dim);
                 let [frame, screen] = scene.rounded() else {
@@ -310,7 +310,7 @@ mod tests {
                 agent: None,
             };
             let device = pane(0, rect(0, 0, 20, 40), 0, PaneContent::Device(view));
-            let mut scene = Scene::new(LIMITS, themes()[0]);
+            let mut scene = Scene::new(LIMITS, theme_at(0));
             build(&mut scene, &[device], &mut FakeAtlas::default());
             scene
         };

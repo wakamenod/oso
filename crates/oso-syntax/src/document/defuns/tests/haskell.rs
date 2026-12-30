@@ -6,7 +6,7 @@ use oso_core::rope::Rope;
 use oso_core::syntax::DefunKind::{Function, Implementation, Interface, Method, Type};
 use oso_core::syntax::Splice;
 
-use super::{highlighted, named, of};
+use super::{highlighted, highlighted_with, named, of};
 use crate::document::tests::LONG;
 use crate::document::{Document, wall};
 use crate::language::Language;
@@ -99,6 +99,7 @@ fn an_edit_between_haskell_equations_joins_and_parts_them() {
 /// not, and whether an edit cut the text off there or it is read anew.
 #[test]
 fn a_block_comment_at_the_end_is_in_no_haskell_definition() {
+    let mut queries = Queries::new();
     for definition in [
         "class I a where",
         "class I a where\n  j :: a",
@@ -113,15 +114,15 @@ fn a_block_comment_at_the_end_is_in_no_haskell_definition() {
             ];
             for text in ends {
                 let whole = format!("{text}  k = l\n\nm = n\n");
-                let mut edited = highlighted(Language::Haskell, &whole);
+                let mut edited = highlighted_with(&mut queries, Language::Haskell, &whole);
                 let splice = Splice {
                     start: text.len(),
                     old_len: whole.len() - text.len(),
                     new_len: 0,
                 };
                 edited.edit(&[splice], &Rope::from(text.as_str()));
-                edited.highlight(&mut Queries::new(), &[], LONG, wall);
-                let anew = highlighted(Language::Haskell, &text);
+                edited.highlight(&mut queries, &[], LONG, wall);
+                let anew = highlighted_with(&mut queries, Language::Haskell, &text);
                 assert_eq!(texts(&edited)[0], definition, "edited: {text:?}");
                 assert_eq!(texts(&anew)[0], definition, "anew: {text:?}");
             }

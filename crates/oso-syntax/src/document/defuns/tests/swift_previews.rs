@@ -4,8 +4,9 @@
 
 use oso_core::syntax::DefunKind::{Function, Method, Preview, Type};
 
-use super::{highlighted, named, of};
+use super::{highlighted, highlighted_with, named, of};
 use crate::language::Language;
+use crate::queries::Queries;
 
 /// A preview has its first string without a label as its name, as it is written, or none. A
 /// `PreviewProvider` is named by its type, and other macros and types are what they were.
@@ -45,6 +46,7 @@ fn swift_previews() {
 #[test]
 fn a_swift_preview_that_ends_the_file_is_whole() {
     let before = "struct A {}\n\n";
+    let mut queries = Queries::new();
     for preview in [
         "#Preview(\"Card\") { Card() }",
         "#Preview(\"Card\", traits: .portrait) {\n    Card()\n}",
@@ -52,7 +54,11 @@ fn a_swift_preview_that_ends_the_file_is_whole() {
         "#Preview(\"Card\")",
     ] {
         for after in ["", " ", " // end", "\n", "\n\nstruct B {}\n"] {
-            let document = highlighted(Language::Swift, &format!("{before}{preview}{after}"));
+            let document = highlighted_with(
+                &mut queries,
+                Language::Swift,
+                &format!("{before}{preview}{after}"),
+            );
             let found: Vec<_> = (document.defuns().iter())
                 .filter(|defun| defun.kind == Preview)
                 .map(|defun| defun.range.clone())
@@ -81,9 +87,11 @@ fn an_unfinished_swift_preview_leaves_the_other_definitions() {
     let above = of(&[(Type, "A"), (Method, "f")]);
     let below = of(&[(Type, "B"), (Function, "g")]);
     let typed = "#Preview(\"Card\", traits: .portrait) { Card() }";
+    let mut queries = Queries::new();
     for end in 0..=typed.len() {
         let typed = &typed[..end];
-        let names = named(&highlighted(
+        let names = named(&highlighted_with(
+            &mut queries,
             Language::Swift,
             &format!("{before}{typed}{after}"),
         ));
@@ -102,7 +110,7 @@ fn an_unfinished_swift_preview_leaves_the_other_definitions() {
             closers = format!("{}{closers}", close.to_string().repeat(left));
         }
         let text = format!("{before}{typed}{quote}{closers}{after}");
-        let names = named(&highlighted(Language::Swift, &text));
+        let names = named(&highlighted_with(&mut queries, Language::Swift, &text));
         assert_eq!(names[..2], above, "{typed:?}");
         assert_eq!(names[names.len() - 2..], below, "{typed:?}");
     }

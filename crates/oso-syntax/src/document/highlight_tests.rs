@@ -17,9 +17,16 @@ use crate::queries::Queries;
 
 /// A document of `text`, highlighted to the end.
 pub(super) fn highlighted(language: Language, text: &str) -> Document {
+    highlighted_with(&mut Queries::new(), language, text)
+}
+
+/// As [`highlighted`], a new document read from nothing, for a test that reads many texts:
+/// `queries` are compiled at their first use and kept, as the worker keeps them. Compiling a
+/// large grammar's takes far longer than reading a short text.
+pub(super) fn highlighted_with(queries: &mut Queries, language: Language, text: &str) -> Document {
     let mut document = Document::with_long_lines(language, Rope::from(text));
     assert_eq!(
-        document.highlight(&mut Queries::new(), &[], LONG, wall),
+        document.highlight(queries, &[], LONG, wall),
         Highlighted::Done
     );
     document

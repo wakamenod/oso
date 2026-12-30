@@ -4,8 +4,9 @@
 
 use oso_core::syntax::DefunKind::{Annotation, Function, Mark, Method, Preview, Type};
 
-use super::{defuns, highlighted, named, of};
+use super::{defuns, highlighted, highlighted_with, named, of};
 use crate::language::Language;
+use crate::queries::Queries;
 
 /// A function with `@Preview` is a preview, by its own name, with or without arguments, after or
 /// before other annotations, qualified, in a class, and once with several of them. So is one with
@@ -130,6 +131,7 @@ fn an_unfinished_kotlin_preview_leaves_the_other_definitions() {
         "\n\nclass B {}\n\nfun g() {}\n",
     );
     let typed = "@Preview(name = \"Card\", widthDp = 320)\n@Composable\nfun P() { Card() }";
+    let mut queries = Queries::new();
     for end in 0..=typed.len() {
         let typed = &typed[..end];
         let quote = if typed.matches('"').count() == 1 {
@@ -143,7 +145,7 @@ fn an_unfinished_kotlin_preview_leaves_the_other_definitions() {
             closers = format!("{}{closers}", close.to_string().repeat(left));
         }
         let text = format!("{before}{typed}{quote}{closers}{after}");
-        let names = named(&highlighted(Language::Kotlin, &text));
+        let names = named(&highlighted_with(&mut queries, Language::Kotlin, &text));
         assert_eq!(names[..2], of(&[(Type, "A"), (Method, "f")]), "{typed:?}");
         if typed.ends_with('@') || (typed.contains("fun") && !typed.contains("P(")) {
             continue;
