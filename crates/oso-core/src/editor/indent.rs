@@ -122,7 +122,7 @@ type Rules = fn(&Rope, Settings, &[Line], &mut Budget) -> Vec<Answer>;
 /// tags, Ruby's, C's, C++'s and Bash's (ADR 0215), Dart's (ADR 0343), Swift's (ADR 0346),
 /// PHP's (ADR 0366), Vue's (ADR 0367), Blade's (ADR 0372), Java's (ADR 0356), Kotlin's (ADR 0359), Groovy's (ADR 0363),
 /// Objective-C's (ADR 0364), XML's (ADR 0362),
-/// SQL's (ADR 0348), Dockerfiles' and Justfiles' (ADR 0349), and Python's, which move only lines that go on with a statement (ADR 0347). Markdown's, YAML's and
+/// OCaml's (ADR 0378), SQL's (ADR 0348), Dockerfiles' and Justfiles' (ADR 0349), and Python's, which move only lines that go on with a statement (ADR 0347). Markdown's, YAML's and
 /// Python's `TAB` cycle through their stops instead, and Fundamental mode keeps the tab stops.
 fn reindenting(buffer: &Buffer) -> Option<Rules> {
     let language = matches!(
@@ -153,6 +153,7 @@ fn reindenting(buffer: &Buffer) -> Option<Rules> {
             | Mode::Python
             | Mode::Haskell
             | Mode::LiterateHaskell
+            | Mode::Ocaml
             | Mode::Sql
             | Mode::Dockerfile
             | Mode::Just
@@ -172,6 +173,7 @@ fn org_rules(buffer: &Buffer) -> Option<Rules> {
 /// a middle word such as `then` or `;;` (ADR 0215), as Emacs's `electric-indent-mode`
 /// reindents it; in Python with `else`, `case` or their kin (ADR 0347); in SQL
 /// with a clause's word such as `FROM`, or a block's (ADR 0348);
+/// in OCaml with `|`, `end`, `in` or their kin (ADR 0378);
 /// in Blade with an `@endif`, an `@else` or their kin (ADR 0372).
 fn closing_words(mode: Mode) -> Option<fn(&[u8]) -> bool> {
     match mode {
@@ -179,6 +181,7 @@ fn closing_words(mode: Mode) -> Option<fn(&[u8]) -> bool> {
         Mode::Bash => Some(indent::bash_starts_with_closing_word),
         Mode::Python => Some(indent::python_may_start_with_clause),
         Mode::Sql => Some(indent::sql_starts_with_closing_word),
+        Mode::Ocaml => Some(indent::ocaml_starts_with_closing_word),
         Mode::Blade => Some(indent::blade_starts_with_closing_word),
         _ => None,
     }
@@ -455,6 +458,8 @@ mod kotlin_tests;
 mod languages_tests;
 #[cfg(test)]
 mod objc_tests;
+#[cfg(test)]
+mod ocaml_tests;
 #[cfg(test)]
 mod open_line_tests;
 #[cfg(test)]

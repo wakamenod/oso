@@ -1,6 +1,6 @@
 //! OCaml's keys in the running app (ADR 0378): `C-c C-a` goes from an implementation to its interface and
 //! back, and makes no file; `*` makes a comment of an empty pair. The moves by defun, `imenu` and the
-//! agent's `outline` have the grammar's items.
+//! agent's `outline` have the grammar's items. `RET` and `TAB` go by the mode's rules.
 //!
 //! Must not depend on: OCaml or its server installed.
 
@@ -80,5 +80,33 @@ fn the_grammars_items_are_moved_by_and_listed() {
             "{}: ocaml, 3 lines, 3 definitions\n3-3 module Tide\n  3-3 const depth\n  3-3 fn up\n",
             file.display()
         )
+    );
+}
+
+/// A `match` typed with `RET` alone, then a line put right with `TAB`.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_match_typed_with_ret_stands_where_it_should() {
+    let scratch = Scratch::new("ocaml-indent");
+    let file = scratch.write("tide.ml", b"let up x =\n  match x with");
+    let mut app = App::start(Some(&file), scratch.path());
+    app.wait_until_ready();
+
+    app.send_keys("M-> RET | SPC 0 SPC - > RET 1 RET");
+    // The bar goes back below the one before when `RET` leaves its line.
+    app.send_keys("| SPC _ SPC - > RET 2 C-a TAB");
+    let state = app.state();
+    assert_eq!(state["cursor"]["row"], 5);
+    let rows = app.call("get-text", Some(json!({ "start_row": 0, "rows": 6 })))["rows"].clone();
+    assert_eq!(
+        rows,
+        json!([
+            "let up x =",
+            "  match x with",
+            "  | 0 ->",
+            "      1",
+            "  | _ ->",
+            "      2"
+        ])
     );
 }

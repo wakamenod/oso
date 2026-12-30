@@ -1,6 +1,6 @@
 # 0378. OCaml
 
-- Status: Accepted (the author, 2026-12-30), with the answers below. Steps 1 and 2 are built.
+- Status: Accepted (the author, 2026-12-30), with the answers below. Steps 1 to 3 are built.
 - Date: 2026-12-30
 
 ## Context
@@ -73,9 +73,9 @@ All by the author, 2026-12-30.
 
 ## Consequences
 
-- The mode has no indentation rules until the next step: a new line keeps the indentation of the one before.
+- Code in another style than `ocamlformat`'s moves when it is reindented, about one line in seven of the compiler's own. `C-M-\` and `[save] indent` are not for such a file.
 - Until a file is highlighted whole, what is an item is told by the indentation, so in code that is not indented a `let … in` over several lines at the line's start is taken for an item.
-- `Mode::Ocaml`, `sexp::Table::Ocaml`, `Icon::Ocaml`, `Language::Ocaml`, `Language::OcamlInterface` and `Language::for_file` join the public API.
+- `Mode::Ocaml`, `sexp::Table::Ocaml`, `Icon::Ocaml`, `Language::Ocaml`, `Language::OcamlInterface`, `Language::for_file` and `indent::ocaml` join the public API.
 
 ## Step 2 as built (2026-12-30)
 
@@ -92,6 +92,30 @@ All by the author, 2026-12-30.
   by one walk down the tree, with no query: to look around a match takes steps from the root, and the time would grow by the square of the depth.
 - **The moves by defun** go by the tree once a file is highlighted whole. The comment just below an item is still found by its lines, as the tree does not say whose it is.
 - **In fences and Org blocks** `ocaml` and `ml` name the language, by the grammar of implementations.
+
+## Step 3 as built (2026-12-31)
+
+By rules of oso's own, as other languages have them ([ADR 0115](0115-indentation.md)). They read the text, not the tree, and ask no formatter.
+
+- **An arm's body follows the arms already in its `match`** (the author, 2026-12-30): two columns in from the `|` where they have two. A new `match` gets four. With another level in `[modes.ocaml]` it is one level or two.
+- **What a word opens** (`=`, `then`, `struct`, `do` and their kin) goes one level in from the start of its construct. What follows `in` goes under the `let`, and what follows `;` under the statement.
+- **After `if … then … else` on one line,** an early way out, the next line keeps the column. After an `else` that starts its line it goes one level in.
+- **After `>>= fun x ->` the column stays,** so that a chain does not walk to the right.
+- **After what may be complete `RET` keeps the column,** as nothing in OCaml ends a statement for sure. Text after the cursor goes on with it, one level in.
+- **`RET` puts right the line it leaves** if that starts with `|`, `;`, `end`, `done`, `in`, `do`, `then`, `else`, `with` or `and` ([ADR 0215](0215-indenting-ruby-c-c-plus-plus-and-bash.md)). Typing the word moves nothing; a typed `)`, `]` or `}` does.
+- **`DEL` deletes** as everywhere: the rules give one place, not several as Haskell's do.
+- **A line keeps its indentation** in a string, where a generated file says what its lines come from (`# 12 "parser.mly"`), and where more is open than the rules keep, until the next item at the line's start. A comment's
+  lines move with the line it opens on.
+- **The first arm or constructor with no `|`** goes two columns in from where the others have theirs, so that all their names line up.
+- **Tried on real code,** by reindenting whole files. The plan's limit was that at most 5 lines in 100 move in code that `ocamlformat` wrote, with dune and the compiler's `lambda/` as samples.
+  - dune 3.25.0: 1.1 of 175,729 lines in 100. `RET` alone puts 82 % of the lines where they stand; keeping the column gives 59 %.
+  - `lambda/`: 10.9 in 100, over the limit. It was the wrong sample: its `.ocamlformat` has `disable=true`, and `.ocamlformat-enable` names `matching.ml` alone. That file: 4.0 in 100.
+  - All of the compiler: 14.3 in 100. It is formatted by hand, in several styles.
+  - A second run moves no line in any file.
+- **What still moves,** by the most frequent causes in the compiler, no one of which makes up more than a sixth in `lambda/` or a tenth in all of it. Other styles, which no one rule can meet: four columns a level, the body
+  of a `fun` most of all; `|` below the `let` of a `let f = function`, or further in than its `match`; `struct`'s and `object`'s contents at the line's start.
+  Limits of the rules: arms of two and of four columns in one `match`, where all follow the first; the body of a `(fun x ->` that starts its line, three columns in from the bracket as in dune, where others write two; and
+  the contents of `module M : sig`, which `ocamlformat` puts further in within a `.ml` file.
 
 ## Changes to accepted ADRs
 

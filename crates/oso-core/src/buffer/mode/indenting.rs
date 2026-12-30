@@ -186,13 +186,14 @@ impl Mode {
             // ADR 0347.
             Self::Python => Some(indent::python),
             Self::Haskell => Some(indent::haskell),
+            Self::Ocaml => Some(indent::ocaml),
             Self::LiterateHaskell => Some(indent::literate),
             Self::Sql => Some(indent::sql),
             // ADR 0349.
             Self::Blade => Some(indent::blade),
             Self::Dockerfile => Some(indent::dockerfile),
             Self::Just => Some(indent::just),
-            // LaTeX, OCaml, Emacs Lisp, Lua and `.cabal` files have no rules of their own yet: lines keep the one
+            // LaTeX, Emacs Lisp, Lua and `.cabal` files have no rules of their own yet: lines keep the one
             // before's, as Makefiles' do but for a recipe's TAB (ADR 0349), which the editor's commands keep and put back.
             Self::Fundamental
             | Self::Diff
@@ -205,7 +206,6 @@ impl Mode {
             | Self::Makefile
             | Self::EmacsLisp
             | Self::Lua
-            | Self::Ocaml
             | Self::Cabal => Some(indent::fundamental),
             Self::CopyList
             | Self::CopyView

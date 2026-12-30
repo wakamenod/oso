@@ -1822,6 +1822,23 @@ and never moves a line that has text ([ADR 0375](adr/0375-haskell.md)):
   reads the code alone. `RET` on such a line starts another with the same `>`. In prose a new line keeps
   the indentation of the line before, and `TAB` goes to the tab stops. `[modes.literate-haskell]` has the settings.
 
+## Indentation in OCaml
+
+By oso's own rules, as `ocamlformat` writes ([ADR 0378](adr/0378-ocaml.md)):
+
+- One level, two columns, in after `=`, `then`, `else`, `struct`, `sig`, `begin`, `do` and an open
+  bracket. After `in` a line goes under the `let`, and after `;` under the statement.
+- The body of a `match` arm goes two levels in from its `|`, or one where an arm before it in the same
+  `match` has it so.
+- After `if … then … else` on one line, an early way out, the next line keeps the column.
+- In a chain, what follows `>>= fun x ->` stays below the operator. After any other `fun x ->` it goes
+  one level in.
+- After what may be complete `RET` keeps the column, as nothing in OCaml ends a statement for sure.
+- `RET` leaves a line that starts with `|`, `;`, `end`, `done`, `in`, `do`, `then`, `else`, `with` or
+  `and` in its place. Typing the word moves nothing; a typed `)`, `]` or `}` does.
+- A line in a string or a comment keeps its indentation, and a comment's lines move with the line it
+  opens on. So does a generated file's `# 12 "parser.mly"` keep its own.
+
 ## Indentation in SQL
 
 By oso's own rules, the same in every dialect ([ADR 0348](adr/0348-sql.md)):
