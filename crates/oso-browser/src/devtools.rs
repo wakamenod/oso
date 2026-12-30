@@ -156,9 +156,10 @@ pub enum Request<'a> {
     /// (`Input.dispatchMouseEvent`), two messages, the last of which is answered.
     Click { x: f64, y: f64 },
     /// A turn of the mouse wheel at `x`, `y` in the page's CSS pixels, by `delta_y` CSS pixels,
-    /// down if positive, at most 100,000,000 either way, past the longest page Chromium lays
-    /// out (`Input.dispatchMouseEvent`): Chromium scrolls what is under that place as it does
-    /// for the person's wheel, an element of the page or the page itself.
+    /// down if positive, at most 100,000,000 either way (`Input.dispatchMouseEvent`): Chromium
+    /// scrolls what is under that place as it does for the person's wheel, an element of the
+    /// page or the page itself. What is left of a long turn past a page's end stretches the page,
+    /// so a turn to an end is `Cef::scroll_to_end`'s.
     Wheel { x: f64, y: f64, delta_y: f64 },
     /// The browser's frames of other processes, each a target of its own, with its parent
     /// frame's id (`Target.getTargets` of type `iframe`), for a find in a page's frames of other
@@ -186,8 +187,7 @@ const MOST_SESSION: usize = 128;
 /// The furthest a click goes from the page's top left, in CSS pixels.
 const MOST_CLICK: f64 = 100_000.0;
 
-/// The most a wheel's turn scrolls, either way, in CSS pixels: past the longest page Chromium
-/// lays out, so that a turn by this much reaches the end.
+/// The most a wheel's turn scrolls, either way, in CSS pixels.
 const MOST_WHEEL: f64 = 100_000_000.0;
 
 /// The messages that ask `request` of a page, each with the id `next` gives: one, or two for

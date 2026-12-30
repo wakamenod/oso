@@ -25,7 +25,8 @@
 //!   middle of the page's view (`devtools::Request::Wheel`), with no script: Chromium scrolls
 //!   what is under it as it does for the person's wheel, an element that scrolls of its own, a
 //!   frame from another site or the page itself, and a page that handles the wheel itself sees
-//!   one.
+//!   one. `g g` and `G` turn it through the page's host instead (`Cef::scroll_to_end`), as what
+//!   is left of so long a turn past the page's end would pull the page out of sight.
 
 use oso_browser::devtools::Request;
 use oso_browser::{Edit, PageId};
@@ -183,15 +184,22 @@ impl App {
                 .and_then(|page| Some((page.id?, page.frame()?, page.zoom.factor())));
             match (&engine.cef, page) {
                 (Some(cef), Some((id, [_, _, width, height], zoom))) if scale > 0.0 => {
-                    let (width, height) =
-                        css_view(f64::from(width), f64::from(height), scale, zoom);
-                    let wheel = Request::Wheel {
-                        x: width / 2.0,
-                        y: height / 2.0,
-                        delta_y: wheel_delta(by, height),
-                    };
-                    cef.devtools(id, wheel, super::world::MOST_UNAWAITED)
-                        .is_some()
+                    let (width, height) = (f64::from(width), f64::from(height));
+                    let (css_width, css_height) = css_view(width, height, scale, zoom);
+                    match turn(by, css_height) {
+                        Turn::By(delta_y) => {
+                            let wheel = Request::Wheel {
+                                x: css_width / 2.0,
+                                y: css_height / 2.0,
+                                delta_y,
+                            };
+                            cef.devtools(id, wheel, super::world::MOST_UNAWAITED)
+                                .is_some()
+                        }
+                        Turn::ToEnd { down } => {
+                            cef.scroll_to_end(id, middle(width, height, scale), down)
+                        }
+                    }
                 }
                 _ => false,
             }
@@ -277,17 +285,37 @@ fn css_view(width: f64, height: f64, scale: f64, zoom: f64) -> (f64, f64) {
     (width / per_css, height / per_css)
 }
 
-/// How far the wheel turns to scroll `by` in a view `height` CSS pixels high, down if positive:
-/// a step, half the view, or as far as a turn goes, which reaches the end
-/// (`devtools::Request::Wheel` bounds it).
-fn wheel_delta(by: PageScroll, height: f64) -> f64 {
+/// The middle of a view `width` by `height` physical pixels, in whole points from its top left,
+/// at `scale` physical pixels a point. The page's zoom is not in it: a point of the view is the
+/// same place at any zoom, which only changes the CSS pixels in it ([`css_view`]).
+fn middle(width: f64, height: f64, scale: f64) -> (i32, i32) {
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "`as` saturates; no view is so large"
+    )]
+    let half = |side: f64| (side / scale / 2.0) as i32;
+    (half(width), half(height))
+}
+
+/// How the wheel turns for a scroll.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Turn {
+    /// By this many CSS pixels, down if positive.
+    By(f64),
+    /// To the bottom, or the top.
+    ToEnd { down: bool },
+}
+
+/// How the wheel turns to scroll `by` in a view `height` CSS pixels high: a step, half the
+/// view, or to an end.
+fn turn(by: PageScroll, height: f64) -> Turn {
     match by {
-        PageScroll::Down => SCROLL_STEP,
-        PageScroll::Up => -SCROLL_STEP,
-        PageScroll::HalfDown => height / 2.0,
-        PageScroll::HalfUp => -height / 2.0,
-        PageScroll::Top => f64::MIN,
-        PageScroll::Bottom => f64::MAX,
+        PageScroll::Down => Turn::By(SCROLL_STEP),
+        PageScroll::Up => Turn::By(-SCROLL_STEP),
+        PageScroll::HalfDown => Turn::By(height / 2.0),
+        PageScroll::HalfUp => Turn::By(-height / 2.0),
+        PageScroll::Top => Turn::ToEnd { down: false },
+        PageScroll::Bottom => Turn::ToEnd { down: true },
     }
 }
 
@@ -333,7 +361,9 @@ fn edit_refused(agent: bool, guarded: bool, edit: PageEdit) -> Option<&'static s
 mod tests {
     use oso_core::editor::{PageEdit, PageScroll};
 
-    use super::{KeyboardMoves, SCROLL_STEP, css_view, edit_refused, keyboard_moves, wheel_delta};
+    use super::{
+        KeyboardMoves, SCROLL_STEP, Turn, css_view, edit_refused, keyboard_moves, middle, turn,
+    };
 
     #[test]
     fn a_zoomed_view_is_fewer_css_pixels_so_half_of_it_scrolls_less() {
@@ -342,28 +372,43 @@ mod tests {
         assert!(close(css_view(800.0, 1056.0, 2.0, 1.0), (400.0, 528.0)));
         // At 125%, as a page showed it: 422 CSS pixels high, half of it 211.
         let (_, height) = css_view(1056.0, 1056.0, 2.0, 1.25);
-        assert!((wheel_delta(PageScroll::HalfDown, height) - 211.2).abs() < 1e-9);
+        let Turn::By(delta) = turn(PageScroll::HalfDown, height) else {
+            panic!("half a view is a turn by an amount");
+        };
+        assert!((delta - 211.2).abs() < 1e-9);
         assert!(close(css_view(500.0, 500.0, 1.0, 0.5), (1000.0, 1000.0)));
     }
 
     #[test]
     fn a_scroll_turns_the_wheel_a_step_half_the_view_or_to_an_end() {
         assert!((SCROLL_STEP - 60.0).abs() < f64::EPSILON);
-        for (by, delta) in [
-            (PageScroll::Down, 60.0),
-            (PageScroll::Up, -60.0),
-            (PageScroll::HalfDown, 351.5),
-            (PageScroll::HalfUp, -351.5),
+        for (by, turned) in [
+            (PageScroll::Down, Turn::By(60.0)),
+            (PageScroll::Up, Turn::By(-60.0)),
+            (PageScroll::HalfDown, Turn::By(351.5)),
+            (PageScroll::HalfUp, Turn::By(-351.5)),
+            (PageScroll::Top, Turn::ToEnd { down: false }),
+            (PageScroll::Bottom, Turn::ToEnd { down: true }),
         ] {
-            assert!(
-                (wheel_delta(by, 703.0) - delta).abs() < f64::EPSILON,
-                "{by:?}"
-            );
+            assert_eq!(turn(by, 703.0), turned, "{by:?}");
         }
-        // A step is the same in any view; the ends are past any page, either way.
-        assert!((wheel_delta(PageScroll::Down, 90.0) - SCROLL_STEP).abs() < f64::EPSILON);
-        assert!(wheel_delta(PageScroll::Top, 703.0) <= -1e8);
-        assert!(wheel_delta(PageScroll::Bottom, 703.0) >= 1e8);
+        // A step is the same in any view.
+        assert_eq!(turn(PageScroll::Down, 90.0), Turn::By(SCROLL_STEP));
+    }
+
+    #[test]
+    fn the_middle_of_a_view_is_in_whole_points_and_is_the_css_middle_at_any_zoom() {
+        assert_eq!(middle(800.0, 1056.0, 2.0), (200, 264));
+        assert_eq!(middle(801.0, 1055.0, 1.0), (400, 527));
+        // The place a step turns the wheel at, in CSS pixels, is the same one, to a point.
+        for zoom in [0.25, 0.5, 1.0, 1.25, 1.728, 5.0] {
+            for scale in [1.0, 2.0] {
+                let (width, height) = css_view(1111.0, 703.0, scale, zoom);
+                let (x, y) = middle(1111.0, 703.0, scale);
+                assert!((width / 2.0 * zoom - f64::from(x)).abs() < 1.0);
+                assert!((height / 2.0 * zoom - f64::from(y)).abs() < 1.0);
+            }
+        }
     }
 
     #[test]

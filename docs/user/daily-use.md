@@ -3691,7 +3691,8 @@ letter is the page's.
 | `C-s` / `C-r` | Find text in the page as you type / backward, in a field or not |
 
 The keys scroll what is under the middle of the page, as your mouse wheel would there: a column
-that scrolls on its own, or the whole page. A site's own keys on these letters, such as
+that scrolls on its own, or the whole page. On a page that loads more as you reach its end, `G`
+goes to the end as it is now; press it again to go on. A site's own keys on these letters, such as
 GitHub's `j` and `k`, reach it after `C-q`. `C-x`, `M-x`, `C-c`, `C-g`, `C-u`, `C-h` and the keys of
 [the size of the text](#the-size-of-the-text) are always oso's.
 

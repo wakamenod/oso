@@ -26,7 +26,8 @@
   service worker, and the kept service workers deleted when it changes (the author, 2026-12-22,
   "1Password's tabs"); a typed name is a host only under a top-level domain, from an embedded list
   (the author, 2026-12-22, "Top-level domains" in B4a); whom a page can be lent to (the author,
-  2026-12-29, "B6c")
+  2026-12-29, "B6c"); `g g` and `G` through the page's host, with no bounce (the author,
+  2026-12-30, "Vimium's keys")
 - Date: 2026-11-30
 
 ## Context
@@ -2921,7 +2922,8 @@ stay as they were. In a field these letters are the page's, as B3a says.
 
 - **How a page scrolls:** a turn of the mouse wheel at the middle of the page's view
   (`devtools::Request::Wheel`, `Input.dispatchMouseEvent` of type `mouseWheel`), sent with no
-  answer awaited, as a hint's click is. Chromium scrolls what is under that place as it does
+  answer awaited, as a hint's click is; for `g g` and `G`, through the page's host instead ("To
+  an end", below). Chromium scrolls what is under that place as it does
   for the person's wheel: an element that scrolls of its own, as many sites' main column, a
   frame from another site, or the page, and it stops at the end. A fixed script in an isolated
   world, calling `scrollBy` on the element it finds, was the other way: it would reach only the
@@ -2929,11 +2931,24 @@ stay as they were. In a field these letters are the page's, as B3a says.
   wheel handler, as a long list that draws only its rows in view, would not move. No script
   runs for these keys. As for the person's wheel, a page sees the `wheel` event, and a map
   under the middle of the view zooms instead.
-- **The amounts** (`wheel_delta` in `app/browser/input.rs`): a step is 60 CSS pixels; half the
+- **The amounts** (`turn` in `app/browser/input.rs`): a step is 60 CSS pixels; half the
   view is half the height of the page's view, the window's text, in CSS pixels: its points over
-  the page's zoom (ADR 0313, As built, "Zoom"); `g g` and `G` turn the wheel by 100,000,000 CSS
-  pixels (`devtools` bounds a turn to that), past the longest page Chromium lays out, so the
-  scroll stops at the end.
+  the page's zoom (ADR 0313, As built, "Zoom"); `g g` and `G` turn the wheel by 100,000,000
+  points, past the longest page Chromium lays out, so the scroll stops at the end.
+- **To an end** (the author, 2026-12-30): `g g` and `G` send CEF's own wheel event
+  (`Cef::scroll_to_end`, `SendMouseWheelEvent`), at the same place, in points of the view, which
+  the page's zoom does not change. A turn over DevTools, as these keys sent it before, counts as
+  a trackpad's touch, and Chromium stretches the page by a twentieth of what is left of the turn
+  past its end, with no bound: the page was out of sight for about 0.75 s and back after 1.2 s.
+  CEF's event has no phase, as a wheel with notches has none, and stretches nothing.
+  - **While a trackpad's scroll goes on**, the fingers not lifted yet, Chromium takes the turn
+    as a part of it, and the page still stretches as before. In the momentum after it, it does
+    not.
+  - **A page that grows** as it is scrolled is no longer followed. Before, the long stretch
+    happened to push such a page on for about a second as more of it loaded. Now `G` goes to the
+    end as it is at the press, and another `G` goes on. Turning again while the page grows was
+    the other way: it needs a timer, and a page that handles the wheel itself would see several
+    turns for one key.
 - **`g` is a prefix** of the page buffer's keymap: `dispatch::page` takes it from the page, as
   it takes every key the keymap binds or starts, and the next key is oso's in a field or not,
   as any key of a sequence under way. The page keeps its focus meanwhile. `g g` goes to the
@@ -2956,7 +2971,8 @@ stay as they were. In a field these letters are the page's, as B3a says.
   the document staying at 0. `H` went back to the long page and `L` forward again; `r` loaded
   the page again. With a field's focus, `j` and `G` went to the page as `keydown`s.
 - **New public items:** in oso-core, `BrowserRequest::Scroll { page, by }` and `PageScroll`; in
-  oso-browser, `devtools::Request::Wheel { x, y, delta_y }`.
+  oso-browser, `devtools::Request::Wheel { x, y, delta_y }` and, since 2026-12-30,
+  `Cef::scroll_to_end`.
 
 ### The list of pages
 
