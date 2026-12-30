@@ -411,9 +411,10 @@ def string(value, most):
             return UNSURE
     except Exception:
         return UNSURE
-    if run.length <= most:
-        return '"' + held.decode("utf8", "replace") + '"'
-    return '"' + held.decode("utf8", "replace").rstrip("\ufffd") + MORE + '"'
+    whole = run.length <= most
+    text = held.decode("utf8", "replace")
+    text = text if whole else text.rstrip("\ufffd") + MORE
+    return '"' + text.replace("\0", "\\0") + '"'  # Else LLDB may end the text there.
 
 
 def string_text(valobj, _dict):
