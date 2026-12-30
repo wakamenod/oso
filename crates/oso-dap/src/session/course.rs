@@ -6,6 +6,8 @@
 //! - **The start:** `initialize`; once it is answered, `launch`; once the adapter also said that it
 //!   takes breakpoints, those of every file; once all of these are answered, `configurationDone` if
 //!   the adapter waits for it. `launch` may be answered before or after any of the last three.
+//! - **The first list of threads is nobody's:** LLDB answers the first `threads` with those from before
+//!   the program ran on, so the session asks right behind `configurationDone`, and tells no one.
 //! - **Each stop has a number of oso's own.** Frames and variables belong to it, so a question about
 //!   another stop is not sent, and an answer that comes after the program went on is dropped.
 //! - **One step at a time:** a step or a continue goes only from a stop, and ends it at once.
@@ -48,6 +50,8 @@ enum Asked {
     Breakpoints(FileBreakpoints),
     /// The person's, at the stop of this number.
     Order(u64, Order),
+    /// The threads, right behind `configurationDone`. Nothing waits for the answer.
+    FirstThreads,
     /// The threads, to pause the first of them.
     ToPause,
     Disconnect,
@@ -75,7 +79,7 @@ pub(super) struct Course {
     stops: u64,
     /// The stop that the step in flight left, to stand there again if it is refused.
     left: Option<Stand>,
-    /// The thread that stopped last, which a pause names.
+    /// The thread that stopped last, or before any stop the first that is known, which a pause names.
     thread: Option<i64>,
     /// The program's exit code, and until when the adapter may say that the debugging ended.
     exited: Option<(Option<i64>, Instant)>,
@@ -183,7 +187,7 @@ impl Course {
             }
             match self.thread {
                 Some(thread) => self.pause(thread, now),
-                None => self.ask(&Ask::Threads, Asked::ToPause, now),
+                None => self.ask_to_pause(now),
             }
             return;
         }
@@ -208,6 +212,22 @@ impl Course {
         }
         if let Some(ask) = order.ask() {
             self.ask(&ask, Asked::Order(stop, order), now);
+        }
+    }
+
+    /// Asks for the threads, to pause the first of them. The list that is on its way already serves:
+    /// LLDB gives no other while the program runs.
+    fn ask_to_pause(&mut self, now: Instant) {
+        let first = (self.waiting.values_mut())
+            .find(|waiting| matches!(waiting.asked, Asked::FirstThreads));
+        match first {
+            Some(first) => {
+                *first = Waiting {
+                    asked: Asked::ToPause,
+                    until: Some(now + self.waits.answer),
+                };
+            }
+            None => self.ask(&Ask::Threads, Asked::ToPause, now),
         }
     }
 
@@ -362,8 +382,13 @@ impl Course {
                     self.told(stop, order, answer);
                 }
             }
+            Asked::FirstThreads => {
+                let threads = answer::threads(&body).unwrap_or_default();
+                self.thread = self.thread.or(threads.first().map(|thread| thread.id));
+            }
             Asked::ToPause => {
                 let threads = answer::threads(&body).unwrap_or_default();
+                self.thread = self.thread.or(threads.first().map(|thread| thread.id));
                 if self.state != State::Running {
                     return;
                 }
@@ -399,6 +424,7 @@ impl Course {
                 }
                 self.told(stop, order, Answer::Failed(why));
             }
+            Asked::FirstThreads => {}
             Asked::ToPause => self.told(self.stops, Order::Pause, Answer::Failed(why)),
             Asked::Disconnect => self.todo.push(Do::Close),
         }
@@ -425,6 +451,7 @@ impl Course {
             self.configured = true;
             if self.able.configuration_done {
                 self.ask(&Ask::ConfigurationDone, Asked::ConfigurationDone, now);
+                self.ask(&Ask::Threads, Asked::FirstThreads, now);
             }
         }
         if self.configured
