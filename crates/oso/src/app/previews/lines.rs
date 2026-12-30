@@ -10,7 +10,7 @@ use oso_core::editor::{NamedPreview, row_text};
 use oso_core::minibuffer::{cells_of, cut_to};
 use oso_core::syntax::{Highlight, Highlights};
 
-use super::picture::{Kind, On, Shows};
+use super::picture::{As, Kind, On, Shows};
 
 /// What stands there before the first picture, and over one of the code before.
 const DRAWING: &str = "Drawing… C-g ends it";
@@ -21,6 +21,7 @@ const UNCHECKED: &str = "not checked · g draws it";
 const WHOLE: &str = "whole screen";
 const DARK: &str = "dark";
 const IPHONE: &str = "iPhone";
+const LARGE: &str = "largest text";
 const STALE: &str = "old: the code changed · g draws it";
 /// What stands over the reason that there is no picture, and the most rows of it.
 const FAILED: &str = "Not drawn";
@@ -60,19 +61,21 @@ impl Page {
             .extend(face.map(|face| (start..self.text.len(), face)));
     }
 
-    /// Says that the picture is an iPhone's, dark, or the whole screen, after what else the row below the
+    /// Says that the picture is an iPhone's, with the largest text, dark, or the whole screen, after what else the row below the
     /// list `shows` if `columns` have room for both. The key back is said where it is one thing, and an
     /// iPhone's only if the app builds for the Mac too, as `goes_back` says.
     pub(super) fn is_of(
         &mut self,
-        (on, goes_back): (On, bool),
+        (drawn_as, goes_back): (As, bool),
         kind: Kind,
         shows: Shows<'_>,
         columns: usize,
     ) {
         let back = if goes_back { " · i goes back" } else { "" };
+        let is_iphone = drawn_as.on == On::IPhone;
         let all = [
-            (on == On::IPhone, IPHONE, back),
+            (is_iphone, IPHONE, back),
+            (drawn_as.large, LARGE, " · t goes back"),
             (kind.dark, DARK, " · d goes back"),
             (kind.whole, WHOLE, " · z goes back"),
         ];
@@ -91,7 +94,8 @@ impl Page {
                 format!(" · {name}")
             }
             // No picture yet: only whose look it will have.
-            Shows::Nothing | Shows::Drawing if on == On::IPhone => format!(" · {IPHONE}"),
+            Shows::Nothing | Shows::Drawing if drawn_as.large => format!(" · {IPHONE} · {LARGE}"),
+            Shows::Nothing | Shows::Drawing if is_iphone => format!(" · {IPHONE}"),
             Shows::Nothing | Shows::Drawing | Shows::Starting | Shows::Failed(_) => return,
         };
         let row = self.text.rsplit('\n').next().unwrap_or_default();
@@ -223,7 +227,7 @@ fn rows_of(text: &str, width: usize) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::{
-        Highlight, Kind, NamedPreview, On, REASON_ROWS, Shows, State, cells_of, page, rows_of,
+        As, Highlight, Kind, NamedPreview, On, REASON_ROWS, Shows, State, cells_of, page, rows_of,
     };
 
     const UNDRAWN: &str = "Not drawn yet · g draws it";
@@ -350,7 +354,7 @@ mod tests {
         assert_eq!(said(Shows::Picture), "");
         let whole = |shows, columns| {
             let mut page = page(("a.kt", State::Known), &rows, (Some(0), shows, UNDRAWN), 60);
-            page.is_of((On::Mac, true), Kind::new(false, true), shows, columns);
+            page.is_of((As::MAC, true), Kind::new(false, true), shows, columns);
             page.text.split_once('\n').unwrap().1.to_owned()
         };
         assert_eq!(whole(Shows::Picture, 10), " whole screen · z goes back");
@@ -359,22 +363,31 @@ mod tests {
         assert_eq!(whole(Shows::Drawing, 60), " Drawing… C-g ends it");
         let dark = |whole, shows| {
             let mut page = page(("a.kt", State::Known), &rows, (Some(0), shows, UNDRAWN), 60);
-            page.is_of((On::Mac, true), Kind::new(true, whole), shows, 60);
+            page.is_of((As::MAC, true), Kind::new(true, whole), shows, 60);
             page.text.split_once('\n').unwrap().1.to_owned()
         };
         assert_eq!(dark(false, Shows::Picture), " dark · d goes back");
         assert_eq!(dark(true, Shows::Picture), " dark · whole screen");
         assert_eq!(dark(false, Shows::Checking), " being checked · dark");
-        let iphone = |goes_back, kind| {
+        let iphone_as = |large, goes_back, kind| {
             let mut page = page(
                 ("a.kt", State::Known),
                 &rows,
                 (Some(0), Shows::Picture, UNDRAWN),
                 60,
             );
-            page.is_of((On::IPhone, goes_back), kind, Shows::Picture, 60);
+            let drawn_as = As {
+                on: On::IPhone,
+                large,
+            };
+            page.is_of((drawn_as, goes_back), kind, Shows::Picture, 60);
             page.text.split_once('\n').unwrap().1.to_owned()
         };
+        let iphone = |goes_back, kind| iphone_as(false, goes_back, kind);
+        assert_eq!(
+            iphone_as(true, true, Kind::new(true, false)),
+            " iPhone · largest text · dark"
+        );
         assert_eq!(iphone(true, Kind::default()), " iPhone · i goes back");
         assert_eq!(iphone(false, Kind::default()), " iPhone", "not for the Mac");
         assert_eq!(

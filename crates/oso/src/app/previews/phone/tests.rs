@@ -4,13 +4,17 @@
 
 use std::cell::RefCell;
 
-use super::super::picture::{Ended, On, Tells};
+use super::super::picture::{As, Ended, On, Tells};
 use super::super::simulator::own::tests::SIMCTL;
 use super::super::swift::tests::{CARD, Project};
 use super::super::swift::{Job, draw};
 use super::*;
 
 const PATIENCE: Duration = Duration::from_secs(60);
+const IPHONE: As = As {
+    on: On::IPhone,
+    large: false,
+};
 
 fn project(name: &str) -> Project {
     let mut project = Project::new(name);
@@ -29,7 +33,7 @@ fn model(project: &Project) -> Model {
 /// Draws the card on the iPhone: the picture's text, and what was told meanwhile.
 fn drawn(project: &Project, makes: Option<Model>) -> (Result<String, Failed>, Vec<&'static str>) {
     let job = Job {
-        on: On::IPhone,
+        drawn_as: IPHONE,
         makes,
         ..project.job(CARD, 0)
     };
@@ -114,7 +118,7 @@ fn after_an_edit_the_file_alone_is_drawn_first_here_too() {
     project.scratch.file("quick-code", b"code\n");
     let model = model(&project);
     let mut job = Job {
-        on: On::IPhone,
+        drawn_as: IPHONE,
         makes: Some(model),
         ..project.job(CARD, 0)
     };
@@ -131,6 +135,46 @@ fn after_an_edit_the_file_alone_is_drawn_first_here_too() {
     let text = fs::read_to_string(&job.file).unwrap();
     fs::write(&job.file, format!("{text}// an edit\n")).unwrap();
     assert_eq!(told(&job), [true]);
+}
+
+/// The simulator keeps its size, so it is told only of another one, and once each time it was turned on.
+#[test]
+fn the_text_size_is_set_before_a_drawing_that_needs_another() {
+    let project = project("phone-text");
+    let model = model(&project);
+    let draws = |large| {
+        let job = Job {
+            drawn_as: As { large, ..IPHONE },
+            makes: Some(model.clone()),
+            ..project.job(CARD, 0)
+        };
+        job_drawn(&project, &job).0.unwrap();
+        let set = read(&project, "log").matches("ui ").count();
+        (read(&project, "text"), set)
+    };
+    let largest = "accessibility-extra-extra-extra-large\n";
+    assert_eq!(draws(false), ("large\n".into(), 1));
+    assert_eq!(draws(false), ("large\n".into(), 1));
+    assert_eq!(draws(true), (largest.into(), 2));
+    assert_eq!(draws(true), (largest.into(), 2));
+    assert_eq!(draws(false), ("large\n".into(), 3));
+    draws(true);
+    project.place.phones.shut_down().unwrap();
+    assert_eq!(draws(false), ("large\n".into(), 5), "it was kept");
+}
+
+/// A picture with the wrong size would not say so.
+#[test]
+fn without_the_text_size_nothing_is_drawn() {
+    let project = project("phone-no-text");
+    let model = model(&project);
+    project.scratch.file("sizes-not", b"");
+    let why = drawn(&project, Some(model)).0.unwrap_err();
+    assert!(
+        matches!(&why, Failed::Because(why) if why.contains("no such size")),
+        "{why:?}"
+    );
+    assert!(!project.scratch.path().join("launched").exists());
 }
 
 /// `simctl` says 0 for each, so its file says why.

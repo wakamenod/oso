@@ -83,6 +83,11 @@ pub(super) const COMMANDS: &[Command] = &[
         |ctx, _| in_list(ctx, PreviewRequest::IPhone),
     ),
     command(
+        "preview-text-size",
+        "Show the iPhone's previews of the list with the largest text size that iOS has, or with the usual one again.\n\nIt holds for every preview of the list, and each is drawn once at each size. On the Mac a text ignores its size setting: `preview-iphone` first shows the iPhone's look. A preview that sets its own size keeps it. For a Compose preview, put `@PreviewFontScale` above its function.",
+        |ctx, _| in_list(ctx, PreviewRequest::TextSize),
+    ),
+    command(
         DRAW_COMMAND,
         "Agree that this project's previews are drawn, as the question before its first drawing asks.\n\nThe question runs it with `y`; it does nothing when nothing waits.",
         |ctx, _| ask(ctx, PreviewRequest::Draw),
@@ -198,6 +203,7 @@ mod tests {
             "preview-previous",
             "preview-visit",
             "preview-refresh",
+            "preview-text-size",
             super::DRAW_COMMAND,
         ] {
             run(&mut editor, name, Args::NONE).0.unwrap();
@@ -211,6 +217,7 @@ mod tests {
                 PreviewRequest::Step { forward: false },
                 PreviewRequest::Visit,
                 PreviewRequest::Refresh,
+                PreviewRequest::TextSize,
                 PreviewRequest::Draw,
             ]
         );

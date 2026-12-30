@@ -87,6 +87,8 @@ pub enum PreviewRequest {
     WholeScreen,
     /// Show them as on an iPhone, or as on the Mac again.
     IPhone,
+    /// Show the iPhone's with the largest text size, or with the usual one again.
+    TextSize,
     /// Go to the chosen one in the code.
     Visit,
     /// Draw the chosen one again.

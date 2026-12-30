@@ -8,7 +8,7 @@ use std::fs;
 use oso_platform::privacy::PrivateDir;
 
 use super::super::draws::Ends;
-use super::super::picture::NO_PICTURE;
+use super::super::picture::{As, NO_PICTURE};
 use super::*;
 use crate::saver::tests::Scratch;
 
@@ -95,7 +95,7 @@ impl Project {
             key: (String::new(), nth),
             scale: 2,
             edited: None,
-            on: On::Mac,
+            drawn_as: As::MAC,
             makes: None,
         }
     }

@@ -26,6 +26,7 @@ create*) rm -f "$here/gone"; echo Shutdown > 0A1B2C3D-0000-4000-8000-00000000000
 boot*) [ "$1" = bootstatus ] && { [ "$(cat "$2")" = Booted ]; exit; }; [ -e "$here/boots-not" ] && { mv "$here/boots-not" "$here/asked-to"; exec sleep 300; }; [ "$(cat "$2")" = Booted ] && { echo "already on" >&2; exit 1; }; echo Booted > "$2" ;;
 shutdown*) [ "$(cat "$2")" = Booted ] || { echo "already off" >&2; exit 1; }; echo Shutdown > "$2" ;;
 delete*) rm "$2" ;;
+ui*) [ -e "$here/sizes-not" ] && { echo "no such size" >&2; exit 1; }; echo "$4" > "$here/text" ;;
 install*) rm -rf "$here/installed"; cp -R "$3" "$here/installed" ;;
 launch*) [ "$(cat "$4")" = Booted ] || { echo "it is off" >&2; exit 1; }
     echo "$5 $6 ${10} ${11} ${12}" > "$here/launched"; for said; do :; done; cp "$here/says" "$said" 2>/dev/null

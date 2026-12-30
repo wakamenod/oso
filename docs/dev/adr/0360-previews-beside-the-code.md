@@ -92,6 +92,7 @@ selection stays in the code. The chosen preview is the one the cursor is in, els
 | `preview-refresh` | `g` | Draw it again |
 | `preview-dark` | `d` | Dark mode, or light mode again |
 | `preview-iphone` | `i` | The iPhone's look, or the Mac's again |
+| `preview-text-size` | `t` | The largest text on the iPhone, or the usual size again |
 | `preview-whole-screen` | `z` | The whole screen a small view stands on, or the view alone |
 | `preview-save-picture` | `s` | Save the PNG |
 | `quit-window` | `q` | Close the window |
@@ -344,12 +345,23 @@ is no different, and without the note the next number is far above all before it
 - **One, in a device set of its own** in oso's state directory. Every call for it names that set, so the person's
   simulators are never touched, and the device pane ([ADR 0357](0357-a-device-pane.md)) does not list it.
 - **It is the plain iPhone of the newest iOS that is installed,** as an iPhone 17 (the author, 2026-12-29). Other devices
-  come with step 8b. It stays that one until it is deleted, also if a newer iOS is installed. If its own iOS is gone, the
+  come with step 8b2. It stays that one until it is deleted, also if a newer iOS is installed. If its own iOS is gone, the
   next question is for a new one, which takes its place.
 - **`i` shows the list's SwiftUI previews as on the iPhone,** and `i` again as on the Mac. An app that does not build for the
   Mac goes to the simulator by itself, after the one question (the author, 2026-12-29).
   - The Mac's and the iPhone's pictures are kept apart, so going back draws nothing if the code is the same.
   - For an app that does not build for the Mac, `i` says so and changes nothing. oso remembers it until it ends.
+- **`t` shows the iPhone's previews with the largest text size that iOS has,** and `t` again with the usual one.
+  - Each preview is drawn once at each size, with its four pictures, and both are kept. The same start does not draw the
+    large ones too, as every save would then wait for four pictures more.
+  - oso sets the simulator's own setting with `simctl ui`, so the app sees what it would on an iPhone set that way. The
+    simulator keeps it, so oso sets it before its first drawing after each start and whenever the other size is wanted. If
+    that fails, nothing is drawn: a picture of the wrong size would not say so.
+  - Tried once in a real simulator, on 2026-12-30: all texts grew but the one that sets its own size. After a restart the
+    simulator still had the largest size, and oso set the usual one: the picture was the first one again, byte for byte.
+  - A preview that sets its own size, as with `.dynamicTypeSize`, keeps it.
+  - With the Mac's look `t` draws nothing and names `i`, as a text ignores the setting there. For Compose it names the
+    annotation, `@PreviewFontScale`.
 - **One oso at a time uses it** (the author, 2026-12-29). Every oso of a person shares the state directory, and so the
   simulator. The one that uses it holds a lock, from before the start until after the shutdown. Another says that it is
   in use, and starts, shuts down and deletes nothing. A crash lets go of the lock.
@@ -439,7 +451,8 @@ android --no-metrics preview render --daemon --format json --fqn FUNCTION --outp
 | 7a | oso's own simulator: made, started, shut down and deleted | 6 |
 | 7b | SwiftUI pictures in it, and `i` | 7a |
 | 8a | Dark mode for SwiftUI on the Mac | 6 |
-| 8b | Text size and device for SwiftUI: on the Mac a text ignores its size setting | 7b |
+| 8b1 | Text size for SwiftUI, on the iPhone: on the Mac a text ignores its size setting | 7b |
+| 8b2 | Another iPhone than the plain one | 8b1 |
 
 Step 5 and steps 6 and 7 do not wait for each other. Step 8 was one step, and was divided when it came before step 7 (the
 author, 2026-12-29).

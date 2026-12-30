@@ -68,7 +68,7 @@ mod tests {
     use std::thread;
     use std::time::Duration;
 
-    use super::super::picture::{Drawings, Drawn, Folder, On};
+    use super::super::picture::{As, Drawings, Drawn, Folder};
     use super::copy;
     use crate::saver::tests::Scratch;
 
@@ -81,7 +81,7 @@ mod tests {
         let mut all = Drawings::default();
         let drawn = Drawn::Picture(own.join("picture.png"));
         let folder = Some(Arc::new(Folder(own)));
-        let (shown, _) = all.drew((On::Mac, ("a".into(), 0)), drawn, folder);
+        let (shown, _) = all.drew((As::MAC, ("a".into(), 0)), drawn, folder);
         drop(all.clear());
         // Its folder would be removed by now.
         thread::sleep(Duration::from_millis(300));

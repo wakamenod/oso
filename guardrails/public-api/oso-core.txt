@@ -3800,6 +3800,7 @@ pub oso_core::editor::PreviewRequest::Scheme(alloc::string::String)
 pub oso_core::editor::PreviewRequest::Step
 pub oso_core::editor::PreviewRequest::Step::forward: bool
 pub oso_core::editor::PreviewRequest::Stop
+pub oso_core::editor::PreviewRequest::TextSize
 pub oso_core::editor::PreviewRequest::Visit
 pub oso_core::editor::PreviewRequest::WholeScreen
 impl core::clone::Clone for oso_core::editor::PreviewRequest

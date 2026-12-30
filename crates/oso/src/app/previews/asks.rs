@@ -22,7 +22,7 @@ use oso_core::minibuffer::PromptId;
 use oso_core::window::WindowId;
 
 use super::draws::Running;
-use super::picture::On;
+use super::picture::{As, On};
 use super::swift::{self, Offers, Target};
 use super::{Done, List, What};
 use crate::app::App;
@@ -302,7 +302,7 @@ impl App {
             return;
         };
         let is_only = self.previews.draws.iphone_only.contains(&target);
-        let (on, why) = match running.on {
+        let (drawn_as, why) = match running.drawn_as.on {
             On::Mac => {
                 self.stopped_drawing(&running);
                 self.previews.draws.iphone_only.push(Arc::clone(&target));
@@ -319,11 +319,11 @@ impl App {
                 if let Some(list) = &mut self.previews.list {
                     list.on = On::Mac;
                 }
-                (On::Mac, FOR_NEITHER)
+                (As::MAC, FOR_NEITHER)
             }
-            On::IPhone => (On::IPhone, NOT_FOR_THE_IPHONE),
+            On::IPhone => (running.drawn_as, NOT_FOR_THE_IPHONE),
         };
-        self.none_drawn((on, running.keys), why);
+        self.none_drawn((drawn_as, running.keys), why);
     }
 
     /// `target`'s scheme gave no app with the preview: `g` asks for another.

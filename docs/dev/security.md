@@ -1376,7 +1376,8 @@ features beyond the browser (T11).
   One is made only after the person's `y`. All that is in the set counts as oso's. `preview-delete-simulator`
   (`Reach::Person`) shuts it down and deletes it, after a question. 30 s after its start, oso shuts down what an oso that is
   gone left on in the set, with no question; if oso never made the set, it starts nothing. One oso at a time uses the
-  set, by a lock on a file beside it, and another does nothing to it. Each call has 10 s, a start 180 s, and the making
+  set, by a lock on a file beside it, and another does nothing to it. Before a drawing oso may set the text size of that
+  simulator (`simctl ui`), to one of two fixed words. Each call has 10 s, a start 180 s, and the making
   and the deletion 60 s each. The system's simulator service does the work and may go on after a call was ended; what it
   made then is in the set's list. It is shut down 10 minutes after the last drawing, as soon as no window shows the list, and
   at oso's exit, which starts the shutdown and does not wait for it.

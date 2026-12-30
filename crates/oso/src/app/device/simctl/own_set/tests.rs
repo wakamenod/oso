@@ -54,6 +54,8 @@ fn every_call_names_the_set_first() {
     assert_eq!(made, phone());
     set.start(&made, &handle).unwrap();
     set.wait(&made, &handle).unwrap();
+    set.set_text_size(&made, true, &handle).unwrap();
+    set.set_text_size(&made, false, &handle).unwrap();
     set.shut_down(&made, &handle).unwrap();
     set.delete(&made, &handle).unwrap();
     let log = fs::read_to_string(scratch.0.join("fake.log")).unwrap();
@@ -70,6 +72,8 @@ fn every_call_names_the_set_first() {
             create.to_owned(),
             format!("boot {udid}"),
             format!("bootstatus {udid}"),
+            format!("ui {udid} content_size accessibility-extra-extra-extra-large"),
+            format!("ui {udid} content_size large"),
             format!("shutdown {udid}"),
             format!("delete {udid}"),
         ]
