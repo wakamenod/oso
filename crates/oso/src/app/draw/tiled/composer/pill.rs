@@ -93,14 +93,18 @@ fn pill(editor: &Editor, host: BufferId, compose: Option<&str>) -> Option<Pill> 
     let first = (!draft.is_secret()).then(|| first_words(text.chunks()));
     let length = format!("{} chars", text.char_count());
     let wide = area.columns / 2;
-    // The first words drop first, then the length.
+    // The first words drop first, then the length; a secret draft's word `secret` goes with its
+    // length, and what is left says nothing of its text either.
     let tries = [
         [first.as_deref(), Some(length.as_str())],
         [None, Some(length.as_str())],
         [None, None],
     ];
     let (pill_text, runs, count) = (tries.into_iter())
-        .map(|[first, length]| texts(draft.is_secret(), first, length, compose))
+        .map(|[first, length]| {
+            let secret = draft.is_secret() && length.is_some();
+            texts(secret, first, length, compose)
+        })
         .find(|(text, _, _)| cells_of(text) + 2 <= wide)?;
     let columns = cells_of(&pill_text) + 2;
     let cells = CellRect {

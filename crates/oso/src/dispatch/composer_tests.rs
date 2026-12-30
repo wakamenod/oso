@@ -327,6 +327,8 @@ fn c_g_leaves_the_slash_and_a_slash_elsewhere_is_only_a_slash() {
     list_commands(&mut editor);
     send(&mut d, &mut editor, "/ C-g");
     assert!(editor.prompt().is_none());
+    // It closed the list and hid no composer; the next one does (ADR 0308, as amended).
+    assert_eq!(actions(&mut editor), []);
     assert_eq!(editor.current().1.text().to_string(), "/");
     send(&mut d, &mut editor, "t m p /");
     assert!(

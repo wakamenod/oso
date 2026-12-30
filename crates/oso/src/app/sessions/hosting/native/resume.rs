@@ -72,7 +72,7 @@ impl App {
 
     /// Native session `key`'s `buffer` made ready to run again: a "Resumed" row once it runs, no turn under
     /// way, as no message is written yet, and a queue that ended waiting for an empty
-    /// `C-c C-c`; shown, with the composer selected, if `shown`. The start thread's order,
+    /// `C-c C-c`; shown if `shown`, its composer as it was, selected if that shows. The start thread's order,
     /// which reads its earlier turns if its rows hold none of them, or those after its rows
     /// if its conversation may have gone on elsewhere, the "Resumed" row then drawn after them
     /// (step 5).
@@ -122,7 +122,7 @@ impl App {
         self.hosting.starting.insert(key, buffer);
         if shown {
             self.editor.show(buffer);
-            self.composer_go(key, true);
+            self.composer_back(key);
         }
         let order = NativeOrder {
             past,

@@ -121,6 +121,8 @@ pub struct State {
     pub native_remote_off: Result<Vec<String>, ()>,
     /// The native sessions its windows showed (ADR 0165, part 4c-2).
     pub native_windows: Vec<super::native_windows::NativeWindows>,
+    /// The native sessions whose composers showed (ADR 0308, "Called and put away, as amended").
+    pub native_composers: Vec<String>,
     /// The drafts of native sessions' composers (ADR 0165, "Drafts across `oso-restart`").
     pub native_drafts: Vec<super::native_drafts::NativeDraft>,
     /// The output of native sessions' shell commands that waits for a message, and how many stayed behind
@@ -273,6 +275,7 @@ pub fn parse(state: &Value) -> Result<State, String> {
     Ok(State {
         export,
         native_windows: super::native_windows::parse(state, windows.windows.len()),
+        native_composers: super::native_composers::parse(state),
         items: items.lengths,
         buffers,
         order,

@@ -44,6 +44,11 @@ fn the_persons_worktree_runs_on_opencode_and_so_does_one_made_from_a_session() {
     assert!(said.contains("starts its session on opencode"), "{said}");
     app.send_keys(&keys("Fix the parser"));
     app.send_keys("C-c C-c");
+    // A new session of the person's shows its composer, ready to type (ADR 0308).
+    app.wait_for("its composer", |state| {
+        state["buffer"]["name"] == "*compose: e2e-work*"
+    });
+    app.send_keys("C-c C-o");
     app.wait_for("the worktree's session", |state| {
         state["buffer"]["name"] == "*opencode: e2e-work*"
     });
@@ -70,7 +75,7 @@ fn the_persons_worktree_runs_on_opencode_and_so_does_one_made_from_a_session() {
     app.send_keys(&keys("Fix the lexer"));
     app.send_keys("C-c C-c");
     app.wait_for("the next worktree's session", |state| {
-        state["buffer"]["name"] == "*opencode: e2e-next*"
+        state["buffer"]["name"] == "*compose: e2e-next*"
     });
     // Each process starts the file of what it read anew.
     app.wait_for("its brief", |_| {

@@ -38,6 +38,7 @@ use super::super::format::icons::{self, IconEntry};
 use super::super::format::page::add as add_pages;
 use super::super::letters::{self, CarriedLetter};
 use super::super::native_carried::{self, CarriedAsk, NativeCarried, Turn};
+use super::super::native_composers;
 use super::super::native_drafts::{self, Draft};
 use super::super::native_outputs;
 use super::super::native_windows::{self, Shown};
@@ -395,12 +396,13 @@ fn add_native_draft(state: &mut Value) {
         oso_core::window::DockSlot::Composer,
         Some(composer),
     );
-    editor.set_dock_hidden(transcript, oso_core::window::DockSlot::Composer, true);
     let draft = Draft {
         id: SESSION.to_owned(),
         name: "s".to_owned(),
         composer,
     };
+    native_composers::add(state, &editor, std::slice::from_ref(&draft));
+    editor.set_dock_hidden(transcript, oso_core::window::DockSlot::Composer, true);
     let (mut entries, texts) = native_drafts::entries(&editor, Some(&[draft])).unwrap();
     let items = state["items"].as_array_mut().unwrap();
     entries[0]["item"] = Value::from(items.len());

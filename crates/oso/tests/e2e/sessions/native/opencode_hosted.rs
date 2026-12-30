@@ -279,6 +279,11 @@ fn briefed(test: &str, script: &Value, asked: usize) -> (Flow, App) {
     app.wait_for("*Brief*", |state| state["buffer"]["name"] == "*Brief*");
     app.send_keys(&keys(MESSAGE));
     app.send_keys("C-c C-c");
+    // A new session of the person's shows its composer, ready to type (ADR 0308).
+    app.wait_for("its composer", |state| {
+        state["buffer"]["name"] == format!("*compose: {BRANCH}*")
+    });
+    app.send_keys("C-c C-o");
     app.wait_for("the worktree's session", |state| {
         state["buffer"]["name"] == format!("*opencode: {BRANCH}*")
     });

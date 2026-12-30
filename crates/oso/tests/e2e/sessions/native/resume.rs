@@ -96,13 +96,19 @@ fn a_stopped_native_session_resumes_in_its_buffer_and_forks_natively() {
     assert!(shown.contains("reply 1.1"), "its rows are kept: {shown}");
     assert!(shown.contains("Resumed."), "{shown}");
 
-    // A fork of it is native too, in a new buffer, its composer selected.
+    // A fork of it is native too, in a new buffer, its composer hidden, as it has a conversation.
     app.run_command("session-fork", None).unwrap();
     let args = flow.wait_for_file("run.3");
     assert!(args.contains("arg --fork-session"), "{args}");
     assert!(args.contains("arg --input-format=stream-json"), "{args}");
-    let state = app.wait_for("the fork's composer", in_composer);
-    assert_ne!(state["buffer"]["name"], "*claude: proj*", "a new buffer");
+    app.wait_for("the fork", |state| {
+        let name = state["buffer"]["name"].as_str().unwrap_or_default();
+        name.starts_with("*claude: ")
+            && name != "*claude: proj*"
+            && state["composer"]["hidden"] == true
+    });
+    app.send_keys("a");
+    app.wait_for("the fork's composer", in_composer);
     app.send_keys(&keys("forked"));
     app.send_keys("C-c C-c");
     assert_eq!(flow.wait_for_file("sent.3.1").trim(), "forked");

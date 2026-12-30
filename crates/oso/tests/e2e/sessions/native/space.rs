@@ -115,16 +115,14 @@ fn select(app: &mut App, name: &str) {
     app.wait_for(name, |state| state["buffer"]["name"] == name);
 }
 
-/// The orchestrator, resumed from its stopped transcript: run `n`'s arguments, once its
-/// composer is selected, and back in its transcript.
+/// The orchestrator, resumed from its stopped transcript: run `n`'s arguments, in its transcript,
+/// its composer hidden as one that oso brought back has it (ADR 0308).
 fn resumed(flow: &Flow, app: &mut App, n: usize) -> Vec<String> {
     select(app, "*claude: fix-login*");
     app.run_command("session-resume", None).unwrap();
     let native = args(flow, n);
-    app.wait_for("the composer", in_composer);
-    app.send_keys("C-c C-o");
     app.wait_for("the transcript", |state| {
-        state["buffer"]["name"] == "*claude: fix-login*"
+        state["buffer"]["name"] == "*claude: fix-login*" && state["composer"]["hidden"] == true
     });
     native
 }
@@ -216,6 +214,10 @@ fn an_orchestrator_switches_to_the_tui_and_back_in_its_spaces_directory() {
     switch_back(&mut app);
     let back = args(&flow, 3);
     assert!(native_in_space(&back), "{back:?}");
+    app.wait_for("the conversation", |state| {
+        state["buffer"]["name"] == "*claude: fix-login*" && state["composer"]["hidden"] == true
+    });
+    app.send_keys("a");
     app.wait_for("the composer docked", super::composer_docked);
     let _ = app.exchange("exit", None);
     app.wait_for_exit();
@@ -440,7 +442,9 @@ fn a_successor_starts_natively_with_its_brief() {
     let native = args(&flow, 1);
     assert!(new_in_space(&native), "{native:?}");
     // Its brief is its first message, which the fake answers, in its buffer, shown as it
-    // starts: the old one's transcript keeps its buffer's name.
+    // starts: the old one's transcript keeps its buffer's name. It is new, so its composer shows, ready to type.
+    app.wait_for("its composer", in_composer);
+    app.send_keys("C-c C-o");
     app.wait_for("the reply", |state| {
         (state["buffer"]["name"].as_str())
             .is_some_and(|name| name.starts_with("*claude: fix-login"))
@@ -480,7 +484,7 @@ fn with_mode_tui_a_new_orchestrator_starts_in_a_terminal() {
 
 /// The names of the buffers the tree's windows show, the side window and docked ones left out:
 /// a native session's transcript, which the dev state's buffers do not list, by the composer
-/// docked under it, `*compose: NAME*` for `*claude: NAME*`.
+/// docked under it, `*compose: NAME*` for `*claude: NAME*`, or as the selected buffer while that is hidden.
 fn tree_names(state: &serde_json::Value) -> Vec<String> {
     let side = state["sessions"]["side"].as_u64();
     let buffers = state["buffers"].as_array().cloned().unwrap_or_default();
@@ -497,7 +501,13 @@ fn tree_names(state: &serde_json::Value) -> Vec<String> {
             .and_then(|n| n.strip_prefix("*compose: "))
         {
             Some(rest) => format!("*claude: {rest}"),
-            None => name_of(id).map_or_else(|| format!("#{id}"), str::to_owned),
+            None => (name_of(id))
+                .or_else(|| {
+                    state["buffer"]["name"]
+                        .as_str()
+                        .filter(|_| state["buffer"]["id"] == *id)
+                })
+                .map_or_else(|| format!("#{id}"), str::to_owned),
         }
     };
     windows

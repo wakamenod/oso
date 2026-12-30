@@ -162,7 +162,8 @@ The mark and ADR 0305's words come from one function, so they cannot disagree.
     composer.
   - It is at most half the host's text width. Its first words are cut at 20 cells, with control
     characters as spaces. A secret composer shows only `✎ draft · secret · i`. When it is narrow,
-    the first words drop first, then the length.
+    the first words drop first, then the length. A secret one's word `secret` drops where it has no
+    room, so that a narrow window still says that a draft waits, and nothing of it (2026-12-30).
   - A click on it brings the composer back, as `i` does. It takes no other input.
   - It does not move or fade: it shows as the composer hides and goes as it comes back.
   - It shows too when a short host gave the composer's float up (above), as long as the host has
@@ -701,6 +702,13 @@ rest is this design's.
   dictation's fix, and what the first press on a `!` line was told ([ADR 0374](0374-a-shell-command-from-the-composer.md)).
   In the conversation `C-g` is the usual one, however often it is pressed.
 - **After a message is sent the composer stays** (the author).
+- **A new session shows the composer, ready to type, and one with a conversation opens with it hidden** (the author):
+  a fork, one adopted, one back from the TUI, and one that oso brings back. A session that the person starts with a
+  message counts as new. One that an agent started opens with it hidden, unless its message waits there. A resume in the
+  same oso leaves the composer as it was.
+- **A restart keeps what showed.** A draft goes with whether it was hidden, as before. The state names the sessions
+  whose composers show, by their ids alone (`native_composers`). An older oso ignores that and shows every
+  composer; from one, a composer that was selected shows, and an empty one that was not comes back hidden.
 - **Only the person shows it again:** by `a`, `i` or a click on the pill; by `C-c C-s`, which did nothing with a hidden
   composer before; by a dictation begun in the conversation, which takes no text and gives it to the composer; and by
   what else puts text there and shows it, such as `C-c C-y` or a message taken out of the queue.

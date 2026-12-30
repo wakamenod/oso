@@ -115,7 +115,11 @@ fn a_tui_carried_over_a_restart_and_switched_to_native_asks_the_person() {
         super::said(answer.trim_end()),
         json!({"behavior": "allow", "updatedInput": {"command": "make"}})
     );
-    // Answered, point goes to the composer, docked under the transcript as a native start's.
+    // Answered, point goes to the conversation: as any back from the TUI it has its composer hidden (ADR 0308).
+    app.wait_for("the conversation", |state| {
+        state["buffer"]["name"] == "*claude: proj*" && state["composer"]["hidden"] == true
+    });
+    app.send_keys("a");
     app.wait_for("the composer docked", composer_docked);
     let _ = app.exchange("exit", None);
 }

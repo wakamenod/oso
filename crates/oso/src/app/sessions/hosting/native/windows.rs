@@ -126,6 +126,8 @@ impl Carried {
             changed = true;
             // Not while the side window is selected.
             if self.composer && carried.id == selected && editor.tiled().0.id() == selected {
+                // An oso before did not say that it showed (`carry::native_composers`).
+                editor.set_dock_hidden(buffer, DockSlot::Composer, false);
                 composer = editor.dock_window(buffer, DockSlot::Composer);
             }
         }

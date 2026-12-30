@@ -162,6 +162,33 @@ fn a_draft_in_the_composer_goes_back_into_it_in_the_instance_oso_restart_starts(
     let _ = new.exchange("exit", None);
 }
 
+/// A composer that the person hid stays hidden over a restart, and an empty one that showed shows again,
+/// though the conversation was selected (ADR 0308, "Called and put away, as amended").
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_restart_keeps_which_composers_are_hidden() {
+    for (test, keys, hidden) in [
+        ("native-restart-hidden", "C-g", true),
+        ("native-restart-shown", "C-c C-o", false),
+    ] {
+        let (_flow, mut old) = idle_in_accept_edits(test, None);
+        old.send_keys(keys);
+        old.wait_for("the conversation", |state| {
+            state["buffer"]["name"] == "*claude: proj*" && state["composer"]["hidden"] == hidden
+        });
+        let before = old.instances_beside();
+        old.run_command("oso-restart", None)
+            .expect("oso-restart runs");
+        let mut new = App::started_by_a_restart_of(&old, &before);
+        assert!(old.wait_for_exit().success(), "the instance going exits");
+        new.wait_until_ready();
+        transcript_shown_again(&mut new);
+        let state = new.state();
+        assert_eq!(state["composer"]["hidden"], hidden, "{test}: {state}");
+        let _ = new.exchange("exit", None);
+    }
+}
+
 /// Waits until `app`'s restart has stayed, and its session resumed there. The echo's
 /// "everything stays here" may give way at once to the agent channel's coming back on.
 fn stayed_and_resumed(flow: &Flow, app: &mut App, id: &str) {

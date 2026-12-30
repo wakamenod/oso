@@ -82,6 +82,11 @@ fn persons(app: &mut App, flow: &Flow) {
     app.send_keys(&keys("Work."));
     app.send_keys("C-c C-c");
     flow.scratch.write("plug", b"");
+    // A new session of the person's shows its composer, ready to type (ADR 0308).
+    app.wait_for("its session's composer", |state| {
+        state["buffer"]["name"] == "*compose: e2e-work*"
+    });
+    app.send_keys("C-c C-o");
     app.wait_for("its session", |state| state["buffer"]["name"] == WORK);
 }
 

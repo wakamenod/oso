@@ -88,6 +88,7 @@ impl App {
         carry::natives::add(state, &self.native_resumes());
         carry::natives::add_turned_off(state, &self.remote_turned_off());
         carry::native_windows::add(state, &self.editor, &self.native_transcripts());
+        carry::native_composers::add(state, &self.editor, &self.drafts_to_carry());
         // The wakes that wait, which never refuse it either (ADR 0302, section 8).
         carry::wakes::add(state, &self.wakes_to_carry());
         // Nor do the messages of agents that wait (ADR 0370, section 7).
