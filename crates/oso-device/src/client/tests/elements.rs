@@ -99,6 +99,7 @@ fn the_parts_of_a_search_come_as_one_and_those_of_one_before_not_at_all() {
     });
     let missing = Elements::None(NoElements::Missing);
     assert_eq!(live.elements(third), Some(missing));
+    fakes.over(live);
 }
 
 #[test]
@@ -127,6 +128,7 @@ fn a_search_ends_with_its_helper_and_a_device_that_takes_no_touch_gets_none() {
     fakes.until(&live, |live| live.elements(search).is_none());
     fakes.until(&live, |live| version(live) == 2);
     assert_eq!(live.find_elements(), None);
+    fakes.over(live);
 }
 
 #[test]
@@ -165,6 +167,7 @@ fn a_look_while_another_is_under_way_is_not_asked_and_ends_no_honest_helper() {
     }
     assert_eq!(fakes.starts(), 1);
     live.leave_elements(search);
+    fakes.over(live);
 }
 
 #[test]

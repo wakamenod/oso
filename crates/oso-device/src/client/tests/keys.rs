@@ -41,6 +41,7 @@ fn keys_wait_until_their_helper_is_done_and_one_done_too_many_counts_for_none() 
     assert_eq!(live.keys_wait(), 1, "until it is done, however long");
     live.forget_keys();
     assert_eq!(live.keys_wait(), 1, "it says so also of one it drops");
+    fakes.over(live);
 }
 
 #[test]
