@@ -1,6 +1,6 @@
 # 0379. Snippets in completion
 
-- Status: Accepted (the author, 2026-12-30). Steps 1 to 3 are built.
+- Status: Accepted (the author, 2026-12-30). Steps 1 to 3 are built, and of step 4 a call inside a call.
 - Date: 2026-12-30
 
 ## Context
@@ -190,3 +190,17 @@ Until 2b, only the stop the cursor was at showed.
 - **After a `&`** in C and C++, a function's name goes in alone if before the `&` is the start of the text, an opener, an operator, `,`, `;`, `=`
   or `return`. The qualifiers of the name may be between, as in `&ns::name`. A method keeps its call, as `&v.front()` is common. At
   most 256 bytes before the name are read.
+
+### Step 4a: a call inside a call (2026-12-31)
+
+- **A snippet put in at the stop the cursor is at** is filled in first, its arguments too, and then the one around it goes on. They are a
+  stack, at most 4 deep; past that the name goes in alone. One put in anywhere else takes the place of them all.
+- **`TAB` past the inner call's last argument** goes after its closer first, as with a call alone, so that one can type on there. The next
+  `TAB` goes to the outer call's next argument (the author, 2026-12-31). A typed `)` does the same.
+- **`S-TAB` at the inner call's first argument** goes to where that call starts, with nothing selected, as a key would then replace all of
+  it. The next `S-TAB` is the outer call's.
+- **Each ends by itself,** when the cursor or an edit leaves it, and those inside it with it. `C-g` ends them all.
+- **Undoing the inner call** gives the word typed back to the argument around it, which goes on. Redoing it puts back its text, with no
+  stops of its own.
+- **The frame** is around the arguments not yet reached of every call in the stack.
+- **Still to come:** mirrors and several cursors.

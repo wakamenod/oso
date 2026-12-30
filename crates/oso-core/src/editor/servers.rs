@@ -75,8 +75,8 @@ pub(super) struct Servers {
     preview: Option<popup::Preview>,
     /// The items the person chose from the popup before, by mode (ADR 0295).
     history: popup::CompletionHistories,
-    /// The snippet being filled in (ADR 0379).
-    filling: Option<snippet::Filling>,
+    /// The snippets being filled in, each at a stop of the one before it (ADR 0379).
+    filling: Vec<snippet::Filling>,
     /// Where the person last typed, for the host to judge whether to complete (step 9b).
     typed: Option<AskAt>,
     /// The description shown at point, `C-c C-d` (step 10).

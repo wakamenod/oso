@@ -202,7 +202,7 @@ fn the_name_alone_goes_in_before_an_opener_and_at_several_cursors() {
 }
 
 #[test]
-fn a_call_inside_a_stop_goes_in_by_its_name_and_the_first_goes_on() {
+fn a_call_inside_a_stop_goes_in_with_its_arguments_and_then_the_first_goes_on() {
     let mut editor = at("ad|");
     open(
         &mut editor,
@@ -219,10 +219,62 @@ fn a_call_inside_a_stop_goes_in_by_its_name_and_the_first_goes_on() {
     editor.apply_edits(id, &[typed]).unwrap();
     open(&mut editor, false, vec![item("twice", "twice(«int x»)")]).unwrap();
     editor.completion_popup_insert().unwrap();
-    assert_eq!(text(&editor), "add(twice, int b)");
-    // One with nothing to fill in goes in whole.
-    open(&mut editor, true, vec![item("twice", "twice()")]).unwrap();
+    assert_eq!(text(&editor), "add(twice(int x), int b)");
+    assert_eq!(selected(&editor), "int x");
+    editor.snippet_next();
+    assert_eq!(selected(&editor), "", "after its closer");
+    editor.snippet_next();
+    assert_eq!(selected(&editor), "int b");
+    // One with nothing to fill in leaves the cursor in the stop.
+    let mut editor = typed_in_a_stop("tw", vec![item("twice", "twice()")]);
+    editor.completion_popup_insert().unwrap();
     assert_eq!(text(&editor), "add(twice(), int b)");
+    editor.snippet_next();
+    assert_eq!(selected(&editor), "int b");
+}
+
+#[test]
+fn calls_go_in_four_deep_and_the_fifth_by_its_name() {
+    let call = || item("go", "go(«a», «b»)");
+    let mut editor = at("g|");
+    open(&mut editor, false, vec![call()]).unwrap();
+    editor.completion_popup_insert().unwrap();
+    for _ in 1..5 {
+        let id = editor.window().buffer();
+        let range = editor.window().selections.primary().range();
+        editor
+            .apply_edits(id, &[Replacement { range, text: "g" }])
+            .unwrap();
+        open(&mut editor, false, vec![call()]).unwrap();
+        editor.completion_popup_insert().unwrap();
+    }
+    assert_eq!(text(&editor), "go(go(go(go(go, b), b), b), b)");
+    // Out of each in turn: its second argument, then past its closer.
+    for past in [18, 22, 26] {
+        editor.snippet_next();
+        assert_eq!(selected(&editor), "b");
+        editor.snippet_next();
+        assert_eq!(editor.window().selections.primary().cursor, past);
+        assert!(editor.snippet_filling());
+    }
+    editor.snippet_next();
+    editor.snippet_next();
+    assert!(!editor.snippet_filling());
+}
+
+#[test]
+fn a_name_alone_in_a_stop_leaves_the_first_as_it_is() {
+    let call = || item("twice", "twice(«int x»)");
+    let mut editor = typed_in_a_stop("tw", vec![call(), item("two", "two()")]);
+    editor.completion_popup_insert_name().unwrap();
+    assert_eq!(text(&editor), "add(twice, int b)");
+    let function = CompletionPopupItem {
+        kind: CompletionPopupKind::Function,
+        ..call()
+    };
+    let mut editor = typed_in_a_stop("&tw", vec![function]);
+    editor.completion_popup_insert().unwrap();
+    assert_eq!(text(&editor), "add(&twice, int b)");
     editor.snippet_next();
     assert_eq!(selected(&editor), "int b");
 }
@@ -486,4 +538,57 @@ fn a_line_that_comes_late_is_added_above_a_template() {
     assert!(editor.snippet_filling());
     editor.undo().unwrap();
     assert_eq!(text(&editor), "int main() {\n    wh\n}\n");
+}
+
+#[test]
+fn a_template_in_a_stop_with_text_leaves_that_stop_whole_when_it_ends() {
+    let mut editor = at("int main() {\n    wh|\n}\n");
+    open(
+        &mut editor,
+        false,
+        vec![template("do {\n«statements»\n} while («c»);")],
+    )
+    .unwrap();
+    editor.completion_popup_insert().unwrap();
+    assert_eq!(selected(&editor), "statements");
+    let stop = editor.window().selections.primary().range();
+    let id = editor.window().buffer();
+    let typed = Replacement {
+        range: stop.clone(),
+        text: "wh",
+    };
+    editor.apply_edits(id, &[typed]).unwrap();
+    editor.follow_snippet();
+    // `$0` is in the body, as clangd has it.
+    let mut inner = template("while («a») {\n|\n}");
+    let mut stops = inner.stops.into_vec();
+    stops.pop();
+    inner.stops = stops.into();
+    open(&mut editor, false, vec![inner]).unwrap();
+    editor.completion_popup_insert().unwrap();
+    assert!(editor.snippet_next(), "to its body, where it ends");
+    assert!(editor.snippet_next(), "to the outer one's condition");
+    assert_eq!(selected(&editor), "c");
+    editor.snippet_previous();
+    assert_eq!(
+        selected(&editor),
+        "while (a) {\n            \n        }",
+        "all of what is in the body"
+    );
+}
+
+#[test]
+fn the_closer_to_step_over_is_right_after_a_first_stop_that_got_its_blanks() {
+    let mut editor = at("int main() {\n    wh|\n}\n");
+    open(
+        &mut editor,
+        false,
+        vec![template("do {\n|\n} while («c»);")],
+    )
+    .unwrap();
+    editor.completion_popup_insert().unwrap();
+    let (before, closer) = (text(&editor), text(&editor).find(");").unwrap());
+    editor.current_mut().0.selections = SelectionSet::new(closer);
+    assert_eq!(editor.type_paired(')'), Ok(true));
+    assert_eq!(text(&editor), before, "stepped over");
 }
