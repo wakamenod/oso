@@ -270,6 +270,7 @@ impl Editor {
             | Mode::LiterateHaskell
             | Mode::Ocaml
             | Mode::Cabal
+            | Mode::Dune
             | Mode::Makefile
             | Mode::Dockerfile
             | Mode::Just

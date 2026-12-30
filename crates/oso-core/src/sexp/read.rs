@@ -91,6 +91,11 @@ fn is_symbol(table: Table, c: char) -> bool {
             Table::Shell | Table::Makefile | Table::Dockerfile | Table::Just => {
                 matches!(c, '-' | '$' | '.')
             }
+            // `public_name`, `%{lib:a}`, `../a.ml`, `@check`, `copy_files#` (ADR 0378).
+            Table::Dune => matches!(
+                c,
+                '-' | '.' | '/' | '+' | '@' | '#' | ':' | '=' | '<' | '>' | '*' | '!' | '?' | '\\'
+            ),
             // `use-package`, `my/f`, `1+`, `string=`, `?a`, `\,` (ADR 0228).
             Table::Lisp => matches!(
                 c,

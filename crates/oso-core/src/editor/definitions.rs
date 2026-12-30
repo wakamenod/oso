@@ -17,7 +17,9 @@ use super::Editor;
 use super::completion::CompletionStyle;
 use super::marks::PlaceList;
 use super::messages::row_text;
+use crate::buffer::Mode;
 use crate::complete::Candidate;
+use crate::dune;
 use crate::minibuffer::{PromptError, PromptId};
 use crate::motion::WalkBudget;
 use crate::sexp::{self, Syntax, Table};
@@ -55,7 +57,10 @@ impl Editor {
             for defun in defuns.iter().take(MAX_ROWS) {
                 // A name may be a whole type, or hold others: read no more than a row shows.
                 let name = defun.name.start..defun.name.end.min(defun.name.start + ROW_BYTES * 4);
-                let name = text.slice(name).to_string();
+                let mut name = text.slice(name).to_string();
+                if buffer.mode() == Mode::Dune {
+                    name = dune::without_comments(&name);
+                }
                 // Over several lines, as Objective-C's methods are, it reads as on one.
                 let name = name.split_whitespace().collect::<Vec<_>>().join(" ");
                 let row = format!(

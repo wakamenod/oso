@@ -172,6 +172,7 @@ fn languages() -> Vec<Language> {
             Language::Xml,
             Language::Groovy,
             Language::Cabal,
+            Language::Dune,
             Language::Vue,
             Language::Blade,
             Language::Literate,

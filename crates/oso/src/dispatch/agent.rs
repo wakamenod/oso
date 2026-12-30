@@ -578,6 +578,7 @@ fn has_own_keys(mode: Mode) -> bool {
         | Mode::LiterateHaskell
         | Mode::Ocaml
         | Mode::Cabal
+        | Mode::Dune
         | Mode::Makefile
         | Mode::Dockerfile
         | Mode::Just

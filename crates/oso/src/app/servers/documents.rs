@@ -105,6 +105,7 @@ fn language_id(mode: Mode, path: &std::path::Path) -> &'static str {
         Mode::Kotlin => "kotlin",
         Mode::Groovy => "groovy",
         Mode::Cabal => "cabal",
+        Mode::Dune => "dune",
         Mode::ObjectiveC if is("m") => "objective-c",
         Mode::ObjectiveC => "objective-cpp",
         Mode::Haskell => "haskell",

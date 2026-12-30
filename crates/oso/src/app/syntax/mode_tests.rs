@@ -62,6 +62,7 @@ every_mode!(
     LiterateHaskell,
     Ocaml,
     Cabal,
+    Dune,
     CopyList,
     CopyView,
     Brief,

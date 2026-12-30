@@ -98,6 +98,7 @@ fn each_mode_comments_with_its_markers() {
         (Mode::Kotlin, "// a\n"),
         (Mode::Groovy, "// a\n"),
         (Mode::Cabal, "-- a\n"),
+        (Mode::Dune, "; a\n"),
         (Mode::ObjectiveC, "// a\n"),
         (Mode::Ruby, "# a\n"),
         (Mode::Python, "# a\n"),

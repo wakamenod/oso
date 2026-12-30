@@ -501,6 +501,7 @@ impl Document {
             | Language::Xml
             | Language::Groovy
             | Language::Cabal
+            | Language::Dune
             | Language::Vue
             | Language::Blade
             | Language::Literate
@@ -574,6 +575,7 @@ mod clock;
 mod declared;
 mod defuns;
 mod diff;
+mod dune;
 mod embedded;
 mod expressions;
 mod fence;

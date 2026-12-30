@@ -254,6 +254,14 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
+        name: "dune-mode",
+        doc: "Set the current buffer's major mode to Dune, that of `dune`, `dune-project` and `dune-workspace`.\n\nIts stanzas, fields and comments are coloured, and `M-g i` lists the stanzas. The comment, pair, expression and defun commands know the language. A line in a list goes one column in from its bracket, as `dune format` writes, whatever the configuration says.",
+        args: ArgSpec::None,
+        reach: Reach::Look,
+        run: dune_mode,
+        state: None,
+    },
+    Command {
         name: "makefile-mode",
         doc: "Set the current buffer's major mode to Makefile.\n\nIts text is highlighted as a Makefile, and the shell commands in it as Bash. Setting it again in a buffer whose highlighting stopped tries again.\n\nA recipe line keeps the TAB it must start with: `RET` after a rule starts one, `TAB` puts back a missing one, and `tab-to-tab-stop` inserts a TAB.\n\nA file whose name has no extension and gives no mode is visited in it when its first line runs `make`, as `#!/usr/bin/make -f` does, unless it may hold secrets.",
         args: ArgSpec::None,
@@ -441,6 +449,10 @@ fn literate_haskell_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError>
 
 fn ocaml_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     set_mode(ctx, Mode::Ocaml)
+}
+
+fn dune_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    set_mode(ctx, Mode::Dune)
 }
 
 fn cabal_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {

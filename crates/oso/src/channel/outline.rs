@@ -16,6 +16,7 @@ use std::time::{Duration, Instant};
 
 use oso_core::buffer::Mode;
 use oso_core::display_map::TabWidth;
+use oso_core::dune;
 use oso_core::load::decode_all;
 use oso_core::rope::Rope;
 use oso_core::syntax::{Defun, DefunKind, Defuns};
@@ -79,6 +80,7 @@ fn has_definitions(language: Language) -> bool {
             | Language::Xml
             | Language::Groovy
             | Language::Cabal
+            | Language::Dune
             | Language::Vue
             | Language::Blade
             | Language::ObjectiveC
@@ -193,7 +195,7 @@ fn written(
         while around.last().is_some_and(|&end| end <= defun.range.start) {
             around.pop();
         }
-        let row = row(text, defun, around.len().min(MAX_DEPTH));
+        let row = row((text, language), defun, around.len().min(MAX_DEPTH));
         if out.len() + row.len() > TEXT_BYTES - REST_BYTES {
             break;
         }
@@ -214,13 +216,16 @@ fn counted(count: usize, what: &str) -> String {
 }
 
 /// One definition's row, `depth` levels in.
-fn row(text: &Rope, defun: &Defun, depth: usize) -> String {
+fn row((text, language): (&Rope, Language), defun: &Defun, depth: usize) -> String {
     let first = text.offset_to_point(defun.range.start).row;
     let end = text.offset_to_point(defun.range.end);
     // One that ends with its last line's break ends on that line, not on the next.
     let last = (end.row - usize::from(end.column == 0 && end.row > first)).max(first);
     let name = defun.name.start..defun.name.end.min(defun.name.start + NAME_BYTES);
-    let name = text.slice(name).to_string();
+    let mut name = text.slice(name).to_string();
+    if language == Language::Dune {
+        name = dune::without_comments(&name);
+    }
     // A name may be a whole type, over several lines.
     let name = name.split_whitespace().collect::<Vec<_>>().join(" ");
     let row = format!(

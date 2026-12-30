@@ -22,6 +22,7 @@ pub mod decode;
 pub mod diagnostic;
 pub mod diff;
 pub mod display_map;
+pub mod dune;
 pub mod editor;
 pub mod editorconfig;
 pub mod frame;

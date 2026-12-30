@@ -19,6 +19,7 @@ mod blade;
 mod c;
 mod dart;
 mod dockerfile;
+mod dune;
 mod fundamental;
 mod groovy;
 mod haskell;
@@ -443,6 +444,12 @@ pub fn sql(rope: &Rope, settings: Settings, lines: &[Line], budget: &mut Budget)
     pass::answers::<sql::Sql>(rope, settings, lines, budget)
 }
 
+/// The answers of the rules of dune's files for `lines`, as [`rust`] (ADR 0378): one column in from the innermost
+/// open bracket, whatever the setting.
+pub fn dune(rope: &Rope, settings: Settings, lines: &[Line], budget: &mut Budget) -> Vec<Answer> {
+    pass::answers::<dune::Dune>(rope, settings, lines, budget)
+}
+
 /// The answers of a Dockerfile's rules for `lines`, as [`rust`] (ADR 0349): an instruction at
 /// column 0, the first line it goes on over one level in and each new one after it as the line
 /// before; an existing one moves only from column 0, and a heredoc's text is kept.
@@ -547,6 +554,8 @@ mod blade_tests;
 mod c_tests;
 #[cfg(test)]
 mod dart_tests;
+#[cfg(test)]
+mod dune_tests;
 #[cfg(test)]
 mod every_mode;
 #[cfg(test)]

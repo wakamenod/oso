@@ -396,6 +396,7 @@ impl Modes {
             | Mode::Haskell
             | Mode::LiterateHaskell
             | Mode::Cabal
+            | Mode::Dune
             | Mode::Makefile
             | Mode::Dockerfile
             | Mode::Just

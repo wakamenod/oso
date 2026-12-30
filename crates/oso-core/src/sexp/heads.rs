@@ -143,7 +143,7 @@ pub(super) fn head(table: Table, line: Line<'_>, json_indent: Option<usize>) -> 
         Table::Markdown => markdown(text, indent).map(level),
         Table::Latex => latex(text, indent),
         // A line that starts with `(`, as Emacs's `beginning-of-defun` finds one (ADR 0228).
-        Table::Fundamental | Table::Lisp => {
+        Table::Fundamental | Table::Lisp | Table::Dune => {
             (indent == 0 && matches!(text.first(), Some(b'(' | b'{'))).then_some(Head {
                 indent,
                 level: 0,
