@@ -27,6 +27,7 @@ mod favicons;
 mod files;
 mod navigate;
 mod questions;
+mod scroll;
 mod zoom;
 
 use crate::capi::{
