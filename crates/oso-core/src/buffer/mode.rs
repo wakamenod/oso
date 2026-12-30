@@ -78,6 +78,8 @@ pub enum Mode {
     ObjectiveC,
     /// Haskell source (ADR 0375).
     Haskell,
+    /// A literate Haskell file, whose code is among prose (ADR 0375, step 7).
+    LiterateHaskell,
     /// A `.cabal` file or a `cabal.project` (ADR 0375, step 6).
     Cabal,
     /// A Makefile, whose recipe lines keep the TAB they start with (ADR 0349).
@@ -316,6 +318,7 @@ impl Mode {
             Self::Groovy => "Groovy",
             Self::ObjectiveC => "Objective-C",
             Self::Haskell => "Haskell",
+            Self::LiterateHaskell => "Literate Haskell",
             Self::Cabal => "Cabal",
             Self::Makefile => "Makefile",
             Self::Dockerfile => "Dockerfile",
@@ -716,8 +719,9 @@ mod tests {
             ("/p/src/Bits.hsc", Mode::Haskell),
             ("/p/.ghci", Mode::Fundamental),
             ("/p/hs", Mode::Fundamental),
-            // Text around the code: a later step of ADR 0375.
-            ("/p/src/A.lhs", Mode::Fundamental),
+            ("/p/src/A.lhs", Mode::LiterateHaskell),
+            ("/p/src/A.LHS-boot", Mode::LiterateHaskell),
+            ("/p/lhs", Mode::Fundamental),
             ("/p/stack.yaml", Mode::Yaml),
         ] {
             assert_eq!(mode(path), expected, "{path}");

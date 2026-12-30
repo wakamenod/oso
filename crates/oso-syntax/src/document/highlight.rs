@@ -372,6 +372,7 @@ impl Document {
         match self.language {
             Language::Vue => return self.highlight_vue(queries, piece, deadline),
             Language::Blade => return self.highlight_blade(queries, piece, deadline),
+            Language::Literate => return self.highlight_literate(queries, piece, deadline),
             _ => {}
         }
         // A new handle on the same tree, so that its nodes outlive the borrows of `self`.

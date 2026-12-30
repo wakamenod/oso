@@ -215,7 +215,8 @@ fn suite_of<'a>(package: &'a Package, parts: &[&str]) -> Result<&'a Suite, Not> 
     if held.len() > 1 {
         // Several share the directory: the one that names the file.
         held.retain(|(suite, rest)| {
-            let module = rest.strip_suffix(".hs").unwrap_or(rest).replace('/', ".");
+            let name = (rest.strip_suffix(".hs")).or_else(|| rest.strip_suffix(".lhs"));
+            let module = name.unwrap_or(rest).replace('/', ".");
             suite.main.contains(rest) || suite.modules.contains(&module)
         });
     }

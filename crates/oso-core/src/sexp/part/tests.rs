@@ -125,3 +125,35 @@ proptest::proptest! {
         }
     }
 }
+
+/// The letter of the part of each line of `text`, a literate file: `p` for prose or `h` for Haskell.
+fn literate_parts(text: &str) -> String {
+    let display = display(text);
+    let syntax = Syntax::new(&display, None, Table::Literate);
+    let mut kept = Parts::new();
+    let mut at = 0;
+    text.split_inclusive('\n')
+        .map(|line| {
+            let table = syntax.at(at, &mut WalkBudget::new()).unwrap().table();
+            assert_eq!(syntax.at_with(at, &mut kept).unwrap().table(), table);
+            at += line.len();
+            match table {
+                Table::Fundamental => 'p',
+                Table::Haskell => 'h',
+                other => panic!("{other:?}"),
+            }
+        })
+        .collect()
+}
+
+/// As `crate::literate` reads the file, wherever the text's pieces end (ADR 0375).
+#[test]
+fn a_literate_files_code_is_haskells() {
+    let text =
+        "a\n> b\n\n\\begin{code}\nc\n> d\n \\end{code}\n\\end{code}\ne \\begin{code}\n>\nf\n";
+    assert_eq!(literate_parts(text), "phpphhhpphp");
+    for before in 0..700 {
+        let text = format!("{}\n{text}", "x".repeat(before));
+        assert_eq!(literate_parts(&text), "pphpphhhpphp", "{before}");
+    }
+}

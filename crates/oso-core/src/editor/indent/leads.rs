@@ -11,6 +11,7 @@ use std::ops::Range;
 
 use super::makefile::push_after_tab;
 use super::{SCAN, indentation_bytes};
+use crate::buffer::Mode;
 use crate::display_map::TabWidth;
 use crate::indent::{LINE_COST, Settings, Style};
 use crate::rope::Rope;
@@ -29,7 +30,7 @@ pub(super) fn read_cost(rope: &Rope, runs: &[Range<usize>]) -> usize {
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Lead {
     pub(super) row: usize,
-    /// Where the line starts.
+    /// Where the line starts: in a literate file, behind its `>` and one blank.
     pub(super) start: usize,
     /// The indentation's length in bytes, and the column it reaches.
     pub(super) bytes: usize,
@@ -75,26 +76,53 @@ impl Lead {
     }
 }
 
-/// Every line of `rows`, in order, read in one pass over their text, added to `leads`.
+/// Where on a line [`leads_of`] is.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum State {
+    /// Before a literate file's `>`, or right behind it.
+    Mark,
+    Behind,
+    /// In the indentation.
+    Lead,
+    /// Past it, at carriage returns only: blank if a line break follows.
+    Return,
+    /// Past it, to the line's end.
+    Rest,
+}
+
+impl State {
+    /// At the start of a line in `mode`.
+    fn fresh(mode: Mode) -> Self {
+        if mode == Mode::LiterateHaskell {
+            Self::Mark
+        } else {
+            Self::Lead
+        }
+    }
+
+    /// Past `byte`, if it is a part of a literate file's mark.
+    fn past_mark(self, byte: u8) -> Option<Self> {
+        match (self, byte) {
+            (Self::Mark, b'>') => Some(Self::Behind),
+            (Self::Behind, b' ' | b'\t') => Some(Self::Lead),
+            _ => None,
+        }
+    }
+}
+
+/// Every line of `rows`, in order, read in one pass over their text, added to `leads`. In a literate file a line
+/// starts behind its `>` and one blank.
 pub(super) fn leads_of(
     rope: &Rope,
     rows: Range<usize>,
     tab_width: TabWidth,
+    mode: Mode,
     leads: &mut Vec<Lead>,
 ) {
-    #[derive(Clone, Copy, PartialEq, Eq)]
-    enum State {
-        /// In the indentation.
-        Lead,
-        /// Past it, at carriage returns only: blank if a line break follows.
-        Return,
-        /// Past it, to the line's end.
-        Rest,
-    }
     let from = rope.line_start(rows.start);
     let to = rope.line_start(rows.end);
     let mut lead = Lead::at(rows.start, from);
-    let mut state = State::Lead;
+    let mut state = State::fresh(mode);
     let mut base = from;
     for chunk in rope.chunks_in_range(from..to) {
         let bytes = chunk.as_bytes();
@@ -125,7 +153,15 @@ pub(super) fn leads_of(
                         ..lead
                     });
                     lead = Lead::at(lead.row + 1, base + index + 1);
-                    state = State::Lead;
+                    state = State::fresh(mode);
+                }
+                (State::Mark | State::Behind, _) => {
+                    let Some(next) = state.past_mark(byte) else {
+                        state = State::Lead;
+                        continue;
+                    };
+                    lead = Lead::at(lead.row, base + index + 1);
+                    state = next;
                 }
                 (State::Lead, b' ' | b'\t') if lead.bytes == SCAN => {
                     lead.long = true;

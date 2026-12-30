@@ -32,7 +32,8 @@ fn marked(
     let mut read = |at| reading(buffer, display, own, at, parts).ok_or(CommentError::TooLarge);
     let php = matches!(buffer.mode(), Mode::Php | Mode::Blade);
     let mut first = None;
-    if let (false, Some(lead)) = (php, leads.first()) {
+    let literate = buffer.mode() == Mode::LiterateHaskell;
+    if let (false, Some(lead)) = (php || literate, leads.first()) {
         first = Some(read(lead.start)?.0);
     }
     let mut lines = Vec::with_capacity(leads.len());
@@ -46,6 +47,15 @@ fn marked(
             continue;
         }
         let (markers, start) = read(lead.start)?;
+        if literate {
+            // The prose of a literate file has no comments (ADR 0375).
+            lines.extend((start.table() == Table::Haskell).then_some(Marked {
+                lead: *lead,
+                markers,
+                inline: false,
+            }));
+            continue;
+        }
         let html = start.table() == Table::Html;
         let (after, end) = read(lead.text_end)?;
         if buffer.mode() == Mode::Blade {

@@ -13,6 +13,7 @@ use std::borrow::Cow;
 use std::ops::Range;
 
 use super::justfile::{self, is_justfile};
+use super::literate::{self, is_literate};
 use super::makefile::{self, keeps_recipe_tabs};
 use super::{SCAN, blanks_before, closing_words, endwise, python, reindenting, text_of};
 use crate::buffer::{EditError, Mode, Replacement};
@@ -45,7 +46,7 @@ impl Editor {
     /// in the modes that open a line there, the closer goes to a
     /// line of its own and the cursor to an indented line between; in Ruby, after a line that
     /// opens a block with no `end` of its own, an `end` goes on a line after the new one (ADR
-    /// 0217); in a Makefile, a recipe line starts with its TAB (ADR 0349). A shown region is deleted first. Returns false, changing nothing, if more than `limit` bytes could go in.
+    /// 0217); in a Makefile, a recipe line starts with its TAB (ADR 0349), and in a literate file a line of code with its `>` (ADR 0375). A shown region is deleted first. Returns false, changing nothing, if more than `limit` bytes could go in.
     pub fn newline(
         &mut self,
         ending: &str,
@@ -75,13 +76,19 @@ impl Editor {
                 0
             };
         let set = &self.window().selections;
+        // And in a literate file the mark each new line starts with.
+        let marked = ending.len()
+            + if is_literate(self.current().1) {
+                literate::MARK
+            } else {
+                0
+            };
         let deepest = if indent {
-            2 * (ending.len() + MAX_COLUMN) + left
+            2 * (marked + MAX_COLUMN) + left
         } else {
             0
         };
-        let most = ending
-            .len()
+        let most = marked
             .checked_mul(count)
             .and_then(|breaks| breaks.checked_add(deepest))
             .and_then(|each| each.checked_mul(set.len()));
@@ -256,6 +263,9 @@ impl Editor {
             return cursors.iter().map(|&at| plain(at)).collect();
         };
         let mut spots = spots(rope, &cursors, mode);
+        if is_literate(buffer) {
+            return literate::planned(buffer, (breaks, ending), &cursors, &spots, budget);
+        }
         if keeps_recipe_tabs(buffer) {
             return makefile::planned(rope, breaks, &cursors, &spots, budget);
         }
@@ -303,7 +313,7 @@ const CLOSING_WORD: usize = 16;
 
 /// What `RET` inserts at the cursor `at`, given where it is, the answer for the empty line
 /// between brackets if it is between them, and the answer for the last new line.
-fn planned<'a>(
+pub(super) fn planned<'a>(
     breaks: &'a str,
     ending: &str,
     settings: Settings,
@@ -407,6 +417,7 @@ pub(super) fn spots(rope: &Rope, cursors: &[usize], mode: Mode) -> Vec<Break> {
             | Mode::Php
             | Mode::Python
             | Mode::Haskell
+            | Mode::LiterateHaskell
             | Mode::Just => pair(&brackets),
             Mode::Bash => pair(&[(b'{', b'}'), (b'(', b')')]),
             Mode::JavaScript | Mode::Tsx | Mode::Vue => {

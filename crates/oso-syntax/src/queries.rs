@@ -13,6 +13,9 @@ use oso_core::syntax::{DefunKind, Highlight};
 use tree_sitter::Query;
 
 use crate::language::Language;
+use crate::language::Language::{
+    Blade, Cabal, Diff, Groovy, Literate, ObjectiveC, Org, Sql, Vue, Xml,
+};
 
 const RUST: &str = include_str!("../queries/rust/highlights.scm");
 const MARKDOWN: &str = include_str!("../queries/markdown/highlights.scm");
@@ -245,6 +248,7 @@ impl Defined {
             | Language::Cabal
             | Language::Vue
             | Language::Blade
+            | Language::Literate
             | Language::ObjectiveC => None,
         }
     }
@@ -318,6 +322,7 @@ impl Host {
             | Language::Cabal
             | Language::Vue
             | Language::Blade
+            | Language::Literate
             | Language::ObjectiveC => None,
         }
     }
@@ -363,8 +368,7 @@ impl Queries {
         Self::default()
     }
 
-    /// Compiles the query if it is not yet, and says whether it compiled. Org has none, as
-    /// `oso_core::org` reads it.
+    /// Compiles the query if it is not yet, and says whether it compiled; Org has none.
     pub(crate) fn prepare(&mut self, kind: Kind) -> bool {
         let Some(slot) = slot(kind) else {
             return false;
@@ -421,8 +425,6 @@ impl Queries {
 
 /// Where a query is kept in [`Queries`], each in its own place; none for a language with no grammar.
 fn slot(kind: Kind) -> Option<usize> {
-    use Language::{Blade, Cabal, Diff, Groovy, ObjectiveC, Org, Sql, Vue, Xml};
-
     Some(match kind {
         Kind::Highlights(Language::Rust) => 0,
         Kind::Highlights(Language::Markdown) => 1,
@@ -480,16 +482,14 @@ fn slot(kind: Kind) -> Option<usize> {
         Kind::Definitions(Defined::Php) => 53,
         Kind::Highlights(Language::Haskell) => 54,
         Kind::Definitions(Defined::Haskell) => 55,
-        Kind::Highlights(Org | Diff | Sql | Xml | Groovy | Cabal | Vue | Blade | ObjectiveC) => {
-            return None;
-        }
+        Kind::Highlights(
+            Org | Diff | Sql | Xml | Groovy | Cabal | Vue | Blade | Literate | ObjectiveC,
+        ) => return None,
     })
 }
 
 /// The grammar a query is for, and its text; none for Org, which has no grammar.
 fn source(kind: Kind) -> Option<(tree_sitter::Language, &'static str)> {
-    use Language::{Blade, Cabal, Diff, Groovy, ObjectiveC, Org, Sql, Vue, Xml};
-
     let (language, text) = match kind {
         Kind::Highlights(Language::Rust) => (Language::Rust, RUST),
         Kind::Highlights(Language::Markdown) => (Language::Markdown, MARKDOWN),
@@ -547,9 +547,9 @@ fn source(kind: Kind) -> Option<(tree_sitter::Language, &'static str)> {
         Kind::Definitions(Defined::Php) => (Language::Php, PHP_DEFINITIONS),
         Kind::Highlights(Language::Haskell) => (Language::Haskell, HASKELL),
         Kind::Definitions(Defined::Haskell) => (Language::Haskell, HASKELL_DEFINITIONS),
-        Kind::Highlights(Org | Diff | Sql | Xml | Groovy | Cabal | Vue | Blade | ObjectiveC) => {
-            return None;
-        }
+        Kind::Highlights(
+            Org | Diff | Sql | Xml | Groovy | Cabal | Vue | Blade | Literate | ObjectiveC,
+        ) => return None,
     };
     Some((language.grammar()?, text))
 }

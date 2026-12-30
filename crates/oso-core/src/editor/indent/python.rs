@@ -12,7 +12,7 @@ use std::ops::Range;
 
 use super::newline::Break;
 use super::yaml::next_stop;
-use super::{Budget, blanks_before, leading, text_of};
+use super::{Budget, blanks_before, leading, margin, text_of};
 use crate::buffer::{Buffer, EditError, Mode};
 use crate::display_map::TabWidth;
 use crate::editor::Editor;
@@ -25,6 +25,7 @@ pub(super) fn places_in(mode: Mode) -> Option<PlacesOf> {
     match mode {
         Mode::Python => Some(indent::python_places),
         Mode::Haskell => Some(indent::haskell_places),
+        Mode::LiterateHaskell => Some(indent::literate_places),
         _ => None,
     }
 }
@@ -56,7 +57,7 @@ impl Editor {
             .into_iter()
             .zip(places)
             .filter_map(|(row, places)| {
-                let now = leading(rope, rope.line_start(row), settings.tab_width()).1;
+                let now = leading(rope, margin(buffer.mode(), rope, row), settings.tab_width()).1;
                 Some((row, next_stop(&places?.stops, now)?))
             })
             .collect();
@@ -109,7 +110,7 @@ impl Editor {
             .map(|selection| {
                 let at = selection.cursor;
                 let row = rope.offset_to_point(at).row;
-                let start = rope.line_start(row);
+                let start = margin(buffer.mode(), rope, row);
                 let first = before.replace(row) != Some(row);
                 let blank = at > start && blanks_before(rope, at, start) == at - start;
                 (first && blank).then_some((row, start..at))
@@ -168,11 +169,11 @@ pub(super) fn pushed_down(
     spot: &Break,
     answer: Answer,
 ) -> Answer {
-    let start = rope.line_start(rope.offset_to_point(spot.range.start).row);
+    let start = margin(mode, rope, rope.offset_to_point(spot.range.start).row);
     let text_after = !matches!(rope.byte_at(spot.range.end), None | Some(b'\n' | b'\r'));
     if places_in(mode).is_none()
         || answer == Answer::Keep
-        || spot.range.start != start
+        || spot.range.start > start
         || !text_after
     {
         return answer;

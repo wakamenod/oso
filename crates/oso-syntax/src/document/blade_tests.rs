@@ -198,7 +198,7 @@ fn what_is_past_a_limit_is_plain() {
 }
 
 /// The trees of `document`, or none if one holds an error or is not there.
-fn clean(document: &Document) -> bool {
+pub(super) fn clean(document: &Document) -> bool {
     (document.parts.as_ref()).is_some_and(|trees| {
         (trees.trees()).all(|(_, tree)| tree.is_some_and(|tree| !tree.root_node().has_error()))
     })

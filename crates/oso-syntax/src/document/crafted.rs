@@ -174,6 +174,7 @@ fn languages() -> Vec<Language> {
             Language::Cabal,
             Language::Vue,
             Language::Blade,
+            Language::Literate,
             Language::ObjectiveC,
         ])
         .collect()

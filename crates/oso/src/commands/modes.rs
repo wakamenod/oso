@@ -230,6 +230,14 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
+        name: "literate-haskell-mode",
+        doc: "Set the current buffer's major mode to Literate Haskell, that of a `.lhs` file.\n\nThe code, on lines that start with `>` or between `\\begin{code}` and `\\end{code}`, has Haskell's colours, outline and keys; the text around it is plain. RET on a line with a `>` starts another, and indentation counts from behind the `>`. Setting it again in a buffer whose highlighting stopped starts it afresh, even in a read-only one.",
+        args: ArgSpec::None,
+        reach: Reach::Look,
+        run: literate_haskell_mode,
+        state: None,
+    },
+    Command {
         name: "cabal-mode",
         doc: "Set the current buffer's major mode to Cabal, that of a `.cabal` file and of `cabal.project`.\n\nIts sections, fields and comments are coloured, and `M-g i` lists the sections. The comment and defun commands know them.",
         args: ArgSpec::None,
@@ -417,6 +425,10 @@ fn objc_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 
 fn haskell_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     set_mode(ctx, Mode::Haskell)
+}
+
+fn literate_haskell_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    set_mode(ctx, Mode::LiterateHaskell)
 }
 
 fn cabal_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {

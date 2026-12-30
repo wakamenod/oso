@@ -138,6 +138,7 @@ impl Offer {
             | Mode::Groovy
             | Mode::ObjectiveC
             | Mode::Haskell
+            | Mode::LiterateHaskell
             | Mode::Cabal
             | Mode::Makefile
             | Mode::Dockerfile

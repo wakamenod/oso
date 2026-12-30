@@ -178,6 +178,7 @@ pub oso_core::buffer::Mode::Json
 pub oso_core::buffer::Mode::Just
 pub oso_core::buffer::Mode::Kotlin
 pub oso_core::buffer::Mode::Latex
+pub oso_core::buffer::Mode::LiterateHaskell
 pub oso_core::buffer::Mode::Lua
 pub oso_core::buffer::Mode::Makefile
 pub oso_core::buffer::Mode::Markdown
@@ -6066,7 +6067,7 @@ pub fn oso_core::editor::Editor::mode_indent(&self, oso_core::buffer::Mode) -> o
 pub fn oso_core::editor::Editor::request_editorconfig(&mut self, oso_core::buffer::BufferId)
 pub fn oso_core::editor::Editor::set_buffer_mode(&mut self, oso_core::buffer::BufferId, oso_core::buffer::Mode) -> bool
 pub fn oso_core::editor::Editor::set_editorconfig(&mut self, oso_core::buffer::BufferId, core::option::Option<oso_core::editorconfig::Applied>)
-pub fn oso_core::editor::Editor::set_mode_indents(&mut self, [(oso_core::buffer::Mode, oso_core::indent::Settings, oso_core::indent::Origins); 34])
+pub fn oso_core::editor::Editor::set_mode_indents(&mut self, [(oso_core::buffer::Mode, oso_core::indent::Settings, oso_core::indent::Origins); 35])
 pub fn oso_core::editor::Editor::take_editorconfig_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::ProjectRequest>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::electric_indent(&self) -> bool
@@ -8636,6 +8637,7 @@ pub fn oso_core::indent::javascript(&oso_core::rope::Rope, oso_core::indent::Set
 pub fn oso_core::indent::json(&oso_core::rope::Rope, oso_core::indent::Settings, &[oso_core::indent::Line], &mut oso_core::indent::Budget) -> alloc::vec::Vec<oso_core::indent::Answer>
 pub fn oso_core::indent::just(&oso_core::rope::Rope, oso_core::indent::Settings, &[oso_core::indent::Line], &mut oso_core::indent::Budget) -> alloc::vec::Vec<oso_core::indent::Answer>
 pub fn oso_core::indent::kotlin(&oso_core::rope::Rope, oso_core::indent::Settings, &[oso_core::indent::Line], &mut oso_core::indent::Budget) -> alloc::vec::Vec<oso_core::indent::Answer>
+pub fn oso_core::indent::literate(&oso_core::rope::Rope, oso_core::indent::Settings, &[oso_core::indent::Line], &mut oso_core::indent::Budget) -> alloc::vec::Vec<oso_core::indent::Answer>
 pub fn oso_core::indent::markdown(&oso_core::rope::Rope, oso_core::indent::Settings, &[oso_core::indent::Line], &mut oso_core::indent::Budget) -> alloc::vec::Vec<oso_core::indent::Answer>
 pub fn oso_core::indent::markdown_stops(&oso_core::rope::Rope, oso_core::indent::Settings, usize, &mut oso_core::indent::Budget) -> alloc::vec::Vec<usize>
 pub fn oso_core::indent::objc(&oso_core::rope::Rope, oso_core::indent::Settings, &[oso_core::indent::Line], &mut oso_core::indent::Budget) -> alloc::vec::Vec<oso_core::indent::Answer>
@@ -9094,6 +9096,38 @@ pub const oso_core::kill::MAX_YANK: usize
 pub const oso_core::kill::PIECE_SEPARATOR: &str
 pub fn oso_core::kill::join(&[oso_core::kill::Piece]) -> alloc::string::String
 pub fn oso_core::kill::kill_ranges(impl core::iter::traits::collect::IntoIterator<Item = core::ops::range::Range<usize>>, bool) -> alloc::vec::Vec<core::ops::range::Range<usize>>
+pub mod oso_core::literate
+pub enum oso_core::literate::Line
+pub oso_core::literate::Line::Begin
+pub oso_core::literate::Line::Block
+pub oso_core::literate::Line::End
+pub oso_core::literate::Line::Marked(usize)
+pub oso_core::literate::Line::Prose
+impl core::clone::Clone for oso_core::literate::Line
+pub fn oso_core::literate::Line::clone(&self) -> oso_core::literate::Line
+impl core::cmp::Eq for oso_core::literate::Line
+impl core::cmp::PartialEq for oso_core::literate::Line
+pub fn oso_core::literate::Line::eq(&self, &oso_core::literate::Line) -> bool
+impl core::fmt::Debug for oso_core::literate::Line
+pub fn oso_core::literate::Line::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::literate::Line
+impl core::marker::StructuralPartialEq for oso_core::literate::Line
+pub struct oso_core::literate::Literate
+pub oso_core::literate::Literate::code: alloc::vec::Vec<core::ops::range::Range<usize>>
+pub oso_core::literate::Literate::marks: alloc::vec::Vec<core::ops::range::Range<usize>>
+impl core::clone::Clone for oso_core::literate::Literate
+pub fn oso_core::literate::Literate::clone(&self) -> oso_core::literate::Literate
+impl core::cmp::Eq for oso_core::literate::Literate
+impl core::cmp::PartialEq for oso_core::literate::Literate
+pub fn oso_core::literate::Literate::eq(&self, &oso_core::literate::Literate) -> bool
+impl core::default::Default for oso_core::literate::Literate
+pub fn oso_core::literate::Literate::default() -> oso_core::literate::Literate
+impl core::fmt::Debug for oso_core::literate::Literate
+pub fn oso_core::literate::Literate::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::literate::Literate
+pub const oso_core::literate::MOST_RANGES: usize
+pub fn oso_core::literate::line(&str, bool) -> oso_core::literate::Line
+pub fn oso_core::literate::read(&str) -> oso_core::literate::Literate
 pub mod oso_core::load
 pub struct oso_core::load::Builder
 impl oso_core::load::Builder
@@ -11061,6 +11095,7 @@ pub oso_core::sexp::Table::Just
 pub oso_core::sexp::Table::Kotlin
 pub oso_core::sexp::Table::Latex
 pub oso_core::sexp::Table::Lisp
+pub oso_core::sexp::Table::Literate
 pub oso_core::sexp::Table::Lua
 pub oso_core::sexp::Table::Makefile
 pub oso_core::sexp::Table::Markdown

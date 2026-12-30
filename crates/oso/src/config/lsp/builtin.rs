@@ -308,7 +308,7 @@ fn haskell_language_server() -> Entry {
         watches: true,
         ..entry(
             "haskell-language-server",
-            &[Mode::Haskell],
+            &[Mode::Haskell, Mode::LiterateHaskell],
             &["haskell-language-server-wrapper", "--lsp"],
         )
     }

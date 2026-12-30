@@ -826,6 +826,10 @@ project uses it; on a function's it finds nothing. Agents cannot read these buff
 needs an older Java. Builds of the server are reported to stop working some weeks after their release: `*LSP*`
 then shows what it says as it ends, and `brew upgrade` gets a new one. oso was tried with it on macOS.
 
+A literate Haskell file (`.lhs`) has Haskell's colours, outline and keys in its code: on lines that start with `>`, and
+between `\begin{code}` and `\end{code}`. The text around it is plain. `RET` on a line with a `>` starts another with a
+`>`; to go back to text, delete it. `TAB`, `DEL` and `M-;` count from behind the `>`.
+
 A `.cabal` file and a `cabal.project` have a small mode of their own: colours, `M-g i` for the sections, and `M-;` to
 comment out the line you are on, as Cabal has no comment after a value. No server reads them.
 

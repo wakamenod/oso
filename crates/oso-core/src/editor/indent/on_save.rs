@@ -64,7 +64,13 @@ impl Editor {
         }
         let settings = buffer.indent_settings();
         let mut leads: Vec<Lead> = Vec::new();
-        leads_of(rope, 0..end, settings.tab_width(), &mut leads);
+        leads_of(
+            rope,
+            0..end,
+            settings.tab_width(),
+            buffer.mode(),
+            &mut leads,
+        );
         let mut touched = match &edited {
             Some(ranges) => touched(&leads, ranges, rope.len()),
             None => vec![true; leads.len()],

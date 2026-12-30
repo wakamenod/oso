@@ -269,7 +269,7 @@ fn a_second_save_with_nothing_edited_reindents_nothing() {
 fn edited_ranges_touch_the_lines_they_reach() {
     let rope = Rope::from("a\nbb\nccc\ndd\ne\n");
     let mut leads = Vec::new();
-    super::leads_of(&rope, 0..5, TabWidth::default(), &mut leads);
+    super::leads_of(&rope, 0..5, TabWidth::default(), Mode::Rust, &mut leads);
     let rows = |edited: &[std::ops::Range<usize>]| -> Vec<usize> {
         let touched = touched(&leads, edited, rope.len());
         (0..5).filter(|&row| touched[row]).collect()

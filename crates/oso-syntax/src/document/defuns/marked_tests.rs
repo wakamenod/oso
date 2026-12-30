@@ -436,6 +436,21 @@ fn a_haskell_test_is_a_call_with_the_calls_around_it() {
     assert_eq!(in_haskell(&document)[8], "half::halves");
 }
 
+/// A literate file has the same tests, with prose among them (ADR 0375).
+#[test]
+fn a_literate_files_tests_are_haskells() {
+    let marked: String = (HASKELL.lines())
+        .map(|line| match line {
+            "" => "\nSome \"prose.\n\n".to_owned(),
+            line => format!("> {line}\n"),
+        })
+        .collect();
+    let literate = marked.replace(">   describe name", "\nAnd more:\n\n>   describe name");
+    let plain = tests_in(&highlighted(Language::Haskell, HASKELL), Mode::Haskell);
+    let document = highlighted(Language::Literate, &literate);
+    assert_eq!(tests_in(&document, Mode::LiterateHaskell), plain);
+}
+
 #[test]
 fn many_haskell_tests_in_one_group_are_all_read() {
     let calls: String = (0..3_000)

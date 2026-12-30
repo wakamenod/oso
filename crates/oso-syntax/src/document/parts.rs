@@ -68,6 +68,9 @@ pub(super) struct Trees {
     pub(super) beside: bool,
     /// What the edits in tags, the split and the parses changed since the trees were last current.
     pub(super) changed: Pending,
+    /// Whether the ranges in a language are one text, in which what is defined may go from one to a later one, as a
+    /// literate file's are. Else each is a text of its own.
+    pub(super) joined: bool,
     /// The part that took longest in the newest piece, on the wall clock.
     longest: Option<(Duration, usize)>,
 }
@@ -82,6 +85,7 @@ impl Trees {
             at: 0,
             beside: false,
             changed: Pending::default(),
+            joined: false,
             longest: None,
         }
     }
@@ -323,9 +327,13 @@ impl Document {
         let mut defuns = Vec::new();
         for (at, part) in trees.parts.iter().enumerate() {
             let ranges = meeting(part.ranges.ranges(), piece);
-            let (Some(tree), false) = (&part.tree, ranges.is_empty()) else {
+            let Some(tree) = &part.tree else {
                 continue;
             };
+            // Between ranges that are one text, a definition may go on.
+            if ranges.is_empty() && !trees.joined {
+                continue;
+            }
             // Compiled when first met, one a call, as a fence's are.
             let defined = Defined::of(part.language).map(Kind::Definitions);
             let mut kinds = [Some(Kind::Highlights(part.language)), defined]
@@ -375,7 +383,7 @@ impl Document {
             match found {
                 Ok(found) => defuns.extend(
                     (found.into_iter().flatten())
-                        .filter_map(|defun| within(defun, part.ranges.ranges())),
+                        .filter_map(|defun| within(defun, part.ranges.ranges(), trees.joined)),
                 ),
                 Err(outcome) => return Err(outcome),
             }
@@ -503,11 +511,14 @@ pub(super) fn filled(
     runs
 }
 
-/// `defun` cut to the one of `ranges` its name is in: an unclosed one runs on into the next part.
-fn within(mut defun: Defun, ranges: &[Range<usize>]) -> Option<Defun> {
+/// `defun` cut to the one of `ranges` its name is in, as an unclosed one runs on into the next part; or to the last if
+/// they are `joined`.
+fn within(mut defun: Defun, ranges: &[Range<usize>], joined: bool) -> Option<Defun> {
     let next = ranges.partition_point(|range| range.end <= defun.name.start);
     let part = ranges.get(next)?;
-    defun.range = defun.range.start.max(part.start)..defun.range.end.min(part.end);
+    let last = if joined { ranges.last()? } else { part };
+    let first = if joined { ranges.first()? } else { part };
+    defun.range = defun.range.start.max(first.start)..defun.range.end.min(last.end);
     let named = defun.range.start <= defun.name.start && defun.name.end <= defun.range.end;
     named.then_some(defun)
 }

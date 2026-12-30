@@ -165,6 +165,9 @@ fn a_file_runs_the_suite_that_holds_it() {
     assert_eq!(suite("shared/A/OneSpec.hs").unwrap(), "one");
     assert_eq!(suite("shared/Two.hs").unwrap(), "two");
     assert!(matches!(suite("shared/Three.hs"), Err(Not::Said(_))));
+    // A literate file is a module too.
+    assert_eq!(suite("test/BSpec.lhs").unwrap(), "spec");
+    assert_eq!(suite("shared/A/OneSpec.lhs").unwrap(), "one");
 }
 
 #[test]

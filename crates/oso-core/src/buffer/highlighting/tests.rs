@@ -286,6 +286,7 @@ fn modes_with_a_grammar_can_be_highlighted_unless_secret() {
         (Mode::Yaml, true),
         (Mode::Latex, false),
         (Mode::Haskell, true),
+        (Mode::LiterateHaskell, true),
         (Mode::Java, true),
         (Mode::Kotlin, true),
         (Mode::Groovy, true),

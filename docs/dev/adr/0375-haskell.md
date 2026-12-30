@@ -128,6 +128,21 @@ All by the author, 2026-12-29.
 - **Its files have Haskell's icon** (the author, 2026-12-30), `cabal.project` too.
 - `Mode::Cabal`, `sexp::Table::Cabal`, `oso_core::cabal` and `Language::Cabal` join the public API, and `cabal` the layer of `groovy` in `guardrails/layers.txt`.
 
+## Step 7 as built (2026-12-30)
+
+- **`Mode::LiterateHaskell`** is for `.lhs` and `.lhs-boot`: `Literate Haskell` in the modeline, `literate-haskell` in the configuration, and `literate-haskell-mode` sets it by hand (reach `Look`).
+- **`oso_core::literate` finds the code,** line by line: behind a `>` at a line's start and the one blank after it, and between `\begin{code}` and `\end{code}`. All of it is one text for Haskell's grammar, as a
+  program is, so prose may stand between a function's equations. The compiler reads a `>` as a blank, so in a file with both forms a block's code is indented by two (tried with GHC 9.12.4): such a block is read past those two. Prose is plain. That a blank line must part prose from a `>` is the compiler's to say.
+- **At most 4,000 pieces of code** are told apart, as each costs the parse a little; a line with a `>` is one. What follows them is plain.
+- **A line's indentation starts behind its `>`,** for `RET`, `TAB`, `DEL`, typed closers, `C-M-\`, `C-x TAB`, `M-m`, `M-^` and the comments. The rules are Haskell's, over the code alone. In prose `TAB` goes to the tab stops.
+- **`RET` on a line with a `>` starts another with it,** an empty one too; `DEL` takes it away. With the cursor before the `>`, the line goes down as it is.
+- **Limits.** A `>` at the start of a line in a `\begin{code}` block is taken for a mark by the keys, but not by the colours. A tab behind a `>` is indentation, unless the first line of code has one, but the colours count it two columns too far. In a block, the rules
+  look 64 KiB back for its start; further in, a line keeps its indentation. With no highlighting, `C-M-a` finds no function. In a block indented by two, `RET` after a whole declaration offers column 0.
+- **Chosen by the author, 2026-12-30:** the `>` drawn as a comment, `\begin{code}` and `\end{code}` as keywords, and prose plain; `RET`'s new `>`; the tab stops for `TAB` in prose; that `M-;` says there that there is no comment syntax; the 4,000 pieces; and Haskell's icon.
+- **Their tests run** as a `.hs` file's do (step 5), and agents get their outline.
+- **The server gets these files too** (tried on 2026-12-30 with 2.15.0.0: errors, outline, `M-.` and what it says of a name are in the right places).
+- `Mode::LiterateHaskell`, `sexp::Table::Literate`, `oso_core::literate`, `indent::literate` and `Language::Literate` join the public API, and `literate` the layer of `cabal` in `guardrails/layers.txt`.
+
 ## Alternatives considered
 
 - **A reader of oso's own for the colours,** as Groovy has: it would also read `.lhs` and `.hsc`, and half-typed code would spoil less. It knows less of local names. It is what is left if the grammar fails.

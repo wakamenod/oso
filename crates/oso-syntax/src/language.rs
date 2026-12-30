@@ -92,6 +92,8 @@ pub enum Language {
     /// A Blade template (ADR 0372): its HTML and its PHP read with their grammars, and Blade's marks by
     /// `oso_core::blade`'s reader.
     Blade,
+    /// Literate Haskell (ADR 0375): its code read with Haskell's grammar, and found by `oso_core::literate`.
+    Literate,
     /// Objective-C (ADR 0364): read by `oso_core::objc`'s reader, with no tree-sitter grammar.
     ObjectiveC,
 }
@@ -99,7 +101,7 @@ pub enum Language {
 impl Language {
     /// Every language with a tree-sitter grammar, once each: all but [`Self::Org`],
     /// [`Self::Diff`], [`Self::Sql`], [`Self::Xml`], [`Self::Groovy`], [`Self::Cabal`], [`Self::Vue`],
-    /// [`Self::Blade`] and [`Self::ObjectiveC`].
+    /// [`Self::Blade`], [`Self::Literate`] and [`Self::ObjectiveC`].
     pub(crate) const ALL: [Self; 29] = [
         Self::Rust,
         Self::Markdown,
@@ -178,6 +180,7 @@ impl Language {
             Mode::Cabal => Some(Self::Cabal),
             Mode::Vue => Some(Self::Vue),
             Mode::Blade => Some(Self::Blade),
+            Mode::LiterateHaskell => Some(Self::Literate),
             Mode::ObjectiveC => Some(Self::ObjectiveC),
             // LaTeX (ADR 0138) has no grammar yet.
             Mode::Fundamental
@@ -284,14 +287,15 @@ impl Language {
             Self::Cabal => "cabal",
             Self::Vue => "vue",
             Self::Blade => "blade",
+            Self::Literate => "literate-haskell",
             Self::ObjectiveC => "objective-c",
         }
     }
 
     /// The compiled-in grammar; none for Org, which `oso_core::org` reads, for a diff, which
     /// `oso_core::diff` reads, for SQL, XML, Groovy, Cabal and Objective-C, which `oso_core::sql`,
-    /// `oso_core::xml`, `oso_core::groovy`, `oso_core::cabal` and `oso_core::objc` read, nor for Vue and Blade, whose
-    /// parts have their own.
+    /// `oso_core::xml`, `oso_core::groovy`, `oso_core::cabal` and `oso_core::objc` read, nor for Vue, Blade and literate Haskell,
+    /// whose parts have their own.
     pub(crate) fn grammar(self) -> Option<tree_sitter::Language> {
         Some(match self {
             Self::Rust => tree_sitter_rust::LANGUAGE.into(),
@@ -331,6 +335,7 @@ impl Language {
             | Self::Cabal
             | Self::Vue
             | Self::Blade
+            | Self::Literate
             | Self::ObjectiveC => return None,
         })
     }
@@ -380,7 +385,11 @@ mod tests {
 
     #[test]
     fn vue_and_blade_are_read_by_their_parts() {
-        for (mode, language) in [(Mode::Vue, Language::Vue), (Mode::Blade, Language::Blade)] {
+        for (mode, language) in [
+            (Mode::Vue, Language::Vue),
+            (Mode::Blade, Language::Blade),
+            (Mode::LiterateHaskell, Language::Literate),
+        ] {
             assert_eq!(Language::of(mode), Some(language));
             assert!(language.grammar().is_none());
         }
