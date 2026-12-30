@@ -78,7 +78,7 @@ The author chose the recommended answer to each of the eight questions on 2026-1
    that the person neither typed nor picked (the author, 2026-12-27).
 5. Python, JavaScript, TypeScript and Ruby.
 6. Dart and Flutter, in place of ADR 0343's step 9.
-7. Swift, Java and Kotlin.
+7. Swift, Haskell ([ADR 0375](0375-haskell.md)), Java and Kotlin.
 8. `[run]` in `config.toml`, and what is kept over a restart.
 9. ctest, Xcode by settings, and a run again on save, off.
 
@@ -225,12 +225,12 @@ Built on 2026-12-28.
 
 - **In a trusted project `compile`'s prompt also lists what the files offer,** below the commands that ran before: the recipes
   of a justfile that need no argument, a makefile's targets, `package.json`'s scripts, and the build and tests that a
-  `Cargo.toml`, `go.mod` or `Package.swift` means. Each row names its file. At most 200 rows, in the file's order, but
+  `Cargo.toml`, `go.mod`, `Package.swift`, `stack.yaml`, `cabal.project` or `.cabal` file means. Each row names its file. At most 200 rows, in the file's order, but
   `package.json`'s scripts by name.
 - **The files** are those at the root, and before them those in the nearest directory above the buffer's file that offers
   something. They are read on a thread as the prompt opens. The rows come when they are read, and what was typed or moved to
   stays.
-- **A row is just what runs:** one of `just`, `make`, `npm`, `pnpm`, `yarn`, `bun`, `cargo`, `go` and `swift`, the one on
+- **A row is just what runs:** one of `just`, `make`, `npm`, `pnpm`, `yarn`, `bun`, `cargo`, `go`, `swift`, `cabal` and `stack`, the one on
   `PATH` and never the project's, and its words, with no shell. Of a file below the root the row says `cd web && npm run test`,
   and the program runs in `web`.
 - **With no earlier command no row is selected,** so an empty answer runs nothing that the person did not move to.
@@ -487,6 +487,32 @@ Built on 2026-12-29 from a trial of Swift 6.4.4 on a Mac, in a sandbox with no n
 - **Not tried:** the pattern above as a whole, though each part follows from what was tried; the form of a compile error with swift's default
   way to build, as the sandbox let only the older one through; Linux, whose form was read in the library's source; and a `swift` that
   another program starts, as a version manager's does.
+
+## Step 7c, as built: Haskell's tests
+
+Built on 2026-12-30 from a trial of cabal-install 3.16.1.0, Stack 3.11.1, hspec 2.11, tasty 1.5 and HUnit 1.6 with GHC 9.12.4 on a Mac, in a
+sandbox with no network.
+
+- **A test is** a call of hspec's (`it`, `specify`, `prop` and their `x` and `f` forms) or tasty's (`testCase`, `testProperty` and others) with its name
+  first; `describe`, `context` and `testGroup` hold some. A name is read if its literal has no escape but `\"` and `\\`.
+- **The command** runs where the nearest `stack.yaml` or `cabal.project` is, else where the nearest `.cabal` file is. With both files, Stack
+  runs (the author, 2026-12-29).
+- **A file runs its whole test suite,** as neither tool takes a file. The suite is the one whose `hs-source-dirs` holds the file and, where several do, whose
+  `main-is` or `other-modules` names it. If that does not leave one, oso says so and runs nothing.
+- **At the cursor** hspec gets `--match "/add/adds two/"`, and tasty `-p '$NF == "adds two" && $(NF-1) == "add"'`. Both find it below any
+  other group, as the module's own is not in the file, so a test with the same names below another group runs too. A suite of HUnit alone, or of
+  hspec and tasty both, has no such words: oso says so. Cabal fills in names such as `$os` in what it hands on, so a name with a `$` before a letter
+  runs nothing at the cursor.
+- **All** has `--keep-going`, as both tools stop at the first suite that fails.
+- **The output** tells the library by its form, and the counts of several suites are added up. A suite that tells no counts is one test, passed or failed. One
+  that told a test and no counts ended early, also with 0.
+- **Paths are from the package's directory,** which no line tells. The name of the package is told, and its directory is looked up in the
+  `packages` of `cabal.project` or `stack.yaml`. Only `DIR`, `DIR/*` and a `.cabal` file's own path are read there.
+- **A `package.yaml` is not read.** Stack makes the `.cabal` file from it as it builds. Until that is there, the test at the cursor and a file's
+  tests run nothing, and oso says that no `.cabal` file tells the suite. All tests run, and a failure's path is taken from the project's
+  directory, which is wrong for a package below it until the next run.
+- **Not tried:** hspec's own finder of files (`hspec-discover`), Stack with the libraries themselves, whose last line a program of our own wrote,
+  what either tool gets over the network, Linux and Windows.
 
 ## Step 8a, as built: the person's own commands
 

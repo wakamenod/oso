@@ -328,3 +328,68 @@ fn many_tests_in_one_suite_are_all_read() {
     assert_eq!(tests(&document).len(), 3_000);
     assert!(started.elapsed().as_secs() < 20, "{:?}", started.elapsed());
 }
+
+/// hspec's and tasty's, after `$` or beside what they run, and by an import's name.
+const HASKELL: &str = r#"module A where
+
+spec :: Spec
+spec = do
+  describe "add" $ do
+    it "adds two" $ add 1 2 `shouldBe` 3
+    it "is \"quoted\"" (add 1 2 `shouldBe` 3)
+    before_ start $ it "starts" $ add 1 2
+    prop "holds" $ \n -> n < add n 1
+    context "deep" $ it "is one line" $ x
+    it name $ x
+    it ("a" <> b) $ x
+  describe name $ do
+    it "is in one with no name" $ x
+  H.describe "halve" (H.it "halves" x)
+  item "no" $ x
+  it "waits for what it runs"
+
+tests = testGroup "All"
+  [ testCase "one" $ x @?= 1
+  , testGroup "more" [testProperty "two" p, testCase "three" (y)]
+  ]
+"#;
+
+#[test]
+fn a_haskell_test_is_a_call_with_the_calls_around_it() {
+    let mut document = highlighted(Language::Haskell, HASKELL);
+    let in_haskell = |document: &Document| tests_in(document, Mode::Haskell);
+    let found = [
+        "add::adds two",
+        "add::is \"quoted\"",
+        "add::starts",
+        "add::holds",
+        "add::deep::is one line",
+        "add::",
+        "add::",
+        "::is in one with no name",
+        "halve::halves",
+        "All::one",
+        "All::more::two",
+        "All::more::three",
+    ];
+    assert_eq!(in_haskell(&document), found);
+    let defuns: Vec<_> = (document.defuns().iter())
+        .map(|defun| &HASKELL[defun.name.clone()])
+        .collect();
+    assert_eq!(defuns, ["spec", "tests"]);
+    // An edit of a group's name is in the names of its tests.
+    after(&mut document, "\"halve\"", "\"half\"");
+    assert_eq!(in_haskell(&document)[8], "half::halves");
+}
+
+#[test]
+fn many_haskell_tests_in_one_group_are_all_read() {
+    let calls: String = (0..3_000)
+        .map(|n| format!("  it \"t{n}\" $ f {n}\n"))
+        .collect();
+    let started = Instant::now();
+    let text = format!("spec = describe \"all\" $ do\n{calls}");
+    let document = highlighted(Language::Haskell, &text);
+    assert_eq!(tests_in(&document, Mode::Haskell).len(), 3_000);
+    assert!(started.elapsed().as_secs() < 20, "{:?}", started.elapsed());
+}

@@ -184,12 +184,11 @@ fn a_test_with_no_known_name_runs_nothing_in_any_language() {
         "a.ts",
         "a_test.dart",
         "a.swift",
+        "a.hs",
         "a.md",
     ] {
         for unnamed in [test("", 0..1), around.clone()] {
-            let runs = [".rs", ".go", ".py", ".rb", ".js", ".ts", ".dart", ".swift"]
-                .iter()
-                .any(|end| file.ends_with(end));
+            let runs = !file.ends_with(".md");
             let not = if runs { Not::Unnamed } else { Not::Language };
             let row = project.row(file, &Wanted::One(unnamed, 1));
             assert_eq!(row, Err(not), "{file}");
@@ -279,4 +278,23 @@ fn a_row_of_cmake_s_says_the_build_and_the_tests_after_it() {
         (&RunSettings::default(), &Flutter::default(), &[]),
     );
     assert!(why(of_file.unwrap_err()).contains("C-c c a runs all"));
+}
+
+#[test]
+fn a_haskell_row_says_its_suite_and_its_test_as_a_person_would() {
+    let package = "name: app\ntest-suite spec\n  build-depends: hspec\n";
+    let project = Project::new("haskell", &[("a/app.cabal", package)]);
+    let mut one = test("adds two", 0..1);
+    (one.modules, one.call) = (vec!["add".into()], true);
+    let row = project.row("a/ASpec.hs", &Wanted::One(one, 1)).unwrap();
+    let shown = "cd a && cabal test '--test-show-details=direct' app:test:spec '--test-option=--match' \
+                 '--test-option=/add/adds two/'";
+    assert_eq!(
+        (row.text.as_str(), row.one.as_deref()),
+        (shown, Some("add adds two"))
+    );
+    assert_eq!(row.file, ".cabal, may get packages");
+    // From a file of no language's too.
+    let all = project.row("a/notes.md", &Wanted::All).unwrap();
+    assert!(all.text.starts_with("cd a && cabal test --keep-going "));
 }

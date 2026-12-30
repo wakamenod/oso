@@ -1,0 +1,9 @@
+st> test (suite: spec, args: --match "/a b/it is \"q\"/")
+
+"--match"
+"/a b/it is \"q\"/"
+9 examples, 3 failures, 2 pending
+
+
+
+st> Test suite spec failed

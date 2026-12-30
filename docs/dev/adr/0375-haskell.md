@@ -109,6 +109,13 @@ All by the author, 2026-12-29.
   - It left no program behind when it was asked to end.
   - In oso itself, with a file of its own `hie.yaml`: a type error and a style hint were shown, `M-.` on a library's function said that there is no definition, and with no build of the server for the GHC, oso showed the server's words.
 
+## Step 5 as built (2026-12-30)
+
+- **Runs and tests** are as [ADR 0361](0361-running-builds-and-tests.md), step 7c, tells them. With a `stack.yaml` and a `cabal.project`, Stack runs (the author, 2026-12-29);
+  `[run]` in `config.toml` says otherwise for a project or for the language.
+- **oso reads a `.cabal` file by a small reader of its own,** for the name, the test suites and what they are built with. It never runs a tool to ask, as that would run the project's code.
+- **`cabal` and `stack` get the variables that say where the compilers, the packages and the settings are,** as the server does.
+
 ## Alternatives considered
 
 - **A reader of oso's own for the colours,** as Groovy has: it would also read `.lhs` and `.hsc`, and half-typed code would spoil less. It knows less of local names. It is what is left if the grammar fails.

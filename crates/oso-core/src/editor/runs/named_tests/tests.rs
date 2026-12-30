@@ -191,7 +191,7 @@ fn a_method_in_a_class_is_a_test_and_a_call_is_one_by_itself() {
 fn what_a_call_says_is_known_only_where_reading_tells_it() {
     let said = |name: &str| {
         let text = Rope::from(name);
-        super::said(&text, &(0..name.len()))
+        super::said(&text, &(0..name.len()), Mode::Rust)
     };
     for (name, what) in [
         ("'a b'", "a b"),
@@ -228,5 +228,33 @@ fn what_a_call_says_is_known_only_where_reading_tells_it() {
         "r'a",
     ] {
         assert_eq!(said(name), None, "{name}");
+    }
+}
+
+#[test]
+fn a_haskell_name_is_what_its_literal_says() {
+    let name = |literal: &str| {
+        let text = format!("it {literal} x");
+        let found = vec![part(&text, &text, literal, Case)];
+        let defuns = defuns(&text, found);
+        tests_of(&Rope::from(text.as_str()), &defuns, Mode::Haskell)[0]
+            .name
+            .clone()
+    };
+    assert_eq!(name(r#""adds two""#), "adds two");
+    assert_eq!(
+        name(r#""a \"b\" \\ ${c} #{d} é""#),
+        r#"a "b" \ ${c} #{d} é"#
+    );
+    // Escapes that stand for another sign, for none, or for a gap over lines.
+    for literal in [
+        r#""a\nb""#,
+        r#""a\&b""#,
+        r#""a\^Ab""#,
+        r#""a\1234""#,
+        "\"a\\\n  \\b\"",
+        r#""""#,
+    ] {
+        assert_eq!(name(literal), "", "{literal}");
     }
 }

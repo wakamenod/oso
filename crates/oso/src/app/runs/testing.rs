@@ -26,7 +26,7 @@ use super::program::Program;
 use super::results::TestTool;
 use super::test_command::{Not, TestCommand, Which, test_command};
 use super::{App, Asked, NOT_TRUSTED, UserEvent};
-use super::{cmake, dart, node, own, python, ruby, swift};
+use super::{cmake, dart, haskell, node, own, python, ruby, swift};
 use crate::commands::runs::COMPILE;
 use crate::config::{Flutter, OwnCommand, RunSettings};
 
@@ -213,7 +213,10 @@ impl App {
 /// Whether oso reads the tests of files as `path`.
 fn has_tests(path: &Path) -> bool {
     let end = path.extension().and_then(|end| end.to_str());
-    matches!(end, Some("rs" | "go" | "py" | "rb" | "dart" | "swift")) || node::is_script(path)
+    matches!(
+        end,
+        Some("rs" | "go" | "py" | "rb" | "dart" | "swift" | "hs")
+    ) || node::is_script(path)
 }
 
 /// `cursor`, or where the text of its line begins if only blanks are before that: at the start of a
@@ -282,6 +285,7 @@ fn found(
     let of_swift = || swift::command(root, &real, file, which);
     let of_cmake = || cmake::command(root, &real, file, which);
     let is_cmake = || cmake::is_project(root, &real, file);
+    let of_haskell = || haskell::command(root, &real, file, which);
     let (command, tests) = match test_command(root, file, which, &there) {
         _ if is_of("py") => of_python()?,
         _ if is_of("rb") => of_ruby()?,
@@ -289,6 +293,7 @@ fn found(
         _ if dart::is_dart(file) => of_dart()?,
         _ if swift::is_swift(file) => of_swift()?,
         _ if cmake::is_c(mode) && is_cmake() => of_cmake()?,
+        _ if is_of("hs") => of_haskell()?,
         // A file of no language's asks for all of the project's.
         Err(Not::Package) if python::is_project(root, &real, file) => of_python()?,
         Err(Not::Package) if ruby::project(root, &real, file).is_some() => of_ruby()?,
@@ -296,6 +301,7 @@ fn found(
         Err(Not::Package) if dart::project(root, file).is_some() => of_dart()?,
         Err(Not::Package) if swift::project(root, &real, file).is_some() => of_swift()?,
         Err(Not::Package) if is_cmake() => of_cmake()?,
+        Err(Not::Package) if haskell::project(root, &real, file).is_some() => of_haskell()?,
         command => {
             let command = command?;
             let tests = tool_of(&command, &real)?;
@@ -359,10 +365,10 @@ fn tool_of(command: &TestCommand, real: &Path) -> Result<TestTool, Not> {
 fn why(not: Not) -> String {
     let why = match not {
         Not::Language => {
-            "oso runs the tests of Rust, Go, Python, Ruby, JavaScript, Dart and Swift files, and CMake's by C-c c a"
+            "oso runs the tests of Rust, Go, Python, Ruby, JavaScript, Dart, Swift and Haskell files, and CMake's by C-c c a"
         }
         Not::Package => {
-            "No Cargo.toml, go.mod, package.json, pubspec.yaml, Package.swift, CMakeLists.txt, or file of a Python or Ruby project is above this file"
+            "No Cargo.toml, go.mod, package.json, pubspec.yaml, Package.swift, CMakeLists.txt, stack.yaml, .cabal file, or file of a Python or Ruby project is above this file"
         }
         Not::Tests => "This file has no tests",
         Not::Unclear => {

@@ -168,7 +168,11 @@ pub(super) fn put(
 ) {
     if language == Language::Haskell {
         for function in haskell::reaching_out(piece, &found) {
-            defuns.replace(function, Vec::new());
+            // The tests in it stay: `found` has only those that meet the piece.
+            let meets =
+                |mark: &&Defun| mark.range.start < function.end && function.start < mark.range.end;
+            let marks = defuns.marks().filter(meets).cloned().collect();
+            defuns.replace(function, marks);
         }
     }
     defuns.replace(piece.clone(), found);
