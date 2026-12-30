@@ -1,8 +1,12 @@
-//! The device method, `device_look` (ADR 0357, step 7): what a look asks for.
+//! The device methods, `device_look` (ADR 0357, step 7) and `device_act` (step 8): what each asks for.
 //!
 //! Must not depend on: sockets, a device or who has one lent; it only parses.
 //!
 //! - `device_look`: `{"what": "picture"}`, or `"elements"`, or `"both"`, which it is without.
+//! - `device_act`: `{"act": "tap", "look": "…", "element": 3}`, `{"act": "scroll", "direction": "down"}`,
+//!   which may name an element too, `{"act": "type", "look": "…", "element": 4, "text": "…", "enter": true}`,
+//!   or `{"act": "home"}`. No act takes a parameter it does not use.
+//! - A text may be a password: no error here repeats it, nor does printing it for debugging.
 
 use std::time::Duration;
 
@@ -15,6 +19,19 @@ pub const LOOK: &str = "device_look";
 
 /// How long the server holds a look: the device's own 10 s, and the picture's making.
 pub const LOOK_WITHIN: Duration = Duration::from_secs(15);
+
+/// The method that acts, and its tool's name.
+pub const ACT: &str = "device_act";
+
+/// How long the server holds an act: its wait for the person, the look before a tap, and the act, of
+/// which a text takes up to 50 s.
+pub const ACT_WITHIN: Duration = Duration::from_secs(70);
+
+/// The most characters of a text.
+pub const MAX_TEXT: usize = 500;
+
+/// The longest `look` taken, in bytes: oso's own are 16.
+const MAX_LOOK: usize = 64;
 
 /// What a look asks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -49,6 +66,166 @@ impl What {
     }
 }
 
+/// An element of a look.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct On {
+    /// The word the look's answer gave.
+    pub look: String,
+    /// Its number there, from 1.
+    pub element: u16,
+}
+
+/// Where what is on the screen is looked at next.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Way {
+    Up,
+    Down,
+    Left,
+    Right,
+}
+
+impl Way {
+    pub const ALL: [(&str, Self); 4] = [
+        ("up", Self::Up),
+        ("down", Self::Down),
+        ("left", Self::Left),
+        ("right", Self::Right),
+    ];
+}
+
+/// An act on a device.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Act {
+    Tap(On),
+    /// The text goes to this element, and Return after it with `enter`.
+    Type {
+        on: On,
+        text: Text,
+        enter: bool,
+    },
+    /// The element, or the whole screen without one.
+    Scroll(Way, Option<On>),
+    Home,
+}
+
+impl Act {
+    pub const ALL: [&str; 4] = ["tap", "type", "scroll", "home"];
+}
+
+/// For the act itself, which only a Mac's oso can do.
+#[cfg(target_os = "macos")]
+impl Act {
+    pub fn word(&self) -> &'static str {
+        match self {
+            Self::Tap(_) => "tap",
+            Self::Type { .. } => "type",
+            Self::Scroll(..) => "scroll",
+            Self::Home => "home",
+        }
+    }
+}
+
+/// What an agent types: 1 to [`MAX_TEXT`] characters that a US keyboard has.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Text(String);
+
+impl Text {
+    fn new(text: &str) -> Option<Self> {
+        let has = |byte| matches!(byte, b' '..=b'~');
+        let fits = (1..=MAX_TEXT).contains(&text.len()) && text.bytes().all(has);
+        fits.then(|| Self(text.to_owned()))
+    }
+
+    #[cfg(target_os = "macos")]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl std::fmt::Debug for Text {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Text(..)")
+    }
+}
+
+/// The parameters of `device_act`.
+pub fn parse_act(params: &Map<String, Value>) -> Result<Act, String> {
+    let act = params.get("act").and_then(Value::as_str);
+    let takes: &[&str] = match act {
+        Some("tap") => &["act", "look", "element"],
+        Some("type") => &["act", "look", "element", "text", "enter"],
+        Some("scroll") => &["act", "direction", "look", "element"],
+        Some("home") => &["act"],
+        _ => {
+            return Err(format!(
+                "{ACT}'s \"act\" is \"tap\", \"type\", \"scroll\" or \"home\""
+            ));
+        }
+    };
+    let act = act.unwrap_or_default();
+    if let Some(other) = params.keys().find(|name| !takes.contains(&name.as_str())) {
+        return Err(format!(
+            "{ACT}'s {act} takes no parameter {:?}",
+            short(other)
+        ));
+    }
+    match act {
+        "tap" => Ok(Act::Tap(needed(params, act)?)),
+        "type" => {
+            let on = needed(params, act)?;
+            let text = params.get("text").and_then(Value::as_str);
+            let text = text.and_then(Text::new).ok_or_else(|| {
+                format!(
+                    "{ACT}'s \"text\" is 1 to {MAX_TEXT} characters of a US keyboard, without a line break: nothing was typed"
+                )
+            })?;
+            let enter = match params.get("enter") {
+                None | Some(Value::Null) => false,
+                Some(Value::Bool(enter)) => *enter,
+                Some(_) => return Err(format!("{ACT}'s \"enter\" is true or false")),
+            };
+            Ok(Act::Type { on, text, enter })
+        }
+        "scroll" => {
+            let said = params.get("direction").and_then(Value::as_str);
+            let way = Way::ALL.into_iter().find(|(word, _)| Some(*word) == said);
+            let (_, way) = way.ok_or_else(|| {
+                format!("{ACT}'s \"direction\" is \"up\", \"down\", \"left\" or \"right\"")
+            })?;
+            Ok(Act::Scroll(way, on(params)?))
+        }
+        _ => Ok(Act::Home),
+    }
+}
+
+/// The element `params` name, which `act` needs.
+fn needed(params: &Map<String, Value>, act: &str) -> Result<On, String> {
+    on(params)?.ok_or_else(|| {
+        format!("{ACT}'s {act} needs \"look\" and \"element\", from {LOOK}'s answer")
+    })
+}
+
+/// The element `params` name, if they name one: both its parts or none.
+fn on(params: &Map<String, Value>) -> Result<Option<On>, String> {
+    let given = |name| params.get(name).filter(|value| !value.is_null());
+    let (look, element) = (given("look"), given("element"));
+    if look.is_none() && element.is_none() {
+        return Ok(None);
+    }
+    let look = look.and_then(Value::as_str);
+    let element = element.and_then(Value::as_u64);
+    let element = element.and_then(|element| u16::try_from(element).ok());
+    match (look, element) {
+        (Some(look), Some(element)) if look.len() <= MAX_LOOK && element > 0 => Ok(Some(On {
+            look: look.to_owned(),
+            element,
+        })),
+        _ => Err(format!(
+            "{ACT} takes \"look\" and \"element\" together, a text and a number, from {LOOK}'s answer"
+        )),
+    }
+}
+
 /// The parameters of `device_look`.
 pub fn parse(params: &Map<String, Value>) -> Result<What, String> {
     if let Some(other) = params.keys().find(|name| name.as_str() != "what") {
@@ -69,7 +246,7 @@ pub fn parse(params: &Map<String, Value>) -> Result<What, String> {
 mod tests {
     use serde_json::json;
 
-    use super::{What, parse};
+    use super::{Act, MAX_TEXT, On, Text, Way, What, parse, parse_act};
 
     #[test]
     fn a_look_is_of_both_unless_it_says_which() {
@@ -88,6 +265,92 @@ mod tests {
         ] {
             assert!(look(wrong.clone()).is_err(), "{wrong}");
         }
+    }
+
+    #[test]
+    fn an_act_takes_what_it_uses_and_nothing_else() {
+        let act = |params: serde_json::Value| parse_act(params.as_object().unwrap());
+        let on = || On {
+            look: "ab12".into(),
+            element: 3,
+        };
+        let given = [
+            (
+                json!({"act": "tap", "look": "ab12", "element": 3}),
+                Act::Tap(on()),
+            ),
+            (json!({"act": "home"}), Act::Home),
+            (
+                json!({"act": "scroll", "direction": "down"}),
+                Act::Scroll(Way::Down, None),
+            ),
+            (
+                json!({"act": "scroll", "direction": "left", "look": "ab12", "element": 3}),
+                Act::Scroll(Way::Left, Some(on())),
+            ),
+        ];
+        for (params, means) in given {
+            assert_eq!(act(params), Ok(means));
+        }
+        for wrong in [
+            json!({}),
+            json!({"act": "tap", "look": "ab12", "element": 3, "text": "a"}),
+            json!({"act": "drag"}),
+            json!({"act": "tap"}),
+            json!({"act": "tap", "look": "ab12"}),
+            json!({"act": "tap", "element": 3}),
+            json!({"act": "tap", "look": "ab12", "element": 0}),
+            json!({"act": "tap", "look": "ab12", "element": 65536}),
+            json!({"act": "tap", "look": "ab12", "element": "3"}),
+            json!({"act": "tap", "look": "a".repeat(65), "element": 3}),
+            json!({"act": "tap", "look": "ab12", "element": 3, "x": 1}),
+            json!({"act": "home", "look": "ab12", "element": 3}),
+            json!({"act": "scroll"}),
+            json!({"act": "scroll", "direction": "in"}),
+            json!({"act": "scroll", "direction": "up", "element": 3}),
+        ] {
+            assert!(act(wrong.clone()).is_err(), "{wrong}");
+        }
+    }
+
+    #[test]
+    fn a_text_is_of_a_us_keyboard_s_characters_and_no_error_repeats_it() {
+        let act = |text: serde_json::Value, enter: serde_json::Value| {
+            let params = json!({
+                "act": "type", "look": "ab12", "element": 3, "text": text, "enter": enter,
+            });
+            parse_act(params.as_object().unwrap())
+        };
+        let all: String = (' '..='~').collect();
+        for (enter, is) in [
+            (json!(null), false),
+            (json!(false), false),
+            (json!(true), true),
+        ] {
+            let Ok(Act::Type { on, text, enter }) = act(json!(all), enter) else {
+                panic!("a text");
+            };
+            assert_eq!((on.element, enter), (3, is));
+            assert_eq!(text, Text(all.clone()));
+            assert_eq!(format!("{text:?}"), "Text(..)");
+        }
+        assert!(act(json!("a".repeat(MAX_TEXT)), json!(null)).is_ok());
+        for wrong in [
+            json!("hunter2é"),
+            json!("hunter2\n"),
+            json!("hunter2\t"),
+            json!("hunter2か"),
+            json!(format!("hunter2{}", "a".repeat(MAX_TEXT))),
+            json!(["hunter2"]),
+            json!(""),
+            json!(null),
+        ] {
+            let why = act(wrong, json!(null)).unwrap_err();
+            assert!(!why.contains("hunter2") && !why.contains("507"), "{why}");
+        }
+        assert!(act(json!("hunter2"), json!("yes")).is_err());
+        let no_field = json!({"act": "type", "text": "hunter2"});
+        assert!(parse_act(no_field.as_object().unwrap()).is_err());
     }
 
     #[cfg(target_os = "macos")]

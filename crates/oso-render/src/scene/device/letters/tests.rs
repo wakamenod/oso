@@ -27,6 +27,7 @@ fn drawn(letters: &[([u32; 2], String)], dim: f32) -> (Scene, [u32; 4]) {
         ring: false,
         words: &[],
         letters,
+        agent: None,
     };
     let mut device = pane(0, rect(0, 0, 20, 40), 0, PaneContent::Device(view));
     device.dim = dim;

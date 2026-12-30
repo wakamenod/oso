@@ -24,6 +24,7 @@
 //!   begun. The thread that reads sees that, so it holds also while a call of the screen's hangs.
 //!   oso is told of each key once this is done with it, pressed or dropped. No key is written
 //!   anywhere.
+//! - A text of an agent's comes from the thread that searches ([`typist`]).
 //! - The first key after a tap waits until the finger is up for [`SETTLES`]: a field that was just
 //!   tapped takes none at once. What is asked for after it waits too, but the memory's places that
 //!   come back: so pictures go on.
@@ -48,6 +49,11 @@ use oso_platform::shared_map::SharedMapWriter;
 
 use crate::elements::{self, Counts, Job};
 use crate::search::Service;
+
+mod says;
+mod typist;
+
+use says::{Falls, Says};
 
 /// How long the screen has to let go of its device once the channel ended. A little less than the 3 s
 /// after which oso kills the helper.
@@ -172,6 +178,7 @@ fn serve_with(
         memory: None,
         hands: None,
         finger: None,
+        typists: false,
         lifted: None,
         settles,
         over: false,
@@ -190,7 +197,8 @@ fn serve_with(
             lock(&serving).says(told);
         }
     };
-    let searches = elements::start(counts.clone(), says, searches_fall);
+    let hand = typist::Fingers(Arc::downgrade(&serving));
+    let searches = elements::start(counts.clone(), says, hand, searches_fall);
     let does = searches.and_then(|searches| {
         std::thread::Builder::new().spawn(move || {
             let _falls = its_fall;
@@ -292,49 +300,8 @@ fn holds(lifted: Option<Instant>, now: Instant, settles: Duration) -> bool {
     lifted.is_some_and(|up| now.saturating_duration_since(up) < settles)
 }
 
-/// Held by a thread of [`serve`]'s: if that panics, oso is told, unless the last word was said, and
-/// the channel ends, and with it the helper.
-struct Falls(Arc<Mutex<Says>>);
-
-impl Drop for Falls {
-    fn drop(&mut self) {
-        if std::thread::panicking() {
-            // It waits for a write at most, which has its time: never for a call of the screen's.
-            let mut says = lock(&self.0);
-            says.last(&Told::Failed(Words::new("a fault in the helper")));
-            says.channel.stream().shutdown();
-        }
-    }
-}
-
 fn lock<T>(shared: &Mutex<T>) -> MutexGuard<'_, T> {
     shared.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
-/// The channel's writing end. It is locked for a write alone, also with [`Serving`] locked, and never
-/// the other way round.
-struct Says {
-    channel: Channel,
-    /// The last word was said.
-    over: bool,
-}
-
-impl Says {
-    /// Tells it, unless the last word was said. Gives whether more can be said.
-    fn tell(&mut self, told: &Told) -> bool {
-        if !self.over && self.channel.tell(told).is_err() {
-            // oso is gone, or reads nothing: the reader is to see the end too.
-            self.over = true;
-            self.channel.stream().shutdown();
-        }
-        !self.over
-    }
-
-    /// Says `told`, after which nothing more is said.
-    fn last(&mut self, told: &Told) {
-        self.tell(told);
-        self.over = true;
-    }
 }
 
 struct Serving {
@@ -349,6 +316,8 @@ struct Serving {
     hands: Option<bool>,
     /// Where the finger is, while it is down.
     finger: Option<Point>,
+    /// It is an agent's, which types.
+    typists: bool,
     /// When it came up last.
     lifted: Option<Instant>,
     /// How long it is up before a key is pressed.
@@ -510,6 +479,7 @@ impl Serving {
         if let Some(screen) = self.hand() {
             screen.touch(finger, at);
             self.finger = (finger != Finger::Up).then_some(at);
+            self.typists &= finger != Finger::Down;
             if finger == Finger::Up {
                 self.lifted = Some(Instant::now());
             }
@@ -540,6 +510,19 @@ impl Serving {
             }
             Asked::Still { search, at } => Some(Job::Look { search, at }),
             Asked::Leave { search } => Some(Job::Leave(search)),
+            Asked::NameStill { look, at } => Some(Job::NameLook { look, at }),
+            Asked::LeaveNames { look } => Some(Job::LeaveNames(look)),
+            Asked::Type {
+                look,
+                at,
+                last,
+                keys,
+            } => Some(Job::Type {
+                look,
+                at,
+                last,
+                keys,
+            }),
             _ => None,
         }
     }

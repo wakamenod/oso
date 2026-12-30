@@ -6,8 +6,8 @@
 use proptest::prelude::*;
 
 use super::{
-    Asked, Button, Error, Finger, Kind, MAX_MESSAGE, MAX_NAME, Name, Named, NamesPart, NoElements,
-    PART_PLACES, Part, Place, Point, Told, Typed, Words, body_len,
+    Asked, Button, Error, Finger, Keys, Kind, MAX_MESSAGE, MAX_NAME, Name, Named, NamesPart,
+    NoElements, PART_KEYS, PART_PLACES, Part, Place, Point, TextOver, Told, Typed, Words, body_len,
 };
 use crate::limits::{Layout, MAX_WORDS, PLACES};
 
@@ -54,16 +54,7 @@ fn names() -> impl Strategy<Value = NamesPart> {
         any::<(Option<bool>, bool, bool)>(),
     );
     let one = one.prop_map(|(place, kind, name, (on, chosen, disabled))| {
-        let (from, to) = (
-            Point {
-                x: place.left,
-                y: place.top,
-            },
-            Point {
-                x: place.right,
-                y: place.bottom,
-            },
-        );
+        let (from, to) = (place.corner(), place.far_corner());
         NamesPart::One(Named {
             place: Place::new(from, to, kind.is_field()).unwrap(),
             kind,
@@ -100,6 +91,21 @@ fn told() -> impl Strategy<Value = Told> {
             there
         }),
         (any::<u32>(), names()).prop_map(|(look, part)| Told::Names { look, part }),
+        any::<(u32, u16, Option<bool>)>().prop_map(|(look, at, there)| Told::NameStill {
+            look,
+            at,
+            there
+        }),
+        (
+            any::<u32>(),
+            prop::sample::select(vec![
+                TextOver::All,
+                TextOver::Partly,
+                TextOver::NoFocus,
+                TextOver::NoEnglish,
+            ]),
+        )
+            .prop_map(|(look, how)| Told::TextOver { look, how }),
     ]
 }
 
@@ -125,6 +131,24 @@ fn asked() -> impl Strategy<Value = Asked> {
         any::<u32>().prop_map(|search| Asked::Leave { search }),
         any::<u32>().prop_map(|look| Asked::Names { look }),
         any::<u32>().prop_map(|look| Asked::LeaveNames { look }),
+        any::<(u32, u16)>().prop_map(|(look, at)| Asked::NameStill { look, at }),
+        (
+            any::<(u32, u16, bool)>(),
+            prop::collection::vec((4u8..50, 0u8..16), 0..=PART_KEYS),
+        )
+            .prop_filter_map("keys", |((look, at, last), keys)| {
+                let keys: Option<Vec<_>> = (keys.into_iter())
+                    .map(|(code, held)| Typed::new(code, held))
+                    .collect();
+                let keys = Keys::new(&keys?)?;
+                Some(Asked::Type {
+                    look,
+                    at,
+                    last,
+                    keys,
+                })
+            }),
+        any::<(u32, bool)>().prop_map(|(look, person)| Asked::StopTyping { look, person }),
     ]
 }
 
@@ -335,4 +359,31 @@ fn fuzz_the_protocol() {
             Ok(())
         })
         .unwrap();
+}
+
+#[test]
+fn a_text_is_not_printed_and_no_more_of_it_than_fits_is_taken() {
+    let key = |code| Typed::new(code, 0).unwrap();
+    let ask = |keys: &[Typed]| {
+        Some(Asked::Type {
+            look: 1,
+            at: 2,
+            last: true,
+            keys: Keys::new(keys)?,
+        })
+    };
+    let printed = |keys: &[Typed]| format!("{:?}", ask(keys).unwrap());
+    assert_eq!(printed(&[key(4)]), printed(&[key(5), key(6)]));
+    let full = [key(4); PART_KEYS];
+    let bytes = ask(&full).unwrap().encode();
+    assert!(ask(&[key(4); PART_KEYS + 1]).is_none());
+    let mut more = body(&bytes).to_vec();
+    more.extend([4, 0]);
+    assert_eq!(Asked::decode(&more), Err(Error::Long));
+    // A code that is no key, and half a key.
+    let mut wrong = body(&bytes).to_vec();
+    *wrong.iter_mut().rev().nth(1).unwrap() = 0;
+    assert_eq!(Asked::decode(&wrong), Err(Error::Bounds));
+    wrong.pop();
+    assert!(Asked::decode(&wrong).is_err());
 }

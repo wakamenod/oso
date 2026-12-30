@@ -488,3 +488,19 @@ fn the_clis_echo_of_an_answer_is_no_answer() {
     });
     assert_eq!(parsed(&echo), Event::Other("control_response".to_owned()));
 }
+
+/// A text for the device may be a password: it is given back whole, and shown nowhere (ADR 0357).
+#[test]
+fn a_text_for_the_device_goes_back_whole_and_is_not_shown() {
+    let mut body = bash();
+    body["tool_name"] = json!("mcp__oso__device_act");
+    body["input"] = json!({ "act": "type", "look": "ab12", "element": 4, "text": "hunter2" });
+    let mut asked = asked(body.clone());
+    assert_eq!(asked.input, body["input"]);
+    asked.input = Value::Null;
+    let shown = format!("{asked:?}");
+    assert!(
+        !shown.contains("hunter2") && shown.contains("<hidden>"),
+        "{shown}"
+    );
+}

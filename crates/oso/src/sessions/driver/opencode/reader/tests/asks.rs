@@ -741,3 +741,34 @@ fn opencodes_own_request_about_a_scripts_call_may_pass() {
     );
     assert!(!passing(true, &noted("execute", &script, &note)));
 }
+
+/// A text for the device may be a password: it is given back whole, and is in no row and no question
+/// (ADR 0357).
+#[test]
+fn a_text_for_the_device_is_in_no_row_and_no_question() {
+    let mut reader = reader();
+    let input = json!({ "act": "type", "look": "ab12", "element": 4, "text": "hunter2" });
+    let tool = "oso_device_act";
+    let its = json!({ "toolCallId": "c", "name": tool, "rawInput": input });
+    let plain = events(&give(&mut reader, &own(&call("c", "in_progress", &its))));
+    let shown = format!("{plain:?}");
+    assert!(
+        !shown.contains("hunter2") && shown.contains("<hidden>"),
+        "{shown}"
+    );
+    let script = json!({ "code": "x" });
+    for line in [
+        asks(&json!(1), &its),
+        noted(tool, &input, &note(tool, &input, &[])),
+        noted(tool, &input, &note(tool, &input, &["changed"])),
+        noted("execute", &script, &note(tool, &input, &["script"])),
+    ] {
+        let mut asked = asked(&give(&mut super::reader().hooked(true), &line));
+        asked.input = Value::Null;
+        let shown = format!("{asked:?}");
+        assert!(
+            !shown.contains("hunter2") && shown.contains("<hidden>"),
+            "{shown}"
+        );
+    }
+}

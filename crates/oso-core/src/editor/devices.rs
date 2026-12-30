@@ -13,8 +13,8 @@
 //! - While hint letters are asked for or shown on a device (step 5), every key typed there is theirs, and
 //!   goes to the host as one for the device does. While what is typed may be text for a field, the device
 //!   counts as having the keys.
-//! - While a device has the keys, its buffer counts as one that may hold secrets, whether or not a
-//!   password is typed. Only the window it was handed them in gives them, and nothing carries it.
+//! - While a device has the keys, or an agent types on it (step 8), its buffer counts as one that may hold
+//!   secrets, whether or not a password is typed. Only the window it was handed them in gives them, and nothing carries it.
 
 use std::fmt;
 
@@ -37,6 +37,17 @@ pub const DEVICE_LOOKING: &str = "live · looking";
 
 /// What the header of a device lent to an agent says before its name, as a page's does.
 pub(super) const LENT: &str = "lent  ";
+/// The same of one lent to act on (step 8).
+pub(super) const LENT_TO_ACT: &str = "lent to act  ";
+
+/// What a device is lent to an agent for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DeviceLent {
+    /// It sees what the device shows.
+    Look,
+    /// It acts on the device too.
+    Act,
+}
 /// The loans of devices, and what ended them.
 const DEVICE_LOG: &str = "*Device log*";
 
@@ -80,8 +91,8 @@ pub enum DeviceRequest {
     EndLoan(BufferId),
     /// Ask whether to lend to the agent whose row the host's prompt gave.
     LendTo(String),
-    /// The `y` of the host's question: lend the device it named to the agent it named.
-    ConfirmLend,
+    /// The answer to the host's question: lend the device it named to the agent it named, for this.
+    ConfirmLend(DeviceLent),
 }
 
 /// A key for a device. Printed for debugging it says not which.
@@ -108,14 +119,21 @@ impl fmt::Debug for Paste {
     }
 }
 
+/// What a device's header says of it.
+#[derive(Debug)]
+struct Label {
+    /// Whether it is lent, and then its name and system.
+    says: String,
+    /// What it says first of one that is lent, or nothing.
+    lent: &'static str,
+}
+
 /// What the editor knows of the devices.
 #[derive(Debug, Default)]
 pub(super) struct Devices {
     requests: Vec<DeviceRequest>,
-    /// Each device's buffer, and its name and system as its header says them, after [`LENT`].
-    labels: Vec<(BufferId, String)>,
-    /// The buffers of those lent to an agent.
-    lent: Vec<BufferId>,
+    /// Each device's buffer and what its header says of it.
+    labels: Vec<(BufferId, Label)>,
     /// The names of those oso turned on and may shut down.
     turned_on: Vec<String>,
     waits: bool,
@@ -127,6 +145,8 @@ pub(super) struct Devices {
     hints: Option<(WindowId, BufferId)>,
     /// The next key goes to it whatever it is.
     quoted: bool,
+    /// The device an agent types on.
+    agents: Option<BufferId>,
 }
 
 impl Editor {
@@ -149,8 +169,12 @@ impl Editor {
         }
         let there: Vec<BufferId> = self.buffers.iter().map(|(id, _)| *id).collect();
         self.devices.labels.retain(|(of, _)| there.contains(of));
-        self.devices.lent.retain(|of| there.contains(of));
-        (self.devices.labels).push((id, format!("{LENT}{}", label.into())));
+        let label = label.into();
+        let label = Label {
+            says: label,
+            lent: "",
+        };
+        self.devices.labels.push((id, label));
         id
     }
 
@@ -158,18 +182,29 @@ impl Editor {
     pub(super) fn device_label(&self, buffer: BufferId) -> Option<&str> {
         (self.devices.labels.iter())
             .find(|(id, _)| *id == buffer)
-            .map(|(_, label)| match self.devices.lent.contains(&buffer) {
-                true => label.as_str(),
-                false => &label[LENT.len()..],
-            })
+            .map(|(_, label)| label.says.as_str())
     }
 
-    /// Notes whether the device `buffer` shows is lent to an agent, which its header says.
-    pub fn set_device_lent(&mut self, buffer: BufferId, lent: bool) {
-        self.devices.lent.retain(|of| *of != buffer);
-        if lent {
-            self.devices.lent.push(buffer);
+    /// Notes whether the device `buffer` shows is lent to an agent, and for what, which its header
+    /// says.
+    pub fn set_device_lent(&mut self, buffer: BufferId, lent: Option<DeviceLent>) {
+        let label = (self.devices.labels.iter_mut()).find(|(id, _)| *id == buffer);
+        if let Some((_, label)) = label {
+            let before = match lent {
+                None => "",
+                Some(DeviceLent::Look) => LENT,
+                Some(DeviceLent::Act) => LENT_TO_ACT,
+            };
+            label.says.replace_range(..label.lent.len(), before);
+            label.lent = before;
         }
+    }
+
+    /// What the header of `buffer` says first of a device that is lent to an agent, or nothing.
+    pub(super) fn device_lent(&self, buffer: BufferId) -> &'static str {
+        (self.devices.labels.iter())
+            .find(|(id, _)| *id == buffer)
+            .map_or("", |(_, label)| label.lent)
     }
 
     /// Adds a row to `*Device log*`, which is made the first time, withheld from agents. It keeps as
@@ -218,10 +253,8 @@ impl Editor {
             return false;
         }
         let (window, id) = (window.id(), window.buffer());
-        if let Some(buffer) = self.buffer_mut(id) {
-            buffer.set_device_keys(true);
-        }
         (self.devices.keys, self.devices.quoted) = (Some((window, id)), false);
+        self.count_device(id);
         self.note_secret_shown();
         true
     }
@@ -250,10 +283,29 @@ impl Editor {
         let Some((_, id)) = self.devices.keys.take() else {
             return hinted;
         };
-        if let Some(buffer) = self.buffer_mut(id) {
-            buffer.set_device_keys(false);
-        }
+        self.count_device(id);
         true
+    }
+
+    /// Notes whether an agent types on the device `buffer` shows: it counts as one that may hold secrets
+    /// meanwhile.
+    pub fn set_device_typed_by_agent(&mut self, buffer: BufferId, types: bool) {
+        let before = std::mem::replace(&mut self.devices.agents, types.then_some(buffer));
+        for id in before.into_iter().chain([buffer]) {
+            self.count_device(id);
+        }
+        self.note_secret_shown();
+    }
+
+    /// Counts the device's buffer `id` as one that may hold secrets while something is typed there.
+    fn count_device(&mut self, id: BufferId) {
+        let typed =
+            self.devices.keys.is_some_and(|(_, its)| its == id) || self.devices.agents == Some(id);
+        if let Some(buffer) = self.buffer_mut(id)
+            && is_device(buffer)
+        {
+            buffer.set_device_keys(typed);
+        }
     }
 
     /// The device's buffer that has the person's keys, also while a prompt or a float of oso's
@@ -340,8 +392,8 @@ pub(super) fn still_of(buffer: &Buffer) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::{
-        DEVICE_KEYS, DEVICE_LOG, DEVICE_STILL, DeviceRequest, MAX_AGENT_LOG, OSO_KEYS, Paste,
-        TypedKey,
+        DEVICE_KEYS, DEVICE_LOG, DEVICE_STILL, DeviceLent, DeviceRequest, MAX_AGENT_LOG, OSO_KEYS,
+        Paste, TypedKey,
     };
     use std::str::FromStr;
 
@@ -391,6 +443,27 @@ mod tests {
         assert!(!editor.shows_secret());
         assert_eq!(editor.device_with_keys(), None);
         assert!(!editor.take_device_keys_back(), "once");
+    }
+
+    #[test]
+    fn a_device_an_agent_types_on_counts_as_secret_meanwhile_also_past_the_persons_keys() {
+        let (mut editor, id) = typing();
+        editor.set_device_typed_by_agent(id, true);
+        assert!(editor.take_device_keys_back());
+        assert!(editor.shows_secret() && !editor.shows_secret_but_a_devices());
+        assert_eq!(editor.device_with_keys(), None, "they are the agent's");
+        editor.set_device_typed_by_agent(id, false);
+        assert!(!editor.shows_secret());
+        // The person's outlast an agent's too.
+        assert!(editor.give_device_keys());
+        editor.set_device_typed_by_agent(id, true);
+        editor.set_device_typed_by_agent(id, false);
+        assert!(editor.shows_secret());
+        // No other buffer counts.
+        let mut editor = Editor::default();
+        let scratch = editor.window().buffer();
+        editor.set_device_typed_by_agent(scratch, true);
+        assert!(!editor.shows_secret());
     }
 
     #[test]
@@ -546,13 +619,15 @@ mod tests {
                 editor.status_into(editor.window().id(), &mut status);
                 status.name_parts().1.to_owned()
             };
-            for _ in 0..2 {
-                editor.set_device_lent(id, true);
-                assert_eq!(said(&editor), format!("device  lent  {name}"));
-            }
-            for _ in 0..2 {
-                editor.set_device_lent(id, false);
-                assert_eq!(said(&editor), format!("device  {name}"));
+            for (lent, says) in [
+                (Some(DeviceLent::Look), "lent  "),
+                (Some(DeviceLent::Act), "lent to act  "),
+                (None, ""),
+            ] {
+                for _ in 0..2 {
+                    editor.set_device_lent(id, lent);
+                    assert_eq!(said(&editor), format!("device  {says}{name}"));
+                }
             }
         }
     }
@@ -562,17 +637,23 @@ mod tests {
         let mut editor = Editor::default();
         let id = editor.add_device("*device*", "iPhone 17 Pro Max · iOS 26.5");
         editor.show(id);
-        editor.set_device_lent(id, true);
-        for columns in [80, 45, 40, 30, 24, 20] {
-            editor.set_frame_size(crate::frame::FrameSize { rows: 20, columns });
-            let mut status = Status::default();
-            editor.status_into(editor.window().id(), &mut status);
-            let name = status.name_parts().1;
-            let starts = match columns {
-                80 => "device  lent  iPhone",
-                _ => "lent  iPh",
-            };
-            assert!(name.starts_with(starts), "{columns}: {name}");
+        for (lent, wide, narrow) in [
+            (DeviceLent::Look, "device  lent  iPhone", "lent  iPh"),
+            (
+                DeviceLent::Act,
+                "device  lent to act  iPhone",
+                "lent to act",
+            ),
+        ] {
+            editor.set_device_lent(id, Some(lent));
+            for columns in [80, 45, 40, 30, 24, 20] {
+                editor.set_frame_size(crate::frame::FrameSize { rows: 20, columns });
+                let mut status = Status::default();
+                editor.status_into(editor.window().id(), &mut status);
+                let name = status.name_parts().1;
+                let starts = if columns == 80 { wide } else { narrow };
+                assert!(name.starts_with(starts), "{columns}: {name}");
+            }
         }
     }
 

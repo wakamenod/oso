@@ -1,6 +1,6 @@
 # 0357. A device pane: the iOS Simulator in a window
 
-- Status: Accepted (the author, 2026-12-25), steps 1 to 7 built, step 8 not yet
+- Status: Accepted (the author, 2026-12-25), steps 1 to 8 built
 - Date: 2026-12-25
 
 ## Context
@@ -792,6 +792,8 @@ Lending a web page ([ADR 0206](0206-a-browser-in-a-pane-through-cef.md), B6c) is
   > Lend iPhone 17 (iOS 26.5) to session fix-login? Until you end it, it sees all the device shows: accounts signed in
   > there and what you type there, also while its window is not shown. (y or n)
 
+  *Amended (the author, 2026-12-30, step 8):* the question offers `A` too, and is the one in step 8.
+
   It drops keys in its first 500 ms. One that the window would cut is not asked, nothing is lent, and the echo area says
   so. `y` lends only if the agent is still connected and the device still on.
 - **A loan is of one device to one connection.** An agent has one device at a time: lending it a second is refused and
@@ -851,7 +853,8 @@ more than 500, and cleans the words again.
 **Commands:** `device-lend` (`a`) and `device-lend-end`, both `Person`. No agent can ask for a loan.
 
 **What an agent cannot do:** touch, type, press, turn, boot, shut down, erase, install, open an address, read the
-pasteboard or grant a permission. Acting is step 8.
+pasteboard or grant a permission. Acting is step 8. *Amended (the author, 2026-12-30, step 8):* a loan to act lets it
+tap, type, scroll and press Home.
 
 **What stays open**
 
@@ -873,6 +876,174 @@ look while the device has the keys, while letters wait and while no window shows
 during each; a name with control and bidi characters, one that is too long, one equal to the field's value; a helper
 that says too much, never answers or dies.
 
+#### Step 7, as built
+
+**Tried twice on a real simulator, one kind of phone** (2026-12-30), through the whole of oso, with its window hidden, a
+page of the trial's own in Safari and a script as the agent:
+
+- **Places fit the picture,** upright and on one side: the middle of each of the page's four buttons had that button's
+  colour.
+- **No value was told:** neither of two made-up words, one in a text field and one in a password field, nor a row of
+  dots. The password field came with its kind and place and without the name the page gives it.
+- **A look took** 0.28 to 0.32 s for the picture, 0.43 to 0.77 s for the elements and 0.66 to 1.04 s for both. While no
+  window showed the device it took 0.35 to 0.68 s for the picture, 0.97 to 1.96 s for the elements and 0.73 to 1.28 s
+  for both, and the helper started for it was gone after. The Mac was busy both times, so how long it takes on a quiet
+  one is not known.
+- **The picture fits the channel:** 23 KB for a plain page, 97 KB for Settings. A page of noise came smaller, 330 by
+  718 pixels with 582 KB, and was not refused.
+- **While the letters showed,** a look had the picture without them, and the elements.
+- **The person's `f` came first** all 5 times it was pressed during a look: its letters came, and the look gave the
+  picture alone and said why.
+- **The loan ended** when the device went off. A look before the loan and one after its end got the one answer.
+- **A new simulator shows a tip of Safari's over the first page.** While it is there, its close button alone has a
+  letter. iOS also puts a button to the app before at the top left, which gets the first letter.
+- **While the device had the person's keys,** a look had the picture and the elements. Of a word typed then, no element
+  told anything; the picture showed it.
+- **No key of the device's keyboard was told,** of a kana keyboard. What lies over it was: the buttons of Safari's own
+  bar, and iOS's button for more suggestions. The suggested words were not among the elements, but the picture shows
+  them.
+- **The look before a tap works:** a letter gave one touch and one click. When the button had moved after its letter
+  came, nothing was touched, and oso said `It moved: nothing was tapped`.
+
+### Step 8: an agent acts on a device lent to it
+
+The author chose, on 2026-12-30, through the orchestrator:
+
+- **Acting is lent apart from looking.** A loan to look stays one to look.
+- One question offers both: `y` lends to look, `A` to look and act.
+- Four acts: tap an element, type into a field, scroll, and Home. No point of the picture, and no drag.
+- **Password fields too, against the advice given.** The price was told: the agent holds the password it types, and it
+  stays in the agent's conversation.
+- An act needs a window that shows the device. A look does not, as before.
+- While the person uses the device an act waits at most 10 s, and is then refused.
+- oso asks before no single act. The loan's question says so.
+- **A tap on `Allow` in the device's own question is a tap as any other** (asked apart, the same day). So an
+  agent with a loan to act can grant an app of the device a permission.
+- The element acted on gets a frame with the word `agent` for 1 s.
+
+**Lending**
+
+- **The question of `a`** becomes:
+
+  > Lend iPhone 17 (iOS 26.5) to session fix-login? Until you end it, it sees all the device shows: accounts signed in
+  > there and what you type there, also while its window is not shown. With A it also taps and types there as you, in
+  > password fields too, while its window is shown, and oso does not ask before each act. (y look, A look and act, n)
+
+  All of step 7's rules hold for it: `A` in the first 500 ms is dropped as `y` is, and a question that the window would
+  cut is not asked, also not for a loan to look alone.
+- It is a question with keys of its own (ADR 0072), as the third answer of an ordinary one is always on `w`. `n`,
+  `C-g` and every other key lend nothing.
+- **A loan does not grow.** To turn a loan to look into one to act, the person ends it and lends again. An agent cannot
+  ask for either.
+- **It ends** as in step 7. An act that waits then is refused, and text that is being typed stops where it is.
+- **The header says `lent to act`** in the place of `lent`.
+
+**Acting:** the tool `device_act`, listed among those that act. It takes `act`: `tap`, `type`, `scroll` or `home`.
+
+- **An act names an element of the last look.** `device_look` gives each element a number, and the answer a word drawn
+  for it, `look`. `tap` and `type` give both, and `scroll` may. They count until the agent's next look, for at most
+  60 s, and only in the helper that gave them. So the elements of a look made while no window showed the device cannot
+  be acted on: the agent looks again.
+- **Before a tap the helper looks again** at that element, as before the person's own tap (step 5). It must be where it
+  was, not covered, not disabled, and have the same kind and the same name. If not, nothing is touched, and the answer
+  is `It is not there any more: look again`. The helper keeps what it needs for that and tells oso no more than in step
+  7.
+- **A password field** has no name to compare, as the helper asks for none. It is known again by its kind, which the
+  device tells for itself, and its place. Its value is not asked for, nor how long it is. Of two password fields that
+  changed places oso notices nothing.
+- **`type`** taps the field, waits as step 5 does, and sends the text as key presses. It takes only an element of the
+  kind `field` or `password field`, and at most 500 characters: those a US keyboard has, without a line break. Any other
+  character refuses the whole text before the tap. With `enter`, Return is pressed at the end. The text is added to what
+  the field holds.
+- **Before the first key the helper asks whether that very field has the focus,** which the device tells with an
+  element's traits. It waits for that at most 1 s after the tap. If the field does not have it, or the device does not
+  say, nothing is typed: `The field did not take the keys`. It asks again before every tenth key, and in a password
+  field before every key. When the focus has gone elsewhere the typing stops, and the answer says that not all was
+  typed.
+- **It types only on an English keyboard.** With another one the helper switches the device to it, as a person can: it
+  holds the globe key and chooses the entry that begins with `English`. It types only if the keys then tell that it is
+  the English one: `q w e r t y`, a delete key named `delete`, and no key `ー`. A Japanese romaji keyboard has the same
+  letters; it has the key `ー`, and on a Japanese system its delete key is named `削除`. Afterwards a tap on the globe
+  key puts back the keyboard that was there, also when the typing stopped halfway, but not once the person uses the
+  device or the focus has gone elsewhere. If there is no such entry, or the keys do not tell, nothing is typed:
+  `The device has no English keyboard that oso can switch to`. What the keys say is told to nobody.
+- **`scroll`** goes `up`, `down`, `left` or `right` by half of the element's size, or of the screen's without one: one
+  finger, which may also move what lies under it, such as a slider.
+- **`home`** is step 3's home button.
+- **One act at a time,** and at most two a second.
+- **The answer says what was done,** and never what came of it, how much a field holds or who used the device. The agent
+  looks again.
+
+**The person comes first.** An act waits while the device has the person's keys, the hint letters or their search are
+on, a finger is down, or less than 1 s has passed since the person's last touch. After 10 s it is refused: `The person
+is using the device`. That says neither which of these it is nor that a key came. The person's touch or `f` during a
+`type` ends it, and the answer says that not all was typed. The same ends a `scroll`: the agent's finger comes up
+before the person's touch goes to the device, and the answer says that it did not scroll all the way. The device's
+window must be shown, by the rule of the live picture, when the act is asked and when it is done; else it is refused:
+`Ask the person to show the device`.
+
+**The password's way**
+
+- **oso hands none over.** An agent that needs a password asks the person by its own means, or has it already. It is in
+  the agent's conversation then, in the agent's own files and with its model's provider, and oso cannot take it back.
+- **oso keeps the text only until it is typed,** in oso and in the helper. It is in no log, not in the echo area, the
+  recent keys, a macro or the dev socket, and no refusal repeats it.
+- **oso's own transcript hides it.** A call of `device_act` shows `<hidden>` for its text, in its row, its details and
+  in the question whether the tool may run. The call has a number and not the field's kind, so oso hides the text of
+  every field, not of password fields alone. That is a picture of the call only: the agent's own transcript file has the
+  text, and an agent in a terminal shows it as it likes. An agent can also write a password into its words, which oso
+  shows.
+- **The device's buffer counts as one that may hold secrets** (step 4) while an agent types.
+- **What the device shows,** such as a password's last character, is in a look as in step 7.
+
+**What the person sees:** a frame around the element with the word `agent`, for 1 s, around the whole screen for `home`
+and a `scroll` without an element. It does not move, and it is in no picture an agent gets.
+
+**The log.** `*Device log*` has a row for each act and each refusal: when, the agent, the device, the act, the element's
+kind. It has neither its name, the text nor its length.
+
+**The protocol becomes version 6:** the numbers of a look, the look before a tap for an agent, and text for a field.
+
+**What an agent still cannot do:** boot, shut down, erase, install, turn or lock a device, open an address, read or
+write its pasteboard. The outline's "grants no permission" is true of oso's own requests alone, as `Allow` stays a
+button.
+
+**Tried once on a real simulator, one kind of phone** (2026-12-30), in Safari with a page of the trial's own: the
+focus was nowhere, in a text field, in a password field, and moved back to the text field by the page itself. The
+device told it rightly all four times, for both kinds of field, with one of the traits the helper asks for already.
+The keyboard was tried on two more new simulators with a Japanese system. Holding the globe key told its menu, and
+`English` in it led to the English keyboard, once from the romaji one and once from the kana one; from there a tap on
+the globe key led back to the kana one. In 20 answers of a keyboard with `q w e r t y`, the delete key was named
+`delete` in 11, where `k a` stayed `ka`, and `削除` in 9, where it became か. The key `ー` was there in those 9 and in
+none of the 11. On the English keyboard every sign of a US one came out as typed, in a text field and in a password
+field.
+
+**What stays open**
+
+- **oso cannot tell a harmless button from `Buy` or `Delete`.** The question says that it does not ask.
+- Between the look before a tap and the tap a screen can still change.
+- **Between a look at the focus and the key after it** an app can still move the focus: one character of a password can
+  land elsewhere, and up to ten of another text.
+- **How the focus is told was tried in Safari alone.** An app that does not tell it gets no text from an agent.
+- **If the helper dies while it types, or the person takes over, the device keeps the English keyboard.**
+- **On a keyboard's first use Apple lays a sheet over its keys.** oso does not press it. Then the keys do not tell,
+  nothing is typed, and the device may stay on the English keyboard. The person presses the sheet's button, or the
+  agent taps it.
+- The English keyboard was `English (Japan)`. One of another country may have signs in other places, and in a password
+  field nobody sees a wrong one.
+- On an English system a romaji keyboard may name its delete key `delete` too. Then only the key `ー` tells it. That
+  key is a character and not a name, so it should be there in any language; this was not tried.
+- The switch was tried on one kind of phone, in Safari. A device whose menu calls English otherwise, or whose keyboard
+  does not show, gets no text for a field that needs the switch.
+- Whether kind and name stay the same for a second on real screens, or good taps are refused too often.
+
+**Tests** use the fake helper: each act, and each without a loan, with a loan to look, by a second agent; an old number,
+one of another look, one past 60 s; a field that does not get the focus, one that loses it halfway, a device that does
+not tell it, and a keyboard that is another or does not show; an element that moved, went, is covered, has another name
+or kind; each way the person uses the device, before and during an act; no window; every end of a loan with an act
+waiting and with half a text typed; and that a text of the test's is in no log, echo area, recent key, dev socket,
+answer, or row of the transcript.
+
 ### Steps 3 to 8, in outline
 
 Each gets its section here, approved by the author, before its code.
@@ -884,8 +1055,6 @@ Each gets its section here, approved by the author, before its code.
 - **Step 7.** `device-lend` names the agent and the device and says that the agent sees all it shows. The loan ends when
   the buffer or the agent goes, oso restarts, or the person takes it back. An agent never boots, erases or installs,
   reads no pasteboard and grants no permission.
-- **Step 8.** Each act is logged, waits while the person uses the device, and is refused if the element it names is
-  gone.
 
 ## Consequences
 
@@ -894,7 +1063,8 @@ Each gets its section here, approved by the author, before its code.
   what is left until then.
 - A simulator that is on uses the Mac's CPU and memory whether its window is shown or not.
 - A still passes through the disk. After a crash at the wrong moment it stays there until the next start.
-- `security.md` gets the device's screen as outside text (step 1), the helper (step 2) and the loan (step 7).
+- `security.md` gets the device's screen as outside text (step 1), the helper (step 2) and the loan (step 7), and acting
+  (step 8).
 
 ## Alternatives considered
 

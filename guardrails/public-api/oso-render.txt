@@ -636,6 +636,7 @@ pub fn oso_render::DeviceFrame::fmt(&self, &mut core::fmt::Formatter<'_>) -> cor
 impl core::marker::Copy for oso_render::DeviceFrame
 impl core::marker::StructuralPartialEq for oso_render::DeviceFrame
 pub struct oso_render::DeviceView<'a>
+pub oso_render::DeviceView::agent: core::option::Option<[u32; 4]>
 pub oso_render::DeviceView::finger: core::option::Option<[u32; 2]>
 pub oso_render::DeviceView::frame: oso_render::DeviceFrame
 pub oso_render::DeviceView::image: core::option::Option<&'a oso_render::Picture>

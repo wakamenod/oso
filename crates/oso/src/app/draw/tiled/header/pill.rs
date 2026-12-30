@@ -1,10 +1,14 @@
-//! The faces of a header's pill: its own, its name's, and those of what else is on it. While what is
-//! typed goes to a device, the selected window's is orange (ADR 0357, step 4).
+//! The faces of a header's pill: its own, its name's, and those of what else is on it; and its name, cut
+//! where it is too wide. While what is typed goes to a device, the selected window's is orange (ADR
+//! 0357, step 4).
 //!
 //! Must not depend on: the renderer's panes, or where the pill is; only a status is read.
 
 use oso_core::editor::Status;
+use oso_core::minibuffer::{cells_of, cut_middle};
 use oso_render::Face;
+
+use super::MIN_NAME_CELLS;
 
 /// The faces of a header's pill, its name and the rest. A window not selected has its name as quiet
 /// as the rest (ADR 0326).
@@ -33,4 +37,32 @@ pub(super) fn quieter(on_pill: Face) -> Face {
         Face::HeaderDevice => on_pill,
         _ => Face::Prompt,
     }
+}
+
+/// `name` in `held` cells: whole, or its start and its end, between which it is cut (ADR 0300). What it
+/// says of a device that is `lent` to an agent stays whole where that alone has room: what is before it
+/// goes first, then the cut takes the device's own name.
+pub(super) fn cut_name<'a>(name: &'a str, lent: &str, held: usize) -> (&'a str, Option<&'a str>) {
+    if cells_of(name) <= held {
+        return (name, None);
+    }
+    if !lent.is_empty()
+        && let Some(at) = name.find(lent)
+    {
+        let name = &name[at..];
+        let (said, of) = (lent.trim_end().len(), &name[lent.len()..]);
+        if cells_of(name) <= held {
+            return (name, None);
+        }
+        if held > lent.len()
+            && let Some((head, end)) = cut_middle(of, held - lent.len())
+        {
+            return (&name[..lent.len() + head.len()], Some(end));
+        }
+        if held >= said {
+            return (&name[..said], None);
+        }
+    }
+    let cut = cut_middle(name, held.max(MIN_NAME_CELLS));
+    cut.map_or((name, None), |(head, end)| (head, Some(end)))
 }

@@ -103,6 +103,16 @@ fn serving(shared: &Shared, stream: ControlStream, first: Instant) -> io::Result
                     return Ok(Turn::Again(Why::Wrong));
                 }
             }
+            Told::NameStill { look, at, there } => {
+                if shared.name_looked(look, at, there).is_err() {
+                    return Ok(Turn::Again(Why::Wrong));
+                }
+            }
+            Told::TextOver { look, how } => {
+                if shared.text_over(look, how).is_err() {
+                    return Ok(Turn::Again(Why::Wrong));
+                }
+            }
             Told::Off => return Ok(Turn::Over(End::Off)),
             Told::Gone => return Ok(Turn::Over(End::Gone)),
             Told::Missing(name) => return Ok(Turn::Over(End::Missing(name))),

@@ -77,6 +77,18 @@ pub fn oso_device::client::State::eq(&self, &oso_device::client::State) -> bool
 impl core::fmt::Debug for oso_device::client::State
 pub fn oso_device::client::State::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_device::client::State
+pub enum oso_device::client::Typing
+pub oso_device::client::Typing::Over(oso_device::message::TextOver)
+pub oso_device::client::Typing::Types
+impl core::clone::Clone for oso_device::client::Typing
+pub fn oso_device::client::Typing::clone(&self) -> oso_device::client::Typing
+impl core::cmp::Eq for oso_device::client::Typing
+impl core::cmp::PartialEq for oso_device::client::Typing
+pub fn oso_device::client::Typing::eq(&self, &oso_device::client::Typing) -> bool
+impl core::fmt::Debug for oso_device::client::Typing
+pub fn oso_device::client::Typing::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_device::client::Typing
+impl core::marker::StructuralPartialEq for oso_device::client::Typing
 pub enum oso_device::client::Why
 pub oso_device::client::Why::Died
 pub oso_device::client::Why::NoFrame
@@ -129,7 +141,13 @@ pub fn oso_device::client::Live::look_at(&self, u32, u16) -> bool
 impl oso_device::client::Live
 pub fn oso_device::client::Live::find_names(&self) -> core::option::Option<u32>
 pub fn oso_device::client::Live::leave_names(&self, u32)
+pub fn oso_device::client::Live::look_at_name(&self, u32, u16) -> bool
+pub fn oso_device::client::Live::name_look(&self, u32) -> core::option::Option<oso_device::client::Look>
 pub fn oso_device::client::Live::names(&self, u32) -> core::option::Option<oso_device::client::Names>
+impl oso_device::client::Live
+pub fn oso_device::client::Live::stop_typing(&self, u32, bool)
+pub fn oso_device::client::Live::type_into(&self, u32, u16, &[oso_device::message::Typed]) -> bool
+pub fn oso_device::client::Live::typing(&self, u32) -> core::option::Option<oso_device::client::Typing>
 impl core::clone::Clone for oso_device::client::Live
 pub fn oso_device::client::Live::clone(&self) -> oso_device::client::Live
 pub struct oso_device::client::Lives
@@ -188,15 +206,26 @@ pub oso_device::message::Asked::LeaveNames
 pub oso_device::message::Asked::LeaveNames::look: u32
 pub oso_device::message::Asked::Memory
 pub oso_device::message::Asked::Memory::len: u32
+pub oso_device::message::Asked::NameStill
+pub oso_device::message::Asked::NameStill::at: u16
+pub oso_device::message::Asked::NameStill::look: u32
 pub oso_device::message::Asked::Names
 pub oso_device::message::Asked::Names::look: u32
 pub oso_device::message::Asked::Press(oso_device::message::Button)
 pub oso_device::message::Asked::Still
 pub oso_device::message::Asked::Still::at: u16
 pub oso_device::message::Asked::Still::search: u32
+pub oso_device::message::Asked::StopTyping
+pub oso_device::message::Asked::StopTyping::look: u32
+pub oso_device::message::Asked::StopTyping::person: bool
 pub oso_device::message::Asked::Touch
 pub oso_device::message::Asked::Touch::at: oso_device::message::Point
 pub oso_device::message::Asked::Touch::finger: oso_device::message::Finger
+pub oso_device::message::Asked::Type
+pub oso_device::message::Asked::Type::at: u16
+pub oso_device::message::Asked::Type::keys: oso_device::message::Keys
+pub oso_device::message::Asked::Type::last: bool
+pub oso_device::message::Asked::Type::look: u32
 impl oso_device::message::Asked
 pub fn oso_device::message::Asked::decode(&[u8]) -> core::result::Result<Self, oso_device::message::Error>
 pub fn oso_device::message::Asked::encode(self) -> alloc::vec::Vec<u8>
@@ -313,6 +342,20 @@ pub fn oso_device::message::Part::eq(&self, &oso_device::message::Part) -> bool
 impl core::fmt::Debug for oso_device::message::Part
 pub fn oso_device::message::Part::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_device::message::Part
+pub enum oso_device::message::TextOver
+pub oso_device::message::TextOver::All
+pub oso_device::message::TextOver::NoEnglish
+pub oso_device::message::TextOver::NoFocus
+pub oso_device::message::TextOver::Partly
+impl core::clone::Clone for oso_device::message::TextOver
+pub fn oso_device::message::TextOver::clone(&self) -> oso_device::message::TextOver
+impl core::cmp::Eq for oso_device::message::TextOver
+impl core::cmp::PartialEq for oso_device::message::TextOver
+pub fn oso_device::message::TextOver::eq(&self, &oso_device::message::TextOver) -> bool
+impl core::fmt::Debug for oso_device::message::TextOver
+pub fn oso_device::message::TextOver::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_device::message::TextOver
+impl core::marker::StructuralPartialEq for oso_device::message::TextOver
 pub enum oso_device::message::Told
 pub oso_device::message::Told::Elements
 pub oso_device::message::Told::Elements::part: oso_device::message::Part
@@ -325,6 +368,10 @@ pub oso_device::message::Told::Hands(bool)
 pub oso_device::message::Told::Hello
 pub oso_device::message::Told::Hello::version: u32
 pub oso_device::message::Told::Missing(oso_device::message::Words)
+pub oso_device::message::Told::NameStill
+pub oso_device::message::Told::NameStill::at: u16
+pub oso_device::message::Told::NameStill::look: u32
+pub oso_device::message::Told::NameStill::there: core::option::Option<bool>
 pub oso_device::message::Told::Names
 pub oso_device::message::Told::Names::look: u32
 pub oso_device::message::Told::Names::part: oso_device::message::NamesPart
@@ -334,6 +381,9 @@ pub oso_device::message::Told::Still
 pub oso_device::message::Told::Still::at: u16
 pub oso_device::message::Told::Still::search: u32
 pub oso_device::message::Told::Still::there: core::option::Option<bool>
+pub oso_device::message::Told::TextOver
+pub oso_device::message::Told::TextOver::how: oso_device::message::TextOver
+pub oso_device::message::Told::TextOver::look: u32
 pub oso_device::message::Told::Typed
 impl oso_device::message::Told
 pub fn oso_device::message::Told::decode(&[u8]) -> core::result::Result<Self, oso_device::message::Error>
@@ -346,6 +396,19 @@ pub fn oso_device::message::Told::eq(&self, &oso_device::message::Told) -> bool
 impl core::fmt::Debug for oso_device::message::Told
 pub fn oso_device::message::Told::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_device::message::Told
+pub struct oso_device::message::Keys
+impl oso_device::message::Keys
+pub fn oso_device::message::Keys::all(&self) -> &[oso_device::message::Typed]
+pub fn oso_device::message::Keys::new(&[oso_device::message::Typed]) -> core::option::Option<Self>
+impl core::clone::Clone for oso_device::message::Keys
+pub fn oso_device::message::Keys::clone(&self) -> oso_device::message::Keys
+impl core::cmp::Eq for oso_device::message::Keys
+impl core::cmp::PartialEq for oso_device::message::Keys
+pub fn oso_device::message::Keys::eq(&self, &oso_device::message::Keys) -> bool
+impl core::fmt::Debug for oso_device::message::Keys
+pub fn oso_device::message::Keys::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_device::message::Keys
+impl core::marker::StructuralPartialEq for oso_device::message::Keys
 pub struct oso_device::message::Name
 impl oso_device::message::Name
 pub fn oso_device::message::Name::as_str(&self) -> &str
@@ -432,10 +495,12 @@ pub fn oso_device::message::Words::fmt(&self, &mut core::fmt::Formatter<'_>) -> 
 impl core::marker::StructuralPartialEq for oso_device::message::Words
 pub const oso_device::message::COMMAND: u8
 pub const oso_device::message::CONTROL: u8
+pub const oso_device::message::MAX_KEYS: usize
 pub const oso_device::message::MAX_MESSAGE: usize
 pub const oso_device::message::MAX_NAME: usize
 pub const oso_device::message::MAX_PLACES: usize
 pub const oso_device::message::OPTION: u8
+pub const oso_device::message::PART_KEYS: usize
 pub const oso_device::message::PART_PLACES: usize
 pub const oso_device::message::PROTOCOL_VERSION: u32
 pub const oso_device::message::SHIFT: u8

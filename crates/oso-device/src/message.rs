@@ -1,4 +1,4 @@
-//! What oso and the device helper say to each other (ADR 0357, steps 2 to 7), and its bytes.
+//! What oso and the device helper say to each other (ADR 0357, steps 2 to 8), and its bytes.
 //!
 //! Must not depend on: `channel` or `client`; plain data.
 //!
@@ -23,13 +23,24 @@
 //! - A look of an agent's, [`Asked::Names`], is a search of its own, with numbers of its own, which only
 //!   that asks for names. Its answer comes in [`Told::Names`], one thing a message. The person comes
 //!   first: a search or a look before a tap ends it, and the helper says so.
+//! - The helper keeps what such a look found until [`Asked::LeaveNames`] or another one, as an agent
+//!   may act on it: [`Asked::NameStill`] asks whether one of its things, by its place among them, is
+//!   there as it was. The person comes first there too: then the answer is that it is not known.
+//! - [`Asked::Type`] types a text into a thing of such a look, a field that was just tapped. It comes in
+//!   parts, and the helper begins with the last. It has the device's English keyboard for it, and puts
+//!   back the one before. It answers with one [`Told::TextOver`], also when [`Asked::StopTyping`] or
+//!   anything the person does on the device ended it.
 //! - Reading takes any bytes: what is not a whole, known message is an error, never a panic.
 
 use crate::limits::{Layout, MAX_WORDS};
 
 mod names;
+mod places;
+mod typing;
 
 pub use names::{Kind, MAX_NAME, Name, Named, NamesPart};
+pub use places::{MAX_PLACES, NoElements, PART_PLACES, Part, Place};
+pub use typing::{Keys, MAX_KEYS, PART_KEYS, TextOver};
 
 /// The most bytes of a message after its length.
 pub const MAX_MESSAGE: usize = 256;
@@ -37,7 +48,7 @@ pub const MAX_MESSAGE: usize = 256;
 /// The version of these messages, which [`Told::Hello`] carries. Raise it with any change to a
 /// message's bytes or meaning: an oso and a helper of different builds then part plainly, as
 /// after an install that replaced the helper beside a running oso.
-pub const PROTOCOL_VERSION: u32 = 5;
+pub const PROTOCOL_VERSION: u32 = 6;
 
 /// What the helper tells oso.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -71,122 +82,15 @@ pub enum Told {
     },
     /// A part of what the look of this number found, with names.
     Names { look: u32, part: NamesPart },
-}
-
-/// A part of the answer to a search.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Part {
-    /// More comes.
-    More(Vec<Place>),
-    /// The last.
-    Last {
-        places: Vec<Place>,
-        /// The whole screen was searched in the time there was.
-        whole: bool,
-        /// Something moved, and has no place here.
-        moved: bool,
+    /// Whether the thing `at` of this look is there, of the same kind and with the same name; `None`
+    /// if that is not known.
+    NameStill {
+        look: u32,
+        at: u16,
+        there: Option<bool>,
     },
-    /// There is no answer, the only part then.
-    None(NoElements),
-}
-
-/// Why a search gives nothing.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum NoElements {
-    /// This Xcode or macOS has not what it takes.
-    Missing,
-    /// The device did not answer.
-    Silent,
-    /// The device still owes the answer to a search before.
-    Busy,
-}
-
-/// Where something can be pressed: its edges as parts of the picture, as a [`Point`]'s are.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Place {
-    left: u16,
-    top: u16,
-    right: u16,
-    bottom: u16,
-    field: bool,
-}
-
-/// The most places in one [`Part`], so that it fits a message.
-pub const PART_PLACES: usize = 27;
-/// The most places of a search.
-pub const MAX_PLACES: usize = 500;
-/// The bytes of a place.
-const PLACE_LEN: usize = 9;
-
-impl Place {
-    /// The place between these edges, `field` if it takes text; `None` if it has no width or height.
-    pub fn new(from: Point, to: Point, field: bool) -> Option<Self> {
-        (from.x < to.x && from.y < to.y).then_some(Self {
-            left: from.x,
-            top: from.y,
-            right: to.x,
-            bottom: to.y,
-            field,
-        })
-    }
-
-    /// Its left upper corner.
-    pub fn corner(self) -> Point {
-        Point {
-            x: self.left,
-            y: self.top,
-        }
-    }
-
-    /// Its right lower corner.
-    pub fn far_corner(self) -> Point {
-        Point {
-            x: self.right,
-            y: self.bottom,
-        }
-    }
-
-    /// Its middle, where it is pressed.
-    pub fn middle(self) -> Point {
-        Point {
-            x: self.left.midpoint(self.right),
-            y: self.top.midpoint(self.bottom),
-        }
-    }
-
-    /// Whether it takes text.
-    pub fn is_field(self) -> bool {
-        self.field
-    }
-
-    fn bytes(self) -> [u8; PLACE_LEN] {
-        let mut bytes = [0; PLACE_LEN];
-        let sides = [self.left, self.top, self.right, self.bottom];
-        for (to, side) in bytes.chunks_exact_mut(2).zip(sides) {
-            to.copy_from_slice(&side.to_le_bytes());
-        }
-        bytes[PLACE_LEN - 1] = u8::from(self.field);
-        bytes
-    }
-}
-
-impl Part {
-    /// Its bytes: which part it is, what it says, and its places, of which no more than
-    /// [`PART_PLACES`] are written.
-    fn bytes(&self) -> Vec<u8> {
-        let (mut bytes, places): (_, &[Place]) = match self {
-            Self::More(places) => (vec![0], places),
-            Self::Last {
-                places,
-                whole,
-                moved,
-            } => (vec![1, u8::from(*whole), u8::from(*moved)], places),
-            Self::None(why) => (vec![2, *why as u8], &[]),
-        };
-        let places = places.iter().take(PART_PLACES);
-        bytes.extend(places.flat_map(|place| place.bytes()));
-        bytes
-    }
+    /// The text for a field of this look is over.
+    TextOver { look: u32, how: TextOver },
 }
 
 /// What a finger does.
@@ -289,6 +193,19 @@ pub enum Asked {
     Names { look: u32 },
     /// This look is over, whether it has an answer or not.
     LeaveNames { look: u32 },
+    /// Whether the thing `at` of this look is there as it was.
+    NameStill { look: u32, at: u16 },
+    /// These keys are for the field `at` of this look, after those of the parts before; the `last`
+    /// part begins the typing.
+    Type {
+        look: u32,
+        at: u16,
+        last: bool,
+        keys: Keys,
+    },
+    /// No more is typed into a field of this look. If the `person` uses the device now, its keyboard
+    /// stays as it is too.
+    StopTyping { look: u32, person: bool },
 }
 
 /// Words of the helper's: at most [`MAX_WORDS`] bytes, with no control character.
@@ -348,12 +265,10 @@ impl Told {
             Self::Elements { search, part } => {
                 (10, [&search.to_le_bytes()[..], &part.bytes()].concat())
             }
-            Self::Still { search, at, there } => {
-                let there = there.map_or(2, u8::from);
-                let head = [&search.to_le_bytes()[..], &at.to_le_bytes(), &[there]];
-                (11, head.concat())
-            }
+            Self::Still { search, at, there } => (11, looked(*search, *at, *there)),
             Self::Names { look, part } => (12, [&look.to_le_bytes()[..], &part.bytes()].concat()),
+            Self::NameStill { look, at, there } => (13, looked(*look, *at, *there)),
+            Self::TextOver { look, how } => (14, [&look.to_le_bytes()[..], &[*how as u8]].concat()),
         };
         framed(tag, &fields)
     }
@@ -389,11 +304,20 @@ impl Told {
             11 => Self::Still {
                 search: read.u32()?,
                 at: read.take().map(u16::from_le_bytes)?,
-                there: read.one_of([Some(false), Some(true), None])?,
+                there: read.there()?,
             },
             12 => Self::Names {
                 look: read.u32()?,
                 part: read.names()?,
+            },
+            13 => Self::NameStill {
+                look: read.u32()?,
+                at: read.take().map(u16::from_le_bytes)?,
+                there: read.there()?,
+            },
+            14 => Self::TextOver {
+                look: read.u32()?,
+                how: read.text_over()?,
             },
             _ => return Err(Error::Unknown),
         };
@@ -416,12 +340,23 @@ impl Asked {
             Self::Key(Typed { code, modifiers }) => framed(5, &[code, modifiers]),
             Self::Forget => framed(6, &[]),
             Self::Elements { search } => framed(7, &search.to_le_bytes()),
-            Self::Still { search, at } => {
-                framed(8, &[&search.to_le_bytes()[..], &at.to_le_bytes()].concat())
-            }
+            Self::Still { search, at } => framed(8, &thing(search, at)),
             Self::Leave { search } => framed(9, &search.to_le_bytes()),
             Self::Names { look } => framed(10, &look.to_le_bytes()),
             Self::LeaveNames { look } => framed(11, &look.to_le_bytes()),
+            Self::NameStill { look, at } => framed(12, &thing(look, at)),
+            Self::Type {
+                look,
+                at,
+                last,
+                keys,
+            } => {
+                let its = [thing(look, at), vec![u8::from(last)], keys.bytes()];
+                framed(13, &its.concat())
+            }
+            Self::StopTyping { look, person } => {
+                framed(14, &[&look.to_le_bytes()[..], &[u8::from(person)]].concat())
+            }
         }
     }
 
@@ -462,11 +397,37 @@ impl Asked {
             },
             10 => Self::Names { look: read.u32()? },
             11 => Self::LeaveNames { look: read.u32()? },
+            12 => Self::NameStill {
+                look: read.u32()?,
+                at: read.take().map(u16::from_le_bytes)?,
+            },
+            13 => Self::Type {
+                look: read.u32()?,
+                at: read.take().map(u16::from_le_bytes)?,
+                last: read.one_of([false, true])?,
+                keys: read.keys()?,
+            },
+            14 => Self::StopTyping {
+                look: read.u32()?,
+                person: read.one_of([false, true])?,
+            },
             _ => return Err(Error::Unknown),
         };
         read.end()?;
         Ok(asked)
     }
+}
+
+/// The bytes that name the thing `at` of a search or a look.
+fn thing(number: u32, at: u16) -> Vec<u8> {
+    [&number.to_le_bytes()[..], &at.to_le_bytes()].concat()
+}
+
+/// Those, and what came of the look at it.
+fn looked(number: u32, at: u16, there: Option<bool>) -> Vec<u8> {
+    let mut bytes = thing(number, at);
+    bytes.push(there.map_or(2, u8::from));
+    bytes
 }
 
 /// The length of the message whose first 4 bytes are `head`, if it may be read.
@@ -529,57 +490,15 @@ impl<'a> Reader<'a> {
         all.get(usize::from(at)).copied().ok_or(Error::Bounds)
     }
 
-    /// All that is left, as a part of a search's answer.
-    fn part(&mut self) -> Result<Part, Error> {
-        let [which] = self.take()?;
-        Ok(match which {
-            0 => Part::More(self.places()?),
-            1 => {
-                let (whole, moved) = (self.one_of([false, true])?, self.one_of([false, true])?);
-                Part::Last {
-                    places: self.places()?,
-                    whole,
-                    moved,
-                }
-            }
-            2 => Part::None(self.no_elements()?),
-            _ => return Err(Error::Unknown),
-        })
-    }
-
-    fn no_elements(&mut self) -> Result<NoElements, Error> {
-        self.one_of([NoElements::Missing, NoElements::Silent, NoElements::Busy])
-    }
-
-    /// Where a thing is.
-    fn edges(&mut self) -> Result<Place, Error> {
-        let mut side = || self.take().map(u16::from_le_bytes);
-        let (left, top, right, bottom) = (side()?, side()?, side()?, side()?);
-        let (from, to) = (
-            Point { x: left, y: top },
-            Point {
-                x: right,
-                y: bottom,
-            },
-        );
-        Place::new(from, to, self.one_of([false, true])?).ok_or(Error::Bounds)
-    }
-
-    fn places(&mut self) -> Result<Vec<Place>, Error> {
-        let mut places = Vec::new();
-        while !self.0.is_empty() {
-            places.push(self.edges()?);
-        }
-        if places.len() > PART_PLACES {
-            return Err(Error::Long);
-        }
-        Ok(places)
-    }
-
     /// All that is left, as words.
     fn words(&mut self) -> Result<Words, Error> {
         let text = std::str::from_utf8(std::mem::take(&mut self.0)).map_err(|_| Error::Text)?;
         Ok(Words::new(text))
+    }
+
+    /// What came of a look at a thing.
+    fn there(&mut self) -> Result<Option<bool>, Error> {
+        self.one_of([Some(false), Some(true), None])
     }
 
     fn end(&self) -> Result<(), Error> {

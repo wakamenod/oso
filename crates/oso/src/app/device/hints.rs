@@ -155,6 +155,7 @@ impl App {
             return;
         };
         self.lift_finger();
+        self.person_touches(on.goes.buffer);
         for finger in [Finger::Down, Finger::Up] {
             self.devices.live.touch(Sent {
                 udid: on.goes.udid.clone(),

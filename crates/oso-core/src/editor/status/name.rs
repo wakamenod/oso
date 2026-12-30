@@ -2,7 +2,7 @@
 //!
 //! Must not depend on: a window, or what the modeline's other parts say.
 
-use super::super::devices::LENT;
+use super::super::devices::{LENT, LENT_TO_ACT};
 use super::GAP;
 use super::cut::keep_middle_from;
 use crate::buffer::{Buffer, Mode};
@@ -42,19 +42,29 @@ pub(super) fn push_name(
         out.push(' ');
         // Cut in its middle, keeping its extension (ADR 0300), with the space, which a mark at
         // the name's start joins, as the span is drawn.
+        let mut start = marker.len();
         match label {
             Some((what, of)) => {
-                // Too wide, a device lent to an agent says that alone, where no cut takes it.
+                // Too wide, a device lent to an agent says that alone, and the cut takes only its name.
                 let fits = cells_of(what) + 2 + cells_of(of) <= cells;
-                if fits || !of.starts_with(LENT) {
-                    out.push_str(what);
-                    out.push_str("  ");
+                let mut lent = [LENT, LENT_TO_ACT].into_iter();
+                match lent.find(|lent| !fits && of.starts_with(lent)) {
+                    Some(lent) if lent.len() < cells => {
+                        out.push_str(of);
+                        // From the space before the name on.
+                        start += lent.len();
+                    }
+                    Some(lent) => out.push_str(lent.trim_end()),
+                    None => {
+                        out.push_str(what);
+                        out.push_str("  ");
+                        out.push_str(of);
+                    }
                 }
-                out.push_str(of);
             }
             None => out.push_str(buffer.name()),
         }
-        keep_middle_from(out, marker.len(), 1 + cells);
+        keep_middle_from(out, start, 1 + cells - (start - marker.len()));
     }
     out.push_str(GAP);
 }

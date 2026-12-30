@@ -33,7 +33,7 @@ impl Flow {
     }
 
     /// `a`, and the question's label.
-    fn asks(&mut self) -> String {
+    pub(super) fn asks(&mut self) -> String {
         self.app.send_keys("a");
         let state = self.app.wait_for("the question", |state| {
             state["prompts"]
@@ -43,6 +43,16 @@ impl Flow {
         (state["prompts"][0]["prompt"].as_str())
             .unwrap_or_default()
             .to_owned()
+    }
+
+    /// Lends it to act on as well.
+    pub(super) fn lends_to_act(&mut self) {
+        self.asks();
+        self.app.send_keys("A");
+        self.echo_says("to act on: a ends the loan");
+        self.app.wait_for("`lent to act`", |state| {
+            (state["modeline"].as_str()).is_some_and(|header| header.contains("lent to act"))
+        });
     }
 
     pub(super) fn lends(&mut self) {
@@ -71,6 +81,10 @@ fn a_device_is_lent_by_a_y_alone_and_the_person_ends_it() {
     assert!(
         asked
             .contains("? Until you end it, it sees all the device shows: accounts signed in there"),
+        "{asked}"
+    );
+    assert!(
+        asked.contains("oso does not ask before each act"),
         "{asked}"
     );
     flow.app.send_keys("n");

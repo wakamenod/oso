@@ -10,11 +10,12 @@ use std::time::Instant;
 
 use oso_core::buffer::BufferId;
 use oso_core::frame::PixelGrid;
-use oso_device::message::Point;
+use oso_device::message::{Place, Point};
 use oso_render::{DeviceFrame, PaneImage, Picture as Drawn};
 use oso_view::client::{Answer, Ask};
 
 use super::Devices;
+use super::hints::Hints;
 use super::shown::{Picture, Shown, State};
 use super::words::{Word, laid_out};
 use crate::app::App;
@@ -88,6 +89,17 @@ impl Picture {
     }
 }
 
+/// The hint letters on the device `buffer` shows, each with its corner in this frame.
+fn lettered(hints: &Hints, buffer: BufferId, frame: DeviceFrame) -> Vec<([u32; 2], String)> {
+    let at = |place: Place| {
+        let corner = place.corner();
+        frame.place((corner.x, corner.y))
+    };
+    (hints.shown(buffer))
+        .map(|(place, letters)| (at(place), letters.to_ascii_uppercase()))
+        .collect()
+}
+
 impl App {
     /// Before a frame: each window that shows a device in its frame, into `out`, asking for the
     /// pixels it needs. A window with no room for the frame, or for its words, shows the buffer's
@@ -106,6 +118,7 @@ impl App {
             shown,
             touch,
             hints,
+            acts,
             ..
         } = &mut self.devices;
         for shown in shown {
@@ -128,15 +141,12 @@ impl App {
                 let ring = ring == Some(*window);
                 if let Some(mut device) = drawn(shown, area, cells, (held, ring), now) {
                     if Some(*window) == hinted {
-                        let letters = hints.shown(shown.buffer);
-                        device.letters = letters
-                            .map(|(place, letters)| {
-                                let corner = place.corner();
-                                let at = device.frame.place((corner.x, corner.y));
-                                (at, letters.to_ascii_uppercase())
-                            })
-                            .collect();
+                        device.letters = lettered(hints, shown.buffer, device.frame);
                     }
+                    device.agent = acts.marked(shown.buffer).map(|place| match place {
+                        Some(place) => around(device.frame, place),
+                        None => device.frame.screen,
+                    });
                     out.push(ImageDrawn {
                         window: *window,
                         shows: ImageShows::Device(device),
@@ -241,7 +251,21 @@ fn drawn(
         ring,
         rows,
         letters: Vec::new(),
+        agent: None,
     })
+}
+
+/// Where `place` is in `frame`: its left, top, width and height, in pixels from the pane's top left.
+fn around(frame: DeviceFrame, place: Place) -> [u32; 4] {
+    let (from, to) = (place.corner(), place.far_corner());
+    let [left, top] = frame.place((from.x, from.y));
+    let [right, bottom] = frame.place((to.x, to.y));
+    [
+        left,
+        top,
+        right.saturating_sub(left),
+        bottom.saturating_sub(top),
+    ]
 }
 
 /// The whole cells within `frame`'s screen, a margin at its sides left free: the first row and

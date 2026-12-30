@@ -26,6 +26,7 @@ use shown::{Shown, State};
 use simctl::{Device, Simctl, Udid};
 use worker::{Job, Told, Worker};
 
+mod act;
 mod asked;
 mod carried;
 mod choose;
@@ -74,6 +75,7 @@ pub(in crate::app) struct Devices {
     hints: hints::Hints,
     lending: lending::Lending,
     looks: look::Looks,
+    acts: act::Acts,
     pasting: Option<paste::Pasting>,
     /// The person agreed to it as they left.
     shut_down_at_exit: bool,
@@ -145,7 +147,7 @@ impl App {
                 DeviceRequest::Lend(buffer) => self.lend_device(buffer),
                 DeviceRequest::EndLoan(buffer) => self.stop_lending_device(buffer),
                 DeviceRequest::LendTo(row) => self.device_borrower_chosen(&row),
-                DeviceRequest::ConfirmLend => self.device_lend_confirmed(),
+                DeviceRequest::ConfirmLend(lent) => self.device_lend_confirmed(lent),
                 DeviceRequest::Key { buffer, key } => self.typed_at_device(buffer, key.0),
                 DeviceRequest::Paste { buffer, paste } => self.paste_to_device(buffer, paste),
                 DeviceRequest::SavePicture { buffer, path } => self.save_picture(buffer, path),
@@ -190,6 +192,7 @@ impl App {
             if (devices.touch.on()).is_some_and(|(on, _)| on.buffer == shown.buffer) {
                 devices.lift();
             }
+            devices.lift_agent(shown.buffer);
             devices.live.hides(&shown);
             // Its boot goes on, and nothing waits for it.
             if let Some(boot) = &shown.boot {
@@ -262,6 +265,7 @@ impl App {
         let now = Instant::now();
         // Before the device is hidden, which ends its helper.
         self.touch_due(now);
+        self.acts_due(now);
         self.watch_devices(now);
         self.device_hints_due(now);
         self.settle_device_keys();
@@ -292,6 +296,8 @@ impl App {
             .flatten()
             .chain(self.devices.touch.wakes())
             .chain(self.devices.hints.wakes())
+            .chain(self.devices.acts.wakes())
+            .chain(self.devices.lending.wakes())
             .min()
     }
 

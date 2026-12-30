@@ -22,6 +22,8 @@ pub(in crate::app) struct DeviceDrawn {
     pub(in crate::app) rows: Vec<Vec<(String, bool)>>,
     /// The hint letters over the picture, and where each begins, in pixels from the pane's top left.
     pub(in crate::app) letters: Vec<([u32; 2], String)>,
+    /// What an agent acted on just now: its left, top, width and height, in the same pixels.
+    pub(in crate::app) agent: Option<[u32; 4]>,
 }
 
 impl DeviceDrawn {
@@ -85,6 +87,7 @@ pub(super) fn show<'a>(
                 ring: device.ring,
                 words,
                 letters: &device.letters,
+                agent: device.agent,
             });
         }
     }

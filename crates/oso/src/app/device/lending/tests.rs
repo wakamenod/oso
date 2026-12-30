@@ -5,7 +5,7 @@
 use std::time::{Duration, Instant};
 
 use oso_core::buffer::BufferId;
-use oso_core::editor::Editor;
+use oso_core::editor::{DeviceLent, Editor};
 
 use super::super::shown::Shown;
 use super::super::simctl::Udid;
@@ -25,6 +25,9 @@ fn loan(buffer: BufferId, number: u64) -> Loan {
         agent: format!("session {number}"),
         connection: agent(number),
         looks: Pace::default(),
+        lent: DeviceLent::Look,
+        acts: Pace::default(),
+        kept: None,
     }
 }
 
@@ -84,7 +87,7 @@ fn only_an_open_question_has_a_prompt_whose_keys_may_be_dropped() {
     assert!(lending.question().is_none());
     let (prompt, at) = (editor.ask("Really?", "ignore").unwrap(), Instant::now());
     lending.asked = Some(Asked::Whether {
-        loan: loan(buffer, 1),
+        loan: Box::new(loan(buffer, 1)),
         prompt,
         at,
     });
@@ -100,12 +103,14 @@ fn only_an_open_question_has_a_prompt_whose_keys_may_be_dropped() {
     }
 }
 
-/// The author's words (2026-12-29).
+/// The author's words (2026-12-30).
 #[test]
 fn the_question_names_the_device_and_the_agent_and_says_what_it_sees() {
     assert_eq!(
         question("iPhone 17", "iOS 26.5", "session fix-login"),
         "Lend iPhone 17 (iOS 26.5) to session fix-login? Until you end it, it sees all the device \
-         shows: accounts signed in there and what you type there, also while its window is not shown."
+         shows: accounts signed in there and what you type there, also while its window is not \
+         shown. With A it also taps and types there as you, in password fields too, while its window \
+         is shown, and oso does not ask before each act."
     );
 }

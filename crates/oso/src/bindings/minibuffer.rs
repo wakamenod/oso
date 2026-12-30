@@ -46,6 +46,7 @@ pub const QUESTION: &[(&str, &str)] = &[
 pub const KEYED: &[(&str, &str)] = &[
     ("y", "answer-key"),
     ("n", "answer-key"),
+    ("A", "answer-key"),
     ("!", "answer-key"),
     (".", "answer-key"),
     ("q", "answer-key"),

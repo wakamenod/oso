@@ -1166,7 +1166,8 @@ features beyond the browser (T11).
 - **Touching a device** (ADR 0357, step 3): the person's mouse, wheel and two commands (`Reach::Person`) reach
   a live device through the helper's channel, as a point of its screen or one of two buttons. Only a device
   whose window shows it live is touched, and nothing is touched while oso has not the focus or a prompt is
-  open. An agent has no way to touch or turn a device, a lent one included.
+  open. An agent has no way to turn a device, and touches only one lent to it to act, as under "Acting on a lent
+  device".
 - **Typing on a device** (ADR 0357, step 4): while the person has handed the keys over with `i` or `RET`, what
   they type goes through oso and the helper to the device, passwords included. oso cannot tell a password from
   other text, so the device's buffer counts as one that may hold secrets for all that time, whether or not a
@@ -1198,13 +1199,13 @@ features beyond the browser (T11).
   person has not seen. The screen can also change between that last look and the tap. oso writes no setting in
   the device, and asking turned none of its accessibility settings on, tried once on one kind of phone.
 - **Lending a device** (ADR 0357, step 7) is the person's alone: `device-lend`, `Reach::Person`, after a `y` to a
-  question that names the agent and the device, cleaned, and says that it sees all the device shows, accounts signed in
-  there and what is typed there included, also while its window is not shown. The question drops keys in its first
-  500 ms, is not asked if the window would cut it, and at the `y` oso looks again whether the agent is connected and the
-  device live. The loan is of one device to one connection, which has one at a time. It ends when the person ends it,
-  the buffer is killed, the device goes off, the agent leaves, the channel stops, and at a restart. Each loan and its
-  end is a row in `*Device log*`, withheld from agents, with the agent's name, the device's, and nothing of what it
-  shows. An agent cannot ask for a loan.
+  question that names the agent and the device, cleaned, and says that it sees all the device shows, accounts signed
+  in there and what is typed there included, also while its window is not shown, and what `A` gives beside it. The
+  question drops keys in its first 500 ms, is not asked if the window would cut it, and at the `y` oso looks again
+  whether the agent is connected and the device live. The loan is of one device to one connection, which has one at a
+  time. It ends when the person ends it, the buffer is killed, the device goes off, the agent leaves, the channel
+  stops, and at a restart. Each loan and its end is a row in `*Device log*`, withheld from agents, with the agent's
+  name, the device's, and nothing of what it shows. An agent cannot ask for a loan.
 - **Looking at a lent device** (ADR 0357, step 7) is the tool `device_look`. It gives the picture, without hint
   letters, and the elements with their kinds, places and names, to the connection that has the loan and to no other: one
   without a loan is told only that none is lent to it. A loan that ends during a look gives nothing. **The agent
@@ -1220,6 +1221,23 @@ features beyond the browser (T11).
   what it asked for and whether a window showed it, and nothing of what was seen. A look cannot touch or type, boot,
   shut down, erase or install, open an address, or read the pasteboard. **What is left:** oso cannot tell what a device
   is signed in to; an agent keeps what it saw; and one with a shell can run `simctl` itself.
+- **Acting on a lent device** (ADR 0357, step 8) is the tool `device_act`, for the connection the person lent the
+  device to with `A`, which the loan's question offers beside `y`, to look alone. The question says that the agent
+  taps and types there as the person, in password fields too, and that oso does not ask before each act. It taps an
+  element, types into a field, scrolls and presses Home, only while a window shows the device, one act at a time and
+  at most two a second. An act names an element of the agent's last look, at most 60 s old, and the helper looks again
+  before the tap: another kind, name or place touches nothing. Before it types, the helper asks whether that very
+  field has the focus, for a password before every key, and types nothing if not or if the device does not say. It
+  types only on the device's English keyboard, switches to it if needed, and back afterwards. **A tap on `Allow` in
+  the device's own question is a tap as any other** (the author, 2026-12-30). While the person uses the device an act
+  waits, at most 10 s, and is then refused. Their touch ends a scroll or a text under way. Each act is a row in
+  `*Device log*` with the element's kind, never its name or the text. **Password fields are not kept from it** (the
+  author, 2026-12-30, who was told the price): the agent holds the password it types, and it stays in the agent's
+  conversation, its files and with its model's provider. oso gives an agent no password. It keeps the text only until
+  it is typed, repeats it in no answer, and hides it in its own transcript and in the question whether the tool may
+  run. The elements still have no value and no word of a password field. **What is left:** oso cannot tell a harmless
+  button from one that buys, deletes or grants a permission; a screen can change between the look and the tap, and the
+  focus between a look at it and a key; and the agent's own transcript has the text.
 - **Pasting to a device** (ADR 0357, step 4) runs only by the person's `device-paste`. It reads the newest
   kill, or the Mac's clipboard if another app wrote it later. oso reads the clipboard only then, and only its text.
   macOS gives a text only whole; oso keeps one of at most 1 MiB, and lets a longer one go at once and refuses the
@@ -1237,8 +1255,8 @@ features beyond the browser (T11).
   the words of one begun elsewhere never go to the device by themselves. The Command-V that TypeWhisper sends
   for one begun with its own shortcut is a paste like the person's: any app the person let control the Mac can
   send oso such a key.
-- **An agent can neither hand over the keys, type to a device nor paste into it.** The four commands are
-  `Reach::Person`, and the agent channel has no request for any of it and does not say who has the keys. While
+- **An agent can neither hand over the keys nor paste into a device, and types only by `device_act`.** The four
+  commands are `Reach::Person`, and the agent channel has no request for them and does not say who has the keys. While
   the device has them, no question of an agent's opens and nothing it asks for selects another window, so that
   a password's next letters do not land elsewhere.
 - The device helper itself, `oso-device-helper`, on macOS only, loads one private framework of Apple's,
@@ -1249,8 +1267,9 @@ features beyond the browser (T11).
   sandbox, as it must reach CoreSimulator's service. **This is the main risk of a live picture:** a fault in
   that framework runs with the person's rights, though never in oso's process, which holds every buffer. It
   gets a device's UDID, an Xcode's path, its channel and the memory for its frames. It opens no window, uses no
-  network, writes no file and starts no process. It sends a device only what the person does on it: one finger,
-  its home and lock buttons and, from step 4, the keys handed over and a paste's Command-V, to the simulator's
+  network, writes no file and starts no process. It sends a device only what the person does on it, and an
+  agent the device is lent to act on: one finger, its home and lock buttons and, from step 4, the keys handed over
+  and a paste's Command-V, to the simulator's
   own input service, and no event to macOS. It writes no key anywhere: its error output goes nowhere. It first
   asks that
   service whether it answers, with a message that presses nothing. Each private call of an object is made only

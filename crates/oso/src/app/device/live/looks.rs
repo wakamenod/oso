@@ -1,4 +1,4 @@
-//! An agent's look at a device lent to it (ADR 0357, step 7), on the frames' thread: the newest
+//! An agent's look at a device lent to it (ADR 0357, steps 7 and 8), on the frames' thread: the newest
 //! picture, and what is on the screen with names.
 //!
 //! Must not depend on: a loan, an agent, a window or what is told of a look.
@@ -8,6 +8,8 @@
 //! - The elements are asked for first, so that the picture is not older than they are.
 //! - It is over after [`WITHIN`], with what there is by then. It never waits for a buffer of the
 //!   GPU's, and never keeps a frame.
+//! - What is on the screen is kept by the helper after the look if that was asked for, so that the
+//!   agent can act on a thing of it ([`super::kept`]).
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -28,6 +30,8 @@ pub(in crate::app::device) struct Ask {
     /// Its own number, by which it is answered.
     pub number: u64,
     pub what: What,
+    /// The helper keeps what is on the screen, for an act.
+    pub keep: bool,
 }
 
 /// What a look saw.
@@ -39,6 +43,8 @@ pub(in crate::app) struct Sight {
     pub rgb: Option<Vec<u8>>,
     /// What is on the screen, if that was asked for, or why it is not known.
     pub things: Option<Result<Arc<Things>, Unseen>>,
+    /// The client's number of the look, if the helper keeps it.
+    pub kept: Option<u32>,
 }
 
 impl std::fmt::Debug for Sight {
@@ -72,6 +78,8 @@ pub(super) struct Looking {
     pictures: Box<dyn Pictures>,
     until: Instant,
     names: Asked,
+    /// The client's number of the look the helper keeps, until that is told.
+    kept: Option<u32>,
 }
 
 /// How its question for names does.
@@ -94,6 +102,7 @@ impl Looking {
             pictures,
             until: now + WITHIN,
             names,
+            kept: None,
         }
     }
 
@@ -121,7 +130,11 @@ impl Looking {
                 Some(Names::Stopped) => Err(Unseen::Stopped),
                 None => Err(Unseen::None(NoElements::Silent)),
             };
-            self.pictures.leave_names(its);
+            if self.ask.keep && seen.is_ok() {
+                self.kept = Some(its);
+            } else {
+                self.pictures.leave_names(its);
+            }
             self.names = Asked::Over(Some(seen));
         }
         let mut frame = None;
@@ -136,14 +149,23 @@ impl Looking {
             Asked::Over(things) => things,
             Asked::NotYet | Asked::Out(_) => None,
         };
-        Some(Ok(Sight { size, rgb, things }))
+        Some(Ok(Sight {
+            size,
+            rgb,
+            things,
+            kept: self.kept.take(),
+        }))
     }
 }
 
 impl Drop for Looking {
     /// A look given up on: the helper looks for nobody.
     fn drop(&mut self) {
-        if let Asked::Out(its) = self.names {
+        let out = match self.names {
+            Asked::Out(its) => Some(its),
+            _ => self.kept,
+        };
+        if let Some(its) = out {
             self.pictures.leave_names(its);
         }
     }

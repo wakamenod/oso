@@ -1,11 +1,12 @@
 //! Finding what can be pressed on a device's screen (ADR 0357, step 5), or, in [`names()`], what is
-//! on it (step 7): down from the app in front, then point by point, then a second look at each thing
+//! on it (step 7), with a text for a field of that ([`types`], step 8): down from the app in front, then point by point, then a second look at each thing
 //! found.
 //!
 //! Must not depend on: how the device is asked, which way round it lies, or what is said to oso. A
 //! [`Service`] answers one question at a time, in points of the screen as a person sees it.
 //!
-//! - A search asks for places and kinds, never for words: only [`names()`] does.
+//! - A search asks for places and kinds, never for words: only [`names()`] does, and [`types`] of the keys
+//!   of the device's keyboard.
 //! - The points find what the way down does not, such as a part that another process draws. They are
 //!   [`APART`], so nothing that wide and high is missed, and every second row and column comes
 //!   first: a search cut short is coarse everywhere, and not blind at the bottom.
@@ -20,9 +21,12 @@ use std::time::{Duration, Instant};
 
 use oso_device::message::{Kind, MAX_PLACES, Place, Point};
 
+mod keyboard;
 mod names;
+mod typing;
 
-pub use names::{Names, Says, names};
+pub use names::{Kept, Names, Says, names, still_named};
+pub use typing::{Hand, Stops, types};
 
 /// How long the app in front may take to say its first word: the first question to an app can take
 /// longer than all those after it. The whole ends then too.
@@ -31,6 +35,9 @@ const FIRST: Duration = Duration::from_secs(4);
 const WHOLE: Duration = Duration::from_millis(1500);
 /// How long the look before a tap may take.
 const LOOKS: Duration = Duration::from_millis(500);
+
+/// How long a rest goes on before it is looked whether it is still wanted.
+const SLICE: Duration = Duration::from_millis(10);
 
 /// The most elements asked on the way down, and how deep it goes.
 const ELEMENTS: usize = 500;
@@ -103,6 +110,8 @@ pub mod traits {
     pub const KEYBOARD_KEY: u64 = 1 << 5;
     pub const TEXT: u64 = 1 << 6;
     pub const NOT_ENABLED: u64 = 1 << 8;
+    /// What is typed goes there.
+    pub const FOCUSED: u64 = 1 << 21;
 }
 
 /// Why a question has no answer. Nothing more is asked after one.
@@ -145,6 +154,18 @@ pub trait Service: Send {
 
     /// Waits until it owes no answer, up to `until`.
     fn settles(&mut self, _until: Instant) {}
+
+    /// Lets this time go by, or less once `stopped`.
+    fn rests(&mut self, time: Duration, stopped: &dyn Fn() -> bool) {
+        let until = Instant::now() + time;
+        while !stopped() {
+            let left = until.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                return;
+            }
+            std::thread::sleep(left.min(SLICE));
+        }
+    }
 
     /// What is on top at this point, if anything.
     fn at(&mut self, x: f64, y: f64, wait: Wait<'_>) -> Result<Option<Id>, Fault>;
@@ -503,7 +524,7 @@ fn note(
             id,
             kind,
             chosen: element.traits & traits::CHOSEN != 0,
-            disabled: !element.enabled || element.traits & traits::NOT_ENABLED != 0,
+            disabled: element.is_disabled(),
             frame,
             shown,
             place,

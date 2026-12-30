@@ -36,9 +36,11 @@ use crate::message::{Asked, Button, Finger, Point, Typed, Words};
 mod elements;
 mod names;
 mod serve;
+mod typing;
 
 pub use elements::{Elements, Found, Look};
 pub use names::{Names, Things};
+pub use typing::Typing;
 
 /// A whole frame of a device's.
 #[derive(Debug)]
@@ -382,7 +384,10 @@ impl Shared {
             let mut seen = self.seen();
             let ends = matches!(
                 asked,
-                Asked::Forget | Asked::Leave { .. } | Asked::LeaveNames { .. }
+                Asked::Forget
+                    | Asked::Leave { .. }
+                    | Asked::LeaveNames { .. }
+                    | Asked::StopTyping { .. }
             );
             // To look takes no touch, only a screen that is there.
             let looks = matches!(asked, Asked::Names { .. }) && seen.state == State::Live;

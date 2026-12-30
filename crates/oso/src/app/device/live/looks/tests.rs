@@ -3,6 +3,7 @@
 //!
 //! Must not depend on: a helper's process, or a loan.
 
+use oso_device::client::Typing;
 use oso_device::message::{Kind, Name, Named, Place, Point};
 
 use super::super::tests::{MadeUp, Test, phone};
@@ -18,10 +19,20 @@ pub(in super::super) struct Looks {
     /// It asks nothing.
     gone: bool,
     names: Option<Names>,
+    /// The thing last asked about, and what comes of it.
+    pub(in super::super) still: Option<(u16, oso_device::client::Look)>,
     pub(in super::super) left: Vec<u32>,
+    /// The thing last typed into with how many keys, and what comes of it.
+    pub(in super::super) typing: Option<(u16, usize, Typing)>,
+    /// Each stop of a text, and whether the person did it.
+    pub(in super::super) stops: Vec<bool>,
 }
 
 impl Looks {
+    pub(in super::super) fn says(&mut self, names: Names) {
+        self.names = Some(names);
+    }
+
     pub(in super::super) fn find(&mut self) -> Option<u32> {
         self.last += 1;
         self.names.get_or_insert(Names::Looking);
@@ -30,6 +41,30 @@ impl Looks {
 
     pub(in super::super) fn names(&self, look: u32) -> Option<Names> {
         self.names.clone().filter(|_| look == self.last)
+    }
+
+    pub(in super::super) fn look_at(&mut self, look: u32, at: u16) -> bool {
+        let there = !self.gone && look == self.last && !self.left.contains(&look);
+        if there {
+            self.still = Some((at, oso_device::client::Look::Looking));
+        }
+        there
+    }
+
+    pub(in super::super) fn type_into(&mut self, look: u32, at: u16, keys: usize) -> bool {
+        let there = !self.gone && look == self.last && !self.left.contains(&look);
+        if there {
+            self.typing = Some((at, keys, Typing::Types));
+        }
+        there
+    }
+
+    pub(in super::super) fn typing(&self, look: u32) -> Option<Typing> {
+        (self.typing.filter(|_| look == self.last)).map(|its| its.2)
+    }
+
+    pub(in super::super) fn still(&self, look: u32) -> Option<oso_device::client::Look> {
+        (self.still.filter(|_| look == self.last)).map(|(_, still)| still)
     }
 }
 
@@ -54,6 +89,7 @@ fn ask(number: u64, what: What) -> Ask {
         udid: phone(),
         number,
         what,
+        keep: false,
     }
 }
 
@@ -170,7 +206,8 @@ fn a_frame_becomes_rgb_without_what_is_beside_its_rows() {
             Sight {
                 size: (2, 2),
                 rgb: Some(rows),
-                things: None
+                things: None,
+                kept: None
             }
         ),
         "Sight(2x2)"

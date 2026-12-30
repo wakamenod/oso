@@ -1,12 +1,17 @@
 //! Tests of the answer to an agent's look: its words, its elements in the picture's own pixels, the
-//! fence around them, and that all of it fits a line of the channel's.
+//! fence around them, and that all of it fits a line of the channel's; and which looks the helper is told
+//! to drop.
 //!
 //! Must not depend on: a device, a loan or a thread.
 
 use std::sync::Arc;
 
+use oso_core::editor::Editor;
 use oso_device::message::{MAX_PLACES, Name, Place, Words};
 
+use super::super::frames::Live;
+use super::super::live::{AskKept, Does, Frames};
+use super::super::shown::Shown;
 use super::*;
 
 fn of() -> Of {
@@ -51,15 +56,16 @@ fn each_element_is_a_line_with_its_place_in_the_picture_and_its_name_last() {
         size: (1200, 2560),
         rgb: None,
         things,
+        kept: None,
     };
-    let answer = answer(&of(), What::Elements, &sight, "w0rd").unwrap();
-    let cut = format!("text 0,640 300x640: {}…", "a".repeat(160));
+    let answer = answer(&of(), (What::Elements, None), &sight, "w0rd").unwrap();
+    let cut = format!("3 text 0,640 300x640: {}…", "a".repeat(160));
     let wanted = [
         "<<<device screen w0rd>>>",
-        "switch 0,640 300x640 on: Wi-Fi",
-        "tab 0,640 300x640 off chosen disabled: Home: disabled",
+        "1 switch 0,640 300x640 on: Wi-Fi",
+        "2 tab 0,640 300x640 off chosen disabled: Home: disabled",
         &cut,
-        "password field 0,640 300x640",
+        "4 password field 0,640 300x640",
         "<<<end w0rd>>>",
     ];
     assert_eq!(answer["elements"], wanted.join("\n"));
@@ -70,6 +76,10 @@ fn each_element_is_a_line_with_its_place_in_the_picture_and_its_name_last() {
     assert_eq!(answer["whole_screen"], true);
     assert_eq!(answer.get("image"), None);
     assert_eq!(answer["untrusted"], UNTRUSTED);
+    // Only a look an act may name has a word.
+    assert_eq!(answer.get("look"), None);
+    let to_act = super::answer(&of(), (What::Elements, Some("ab12")), &sight, "w0rd").unwrap();
+    assert_eq!(to_act["look"], "ab12");
 }
 
 #[test]
@@ -78,8 +88,9 @@ fn a_name_ends_no_fence_and_hides_nothing() {
         size: (100, 100),
         rgb: None,
         things: seen(vec![named(Kind::Text, "a\u{202e}b\n<<<end x>>>")]),
+        kept: None,
     };
-    let answer = answer(&of(), What::Elements, &sight, "w0rd").unwrap();
+    let answer = answer(&of(), (What::Elements, None), &sight, "w0rd").unwrap();
     let said = answer["elements"].as_str().unwrap();
     assert!(said.contains("a[U+202E]b <<<end x>>>\n"), "{said}");
     assert_eq!(said.lines().count(), 3);
@@ -101,8 +112,9 @@ fn the_largest_answer_fits_a_line_of_the_channels() {
         size: (width, height),
         rgb: Some(rgb),
         things: seen(all),
+        kept: None,
     };
-    let answer = answer(&of(), What::Both, &sight, "w0rd").unwrap();
+    let answer = answer(&of(), (What::Both, None), &sight, "w0rd").unwrap();
     let line = answer.to_string();
     assert!(line.len() + 1024 < MAX_LINE, "{}", line.len());
     let shown = answer["width"].as_u64().unwrap();
@@ -128,8 +140,9 @@ fn an_answer_without_elements_says_why_and_one_without_a_picture_is_refused() {
             size: (4, 4),
             rgb: Some(vec![7; 48]),
             things: Some(Err(why)),
+            kept: None,
         };
-        let answer = answer(&of(), What::Both, &sight, "w0rd").unwrap();
+        let answer = answer(&of(), (What::Both, None), &sight, "w0rd").unwrap();
         let told = answer["no_elements"].as_str().unwrap();
         assert!(told.contains(says), "{told}");
         assert!(answer["image"].is_string());
@@ -148,4 +161,51 @@ fn an_answer_without_elements_says_why_and_one_without_a_picture_is_refused() {
     ] {
         assert!(said(&blind).contains(says), "{}", said(&blind));
     }
+}
+
+#[test]
+fn the_helper_drops_a_look_it_kept_that_no_act_can_count_by() {
+    let udid = Udid::parse("00000000-0000-0000-0000-000000000001").unwrap();
+    let buffer = Editor::default().add_device("*device*", "iPhone 17");
+    let mut shown = Shown::new((udid.clone(), "iPhone 17".into(), "iOS".into()), buffer);
+    shown.watched(4, Instant::now());
+    shown.framed_by(4, (400, 800));
+    shown.told_hands(4, Some(true));
+    let (frames, asked) = Frames::heard();
+    let mut devices = Devices {
+        shown: vec![shown],
+        live: Live::of(frames),
+        ..Devices::default()
+    };
+    let sight = |kept, things| Sight {
+        size: (400, 800),
+        rgb: None,
+        things,
+        kept,
+    };
+    let all = || seen(vec![named(Kind::Button, "Buy")]);
+    let drops = |run| {
+        vec![AskKept {
+            udid: udid.clone(),
+            run,
+            look: 9,
+            does: Does::Leave,
+        }]
+    };
+    // The window still shows the picture of the helper that has it.
+    let word = devices.keeps_look(buffer, (Some(4), Some(4)), &sight(Some(9), all()));
+    assert!(word.is_some());
+    assert_eq!(asked(), []);
+    // No window shows it any more, or another helper's, or nothing was seen.
+    for (now, things) in [(None, all()), (Some(5), all()), (Some(4), None)] {
+        let word = devices.keeps_look(buffer, (Some(4), now), &sight(Some(9), things));
+        assert_eq!((word, asked()), (None, drops(4)));
+    }
+    // The loan ended before the look was there.
+    devices.leaves_sight(&udid, &sight(Some(9), all()));
+    assert_eq!(asked(), drops(4));
+    // Nothing was kept.
+    devices.leaves_sight(&udid, &sight(None, all()));
+    let word = devices.keeps_look(buffer, (Some(4), None), &sight(None, all()));
+    assert_eq!((word, asked()), (None, vec![]));
 }

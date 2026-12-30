@@ -153,6 +153,9 @@ pub struct Status {
     pub still: &'static str,
     /// What is typed goes to the device the window shows (ADR 0357, step 4).
     pub device_keys: bool,
+    /// What the name says of a device lent to an agent, with the blanks after it, or nothing. No cut
+    /// takes it (ADR 0357, step 8).
+    pub lent: &'static str,
     /// Loading progress, the position, the major mode, the encoding and line endings.
     pub state: String,
     /// The part of [`Self::state`] in a severity's face: a native session's usage (ADR 0165).
@@ -519,6 +522,7 @@ impl Editor {
         push_waits(&mut status.waits, buffer);
         status.still = super::devices::still_of(buffer);
         status.device_keys = super::devices::keys_of(buffer);
+        status.lent = self.device_lent(id);
     }
 
     /// Writes the name of the space in front, cut, with a gap after it, into `out` when the

@@ -25,6 +25,7 @@ use crate::sessions::driver::event::incoming::Incoming;
 use crate::sessions::driver::event::{
     Block, BlockKind, Event, MAX_NAME, Message, Part, Partial, Usage,
 };
+use crate::sessions::driver::hidden;
 
 /// The most calls remembered.
 pub const MAX_CALLS: usize = 256;
@@ -245,7 +246,8 @@ impl Call {
             }
             _ => {
                 input.path = path;
-                input.detail = value.map(|value| json(value, MAX_DETAIL, false).0);
+                let shown = value.map(|value| hidden::shown(&self.name, value));
+                input.detail = shown.map(|value| json(&value, MAX_DETAIL, false).0);
             }
         }
         input.text = input.text.or_else(|| self.title.clone());
