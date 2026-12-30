@@ -61,7 +61,7 @@ fn split(text: &Rope) -> (Found, Template) {
         from = piece.range.end;
     }
     html.push(from..whole.len());
-    let (html, mut slots) = without_slots(&whole, html);
+    let (html, mut slots) = without_slots(&whole, html, &pieces);
     let mut found = Found::new();
     for (language, mut ranges) in [(Language::Html, html), (Language::PhpOnly, php)] {
         ranges.retain(|range| !range.is_empty());
@@ -92,14 +92,23 @@ fn split(text: &Rope) -> (Found, Template) {
 }
 
 /// `html`, ranges of `text`, without the `:name` of each `<x-slot:name>` and `</x-slot:name>`, and those.
-fn without_slots(text: &str, html: Vec<Range<usize>>) -> (Vec<Range<usize>>, Vec<Range<usize>>) {
+/// One in a component's value, of `pieces`, is PHP's and stays.
+fn without_slots(
+    text: &str,
+    html: Vec<Range<usize>>,
+    pieces: &[blade::Piece],
+) -> (Vec<Range<usize>>, Vec<Range<usize>>) {
     const SLOT: &str = "x-slot:";
+    let in_value = |at: usize| {
+        let next = pieces.partition_point(|piece| piece.range.end <= at);
+        (pieces.get(next)).is_some_and(|piece| piece.kind == Is::Value && piece.range.start <= at)
+    };
     let (mut rest, mut slots) = (Vec::with_capacity(html.len()), Vec::new());
     for range in html {
         let mut from = range.start;
         for (at, _) in text[range.clone()].match_indices(SLOT) {
             let at = range.start + at;
-            if !text[range.start..at].ends_with(['<', '/']) {
+            if !text[range.start..at].ends_with(['<', '/']) || in_value(at) {
                 continue;
             }
             let name = at + SLOT.len();

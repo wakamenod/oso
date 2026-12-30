@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 183cbab34b7d33b6a09ea5f439d80da955202e253a60cd2ba8622c2ab192896b # shrinks to batches = [[(199, 9, 28)], [(320, 9, 29)], [(234, 9, 0)]], slices = [0, 0, 0, 0, 0, 0]
