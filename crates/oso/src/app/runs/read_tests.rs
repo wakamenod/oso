@@ -131,30 +131,43 @@ fn what_gradle_says_again_of_an_error_is_a_note() {
     assert_eq!(named(alone), one("/w/b.gradle", 1, None, Error));
 }
 
+/// The address of the file `path` as this system writes it, with a drive on Windows, and the path it means.
+fn address(path: &str) -> (String, String) {
+    let plain = path.replace("%20", " ");
+    if cfg!(windows) {
+        let plain = plain.replace('/', "\\");
+        (format!("file:///C:/{path}"), format!("C:\\{plain}"))
+    } else {
+        (format!("file:///{path}"), format!("/{plain}"))
+    }
+}
+
 /// What Gradle wrote of an error of Kotlin's compiler: what it says again is no second error.
 #[test]
 fn an_error_of_kotlin_s_compiler_in_gradle_counts_once() {
-    let text = "e: file:///w/src/test/kotlin/p/BadTest.kt:5:14 Initializer type mismatch: expected 'Int', actual 'String'.\n\n\
+    let (bad, path) = address("w/src/test/kotlin/p/BadTest.kt");
+    let text = format!(
+        "e: {bad}:5:14 Initializer type mismatch: expected 'Int', actual 'String'.\n\n\
         FAILURE: Build failed with an exception.\n\n* What went wrong:\n\
         Execution failed for task ':compileTestKotlin' (registered by plugin 'org.jetbrains.kotlin.jvm').\n\
         \x20  > Kotlin compiler: INITIALIZER_TYPE_MISMATCH\n\
-        \x20        Location: /w/src/test/kotlin/p/BadTest.kt:5\n";
-    let errors = named(text).into_iter().filter(|of| of.3 == Error);
-    let expected = one("/w/src/test/kotlin/p/BadTest.kt", 5, Some(14), Error);
+        \x20        Location: {path}:5\n"
+    );
+    let errors = named(&text).into_iter().filter(|of| of.3 == Error);
+    let expected = one(&path, 5, Some(14), Error);
     assert_eq!(errors.collect::<Vec<_>>(), expected);
 }
 
 /// The form is from the previews' drawings, which read the same compiler.
 #[test]
-#[cfg(unix)]
 fn an_error_of_kotlin_s_compiler_is_a_place() {
-    let text =
-        "e: file:///a%20b/src/Card.kt:93:9 Unresolved reference: x\nw: /w/A.kt:3:5 Unused\ne: no\n";
+    let (card, path) = address("a%20b/src/Card.kt");
+    let text = format!("e: {card}:93:9 Unresolved reference: x\nw: /w/A.kt:3:5 Unused\ne: no\n");
     let expected = [
-        ("/a b/src/Card.kt".to_owned(), 93, Some(9), Error),
+        (path, 93, Some(9), Error),
         ("/w/A.kt".to_owned(), 3, Some(5), Warning),
     ];
-    assert_eq!(named(text), expected);
+    assert_eq!(named(&text), expected);
 }
 
 /// None in a package or in Dart itself is a place, and prose that ends as one is none.
