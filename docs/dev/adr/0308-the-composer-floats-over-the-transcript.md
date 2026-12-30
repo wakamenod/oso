@@ -77,7 +77,8 @@ Through the space's orchestrator:
 - **Q8 (a):** the host's text width, less a cell on each side.
 - **Q9 (a):** while following, blank rows under the last row keep the newest row above the float.
 - **Q10 (a):** the float rises when it comes back after hiding. Reversed before it was built:
-  it does not move (the author, 2026-12-24; ADR 0299, "Motion, as amended").
+  it does not move (the author, 2026-12-24; ADR 0299, "Motion, as amended"). Since 2026-12-29 a light runs
+  once round its edge as the person shows it (the author; ADR 0299, "The composer's light").
 - **The public-API gate:** the exact signature (the composer's rect in `FrameLayout` and the
   docked-window API) goes to the author through the orchestrator when the implementing PR reaches
   it, and is approved then.
@@ -112,7 +113,8 @@ Through the space's orchestrator:
 - **Input and the mouse:** a click in the float selects the composer, and a click in the
   transcript selects the transcript. The wheel scrolls the window under the pointer: the
   composer over the float, the transcript elsewhere.
-- **Motion** (Q10; reversed on 2026-12-24, so the float never moves): the float rises as ADR
+- **Motion** (Q10; reversed on 2026-12-24, so the float never moves, and amended on 2026-12-29: ADR 0299,
+  "The composer's light"): the float rises as ADR
   0299 has it when it comes back after `C-u C-c C-o`, or after a short host gave it up. It does not move when the session's buffer is shown in a
   window, as it is then part of that window.
 - **Its edges carry words:** ADR 0304's state words on the top edge at the left, like a legend,

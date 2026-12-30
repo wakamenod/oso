@@ -24,6 +24,8 @@ use oso_core::window::{DockSlot, Window, WindowId};
 use oso_render::{Bands, FloatFill, Layer, Lift, Pane, PaneContent, PaneRows, Panel, Rules};
 
 use super::{Drawn, Part, pane_id};
+use crate::app::motion::Motion;
+use crate::app::sessions::NativeSessions;
 
 pub(in crate::app::draw) mod below;
 pub(in crate::app::draw) mod doing;
@@ -186,6 +188,29 @@ pub(super) fn panel_pane<'a>(
         lift: Lift::NONE,
     });
     said::pane(drawn.said, id, list);
+}
+
+/// Lights the edge of each composer that the person showed a moment ago (ADR 0299, "The composer's
+/// light"): its panel alone, so that its text is as it is in the first frame.
+pub(in crate::app::draw) fn lit(
+    editor: &Editor,
+    natives: Option<&NativeSessions>,
+    motion: &mut Motion,
+    list: &mut [Pane<'_>],
+) {
+    let transcripts = natives.into_iter().flat_map(NativeSessions::transcripts);
+    for host in transcripts.filter(|&host| editor.dock_carrier(host).is_some()) {
+        let Some(composer) = editor.dock_window(host, DockSlot::Composer) else {
+            continue;
+        };
+        let lift = motion.composer(composer, editor.dock_hidden(host, DockSlot::Composer));
+        if lift != Lift::NONE {
+            let panel = pane_id(composer, Part::Float);
+            for pane in list.iter_mut().filter(|pane| pane.id == panel) {
+                pane.lift = lift;
+            }
+        }
+    }
 }
 
 /// The composer of the session the selected tiled window shows, for the dev socket: whether the

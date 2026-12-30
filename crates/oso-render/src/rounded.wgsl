@@ -21,7 +21,8 @@ struct Instance {
     @location(3) outline: vec4<f32>,
     @location(4) shadow: vec4<f32>,
     // The outline's width, the shadow's offset down and its sigma, and how far the whole box
-    // is faded (ADR 0299).
+    // is faded (ADR 0299). A sigma below 0 is a light on the outline, which has no shadow: how far
+    // round its head is, and in the offset's place how long its tail, in lengths of the outline.
     @location(5) params: vec4<f32>,
     // The quad, cut to its pane on the CPU: x0, y0, x1, y1.
     @location(6) bounds: vec4<f32>,
@@ -105,6 +106,40 @@ fn shadow_at(p: vec2<f32>, half: vec2<f32>, sigma: f32, corner: f32) -> f32 {
     return value;
 }
 
+// How far along a box's edge `p`, relative to its center, is: clockwise from the end of its top
+// left corner, from 0 to 1. All its corners have the radius `r`.
+fn along_edge(p: vec2<f32>, half: vec2<f32>, r: f32) -> f32 {
+    let c = half - vec2<f32>(r);
+    let w = 2.0 * c.x;
+    let h = 2.0 * c.y;
+    let arc = 1.5707963 * r;
+    let right = p.x > 0.0;
+    let low = p.y > 0.0;
+    var s = 0.0;
+    if abs(p.x) <= c.x && (abs(p.y) > c.y || half.y - abs(p.y) < half.x - abs(p.x)) {
+        s = select(p.x + c.x, w + 2.0 * arc + h + c.x - p.x, low);
+    } else if abs(p.y) <= c.y {
+        s = select(2.0 * w + 3.0 * arc + h + c.y - p.y, w + arc + p.y + c.y, right);
+    } else {
+        // How far round its corner, clockwise.
+        let q = abs(p) - c;
+        let turned = select(atan2(q.y, q.x), atan2(q.x, q.y), right != low);
+        let before = select(
+            select(2.0 * w + 3.0 * arc + 2.0 * h, w, right),
+            select(2.0 * w + 2.0 * arc + h, w + arc + h, right),
+            low,
+        );
+        s = before + r * turned;
+    }
+    return s / (2.0 * (w + h) + 4.0 * arc);
+}
+
+// How bright a light is `behind` its head, whose tail is `tail` long.
+fn light_at(behind: f32, tail: f32) -> f32 {
+    let left = 1.0 - behind / tail;
+    return select(0.0, pow(max(left, 0.0), 1.4), behind >= 0.0);
+}
+
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let half = in.rect.zw * 0.5;
@@ -115,7 +150,12 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let inside = clamp(0.5 - d, 0.0, 1.0);
     let ring = clamp(0.5 - (d - width), 0.0, 1.0) - inside;
     let fill = in.fill.a * inside;
-    let line = in.outline.a * select(0.0, ring, width > 0.0);
+    var line = in.outline.a * select(0.0, ring, width > 0.0);
+    if in.params.z < 0.0 && line > 0.0 {
+        let corner = min(in.radii.z, min(half.x, half.y));
+        let place = along_edge(in.point - center, half, corner);
+        line *= light_at(-in.params.z - place, in.params.y);
+    }
     let front = vec4<f32>(in.fill.rgb * fill + in.outline.rgb * line, fill + line);
     var back = 0.0;
     let sigma = in.params.z;

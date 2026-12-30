@@ -13,6 +13,7 @@ use crate::scene::tests::{FakeAtlas, LIMITS, build, pane, rect, theme};
 const HALF: Lift = Lift {
     opacity: 0.5,
     down: 4.0,
+    light: None,
 };
 const DOWN: f32 = 5.0;
 
@@ -131,4 +132,29 @@ fn a_shifted_float_moves_from_where_it_is() {
         scene(&[popup]).quads()[0].position()[1]
     };
     assert_eq!(at(HALF), at(Lift::NONE) + DOWN);
+}
+
+/// The light is one box more, on the panel's edge, and nothing else of the frame differs.
+#[test]
+fn a_light_is_a_box_more_on_the_panels_edge() {
+    let spans = [Span {
+        text: "ab",
+        face: Face::Text,
+    }];
+    let lines: [&[Span<'_>]; 1] = [&spans];
+    let still = scene(&float(2, &lines, Lift::NONE));
+    let light = Lift {
+        light: Some(0.5),
+        ..Lift::NONE
+    };
+    let [under, mut panel, text] = float(2, &lines, Lift::NONE);
+    panel.lift = light;
+    let lit = scene(&[under, panel, text]);
+    let (before, after) = (still.rounded(), lit.rounded());
+    assert_eq!(after.len(), before.len() + 1);
+    assert_eq!(after[..before.len()], *before);
+    let (edge, light) = (&before[0], &after[before.len()]);
+    assert_eq!((light.rect, light.radii), (edge.rect, edge.radii));
+    assert_eq!((light.fill, light.shadow), ([0.0; 4], [0.0; 4]));
+    assert!(light.params[2] < 0.0);
 }

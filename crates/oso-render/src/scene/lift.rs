@@ -10,10 +10,13 @@
 //!   under a fill of half its strength would show through it. Everything else has a colour of
 //!   its own, whose alpha is lowered.
 //! - A pane in its place costs one comparison.
+//! - The light round a panel's edge is one rounded box more, over the panel's own.
 
 use super::Draws;
-use crate::pane::Lift;
-use crate::shape::Rounded;
+use crate::pane::{Face, Lift};
+use crate::shape::{MAX_ROUNDED, Rounded};
+
+mod light;
 
 /// The bits of a glyph's `kind` that hold how far a colour glyph is faded, in 255ths
 /// (`text.wgsl`).
@@ -47,6 +50,9 @@ impl Draws {
         if lift == Lift::NONE {
             return;
         }
+        if let Some(along) = lift.light {
+            self.light(start, along);
+        }
         let opacity = lift.opacity.clamp(0.0, 1.0);
         let down = (lift.down * pt).round();
         let rects = self.rects[start.rects..].iter_mut();
@@ -73,6 +79,17 @@ impl Draws {
             quad.move_by([0.0, down]);
             quad.color[3] *= opacity;
             quad.kind |= faded << FADE_SHIFT;
+        }
+    }
+
+    /// Adds the light that is `along` its way round the edge of the first box since `start` that has
+    /// one, a panel's own, if there is room for a box more.
+    fn light(&mut self, start: &Start, along: f32) {
+        let edged = self.rounded[start.rounded..].iter();
+        let panel = edged.copied().find(|rounded| rounded.params[0] > 0.0);
+        if let Some(panel) = panel.filter(|_| self.rounded.len() < MAX_ROUNDED) {
+            let colour = self.theme.foreground(Face::Text);
+            self.rounded.push(light::round(&panel, colour, along));
         }
     }
 }

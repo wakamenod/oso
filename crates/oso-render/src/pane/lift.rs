@@ -13,6 +13,9 @@ pub struct Lift {
     pub opacity: f32,
     /// In points, drawn on whole pixels.
     pub down: f32,
+    /// How far the light has gone that runs once round the edge of the pane's panel, as a composer
+    /// is shown: from 0 to 1, where it has left. `None` for no light.
+    pub light: Option<f32>,
 }
 
 impl Lift {
@@ -20,6 +23,7 @@ impl Lift {
     pub const NONE: Self = Self {
         opacity: 1.0,
         down: 0.0,
+        light: None,
     };
 }
 
