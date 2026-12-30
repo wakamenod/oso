@@ -570,7 +570,7 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   `app/browser.rs` has no room: by host, at most 256, the least recently used going first. Each
   icon is measured once when it comes (`favicons/plate.rs`, a histogram of its opaque pixels'
   luminance) and drawn on a plate where most of it would not read on the float's background
-  (`oso_render::theme::Theme::float_background`); `sync_icons`, after `sync_saved_pages`' pass,
+  (`oso_render::theme::Source::float_background`); `sync_icons`, after `sync_saved_pages`' pass,
   draws them again when the theme changes, and hands the pages' thread the hosts the saved pages
   and bookmarks name with their icons, which it writes to `browser/icons` in the same passes as
   `browser/pages` and reads with it at a start, giving the cache what it read on a channel of
@@ -753,7 +753,7 @@ null text system: the cursor is drawn on the grid, and no text. See
   size, configured or zoomed to, and the host follows it after each event. Fallback for CJK and
   emoji is the OS's cascade list, for what the primary font lacks. The font is the first
   installed of the families the theme names, unless `[theme] font` is off
-  (`Theme::fonts`, [ADR 0376](adr/0376-themes-from-free-palettes.md)), then of those `[ui] font`
+  (`Source::fonts`, [ADR 0376](adr/0376-themes-from-free-palettes.md)), then of those `[ui] font`
   names, then SF Mono, then Menlo, each tried alone so that the one used is known, at `[ui] font_size`, 13 pt by default. A family named that is missing,
   or is not monospaced (`TextSystem::monospaced`), is said once (`App::say_font`; of a theme's
   families, only those the person or this oso can get,

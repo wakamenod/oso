@@ -86,9 +86,9 @@ impl Host {
     pub(super) fn new() -> Host {
         Host {
             map: Terminals::default(),
-            palettes: oso_render::theme::themes()
+            palettes: oso_render::theme::sources()
                 .iter()
-                .map(oso_render::theme::Theme::terminal_palette)
+                .map(oso_render::theme::Source::terminal_palette)
                 .collect(),
             focused: true,
             hidden_due: None,

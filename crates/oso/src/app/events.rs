@@ -78,6 +78,8 @@ impl App {
     pub(super) fn after_event(&mut self, event_loop: &Loop<'_>) {
         // First: what follows places pages and sizes terminals by the cells (ADR 0324).
         self.sync_font();
+        // The theme chosen or shown by `load-theme`'s prompt, before the frame that draws in it.
+        self.sync_theme();
         self.sync_ime_after_event(event_loop);
         // What commands asked of dictation, and its text once a composition ended (ADR 0175).
         self.sync_dictation();

@@ -123,7 +123,7 @@ fn the_toggling_heads_show_a_state_and_the_others_none() {
 
 #[test]
 fn the_theme_note_names_the_theme_in_the_same_width_for_every_theme() {
-    let themes = oso_render::theme::themes();
+    let themes = oso_render::theme::sources();
     let names: Vec<(&'static str, &'static str)> =
         themes.iter().map(|theme| (theme.name(), "dark")).collect();
     let longest = names.iter().map(|(name, _)| cells_of(name)).max();

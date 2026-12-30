@@ -36,7 +36,7 @@ pub use scene::Origins;
 pub use sprite::{Icon, Sprite};
 pub use surface::{Acquired, Drawable};
 use text::TextSystems;
-use theme::{Theme, themes};
+use theme::{Made, Theme};
 
 use std::sync::Arc;
 
@@ -160,9 +160,8 @@ pub struct RenderState {
     /// The cards the host lays its windows out as, none on the one grid (ADR 0298).
     cards: Option<Cards>,
     painter: Painter,
-    /// The built-in themes, and which one is drawn (ADR 0089).
-    themes: Vec<Theme>,
-    theme: usize,
+    /// The theme drawn in, and those made so far (ADR 0089).
+    themes: Made,
     /// Shapes and rasterizes text; see `oso_platform::text`. A scaled line's text, an Org
     /// heading's, comes from the second, its font loaded larger (ADR 0246).
     text_system: Box<dyn TextSystem>,
@@ -283,13 +282,13 @@ impl RenderState {
         log_setup(&info, &config, &surface_caps.alpha_modes);
 
         // 6. Initialize the shape and text renderers.
-        let themes = themes();
+        let themes = Made::first();
         let painter = Painter::new(
             &device,
             surface_format,
             width as f32,
             height as f32,
-            themes[0],
+            *themes.drawn(),
         );
 
         Self {
@@ -304,7 +303,6 @@ impl RenderState {
             cards: None,
             painter,
             themes,
-            theme: 0,
             text_system,
             scaled_system: scaled,
             failed_frames: 0,
@@ -336,23 +334,27 @@ impl RenderState {
         Redraw::Needed
     }
 
-    /// Draws from the next frame on in the theme called `name`, one of [`theme::themes`].
+    /// Draws from the next frame on in the theme called `name`, one of [`theme::sources`].
     /// Nothing is shaped or rasterized again, so a switch costs one frame (ADR 0089).
     /// `None` if there is no theme of that name, and nothing changes.
     pub fn set_theme(&mut self, name: &str) -> Option<Redraw> {
-        let index = self.themes.iter().position(|theme| theme.name() == name)?;
-        if index == self.theme {
+        if !self.themes.draw_in(name)? {
             return Some(Redraw::NotNeeded);
         }
-        self.painter.set_theme(&self.queue, self.themes[index]);
-        self.theme = index;
+        self.painter.set_theme(&self.queue, *self.themes.drawn());
         Some(Redraw::Needed)
+    }
+
+    /// Makes the theme called `name` ready to be drawn in, if it was not made before, so that the
+    /// frame that draws in it makes none (ADR 0376). An unknown name is passed over.
+    pub fn make_theme(&mut self, name: &str) {
+        self.themes.make(name);
     }
 
     /// The theme drawn in, as [`RenderState::set_theme`] last set it: what is drawn beside a frame,
     /// as a web page's chips, is in the frame's own, and makes no theme again (ADR 0376).
     pub fn theme(&self) -> &Theme {
-        &self.themes[self.theme]
+        self.themes.drawn()
     }
 
     /// Where the frame's cells are on the surface, and how large a scaled line's are

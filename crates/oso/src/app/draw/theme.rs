@@ -6,7 +6,22 @@
 use oso_core::editor::Editor;
 
 use super::View;
-use crate::app::{shown_theme::is_dark, terminals};
+use crate::app::{App, shown_theme::is_dark, terminals};
+
+impl App {
+    /// Makes the theme the editor names ready, if another was drawn last, so that the next frame
+    /// makes none (ADR 0376). Called after every event and before the first frame, and costs a
+    /// comparison when none changed. Does nothing before the window is open.
+    pub(in crate::app) fn sync_theme(&mut self) {
+        let Some(view) = self.view.as_mut() else {
+            return;
+        };
+        let wanted = self.editor.drawn_theme_name();
+        if let Some(name) = wanted.filter(|_| wanted != view.theme) {
+            view.render_state.make_theme(name);
+        }
+    }
+}
 
 /// Draws in the theme the editor names, from this frame on: the one chosen, or the one
 /// `load-theme`'s prompt selects (ADR 0291). A switch costs this frame only: nothing is shaped

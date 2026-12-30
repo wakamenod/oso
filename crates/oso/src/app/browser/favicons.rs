@@ -171,7 +171,7 @@ impl App {
         if (self.browser.saved.icons.backdrop()).is_some_and(|(drawn, _)| drawn == index) {
             return;
         }
-        let Some(theme) = oso_render::theme::themes().get(index).copied() else {
+        let Some(theme) = oso_render::theme::sources().get(index) else {
             return;
         };
         let backdrop = Backdrop {

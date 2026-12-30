@@ -61,6 +61,7 @@ impl App {
             // A read done by the first frame applies before it (ADR 0108).
             self.configuration_reported();
             self.sync_font();
+            self.sync_theme();
             // At once: it costs under 1 µs and does not slow the first frame.
             self.sync_ime(event_loop);
             self.sync_secure_input();

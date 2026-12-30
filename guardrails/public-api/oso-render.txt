@@ -12,6 +12,13 @@ impl core::fmt::Debug for oso_render::theme::Kind
 pub fn oso_render::theme::Kind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_render::theme::Kind
 impl core::marker::StructuralPartialEq for oso_render::theme::Kind
+pub struct oso_render::theme::Source
+impl oso_render::theme::Source
+pub fn oso_render::theme::Source::float_background(&self) -> [u8; 3]
+pub fn oso_render::theme::Source::fonts(&self) -> &'static [&'static str]
+pub fn oso_render::theme::Source::kind(&self) -> oso_render::theme::Kind
+pub fn oso_render::theme::Source::name(&self) -> &'static str
+pub fn oso_render::theme::Source::terminal_palette(&self) -> oso_render::theme::TerminalPalette
 pub struct oso_render::theme::TerminalPalette
 pub oso_render::theme::TerminalPalette::ansi: [[u8; 3]; 16]
 pub oso_render::theme::TerminalPalette::background: [u8; 3]
@@ -29,11 +36,8 @@ impl core::marker::StructuralPartialEq for oso_render::theme::TerminalPalette
 pub struct oso_render::theme::Theme
 impl oso_render::theme::Theme
 pub fn oso_render::theme::Theme::face_srgb(&self, oso_render::Face) -> ([u8; 3], [u8; 3])
-pub fn oso_render::theme::Theme::float_background(&self) -> [u8; 3]
-pub fn oso_render::theme::Theme::fonts(&self) -> &'static [&'static str]
 pub fn oso_render::theme::Theme::kind(&self) -> oso_render::theme::Kind
 pub fn oso_render::theme::Theme::name(&self) -> &'static str
-pub fn oso_render::theme::Theme::terminal_palette(&self) -> oso_render::theme::TerminalPalette
 impl core::clone::Clone for oso_render::theme::Theme
 pub fn oso_render::theme::Theme::clone(&self) -> oso_render::theme::Theme
 impl core::cmp::PartialEq for oso_render::theme::Theme
@@ -42,7 +46,7 @@ impl core::fmt::Debug for oso_render::theme::Theme
 pub fn oso_render::theme::Theme::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_render::theme::Theme
 impl core::marker::StructuralPartialEq for oso_render::theme::Theme
-pub fn oso_render::theme::themes() -> alloc::vec::Vec<oso_render::theme::Theme>
+pub fn oso_render::theme::sources() -> &'static [oso_render::theme::Source]
 pub enum oso_render::Acquired
 pub oso_render::Acquired::NotNow(oso_render::Redraw)
 pub oso_render::Acquired::Ready(oso_render::Drawable)
@@ -928,6 +932,7 @@ pub fn oso_render::RenderState::frame_size(&self) -> oso_core::frame::FrameSize
 pub fn oso_render::RenderState::last_acquire_wait(&self) -> core::time::Duration
 pub fn oso_render::RenderState::last_frame_times(&self) -> oso_render::FrameTimes
 pub fn oso_render::RenderState::live_frames(&self, u64, impl core::ops::function::Fn() + core::marker::Send + core::marker::Sync + 'static) -> oso_render::LiveFrames
+pub fn oso_render::RenderState::make_theme(&mut self, &str)
 pub async fn oso_render::RenderState::new(alloc::sync::Arc<dyn wgpu::api::surface::DisplayAndWindowHandle>, u32, u32, alloc::boxed::Box<dyn oso_platform::text::TextSystem>, alloc::boxed::Box<dyn oso_platform::text::TextSystem>) -> Self
 pub fn oso_render::RenderState::pixel_grid(&self) -> oso_core::frame::pixels::PixelGrid
 pub fn oso_render::RenderState::presented_frames(&self) -> u64

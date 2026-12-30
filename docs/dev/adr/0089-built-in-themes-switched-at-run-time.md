@@ -50,12 +50,13 @@ The author chose these on 2026-11-08, through the coordinator.
 
 ### Where the table lives
 
-- A new public module, `oso-render::theme`, holds `Theme` and `themes()`, the list of built-in
+- A new public module, `oso-render::theme`, holds `Theme` and `sources()`, the list of built-in
   themes:
   - a theme's name, and whether it is dark or light;
   - its palette of named colours, written in the source as sRGB hex and converted to linear
-    once, when the renderer is made, which keeps the list: there is no global state
-    ([ADR 0038](0038-architecture-guardrails.md));
+    once, when the theme is first set, by the renderer, which keeps it: there is no global state
+    ([ADR 0038](0038-architecture-guardrails.md)). Amended 2026-12-30: it said "when the renderer
+    is made, which keeps the list", but 17 themes take about 11 ms, at every start;
   - its face map, from each face's token to palette names, for the foreground and the
     background: ADR 0027's two layers;
   - its `PanelStyle` (ADR 0075's sizes, shadow, hairline and border), which moves into the theme;
@@ -66,7 +67,7 @@ The author chose these on 2026-11-08, through the coordinator.
   shaped rows hold a colour, as ADR 0075 already requires.
 - **The choice** is editor state: `oso-core` keeps the themes' names, the current one and the
   toggle's pair in a field of `Editor`. The tip crate fills in the names at startup from
-  `themes()`. Commands stay plain functions over `Editor`, and `oso-core` holds no colour.
+  `sources()`. Commands stay plain functions over `Editor`, and `oso-core` holds no colour.
   The app draws each frame with the current theme.
 
 ### Faces
