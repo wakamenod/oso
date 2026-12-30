@@ -146,9 +146,9 @@ impl NativeSessions {
 /// Where a window says what the session of a transcript does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Place {
-    /// On the row above its composer.
+    /// On the row above its composer, or above its footer while the person hid that.
     Row,
-    /// In its header, as there is no such row: the composer does not float, or text of the
+    /// In its header, as there is no such row: the window is too short for the composer, or text of the
     /// transcript, scrolled up, has it.
     Header,
 }

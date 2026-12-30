@@ -14,9 +14,10 @@
 use oso_core::buffer::{Mode, PictureStep};
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Prefix, Reach};
 use oso_core::display_map::DisplaySnapshot;
+use oso_core::editor::Editor;
 use oso_core::motion::{self, Edge, MwimLines, WalkBudget};
 use oso_core::selection::{Goal, Selection};
-use oso_core::window::Screen;
+use oso_core::window::{Screen, WindowId};
 use oso_core::word;
 
 use super::budget_left;
@@ -136,7 +137,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "end-of-buffer",
-        doc: "Move point to the end of the buffer.\n\nWith a numeric argument N, move to the line after N/10 of the way from the end.",
+        doc: "Move point to the end of the buffer.\n\nWith a numeric argument N, move to the line after N/10 of the way from the end. In a session's composer, with point at the end of the draft already, show the end of the conversation, which its window follows again.",
         args: ArgSpec::Count,
         reach: Reach::Look,
         run: end_of_buffer,
@@ -421,10 +422,33 @@ fn beginning_of_buffer(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError
 }
 
 fn end_of_buffer(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
+    if args.raw().is_none()
+        && let Some(conversation) = past_the_draft(ctx.editor)
+    {
+        // As the wheel does, so that the window follows the end again.
+        let rows = ctx.editor.rows_past(conversation, 0);
+        ctx.editor
+            .scroll_view(conversation, isize::try_from(rows).unwrap_or(isize::MAX));
+        ctx.request_redraw();
+        return Ok(());
+    }
     jump(ctx, args, |display, len| match args.prefix() {
         None => len,
         Some(n) => motion::line_after_fraction(display, len, 10 - tenths(n)),
     })
+}
+
+/// The window of the conversation whose composer is selected with point at its draft's end already, where
+/// `M->` has nothing to go to in the draft (ADR 0308, "Called and put away, as amended").
+fn past_the_draft(editor: &Editor) -> Option<WindowId> {
+    let (window, buffer) = editor.current();
+    let selections = &window.selections;
+    let there = buffer.mode() == Mode::Composer
+        && selections.len() == 1
+        && !selections.mark_active().is_active()
+        && selections.primary().cursor == buffer.text().len();
+    let (host, _) = window.docked().filter(|_| there)?;
+    editor.dock_carrier(host)
 }
 
 /// The row of a window of `rows` rows that `M-r` goes to: the middle with no argument, then

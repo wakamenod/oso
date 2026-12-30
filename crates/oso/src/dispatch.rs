@@ -648,6 +648,8 @@ mod dired_tests;
 #[cfg(test)]
 mod docks_tests;
 #[cfg(test)]
+mod draft_end_tests;
+#[cfg(test)]
 mod draft_tests;
 #[cfg(test)]
 mod edit_tests;

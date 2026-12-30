@@ -660,10 +660,10 @@ fn a_short_transcript_is_not_moved_by_the_float() {
 }
 
 /// Hidden by the person with a draft, the composer leaves two blank rows under the last, its
-/// pill's and the one above it; hidden with none, it leaves none; shown again, its float's and
-/// the one above it.
+/// pill's and the one above it; hidden with none, one, for what its session does; shown again, its
+/// float's and the one above it.
 #[test]
-fn a_hidden_composer_leaves_a_row_for_its_pill_only_with_a_draft() {
+fn a_hidden_composer_leaves_a_row_for_its_session_and_two_with_a_draft() {
     let (mut editor, id) = following(60);
     let window = editor.window().id();
     let composer = floating(&mut editor, id, "a draft");
@@ -681,7 +681,7 @@ fn a_hidden_composer_leaves_a_row_for_its_pill_only_with_a_draft() {
     let input = editor.window_by_id(composer).unwrap().buffer();
     editor.set_internal_text(input, "");
     add(&mut editor, id, "row 60\n");
-    assert_eq!(blank(&editor), 0, "no draft, no pill");
+    assert_eq!(blank(&editor), 1, "no draft, no pill");
     editor.set_dock_hidden(id, DockSlot::Composer, false);
     assert_eq!(blank(&editor), 4);
 }

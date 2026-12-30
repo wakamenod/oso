@@ -719,6 +719,15 @@ rest is this design's.
   point stays. While a request waits it stays hidden, as it would cover rows that are being read, and the pill says it.
 - **`native-command-output` moves from `a` to `+`** (that it moves is the author's choice, the key this design's), so
   that nobody who means to write lets a held output go.
+- **While the composer is hidden, what the session does stays in sight, on one row above the footer** (the author,
+  2026-12-30): the row that is above the composer else ([ADR 0327](0327-how-a-conversation-reads.md)), with the same
+  words, on the text's last row. A window that follows the end keeps that row blank. A draft's pill has the right of
+  it, and the words end before that. It gives way as it does above the composer: to text while scrolled back, when the
+  header says how long the turn runs, and to a request, whose line says what the session waits for. In a window too
+  short for the composer, which nobody hid, there is no such row, and the header says it.
+- **`M->` in the composer, with point at the draft's end already, goes to the conversation's end,** and the window
+  follows it again (the author, 2026-12-30): at the first press with no draft. Point stays in the draft. With a region,
+  more cursors or an argument it acts on the draft alone.
 - **Scrolled back, the view stays where it is** as the composer is hidden and shown: it covers and uncovers the lowest
   rows, and hiding it starts no following. If the cursor was on a row it covers, the cursor goes to the last row above
   it, as the wheel leaves it. A region or more cursors stay, and the view shows the primary cursor. New rows
