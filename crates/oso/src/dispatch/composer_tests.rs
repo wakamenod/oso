@@ -139,7 +139,7 @@ fn a_requests_line_answers_its_call_pages_the_transcript_and_types_nothing() {
     send(
         &mut d,
         &mut editor,
-        "y n N C-c C-k RET SPC C-v DEL M-v M-< M-> i C-c C-o C-g C-c C-s",
+        "y n N C-c C-k RET SPC C-v DEL M-v M-< M-> i a C-c C-o C-g C-c C-s",
     );
     assert_eq!(
         actions(&mut editor),
@@ -155,6 +155,7 @@ fn a_requests_line_answers_its_call_pages_the_transcript_and_types_nothing() {
             NativeAction::ReadOn(-1),
             NativeAction::ReadOn(isize::MIN),
             NativeAction::ReadOn(isize::MAX),
+            NativeAction::Compose,
             NativeAction::Compose,
             NativeAction::Transcript,
             NativeAction::Transcript,
@@ -174,7 +175,7 @@ fn a_requests_line_answers_its_call_pages_the_transcript_and_types_nothing() {
         ]
     );
     // A plan's own keys, which its host lets do nothing to a call (ADR 0353).
-    send(&mut d, &mut editor, "a A e");
+    send(&mut d, &mut editor, "Y A e");
     let [edits, auto] = [Approval::AcceptEdits, Approval::Auto].map(NativeAction::Approve);
     let own = [edits, auto, NativeAction::EditPlan];
     assert_eq!(actions(&mut editor), own);
