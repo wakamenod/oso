@@ -101,6 +101,8 @@ fn rules(table: Table) -> Rules {
         Table::Lisp => (&[(b'"', true)], SEMICOLON, None),
         // Its comments and characters are read by `haskell` (ADR 0375).
         Table::Haskell => (&[(b'"', true)], None, None),
+        // A comment is a line of its own: `comment_starts`.
+        Table::Cabal => (&[(b'"', true)], DASHES, None),
         // A long string, `[[…]]`, is code here: it is rare on one line.
         Table::Lua => (&[(b'"', true), (b'\'', true)], DASHES, LUA_BLOCK),
     };
@@ -131,6 +133,7 @@ fn comment_starts(table: Table, line: &[u8], at: usize) -> bool {
                     b' ' | b'\t' | b';' | b'&' | b'|' | b'(' | b')'
                 )
         }
+        Table::Cabal => line[..at].iter().all(|b| matches!(b, b' ' | b'\t')),
         Table::Latex => line[..at].iter().rev().take_while(|&&b| b == b'\\').count() % 2 == 0,
         _ => true,
     }
@@ -367,6 +370,16 @@ mod tests {
                 ("# c", Comment)
             ]
         );
+    }
+
+    #[test]
+    fn a_comment_of_cabals_is_a_line_of_its_own() {
+        use Kind::{Code, Comment};
+        assert_eq!(
+            runs(Table::Cabal, "  -- a"),
+            [("  ", Code), ("-- a", Comment)]
+        );
+        assert_eq!(runs(Table::Cabal, "a: b -- c"), [("a: b -- c", Code)]);
     }
 
     #[test]

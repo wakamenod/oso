@@ -30,6 +30,7 @@ pub enum oso_syntax::Language
 pub oso_syntax::Language::Bash
 pub oso_syntax::Language::Blade
 pub oso_syntax::Language::C
+pub oso_syntax::Language::Cabal
 pub oso_syntax::Language::Cpp
 pub oso_syntax::Language::Css
 pub oso_syntax::Language::Dart

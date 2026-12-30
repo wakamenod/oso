@@ -75,6 +75,7 @@ fn has_definitions(language: Language) -> bool {
             | Language::Sql
             | Language::Xml
             | Language::Groovy
+            | Language::Cabal
             | Language::Vue
             | Language::Blade
             | Language::ObjectiveC

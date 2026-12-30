@@ -242,6 +242,7 @@ impl Defined {
             | Language::Sql
             | Language::Xml
             | Language::Groovy
+            | Language::Cabal
             | Language::Vue
             | Language::Blade
             | Language::ObjectiveC => None,
@@ -314,6 +315,7 @@ impl Host {
             | Language::Sql
             | Language::Xml
             | Language::Groovy
+            | Language::Cabal
             | Language::Vue
             | Language::Blade
             | Language::ObjectiveC => None,
@@ -417,10 +419,9 @@ impl Queries {
     }
 }
 
-/// Where a query is kept in [`Queries`]: each of [`Kind::ALL`] its own place, which a test
-/// checks; none for Org's highlights, as Org has no grammar.
+/// Where a query is kept in [`Queries`], each in its own place; none for a language with no grammar.
 fn slot(kind: Kind) -> Option<usize> {
-    use Language::{Blade, Diff, Groovy, ObjectiveC, Org, Sql, Vue, Xml};
+    use Language::{Blade, Cabal, Diff, Groovy, ObjectiveC, Org, Sql, Vue, Xml};
 
     Some(match kind {
         Kind::Highlights(Language::Rust) => 0,
@@ -479,7 +480,7 @@ fn slot(kind: Kind) -> Option<usize> {
         Kind::Definitions(Defined::Php) => 53,
         Kind::Highlights(Language::Haskell) => 54,
         Kind::Definitions(Defined::Haskell) => 55,
-        Kind::Highlights(Org | Diff | Sql | Xml | Groovy | Vue | Blade | ObjectiveC) => {
+        Kind::Highlights(Org | Diff | Sql | Xml | Groovy | Cabal | Vue | Blade | ObjectiveC) => {
             return None;
         }
     })
@@ -487,7 +488,7 @@ fn slot(kind: Kind) -> Option<usize> {
 
 /// The grammar a query is for, and its text; none for Org, which has no grammar.
 fn source(kind: Kind) -> Option<(tree_sitter::Language, &'static str)> {
-    use Language::{Blade, Diff, Groovy, ObjectiveC, Org, Sql, Vue, Xml};
+    use Language::{Blade, Cabal, Diff, Groovy, ObjectiveC, Org, Sql, Vue, Xml};
 
     let (language, text) = match kind {
         Kind::Highlights(Language::Rust) => (Language::Rust, RUST),
@@ -546,7 +547,7 @@ fn source(kind: Kind) -> Option<(tree_sitter::Language, &'static str)> {
         Kind::Definitions(Defined::Php) => (Language::Php, PHP_DEFINITIONS),
         Kind::Highlights(Language::Haskell) => (Language::Haskell, HASKELL),
         Kind::Definitions(Defined::Haskell) => (Language::Haskell, HASKELL_DEFINITIONS),
-        Kind::Highlights(Org | Diff | Sql | Xml | Groovy | Vue | Blade | ObjectiveC) => {
+        Kind::Highlights(Org | Diff | Sql | Xml | Groovy | Cabal | Vue | Blade | ObjectiveC) => {
             return None;
         }
     };

@@ -13,6 +13,7 @@
 pub mod blade;
 mod breakpoint;
 pub mod buffer;
+pub mod cabal;
 pub mod command;
 pub mod complete;
 pub mod conflict;

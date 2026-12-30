@@ -120,6 +120,7 @@ fn named(text: &Rope, node: Node) -> Option<Language> {
         b"php" => Some(Language::PhpOnly),
         b"haskell" | b"hs" => Some(Language::Haskell),
         name if super::xml::names(name) => Some(Language::Xml),
+        name if super::cabal::names(name) => Some(Language::Cabal),
         name if super::groovy::names(name) => Some(Language::Groovy),
         name if super::objc::names(name) => Some(Language::ObjectiveC),
         name => super::sql::names(name).then_some(Language::Sql),

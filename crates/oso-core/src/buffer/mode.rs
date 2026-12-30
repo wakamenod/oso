@@ -78,6 +78,8 @@ pub enum Mode {
     ObjectiveC,
     /// Haskell source (ADR 0375).
     Haskell,
+    /// A `.cabal` file or a `cabal.project` (ADR 0375, step 6).
+    Cabal,
     /// A Makefile, whose recipe lines keep the TAB they start with (ADR 0349).
     Makefile,
     /// A Dockerfile or a Containerfile (ADR 0349).
@@ -314,6 +316,7 @@ impl Mode {
             Self::Groovy => "Groovy",
             Self::ObjectiveC => "Objective-C",
             Self::Haskell => "Haskell",
+            Self::Cabal => "Cabal",
             Self::Makefile => "Makefile",
             Self::Dockerfile => "Dockerfile",
             Self::Just => "Just",
@@ -684,6 +687,26 @@ mod tests {
     }
 
     #[test]
+    fn cabals_files_have_their_mode() {
+        for (path, expected) in [
+            ("/p/my-app.cabal", Mode::Cabal),
+            ("/p/A.CABAL", Mode::Cabal),
+            ("/p/cabal.project", Mode::Cabal),
+            ("/p/cabal.project.local", Mode::Cabal),
+            ("/p/cabal.project.freeze", Mode::Cabal),
+            ("/p/cabal.project.ci", Mode::Cabal),
+            ("/p/cabal.project.md", Mode::Markdown),
+            ("/p/cabal.projects", Mode::Fundamental),
+            ("/p/stack.yaml", Mode::Yaml),
+            ("/p/.cabal", Mode::Fundamental),
+        ] {
+            assert_eq!(Mode::for_path(Path::new(path)), expected, "{path}");
+        }
+        assert_eq!(Mode::Cabal.name(), "Cabal");
+        assert_eq!(Mode::Cabal.default_indent(), Mode::Haskell.default_indent());
+    }
+
+    #[test]
     fn haskell_files_have_their_mode() {
         let mode = |path: &str| Mode::for_path(Path::new(path));
         for (path, expected) in [
@@ -693,10 +716,8 @@ mod tests {
             ("/p/src/Bits.hsc", Mode::Haskell),
             ("/p/.ghci", Mode::Fundamental),
             ("/p/hs", Mode::Fundamental),
-            // Text around the code, and other languages: ADR 0375's later steps.
+            // Text around the code: a later step of ADR 0375.
             ("/p/src/A.lhs", Mode::Fundamental),
-            ("/p/a.cabal", Mode::Fundamental),
-            ("/p/cabal.project", Mode::Fundamental),
             ("/p/stack.yaml", Mode::Yaml),
         ] {
             assert_eq!(mode(path), expected, "{path}");

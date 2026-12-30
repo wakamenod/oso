@@ -47,6 +47,8 @@ pub enum Table {
     ObjectiveC,
     /// Haskell (ADR 0375).
     Haskell,
+    /// `.cabal` files and `cabal.project` (ADR 0375, step 6).
+    Cabal,
     /// Makefiles (ADR 0349).
     Makefile,
     /// Dockerfiles (ADR 0349).
@@ -98,6 +100,7 @@ impl Table {
             Mode::Groovy => Self::Groovy,
             Mode::ObjectiveC => Self::ObjectiveC,
             Mode::Haskell => Self::Haskell,
+            Mode::Cabal => Self::Cabal,
             Mode::Makefile => Self::Makefile,
             Mode::Dockerfile => Self::Dockerfile,
             Mode::Just => Self::Just,

@@ -83,6 +83,9 @@ pub enum Language {
     Xml,
     /// Groovy (ADR 0363): read by `oso_core::groovy`'s reader, with no tree-sitter grammar.
     Groovy,
+    /// `.cabal` files and `cabal.project` (ADR 0375): read by `oso_core::cabal`'s reader, with no
+    /// tree-sitter grammar.
+    Cabal,
     /// A Vue component (ADR 0367): its parts read with the grammars of the languages they are in,
     /// with no grammar of its own.
     Vue,
@@ -95,7 +98,7 @@ pub enum Language {
 
 impl Language {
     /// Every language with a tree-sitter grammar, once each: all but [`Self::Org`],
-    /// [`Self::Diff`], [`Self::Sql`], [`Self::Xml`], [`Self::Groovy`], [`Self::Vue`],
+    /// [`Self::Diff`], [`Self::Sql`], [`Self::Xml`], [`Self::Groovy`], [`Self::Cabal`], [`Self::Vue`],
     /// [`Self::Blade`] and [`Self::ObjectiveC`].
     pub(crate) const ALL: [Self; 29] = [
         Self::Rust,
@@ -172,6 +175,7 @@ impl Language {
             Mode::Sql => Some(Self::Sql),
             Mode::Xml => Some(Self::Xml),
             Mode::Groovy => Some(Self::Groovy),
+            Mode::Cabal => Some(Self::Cabal),
             Mode::Vue => Some(Self::Vue),
             Mode::Blade => Some(Self::Blade),
             Mode::ObjectiveC => Some(Self::ObjectiveC),
@@ -277,6 +281,7 @@ impl Language {
             Self::Sql => "sql",
             Self::Xml => "xml",
             Self::Groovy => "groovy",
+            Self::Cabal => "cabal",
             Self::Vue => "vue",
             Self::Blade => "blade",
             Self::ObjectiveC => "objective-c",
@@ -284,8 +289,8 @@ impl Language {
     }
 
     /// The compiled-in grammar; none for Org, which `oso_core::org` reads, for a diff, which
-    /// `oso_core::diff` reads, for SQL, XML, Groovy and Objective-C, which `oso_core::sql`,
-    /// `oso_core::xml`, `oso_core::groovy` and `oso_core::objc` read, nor for Vue and Blade, whose
+    /// `oso_core::diff` reads, for SQL, XML, Groovy, Cabal and Objective-C, which `oso_core::sql`,
+    /// `oso_core::xml`, `oso_core::groovy`, `oso_core::cabal` and `oso_core::objc` read, nor for Vue and Blade, whose
     /// parts have their own.
     pub(crate) fn grammar(self) -> Option<tree_sitter::Language> {
         Some(match self {
@@ -323,6 +328,7 @@ impl Language {
             | Self::Sql
             | Self::Xml
             | Self::Groovy
+            | Self::Cabal
             | Self::Vue
             | Self::Blade
             | Self::ObjectiveC => return None,

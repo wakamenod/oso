@@ -71,9 +71,7 @@ pub(super) struct Line<'a> {
 /// The head `line` starts, if it is one. `json_indent` is the indentation of a JSON
 /// buffer's top-level keys.
 pub(super) fn head(table: Table, line: Line<'_>, json_indent: Option<usize>) -> Option<Head> {
-    let indent = line
-        .start
-        .iter()
+    let indent = (line.start.iter())
         .take_while(|&&b| b == b' ' || b == b'\t')
         .count();
     let text = &line.start[indent..];
@@ -136,6 +134,8 @@ pub(super) fn head(table: Table, line: Line<'_>, json_indent: Option<usize>) -> 
         Table::Lua => lua(text).then(|| level(indent)),
         Table::Css => braces(!text.is_empty() && line.last == Some(b'{')),
         Table::Toml => toml(text).then(|| level(0)),
+        // A section, as the outline has it: those of the file's own fields are none.
+        Table::Cabal => (indent == 0 && cabal(text)).then(|| level(0)),
         Table::Yaml => (indent == 0 && yaml(text)).then(|| level(0)),
         Table::Json => (Some(indent) == json_indent && json_key(text).is_some()).then_some(Head {
             indent,
@@ -505,6 +505,11 @@ fn toml(text: &[u8]) -> bool {
             .all(|&b| word_byte(b) || matches!(b, b'-' | b'.' | b'"' | b'\'' | b' '))
         && key.iter().any(|&b| !b.is_ascii_digit() && b != b' ')
         && (after.is_empty() || after[0] == b'#')
+}
+
+/// Whether `text` starts a section of a `.cabal` file or a `cabal.project`.
+fn cabal(text: &[u8]) -> bool {
+    str::from_utf8(text).is_ok_and(crate::cabal::starts_section)
 }
 
 /// A key at the line's start: a plain or quoted key and a `:` before a blank or the end.
@@ -1081,6 +1086,24 @@ mod tests {
             Table::Yaml,
             &["a:", "a: 1", "\"a b\": x", "a-b: [1]"],
             &["  a: 1", "- a: 1", "# a:", "---", "a", "http://x"],
+        );
+        heads(
+            Table::Cabal,
+            &[
+                "library",
+                "test-suite a",
+                "Flag b",
+                "package c",
+                "library {",
+            ],
+            &[
+                "name: a",
+                "  library",
+                "-- library",
+                "library: a",
+                "libraries",
+                "if os(a)",
+            ],
         );
         // The top level's keys are indented by 2 here.
         heads(

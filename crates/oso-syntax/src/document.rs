@@ -496,6 +496,7 @@ impl Document {
             | Language::Sql
             | Language::Xml
             | Language::Groovy
+            | Language::Cabal
             | Language::Vue
             | Language::Blade
             | Language::ObjectiveC => MAX_BYTES,
@@ -563,6 +564,7 @@ pub(super) fn reader<'text>(
 }
 
 mod blade;
+mod cabal;
 mod clock;
 mod declared;
 mod defuns;

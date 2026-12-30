@@ -575,6 +575,7 @@ fn has_own_keys(mode: Mode) -> bool {
         | Mode::Groovy
         | Mode::ObjectiveC
         | Mode::Haskell
+        | Mode::Cabal
         | Mode::Makefile
         | Mode::Dockerfile
         | Mode::Just

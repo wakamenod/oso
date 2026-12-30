@@ -116,6 +116,18 @@ All by the author, 2026-12-29.
 - **oso reads a `.cabal` file by a small reader of its own,** for the name, the test suites and what they are built with. It never runs a tool to ask, as that would run the project's code.
 - **`cabal` and `stack` get the variables that say where the compilers, the packages and the settings are,** as the server does.
 
+## Step 6 as built (2026-12-30)
+
+- **`Mode::Cabal`** is for `.cabal`, `cabal.project` and `cabal.project.` with any ending that oso does not know. `package.yaml` and `stack.yaml` stay YAML.
+- **`oso_core::cabal` reads it line by line,** as `oso_core::groovy` reads Groovy, with no grammar: comments, sections with their names, fields, conditions and texts in quotes have colours. What a field's value
+  says has none, and nothing says that a field is unknown.
+- **A line further in than its field is the field's value,** also where it looks like a field or a section, as in a `description`.
+- **The outline lists the sections,** as `test-suite spec`, each to its last line that is no comment.
+- **`RET` keeps the indentation of the line before,** and `TAB` has no rule of its own. As `--` after a value is a part of the value, `M-;` on a line with text comments the line itself.
+- **Two readers of `.cabal` files** are in oso: this one tells what a line is, and that of the tests' commands (step 5) what a package has. The second also takes a project's `packages` and what `common` sections give.
+- **Its files have Haskell's icon** (the author, 2026-12-30), `cabal.project` too.
+- `Mode::Cabal`, `sexp::Table::Cabal`, `oso_core::cabal` and `Language::Cabal` join the public API, and `cabal` the layer of `groovy` in `guardrails/layers.txt`.
+
 ## Alternatives considered
 
 - **A reader of oso's own for the colours,** as Groovy has: it would also read `.lhs` and `.hsc`, and half-typed code would spoil less. It knows less of local names. It is what is left if the grammar fails.

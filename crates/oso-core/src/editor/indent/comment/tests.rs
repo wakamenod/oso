@@ -97,6 +97,7 @@ fn each_mode_comments_with_its_markers() {
         (Mode::Java, "// a\n"),
         (Mode::Kotlin, "// a\n"),
         (Mode::Groovy, "// a\n"),
+        (Mode::Cabal, "-- a\n"),
         (Mode::ObjectiveC, "// a\n"),
         (Mode::Ruby, "# a\n"),
         (Mode::Python, "# a\n"),
@@ -465,4 +466,14 @@ fn a_vue_components_parts_comment_with_their_own_markers() {
     assert_eq!(marked(&editor, id), "<script>\nlet a // |b\n</script>\n");
     editor.comment_kill(1).unwrap();
     assert_eq!(text(&editor, id), "<script>\nlet a\n</script>\n");
+}
+
+/// `--` after a value would be a part of the value (ADR 0375).
+#[test]
+fn a_cabal_line_with_text_is_commented_whole() {
+    let (mut editor, id) = shown_in(Mode::Cabal, "library\n  main-is: |A.hs\n\n", false);
+    dwim(&mut editor).unwrap();
+    assert!(marked(&editor, id).contains("\n  -- main-is: "));
+    dwim(&mut editor).unwrap();
+    assert_eq!(marked(&editor, id), "library\n  main-is: |A.hs\n\n");
 }

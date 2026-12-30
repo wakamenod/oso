@@ -51,7 +51,8 @@ pub(super) fn has_highlights(mode: Mode) -> bool {
         | Mode::Blade
         | Mode::Vue
         | Mode::ObjectiveC
-        | Mode::Haskell => true,
+        | Mode::Haskell
+        | Mode::Cabal => true,
         Mode::Fundamental
         | Mode::Latex
         | Mode::CopyList
