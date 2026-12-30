@@ -493,6 +493,8 @@ impl Document {
             | Language::Php
             | Language::PhpOnly
             | Language::Haskell
+            | Language::Ocaml
+            | Language::OcamlInterface
             | Language::Org
             | Language::Diff
             | Language::Sql
@@ -637,6 +639,8 @@ mod literate_tests;
 mod make_tests;
 #[cfg(test)]
 mod markdown_tests;
+#[cfg(test)]
+mod ocaml_tests;
 #[cfg(test)]
 mod pause_tests;
 #[cfg(test)]

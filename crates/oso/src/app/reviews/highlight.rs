@@ -168,7 +168,7 @@ fn buffer_side(editor: &Editor, syntax: &Syntax, id: BufferId, root: &Path) -> O
         text: buffer.text().clone(),
         highlights,
         whole: syntax.is_whole(id, buffer.revision()),
-        language: Language::of(buffer.mode()),
+        language: Language::for_file(buffer.mode(), buffer.path()),
     })
 }
 

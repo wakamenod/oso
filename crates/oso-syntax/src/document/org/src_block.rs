@@ -82,6 +82,7 @@ pub(super) fn block_language(word: &str) -> Option<Language> {
         b"java" => Some(Language::Java),
         b"kotlin" => Some(Language::Kotlin),
         b"haskell" | b"hs" => Some(Language::Haskell),
+        b"ocaml" | b"ml" => Some(Language::Ocaml),
         b"php" => Some(Language::PhpOnly),
         b"js" | b"javascript" => Some(Language::JavaScript),
         b"ts" | b"typescript" => Some(Language::TypeScript),

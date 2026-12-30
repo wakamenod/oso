@@ -248,8 +248,8 @@ impl Colours {
     fn id(&self, file: &File, patch: &Arc<Patch>, hunk: usize) -> Option<HunkId> {
         let (_, prints) = self.prints.get(&(Arc::as_ptr(patch) as usize))?;
         let language = |path: &[u8]| {
-            let name = os_path(path).ok()?;
-            Language::of(Mode::for_path(Path::new(name)))
+            let path = Path::new(os_path(path).ok()?);
+            Language::for_file(Mode::for_path(path), Some(path))
         };
         let old = language(file.from.as_deref().unwrap_or(&file.path));
         Some(HunkId {

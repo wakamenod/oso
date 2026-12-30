@@ -163,8 +163,8 @@ pub(super) fn language(reading: &Reading, side: Side) -> Option<Language> {
         Side::Old => entry.old_path.as_deref().unwrap_or(&entry.path),
         Side::New => &entry.path,
     };
-    let name = os_path(named).ok()?;
-    Language::of(Mode::for_path(Path::new(name)))
+    let path = Path::new(os_path(named).ok()?);
+    Language::for_file(Mode::for_path(path), Some(path))
 }
 
 /// Whether `bytes`, a side, starts with a BOM, which its text leaves out.

@@ -9,7 +9,7 @@ use crate::rope::Rope;
 use crate::selection::Selection;
 use crate::sexp::defun::{beginning_of_defun, defun_bounds, end_of_defun};
 use crate::sexp::{Syntax, Table};
-use crate::syntax::{Defun, DefunKind, Defuns};
+use crate::syntax::{Defun, DefunKind, Defuns, Highlight, Highlights};
 
 fn display(text: &str) -> DisplaySnapshot {
     DisplayMap::new(&Rope::from(text), TabWidth::default()).snapshot()
@@ -101,17 +101,48 @@ fn ranges_answer_as_the_lines_do_where_both_find_the_same_defuns() {
     assert_same(RUST, &ranges, &lines);
 }
 
-/// A comment with a blank line below it is no defun's.
+/// OCaml's, with the comment above an item and the one just below it (ADR 0378).
 #[test]
-fn a_comment_alone_is_not_marked_with_the_defun_after_it() {
-    let text = "// The file.\n\nfn a() {}\n";
-    let display = display(text);
-    let defuns = defuns(text, &[("fn a() {}", DefunKind::Function)]);
-    let lines = Syntax::new(&display, None, Table::Rust);
-    let ranges = lines.with_defuns(Some(&defuns));
-    assert_same(text, &ranges, &lines);
-    let bounds = defun_bounds(&ranges, 0, &mut WalkBudget::new());
-    assert_eq!(bounds, Some(text.find("fn").unwrap()..text.len()));
+fn ocamls_ranges_answer_as_the_lines_do() {
+    const TEXT: &str = concat!(
+        "(* The file. *)\n\n",
+        "val a : int\n(** A,\n    in two lines. *)\n\n",
+        "(** B. *)\nval b : int\n(** C. *)\nval c : int\n\n",
+        "module M : sig\n",
+        "  val d : int\n  (** D. *)\n\n",
+        "  val e : int\n  (* f *)\nend\n(** M. *)\n\n",
+        "(* Alone. *)\n\n",
+        "type g =\n  | H (** H. *)\n  | I\n(** G. *)",
+    );
+    let defuns = defuns(
+        TEXT,
+        &[
+            ("val a : int", DefunKind::Constant),
+            ("val b : int", DefunKind::Constant),
+            ("val c : int", DefunKind::Constant),
+            (
+                "module M : sig\n  val d : int\n  (** D. *)\n\n  val e : int\n  (* f *)\nend",
+                DefunKind::Module,
+            ),
+            ("val d : int", DefunKind::Constant),
+            ("val e : int", DefunKind::Constant),
+            ("type g =\n  | H (** H. *)\n  | I", DefunKind::Type),
+        ],
+    );
+    let display = display(TEXT);
+    let highlights = comments(TEXT);
+    let lines = Syntax::new(&display, Some(&highlights), Table::Ocaml);
+    assert_same(TEXT, &lines.with_defuns(Some(&defuns)), &lines);
+}
+
+/// Highlights of `text`'s comments, none of which holds another.
+fn comments(text: &str) -> Highlights {
+    let mut highlights = Highlights::new(text.len());
+    for (at, _) in text.match_indices("(*") {
+        let len = text[at..].find("*)").unwrap() + 2;
+        highlights.replace(at..at + len, [(len, Some(Highlight::Comment))]);
+    }
+    highlights
 }
 
 /// From every place in `text`, `ranges` and `lines` answer the same.
@@ -136,6 +167,19 @@ fn assert_same(text: &str, ranges: &Syntax<'_>, lines: &Syntax<'_>) {
             "bounds at {from}"
         );
     }
+}
+
+/// A comment with a blank line below it is no defun's.
+#[test]
+fn a_comment_alone_is_not_marked_with_the_defun_after_it() {
+    let text = "// The file.\n\nfn a() {}\n";
+    let display = display(text);
+    let defuns = defuns(text, &[("fn a() {}", DefunKind::Function)]);
+    let lines = Syntax::new(&display, None, Table::Rust);
+    let ranges = lines.with_defuns(Some(&defuns));
+    assert_same(text, &ranges, &lines);
+    let bounds = defun_bounds(&ranges, 0, &mut WalkBudget::new());
+    assert_eq!(bounds, Some(text.find("fn").unwrap()..text.len()));
 }
 
 #[test]

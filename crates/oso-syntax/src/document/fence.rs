@@ -119,6 +119,7 @@ fn named(text: &Rope, node: Node) -> Option<Language> {
         b"kotlin" | b"kt" | b"kts" => Some(Language::Kotlin),
         b"php" => Some(Language::PhpOnly),
         b"haskell" | b"hs" => Some(Language::Haskell),
+        b"ocaml" | b"ml" => Some(Language::Ocaml),
         name if super::xml::names(name) => Some(Language::Xml),
         name if super::cabal::names(name) => Some(Language::Cabal),
         name if super::groovy::names(name) => Some(Language::Groovy),

@@ -47,7 +47,7 @@ const SLICE: Duration = Duration::from_millis(20);
 /// Why a text over the parser's limits gives no outline (ADR 0111, ADR 0147).
 const NOT_PARSED: &str = "the file could not be parsed within oso's limits";
 
-/// Whether oso has a definitions query for `language` (ADR 0190, step 7).
+/// Whether the worker finds the definitions of `language` (ADR 0190, step 7).
 fn has_definitions(language: Language) -> bool {
     matches!(
         language,
@@ -72,6 +72,8 @@ fn has_definitions(language: Language) -> bool {
             | Language::Kotlin
             | Language::Php
             | Language::Haskell
+            | Language::Ocaml
+            | Language::OcamlInterface
             | Language::Literate
             | Language::Sql
             | Language::Xml
@@ -97,7 +99,7 @@ fn language_of(path: &Path, bytes: &[u8]) -> Result<Language, String> {
         }
         mode => mode,
     };
-    Language::of(mode)
+    Language::for_file(mode, Some(path))
         .filter(|&language| has_definitions(language))
         .ok_or_else(|| {
             format!(

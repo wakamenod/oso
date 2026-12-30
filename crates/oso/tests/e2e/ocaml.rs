@@ -1,10 +1,12 @@
 //! OCaml's keys in the running app (ADR 0378): `C-c C-a` goes from an implementation to its interface and
-//! back, and makes no file; `*` makes a comment of an empty pair.
+//! back, and makes no file; `*` makes a comment of an empty pair. The moves by defun, `imenu` and the
+//! agent's `outline` have the grammar's items.
 //!
 //! Must not depend on: OCaml or its server installed.
 
 use serde_json::json;
 
+use super::agent::let_in;
 use super::harness::{App, Scratch};
 
 #[test]
@@ -46,4 +48,37 @@ fn c_c_c_a_goes_between_an_implementation_and_its_interface() {
     });
     assert_eq!(app.state()["buffer"]["name"], "moon.ml");
     assert!(!scratch.path().join("moon.mli").exists());
+}
+
+/// Two items on one line, which the lines do not tell apart: the grammar's items reach the app.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn the_grammars_items_are_moved_by_and_listed() {
+    const TEXT: &str = "open Base\n\nmodule Tide = struct let depth = 3 let up x = x + depth end\n";
+    let scratch = Scratch::new("ocaml-items");
+    // An agent reads the files of a project alone.
+    scratch.write("made/.git/HEAD", b"");
+    let file = scratch.write("made/tide.ml", TEXT.as_bytes());
+    let mut app = App::start(Some(&file), scratch.path());
+    app.wait_until_ready();
+    app.wait_for("highlights", |state| state["buffer"]["highlighted"] == true);
+    let at = |needle: &str| TEXT.find(needle).unwrap();
+
+    app.send_keys("M-> C-M-a");
+    assert_eq!(app.state()["cursor"]["offset"], at("let up"));
+    app.send_keys("M-g i");
+    app.send_keys("c o n s t SPC d e p t h RET");
+    assert_eq!(app.state()["cursor"]["offset"], at("let depth"));
+
+    let mut agent = let_in(&mut app);
+    let outline = agent
+        .call("outline", Some(json!({ "path": file })))
+        .unwrap();
+    assert_eq!(
+        outline["text"],
+        format!(
+            "{}: ocaml, 3 lines, 3 definitions\n3-3 module Tide\n  3-3 const depth\n  3-3 fn up\n",
+            file.display()
+        )
+    );
 }
