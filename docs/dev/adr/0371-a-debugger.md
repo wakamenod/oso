@@ -192,6 +192,8 @@ the one for enums, so an enum shows its variants as raw parts, with none marked 
   - An enum's text stops at the seventh enum inside one another, as a chain has no end of its own.
   - **A real run on 2026-12-30** with a small Rust program, Rust 1.96.0 and the `lldb-dap` of Xcode 27.3 (LLDB 2103.0.37.1), showed each of these rows as written here, a list of a million items too. A `Vec` and a `String`
     not set yet were `not known`, and showed their values once they were set. The slowest answer with values took 0.06 s. Other versions were not tried.
+- **An `OsString`, a `PathBuf` and a `&Path`** show as a `String` does, with the same check of the length. A second real run on 2026-12-30, with the same Rust and Xcode, showed each with a text, empty, with 5,000 bytes and with a byte that is not UTF-8, and `not known` for a length that cannot be. One that was not set yet showed a lone `"`.
+- **A Rust call shows by its name in the code,** `shop::main` and `shop::main::{{closure}}`, without the hash that `rustc` adds. oso still tells calls apart by the whole name.
 
 **The test at the cursor** (step 3; the author, 2026-12-30, for the last four points), in Rust alone:
 

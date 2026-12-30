@@ -30,7 +30,7 @@ TEXT = 4000
 UNSURE, MORE = "not known", "\u2026"
 #: The toolchain's names for the lists that are shown here, and for strings.
 LIST = re.compile(r"alloc::([a-z_]+::)+Vec(Deque)?<.+>|&(mut )?\[.+\]")
-STRING = re.compile(r"alloc::([a-z_]+::)+String|&(mut )?str")
+STRING = re.compile(r"alloc::([a-z_]+::)+String|&(mut )?(str|std::([a-z_]+::)+Path)|std::([a-z_]+::)+(OsString|PathBuf)")
 
 
 class Now(threading.local):
@@ -390,13 +390,21 @@ def list_text(valobj, internal):
     return f"size={run.length}" + (f"  {items}" if items else "")
 
 
+def bytes_of(value):
+    """Where the bytes of a string or a path lie, or None if it has a shape that is not known here."""
+    value = value.GetNonSyntheticValue()
+    for _ in range(4):  # A `PathBuf` has an `OsString`, and that a buffer with the `Vec`, each by the name `inner`.
+        value = child(value, "vec") or child(value, "inner") or value
+    run = run_of(value)
+    return run and run._replace(size=1)  # `&Path` leads to a type that has no size of its own.
+
+
 def string(value, most):
-    """The text of a string, at most `most` bytes of it."""
+    """The text of a string or a path, at most `most` bytes of it."""
     try:
         value = value.Dereference() if value.GetType().IsPointerType() else value
-        run = run_of(child(value, "vec") or value.GetNonSyntheticValue())
-        process = value.GetProcess()
-        if not run or run.size != 1 or not can_be(run, process):
+        run, process = bytes_of(value), value.GetProcess()
+        if not run or not can_be(run, process):
             return UNSURE
         held = read(process, run.start, min(run.length, most)) if run.length else b""
         if held is None:
@@ -449,7 +457,9 @@ def __lldb_init_module(debugger, _dict):
     lldb_lookup.ClangEncodedEnumProvider = Enum
     lldb_lookup.ClangEncodedEnumSummaryProvider = summary
     # LLDB looks these up by name when it first shows such a value, which is after this.
-    texts = dict(SizeSummaryProvider=list_text, StdStringSummaryProvider=string_text, StdStrSummaryProvider=string_text)
+    texts = dict(SizeSummaryProvider=list_text)
+    for kind in ("String", "Str", "OsString", "PathBuf", "Path"):
+        texts[f"Std{kind}SummaryProvider"] = string_text
     for name, ours in texts.items():
         if hasattr(lldb_lookup, name):
             setattr(lldb_lookup, name, ours)

@@ -2277,7 +2277,7 @@ nothing. It was tried with a real debugger on macOS only; on Linux its tests use
   not debugged.
 - The program gets `CARGO_MANIFEST_DIR` as from cargo, and nothing else that `cargo run` or `cargo test` would give it, such as the variables of `[env]` in `.cargo/config.toml`. A `runner` there is not
   used either. The program's output says so for the project's own settings, but not for those in your `~/.cargo`.
-- **Rust's values show in their row as Rust has them:** a `String` as its text, an enum as its variant, `Some("seen")`, and a list by its length and its first items,
+- **Rust's values show in their row as Rust has them:** a `String` or a path as its text, an enum as its variant, `Some("seen")`, and a list by its length and its first items,
   `size=3  [1, 2, 3]`: a `Vec`, a `VecDeque`, a slice or an array. A row has at most eight items, and `…` stands for the rest. A list of structs shows its length alone, and so does a map.
   A variable that the program has not set yet shows as `not known` if its length cannot be right; else it can show anything.
   **What `RET` opens is raw:** a `Vec` opens to `buf` and `len` and not to its items one by one, and an enum to `$variants$`. Where oso is not sure which variant an enum is, it says so and names those it can be, `not known: Minus or Zero`. A `u8` in an enum shows as a character. For this LLDB loads the formatters that come with your Rust

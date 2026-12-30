@@ -134,6 +134,10 @@ def option(kind, none):
     return Kind("p::Option", size, [("$variants$", 0, Kind("U", size, [("$variant$", 0, some), (f"$variant${none}", 0, other)]))])
 
 
+# As rustc 1.96 writes them: `Path` ends in bytes, so it has no size of its own.
+OS_STRING = Kind("std::ffi::os_str::OsString", 24, [("inner", 0, Kind("std::sys::os_str::bytes::Buf", 24, [("inner", 0, vec(U8))]))])
+PATH_BUF = Kind("std::path::PathBuf", 24, [("inner", 0, OS_STRING)])
+PATH = part(Kind("std::path::Path", 0, [("inner", 0, Kind("std::ffi::os_str::OsStr", 0))]), "&std::path::Path")
 STRING, STR, HIGH = Kind("alloc::string::String", 24, [("vec", 0, vec(U8))]), part(U8, "&str"), 1 << 63
 
 
@@ -242,6 +246,25 @@ class Lists(unittest.TestCase):
         cut = self.shows(STRING, self.text("x" + "é" * 3000))
         self.assertEqual(cut, '"x' + "é" * 1999 + '\u2026"', "no half letter")
         self.assertEqual(self.memory.longest, ours.TEXT)
+
+    def test_a_path_is_checked_as_a_string_is(self):
+        at = self.memory.put("/tmp/é".encode())
+        for kind in (OS_STRING, PATH_BUF):
+            self.assertEqual(self.shows(kind, self.text("/tmp/é")), '"/tmp/é"')
+            self.assertEqual(self.shows(to(kind), words(self.memory.put(self.text("/tmp/é")))), '"/tmp/é"')
+            self.assertEqual(self.shows(kind, words(0, 1, 0)), '""')
+            for cap, start, length in ((7, 0, 7), (6, at, 7), (MAX, MAX, MAX), (1 << 40, at, 1 << 40)):
+                self.assertEqual(self.shows(kind, words(cap, start, length)), "not known")
+        self.assertEqual(self.shows(PATH, words(at, 7)), '"/tmp/é"')
+        self.assertEqual(self.shows(PATH, words(at, 0)), '""')
+        for start, length in ((0, 7), (at, 1 << 40), (MAX, MAX)):
+            self.assertEqual(self.shows(PATH, words(start, length)), "not known")
+        self.assertEqual(self.shows(PATH_BUF, self.text("x" * 5000)), '"' + "x" * ours.TEXT + '\u2026"')
+        two = self.held(self.text("a") + self.text("/a/long/name/for/a/cup/of/tea"), 2)
+        self.assertEqual(self.shows(vec(PATH_BUF), two), 'size=2  ["a", "/a/long/name/for/a/cu\u2026"]')
+        self.assertLessEqual(self.memory.longest, ours.TEXT)
+        odd = Kind("std::path::PathBuf", 24, [("held", 0, vec(U8))])
+        self.assertEqual(self.shows(odd, self.text("a")), "not known")
 
     def test_a_type_that_only_looks_like_one_and_a_map_keep_theirs(self):
         self.assertEqual(self.shows(Kind("std::collections::hash::map::HashMap<a, b>", 8, [("base", 0, USIZE)]), words(1)), "theirs=1")
