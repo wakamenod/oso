@@ -276,6 +276,41 @@ fn a_swift_row_says_its_pattern_quoted_and_its_test_as_a_person_would() {
     assert_eq!(all.text, "cd a && swift test");
 }
 
+/// The first time the person sees which Gradle runs, what it may download, and oso's own script.
+#[test]
+fn a_gradle_row_says_all_that_runs_and_what_it_may_get() {
+    let files = [
+        ("settings.gradle.kts", ""),
+        ("a/build.gradle", ""),
+        ("a/src/test/java/p/OneTest.java", "package p;\n"),
+    ];
+    let project = Project::new("gradle", &files);
+    let mut one = test("adds", 0..1);
+    one.modules = vec!["OneTest".into(), "Inner".into()];
+    let asked = |project: &Project| {
+        let one = Wanted::One(one.clone(), 1);
+        project.row("a/src/test/java/p/OneTest.java", &one).unwrap()
+    };
+    let own = "'-Dorg.gradle.daemon.idletimeout=600000' --init-script /oso-state/runs/oso.gradle";
+    let row = asked(&project);
+    assert_eq!(
+        row.text,
+        format!("cd a && gradle test --rerun --tests 'p.OneTest$Inner.adds' {own}")
+    );
+    assert_eq!(row.one.as_deref(), Some("OneTest.Inner.adds"));
+    assert_eq!(row.file, "Gradle's build files, may get packages");
+    std::fs::write(project.0.join("gradlew"), "").unwrap();
+    let row = asked(&project);
+    assert_eq!(
+        row.text,
+        format!("cd a && ../gradlew test --rerun --tests 'p.OneTest$Inner.adds' {own}")
+    );
+    assert!(row.file.contains("may download Gradle"), "{}", row.file);
+    // All of them run from the top, asked for from any file.
+    let all = project.row("a/notes.md", &Wanted::All).unwrap();
+    assert_eq!(all.text, format!("./gradlew test --rerun --continue {own}"));
+}
+
 /// The row says both programs, and a C file's own tests are not known.
 #[test]
 fn a_row_of_cmake_s_says_the_build_and_the_tests_after_it() {

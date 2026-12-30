@@ -14,6 +14,9 @@
 //!   Node itself; and so is where it says a test is, `test at PATH:LINE:COLUMN`. jest's and vitest's are read
 //!   by the rules that the readers of their results go by ([`JEST_CALL`], [`vitest_call`]), and so are Dart's
 //!   ([`DART_CALL`], [`DART_FRAME`]).
+//! - A call of Java's or Kotlin's names a file with no directory; its class's package tells one ([`JAVA_CALL`]).
+//!   Kotlin's compiler begins an error with `e: ` ([`KOTLIN`]). What Gradle says again of errors that were named
+//!   before, below `* What went wrong:`, is a note.
 //! - What C's `assert` says on macOS is one too ([`ASSERTION`]).
 //! - Python's `File "PATH", line LINE` is a place too. The calls that led to one failure are told
 //!   as one's (`read/trace.rs`), and with each place goes the directory its tool said it is in.
@@ -69,6 +72,50 @@ pub(super) const DART_FRAME: &str =
 /// Where C's `assert` failed, as macOS writes it: `Assertion failed: (a == b), function main, file x.c, line 3.`
 pub(super) const ASSERTION: &str = r"^Assertion failed: .*, file (.+), line ([0-9]{1,7})\.$";
 
+/// A call as Java writes it, `at app//p.OneTest$Inner.deep(OneTest.java:20)`: the class, the file, which has no
+/// directory, and the line. Kotlin's names may hold blanks. One in Java's own code has no other form.
+pub(super) const JAVA_CALL: &str = concat!(
+    r"^\s*at (?:[^\s()]*/)?([\w$.]+)\.[^.()]+",
+    r"\(([^\s():/\\]+\.(?:java|kt|groovy|scala)):([0-9]{1,7})\)",
+);
+
+/// An error or a warning of Kotlin's compiler: `e: file:///w/A.kt:3:5 Unresolved reference`.
+const KOTLIN: &str = r"^(?:(e)|w): (file://.*?|/[^:]*):([0-9]{1,7}):([0-9]{1,7})\b";
+
+/// What a call of Java's names.
+pub(super) struct JavaCall<'a> {
+    /// With its package.
+    pub(super) class: &'a str,
+    pub(super) file: &'a str,
+    pub(super) line: usize,
+}
+
+impl JavaCall<'_> {
+    /// The directory of its package, which Java's files are in.
+    fn directory(&self) -> Option<String> {
+        let (package, _) = self.class.rsplit_once('.')?;
+        Some(package.replace('.', "/"))
+    }
+
+    /// Its file, in that directory.
+    pub(super) fn path(&self) -> String {
+        match self.directory() {
+            Some(directory) => format!("{directory}/{}", self.file),
+            None => self.file.to_owned(),
+        }
+    }
+}
+
+/// The call that [`JAVA_CALL`] found.
+pub(super) fn java_call<'a>(found: &regex::Captures<'a>) -> Option<JavaCall<'a>> {
+    let line = found.get(3)?.as_str().parse().ok();
+    Some(JavaCall {
+        class: found.get(1)?.as_str(),
+        file: found.get(2)?.as_str(),
+        line: line.filter(|line| *line > 0)?,
+    })
+}
+
 /// Where in `line` a call as vitest writes it, ` ❯ NAME PATH:5:13`, has its path, with the line and the
 /// column. A path with blanks is known only if it is `file`, whose failure is told.
 pub(super) fn vitest_call(line: &str, file: &str) -> Option<(Range<usize>, usize, usize)> {
@@ -116,6 +163,8 @@ struct Patterns {
     made: Option<Regex>,
     /// One as jest names a call.
     jest: Option<Regex>,
+    java: Option<Regex>,
+    kotlin: Option<Regex>,
     /// The two forms of a call in Dart.
     dart: [Option<Regex>; 2],
     /// What a line that says how bad things are begins with, as rustc, cargo and `just` write it.
@@ -136,6 +185,8 @@ impl Patterns {
             call: pattern(NODE_CALL),
             made: pattern(r"^test at ([^:]+):([0-9]{1,7}):([0-9]{1,7})$"),
             jest: pattern(JEST_CALL),
+            java: pattern(JAVA_CALL),
+            kotlin: pattern(KOTLIN),
             dart: [pattern(DART_CALL), pattern(DART_FRAME)],
             head: pattern(r"^(error|warning|note|help)(?:\[[^\]]*\])?:"),
             after: pattern(
@@ -154,6 +205,8 @@ pub(in crate::app) struct Reader {
     told: Told,
     /// The directory that the lines are from, where the tool's machine form tells it.
     at: Option<Arc<str>>,
+    /// Whether Gradle says again what went wrong.
+    again: bool,
     /// The file whose failure vitest tells.
     file: String,
     errors: usize,
@@ -168,6 +221,7 @@ impl Default for Reader {
             last: RunSeverity::Error,
             told: Told::default(),
             at: None,
+            again: false,
             file: String::new(),
             errors: 0,
             others: 0,
@@ -215,6 +269,9 @@ impl Reader {
             self.place(&found, 1, (RunSeverity::Error, of), start, out);
             return;
         }
+        if self.java_s(line, of, start, out) {
+            return;
+        }
         if let Some(file) = vitest_file(line) {
             file.clone_into(&mut self.file);
         }
@@ -257,6 +314,42 @@ impl Reader {
                 self.found(&line[from..], &found, of, start + from, out);
             }
         }
+    }
+
+    /// Adds the place that `line` names if Kotlin's compiler wrote it, or if it is a call of Java's, in the
+    /// directory of its package; and says whether it is one. Notes where Gradle says errors again.
+    fn java_s(&mut self, line: &str, of: Of, start: usize, out: &mut RunText) -> bool {
+        match line {
+            "* What went wrong:" => self.again = self.errors > 0,
+            "* Try:" => self.again = false,
+            _ => {}
+        }
+        let patterns = Arc::clone(&self.patterns);
+        if let Some(found) = (patterns.kotlin.as_ref()).and_then(|form| form.captures(line)) {
+            let bad = match found.get(1) {
+                Some(_) => RunSeverity::Error,
+                None => RunSeverity::Warning,
+            };
+            self.place(&found, 2, (bad, of), start, out);
+            return true;
+        }
+        let Some(found) = (patterns.java.as_ref()).and_then(|form| form.captures(line)) else {
+            return false;
+        };
+        let (Some(call), Some(file), Some(line)) = (java_call(&found), found.get(2), found.get(3))
+        else {
+            return false;
+        };
+        let (name, at) = (
+            call.file.to_owned(),
+            start + file.start()..start + line.end(),
+        );
+        let before = out.places.len();
+        self.put(name, at, (call.line, None), (RunSeverity::Error, of), out);
+        if let Some(place) = out.places.get_mut(before) {
+            place.directory = call.directory().map(Into::into);
+        }
+        true
     }
 
     /// Adds the place that `line` names if Node, jest, vitest or Dart wrote it so, and says whether it is
@@ -351,6 +444,7 @@ impl Reader {
         out: &mut RunText,
     ) {
         let (severity, trace) = match of {
+            Of::Alone if self.again => (RunSeverity::Note, None),
             Of::Alone => (severity, None),
             Of::Notes => (RunSeverity::Note, None),
             Of::Call(trace) => (severity, Some(trace)),

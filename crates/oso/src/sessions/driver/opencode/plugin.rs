@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 
 use oso_platform::privacy::PrivateDir;
 
-use super::kept::{is_right, replace};
+use crate::own_file::{is_right, replace};
 
 /// The plugin. The author approves each change of it by its SHA-256, [`SHA256`].
 const TEXT: &str = include_str!("plugin/index.js");

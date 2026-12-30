@@ -130,6 +130,8 @@ dictation
 launch
 # `loopback` calls a service on 127.0.0.1 through curl, for `dictation` and enghi (ADR 0191).
 loopback
+# `own_file` puts a file of oso's that another program reads by its path in place, for `sessions` and `app` (ADR 0361).
+own_file
 
 [oso-syntax]
 crate

@@ -3,21 +3,23 @@
 //! Must not depend on: the disk, or how a process starts. What is read back is looked for again before each start, as any
 //! program is.
 //!
-//! - One of oso's own names comes back only as one of [`NAMES`] or [`PACKAGES`], never as whatever the words say. Each row
+//! - One of oso's own names comes back only as one of [`NAMES`], [`PACKAGES`] or [`WRAPPERS`], never as whatever the words say. Each row
 //!   checks as it is made that its program is one of them ([`Program::is_listed`]), so the tests of a new tool fail until its
 //!   name is here.
 
 use std::path::{Path, PathBuf};
 
-use super::{Dart, Package, Program, Python, SdkTool};
+use super::{Dart, Package, Program, Python, SdkTool, Wrapper};
 
 /// oso's own names of programs on `PATH`.
 const NAMES: &[&str] = &[
-    "bun", "bundle", "cabal", "cargo", "cmake", "go", "just", "make", "node", "npm", "pnpm",
-    "rake", "rspec", "ruby", "stack", "swift", "yarn",
+    "bun", "bundle", "cabal", "cargo", "cmake", "go", "gradle", "just", "make", "node", "npm",
+    "pnpm", "rake", "rspec", "ruby", "stack", "swift", "yarn",
 ];
 /// The programs of packages in `node_modules/.bin`.
 const PACKAGES: &[&str] = &["jest", "vitest"];
+/// The scripts by which a project brings its own build tool.
+const WRAPPERS: &[&str] = &["gradlew"];
 
 fn known(names: &[&'static str], name: &str) -> Option<&'static str> {
     names.iter().find(|known| **known == name).copied()
@@ -38,6 +40,7 @@ impl Program {
         match self {
             Self::Named(name) => known(NAMES, name).is_some(),
             Self::Package(package) => known(PACKAGES, package.name).is_some(),
+            Self::Wrapper(wrapper) => known(WRAPPERS, wrapper.name).is_some(),
             Self::Own(_) | Self::Python(_) | Self::Dart(_) => true,
         }
     }
@@ -53,6 +56,10 @@ impl Program {
             Self::Package(Package { at, name }) => {
                 let name = known(PACKAGES, name)?.to_owned();
                 vec!["package".to_owned(), said(at)?, name]
+            }
+            Self::Wrapper(Wrapper { at, name }) => {
+                let name = known(WRAPPERS, name)?.to_owned();
+                vec!["wrapper".to_owned(), said(at)?, name]
             }
             Self::Dart(dart) => {
                 let tool = match dart.tool {
@@ -88,6 +95,10 @@ impl Program {
             ["package", at, name] => Self::Package(Package {
                 at: below(at)?,
                 name: known(PACKAGES, name)?,
+            }),
+            ["wrapper", at, name] => Self::Wrapper(Wrapper {
+                at: below(at)?,
+                name: known(WRAPPERS, name)?,
             }),
             [tool @ ("dart" | "flutter"), path, package, sdk, env @ ..] => Self::Dart(Dart {
                 path: absolute(path)?,
@@ -145,6 +156,10 @@ mod tests {
                 at: PathBuf::new(),
                 name: "vitest",
             }),
+            Program::Wrapper(Wrapper {
+                at: "app".into(),
+                name: "gradlew",
+            }),
             dart(SdkTool::Dart, None, &[]),
             dart(SdkTool::Flutter, Some(""), &["A", "B"]),
             dart(SdkTool::Flutter, Some("~/sdk"), &[]),
@@ -168,6 +183,8 @@ mod tests {
             &["package", "../a", "jest"],
             &["package", "/a", "jest"],
             &["package", "a", "npm"],
+            &["wrapper", "../a", "gradlew"],
+            &["wrapper", "", "gradle"],
             &["dart", "bin/dart", "/w", ""],
             &["dart", "/bin/dart", "w", ""],
             &["dart", "/bin/dart", "/w", "sdk"],

@@ -139,7 +139,13 @@ fn begins(words: &str, column: usize) -> Option<Kind> {
 fn goes_on(kind: Kind, words: &str, column: usize) -> bool {
     match kind {
         Kind::Python(head) => !words.trim_end().is_empty() && column > head,
-        Kind::At => is_at(words) || words.starts_with("Caused by: ") || words.starts_with("... "),
+        // Java names no line of its own code that is not Java.
+        Kind::At => {
+            is_at(words)
+                || (words.starts_with("at ") && words.trim_end().ends_with(')'))
+                || words.starts_with("Caused by: ")
+                || words.starts_with("... ")
+        }
         Kind::Ruby => is_ruby(words),
         Kind::Dart => {
             is_dart(words)

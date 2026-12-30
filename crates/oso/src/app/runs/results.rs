@@ -1,6 +1,6 @@
 //! What a run of tests did (ADR 0361, step 4): how many passed, and each failure with its words and
 //! its place, from cargo's text, Go's and Dart's JSON, or what Python's, Ruby's, JavaScript's,
-//! Swift's and Haskell's tools and `ctest` write.
+//! Swift's and Haskell's tools, `ctest` and Gradle write.
 //!
 //! Must not depend on: the editor, the file system, threads or processes; these are rules over
 //! text.
@@ -17,7 +17,9 @@ mod cargo;
 mod ctest;
 mod dart;
 mod go;
+mod gradle;
 mod haskell;
+mod java;
 mod jest;
 mod minitest;
 mod node;
@@ -67,6 +69,8 @@ pub(in crate::app) enum TestTool {
         stack: bool,
         packages: Vec<(String, String)>,
     },
+    /// Gradle's, with oso's own script.
+    Gradle,
 }
 
 impl TestTool {
@@ -82,6 +86,7 @@ impl TestTool {
             Self::Vitest { one } => Reader::Vitest(Box::new(vitest::Reader::new(*one))),
             Self::Jest => Reader::Jest(Box::default()),
             Self::Ctest => Reader::Ctest(Box::default()),
+            Self::Gradle => Reader::Gradle(Box::default()),
             Self::Dart { at } => Reader::Dart(Box::new(dart::Reader::new(at))),
             Self::Swift { at } => Reader::Swift(Box::new(swift::Reader::new(at))),
             Self::Haskell { stack, packages } => {
@@ -186,6 +191,7 @@ pub(in crate::app) enum Reader {
     Vitest(Box<vitest::Reader>),
     Jest(Box<jest::Reader>),
     Ctest(Box<ctest::Reader>),
+    Gradle(Box<gradle::Reader>),
     Dart(Box<dart::Reader>),
     Swift(Box<swift::Reader>),
     Haskell(Box<haskell::Reader>),
@@ -236,6 +242,10 @@ impl Reader {
                 text.lines().for_each(|line| ctest.line(line));
                 show(text, None);
             }
+            Self::Gradle(gradle) => {
+                text.lines().for_each(|line| gradle.line(line));
+                show(text, None);
+            }
             Self::Dart(dart) => text.lines().for_each(|line| dart.line(line, show)),
             Self::Swift(swift) => text.lines().for_each(|line| swift.line(line, show)),
             Self::Haskell(haskell) => text.lines().for_each(|line| haskell.line(line, show)),
@@ -255,6 +265,7 @@ impl Reader {
             Self::Vitest(vitest) => (vitest.finish(), String::new()),
             Self::Jest(jest) => (jest.finish(), String::new()),
             Self::Ctest(ctest) => (ctest.finish(), String::new()),
+            Self::Gradle(gradle) => (gradle.finish(), String::new()),
             Self::Dart(dart) => dart.finish(),
             Self::Swift(swift) => (swift.finish(), String::new()),
             Self::Haskell(haskell) => (haskell.finish(), String::new()),
@@ -326,6 +337,8 @@ mod tests;
 mod ctest_tests;
 #[cfg(test)]
 mod dart_tests;
+#[cfg(test)]
+mod gradle_tests;
 #[cfg(test)]
 mod haskell_tests;
 #[cfg(test)]

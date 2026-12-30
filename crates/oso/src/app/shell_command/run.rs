@@ -35,6 +35,7 @@ use oso_platform::process::{self, Executable, Signal, Sink, Source, Spawn};
 
 use super::text::{Decoder, End};
 use crate::app::runs::built::{self, Built};
+use crate::app::runs::gradle::put_script;
 use crate::app::runs::haskell;
 use crate::app::runs::program::{PYTHON, Program, outside};
 use crate::app::runs::read::{Reader, split_front};
@@ -101,8 +102,8 @@ pub(in crate::app) enum What {
         file: PathBuf,
         trust: TrustedRoot,
     },
-    /// The program `program`, one of oso's own few names, the project's Python, vitest, jest, Dart
-    /// or Flutter, or the person's own of `[run]`, with `words`, for a project that the person trusts
+    /// The program `program`, one of oso's own few names, the project's Python, vitest, jest, `gradlew`,
+    /// Dart or Flutter, or the person's own of `[run]`, with `words`, for a project that the person trusts
     /// (ADR 0361).
     Named {
         program: Program,
@@ -399,11 +400,14 @@ fn program(what: &What, shell: Executable) -> Result<(Executable, Vec<OsString>)
             words,
             trust,
             trusted,
-            tests: _,
+            tests,
             builds: _,
             then: _,
         } => {
             trust.check()?;
+            if matches!(tests, Some(TestTool::Gradle)) {
+                put_script()?;
+            }
             let program = match program {
                 Program::Named(name) => trusted_program(name, trust)?,
                 Program::Own(own) => {
@@ -415,6 +419,7 @@ fn program(what: &What, shell: Executable) -> Result<(Executable, Vec<OsString>)
                     outside(program, trust.path())?
                 }
                 Program::Package(package) => package.executable(trust.path())?,
+                Program::Wrapper(wrapper) => wrapper.executable(trust.path())?,
                 Program::Dart(dart) => dart.executable(trust.path(), trusted)?,
                 Program::Python(python) => match python.executable(trust.path(), trusted)? {
                     Some(program) => program,
@@ -472,12 +477,8 @@ fn spawn(start: &Start, what: &What) -> Result<Long, String> {
     let found = find_shell(&start.settings).map_err(|e| format!("no shell: {e}"))?;
     let (executable, args) = program(what, found.executable)?;
     let mut inherit = shell::inherit(&start.settings.env);
-    if let What::Named {
-        program: Program::Dart(dart),
-        ..
-    } = what
-    {
-        inherit.extend(dart.variables());
+    if let What::Named { program, .. } = what {
+        inherit.extend(program.variables());
     }
     if let What::Named { program, .. } = &start.what {
         let names = haskell::variables(program).iter();
@@ -528,7 +529,7 @@ fn is_swift(program: &Program) -> bool {
     match program {
         Program::Named(name) => *name == "swift",
         Program::Own(own) => Path::new(own).file_name() == Some(OsStr::new("swift")),
-        Program::Python(_) | Program::Package(_) | Program::Dart(_) => false,
+        Program::Python(_) | Program::Package(_) | Program::Wrapper(_) | Program::Dart(_) => false,
     }
 }
 

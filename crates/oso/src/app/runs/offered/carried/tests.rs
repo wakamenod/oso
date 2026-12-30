@@ -115,6 +115,7 @@ fn every_tool_comes_back() {
                 ("b".to_owned(), String::new()),
             ],
         },
+        TestTool::Gradle,
     ];
     for one in all {
         assert_eq!(tool(&tool_words(&one)), Some(one));
@@ -125,7 +126,7 @@ fn every_tool_comes_back() {
         &["go", "a"],
         &["vitest", "two"],
         &["stack", "a"],
-        &["gradle"],
+        &["gradle", "x"],
     ] {
         assert_eq!(tool(&strings(not)), None, "{not:?}");
     }

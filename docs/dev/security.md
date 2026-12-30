@@ -1046,6 +1046,24 @@ features beyond the browser (T11).
   until the person ends it. The same holds for a `swift test` that the person typed, or that a recipe, a makefile or a script of the project
   runs, as that run gets `SIGTERM`. oso looks for no process that it did not start.
 
+  **A Gradle project's tests** run by the project's own `gradlew`, the nearest no higher than the root, and by the `gradle` of `PATH`, never
+  one in the project, only where there is none. `gradlew` is a file of the project that runs with the person's rights: only in a trusted
+  project, looked at again right before each start, under the root with its links followed, the person's own, and with no one else able to change
+  it or the way to it. One that fails this runs nothing, and `gradle` does not run in its place. The prompt of the first time shows its path. **`gradlew` may
+  download the Gradle that `gradle/wrapper/gradle-wrapper.properties` names, from the address written there, and run it;** the build may download
+  packages. The prompt says both. They get the variables that `M-&` does, and `JAVA_HOME` and `GRADLE_USER_HOME`.
+
+  A test's name follows its class in one word after `--tests`. The names of the package and the classes hold only letters, digits, `_` and `$`; a name
+  with a `*`, which Gradle reads as any, or a control character runs nothing.
+
+  **oso hands Gradle a script of its own,** which Gradle runs as code: `runs/oso.gradle` in oso's state directory, `0600` in a directory that is
+  `0700`. It is oso's fixed text, with nothing of the project or the person in it. Before each run it is read, and replaced, whole or not at all,
+  if it has another text, is a link, has a second name, or others can change it. If that fails, nothing runs. It stays when oso ends.
+  **Gradle's background process goes on for up to 10 idle minutes** after the tests, also when oso has ended or the project is no longer
+  trusted; one that ran before keeps its own time. oso does not end it: it may serve the person's own `gradle` too. **What this does not stop:**
+  the build and the tests are the project's code, and another program of the person's own could change the script between the look and the
+  start, as it could change oso's other files.
+
   **A CMake project's tests** run by two programs, `cmake --build build` and, only if it ended with 0 and was not stopped, `ctest`, both
   from `PATH` and never the project's, under the rules for `cargo` and `go` above. The prompt of the first time shows both. The project's
   trust is looked at again before each, and a stop reaches the one that runs. They run where the nearest `build/CMakeCache.txt` is, no
