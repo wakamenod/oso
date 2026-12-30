@@ -1078,9 +1078,11 @@ e2e-two:
     sh {{window_server_ports}} check
     root="$PWD" own="" hidden="" real=""
     # Prints the processes under those given, and them; and those whose arguments or environment
-    # name this run's own folder, as a session's host whose oso is gone is under nothing.
+    # name this run's own folder or a folder of its flows with real windows, as a session's host
+    # whose oso is gone is under nothing.
     under() {
-        [ -z "$own" ] || ps -axEww -o pid=,command= | O="$own/" awk 'index($0, ENVIRON["O"]) && !/awk/ { print $1 }'
+        [ -z "$own" ] || ps -axEww -o pid=,command= | O="$own/" R="/oso-rt-${real:-none}-" E="/oso-e2e-${real:-none}-" \
+            awk '(index($0, ENVIRON["O"]) || index($0, ENVIRON["R"]) || index($0, ENVIRON["E"])) && !/awk/ { print $1 }'
         ps -axo pid=,ppid= | awk -v of="$*" '
             BEGIN { n = split(of, first, " "); for (i = 1; i <= n; i++) in_it[first[i]] = 1 }
             { parent[$1] = $2 }
@@ -1099,7 +1101,8 @@ e2e-two:
             theirs=$(under $hidden $real)
             known=$(started | awk -v of="$(echo $theirs)" 'BEGIN { n = split(of, a, " "); for (i = 1; i <= n; i++) in_it[a[i]] = 1 } $1 in in_it')
             kill $theirs 2>/dev/null || true
-            for _ in $(seq 50); do kill -0 $theirs 2>/dev/null || break; sleep 0.1; done
+            # Not for long: a cancelled job ends this recipe with a KILL 2.5 s after its TERM.
+            for _ in $(seq 10); do kill -0 $theirs 2>/dev/null || break; sleep 0.1; done
             # Looked for anew, as some may have started others by now, and a number may be another
             # process's: of those known, only the ones that started when they did.
             left=$(under $(started | grep -xF "$known" | cut -d' ' -f1))
@@ -1126,18 +1129,26 @@ e2e-two:
     found=$("$exe" --ignored --list --format terse --exact "${names[@]}" | grep -c ': test$' || true)
     [ "$found" = "${#names[@]}" ] \
         || { echo "error: hidden_flows.txt names ${#names[@]} flows, and $found are there"; exit 1; }
-    # Short names, as a socket's whole path has room for about 100 bytes.
+    # The flows with real windows keep the temporary folder they have in `just e2e`, as some read
+    # paths that oso cuts when they are longer. The others get one in it, with a short name.
     tmp="${TMPDIR:-/tmp}"
-    own=$(mktemp -d "${tmp%/}/e2.XXXX")
-    mkdir -m 700 "$own/h" "$own/hr" "$own/w" "$own/wr"
+    own=$(mktemp -d "${tmp%/}/XXXX")
+    mkdir -m 700 "$own/r" "$own/w"
+    # macOS takes a socket's path of up to 103 bytes, and the longest is a session's in a flow's own
+    # folder. Over that, the flows with sessions would fail one by one, each after a long wait.
+    longest="$(cd "$own" && pwd -P)/oso-rt-99999-9/oso/99999-session.sock"
+    [ "${#longest}" -le 103 ] \
+        || { echo "error: TMPDIR is too long by $((${#longest} - 103)) bytes for the flows' sockets"; exit 1; }
     # As cargo starts it: in the crate's folder, which the flows also ask for by this name.
     export CARGO_MANIFEST_DIR="$root/crates/oso"
     cd "$CARGO_MANIFEST_DIR"
-    OSO_DEV_NO_WINDOW=1 TMPDIR="$own/h" XDG_RUNTIME_DIR="$own/hr" \
-        "$exe" --ignored --test-threads=1 --exact "${names[@]}" > >(sed -l 's/^/[no window] /') 2>&1 &
+    # What bash starts with `&` ignores SIGINT, and so would the stand-ins that a flow interrupts.
+    int=(perl -e '$SIG{INT} = "DEFAULT"; exec { $ARGV[0] } @ARGV or die "$ARGV[0]: $!\n"')
+    OSO_DEV_NO_WINDOW=1 TMPDIR="$own" XDG_RUNTIME_DIR="$own/r" \
+        "${int[@]}" "$exe" --ignored --test-threads=1 --exact "${names[@]}" > >(sed -l 's/^/[no window] /') 2>&1 &
     hidden=$!
-    env -u OSO_DEV_NO_WINDOW TMPDIR="$own/w" XDG_RUNTIME_DIR="$own/wr" \
-        "$exe" --ignored --test-threads=1 --exact "${skips[@]}" > >(sed -l 's/^/[window] /') 2>&1 &
+    env -u OSO_DEV_NO_WINDOW XDG_RUNTIME_DIR="$own/w" \
+        "${int[@]}" "$exe" --ignored --test-threads=1 --exact "${skips[@]}" > >(sed -l 's/^/[window] /') 2>&1 &
     real=$!
     # Both to their end, so that every failure is named.
     failed=""

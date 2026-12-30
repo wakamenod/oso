@@ -66,12 +66,13 @@ call only once its rows count as read. Secret buffers, refused screenshots, trus
 
 ### The two runs
 
-- **One job starts two test programs,** in a recipe of its own. Each has its own temporary and runtime folder and runs its flows
-  one at a time. The job fails if either fails.
+- **One job starts two test programs,** in a recipe of its own. Each runs its flows one at a time and has its own runtime
+  folder; the one with no window has its own temporary folder too. The job fails if either fails.
 - **A list in the repository names the flows that run hidden.** Every other flow, and every new one, runs with a real window. A
   test fails if the list names a flow that does not exist, as that would run nothing and look green.
 - **A flow may be listed only if** it passes when oso has lost the focus and when its window is covered, and if it reads no pixels.
-- **A run that is stopped early** leaves none of its programs behind: the recipe ends every one it started.
+- **A run that is stopped early** leaves none of its programs behind: the recipe ends every one it started. A cancelled
+  job signals only the step's own process, so in CI that process is the recipe's `just`.
 - **Linux stays as it is.**
 
 ### The trial

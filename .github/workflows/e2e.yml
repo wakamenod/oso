@@ -112,7 +112,9 @@ jobs:
           if [ "$RUNNER_OS" = Linux ]; then
             xvfb-run -a -s '-screen 0 1280x800x24' just e2e
           else
-            just e2e-two
+            # A cancelled job signals this step's own process alone. So that is just, which hands the
+            # TERM on to the recipe, and the recipe ends what it started.
+            exec just e2e-two
           fi
       # The recipe says it as it ends, but not when the job is cancelled or runs out of time.
       - name: WindowServer's Mach ports after a stopped run
