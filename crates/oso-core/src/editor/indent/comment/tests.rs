@@ -111,6 +111,7 @@ fn each_mode_comments_with_its_markers() {
         (Mode::Yaml, "# a\n"),
         (Mode::Latex, "% a\n"),
         (Mode::Css, "/* a */\n"),
+        (Mode::Ocaml, "(* a *)\n"),
         (Mode::Html, "<!-- a -->\n"),
         (Mode::Xml, "<!-- a -->\n"),
         (Mode::Markdown, "<!-- a -->\n"),

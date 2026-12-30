@@ -51,6 +51,7 @@ mod menus;
 mod messages;
 mod minibuffer;
 mod motion;
+pub(crate) mod ocaml;
 mod org;
 mod point;
 mod popup;

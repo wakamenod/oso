@@ -5,7 +5,7 @@
 //! Must not depend on: `command` or `keymap`; the commands call this.
 //!
 //! - A mode comments with its line comment, `//`, `#` or `%`, or with none, its block comment,
-//!   `/* */` or `<!-- -->`, around each line. JSON, the text modes and internal buffers have no
+//!   `/* */`, `(* *)` or `<!-- -->`, around each line. JSON, the text modes and internal buffers have no
 //!   comment syntax.
 //! - A region's lines are commented at the least indentation among them, each marker followed by
 //!   one space; uncommenting removes a marker and one space after it. Lines of only spaces and
@@ -135,6 +135,7 @@ fn markers_of(buffer: &Buffer) -> Result<Markers, CommentError> {
         Mode::EmacsLisp => (";;", ""),
         Mode::Lua | Mode::Sql | Mode::Haskell | Mode::LiterateHaskell | Mode::Cabal => ("--", ""),
         Mode::Css => ("/*", "*/"),
+        Mode::Ocaml => ("(*", "*)"),
         // A Vue component's script and style have their own (ADR 0367): `part::reading`.
         Mode::Html | Mode::Xml | Mode::Vue | Mode::Markdown => ("<!--", "-->"),
         // The PHP in it has PHP's (ADR 0372).

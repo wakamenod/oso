@@ -84,6 +84,7 @@ mod lsp_onward;
 mod macros;
 mod mark;
 mod menus;
+mod ocaml;
 mod org_conceal;
 mod org_cycle;
 mod org_indent;

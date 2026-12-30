@@ -74,6 +74,7 @@ mod messages;
 mod minibuffer;
 mod modes;
 mod motion;
+mod ocaml;
 pub(crate) mod org;
 mod pdf_occur;
 mod pdf_outline;
@@ -223,6 +224,7 @@ const TABLES: &[&[Command]] = &[
     minibuffer::COMMANDS,
     modes::COMMANDS,
     motion::COMMANDS,
+    ocaml::COMMANDS,
     org::COMMANDS,
     org::fold::COMMANDS,
     org::heading::COMMANDS,
@@ -913,6 +915,7 @@ mod tests {
         // A diff's hunk opens its file, at a path the diff names, which may be absolute or go
         // up with `..` (ADR 0334); letting a diff take typing is the person's choice too.
         "diff-goto-source",
+        "ocaml-find-alternate-file",
         "diff-toggle-read-only",
         // Opening and writing files by a path the person typed (ADR 0087); the channel has
         // its own `open`. `dired` reads its directory in the same prompt, and the listing's

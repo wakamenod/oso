@@ -114,10 +114,12 @@ pub enum Icon {
     ObjectiveC,
     /// Haskell.
     Haskell,
+    /// OCaml.
+    Ocaml,
 }
 
 /// Each icon with its character and its SVG, in the order of [`Icon`].
-pub(super) const ICONS: [(Icon, &str, &[u8]); 51] = [
+pub(super) const ICONS: [(Icon, &str, &[u8]); 52] = [
     (Icon::Folder, "\u{E000}", include_bytes!("oso/folder.svg")),
     (Icon::WebPage, "\u{E001}", include_bytes!("oso/web.svg")),
     (
@@ -308,6 +310,11 @@ pub(super) const ICONS: [(Icon, &str, &[u8]); 51] = [
         Icon::Haskell,
         "\u{E032}",
         include_bytes!("devicon/haskell-plain.svg"),
+    ),
+    (
+        Icon::Ocaml,
+        "\u{E033}",
+        include_bytes!("devicon/ocaml-plain.svg"),
     ),
 ];
 

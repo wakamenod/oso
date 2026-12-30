@@ -5,8 +5,9 @@
 //!
 //! A reader passes space, punctuation and comments, and gives the next string or run of symbol
 //! characters as one atom, and each bracket alone. A mark goes with what it follows, so a token
-//! ends at a display cluster's end. Every byte of code read costs one from the budget, and a
-//! string or comment passed costs what it holds, at most a seek.
+//! ends at a display cluster's end. In OCaml some words are brackets (`words`, ADR 0378). Every byte
+//! of code read costs one from the budget, and a string or comment passed costs what it holds, at
+//! most a seek.
 
 use std::ops::Range;
 
@@ -19,8 +20,10 @@ use crate::motion::{SEEK_COST, WalkBudget};
 use crate::syntax::{Highlight, Runs};
 
 mod behind;
+mod words;
 
 pub(super) use behind::Behind;
+use words::Word;
 
 /// What a reader found, in its own direction: going backward, a closer is entered and an
 /// opener left.
@@ -82,8 +85,8 @@ fn is_symbol(table: Table, c: char) -> bool {
             | Table::Cabal => c == '-',
             // `@x`, `$x`, and names that end in `?` or `!` (ADR 0192).
             Table::Ruby => matches!(c, '@' | '$' | '?' | '!'),
-            // `x'` and `foldl'` (ADR 0375).
-            Table::Haskell => c == '\'',
+            // `x'` and `foldl'` (ADR 0375), and `'a` (ADR 0378).
+            Table::Haskell | Table::Ocaml => c == '\'',
             // `--flag`, `$x`, `run.sh` (ADR 0192).
             Table::Shell | Table::Makefile | Table::Dockerfile | Table::Just => {
                 matches!(c, '-' | '$' | '.')
@@ -217,6 +220,8 @@ pub(super) struct Ahead<'a, 'b> {
     run: (Range<usize>, Kind),
     /// The piece of a Blade template it reads in, until it leaves it.
     within: Option<Within>,
+    /// Where it starts, if that is inside a word.
+    mid_word: Option<usize>,
     /// A Blade template's pieces, the next one last.
     marks: Vec<(Range<usize>, Mark)>,
     budget: &'b mut WalkBudget,
@@ -252,6 +257,11 @@ impl<'a, 'b> Ahead<'a, 'b> {
             }
         };
         let within = syntax.within.filter(|_| limit == bounds.end);
+        let before = if words::has_brackets(syntax.table) {
+            (display.text_before(from)).find_map(|piece| piece.chars().next_back())
+        } else {
+            None
+        };
         let pieces: Box<dyn Iterator<Item = &'a str> + 'a> =
             Box::new(display.text_in(from..within.map_or(limit, |within| within.outer_end)));
         Ok(Self {
@@ -264,6 +274,7 @@ impl<'a, 'b> Ahead<'a, 'b> {
             runs,
             run: (from..from, Kind::Code),
             within,
+            mid_word: (before.is_some_and(|c| is_symbol(syntax.table, c))).then_some(from),
             marks,
             budget,
         })
@@ -349,17 +360,20 @@ impl<'a, 'b> Ahead<'a, 'b> {
         Ok(())
     }
 
-    fn rest_of_atom(&mut self) -> Result<(), ScanError> {
+    /// Passes the rest of the atom that starts with `first`, and returns its word.
+    fn rest_of_atom(&mut self, first: char) -> Result<Word, ScanError> {
+        let mut word = Word::new(first);
         while self.pos < self.limit && self.kind()? == Kind::Code {
             match self.peek() {
                 Some(c) if is_symbol(self.table, c) || extends(c) => {
                     self.charge(c.len_utf8())?;
                     self.bump(c);
+                    word.push(c);
                 }
                 _ => break,
             }
         }
-        Ok(())
+        Ok(word)
     }
 }
 
@@ -454,10 +468,15 @@ impl Read for Ahead<'_, '_> {
                 self.marks()?;
                 return Ok(Token::Enter);
             }
+            let whole = self.mid_word != Some(self.pos) && !self.confined;
             self.bump(c);
             if is_symbol(self.table, c) {
-                self.rest_of_atom()?;
-                return Ok(Token::Atom);
+                let word = self.rest_of_atom(c)?;
+                return Ok(match word.bracket(self.table, false).filter(|_| whole) {
+                    Some(true) => Token::Enter,
+                    Some(false) => Token::Leave,
+                    None => Token::Atom,
+                });
             }
         }
     }

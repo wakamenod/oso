@@ -116,6 +116,12 @@ const GROOVY_EXTENSIONS: [&str; 6] = ["gradle", "groovy", "gvy", "gy", "gsh", "j
 /// The extensions of Haskell's files (ADR 0375): sources, boot files and `hsc2hs`'s.
 const HASKELL_EXTENSIONS: [&str; 3] = ["hs", "hs-boot", "hsc"];
 
+/// The extensions of OCaml's files (ADR 0378): implementations and interfaces.
+const OCAML_EXTENSIONS: [&str; 2] = ["ml", "mli"];
+
+/// What OCaml's toplevel runs as it starts, by its whole name (ADR 0378).
+const OCAML_INIT_NAME: &str = ".ocamlinit";
+
 /// The file that is a Jenkinsfile by its whole name, or by its start before a dot (ADR 0363).
 const JENKINSFILE_NAME: &str = "Jenkinsfile";
 
@@ -265,6 +271,8 @@ impl Mode {
             Some(Self::Haskell)
         } else if any(&["lhs", "lhs-boot"]) {
             Some(Self::LiterateHaskell)
+        } else if any(&OCAML_EXTENSIONS) {
+            Some(Self::Ocaml)
         } else if any(&["cabal"]) {
             Some(Self::Cabal)
         } else if any(&["mk", "mak"]) {
@@ -323,6 +331,8 @@ impl Mode {
             Some(Self::Groovy)
         } else if name == CABAL_PROJECT_NAME {
             Some(Self::Cabal)
+        } else if name == OCAML_INIT_NAME {
+            Some(Self::Ocaml)
         } else if JUST_NAMES
             .iter()
             .any(|just| name.eq_ignore_ascii_case(just))

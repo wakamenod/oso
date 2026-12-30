@@ -1,6 +1,6 @@
 //! Commands that set a buffer's major mode, which names its language, and turn highlighting on
 //! and off for every buffer (ADR 0111). Of the modes of ADR 0138, Go, TypeScript, TSX and
-//! JavaScript have a grammar (ADR 0147); LaTeX has none yet; PHP (ADR 0366) and Haskell (ADR 0375) have one; XML has a reader of its own (ADR 0362), and a Vue file's parts have their languages' (ADR 0367). HTML, CSS, JSON and YAML
+//! JavaScript have a grammar (ADR 0147); LaTeX and OCaml (ADR 0378) have none yet; PHP (ADR 0366) and Haskell (ADR 0375) have one; XML has a reader of its own (ADR 0362), and a Vue file's parts have their languages' (ADR 0367). HTML, CSS, JSON and YAML
 //! have theirs (ADR 0157), and C, C++, Ruby and Bash (ADR 0192), Dart (ADR 0343), Swift (ADR
 //! 0346), Python (ADR 0347), Java (ADR 0356), Kotlin (ADR 0359), Groovy (ADR 0363), Objective-C (ADR 0364), and Dockerfiles, Makefiles and Justfiles (ADR 0349).
 //!
@@ -238,6 +238,14 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
+        name: "ocaml-mode",
+        doc: "Set the current buffer's major mode to OCaml, that of implementations and interfaces.\n\nThe comment, pair, expression and defun commands know the language: `begin`, `struct`, `sig`, `object` and `do` are brackets with their `end` or `done`, and each `let`, `and`, `type`, `val` or `module` of a structure or a signature is a defun.\n\nA file whose name has no extension and gives no mode is visited in it when its first line runs `ocaml` or `ocamlrun`, unless it may hold secrets.",
+        args: ArgSpec::None,
+        reach: Reach::Look,
+        run: ocaml_mode,
+        state: None,
+    },
+    Command {
         name: "cabal-mode",
         doc: "Set the current buffer's major mode to Cabal, that of a `.cabal` file and of `cabal.project`.\n\nIts sections, fields and comments are coloured, and `M-g i` lists the sections. The comment and defun commands know them.",
         args: ArgSpec::None,
@@ -429,6 +437,10 @@ fn haskell_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 
 fn literate_haskell_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     set_mode(ctx, Mode::LiterateHaskell)
+}
+
+fn ocaml_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    set_mode(ctx, Mode::Ocaml)
 }
 
 fn cabal_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {

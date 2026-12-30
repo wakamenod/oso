@@ -1,7 +1,7 @@
 # 0218. Brackets and quotes typed in pairs
 
 - Status: Accepted; "Backticks in messages, as amended" (2026-12-03). A Blade template adds `SPC` in an empty echo
-  ([ADR 0372](0372-blade.md))
+  ([ADR 0372](0372-blade.md)), and OCaml `*` in an empty `()` ([ADR 0378](0378-ocaml.md))
 - Date: 2026-12-03
 
 ## Context

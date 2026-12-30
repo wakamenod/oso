@@ -426,6 +426,7 @@ pub oso_render::Icon::List
 pub oso_render::Icon::Lua
 pub oso_render::Icon::Markdown
 pub oso_render::Icon::ObjectiveC
+pub oso_render::Icon::Ocaml
 pub oso_render::Icon::Php
 pub oso_render::Icon::Python
 pub oso_render::Icon::React

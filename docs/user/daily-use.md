@@ -317,10 +317,10 @@ inside a string, comment or heredoc. `C-z` takes the `end` back with the line br
 Brackets and quotes go in pairs, as with Emacs's `electric-pair-mode` or smartparens: typing `(`
 gives `(|)` with the cursor between, typing `)` there steps over the closer, and `DEL` between an
 empty pair deletes both. With a region shown, `(` or `"` wraps it. `'` pairs only in languages
-whose strings or characters it quotes (not Rust, not Haskell, not prose), and `` ` `` in Markdown, Go,
+whose strings or characters it quotes (not Rust, not Haskell, not OCaml, not prose), and `` ` `` in Markdown, Go,
 JavaScript, TypeScript, Ruby, Haskell and shell scripts, and in commit, pull request and review messages,
 a session's composer and a brief, which are read as Markdown. Nothing pairs before a letter or a digit, or a
-quote inside a string. It is on by default; turn it off with:
+quote inside a string. In OCaml, `*` typed between `(` and `)` makes a comment, `(* | *)`. Pairing is on by default; turn it off with:
 
 ```toml
 [editing]
@@ -328,6 +328,9 @@ auto-pair = false
 ```
 
 `M-x electric-pair-mode` turns it off and on until oso quits.
+
+In an OCaml file, `C-c C-a` goes from `tide.ml` to its interface `tide.mli` in the same directory, and back.
+If there is no such file, oso says so and makes none.
 
 `windmove-swap-states-left`, `-right`, `-up` and `-down` swap the selected window with the one
 in that direction, as in Emacs: each takes the other's place with its buffer, cursor and scroll,

@@ -52,7 +52,7 @@ pub(super) fn special(line: &[u8], at: usize) -> Option<(Range<usize>, Kind)> {
 }
 
 /// Whether `b` may be in a name, after which a `'` belongs to it.
-fn in_name(b: u8) -> bool {
+pub(in crate::sexp) fn in_name(b: u8) -> bool {
     b.is_ascii_alphanumeric() || matches!(b, b'_' | b'\'') || !b.is_ascii()
 }
 
@@ -79,7 +79,7 @@ fn block(rest: &[u8]) -> usize {
 
 /// How long the character literal `rest` starts with is: one character or an escape between two
 /// quotes. Else the `'` promotes a constructor or names one, and closes nothing.
-fn character(rest: &[u8]) -> Option<usize> {
+pub(super) fn character(rest: &[u8]) -> Option<usize> {
     /// The longest escape, `'\1114111'` with its quotes, and room for zeros before it.
     const LONGEST: usize = 16;
     let text = &rest[1..];

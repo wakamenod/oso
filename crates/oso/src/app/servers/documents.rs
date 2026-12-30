@@ -109,6 +109,8 @@ fn language_id(mode: Mode, path: &std::path::Path) -> &'static str {
         Mode::ObjectiveC => "objective-cpp",
         Mode::Haskell => "haskell",
         Mode::LiterateHaskell => "literate haskell",
+        Mode::Ocaml if is("mli") => "ocaml.interface",
+        Mode::Ocaml => "ocaml",
         Mode::Makefile => "makefile",
         Mode::Dockerfile => "dockerfile",
         Mode::Just => "just",

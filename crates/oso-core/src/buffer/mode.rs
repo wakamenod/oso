@@ -80,6 +80,8 @@ pub enum Mode {
     Haskell,
     /// A literate Haskell file, whose code is among prose (ADR 0375, step 7).
     LiterateHaskell,
+    /// OCaml source, implementations and interfaces (ADR 0378).
+    Ocaml,
     /// A `.cabal` file or a `cabal.project` (ADR 0375, step 6).
     Cabal,
     /// A Makefile, whose recipe lines keep the TAB they start with (ADR 0349).
@@ -319,6 +321,7 @@ impl Mode {
             Self::ObjectiveC => "Objective-C",
             Self::Haskell => "Haskell",
             Self::LiterateHaskell => "Literate Haskell",
+            Self::Ocaml => "OCaml",
             Self::Cabal => "Cabal",
             Self::Makefile => "Makefile",
             Self::Dockerfile => "Dockerfile",
@@ -707,6 +710,31 @@ mod tests {
         }
         assert_eq!(Mode::Cabal.name(), "Cabal");
         assert_eq!(Mode::Cabal.default_indent(), Mode::Haskell.default_indent());
+    }
+
+    #[test]
+    fn ocaml_files_have_their_mode() {
+        let mode = |path: &str| Mode::for_path(Path::new(path));
+        for (path, expected) in [
+            ("/p/bin/main.ml", Mode::Ocaml),
+            ("/p/lib/tide.mli", Mode::Ocaml),
+            ("/p/TIDE.ML", Mode::Ocaml),
+            ("/p/.ocamlinit", Mode::Ocaml),
+            ("/p/ocamlinit", Mode::Fundamental),
+            ("/p/ml", Mode::Fundamental),
+            // Other languages: ADR 0378's later steps, and those it leaves out.
+            ("/p/dune", Mode::Fundamental),
+            ("/p/dune-project", Mode::Fundamental),
+            ("/p/tide.opam", Mode::Fundamental),
+            ("/p/lexer.mll", Mode::Fundamental),
+            ("/p/parser.mly", Mode::Fundamental),
+            ("/p/tide.re", Mode::Fundamental),
+            ("/p/.ocamlformat", Mode::Fundamental),
+        ] {
+            assert_eq!(mode(path), expected, "{path}");
+        }
+        assert_eq!(Mode::Ocaml.name(), "OCaml");
+        assert_eq!(Mode::Ocaml.default_indent(), Mode::Haskell.default_indent());
     }
 
     #[test]

@@ -29,6 +29,8 @@ pub(super) struct Modes {
     /// pdf-view-mode's own keys, above the global ones in a PDF's buffer (ADR 0231, step 5b-2),
     /// and those of a PDF's outline (step 5d) and of its occur list (step 6c).
     pdf: [Keymap; 3],
+    /// OCaml's own key, above the global ones in an OCaml buffer (ADR 0378).
+    ocaml: Keymap,
     /// Org's own keys, above the global ones in an Org buffer, and `*Tangle*`'s (ADR 0228).
     org: [Keymap; 2],
     /// A `*Brief*` buffer's own keys, and a `*Worktrees*` buffer's, above the global ones
@@ -152,6 +154,8 @@ impl Modes {
             markdown: bindings::markdown_keymaps(registry),
             image,
             pdf,
+            // Empty for a registry without its command.
+            ocaml: Keymap::from_table(registry, bindings::ocaml::KEYS).unwrap_or_default(),
             org: [
                 bindings::org_keymap(registry),
                 bindings::tangle_keymap(registry),
@@ -217,12 +221,13 @@ impl Modes {
         clippy::too_many_lines,
         reason = "one line for each keymap, so that none is left out"
     )]
-    pub(super) fn all(&self) -> [&Keymap; 66] {
+    pub(super) fn all(&self) -> [&Keymap; 67] {
         let Self {
             copy: [list, copy],
             markdown: [markdown, code_block],
             image: [image, image_text],
             pdf: [pdf, pdf_outline, pdf_occur],
+            ocaml,
             org: [org, tangle],
             worktrees: [brief, worktrees],
             sessions,
@@ -284,6 +289,7 @@ impl Modes {
             pdf,
             pdf_outline,
             pdf_occur,
+            ocaml,
             org,
             tangle,
             brief,
@@ -442,6 +448,7 @@ impl Modes {
             Mode::ReviewFiles => Some(&self.review_files),
             Mode::ReviewCommits => Some(&self.review_commits),
             Mode::Markdown => Some(&self.markdown[0]),
+            Mode::Ocaml => Some(&self.ocaml),
             Mode::Org => Some(&self.org[0]),
             Mode::Tangle => Some(&self.org[1]),
             Mode::Brief => Some(&self.worktrees[0]),

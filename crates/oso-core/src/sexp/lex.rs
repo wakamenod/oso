@@ -9,6 +9,7 @@ use std::ops::Range;
 use super::{Kind, Table};
 
 pub(super) mod haskell;
+pub(super) mod ocaml;
 
 /// The longest line lexed. A longer one is all code, so that a line has a bounded cost.
 pub(super) const LINE_MAX: usize = 1 << 16;
@@ -103,6 +104,8 @@ fn rules(table: Table) -> Rules {
         Table::Haskell => (&[(b'"', true)], None, None),
         // Read by the part a place is in: `part`.
         Table::Literate => (&[], None, None),
+        // Its comments, quoted strings and characters are read by `ocaml` (ADR 0378).
+        Table::Ocaml => (&[(b'"', true)], None, None),
         // A comment is a line of its own: `comment_starts`.
         Table::Cabal => (&[(b'"', true)], DASHES, None),
         // A long string, `[[…]]`, is code here: it is rare on one line.
@@ -154,9 +157,12 @@ pub(super) fn lex(table: Table, line: &[u8], base: usize, out: &mut Vec<(Range<u
     let (mut at, mut code) = (0, 0);
     while at < text_end {
         let rest = &line[at..text_end];
-        if table == Table::Haskell
-            && let Some((range, kind)) = haskell::special(&line[..text_end], at)
-        {
+        let special = match table {
+            Table::Haskell => haskell::special(&line[..text_end], at),
+            Table::Ocaml => ocaml::special(&line[..text_end], at),
+            _ => None,
+        };
+        if let Some((range, kind)) = special {
             push(code..at, Kind::Code);
             (at, code) = (range.end, range.end);
             push(range, kind);

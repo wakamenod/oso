@@ -110,6 +110,7 @@ const COMMANDS: &[Group] = &[
             ("markdown-edit-code-block", "edit code block"),
             ("markdown-table-align", "align table"),
             ("diff-goto-source", "go to source"),
+            ("ocaml-find-alternate-file", "interface or code"),
             ("markdown-code-block-exit", "done editing"),
             ("markdown-code-block-abort", "drop edits"),
             ("markdown-toggle-inline-images", "pictures on/off"),

@@ -113,6 +113,7 @@ Tarball `devicon-2.18.0.tgz`, npm integrity
 | `kotlin-plain` | Kotlin |
 | `lua-plain` | Lua |
 | `markdown-original` | Markdown |
+| `ocaml-plain` | OCaml |
 | `php-plain` | PHP |
 | `python-plain` | Python |
 | `react-original` | TSX |

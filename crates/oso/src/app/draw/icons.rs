@@ -69,6 +69,7 @@ pub(in crate::app) fn of_file(path: &str) -> (Icon, Face) {
         Mode::Groovy => (Icon::Groovy, Face::IconCyan),
         Mode::ObjectiveC => (Icon::ObjectiveC, Face::IconBlue),
         Mode::Haskell | Mode::LiterateHaskell | Mode::Cabal => (Icon::Haskell, Face::IconMagenta),
+        Mode::Ocaml => (Icon::Ocaml, Face::IconOrange),
         Mode::Dockerfile => (Icon::Docker, Face::IconSky),
         Mode::EmacsLisp => (Icon::Emacs, Face::IconMagenta),
         Mode::Lua => (Icon::Lua, Face::IconBlue),
@@ -109,6 +110,8 @@ mod tests {
         assert_eq!(icon("Main.lhs"), Icon::Haskell);
         assert_eq!(icon("weather.cabal"), Icon::Haskell);
         assert_eq!(icon("cabal.project"), Icon::Haskell);
+        assert_eq!(icon("tide.ml"), Icon::Ocaml);
+        assert_eq!(icon("tide.mli"), Icon::Ocaml);
         assert_eq!(icon("Info.plist"), Icon::Xml);
         assert_eq!(icon("App.vue"), Icon::Vue);
         assert_eq!(icon("index.php"), Icon::Php);

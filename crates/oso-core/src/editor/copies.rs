@@ -268,6 +268,7 @@ impl Editor {
             | Mode::ObjectiveC
             | Mode::Haskell
             | Mode::LiterateHaskell
+            | Mode::Ocaml
             | Mode::Cabal
             | Mode::Makefile
             | Mode::Dockerfile
