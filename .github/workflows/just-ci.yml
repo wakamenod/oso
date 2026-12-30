@@ -21,12 +21,21 @@ env:
 
 jobs:
   ci:
-    name: just ci (${{ matrix.os }})
+    name: just ci (${{ matrix.os }}${{ matrix.part != 'whole' && format(', {0}', matrix.part) || '' }})
     strategy:
       fail-fast: false
       matrix:
         # A run started by hand on a branch runs all three, through ci.yml.
         os: ${{ fromJSON(inputs.systems) }}
+        # Windows runs `just ci` in two parts at once, as its slowest machines take about half an
+        # hour for the whole: `dev` is all but the tests without the dev features, `plain` those.
+        part: [whole, dev, plain]
+        exclude:
+          - { os: windows-latest, part: whole }
+          - { os: ubuntu-latest, part: dev }
+          - { os: ubuntu-latest, part: plain }
+          - { os: macos, part: dev }
+          - { os: macos, part: plain }
     # macOS runs on the author's self-hosted Mac (docs/dev/ci-runner.md, ADR 0166). The Mac
     # has two runners: this job asks for oso-ci, the second one's label, and e2e asks for oso,
     # the first one's, so that the two run at once and only one opens windows. The repository
@@ -34,7 +43,7 @@ jobs:
     # it is offline. No pull request runs this workflow (ADR 0188); the runner's own
     # job-started hook refuses a fork's job all the same.
     runs-on: ${{ matrix.os != 'macos' && matrix.os || vars.OSO_MACOS_RUNNER || fromJSON('["self-hosted", "macOS", "ARM64", "oso-ci"]') }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -44,6 +53,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2.9.3
         if: runner.environment == 'github-hosted'
         with:
+          # Each part builds other things, and a cache is written once, so each has its own.
+          key: ${{ matrix.part != 'whole' && matrix.part || '' }}
           # Only main writes the cache, so a branch cannot poison it.
           save-if: ${{ github.ref == 'refs/heads/main' }}
       # The self-hosted Mac keeps its build between jobs instead (.github/actions).
@@ -69,7 +80,7 @@ jobs:
       - run: sh -c 'command -v sh'
       # On Linux its tests' time warns past 60 s, and does not fail. The budget is 30 s on the
       # author's Mac, and this runner took twice as long: 7.6 to 9.4 s against 4.6 s (ADR 0050).
-      - run: just ci
+      - run: just ${{ matrix.part == 'dev' && 'ci dev' || matrix.part == 'plain' && 'test plain' || 'ci' }}
         env:
           TEST_LIMIT_S: ${{ runner.os == 'Linux' && '60' || '' }}
       # Only main writes the cache, as with the build cache (ADR 0021).
