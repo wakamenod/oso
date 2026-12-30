@@ -28,6 +28,10 @@ const NO_DARK: &str = "There is no dark picture";
 /// And in a Compose list, where the code says what `android` draws.
 const OWN_SIZE: &str = "`android` draws a Compose preview at its own size";
 const ANNOTATE: &str = "For a dark Compose preview, put @PreviewLightDark above the function";
+const FONT_SCALE: &str =
+    "For a Compose preview with large text, put @PreviewFontScale above the function";
+const NO_SIZE: &str =
+    "On the Mac a text ignores its size setting: i shows the iPhone's look, then t";
 const NO_IPHONE: &str = "A Compose preview is not drawn on an iPhone";
 const IPHONE_ONLY: &str =
     "The app does not build for the Mac: its previews show on the iPhone alone";
@@ -278,8 +282,36 @@ impl App {
         if let Some(list) = &mut self.previews.list {
             list.on = on;
         }
+        self.draw_as_shown();
+    }
+
+    /// Shows the list's previews with the largest text size, or with the usual one again: as with the
+    /// iPhone's look, each has its own pictures.
+    pub(super) fn turn_text_size(&mut self) {
+        let Some(list) = &self.previews.list else {
+            return;
+        };
+        if (self.editor.buffer(list.of)).is_some_and(|file| file.mode() == Mode::Kotlin) {
+            return self.editor.echo(FONT_SCALE);
+        }
+        if let Err(why) = self.drawn_for(list) {
+            return self.editor.echo(why);
+        }
+        if list.on == On::Mac {
+            return self.editor.echo(NO_SIZE);
+        }
+        if let Some(list) = &mut self.previews.list {
+            list.large = !list.large;
+        }
+        self.draw_as_shown();
+    }
+
+    /// The list is shown another way: ends a drawing for the way before, and draws the chosen preview if it
+    /// has no picture this way of the code as it is.
+    fn draw_as_shown(&mut self) {
+        let now = self.previews.list.as_ref().map(List::shown_as);
         let running = self.previews.draws.running.as_ref();
-        if running.is_some_and(|running| running.on != on) {
+        if running.is_some_and(|running| Some(running.drawn_as) != now) {
             self.stop_drawing();
         }
         self.previews.draws.edited = None;

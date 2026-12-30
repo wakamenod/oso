@@ -25,7 +25,7 @@ use super::App;
 use super::other_window::{ACROSS, other_or_split};
 use choice::Choice;
 use draws::Draws;
-use picture::{Drawings, Id, On, Shows};
+use picture::{As, Drawings, Id, On, Shows};
 pub(super) use swift::sweep_after_start;
 #[cfg(not(unix))]
 use {none as compose, none as waiting};
@@ -138,6 +138,8 @@ struct List {
     /// What the person asked for: dark ones, or the whole screen, and as on the Mac or the iPhone.
     wants: picture::Kind,
     on: On,
+    /// The iPhone's with the largest text size.
+    large: bool,
     /// The block that was set, and the write it was set after.
     block: Option<(Option<Block>, u64)>,
     /// When the chosen one's picture begins to show as old.
@@ -147,7 +149,15 @@ struct List {
 impl List {
     /// The chosen preview, on the device it is shown as on.
     fn chosen(&self) -> Option<Id> {
-        Some((self.on, self.choice.key()?))
+        Some((self.shown_as(), self.choice.key()?))
+    }
+
+    /// How its previews are drawn. The Mac has no text size.
+    fn shown_as(&self) -> As {
+        As {
+            on: self.on,
+            large: self.large && self.on == On::IPhone,
+        }
     }
 }
 
@@ -177,6 +187,7 @@ impl App {
                 PreviewRequest::Dark => self.turn_previews(true),
                 PreviewRequest::WholeScreen => self.turn_previews(false),
                 PreviewRequest::IPhone => self.turn_iphone(),
+                PreviewRequest::TextSize => self.turn_text_size(),
                 PreviewRequest::Refresh => {
                     if let Some(list) = &mut self.previews.list {
                         list.owns.look_again();
@@ -259,6 +270,7 @@ impl App {
             drawings: Drawings::default(),
             wants: picture::Kind::default(),
             on: On::default(),
+            large: false,
             block: None,
             old_at: None,
         });
@@ -394,7 +406,7 @@ impl App {
             return;
         };
         let (undrawn, look) = (self.undrawn(list), self.look(list));
-        let on = (list.on, !self.is_iphone_only(list));
+        let drawn_as = (list.shown_as(), !self.is_iphone_only(list));
         let editor = &mut self.editor;
         let Some(list) = &mut self.previews.list else {
             return;
@@ -421,7 +433,7 @@ impl App {
         let mut page = lines::page(of, &list.rows, chosen, columns);
         let picture = drawing.as_ref().and_then(|drawing| drawing.shown());
         let kind = picture.map(|picture| picture.kind).unwrap_or_default();
-        page.is_of(on, kind, shows, columns);
+        page.is_of(drawn_as, kind, shows, columns);
         let row_kept =
             window.buffer() != list.buffer || shown.text().offset_to_point(cursor).row == page.row;
         if list.written.as_ref() == Some(&page) && row_kept {

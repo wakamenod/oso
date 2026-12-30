@@ -17,7 +17,7 @@ use oso_core::editor::NamedPreview;
 use super::asks::Asks;
 use super::learned::Began;
 use super::names::{self, Own};
-use super::picture::{Drawn, Ended, Folder, Key, Look, On, Tells};
+use super::picture::{As, Drawn, Ended, Folder, Key, Look, Tells};
 use super::{Done, List, What, compose, real_place, swift};
 use crate::app::App;
 use crate::app::user_event::UserEvent;
@@ -76,7 +76,7 @@ pub(super) trait Ends {
 
 pub(super) struct Running {
     number: u64,
-    pub(super) on: On,
+    pub(super) drawn_as: As,
     trust: TrustedRoot,
     /// What it builds, for SwiftUI.
     pub(super) target: Option<Arc<swift::Target>>,
@@ -276,12 +276,12 @@ impl App {
         let (previews, libraries) = self.of_function(list, row);
         let has_twin = self.has_twin(list, row);
         if has_twin && previews.is_empty() {
-            self.none_drawn((On::Mac, libraries), TWINS);
+            self.none_drawn((As::MAC, libraries), TWINS);
             return;
         }
         let mut keys: Vec<Key> = previews.iter().map(|(key, _)| key.clone()).collect();
         keys.extend(libraries.iter().cloned());
-        let (disk, on) = (list.disk, list.on);
+        let (disk, drawn_as) = (list.disk, list.shown_as());
         let began = Began {
             function: (row.function.clone(), row.nth),
             has_twin,
@@ -314,7 +314,8 @@ impl App {
         self.previews.draws.next += 1;
         if let Some(list) = &mut self.previews.list {
             for key in &keys {
-                list.drawings.began((on, key.clone()), Instant::now(), disk);
+                list.drawings
+                    .began((drawn_as, key.clone()), Instant::now(), disk);
             }
         }
         match started {
@@ -325,7 +326,7 @@ impl App {
                 }
                 draws.running = Some(Running {
                     number,
-                    on,
+                    drawn_as,
                     trust,
                     target,
                     handle,
@@ -333,9 +334,9 @@ impl App {
                     began,
                 });
             }
-            Err(why) => self.none_drawn((on, keys), &why),
+            Err(why) => self.none_drawn((drawn_as, keys), &why),
         }
-        self.simulator_used(on);
+        self.simulator_used(drawn_as.on);
     }
 
     /// What tells that the drawing `number` ended.
@@ -390,7 +391,7 @@ impl App {
             nth: list.rows.iter().filter(before).count(),
             text: own,
             edited: None,
-            on: list.on,
+            drawn_as: list.shown_as(),
             #[cfg(target_os = "macos")]
             makes: self.previews.simulator.agreed(),
             key: super::choice::key_of(&list.rows, at),
@@ -474,7 +475,7 @@ impl App {
         let Some(running) = running.filter(|running| running.number == told.number) else {
             return;
         };
-        let id = (running.on, told.key);
+        let id = (running.drawn_as, told.key);
         match told.tells {
             Tells::Quick(picture, folder) => self.preview_checks(id, picture, folder),
             Tells::Waits(waits) => {
@@ -497,15 +498,15 @@ impl App {
         else {
             return;
         };
-        let on = running.on;
-        self.simulator_used(on);
+        let drawn_as = running.drawn_as;
+        self.simulator_used(drawn_as.on);
         match drew.ended {
             Ended::Stopped => self.stopped_drawing(&running),
-            Ended::Failed(why) => self.none_drawn((on, running.keys), &why),
+            Ended::Failed(why) => self.none_drawn((drawn_as, running.keys), &why),
             Ended::OtherScheme(why) => {
                 self.forget_scheme(running.target.as_ref());
                 let why = format!("{why}\ng asks for another scheme.");
-                self.none_drawn((on, running.keys), &why);
+                self.none_drawn((drawn_as, running.keys), &why);
             }
             Ended::NotFor(_) => self.not_built_for(running),
             #[cfg(target_os = "macos")]
@@ -515,7 +516,7 @@ impl App {
             }
             Ended::Same(key) => {
                 let list = self.previews.list.as_mut();
-                let drawing = list.and_then(|list| list.drawings.get_mut(&(on, key)));
+                let drawing = list.and_then(|list| list.drawings.get_mut(&(drawn_as, key)));
                 let gone = drawing.map(super::picture::Drawing::is_right);
                 self.forget_pictures(gone.into_iter().flatten().flatten().collect());
                 self.count_drawing(false);
@@ -525,13 +526,13 @@ impl App {
                 let failed = !all.into_iter().any(|d| matches!(d, Drawn::Picture(_)));
                 if running.began.has_twin {
                     for key in running.began.keys {
-                        self.preview_drawn((on, key), Drawn::Failed(TWINS.to_owned()), None);
+                        self.preview_drawn((drawn_as, key), Drawn::Failed(TWINS.to_owned()), None);
                     }
                 } else if running.target.is_none() {
                     self.previews_learned(&running.began, rest, drew.folder.as_ref());
                 }
                 for (key, drawn) in drawn {
-                    self.preview_drawn((on, key), drawn, drew.folder.clone());
+                    self.preview_drawn((drawn_as, key), drawn, drew.folder.clone());
                 }
                 self.count_drawing(failed);
             }
@@ -544,16 +545,16 @@ impl App {
     pub(super) fn stopped_drawing(&mut self, running: &Running) {
         for key in &running.keys {
             if let Some(list) = &mut self.previews.list
-                && let Some(drawing) = list.drawings.get_mut(&(running.on, key.clone()))
+                && let Some(drawing) = list.drawings.get_mut(&(running.drawn_as, key.clone()))
             {
                 drawing.stopped();
             }
         }
     }
 
-    pub(super) fn none_drawn(&mut self, (on, keys): (On, Vec<Key>), why: &str) {
+    pub(super) fn none_drawn(&mut self, (drawn_as, keys): (As, Vec<Key>), why: &str) {
         for key in keys {
-            self.preview_drawn((on, key), Drawn::Failed(why.to_owned()), None);
+            self.preview_drawn((drawn_as, key), Drawn::Failed(why.to_owned()), None);
         }
         self.count_drawing(true);
     }

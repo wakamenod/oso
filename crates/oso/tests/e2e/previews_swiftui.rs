@@ -362,7 +362,8 @@ case $4 in
 create) echo Shutdown > 0A1B2C3D-0000-4000-8000-00000000000A; echo 0A1B2C3D-0000-4000-8000-00000000000A ;;
 boot) echo Booted > "$5" ;;
 bootstatus) while [ -e "$here/boots" ]; do sleep 0.05; done ;;
-launch) cp "$here/green.bmp" "${11}" ;;
+ui) echo "$7" > "$here/text" ;;
+launch) of=green; grep -q accessibility "$here/text" && of=blue; cp "$here/$of.bmp" "${11}" ;;
 list) [ "$6" = runtimes ] && { echo '{"runtimes":[{"platform":"iOS","name":"iOS 26.5","identifier":"R",
         "supportedDeviceTypes":[{"name":"iPhone 17","identifier":"K"}]}]}'; exit; }
     printf '{"devices":{"R":['
@@ -422,6 +423,32 @@ fn i_shows_the_iphones_look_and_goes_back() {
     assert_eq!(
         (calls("create"), calls("launch"), calls("shutdown")),
         (1, 1, 0)
+    );
+
+    // The largest text size is drawn once, in the same simulator, and kept beside the usual one.
+    app.send_keys("t");
+    wait_for_colour(&mut app, BLUE);
+    list_says(&mut app, "iPhone · largest text");
+    flow.wait_for_builds(3);
+    app.send_keys("t");
+    wait_for_colour(&mut app, GREEN);
+    app.send_keys("t");
+    wait_for_colour(&mut app, BLUE);
+    app.send_keys("i");
+    wait_for_colour(&mut app, RED);
+    app.send_keys("t");
+    app.wait_for("no size on the Mac", |state| {
+        (state["echo"].as_str()).is_some_and(|echo| echo.contains("ignores its size setting"))
+    });
+    flow.wait_for_builds(3);
+    assert_eq!(
+        (
+            calls("create"),
+            calls("launch"),
+            calls("ui"),
+            calls("shutdown")
+        ),
+        (1, 2, 2, 0)
     );
 
     app.send_keys("q");

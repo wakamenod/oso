@@ -13,7 +13,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use super::choice::key_of;
-use super::picture::{Folder, Key, On, Rest};
+use super::picture::{As, Folder, Key, Rest};
 use crate::app::App;
 
 /// What a drawing began with, of a function that has rows of such annotations.
@@ -42,7 +42,7 @@ impl App {
         };
         let was = list.choice.key();
         for key in &began.keys {
-            if let Some(drawing) = list.drawings.get_mut(&(On::Mac, key.clone())) {
+            if let Some(drawing) = list.drawings.get_mut(&(As::MAC, key.clone())) {
                 drawing.stopped();
             }
         }
@@ -64,7 +64,7 @@ impl App {
         {
             list.choice.take(&list.rows, *first);
         }
-        let keys: Vec<_> = (its.iter().map(|at| (On::Mac, key_of(&list.rows, *at)))).collect();
+        let keys: Vec<_> = (its.iter().map(|at| (As::MAC, key_of(&list.rows, *at)))).collect();
         for (key, (_, drawn)) in keys.into_iter().zip(rest) {
             if let Some(list) = &mut self.previews.list {
                 let now = Instant::now();

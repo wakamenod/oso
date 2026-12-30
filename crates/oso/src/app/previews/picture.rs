@@ -38,8 +38,23 @@ pub(super) enum On {
     IPhone,
 }
 
+/// How a preview is drawn: each way needs a drawing of its own.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub(super) struct As {
+    pub(super) on: On,
+    /// With the largest text size that iOS has, and not the usual one. On the Mac a text ignores it.
+    pub(super) large: bool,
+}
+
+impl As {
+    pub(super) const MAC: Self = Self {
+        on: On::Mac,
+        large: false,
+    };
+}
+
 /// A preview as it is drawn there: each has pictures of its own.
-pub(super) type Id = (On, Key);
+pub(super) type Id = (As, Key);
 
 /// What a drawing tells before it has ended.
 #[cfg_attr(

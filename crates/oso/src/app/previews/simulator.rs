@@ -140,7 +140,7 @@ impl App {
             return self.editor.echo("Nothing asked to delete a simulator");
         }
         let running = self.previews.draws.running.as_ref();
-        if running.is_some_and(|running| running.on == On::IPhone) {
+        if running.is_some_and(|running| running.drawn_as.on == On::IPhone) {
             self.stop_drawing();
         }
         // A later one is asked about again.

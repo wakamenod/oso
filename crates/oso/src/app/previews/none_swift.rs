@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use super::compose::Handle;
-use super::picture::{Ended, Folder, Key, On, Tells};
+use super::picture::{As, Ended, Folder, Key, On, Tells};
 use crate::app::App;
 use crate::git::TrustedRoot;
 
@@ -57,7 +57,7 @@ pub(super) struct Job {
     pub(super) key: Key,
     pub(super) scale: u8,
     pub(super) edited: Option<PathBuf>,
-    pub(super) on: On,
+    pub(super) drawn_as: As,
 }
 
 #[derive(Default)]

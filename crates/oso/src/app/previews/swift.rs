@@ -22,7 +22,7 @@ use super::build_dir::{BUILDS, BuildDir};
 use super::copies::{self, Not, Wanted};
 use super::drawing::{self, Picture, Run, Tools};
 use super::phone::{Phone, Phones, Turn};
-use super::picture::{Drawn, Ended, Folder, Key, Kind, On, Tells, fallen_too};
+use super::picture::{As, Drawn, Ended, Folder, Key, Kind, On, Tells, fallen_too};
 use super::pictures::Pictures;
 use crate::app::device::simctl::own_set::Model;
 use crate::git::TrustedRoot;
@@ -54,7 +54,7 @@ pub(super) struct Job {
     /// The one file the person saved, if that is why it is drawn: then the picture of that file built
     /// alone may come first.
     pub(super) edited: Option<PathBuf>,
-    pub(super) on: On,
+    pub(super) drawn_as: As,
     /// The simulator that the person agreed to, if there is none yet.
     pub(super) makes: Option<Model>,
 }
@@ -192,16 +192,20 @@ pub(super) fn draw(
         &tools.state,
         &target.dir.join(&target.project),
         &target.scheme,
-        job.on,
+        job.drawn_as.on,
     )
     .map_err(Failed::Because)?;
     // Before the build, as it turns on meanwhile, and the person may have to be asked.
-    let turn = (job.on == On::IPhone)
+    let turn = (job.drawn_as.on == On::IPhone)
         .then(|| (place.phones).take(&tools.state, job.makes.as_ref(), &handle.simctl))
         .transpose()?;
     let phone = turn.as_ref().and_then(Turn::phone);
     let waits = |waits| tells(Tells::Waits(waits));
-    let ready = || phone.map_or(Ok(()), |phone| phone.wait(&handle.simctl, &waits));
+    let ready = || {
+        phone.map_or(Ok(()), |phone| {
+            phone.wait(job.drawn_as.large, &handle.simctl, &waits)
+        })
+    };
     let begun = SystemTime::now();
     let made = copies::make(root, &wanted, &own.copies, &stopped).map_err(|not| match not {
         Not::Stopped => Failed::Stopped,

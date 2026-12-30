@@ -22,6 +22,9 @@ use oso_platform::process::Sink;
 const LONG: Duration = Duration::from_secs(60);
 /// How long an app's installation has.
 const INSTALL: Duration = Duration::from_secs(60);
+/// iOS's usual text size and its largest, as `simctl ui` calls them.
+const USUAL_TEXT: &str = "large";
+const LARGEST_TEXT: &str = "accessibility-extra-extra-extra-large";
 const NO_LIST: &str = "simctl gave no list. Is Xcode installed? `xcrun simctl list` in a terminal \
                        says why";
 
@@ -107,6 +110,18 @@ impl OwnSet {
     /// Waits until `udid` is on.
     pub(in crate::app) fn wait(&self, udid: &Udid, handle: &Handle) -> Result<(), Failed> {
         self.0.wait_for_boot(udid, handle, &mut || {})
+    }
+
+    /// Gives the texts on `udid`, which is on, the largest size that iOS has, or its usual one. It is kept.
+    pub(in crate::app) fn set_text_size(
+        &self,
+        udid: &Udid,
+        large: bool,
+        handle: &Handle,
+    ) -> Result<(), Failed> {
+        let size = if large { LARGEST_TEXT } else { USUAL_TEXT };
+        let args = ["ui", udid.as_str(), "content_size", size];
+        self.0.act(&args, self.0.limit, handle)
     }
 
     /// Puts the app at `app` on `udid`, in the place of an older one with its ID.

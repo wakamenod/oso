@@ -2299,6 +2299,9 @@ steps 3 to 7) and draws the chosen one below the list.
 - **`i` shows the SwiftUI previews of the list as on an iPhone,** marked `iPhone · i goes back`, and `i` again as on the Mac.
   Each look has its own pictures. An app that does not build for the Mac is shown so by itself, marked `iPhone`. With `d` or
   `z` too, the mark names each, as `iPhone · dark`.
+- **`t` shows the iPhone's previews with the largest text size that iOS has,** marked `iPhone · largest text`, and `t` again
+  with the usual one. Each preview is drawn once at each size. With the Mac's look it says to press `i` first, and for
+  Compose it names the annotation to write, `@PreviewFontScale`.
 - **An iPhone's are drawn in a simulator of oso's own,** which shows no window. Before oso makes it, it asks once, and says that
   it takes about 2 GB. While the drawing waits for it, the window says `Starting the simulator… C-g ends it`. It is shut down 10
   minutes after the last drawing, once no window shows the list, and at oso's exit.

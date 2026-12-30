@@ -38,6 +38,8 @@ pub(super) struct Phone {
     own: Own,
     udid: Udid,
     is_on: Cell<bool>,
+    /// Whether its texts have the largest size, once this oso has set it: it is kept over a shutdown.
+    large: Cell<Option<bool>>,
     /// A call of it failed, or its start was stopped: the next drawing turns it off and on.
     failed: Cell<bool>,
 }
@@ -102,6 +104,7 @@ impl Phones {
                 own,
                 udid,
                 is_on: Cell::new(false),
+                large: Cell::new(None),
                 // One that was stopped may never have begun, and would be waited for in vain.
                 failed: Cell::new(started.is_err()),
             });
@@ -157,13 +160,25 @@ impl Phones {
 }
 
 impl Phone {
-    /// Waits until it is on, and says with `waits` when that begins and ends.
-    pub(super) fn wait(&self, handle: &Handle, waits: &dyn Fn(bool)) -> Result<(), Failed> {
+    /// Waits until it is on, and says with `waits` when that begins and ends. Its texts then have the
+    /// largest size if `large`, else the usual one.
+    pub(super) fn wait(
+        &self,
+        large: bool,
+        handle: &Handle,
+        waits: &dyn Fn(bool),
+    ) -> Result<(), Failed> {
         if !self.is_on.get() {
             waits(true);
             self.noted(self.own.set().wait(&self.udid, handle))?;
             self.is_on.set(true);
             waits(false);
+        }
+        if self.large.get() != Some(large) {
+            // One that was stopped may have set it or not.
+            self.large.set(None);
+            self.noted(self.own.set().set_text_size(&self.udid, large, handle))?;
+            self.large.set(Some(large));
         }
         Ok(())
     }
