@@ -74,7 +74,12 @@ fn is_symbol(table: Table, c: char) -> bool {
         || c == '_'
         || match table {
             Table::Script | Table::Dart | Table::Java | Table::Groovy | Table::Php => c == '$',
-            Table::Css | Table::Html | Table::Blade | Table::BladeHtml | Table::Yaml => c == '-',
+            Table::Css
+            | Table::Html
+            | Table::Blade
+            | Table::BladeHtml
+            | Table::Yaml
+            | Table::Cabal => c == '-',
             // `@x`, `$x`, and names that end in `?` or `!` (ADR 0192).
             Table::Ruby => matches!(c, '@' | '$' | '?' | '!'),
             // `x'` and `foldl'` (ADR 0375).

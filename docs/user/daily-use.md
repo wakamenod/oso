@@ -817,6 +817,9 @@ project uses it; on a function's it finds nothing. Agents cannot read these buff
 needs an older Java. Builds of the server are reported to stop working some weeks after their release: `*LSP*`
 then shows what it says as it ends, and `brew upgrade` gets a new one. oso was tried with it on macOS.
 
+A `.cabal` file and a `cabal.project` have a small mode of their own: colours, `M-g i` for the sections, and `M-;` to
+comment out the line you are on, as Cabal has no comment after a value. No server reads them.
+
 For a Haskell file, the server is `haskell-language-server`, by the `haskell-language-server-wrapper` on
 `PATH`; oso does not install it. It needs `ghc`, and `cabal` or `stack`, on `PATH` too, and a build of the
 server for the very GHC your project uses. If none fits, the echo area shows what the server says, and it does

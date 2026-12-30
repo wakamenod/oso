@@ -36,7 +36,7 @@ impl Mode {
             // What `dart format` writes (ADR 0343).
             Self::Dart => Settings::new(2, Style::Spaces, 8),
             // The author's choice (ADR 0375).
-            Self::Haskell => Settings::new(2, Style::Spaces, 8),
+            Self::Haskell | Self::Cabal => Settings::new(2, Style::Spaces, 8),
             // The author's usual style, Stroustrup at two spaces (ADR 0215).
             Self::C | Self::Cpp => Settings::new(2, Style::Spaces, 8),
             Self::Go => Settings::new(8, Style::Tabs, 8),
@@ -187,7 +187,7 @@ impl Mode {
             Self::Blade => Some(indent::blade),
             Self::Dockerfile => Some(indent::dockerfile),
             Self::Just => Some(indent::just),
-            // LaTeX, Emacs Lisp, Lua and Haskell have no rules of their own yet: lines keep the one
+            // LaTeX, Emacs Lisp, Lua and `.cabal` files have no rules of their own yet: lines keep the one
             // before's, as Makefiles' do but for a recipe's TAB (ADR 0349), which the editor's commands keep and put back.
             Self::Fundamental
             | Self::Diff
@@ -199,7 +199,8 @@ impl Mode {
             | Self::Latex
             | Self::Makefile
             | Self::EmacsLisp
-            | Self::Lua => Some(indent::fundamental),
+            | Self::Lua
+            | Self::Cabal => Some(indent::fundamental),
             Self::CopyList
             | Self::CopyView
             | Self::Worktrees

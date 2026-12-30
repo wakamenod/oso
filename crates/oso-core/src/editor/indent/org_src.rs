@@ -44,6 +44,7 @@ pub(in crate::editor) fn src_mode(word: Option<&str>) -> Mode {
         "swift" => Mode::Swift,
         "python" | "py" | "python3" => Mode::Python,
         "haskell" | "hs" => Mode::Haskell,
+        "cabal" => Mode::Cabal,
         "dockerfile" | "docker" | "containerfile" => Mode::Dockerfile,
         "make" | "makefile" => Mode::Makefile,
         "just" | "justfile" => Mode::Just,

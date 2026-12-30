@@ -133,7 +133,7 @@ fn markers_of(buffer: &Buffer) -> Result<Markers, CommentError> {
         // ADR 0228. A Lisp line commented whole takes `;;`, as Emacs's `comment-region` writes
         // it.
         Mode::EmacsLisp => (";;", ""),
-        Mode::Lua | Mode::Sql | Mode::Haskell => ("--", ""),
+        Mode::Lua | Mode::Sql | Mode::Haskell | Mode::Cabal => ("--", ""),
         Mode::Css => ("/*", "*/"),
         // A Vue component's script and style have their own (ADR 0367): `part::reading`.
         Mode::Html | Mode::Xml | Mode::Vue | Mode::Markdown => ("<!--", "-->"),
@@ -237,8 +237,16 @@ impl Editor {
                 rows.push(None);
             } else {
                 let row = rope.offset_to_point(selection.cursor).row;
-                asks.push(Ask::Line(row));
-                rows.push(Some(row));
+                let line = rope.line_start(row)..rope.line_end(row);
+                let blank = (rope.chunks_in_range(line)).all(|chunk| chunk.trim_ascii().is_empty());
+                if buffer.mode() == Mode::Cabal && !blank {
+                    // After a value `--` would be a part of it (ADR 0375): the line itself.
+                    asks.push(Ask::Rows(row..row + 1));
+                    rows.push(None);
+                } else {
+                    asks.push(Ask::Line(row));
+                    rows.push(Some(row));
+                }
             }
         }
         let planned = self.comment_plan(markers, asks, CommentAct::Toggle, limit)?;

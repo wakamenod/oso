@@ -119,6 +119,9 @@ const HASKELL_EXTENSIONS: [&str; 3] = ["hs", "hs-boot", "hsc"];
 /// The file that is a Jenkinsfile by its whole name, or by its start before a dot (ADR 0363).
 const JENKINSFILE_NAME: &str = "Jenkinsfile";
 
+/// Cabal's file of a project, whole or by its start before a dot: `cabal.project.local` (ADR 0375, step 6).
+const CABAL_PROJECT_NAME: &str = "cabal.project";
+
 /// The files that are Makefiles by their whole name (ADR 0349).
 const MAKEFILE_NAMES: [&str; 6] = [
     "Makefile",
@@ -260,6 +263,8 @@ impl Mode {
             Some(Self::Groovy)
         } else if any(&HASKELL_EXTENSIONS) {
             Some(Self::Haskell)
+        } else if any(&["cabal"]) {
+            Some(Self::Cabal)
         } else if any(&["mk", "mak"]) {
             Some(Self::Makefile)
         } else if any(&["dockerfile", "containerfile"]) {
@@ -286,6 +291,8 @@ impl Mode {
             Some(Self::Dockerfile)
         } else if start == JENKINSFILE_NAME {
             Some(Self::Groovy)
+        } else if (name.strip_prefix(CABAL_PROJECT_NAME)).is_some_and(|end| end.starts_with('.')) {
+            Some(Self::Cabal)
         } else {
             None
         }
@@ -312,6 +319,8 @@ impl Mode {
             Some(Self::Dockerfile)
         } else if name == JENKINSFILE_NAME {
             Some(Self::Groovy)
+        } else if name == CABAL_PROJECT_NAME {
+            Some(Self::Cabal)
         } else if JUST_NAMES
             .iter()
             .any(|just| name.eq_ignore_ascii_case(just))

@@ -1,5 +1,5 @@
 //! Highlighting and definitions in the languages with no tree-sitter grammar that a reader in
-//! `oso_core` reads line by line, as SQL (ADR 0348, ADR 0362, ADR 0363, ADR 0364): the reader's state is kept at a
+//! `oso_core` reads line by line, as SQL (ADR 0348, ADR 0362, ADR 0363, ADR 0364, ADR 0375): the reader's state is kept at a
 //! line's start every few KiB, and each piece's lines read again from the state before them to be
 //! painted. [`Reader`] is what a language gives, and [`of`] lists them.
 //!
@@ -30,7 +30,7 @@ use moved::{Moved, map_definitions};
 
 use super::clock::{Spent, Stopwatch};
 use super::highlight::{Piece, lines};
-use super::{Document, Failure, Parsed, groovy, objc, sql, xml};
+use super::{Document, Failure, Parsed, cabal, groovy, objc, sql, xml};
 use crate::language::Language;
 use crate::paint::{Capture, paint};
 use crate::pending::Pending;
@@ -109,6 +109,7 @@ pub(super) fn of(language: Language) -> Option<Lines> {
         Language::Sql => Some(reader::<sql::State>()),
         Language::Xml => Some(reader::<xml::State>()),
         Language::Groovy => Some(reader::<groovy::State>()),
+        Language::Cabal => Some(reader::<cabal::State>()),
         Language::ObjectiveC => Some(reader::<objc::State>()),
         _ => None,
     }

@@ -127,6 +127,8 @@ fn quotes_pair_as_each_mode_quotes() {
         (Mode::Kotlin, "|", "'", "'|'"),
         (Mode::Kotlin, "|", "\"", "\"|\""),
         (Mode::Kotlin, "|", "`", "`|"),
+        (Mode::Cabal, "|", "\"", "\"|\""),
+        (Mode::Cabal, "|", "'", "'|"),
         (Mode::Groovy, "|", "'", "'|'"),
         (Mode::Groovy, "|", "\"", "\"|\""),
         (Mode::Groovy, "|", "`", "`|"),
