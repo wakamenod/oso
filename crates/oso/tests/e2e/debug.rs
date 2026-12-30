@@ -228,6 +228,9 @@ fn shows_rust(flow: &Flow, launch: &Value) {
     assert!(own.ends_with("debug/rust/oso_rust_enums.py"), "{own:?}");
     let text = fs::read_to_string(own).unwrap();
     assert!(text.contains("def __lldb_init_module("));
+    // Beside this setting LLDB shows an enum's text only if it is given for the type itself.
+    keeps_real_types_unasked(launch);
+    assert!(text.contains("lldb.eFormatterMatchCallback"));
     assert!(flow.read("env").contains("PYTHONDONTWRITEBYTECODE=1"));
 }
 

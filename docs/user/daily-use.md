@@ -2265,8 +2265,8 @@ nothing. It was tried with a real debugger on macOS only; on Linux its tests use
   not debugged.
 - The program gets `CARGO_MANIFEST_DIR` as from cargo, and nothing else that `cargo run` or `cargo test` would give it, such as the variables of `[env]` in `.cargo/config.toml`. A `runner` there is not
   used either. The program's output says so for the project's own settings, but not for those in your `~/.cargo`.
-- **Rust's values show as Rust has them:** a `String` as its text, a `Vec` with its length and parts, and an enum as its variant, `Some("seen")`. Where oso is not sure
-  which variant an enum is, it says so and names those it can be, `not known: Minus or Zero`. A `u8` in an enum shows as a character. For this LLDB loads the formatters that come with your Rust
+- **Rust's values show in their row as Rust has them:** a `String` as its text, a `Vec` by its length, `size=3`, and an enum as its variant, `Some("seen")`.
+  **What `RET` opens is raw:** a `Vec` opens to `buf` and `len` and not to its items, and an enum to `$variants$`. Where oso is not sure which variant an enum is, it says so and names those it can be, `not known: Minus or Zero`. A `u8` in an enum shows as a character. For this LLDB loads the formatters that come with your Rust
   toolchain, which oso finds with the `rustc` on your `PATH`. Without them the values show as raw parts, and the program's output says why.
 - **The project must be trusted** (`M-x trust-project`), and the program a file in it.
 - If the build did not write the program, oso asks once whether it was built from the files as they are now. With `n` it

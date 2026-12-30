@@ -144,6 +144,9 @@ fn rust_s_formatters_are_loaded_after_the_settings_and_osos_own_last() {
     let before = before.as_array().unwrap();
     let after = after.as_array().unwrap();
     assert_eq!(after[..before.len()], before[..]);
+    // With it LLDB asks for no value's parts by itself, so oso's own file gives the enums their text (ADR 0371).
+    let setting = json!("settings set target.prefer-dynamic-value no-dynamic-values");
+    assert!(before.contains(&setting), "{before:?}");
     assert_eq!(
         after[before.len()..],
         [
