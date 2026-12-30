@@ -271,17 +271,16 @@ fn of_two_windows_on_the_session_the_one_selected_last_carries_the_docks() {
     assert!(inside(&editor, first));
     editor.select_window(second);
     assert!(inside(&editor, second), "it went with the selection");
-    // Up from the composer is its host; down from the host, the composer.
+    // Up from the composer is the window over its host, and the docks go there (ADR 0308).
     editor.select_window(composer);
     assert_eq!(editor.tree_window(), second);
     editor.windmove(crate::frame::Side::Up).unwrap();
-    assert_eq!(editor.window().id(), second);
-    editor.windmove(crate::frame::Side::Down).unwrap();
-    assert_eq!(editor.window().id(), composer);
+    assert_eq!(editor.window().id(), first);
+    assert!(inside(&editor, first));
 }
 
 #[test]
-fn down_from_a_sessions_last_dock_goes_to_the_window_under_it_and_up_comes_back() {
+fn down_from_any_part_of_a_session_goes_to_the_window_under_it_and_up_comes_back() {
     use crate::frame::Side;
     let (mut editor, host, _) = native(40, 80);
     let session = editor.window().id();
@@ -292,15 +291,16 @@ fn down_from_a_sessions_last_dock_goes_to_the_window_under_it_and_up_comes_back(
     editor.select_window(session);
     let strip = editor.dock_window(host, DockSlot::Strip).unwrap();
     let composer = editor.dock_window(host, DockSlot::Composer).unwrap();
-    // Down: the host, its docks top to bottom, then the window under its modeline.
-    for to in [strip, composer, below] {
+    // The session is one window (ADR 0308): down from each part is the window under its modeline.
+    for part in [session, strip, composer] {
+        editor.select_window(part);
         editor.windmove(Side::Down).unwrap();
-        assert_eq!(editor.window().id(), to);
+        assert_eq!(editor.window().id(), below);
     }
     assert!(editor.windmove(Side::Down).is_err(), "nothing under it");
-    // Up from it is the session's host, as from any window under one.
+    // Up from it is the session, at its composer while that shows.
     editor.windmove(Side::Up).unwrap();
-    assert_eq!(editor.window().id(), session);
+    assert_eq!(editor.window().id(), composer);
     // With the composer alone docked, down from it leaves too, never staying.
     editor.set_dock(host, DockSlot::Strip, None);
     editor.select_window(composer);

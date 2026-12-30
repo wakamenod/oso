@@ -183,12 +183,14 @@ fn a_suggestion_goes_into_the_composer_escaped_and_a_turn_ended_unseen_is_recapp
     app.send_keys(&keys("*claude: proj*"));
     app.send_keys("RET");
     let state = app.wait_for("the recap", |state| {
-        state["buffer"]["name"] == "*claude: proj*" && state["modeline"].is_null()
+        in_composer(state) && state["modeline"].is_null()
     });
     assert!(state["echo"].is_null(), "{state}");
     // The next key ends it; the new suggestion is there.
     app.send_keys("C-l");
-    let state = app.wait_for("the recap gone", |state| state["modeline"].is_string());
+    app.wait_for("the recap gone", |state| state["modeline"].is_string());
+    app.send_keys("C-c C-o");
+    let state = super::conversation(&mut app, "*claude: proj*");
     assert!(text(&state).contains("Done 2. More text."), "{state}");
     take(&mut app, "run the tests");
     let _ = app.exchange("exit", None);

@@ -237,9 +237,7 @@ fn a_native_session_resumes_with_no_file_of_its_project_open() {
     app.send_keys("C-x k RET");
     app.wait_for("notes.md killed", |state| !has_buffer(state, "notes.md"));
     app.send_keys(&format!("C-x b {} RET", keys("*claude: proj*")));
-    app.wait_for("the transcript", |state| {
-        state["buffer"]["name"] == "*claude: proj*"
-    });
+    super::conversation(&mut app, "*claude: proj*");
     // Resumed natively all the same: the record of trusted projects holds its root, by path
     // and identity (ADR 0165, part 4a).
     app.run_command("session-resume", None).unwrap();

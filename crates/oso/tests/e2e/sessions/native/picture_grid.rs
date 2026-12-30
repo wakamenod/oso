@@ -222,9 +222,7 @@ fn the_viewer_turns_and_opens_a_window(app: &mut App, first: [usize; 4]) {
                 .any(|buffer| buffer["name"] == opened.as_str() && buffer["kind"] == "image")
     });
     app.send_keys("C-x o");
-    app.wait_for("the session again", |state| {
-        state["buffer"]["name"] == "*claude: proj*"
-    });
+    super::conversation(app, "*claude: proj*");
 }
 
 #[test]

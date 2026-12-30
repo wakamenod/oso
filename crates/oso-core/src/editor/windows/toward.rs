@@ -9,7 +9,7 @@ use crate::frame::{Side, WindowRegions};
 use crate::window::WindowId;
 
 impl Editor {
-    /// The window next to window `id` on `side`, as [`Editor::windmove`] goes to it, by the
+    /// The window next to window `id` on `side`, as a list under a window looks for it, by the
     /// physical pixel `at`, where its cursor is: among a session's docks as they are stacked
     /// (ADR 0170), else the card nearest to `at` of those that touch it there, or its host for a
     /// docked one. None only where no window touches it on that side.
@@ -18,10 +18,14 @@ impl Editor {
         // The cell is for the tree's windows, which this leaves out.
         let near = self.frame.neighbour(id, side, 0);
         let docks = near.filter(|&near| near == host || self.dock_host(near) == Some(host));
-        docks.or_else(|| {
-            self.frame
-                .nearest_card(host, &self.touching(host, side), side, at)
-        })
+        docks.or_else(|| self.card_past(host, side, at))
+    }
+
+    /// The card nearest to the physical pixel `at` of those that touch `host`, a window of the tree or
+    /// the area, on `side`.
+    pub(super) fn card_past(&self, host: WindowId, side: Side, at: [i64; 2]) -> Option<WindowId> {
+        self.frame
+            .nearest_card(host, &self.touching(host, side), side, at)
     }
 
     /// The windows with cells that touch window `id` on `side`: of the tree or of the browser

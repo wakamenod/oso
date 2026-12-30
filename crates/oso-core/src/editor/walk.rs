@@ -75,11 +75,14 @@ impl Editor {
     /// changed, with no other buffer to show.
     ///
     /// From a run's failed tests, the window that followed them shows again what it did (ADR 0361).
+    /// Into a session it comes at its composer, if that shows ([`Editor::come_in`]).
     pub fn quit_window(&mut self) -> Option<BufferId> {
+        let from = self.leaving();
         let window = self.windows[self.tree_index()].id();
         let left = self.quit_tree_window();
         if left.is_some() {
             self.put_followed_back(window);
+            self.come_in(from);
         }
         left
     }
@@ -106,7 +109,7 @@ impl Editor {
                 Came::Made if self.quit_deletes(index) => {
                     self.window_moves_on();
                     self.leave_side();
-                    if self.delete_window().is_ok() {
+                    if self.delete_selected().is_ok() {
                         if let Some(selected) = self.quit_selects(record.selected) {
                             self.select_window(selected);
                         }

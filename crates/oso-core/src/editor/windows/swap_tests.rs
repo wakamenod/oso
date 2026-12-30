@@ -98,7 +98,7 @@ fn the_side_window_never_trades_places() {
 }
 
 #[test]
-fn a_docked_window_and_its_host_never_trade_places() {
+fn a_docked_window_and_its_host_never_trade_places_with_each_other() {
     let mut editor = Editor::with_buffer(Buffer::from_text("*claude: s*", "one\ntwo\n"));
     editor.set_frame_size(crate::frame::FrameSize {
         rows: 30,
@@ -108,18 +108,13 @@ fn a_docked_window_and_its_host_never_trade_places() {
     let input = editor.add_buffer(Buffer::from_text("*compose: s*", ""));
     editor.set_dock(host, DockSlot::Composer, Some(input));
     let composer = editor.dock_window(host, DockSlot::Composer).unwrap();
-    let carrier = selected(&editor);
-    assert_eq!(editor.window_toward(Side::Down), Ok(composer));
-    assert_eq!(
-        editor.windmove_swap_states(Side::Down),
-        Err(NoWindow(Side::Down))
-    );
-    editor.select_window(composer);
-    assert_eq!(editor.window_toward(Side::Up), Ok(carrier));
-    assert_eq!(
-        editor.windmove_swap_states(Side::Up),
-        Err(NoWindow(Side::Up))
-    );
+    for part in [selected(&editor), composer] {
+        editor.select_window(part);
+        for side in [Side::Up, Side::Down, Side::Left, Side::Right] {
+            assert_eq!(editor.windmove_swap_states(side), Err(NoWindow(side)));
+        }
+        assert_eq!(selected(&editor), part);
+    }
 }
 
 #[test]
@@ -142,6 +137,17 @@ fn a_hosts_docks_go_with_it() {
     assert_eq!(editor.windmove_swap_states(Side::Right), Ok(()));
     assert_eq!(column(&editor), outer(&editor, a).column, "under its host");
     assert_ne!(column(&editor), outer(&editor, b).column);
+    // From the composer too: the whole session goes, and point stays in the composer.
+    let place = outer(&editor, a);
+    editor.select_window(composer);
+    assert_eq!(editor.windmove_swap_states(Side::Left), Ok(()));
+    assert_eq!(outer(&editor, b), place, "the file has the session's place");
+    assert_eq!(column(&editor), outer(&editor, a).column);
+    assert_eq!(selected(&editor), composer);
+    assert_eq!(
+        editor.windmove_swap_states(Side::Left),
+        Err(NoWindow(Side::Left))
+    );
 }
 
 #[test]

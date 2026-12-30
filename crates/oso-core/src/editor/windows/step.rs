@@ -6,7 +6,7 @@
 //!
 //! - A stop is a window of the tree or of the browser area with cells: never the side window (ADR
 //!   0121), nor a docked one (ADR 0170).
-//! - A stop is entered at the side used last: the conversation, or a window docked in it.
+//! - A stop is entered as by every way in (`session.rs`): at a session's composer if it shows.
 //! - Where a session's is the only stop, its sides are what the keys step through, top to bottom.
 
 use super::Editor;
@@ -19,14 +19,19 @@ impl Editor {
     /// before it if negative, as `C-x o` does. Windows the frame has no room for are skipped, and so
     /// is the side window, as Emacs's `no-other-window` has it (ADR 0121): from it, the tree's window
     /// selected last is selected. A session's window and those docked in it are one stop, entered
-    /// at the one selected last; where it is the only stop, the keys step through these (ADR 0308).
+    /// at its composer if that shows; where it is the only stop, the keys step through these (ADR
+    /// 0308).
     pub fn other_window(&mut self, count: isize) {
         let next = match self.side_selected() {
             true => Some(self.tree_id()),
             false => self.stop_after(count),
         };
         let next = match next {
-            Some(stop) => Some(self.side_used_last(stop)),
+            // Around to the session it is in already: it stays.
+            Some(stop) if stop == self.stop() => None,
+            // An agent's too, which the host then undoes, as any of its moves into a docked window:
+            // the person's keys stay where they were.
+            Some(stop) => Some(self.composer_or(stop)),
             None => self.docked_after(count),
         };
         if let Some(id) = next {
@@ -35,8 +40,7 @@ impl Editor {
     }
 
     /// The window the `-other-window` commands act on (ADR 0190): from a docked window, the one it is
-    /// docked in; else the next stop of `C-x o`, a session's being its conversation, whichever side of
-    /// it was used last; and where there is no other, what `C-x o` selects. None while the selected
+    /// docked in; else the next stop of `C-x o`, a session's being its conversation; and where there is no other, what `C-x o` selects. None while the selected
     /// window is the only one with room in the frame.
     pub fn next_window(&self) -> Option<WindowId> {
         if self.dock_selected() {
@@ -71,12 +75,17 @@ impl Editor {
             .map(|(id, _)| *id)
     }
 
-    /// The stop `count` after the selected window's, where there is another.
-    fn stop_after(&self, count: isize) -> Option<WindowId> {
-        let here = match self.dock_selected() {
+    /// The stop the selected window is, or is docked in.
+    fn stop(&self) -> WindowId {
+        match self.dock_selected() {
             true => self.tree_id(),
             false => self.tiled_id(),
-        };
+        }
+    }
+
+    /// The stop `count` after the selected window's, where there is another.
+    fn stop_after(&self, count: isize) -> Option<WindowId> {
+        let here = self.stop();
         let stops = || self.steps().filter(|&id| !self.is_docked(id));
         step(stops, here, count).filter(|_| stops().nth(1).is_some())
     }
@@ -84,16 +93,6 @@ impl Editor {
     /// The window `count` after the selected one among all with cells, docked ones too.
     fn docked_after(&self, count: isize) -> Option<WindowId> {
         step(|| self.steps(), self.tiled_id(), count)
-    }
-
-    /// Of `stop` and the windows docked in it with cells, the one selected last, else `stop`.
-    fn side_used_last(&self, stop: WindowId) -> WindowId {
-        let its = |id: WindowId| {
-            id == stop || (self.dock_host(id) == Some(stop) && self.steps().any(|of| of == id))
-        };
-        (self.recent.iter().copied())
-            .find(|&id| its(id))
-            .unwrap_or(stop)
     }
 }
 

@@ -327,6 +327,7 @@ impl Editor {
         if hidden != shown {
             return false;
         }
+        let left = self.leaving();
         self.isearch_exit();
         if shown {
             let kept = (self.area.stack.as_mut()).map_or_else(Vec::new, |stack| {
@@ -350,6 +351,7 @@ impl Editor {
             }
         }
         self.lay_out(self.frame.size());
+        self.come_in(left);
         true
     }
 

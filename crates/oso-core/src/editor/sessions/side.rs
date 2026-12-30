@@ -57,14 +57,16 @@ impl Editor {
     }
 
     /// Takes the side window off the frame, selecting the tree's window selected last if it
-    /// was selected. Returns whether there was one.
+    /// was selected, or its session's composer if that shows. Returns whether there was one.
     pub fn hide_side_window(&mut self) -> bool {
         let Some(side) = self.sessions.side.take() else {
             return false;
         };
+        let left = self.leaving();
         self.isearch_exit();
         self.drop_window(side.id);
         self.lay_out(self.frame.size());
+        self.come_in(left);
         true
     }
 

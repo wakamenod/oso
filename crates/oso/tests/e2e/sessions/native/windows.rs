@@ -92,9 +92,7 @@ fn windows_on_a_transcript_come_back_with_the_composer_and_the_space_in_front() 
     old.send_keys("C-x b");
     old.send_keys(&keys("*claude: other*"));
     old.send_keys("RET");
-    old.wait_for("the transcript", |state| {
-        state["buffer"]["name"] == "*claude: other*"
-    });
+    super::conversation(&mut old, "*claude: other*");
     old.send_keys("C-x 2 i");
     let before = old.wait_for("the layout", |state| {
         composer_docked(state) && on_transcript(state) == [false, true, true]
@@ -150,6 +148,7 @@ fn a_stopped_session_comes_back_in_its_window_with_the_transcript_selected() {
     old.open_file(&flow.project.join("notes.md"));
     old.wait_for("the file", |state| state["buffer"]["name"] == "notes.md");
     old.send_keys("C-x o");
+    super::conversation(&mut old, "*claude: proj*");
     old.wait_for("the transcript selected", |state| {
         state["buffer"]["name"] == "*claude: proj*" && tree(state).len() == 2
     });

@@ -177,7 +177,7 @@ fn a_turn_of_its_own_ends_when_its_time_comes_and_no_event_does() {
 /// Shows buffer `name` where the session was.
 fn show(app: &mut App, name: &str) {
     app.send_keys(&format!("C-x b {} RET", keys(name)));
-    app.wait_for(name, |state| state["buffer"]["name"] == name);
+    super::conversation(app, name);
 }
 
 #[test]

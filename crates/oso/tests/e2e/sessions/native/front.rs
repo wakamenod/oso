@@ -98,9 +98,7 @@ fn in_sight(app: &mut App, agent: &mut Agent, path: &Path) {
     assert_eq!(state["buffer"]["name"], "notes.md", "{state}");
     // Round the transcript's window to the plan's line.
     app.send_keys("C-x 0");
-    app.wait_for("the transcript", |state| {
-        state["buffer"]["name"] == "*claude: proj*"
-    });
+    super::conversation(app, "*claude: proj*");
     app.send_keys("C-x o");
     plan_asked(app, "the second plan again");
 }

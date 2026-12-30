@@ -154,11 +154,13 @@ fn right_from_a_docked_composer_reaches_the_last_page() {
     let pages = four_pages(&mut editor);
     editor.select_window(composer);
     assert_eq!(editor.window_toward(Side::Right), Ok(pages[3]));
-    assert_eq!(editor.window_toward(Side::Up), Ok(carrier));
-    assert_eq!(editor.window_toward(Side::Down), Err(NoWindow(Side::Down)));
-    assert_eq!(editor.window_toward(Side::Left), Err(NoWindow(Side::Left)));
-    editor.select_window(carrier);
-    assert_eq!(editor.window_toward(Side::Down), Ok(composer));
+    // The session is one window: its conversation is none beside it.
+    for part in [composer, carrier] {
+        editor.select_window(part);
+        for side in [Side::Up, Side::Down, Side::Left] {
+            assert_eq!(editor.window_toward(side), Err(NoWindow(side)));
+        }
+    }
 }
 
 /// One window over four side by side: the gaps cost the four columns, so a column's number is at

@@ -25,6 +25,7 @@ mod display;
 mod edge;
 mod pop_up;
 mod quit_restore;
+mod session;
 mod step;
 mod swap;
 mod toward;
@@ -237,20 +238,8 @@ impl Editor {
         self.recent.push(id);
     }
 
-    /// Deletes the selected tiled window, and selects the window selected most recently before
-    /// it. Its cells go to its neighbour, as [`Splits::remove`] says. A window of a pair goes
-    /// with the other, and a pair that is the whole frame stays (ADR 0122), as does a pair
-    /// beneath an open prompt, so that what the prompt acts on keeps its window. Ends isearch.
-    ///
-    /// # Errors
-    ///
-    /// [`SoleWindow`] for the only window, a pair that is the whole frame, or a pair beneath an
-    /// open prompt. Nothing changes.
-    ///
-    /// In the side window, it hides the side window (ADR 0121); in the browser area, it deletes
-    /// the area's window, selecting another of the area's, and hides the area on its last
-    /// (ADR 0234).
-    pub fn delete_window(&mut self) -> Result<(), SoleWindow> {
+    /// [`Editor::delete_window`], but that a session is not come into at its composer.
+    pub(in crate::editor) fn delete_selected(&mut self) -> Result<(), SoleWindow> {
         if self.side_selected() {
             self.hide_side_window();
             return Ok(());
@@ -429,40 +418,35 @@ impl Editor {
 
     /// Selects the window that touches the selected one on `side`, at the row or column of
     /// its primary cursor, as Emacs's `windmove-left` and the others do. Under cards it is the
-    /// one nearest to the cursor on the screen of those that touch it there (ADR 0298).
+    /// one nearest to the cursor on the screen of those that touch it there (ADR 0298). A session's
+    /// conversation and what is docked in it are one window: left as one, and entered at its composer
+    /// if that shows (ADR 0308, "The session as one window, as amended").
     ///
     /// # Errors
     ///
     /// [`NoWindow`] with none there. Nothing changes.
     pub fn windmove(&mut self, side: Side) -> Result<(), NoWindow> {
         let other = self.window_toward(side)?;
-        self.select_window(other);
+        self.select_window(self.way_in(other));
         Ok(())
     }
 
-    /// The window [`Editor::windmove`] selects for `side`.
-    fn window_toward(&self, side: Side) -> Result<WindowId, NoWindow> {
-        let id = self.tiled_id();
-        let regions = self.regions(id).ok_or(NoWindow(side))?;
-        if self.frame.cards().is_some() {
-            let at = self.cursor_pixel(regions);
-            return self.card_toward(id, side, at).ok_or(NoWindow(side));
-        }
+    /// The frame's row, for the left and right, or column that the selected window's cursor is at, or
+    /// of its text area's first cell while the cursor is out of view.
+    fn cursor_cell(&self, regions: &crate::frame::WindowRegions, side: Side) -> usize {
         let text = regions.text;
         let (window, buffer) = self.tiled();
         let display = buffer.drawn();
         let column = window.cursor_point(&display).column;
-        // The cursor's cell, or the text area's first while it is out of view.
         let (row, column) = window
             .cursor_place((&display, self.row_heights()), None)
             .map_or((0, 0), |(row, origin, lead)| {
                 (row, lead + column.saturating_sub(origin))
             });
-        let cell = match side {
+        match side {
             Side::Left | Side::Right => text.row + row.min(text.rows.saturating_sub(1)),
             Side::Up | Side::Down => text.column + column.min(text.columns.saturating_sub(1)),
-        };
-        self.frame.neighbour(id, side, cell).ok_or(NoWindow(side))
+        }
     }
 
     /// Makes the selected tiled window `cells` rows taller with [`Way::Down`], or columns wider

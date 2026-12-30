@@ -202,9 +202,7 @@ fn a_secret_composer_takes_no_image_and_none_is_kept() {
     // Nor with one there.
     copy_png(&mut app, &[1, 2]);
     app.send_keys(&format!("C-x b {} RET", keys("*claude: proj*")));
-    app.wait_for("the transcript", |state| {
-        state["buffer"]["name"] == "*claude: proj*"
-    });
+    super::conversation(&mut app, "*claude: proj*");
     app.send_keys("C-c C-y");
     std::thread::sleep(Duration::from_millis(300));
     assert_eq!(kept(&flow), Vec::<PathBuf>::new());

@@ -272,7 +272,13 @@ impl Editor {
             }
             None => self.add_buffer(Buffer::new(name)),
         };
+        let was_there = self.tiled().0.buffer() == id;
         self.show(id);
+        // Into a session from elsewhere: its composer, if it shows (ADR 0308, "The session as one
+        // window, as amended").
+        if !was_there {
+            self.select_window(self.way_in(self.tiled_id()));
+        }
         Ok(())
     }
 

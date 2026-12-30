@@ -382,9 +382,7 @@ fn walk_the_keys(app: &mut App) {
     app.send_keys("C-x b");
     app.send_keys(&keys("*claude: proj*"));
     app.send_keys("RET");
-    app.wait_for("the session again", |state| {
-        state["buffer"]["name"] == "*claude: proj*"
-    });
+    conversation(app, "*claude: proj*");
     app.send_keys("p");
     app.wait_for("point on the message", |state| state["cursor"]["row"] == 0);
 }
@@ -757,6 +755,20 @@ fn selected_composer(state: &Value) -> Option<&Value> {
 /// Whether the selected window is the composer docked under a session.
 fn in_composer(state: &serde_json::Value) -> bool {
     selected_composer(state).is_some()
+}
+
+/// Goes to the conversation `name` once the keys before came into its session, or selected its buffer: a
+/// session is come into at its composer while that shows (ADR 0308), and `C-c C-o` goes on from there.
+fn conversation(app: &mut App, name: &str) -> Value {
+    let composer = (name.split_once(": ")).map(|(_, session)| format!("*compose: {session}"));
+    let state = app.wait_for(name, |state| {
+        let shown = state["buffer"]["name"].as_str();
+        shown == Some(name) || (shown.is_some() && shown == composer.as_deref())
+    });
+    if state["buffer"]["name"] != name {
+        app.send_keys("C-c C-o");
+    }
+    app.wait_for(name, |state| state["buffer"]["name"] == name)
 }
 
 /// Whether the composer is selected, docked under its session's transcript and laid out, a row

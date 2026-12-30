@@ -113,6 +113,7 @@ pub(super) fn set_up(flow: &Flow, runs: &str) -> String {
 /// Shows the session's transcript.
 pub(super) fn show(app: &mut App) {
     app.send_keys(&format!("C-x b {} RET", keys("*opencode: proj*")));
+    super::conversation(app, "*opencode: proj*");
 }
 
 /// The transcript on one line, once `words` are in it.

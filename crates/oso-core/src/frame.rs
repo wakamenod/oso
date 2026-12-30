@@ -284,7 +284,12 @@ impl FrameLayout {
 
     /// The tree's window next to `window` on `side` at `cell`, as [`FrameLayout::neighbour`]
     /// has it, its docks apart: below a host, the window under its modeline.
-    fn tree_neighbour(&self, window: WindowId, side: Side, cell: usize) -> Option<WindowId> {
+    pub(crate) fn tree_neighbour(
+        &self,
+        window: WindowId,
+        side: Side,
+        cell: usize,
+    ) -> Option<WindowId> {
         let me = self.regions(window)?.outer();
         let docked = |id: &WindowId| self.docked_in.iter().any(|(docked, _)| docked == id);
         self.windows

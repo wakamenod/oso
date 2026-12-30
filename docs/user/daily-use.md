@@ -342,8 +342,9 @@ have none; bind them in your configuration:
 "S-s-l" = "windmove-swap-states-right"
 ```
 
-The Spaces pane, a session's docked windows, the browser area's windows and a review's two panes
-are never swapped: oso says there is no window that way, as Emacs does at the frame's edge.
+From a session's composer or its conversation, the whole session trades places, and you stay where you
+were in it. The Spaces pane and a review's two panes are never swapped, and the browser area's windows
+only with each other: oso says there is no window that way, as Emacs does at the frame's edge.
 
 `C-c <left>` (`winner-undo`) undoes a change of the window layout, as Emacs's `winner-mode`
 does: a split, `C-x 0`, `C-x 1`, a resize, or another buffer in a window. Each press goes one
@@ -2585,8 +2586,8 @@ arrow is blue once something new came.
 You can read back without leaving the composer: `C-v` and `M-v` there scroll the conversation, as long as all
 of your message is in view; a message too long for the composer scrolls itself, and `C-M-v` and `C-M-S-v`
 scroll the conversation even then. `M->` goes to the end of your message, and pressed there again, or with nothing
-written, to the end of the conversation, which then follows what comes. With a file beside the session, `C-x o` goes between the two and comes
-back to where you last were in the session, the conversation or the composer. With no other window, it goes
+written, to the end of the conversation, which then follows what comes. With a file beside the session, `C-x o` goes between the two, and comes
+into the session at the composer if it shows, else at the conversation. With no other window, it goes
 from the conversation to the composer and back, past a to-do line or a request's line if there is one.
 
 `a` or `i` in the conversation shows the composer and goes there. `C-g` in the composer hides it and goes back to the
