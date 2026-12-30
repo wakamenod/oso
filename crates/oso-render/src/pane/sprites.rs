@@ -8,7 +8,7 @@ use super::Face;
 use crate::sprite::Icon;
 
 /// Which marks of a text view are drawn as images (ADR 0231), and what is
-/// drawn over its blanks (ADR 0355). None, by default.
+/// drawn over its blanks (ADR 0355) and around its places to fill in (ADR 0379). None, by default.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Sprites<'a> {
     /// Whether a fold's placeholder `▼` is.
@@ -35,4 +35,8 @@ pub struct Sprites<'a> {
     /// long its added part and its removed part are, in eighths of a cell: the first filled, the
     /// second an outline, a gap of an eighth between them.
     pub changes: &'a [(CellRect, [u16; 2])],
+    /// The frame's cells of a snippet's stops not yet reached (ADR 0379), each drawn with a thin
+    /// outline over the text, in the foreground of [`Face::Field`]. One with no columns is a thin
+    /// upright box where its text would start.
+    pub stops: &'a [CellRect],
 }

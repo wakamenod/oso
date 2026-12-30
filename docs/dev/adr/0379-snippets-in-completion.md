@@ -1,6 +1,6 @@
 # 0379. Snippets in completion
 
-- Status: Accepted (the author, 2026-12-30). Step 1 and step 2 without its frame are built.
+- Status: Accepted (the author, 2026-12-30). Steps 1 and 2 are built.
 - Date: 2026-12-30
 
 ## Context
@@ -142,7 +142,7 @@ this changes only one that comes unasked. Four cases went in wrong before:
 
 ### Step 2a: parentheses and stops for clangd (2026-12-30)
 
-Until 2b, only the stop the cursor is at shows.
+Until 2b, only the stop the cursor was at showed.
 
 - **The claim:** an entry's `snippets`, true for clangd alone, goes to `initialize` as `snippetSupport`. `[lsp.servers.<name>]` takes
   `snippets = true` or `false`. From a server not told, a snippet still goes in as text, with no stops.
@@ -157,3 +157,15 @@ Until 2b, only the stop the cursor is at shows.
 - **Inside a stop,** until step 4, a completion with arguments goes in by its name, and the first snippet goes on. One with nothing to fill in goes in
   whole. Of a stop with several places, only the first is gone to; the others are text.
 - **Not done yet:** an empty stop on a blank line gets no indentation, as clangd sends none outside a template (step 3).
+
+### Step 2b: the frame, and TAB on a row typed whole (2026-12-30)
+
+- **The frame** is one pixel at 1x, in the foreground of the face `Field`, over the text and under the cursors, in the snippet's own window. An empty
+  stop is an upright box three pixels wide where its text would start. The stops come from `Editor::snippet_cells`, which
+  looks at the rows in view, and a pane takes them in `Sprites::stops`.
+- **No frame** is around the empty end after all of the text, nor around a stop inside another that has a frame or the cursor. An agent's picture has
+  no frames, as agents see no stops.
+- **`TAB` on a row that would change nothing** closes the popup and goes on to the next stop, in one press, while a call is
+  filled in (the author, 2026-12-30). It makes no edit. Edits of the row's that come later, such as an added line, still go in. Any
+  other row goes in as before, and `RET` always puts the row in. `TAB` in the popup runs
+  `completion-popup-insert-or-next` for it.

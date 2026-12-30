@@ -1,7 +1,8 @@
 //! The completion popup's keys (ADR 0138, Completion in the buffer, step 9), a layer above the
 //! buffer's while it is open, as `corfu-map`: `C-n` and `C-p` and the arrows move, `TAB` and
 //! `RET` insert the selected item, the first from the start, as `corfu-preselect` `valid`
-//! (ADR 0236), and `C-g` closes.
+//! (ADR 0236), and `C-g` closes. While a call is filled in, `TAB` on an item typed whole goes on
+//! to the next argument (ADR 0379).
 //!
 //! Must not depend on: `dispatch`, `app` or winit; bindings are data.
 
@@ -14,7 +15,7 @@ const POPUP: &[(&str, &str)] = &[
     ("<down>", "completion-popup-next"),
     ("C-p", "completion-popup-previous"),
     ("<up>", "completion-popup-previous"),
-    ("TAB", "completion-popup-insert"),
+    ("TAB", "completion-popup-insert-or-next"),
     ("RET", "completion-popup-insert"),
     ("C-g", "completion-popup-quit"),
 ];

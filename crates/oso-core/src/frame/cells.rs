@@ -165,6 +165,23 @@ pub fn match_cells(
     );
 }
 
+/// The cells of `stops`, a snippet's (ADR 0379), in order and apart, as [`match_cells`] gives
+/// them, and of each empty one a cell where its text would start, with no columns.
+pub(crate) fn stop_cells(
+    text: CellRect,
+    screen: &Screen,
+    display: &DisplaySnapshot,
+    stops: &[Range<usize>],
+    out: &mut Vec<CellRect>,
+) {
+    match_cells(text, screen, display, stops, out);
+    for stop in stops.iter().filter(|stop| stop.is_empty()) {
+        let point = pushed(screen, display.offset_to_display_point(stop.start), true);
+        let cell = cursor_rect(text, screen, point, 1);
+        out.extend(cell.map(|cell| CellRect { columns: 0, ..cell }));
+    }
+}
+
 /// [`match_cells`] for ranges whose ends' display points are known already, as a jump's
 /// matches keep them: a frame converts none.
 pub(crate) fn match_cells_at(

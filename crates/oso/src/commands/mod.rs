@@ -913,6 +913,7 @@ mod tests {
         // It takes out what the person chose (ADR 0295).
         "completion-history-clear",
         "completion-popup-insert",
+        "completion-popup-insert-or-next",
         "completion-popup-next",
         "completion-popup-previous",
         "completion-popup-quit",

@@ -243,7 +243,8 @@ pub(super) fn with_frame<R>(
             .iter_mut()
             .for_each(tiled::WindowCells::hide_debugger);
     }
-    tiled::changes::fill(editor, &cells.statuses, &mut cells.windows);
+    let of = (&cells.statuses, cells.looks.for_agent);
+    tiled::changes::fill(editor, of, &mut cells.windows);
     tiled::signs::fill(editor, natives, &mut cells.windows);
     let hosted = (bands, terminals);
     tiled::copy_float::fill(editor, hosted, &mut cells.beneath.copy_float);

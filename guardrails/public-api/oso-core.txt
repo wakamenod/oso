@@ -5926,6 +5926,7 @@ pub fn oso_core::editor::Editor::completion_popup_click(&mut self, usize) -> cor
 pub fn oso_core::editor::Editor::scroll_completion_popup(&mut self, isize) -> bool
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::completion_popup_insert(&mut self) -> core::result::Result<(), core::option::Option<oso_core::buffer::EditError>>
+pub fn oso_core::editor::Editor::completion_popup_insert_or_next(&mut self) -> core::result::Result<(), core::option::Option<oso_core::buffer::EditError>>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::completion_resolved(&mut self, (u64, usize), u64, alloc::vec::Vec<(core::ops::range::Range<usize>, alloc::string::String)>) -> bool
 pub fn oso_core::editor::Editor::take_completion_resolve(&mut self) -> core::option::Option<(u64, usize)>
@@ -6218,6 +6219,7 @@ pub fn oso_core::editor::Editor::scroll_screen_of(&mut self, oso_core::window::W
 pub fn oso_core::editor::Editor::scroll_view(&mut self, oso_core::window::WindowId, isize) -> bool
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::follow_snippet(&mut self)
+pub fn oso_core::editor::Editor::snippet_cells(&self, oso_core::window::WindowId, &oso_core::window::Screen, &mut alloc::vec::Vec<oso_core::frame::CellRect>)
 pub fn oso_core::editor::Editor::snippet_filling(&self) -> bool
 pub fn oso_core::editor::Editor::snippet_next(&mut self) -> bool
 pub fn oso_core::editor::Editor::snippet_previous(&mut self) -> bool

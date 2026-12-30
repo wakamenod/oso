@@ -43,6 +43,7 @@ mod splits;
 pub use cards::Cards;
 pub(crate) use cells::match_cells_at;
 pub(crate) use cells::match_cells_on_row;
+pub(crate) use cells::stop_cells;
 pub use cells::{cursor_rect, match_cells, other_cursor_cells, region_cells};
 pub(crate) use float::{Anchor, at_px};
 pub use float::{

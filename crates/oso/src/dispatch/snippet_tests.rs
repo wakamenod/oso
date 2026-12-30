@@ -59,6 +59,31 @@ fn offer(editor: &mut Editor, name: &str, arguments: &[&str]) {
     editor.open_completion_popup(answer).unwrap();
 }
 
+/// Opens the popup over plain `names`.
+fn offer_names(editor: &mut Editor, names: &[&str]) {
+    let at = editor.ask_at();
+    let items = (names.iter())
+        .map(|&name| CompletionPopupItem {
+            label: name.into(),
+            annotation: "".into(),
+            filter: None,
+            text: name.into(),
+            stops: Box::default(),
+            range: None,
+            extra: Vec::new(),
+        })
+        .collect();
+    let answer = CompletionPopupAnswer {
+        serial: 1,
+        incomplete: false,
+        invoked: false,
+        at,
+        revision: at.revision,
+        items,
+    };
+    editor.open_completion_popup(answer).unwrap();
+}
+
 /// A dispatcher and an editor of C++ where `RET` put in `add(int a, char *b)` for `ad`, before a `;`.
 fn called() -> (Dispatcher, Editor) {
     let mut editor = Editor::with_buffer(Buffer::from_text("t.cpp", "ad;\n"));
@@ -190,6 +215,25 @@ fn the_popup_s_keys_come_first_while_it_is_open() {
     assert_eq!(text(&editor), "add(twice, char *b);\n");
     let range = editor.window().selections.primary().range();
     assert_eq!(&text(&editor)[range], "char *b", "the next TAB goes on");
+}
+
+/// TAB on a row typed whole goes on (the author, 2026-12-30); `RET` puts it in and stays.
+#[test]
+fn tab_on_an_item_typed_whole_goes_on_in_one_press_and_ret_stays() {
+    for (key, after) in [("TAB", "char *b"), ("RET", "")] {
+        let (mut d, mut editor) = called();
+        send(&mut d, &mut editor, "i n t");
+        offer_names(&mut editor, &["int", "int8_t"]);
+        send(&mut d, &mut editor, key);
+        assert!(editor.completion_popup().is_none());
+        assert_eq!(text(&editor), "add(int, char *b);\n");
+        let selections = &editor.window().selections;
+        let shown = selections.mark_active().is_active();
+        let text = text(&editor);
+        let region = &text[selections.primary().range()];
+        assert_eq!(if shown { region } else { "" }, after, "{key}");
+        assert!(editor.snippet_filling());
+    }
 }
 
 #[test]

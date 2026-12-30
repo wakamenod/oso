@@ -106,6 +106,37 @@ fn a_stop_grows_with_the_one_inside_it_and_loses_it_when_replaced() {
 }
 
 #[test]
+fn the_stops_not_yet_reached_are_those_after_the_current_one() {
+    let mut stops = Stops::new(10..25, &[4..6, 8..10, 12..12, 15..15]).unwrap();
+    // The empty end after all of the text is none, an empty one inside it is.
+    assert_eq!(stops.ahead(), [18..20, 22..22]);
+    stops.follow(&[edit(14, 2, 1)]).unwrap();
+    assert_eq!(stops.ahead(), [17..19, 21..21]);
+    stops.next();
+    assert_eq!(stops.ahead(), std::slice::from_ref(&(21..21)));
+    stops.previous();
+    assert_eq!(stops.ahead(), [17..19, 21..21], "once more");
+    stops.follow(&[edit(16, 4, 0)]).unwrap();
+    assert_eq!(
+        stops.ahead(),
+        std::slice::from_ref(&(17..17)),
+        "one that went is none"
+    );
+    // An end inside the text is one.
+    let stops = Stops::new(0..9, &[0..2, 7..7]).unwrap();
+    assert_eq!(stops.ahead(), std::slice::from_ref(&(7..7)));
+}
+
+#[test]
+fn of_stops_inside_one_another_only_the_outer_is_given() {
+    // `${1:x} ${2:a ${3:b}}`, then the cursor in the outer one.
+    let mut stops = Stops::new(0..6, &[0..1, 2..5, 4..5, 6..6]).unwrap();
+    assert_eq!(stops.ahead(), std::slice::from_ref(&(2..5)));
+    stops.next();
+    assert!(stops.ahead().is_empty(), "in the current one's text");
+}
+
+#[test]
 fn an_edit_that_takes_a_stop_s_edge_ends_the_snippet() {
     for (what, cut) in [
         ("into the current stop", edit(13, 2, 0)),

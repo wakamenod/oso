@@ -42,6 +42,7 @@ struct Extra<'a> {
     labels: &'a [(CellRect, Span<'a>)],
     flash: Option<FlashFill>,
     marks: TextMarks<'a>,
+    stops: &'a [CellRect],
 }
 
 fn view<'a>(buffer: &Buffer, extra: Extra<'a>) -> PaneContent<'a> {
@@ -65,7 +66,10 @@ fn view<'a>(buffer: &Buffer, extra: Extra<'a>) -> PaneContent<'a> {
         marks: extra.marks,
         styled: false,
         bold: false,
-        sprites: Default::default(),
+        sprites: crate::pane::Sprites {
+            stops: extra.stops,
+            ..Default::default()
+        },
         pictures: &[],
         secret: false,
         looks: &[],
@@ -281,4 +285,35 @@ fn faded_text_on_a_row_off_the_grid_stays_faded() {
     };
     assert_ne!(color_on(2), color_on(1), "faded");
     assert_eq!(color_on(3), color_on(1));
+}
+
+/// A snippet's stops not yet reached (ADR 0379): one with text in a thin box over its cells, an
+/// empty one in an upright box three lines wide over the edge where its text would start.
+#[test]
+fn a_snippet_s_stops_are_thin_outlines_on_their_rows_pixels() {
+    let buffer = Buffer::from_text("t", TEXT);
+    let stops = [rect(1, 0, 1, 2), rect(2, 1, 1, 0)];
+    let extra = Extra {
+        stops: &stops,
+        ..Extra::default()
+    };
+    let scene = scene_of(view(&buffer, extra));
+    let color = theme().foreground(Face::Field);
+    let sides: Vec<_> = (scene.rects().iter())
+        .filter(|rect| rect.color == color)
+        .map(|rect| (rect.position, rect.size))
+        .collect();
+    let ([one, _], [two, _]) = (row_px(1), row_px(2));
+    let boxes = |x: f32, y: f32, width: f32| {
+        [
+            ([x, y], [width, 1.0]),
+            ([x, y + ROW - 1.0], [width, 1.0]),
+            ([x, y], [1.0, ROW]),
+            ([x + width - 1.0, y], [1.0, ROW]),
+        ]
+    };
+    assert_eq!(
+        sides,
+        [boxes(8.0, one, 20.0), boxes(17.0, two, 3.0)].concat()
+    );
 }

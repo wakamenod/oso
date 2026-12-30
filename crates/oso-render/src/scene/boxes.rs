@@ -1,7 +1,8 @@
 //! The cursor boxes, outlines and thin lines a pane draws: the primary cursor's box, or a hollow
-//! one's sides, the other cursors' outlines (ADR 0091), a masked prompt's cursor cell, the
-//! divider between side by side windows (ADR 0112), a strike's line and the line under a link;
-//! and the panes that are shapes alone: a divider, an edge, a pill, signs, icons or a rule.
+//! one's sides, the other cursors' outlines (ADR 0091), those of a snippet's stops (ADR 0379), a
+//! masked prompt's cursor cell, the divider between side by side windows (ADR 0112), a strike's
+//! line and the line under a link; and the panes that are shapes alone: a divider, an edge, a
+//! pill, signs, icons or a rule.
 //!
 //! Must not depend on: `capture`, `paint` or a font backend.
 
@@ -130,6 +131,34 @@ pub(super) fn outline_others(
     {
         for side in outline(rect, line) {
             draws.fill(Some(side), Face::SecondaryCursor);
+        }
+    }
+}
+
+/// Draws the outlines of the stops of `view` not yet reached, over the glyphs and under every
+/// cursor (ADR 0379); an empty one's is three lines wide, over the edge its text would start at.
+pub(super) fn outline_stops(
+    draws: &mut Draws,
+    view: &TextView<'_>,
+    layout: &Layout,
+    metrics: CellMetrics,
+) {
+    let line = line_width(metrics);
+    let colour = draws.dimmed_foreground(Face::Field);
+    for cells in view.sprites.stops {
+        let shown = CellRect {
+            columns: cells.columns.max(1),
+            ..*cells
+        };
+        let Some(mut rect) = layout.cells_px(Some(view.screen), shown) else {
+            continue;
+        };
+        if cells.columns == 0 {
+            rect.x -= line;
+            rect.width = 3.0 * line;
+        }
+        for side in outline(rect, line) {
+            draws.fill_color(Some(side), colour);
         }
     }
 }

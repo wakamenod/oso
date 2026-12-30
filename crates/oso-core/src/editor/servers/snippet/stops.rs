@@ -94,6 +94,32 @@ impl Stops {
         self.whole.start <= offset && (offset < self.whole.end || offset <= self.current().end)
     }
 
+    /// The stops not yet reached, as they are in the text, each a part of its own: one with text
+    /// that the current one or one before it has too is left out, as its frame would cross theirs,
+    /// and so is an empty end after all of the text, which is no place to type in (ADR 0379).
+    pub(super) fn ahead(&self) -> Vec<Range<usize>> {
+        let current = self.current();
+        let last = self.stops.len() - 1;
+        let mut ahead: Vec<Range<usize>> = (self.stops.iter().enumerate())
+            .skip(self.at + 1)
+            .filter(|(_, stop)| !stop.gone)
+            .map(|(index, stop)| (index, stop.range.clone()))
+            .filter(|(index, stop)| *index != last || *stop != (self.whole.end..self.whole.end))
+            .map(|(_, stop)| stop)
+            .filter(|stop| stop.end <= current.start || current.end <= stop.start)
+            .collect();
+        ahead.sort_by_key(|stop| (stop.start, stop.end));
+        let mut end = 0;
+        ahead.retain(|stop| {
+            let apart = stop.start >= end;
+            if apart {
+                end = stop.end;
+            }
+            apart
+        });
+        ahead
+    }
+
     /// Goes to the next stop, or to where the snippet ends.
     pub(super) fn next(&mut self) -> Next {
         if self.at_last() {

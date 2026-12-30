@@ -7,6 +7,8 @@
 //! - Its name alone goes in with several cursors, where its opener follows already, inside a
 //!   stop of a snippet being filled in, and by a key not the popup's own, after which the typing goes
 //!   on.
+//! - While a snippet is filled in, `TAB` on an item that would change nothing goes on to the next
+//!   stop (ADR 0379).
 //! - The closer after its last stop is one that typing it steps over (ADR 0218).
 
 use std::ops::Range;
@@ -111,6 +113,60 @@ impl Editor {
         self.insert_part(Part::Whole)
     }
 
+    /// As [`Editor::completion_popup_insert`], but while a snippet is being filled in, an item whose
+    /// text is typed already only closes the popup, and the cursor goes on to the next stop
+    /// (ADR 0379).
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Editor::completion_popup_insert`].
+    pub fn completion_popup_insert_or_next(&mut self) -> Result<(), Option<EditError>> {
+        self.follow_completion_popup();
+        let typed = (self.servers.popup.as_ref())
+            .filter(|_| self.snippet_filling())
+            .and_then(|popup| self.typed_already(popup));
+        let Some((item, range)) = typed else {
+            return self.completion_popup_insert();
+        };
+        let Some(popup) = self.servers.popup.take() else {
+            return Err(None);
+        };
+        let (window, buffer) = self.current();
+        let (began, before) = (Some(buffer.undo_mark()), window.selections.clone());
+        let text = text_of(buffer.text(), range.clone());
+        // Its edits besides its own, such as an added `use` line, may still come.
+        let edit = Replacement { range, text: &text };
+        self.note_inserted(&popup, item, (began, before), &[edit]);
+        self.free_on_the_worker(Box::new(popup));
+        self.snippet_next();
+        Ok(())
+    }
+
+    /// The selected item of `popup` and what it would replace, if all it would put in is there
+    /// already: at the one cursor, with no edits besides its own known.
+    fn typed_already(&self, popup: &CompletionPopup) -> Option<(usize, Range<usize>)> {
+        let item = popup.matched.selected_item()?;
+        let insert = popup.inserts.get(item)?;
+        let (window, buffer) = self.current();
+        let one = window.selections.len() == 1;
+        let extra = popup.extras.get(item).is_some_and(Option::is_some);
+        let (_, range) = self.replaced(popup, insert)?;
+        let (new, fills) = self.going_in(insert, Part::Whole, range.end);
+        let same = one && !extra && !fills && text_of(buffer.text(), range.clone()) == new;
+        same.then_some((item, range))
+    }
+
+    /// Where the word `popup` completes starts, and what `insert` replaces at the primary cursor.
+    fn replaced(&self, popup: &CompletionPopup, insert: &Insert) -> Option<(usize, Range<usize>)> {
+        let cursor = self.window().selections.primary().cursor;
+        let at = |place: usize| popup.followed.get(place).copied();
+        let (ident, start) = (at(popup.ident)?, at(popup.start)?);
+        let range = (insert.range)
+            .and_then(|(from, to)| Some((at(from)?, at(to)?)))
+            .map_or(start..cursor, |(from, to)| from..to.max(cursor));
+        Some((ident, range))
+    }
+
     /// Inserts `part` of the popup's selected item, and closes it.
     pub(super) fn insert_part(&mut self, part: Part) -> Result<(), Option<EditError>> {
         self.follow_completion_popup();
@@ -148,16 +204,9 @@ impl Editor {
         let (window, buffer) = self.current();
         let text = buffer.text();
         let cursor = window.selections.primary().cursor;
-        let at = |place: usize| popup.followed.get(place).copied();
-        let (ident, start) = (at(popup.ident).ok_or(None)?, at(popup.start).ok_or(None)?);
-        let (from, to) = (insert.range)
-            .and_then(|(from, to)| Some((at(from)?, at(to)?)))
-            .map_or((start, cursor), |(from, to)| (from, to.max(cursor)));
-        let (new, fills) = self.going_in(insert, part, to);
-        let mut edits = vec![Replacement {
-            range: from..to,
-            text: new,
-        }];
+        let (ident, range) = self.replaced(popup, insert).ok_or(None)?;
+        let (new, fills) = self.going_in(insert, part, range.end);
+        let mut edits = vec![Replacement { range, text: new }];
         let word = text_of(text, ident..cursor);
         edits.extend(
             others_with_word(text, &window.selections, &word)

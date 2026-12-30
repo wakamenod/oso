@@ -17,7 +17,7 @@ use oso_platform::text::CellMetrics;
 use super::bands::fills_cells;
 use super::bars;
 use super::boxes::{Line, line_under, row_lines};
-use super::boxes::{fill_cursor, outline_others};
+use super::boxes::{fill_cursor, outline_others, outline_stops};
 use super::changes::draw_changes;
 use super::cut::{covered_and_cut, draw_cut};
 use super::highlight::RowCells;
@@ -57,6 +57,7 @@ pub(super) fn draw_text_pane<G: GlyphSource>(
     draws.cursor_box = None;
     draws.held -= held;
     // The cursors' boxes are over the lines, in their whole cells.
+    outline_stops(draws, view, unscrolled, metrics);
     outline_others(draws, view, unscrolled, metrics);
     underline_preedit(draws, view, &layout);
     if let Some(cells) = cursor {
