@@ -379,6 +379,7 @@ impl core::marker::StructuralPartialEq for oso_device::message::Named
 pub struct oso_device::message::Place
 impl oso_device::message::Place
 pub fn oso_device::message::Place::corner(self) -> oso_device::message::Point
+pub fn oso_device::message::Place::far_corner(self) -> oso_device::message::Point
 pub fn oso_device::message::Place::is_field(self) -> bool
 pub fn oso_device::message::Place::middle(self) -> oso_device::message::Point
 pub fn oso_device::message::Place::new(oso_device::message::Point, oso_device::message::Point, bool) -> core::option::Option<Self>

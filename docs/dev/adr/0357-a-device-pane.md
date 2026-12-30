@@ -1,7 +1,6 @@
 # 0357. A device pane: the iOS Simulator in a window
 
-- Status: Accepted (the author, 2026-12-25), steps 1 to 6 built, of step 7 the helper's part, the protocol and
-  the loan, not yet the look, step 8 not yet
+- Status: Accepted (the author, 2026-12-25), steps 1 to 7 built, step 8 not yet
 - Date: 2026-12-25
 
 ## Context
@@ -800,7 +799,7 @@ Lending a web page ([ADR 0206](0206-a-browser-in-a-pane-through-cef.md), B6c) is
 - **It ends** with `a` or `device-lend-end`, when the buffer is killed, the device goes off or is removed, the agent
   goes, the channel stops, or oso ends or restarts. `q`, another space and a hidden window do not end it. What an agent
   was waiting for ends with it, and is refused. oso says in the echo area that a loan ended if the person did not end
-  it.
+  it. After a restart the new oso does not say that a loan ended with the old one, as with a page's.
 - **The person sees it:** the header says `lent` before the name for as long as the loan lasts.
 
 **Looking:** the tool `device_look`, a read, with `what`: `picture`, `elements`, or both, which is what it gives

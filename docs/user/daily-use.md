@@ -1040,8 +1040,11 @@ device are orange. oso cannot tell whether a field is for a password.
   about ten seconds.
 - Agents cannot see the device or run these commands through oso. `a` lends the device to one agent, and the header
   says `lent` until you press `a` again, the device goes off, its buffer is killed, the agent leaves or oso restarts.
-  `*Device log*` lists the loans. An agent has one device at a time. In this version an agent has no tool yet that
-  looks at the device.
+  `*Device log*` lists the loans and each look. An agent has one device at a time.
+- An agent looks at the device you lent it with its tool `device_look`: at the picture, and at the names of what is on
+  the screen, never the value of a field as text. It may look while you type there too, and can then see a password's
+  last character, which iOS shows for a moment. It cannot tap or type. Lend an agent a simulator of its own, where you
+  are signed in to nothing private.
 
 Vue files (`.vue`) are read by TypeScript's own server, from TypeScript 7.1 on. The project needs the package
 `@vue/content-mapper`, named in its `tsconfig.json`:

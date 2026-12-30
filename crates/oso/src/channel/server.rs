@@ -500,6 +500,7 @@ where
         (Op::Session(call), Policy::Channel) => call.hold(),
         (Op::Browser(call), Policy::Channel) => call.hold(),
         (Op::Outline { .. }, Policy::Channel) => Hold::Outline,
+        (Op::DeviceLook(_), Policy::Channel) => Hold::Job(protocol::device::LOOK_WITHIN),
         (Op::MoveWait, Policy::Channel) => Hold::Job(protocol::MOVE_WAIT_WITHIN),
         (_, Policy::Channel) => Hold::Usual,
     };

@@ -147,7 +147,9 @@ impl App {
     fn lend_to_borrower(&mut self, buffer: BufferId, site: String, borrower: &Borrower) {
         match self.borrower_connection(borrower) {
             Some(connection) => self.ask_to_lend(buffer, site, connection, borrower.name.clone()),
-            None => self.editor.echo(not_connected(&borrower.name)),
+            None => {
+                (self.editor).echo(not_connected(&borrower.name, "look at oso's browser pages"))
+            }
         }
     }
 

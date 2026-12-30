@@ -409,11 +409,14 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   with no editor or thread in it, when a still is due, when the live picture runs, and what the header and the text say.
   `choose.rs` is the prompt, `asked.rs` lists and turns on simulators for the Flutter commands, `picture.rs` draws, and
   `carried.rs` takes the buffers over a restart. `lending.rs` holds the loans to agents: whom, by `agent/borrowers.rs`
-  as for a page, the question, and each end. The thread `oso-device-frames` (`live.rs`) owns `oso-device`'s `Lives`: it
+  as for a page, the question, and each end. `look.rs` answers an agent's `device_look` (`channel/protocol/device.rs`):
+  it finds the loan, and makes the answer on a thread, with the elements fenced by `app/fence.rs`, as a page's text is.
+  The thread `oso-device-frames` (`live.rs`) owns `oso-device`'s `Lives`: it
   looks for the helper and the Xcode, starts and stops the helpers, and writes each newest frame into a buffer of the
   GPU's (`oso_render::LiveFrames`). The UI thread (`frames.rs`) gets a handle to it, copies no pixel, and asks for a
   frame at every second refresh ([ADR 0258](adr/0258-frames-paced-by-the-display.md)). Each start has a number, its run,
-  by which a frame that comes after its device was hidden is known and dropped.
+  by which a frame that comes after its device was hidden is known and dropped. A look (`live/looks.rs`) holds the same
+  helper, or one of its own while no window shows the device.
 - **enghi** (`app/enghi.rs`, [ADR 0191](adr/0191-local-tools-and-services.md), step 4) is the
   client of the person's local wiki and GTD server. `app/enghi/api.rs` holds the calls of the first
   milestone and what an answer is taken to say; `app/enghi/route.rs` the pages oso opens. The
@@ -515,7 +518,7 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   context once CEF says it is ready (`Event::AgentReady`), with `[browser] agent_sites` given
   through `Cef::set_agent_sites`, and the hosts the person let agents open when one asked
   (`agent/start.rs`, kept by `agent/remembered.rs`) through `Cef::set_agent_hosts`; their text and their accessibility tree are read over
-  `Cef::devtools`, shaped on `oso-agent-read` and fenced (`agent/fence.rs`); its clicks,
+  `Cef::devtools`, shaped on `oso-agent-read` and fenced (`agent/fence.rs`, over `app/fence.rs`); its clicks,
   fields, scrolls and pictures (`agent/acting.rs`, B6b) are `oso-browser`'s fixed acts called
   on a node in an isolated world, never input events; and each act is a row of
   `*Browser log*`. A person's page lent to an agent (`agent/lending.rs`, B6c) keeps its

@@ -5,8 +5,10 @@
 
 use std::sync::{Arc, Mutex};
 
-use oso_device::message::Words;
+use oso_device::client::{Elements, Names};
+use oso_device::message::{Point, Words};
 
+use super::pictures::{See, helper};
 use super::*;
 
 const PHONE: &str = "0A1B2C3D-0000-4000-8000-00000000000A";
@@ -35,13 +37,19 @@ pub(super) struct Hands {
     forgets: usize,
     /// How its searches do.
     pub(super) searches: super::elements::tests::Searches,
+    /// How an agent's looks do.
+    pub(super) looks: super::looks::tests::Looks,
     /// Its helper reads nothing until this ends.
     held: Option<Receiver<()>>,
 }
 
 impl MadeUp {
-    fn new(state: State, newest: Option<u64>) -> Self {
+    pub(super) fn new(state: State, newest: Option<u64>) -> Self {
         Self(Arc::new(Mutex::new((state, newest))), Arc::default())
+    }
+
+    pub(super) fn is(&self, state: State, newest: Option<u64>) {
+        *self.0.lock().unwrap() = (state, newest);
     }
 }
 
@@ -107,6 +115,18 @@ impl Pictures for MadeUp {
     fn leave_elements(&self, search: u32) {
         self.1.lock().unwrap().searches.left.push(search);
     }
+
+    fn find_names(&self) -> Option<u32> {
+        self.1.lock().unwrap().looks.find()
+    }
+
+    fn names(&self, look: u32) -> Option<Names> {
+        self.1.lock().unwrap().looks.names(look)
+    }
+
+    fn leave_names(&self, look: u32) {
+        self.1.lock().unwrap().looks.left.push(look);
+    }
 }
 
 /// A thread with a device that shows, whose images are the first byte of each frame.
@@ -116,6 +136,8 @@ pub(super) struct Test {
     /// How many buffers are free.
     free: Arc<Mutex<usize>>,
     pub(super) told: Receiver<(u64, Came<u8>)>,
+    /// What looks saw, by their numbers.
+    pub(super) saw: Receiver<(u64, Result<Sight, Blind>)>,
     forgets: Forgets,
 }
 
@@ -134,6 +156,7 @@ impl Test {
     fn with(picture: MadeUp, start: impl FnOnce() -> Start + Send + 'static) -> Self {
         let (orders, queue) = channel();
         let (say, told) = channel();
+        let (sees, saw) = channel();
         let forgets = Forgets::default();
         let its = Arc::clone(&forgets);
         std::thread::spawn(move || {
@@ -141,13 +164,18 @@ impl Test {
                 assert_eq!(udid, phone());
                 let _ = say.send((run, came));
             });
-            Serving::new(start(), tell, its).run(&queue);
+            let seen = Box::new(move |udid, number, sight| {
+                assert_eq!(udid, phone());
+                let _ = sees.send((number, sight));
+            });
+            Serving::new(start(), (tell, seen), its).run(&queue);
         });
         Self {
             orders,
             picture,
             free: Arc::new(Mutex::new(3)),
             told,
+            saw,
             forgets,
         }
     }
@@ -163,8 +191,8 @@ impl Test {
         self.orders.send(Order::Show { udid, run, write }).unwrap();
     }
 
-    fn is(&self, state: State, newest: Option<u64>) {
-        *self.picture.0.lock().unwrap() = (state, newest);
+    pub(super) fn is(&self, state: State, newest: Option<u64>) {
+        self.picture.is(state, newest);
         self.orders.send(Order::Look).unwrap();
     }
 

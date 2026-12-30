@@ -36,6 +36,7 @@ mod keys;
 mod lending;
 mod letters;
 mod live;
+mod look;
 #[cfg(feature = "dev")]
 mod made_up;
 mod paste;
@@ -72,6 +73,7 @@ pub(in crate::app) struct Devices {
     keys: keys::Keys,
     hints: hints::Hints,
     lending: lending::Lending,
+    looks: look::Looks,
     pasting: Option<paste::Pasting>,
     /// The person agreed to it as they left.
     shut_down_at_exit: bool,
@@ -344,6 +346,12 @@ impl App {
                     return;
                 }
             }
+            Told::Looked(udid, number, saw) => {
+                if !self.device_looked(&udid, number, saw) {
+                    return;
+                }
+            }
+            Told::Answer(number, answer) => return self.device_look_answered(number, answer),
             Told::Listed(list) => self.devices_listed(list),
             Told::TurnedOn(udid) => match self.devices.of_udid(&udid) {
                 Some(shown) => shown.turned_on = true,

@@ -15,32 +15,33 @@
 //!   told, and no key.
 //! - What can be pressed on a device is searched for by its helper (step 5): what comes of it is told
 //!   once, by the number of the search.
+//! - An agent's look at a device lent to it holds the same picture, or starts one of its own (step
+//!   7, [`looks`]).
 //! - Each picture asked for has a number, a `run`, which what is told of it names: what comes
 //!   after its device was hidden is known by it.
 
-use std::ffi::OsString;
-use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 pub(super) use oso_device::client::End;
-use oso_device::client::{Elements, Frame, Live, Lives, State, Why};
+use oso_device::client::{State, Why};
 use oso_device::limits::FIRST_FRAME;
-use oso_device::message::{Button, Finger, Point, Typed};
-use oso_platform::process::Executable;
+use oso_device::message::{Button, Finger, Typed};
 use oso_render::{LiveFrames, LiveImage, NotWritten};
 
 use super::simctl::Udid;
 use super::touch::Sent;
 use elements::Search;
 pub(super) use elements::{Press, Seen};
+pub(super) use looks::{Ask, Blind, Sight, Unseen};
+use pictures::{Pictures, Start, helpers};
 
 mod elements;
+mod looks;
+mod pictures;
 
-/// The helper's name, beside oso.
-const HELPER: &str = "oso-device-helper";
 /// Whether `order` is another move of the finger that `before` moved, in whose place it goes.
 fn follows<I>(before: &Sent, order: &Order<I>) -> bool {
     matches!(order, Order::Touch(sent) if sent.finger == Finger::Moves
@@ -125,6 +126,10 @@ enum Order<I> {
     Forget(Udid, u64),
     /// For the search of what can be pressed of this number, on the device of this run.
     Search(Udid, u64, u64, Press),
+    /// An agent looks at a device.
+    LookAt(Ask),
+    /// The look of this number is over.
+    LeaveLook(u64),
     /// There is news of a helper, or a buffer is free.
     Look,
     Leave,
@@ -148,19 +153,26 @@ pub(super) struct Frames(Sender<Order<LiveImage>>, Forgets);
 type Forgets = Arc<AtomicU64>;
 
 impl Frames {
-    /// Starts the thread, which gives what comes, with its device and run, to `tell`.
+    /// Starts the thread, which gives what comes, with its device and run, to `tell`, and what an
+    /// agent's look saw, with its device and number, to `seen`.
     ///
     /// # Errors
     ///
     /// If the thread could not start.
-    pub(super) fn start(tell: impl Fn(Udid, u64, Came) + Send + 'static) -> std::io::Result<Self> {
+    pub(super) fn start(
+        tell: impl Fn(Udid, u64, Came) + Send + 'static,
+        seen: impl Fn(Udid, u64, Result<Sight, Blind>) + Send + 'static,
+    ) -> std::io::Result<Self> {
         let (orders, queue) = channel();
         let news = orders.clone();
         let forgets = Forgets::default();
         let forgot = Arc::clone(&forgets);
         std::thread::Builder::new()
             .name("oso-device-frames".into())
-            .spawn(move || Serving::new(helpers(news), Box::new(tell), forgot).run(&queue))?;
+            .spawn(move || {
+                let tells = (Box::new(tell) as Tell<_>, Box::new(seen) as Told);
+                Serving::new(helpers(news), tells, forgot).run(&queue);
+            })?;
         Ok(Self(orders, forgets))
     }
 
@@ -201,6 +213,15 @@ impl Frames {
         let _ = self.0.send(Order::Search(udid, run, number, press));
     }
 
+    /// An agent looks at a device, shown or not.
+    pub(super) fn look_at(&self, ask: Ask) {
+        let _ = self.0.send(Order::LookAt(ask));
+    }
+
+    pub(super) fn leave_look(&self, number: u64) {
+        let _ = self.0.send(Order::LeaveLook(number));
+    }
+
     pub(super) fn forget(&self, udid: Udid, run: u64) {
         self.1.fetch_add(1, Ordering::Release);
         let _ = self.0.send(Order::Forget(udid, run));
@@ -211,133 +232,6 @@ impl Drop for Frames {
     fn drop(&mut self) {
         let _ = self.0.send(Order::Leave);
     }
-}
-
-/// Who looks at a frame: its version, its size, the bytes of a row, and its rows.
-type See<'a> = dyn FnMut(u64, (u32, u32), u32, &[u8]) + 'a;
-
-/// A device's live picture, as the thread reads it: [`Live`], or a test's.
-trait Pictures {
-    fn state(&self) -> State;
-    /// Gives the newest frame to `look`.
-    fn newest(&self, look: &mut See<'_>);
-    fn hands(&self) -> Option<bool>;
-    fn touch(&self, finger: Finger, at: Point);
-    fn press(&self, button: Button);
-    fn key(&self, key: Typed);
-    /// How many keys the helper that runs is not done with.
-    fn keys_wait(&self) -> u64;
-    fn forget_keys(&self);
-    fn find_elements(&self) -> Option<u32>;
-    fn elements(&self, search: u32) -> Option<Elements>;
-    fn look_at(&self, search: u32, at: u16) -> bool;
-    fn look(&self, search: u32) -> Option<elements::Look>;
-    fn leave_elements(&self, search: u32);
-}
-
-impl Pictures for Live {
-    fn state(&self) -> State {
-        self.state()
-    }
-
-    fn newest(&self, look: &mut See<'_>) {
-        if let Some(frame) = self.newest() {
-            let frame: &Frame = &frame;
-            let layout = frame.layout();
-            let size = (layout.width(), layout.height());
-            look(frame.version(), size, layout.stride(), frame.pixels());
-        }
-    }
-
-    fn hands(&self) -> Option<bool> {
-        self.hands()
-    }
-
-    // One that is not sent finds a helper that ended, which is told of itself.
-    fn touch(&self, finger: Finger, at: Point) {
-        self.touch(finger, at);
-    }
-
-    fn press(&self, button: Button) {
-        self.press(button);
-    }
-
-    fn key(&self, key: Typed) {
-        self.key(key);
-    }
-
-    fn keys_wait(&self) -> u64 {
-        self.keys_wait()
-    }
-
-    fn forget_keys(&self) {
-        self.forget_keys();
-    }
-
-    fn find_elements(&self) -> Option<u32> {
-        self.find_elements()
-    }
-
-    fn elements(&self, search: u32) -> Option<Elements> {
-        self.elements(search)
-    }
-
-    fn look_at(&self, search: u32, at: u16) -> bool {
-        self.look_at(search, at)
-    }
-
-    fn look(&self, search: u32) -> Option<elements::Look> {
-        self.look(search)
-    }
-
-    fn leave_elements(&self, search: u32) {
-        self.leave_elements(search);
-    }
-}
-
-/// Starts a device's helper, or says why there is none.
-type Start = Box<dyn FnMut(&Udid) -> Result<Box<dyn Pictures>, Ended>>;
-
-/// Starts the helpers with the program beside oso, whose news go to `news`.
-fn helpers<I: Send + 'static>(news: Sender<Order<I>>) -> Start {
-    let mut lives: Option<Lives> = None;
-    Box::new(move |udid| {
-        let lives = match &mut lives {
-            Some(lives) => lives,
-            none => {
-                let news = news.clone();
-                none.insert(Lives::new(helper().ok_or(Ended::NoHelper)?, move |_| {
-                    let _ = news.send(Order::Look);
-                }))
-            }
-        };
-        let xcode: OsString = (crate::app::servers::developer_dir())
-            .ok_or(Ended::NoXcode)?
-            .into();
-        Ok(Box::new(lives.live(udid.as_str(), &xcode)))
-    })
-}
-
-/// The helper beside oso's executable, where links lead.
-fn helper() -> Option<Executable> {
-    let path = match dev_helper() {
-        Some(path) => path,
-        None => (std::env::current_exe().ok()?.canonicalize().ok()?).with_file_name(HELPER),
-    };
-    path.is_file()
-        .then(|| Executable::absolute(path).ok())
-        .flatten()
-}
-
-/// A dev build's end-to-end flow's stand-in helper, at the path `OSO_DEV_DEVICE_HELPER` names.
-#[cfg(feature = "dev")]
-fn dev_helper() -> Option<PathBuf> {
-    std::env::var_os("OSO_DEV_DEVICE_HELPER").map(PathBuf::from)
-}
-
-#[cfg(not(feature = "dev"))]
-fn dev_helper() -> Option<PathBuf> {
-    None
 }
 
 /// A device that shows.
@@ -400,32 +294,37 @@ impl<I> Feed<I> {
 }
 
 type Tell<I> = Box<dyn Fn(Udid, u64, Came<I>)>;
+/// Tells what a look saw.
+type Told = Box<dyn Fn(Udid, u64, Result<Sight, Blind>)>;
 
 /// What the thread works with.
 struct Serving<I> {
     start: Start,
     tell: Tell<I>,
+    seen: Told,
     feeds: Vec<Feed<I>>,
+    looking: Vec<looks::Looking>,
     forgets: Forgets,
 }
 
 impl<I> Serving<I> {
-    fn new(start: Start, tell: Tell<I>, forgets: Forgets) -> Self {
+    fn new(start: Start, (tell, seen): (Tell<I>, Told), forgets: Forgets) -> Self {
         Self {
             start,
             tell,
+            seen,
             forgets,
             feeds: Vec::new(),
+            looking: Vec::new(),
         }
     }
 
     fn run(&mut self, queue: &Receiver<Order<I>>) {
-        let mut waits = false;
+        let mut waits: Option<Duration> = None;
         loop {
-            let first = if waits {
-                queue.recv_timeout(LOOK)
-            } else {
-                queue.recv().map_err(RecvTimeoutError::from)
+            let first = match waits {
+                Some(wait) => queue.recv_timeout(wait),
+                None => queue.recv().map_err(RecvTimeoutError::from),
             };
             let first = match first {
                 Ok(order) => Some(order),
@@ -476,6 +375,8 @@ impl<I> Serving<I> {
                     }
                     Order::Show { udid, run, write } => self.show(udid, run, write),
                     Order::Hide(udid) => self.feeds.retain(|feed| feed.udid != udid),
+                    Order::LookAt(ask) => self.looks_at(ask, Instant::now()),
+                    Order::LeaveLook(number) => self.leaves_look(number),
                     Order::Look => {}
                     Order::Leave => return,
                 }
@@ -483,7 +384,12 @@ impl<I> Serving<I> {
             if let Some(last) = moves {
                 self.touch(&last);
             }
-            waits = self.look();
+            let buffer = self.look().then_some(LOOK);
+            let now = Instant::now();
+            let over = self.look_on(now);
+            waits = (over.map(|at| at.saturating_duration_since(now)).into_iter())
+                .chain(buffer)
+                .min();
         }
     }
 

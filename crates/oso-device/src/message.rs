@@ -138,6 +138,14 @@ impl Place {
         }
     }
 
+    /// Its right lower corner.
+    pub fn far_corner(self) -> Point {
+        Point {
+            x: self.right,
+            y: self.bottom,
+        }
+    }
+
     /// Its middle, where it is pressed.
     pub fn middle(self) -> Point {
         Point {

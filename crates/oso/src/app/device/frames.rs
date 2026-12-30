@@ -8,13 +8,14 @@ use std::time::Instant;
 
 use oso_device::message::{Button, Typed};
 
-use super::live::{Came, Frames, Press, why};
+use super::live::{Ask, Came, Frames, Press, why};
 use super::picture::live_id;
 use super::shown::{Due, Shown, Watch};
 use super::simctl::Udid;
 use super::touch::Sent;
 use super::worker::Told;
 use super::{App, Done, UserEvent, clock};
+use crate::app::Waker;
 
 /// The frames' thread and what is asked of it.
 #[derive(Default)]
@@ -64,6 +65,42 @@ impl Live {
         }
     }
 
+    /// An agent looks at a device, whether a window shows it or not. Whether the thread is there.
+    pub(super) fn look_at(&mut self, ask: Ask, waker: &Waker) -> bool {
+        let frames = self.frames(waker);
+        if let Some(frames) = frames {
+            frames.look_at(ask);
+        }
+        frames.is_some()
+    }
+
+    /// The look of this number is over.
+    pub(super) fn leave_look(&self, number: u64) {
+        if let Some(frames) = &self.frames {
+            frames.leave_look(number);
+        }
+    }
+
+    /// The thread, started at the first need of it.
+    fn frames(&mut self, waker: &Waker) -> Option<&Frames> {
+        if self.frames.is_none() {
+            let (told, seen) = (waker.clone(), waker.clone());
+            let started = Frames::start(
+                move |udid, run, came| {
+                    let _ = told.send(UserEvent::Device(Done(Told::Live(udid, run, came))));
+                },
+                move |udid, number, saw| {
+                    let _ = seen.send(UserEvent::Device(Done(Told::Looked(udid, number, saw))));
+                },
+            );
+            match started {
+                Ok(frames) => self.frames = Some(frames),
+                Err(e) => log::warn!("The live pictures' thread could not start: {e}"),
+            }
+        }
+        self.frames.as_ref()
+    }
+
     /// The keys that device has not begun are dropped.
     pub(super) fn forget(&self, udid: Udid, run: u64) {
         if let Some(frames) = &self.frames {
@@ -107,29 +144,17 @@ impl App {
             return;
         };
         let (live, shown) = (&mut self.devices.live, &mut self.devices.shown[at]);
-        let frames = match &live.frames {
-            Some(frames) => frames,
-            None => {
-                let waker = self.waker.clone();
-                let started = Frames::start(move |udid, run, came| {
-                    let _ = waker.send(UserEvent::Device(Done(Told::Live(udid, run, came))));
-                });
-                match started {
-                    Ok(frames) => live.frames.insert(frames),
-                    Err(e) => {
-                        log::warn!("The live pictures' thread could not start: {e}");
-                        shown.watch = Watch::Ended;
-                        return;
-                    }
-                }
-            }
-        };
         live.runs += 1;
+        let run = live.runs;
+        let Some(frames) = live.frames(&self.waker) else {
+            shown.watch = Watch::Ended;
+            return;
+        };
         let freed = frames.freed();
-        let id = live_id(live.runs, shown.buffer);
+        let id = live_id(run, shown.buffer);
         let buffers = view.render_state.live_frames(id, move || freed.say());
-        frames.show(shown.udid.clone(), live.runs, buffers);
-        shown.watched(live.runs, now);
+        frames.show(shown.udid.clone(), run, buffers);
+        shown.watched(run, now);
     }
 
     /// Something came of the device's live picture `run`. Whether what the editor knows changed.

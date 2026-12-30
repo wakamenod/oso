@@ -7,7 +7,7 @@ use serde_json::{Map, Value, json};
 
 use super::super::wire::short;
 use super::{INSTRUCTIONS, MCP_VERSIONS};
-use super::{browser_tools, session_tools};
+use super::{browser_tools, device_tools, session_tools};
 use std::borrow::Cow;
 
 /// The channel's method and parameters for the tool `name`.
@@ -42,20 +42,23 @@ pub(super) fn channel_request(
         "change" => ("run", run("change")?),
         "open" => ("open", only(&["path", "line"])?),
         "cancel" => ("cancel", only(&[])?),
-        _ => match session_tools::method(name).or_else(|| browser_tools::method(name)) {
-            // A session tool is the channel's method of its name (ADR 0121), and so is a
-            // browser tool (ADR 0206, B6a).
+        _ => match session_tools::method(name)
+            .or_else(|| browser_tools::method(name))
+            .or_else(|| device_tools::method(name))
+        {
+            // A session tool is the channel's method of its name (ADR 0121), and so are a
+            // browser tool (ADR 0206, B6a) and the device tool (ADR 0357).
             Some((method, names)) => (method, only(names)?),
             None => return Err(format!("no tool {:?}", short(name))),
         },
     })
 }
 
-/// The result of the tool `name` from the channel's `result`: as text, or for `screenshot` and
-/// `browser_screenshot`, its picture as an image, with the rest as text beside it.
+/// The result of the tool `name` from the channel's `result`: as text, or for `screenshot`,
+/// `browser_screenshot` and `device_look`, its picture as an image, with the rest as text beside it.
 pub(super) fn result(name: &str, mut result: Value) -> Value {
     let mime = match name {
-        "screenshot" => "image/png",
+        "screenshot" | "device_look" => "image/png",
         "browser_screenshot" => "image/jpeg",
         // The frame's text and a file's outline as they are, not as a JSON string (ADR 0294).
         "screen" | "outline" => {
@@ -150,6 +153,9 @@ pub(super) fn tools(asks: bool) -> Value {
     tools.extend(session_tools::reading());
     if BROWSER {
         tools.extend(browser_tools::reading());
+    }
+    if device_tools::DEVICES {
+        tools.extend(device_tools::reading());
     }
     tools.extend(acting_tools());
     tools.extend(session_tools::acting());
