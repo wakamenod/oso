@@ -178,6 +178,7 @@ impl Editor {
         {
             list.drawn = selected;
         }
+        self.drop_still_finding();
     }
 
     /// What is typed in the list, while it is the innermost prompt, and whether a row matches it, or
@@ -213,6 +214,9 @@ impl Editor {
     pub(super) fn answer_references(&mut self, typed: bool) -> Option<Result<(), PromptError>> {
         let list = self.listed_references()?;
         let Some(at) = self.selected_reference().filter(|_| !typed) else {
+            if !typed && self.says_still_finding() {
+                return Some(Err(PromptError::Invalid));
+            }
             self.leave_references();
             return Some(Ok(()));
         };

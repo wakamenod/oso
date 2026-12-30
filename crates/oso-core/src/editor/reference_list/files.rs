@@ -49,6 +49,9 @@ pub struct FilePut {
     pub attaches: bool,
 }
 
+/// What an answer with no row selected says while files are still being found.
+const STILL_FINDING: &str = "Still finding files";
+
 impl Editor {
     /// Asks for the walk of `files` for the list `prompt`, whose names are those of `rows`.
     pub(super) fn walk_references(
@@ -82,6 +85,25 @@ impl Editor {
         let list = (self.reference_list.as_mut()).filter(|list| list.host == Some(host));
         if let Some(files) = list.and_then(|list| list.files.as_mut()) {
             files.mentions = reads;
+        }
+    }
+
+    /// An answer came with no row selected: if a file still being found may match, says so, and the
+    /// list stays.
+    pub(super) fn says_still_finding(&mut self) -> bool {
+        let finding = self.project_files_pending();
+        if finding {
+            self.prompt_says(STILL_FINDING);
+        }
+        finding
+    }
+
+    /// Takes [`STILL_FINDING`] away once a row can be taken, or all files were found.
+    pub(super) fn drop_still_finding(&mut self) {
+        let over = self.selected_reference().is_some() || !self.project_files_pending();
+        let said = self.prompt().and_then(|prompt| prompt.message());
+        if over && self.lists_references() && said == Some(STILL_FINDING) {
+            self.clear_prompt_message();
         }
     }
 

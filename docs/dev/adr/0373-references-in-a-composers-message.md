@@ -95,6 +95,7 @@ debugger in the project of that file:
 - **What is typed in it goes to the draft whenever it closes with nothing chosen,** `C-g` included.
 - It closes by itself once a name is typed whole and ended, or once nothing matches and a character comes that goes on no path.
 - **No `RET` takes a row that was not drawn as the selected one.** The list then stays, and shows the row.
+- **A `RET` with no match while the project's files are still being found leaves the list open,** and it says "Still finding files".
 - A name with nothing behind it is listed faint, with its reason, and is not taken.
 
 ### 6. The project's files
