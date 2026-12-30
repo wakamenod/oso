@@ -1,8 +1,8 @@
 //! What few candidates have, boxed apart so that the rest stay small: their text composed for
 //! migemo, a name they are also matched by (ADR 0116, ADR 0136), the group they show in
 //! (ADR 0313), what a row that picks a file or a buffer says (ADR 0330), a text drawn in a
-//! column of its own that input matches too, as a session's repository (ADR 0332), and a row's
-//! mark in a list that marks rows (ADR 0333).
+//! column of its own that input matches too, as a session's repository (ADR 0332), a row's
+//! mark in a list that marks rows (ADR 0333), and whether a row shows whole while it is selected (ADR 0361).
 //!
 //! Must not depend on: `editor` or `minibuffer`; a candidate is strings alone.
 
@@ -31,6 +31,8 @@ pub(super) struct Rare {
     /// It shows only once something is typed, as an older session does in the float `claude`
     /// opens, whose row `N older` stands for it until then (ADR 0333).
     shown_by_input: bool,
+    /// While it is selected it shows whole, on as many lines as that takes (ADR 0361).
+    whole: bool,
 }
 
 impl Rare {
@@ -44,6 +46,7 @@ impl Rare {
             aside: self.aside.as_ref().map(Candidate::duplicate),
             checked: self.checked,
             shown_by_input: self.shown_by_input,
+            whole: self.whole,
         }
     }
 
@@ -57,6 +60,7 @@ impl Rare {
             aside: None,
             checked: false,
             shown_by_input: false,
+            whole: false,
         })
     }
 
@@ -70,6 +74,7 @@ impl Rare {
             aside: None,
             checked: false,
             shown_by_input: false,
+            whole: false,
         })
     }
 }
@@ -159,6 +164,23 @@ impl Candidate {
     /// Whether it shows only once something is typed.
     pub(crate) fn waits_for_input(&self) -> bool {
         self.rare.as_ref().is_some_and(|rare| rare.shown_by_input)
+    }
+
+    /// The same, with its text whole and its annotation below it while it is selected, where one row has no
+    /// room for both: the person agrees to what they say (ADR 0361).
+    #[must_use]
+    pub fn whole_when_selected(self) -> Self {
+        let mut rare = self.rare.unwrap_or_else(Rare::none);
+        rare.whole = true;
+        Self {
+            rare: Some(rare),
+            ..self
+        }
+    }
+
+    /// Whether it shows whole while it is selected.
+    pub(crate) fn is_whole_when_selected(&self) -> bool {
+        self.rare.as_ref().is_some_and(|rare| rare.whole)
     }
 
     /// Whether it is marked.

@@ -26,6 +26,8 @@ use cut::rows_of;
 pub use cut::{cells_of, cut_halves, cut_middle, cut_to, fit_message, mask};
 pub use picked::{PickedRows, Piece, Tone};
 pub(crate) use read::{DateRead, Offer, OfferedBy};
+pub use whole::{WholeNote, WholeRow, whole_row};
+pub(crate) use whole::{lines_below, most_lines_below};
 
 use crate::buffer::BufferId;
 use crate::complete::Candidates;
@@ -43,6 +45,7 @@ mod keys;
 mod picked;
 mod read;
 mod redacted;
+mod whole;
 
 pub(crate) use draft::{MAX_DRAFT_ROWS, growing_layout, label_columns, most_rows, rows_taken};
 pub(crate) use history::Histories;
