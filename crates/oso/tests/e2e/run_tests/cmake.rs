@@ -40,7 +40,12 @@ fn a_cmake_project_is_built_and_then_its_tests_run() {
     flow.app.send_keys("RET");
     flow.ran(&[build, tests]);
     flow.app
-        .wait_for("the failures' window", |state| windows(state) == 2);
+        .wait_for("the run's window", |state| windows(state) == 2);
+    // The failures take the output's place only once the run has ended; a cursor moved in it before keeps it.
+    flow.app.send_keys("C-x o");
+    flow.app
+        .wait_for("the run's end", |state| state["buffer"]["name"] == TESTS);
+    flow.app.send_keys("C-x o");
     flow.app.send_keys("M-<");
     flow.app.send_keys("C-x `");
     flow.at("the failure's line", "sums.c", 2);
@@ -52,6 +57,9 @@ fn a_cmake_project_is_built_and_then_its_tests_run() {
     flow.scratch.write("broken", b"");
     flow.app.send_keys("C-c c a");
     flow.ran(&[build, tests, build]);
+    // The stand-in looks for that file after it said that it was asked.
+    flow.app
+        .wait_for("the end", |state| state["modeline"].is_null());
     // The next run shows that no test followed that one.
     std::fs::remove_file(flow.scratch.path().join("broken")).unwrap();
     flow.app.send_keys("C-c c a");

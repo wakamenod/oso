@@ -77,6 +77,20 @@ fn a_command_gets_the_file_and_the_whole_name_and_runs_at_the_root() {
     assert_eq!(asked(&run, "x.rs", Mode::Rust, Which::File(&[])), None);
 }
 
+/// As Gradle, Maven and `swift test` say a test in a class in another.
+#[test]
+fn a_whole_name_is_as_the_language_s_tools_say_it() {
+    let one = test(&["Sums", "Inner"], "adds two", false);
+    for (mode, name) in [
+        (Mode::Java, "Sums$Inner.adds two"),
+        (Mode::Kotlin, "Sums$Inner.adds two"),
+        (Mode::Swift, "Sums/Inner/adds two"),
+        (Mode::Rust, "Sums::Inner::adds two"),
+    ] {
+        assert_eq!(super::whole_name(&one, mode), name);
+    }
+}
+
 /// What a file's path or a test's name says is never read again, nor as an option.
 #[test]
 fn what_is_put_in_is_neither_read_again_nor_an_option() {

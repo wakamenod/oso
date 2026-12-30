@@ -87,9 +87,14 @@ pub(super) fn row(
 
 /// The name of `test` with what is around it in the file, as a tool of `mode`'s language says it.
 fn whole_name(test: &NamedTest, mode: Mode) -> String {
+    // As their tools say a class in another, and its method.
+    if matches!(mode, Mode::Java | Mode::Kotlin) {
+        return format!("{}.{}", test.modules.join("$"), test.name);
+    }
     let between = match mode {
         Mode::Rust | Mode::Python => "::",
         Mode::Ruby if !test.call => "#",
+        Mode::Swift => "/",
         _ => " ",
     };
     let names: Vec<&str> = (test.modules.iter().chain([&test.name]))

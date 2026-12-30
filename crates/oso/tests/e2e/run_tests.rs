@@ -312,6 +312,10 @@ fn the_failures_take_the_output_s_place_and_the_code_follows_them() {
     flow.ran(&["test --lib", "test --lib"]);
     flow.app.send_keys("C-x o");
     flow.at("the tests that passed", TESTS, 0);
+    // From here all of the project's run too, though the window has no file.
+    flow.app.send_keys("C-c c a");
+    let all = "test --workspace --no-fail-fast";
+    flow.ran(&["test --lib", "test --lib", all]);
 }
 
 #[test]

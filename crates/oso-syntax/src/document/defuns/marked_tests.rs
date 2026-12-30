@@ -114,6 +114,60 @@ fn a_swift_test_is_one_of_either_library() {
     assert_eq!(tests_in(&document, Mode::Swift), found);
 }
 
+/// One that an annotation says is a test, in a class and not in an interface, whose tests run by another's name.
+#[test]
+fn a_java_test_is_a_method_that_an_annotation_says_is_one() {
+    let text = "package a.b;\nimport org.junit.jupiter.api.*;\n\
+                class SumsTest {\n  @Test void adds() {}\n  /** Says. */\n  @Disabled(\"slow\")\n  @Test\n  // And.\n  public void marked() throws Exception {}\n\
+                \x20 @org.junit.Test(expected = X.class) public void whole() {}\n\
+                \x20 @ParameterizedTest @ValueSource(ints = {1, 2}) void each(int n) {}\n\
+                \x20 @RepeatedTest(3) void again() {}\n  @TestFactory Stream<DynamicTest> made() { return null; }\n\
+                \x20 @BeforeEach void setUp() {}\n  @Tested void no() {}\n  void testNo() {}\n  @Test int field;\n\
+                \x20 @Nested class Inner { @Test void deep() {} }\n\
+                \x20 void helper() { new Object() { @Test void never() {} }; }\n\
+                \x20 // @Test void commented() {}\n  String s = \"@Test void text() {}\";\n}\n\
+                interface Shared { @Test default void shared() {} }\n\
+                record R(int n) { @Test void inRecord() {} }\n";
+    let document = highlighted(Language::Java, text);
+    let found = [
+        "SumsTest::adds",
+        "SumsTest::marked",
+        "SumsTest::whole",
+        "SumsTest::each",
+        "SumsTest::again",
+        "SumsTest::made",
+        "SumsTest::Inner::deep",
+        "R::inRecord",
+    ];
+    assert_eq!(tests_in(&document, Mode::Java), found);
+}
+
+#[test]
+fn a_kotlin_test_is_a_function_of_a_class_that_an_annotation_says_is_one() {
+    let text = "package a.b\nimport kotlin.test.Test\n\
+                class SumsTest {\n  @Test fun adds() {}\n  @Test\n  fun `adds two`() = check(true)\n\
+                \x20 /** Says. */\n  @Ignore(\"slow\") @Test\n  // And.\n  internal suspend fun marked() {}\n\
+                \x20 @org.junit.Test(expected = X::class) fun whole() {}\n\
+                \x20 @ParameterizedTest @ValueSource(ints = [1, 2]) fun each(n: Int) {}\n\
+                \x20 @[Test Slow] fun listed() {}\n  @BeforeTest fun setUp() {}\n  fun testNo() {}\n  @Test val no = 1\n\
+                \x20 @Nested inner class Inner { @Test fun deep() {} }\n\
+                \x20 fun helper() { @Test fun never() {} }\n  // @Test fun commented() {}\n  val s = \"@Test fun text() {}\"\n}\n\
+                @Test fun top() {}\ninterface Shared { @Test fun shared() {} }\n\
+                object Single { @Test fun one() {} }\n";
+    let document = highlighted(Language::Kotlin, text);
+    let found = [
+        "SumsTest::adds",
+        "SumsTest::adds two",
+        "SumsTest::marked",
+        "SumsTest::whole",
+        "SumsTest::each",
+        "SumsTest::listed",
+        "SumsTest::Inner::deep",
+        "Single::one",
+    ];
+    assert_eq!(tests_in(&document, Mode::Kotlin), found);
+}
+
 /// Puts `put` in place of `find` in `document`, and highlights that.
 fn after(document: &mut Document, find: &str, put: &str) {
     let start = document.text.to_string().find(find).unwrap();

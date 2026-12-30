@@ -134,7 +134,10 @@ impl App {
             }
         };
         // All of them can be asked for where no file shows.
-        let file = path.unwrap_or_else(|| self.editor.process_directory(buffer).join("-"));
+        let file = path.unwrap_or_else(|| {
+            let last = self.editor.run_command(&root).map(|(last, ..)| last);
+            asked_from(&root, &self.editor.process_directory(buffer), last).join("-")
+        });
         let trusted = self.trusted_roots();
         let flutter = self.configuration.flutter().clone();
         // The person's own command is for a run: the debugger needs the program that cargo names.
@@ -262,6 +265,14 @@ fn has_tests(path: &Path) -> bool {
         end,
         Some("rs" | "go" | "py" | "rb" | "dart" | "swift" | "hs")
     ) || node::is_script(path)
+}
+
+/// Where all tests of `root` are asked for from a buffer with no file that stands in `directory`. One of the
+/// runs' stands in none of its own, only where oso started: that is where the `last` command of `root` ran.
+fn asked_from(root: &Path, directory: &Path, last: Option<&Path>) -> PathBuf {
+    let inside = [Some(directory), last];
+    let found = (inside.into_iter().flatten()).find(|directory| directory.starts_with(root));
+    found.unwrap_or(root).to_path_buf()
 }
 
 /// `cursor`, or where the text of its line begins if only blanks are before that: at the start of a

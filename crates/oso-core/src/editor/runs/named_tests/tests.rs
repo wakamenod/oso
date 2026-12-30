@@ -91,6 +91,35 @@ fn an_extension_holds_tests_in_swift_alone() {
     );
 }
 
+/// JUnit runs a method of a class, and Kotlin's names in backquotes are said with none.
+#[test]
+fn a_test_of_java_s_and_kotlin_s_is_in_a_class() {
+    let text = "class A { class `B c` { fun `adds two`() {} } } fun `top one`() {}";
+    let mut found = vec![
+        part(
+            text,
+            "class A { class `B c` { fun `adds two`() {} } }",
+            "A",
+            Type,
+        ),
+        part(text, "class `B c` { fun `adds two`() {} }", "`B c`", Type),
+    ];
+    for (function, name) in [
+        ("fun `adds two`() {}", "`adds two`"),
+        ("fun `top one`() {}", "`top one`"),
+    ] {
+        found.extend([Method, Test].map(|kind| part(text, function, name, kind)));
+    }
+    let tests = |mode| -> Vec<String> {
+        (tests_of(&Rope::from(text), &defuns(text, found.clone()), mode).into_iter())
+            .map(|test| [test.modules, vec![test.name]].concat().join("|"))
+            .collect()
+    };
+    assert_eq!(tests(Mode::Kotlin), ["A|B c|adds two"]);
+    assert_eq!(tests(Mode::Java), ["A|`B c`|`adds two`"]);
+    assert_eq!(tests(Mode::Rust), ["A|`B c`|`adds two`", "`top one`"]);
+}
+
 #[test]
 fn a_mark_with_no_function_of_its_own_and_a_name_too_long_are_no_tests() {
     // Nothing after it; what comes next is no function; and the next is outside its module.

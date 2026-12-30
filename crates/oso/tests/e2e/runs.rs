@@ -366,8 +366,10 @@ fn another_command_asks_before_it_stops_the_one_that_runs() {
         assert!(started.elapsed().as_secs() < 15, "it ran at the root");
         std::thread::sleep(Duration::from_millis(50));
     }
-    // With nothing running, nothing is stopped.
+    // With nothing running, nothing is stopped. The file is there before its run has ended: the line that
+    // tells the end is withheld, and the state has no modeline beside it.
     app.wait_for("no prompt", |state| !asks(state));
+    app.wait_for("the end", |state| state["modeline"].is_null());
     app.send_keys("C-c c k");
     app.wait_for("nothing to stop", |state| {
         state["echo"] == "No run goes on here"
