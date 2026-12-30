@@ -1,6 +1,6 @@
 //! What a git status draws over the blanks of its text in a tiled window (ADR 0355): the icons of
 //! its headings and files, and past each counted file's numbers, a slim bar of how large its
-//! change is.
+//! change is; and the frames around the places of a snippet not yet filled in (ADR 0379).
 //!
 //! Must not depend on: key presses or commands; a frame only reads the editor's state and what the
 //! status's text was built with.
@@ -20,7 +20,7 @@ use oso_core::frame::{CellRect, cursor_rect};
 use oso_core::window::WindowId;
 use oso_render::{Face, Icon};
 
-use super::WindowCells;
+use super::{WindowCells, previews_behind};
 use crate::vcs::Built;
 
 /// The cells the longest bar takes, and the blanks between it and the numbers.
@@ -45,12 +45,22 @@ pub(super) struct Shown {
     /// Its marks in view that turn, and the spinner's step they show.
     pub(super) turning: Vec<usize>,
     pub(super) step: u8,
+    /// The stops not yet reached of a snippet being filled in, none in an agent's frame.
+    pub(super) stops: Vec<CellRect>,
 }
 
 /// Fills in what each tiled window that shows one of `statuses` draws over its blanks, after
-/// [`super::fill`] laid its rows out.
-pub(in crate::app::draw) fn fill(editor: &Editor, statuses: &Statuses, cells: &mut [WindowCells]) {
+/// [`super::fill`] laid its rows out, and frames a snippet's stops unless the frame is for an agent.
+pub(in crate::app::draw) fn fill(
+    editor: &Editor,
+    (statuses, for_agent): (&Statuses, bool),
+    cells: &mut [WindowCells],
+) {
     for (cells, (id, _)) in cells.iter_mut().zip(editor.frame().windows()) {
+        cells.status.stops.clear();
+        if !for_agent && !previews_behind(editor, *id) {
+            editor.snippet_cells(*id, &cells.screen, &mut cells.status.stops);
+        }
         cells.status.bars.clear();
         cells.status.built = (editor.drawn_window(*id))
             .and_then(|(window, ..)| statuses.iter().find(|(of, _)| *of == window.buffer()))

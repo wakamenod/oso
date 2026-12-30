@@ -37,6 +37,14 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
+        name: "completion-popup-insert-or-next",
+        doc: "Insert the completion popup's selected item, as `completion-popup-insert` does.\n\nWhile you fill in what a completion put in, an item you typed whole only closes the popup, and the cursor goes on to the next place to fill in.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: insert_or_next,
+        state: None,
+    },
+    Command {
         name: "completion-popup-quit",
         doc: "Close the completion popup, leaving the word as typed, as Corfu's `corfu-quit`.",
         args: ArgSpec::None,
@@ -60,6 +68,19 @@ fn previous(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 
 fn insert(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     let inserted = ctx.editor.completion_popup_insert();
+    said(ctx, inserted)
+}
+
+fn insert_or_next(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    let inserted = ctx.editor.completion_popup_insert_or_next();
+    said(ctx, inserted)
+}
+
+/// Says why nothing went in, if so.
+fn said(
+    ctx: &mut Ctx<'_>,
+    inserted: Result<(), Option<oso_core::buffer::EditError>>,
+) -> Result<(), CommandError> {
     ctx.request_redraw();
     match inserted {
         Ok(()) => Ok(()),

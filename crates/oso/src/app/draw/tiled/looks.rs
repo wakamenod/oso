@@ -60,7 +60,10 @@ impl Looks {
 /// (ADR 0355), each in its window; none with `[ui] marks = "text"`.
 pub(super) fn sprites(as_text: bool, cells: &WindowCells) -> Sprites<'_> {
     if as_text {
-        return Sprites::default();
+        return Sprites {
+            stops: &cells.status.stops,
+            ..Sprites::default()
+        };
     }
     Sprites {
         placeholders: true,
@@ -71,6 +74,7 @@ pub(super) fn sprites(as_text: bool, cells: &WindowCells) -> Sprites<'_> {
         icons: (cells.status.built.as_deref())
             .map_or(&cells.status.signs[..], |built| &built.icons),
         changes: &cells.status.bars,
+        stops: &cells.status.stops,
     }
 }
 

@@ -9,6 +9,7 @@
 //!   Shift motion's, so a plain motion hides it.
 //! - The stops follow every edit of the buffer ([`stops`]). An edit elsewhere hides a window's
 //!   regions; the stop's is then shown again.
+//! - The stops not yet reached are framed in its window ([`Editor::snippet_cells`]).
 //! - There is one snippet at a time, in one window. While another window or buffer is in front, or
 //!   a prompt is open, it waits.
 //! - It ends once the cursor is out of its text, at its last stop, when an edit takes the edge of
@@ -22,8 +23,9 @@ use std::ops::Range;
 use super::super::Editor;
 use super::super::follow::clip_selections;
 use crate::buffer::BufferId;
+use crate::frame::{CellRect, stop_cells};
 use crate::selection::{MarkActive, OffsetEdit, Selection};
-use crate::window::WindowId;
+use crate::window::{Screen, WindowId};
 
 use stops::{Next, Stops};
 
@@ -84,6 +86,23 @@ impl Editor {
         window.id() == filling.window
             && window.buffer() == filling.buffer
             && self.prompt().is_none()
+    }
+
+    /// The cells of the stops not yet reached of the snippet being filled in, in the text area of
+    /// the window `id`, as `screen` shows it, into `out`, which is emptied first; those of an empty
+    /// one have no columns, and are where its text would start. None in any other window.
+    pub fn snippet_cells(&self, id: WindowId, screen: &Screen, out: &mut Vec<CellRect>) {
+        out.clear();
+        let Some(filling) = (self.servers.filling.as_ref()).filter(|one| one.window == id) else {
+            return;
+        };
+        let Some((window, buffer, regions)) = self.window_in_tree(id) else {
+            return;
+        };
+        if window.buffer() == filling.buffer {
+            let ahead = filling.stops.ahead();
+            stop_cells(regions.text, screen, &buffer.drawn(), &ahead, out);
+        }
     }
 
     /// Goes to the snippet's next stop, its text selected, or past the last one to where the

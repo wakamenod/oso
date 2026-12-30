@@ -5,8 +5,10 @@
 
 use std::collections::HashMap;
 
-use oso_core::editor::{Editor, GitShown};
+use oso_core::buffer::Buffer;
+use oso_core::editor::{CompletionPopupAnswer, CompletionPopupItem, Editor, GitShown};
 use oso_core::frame::FrameSize;
+use oso_core::selection::SelectionSet;
 use oso_render::{Face, Icon};
 
 use super::super::sprites;
@@ -81,7 +83,7 @@ fn shown_with(files: Vec<File>, laid_for: Option<usize>, columns: usize) -> (Edi
     let mut cells = Vec::new();
     let (bands, terminals) = (SpaceBands::default(), Terminals::default());
     super::super::fill(&editor, (&bands, &terminals), &mut cells);
-    fill(&editor, &statuses, &mut cells);
+    fill(&editor, (&statuses, false), &mut cells);
     let first = cells.swap_remove(0);
     (editor, first)
 }
@@ -140,4 +142,45 @@ fn marks_as_text_draw_neither() {
     let (_, cells) = shown(60);
     let sprites = sprites(true, &cells);
     assert!(sprites.icons.is_empty() && sprites.changes.is_empty());
+}
+
+/// ADR 0379: agents see no stops, so a frame drawn for one has none.
+#[test]
+fn the_stops_of_a_call_are_framed_for_the_person_and_not_for_an_agent() {
+    let mut editor = Editor::with_buffer(Buffer::from_text("t.cpp", "ad"));
+    editor.set_frame_size(FrameSize {
+        rows: 24,
+        columns: 80,
+    });
+    editor.current_mut().0.selections = SelectionSet::new(2);
+    let at = editor.ask_at();
+    let answer = CompletionPopupAnswer {
+        serial: 1,
+        incomplete: false,
+        invoked: false,
+        at,
+        revision: at.revision,
+        items: vec![CompletionPopupItem {
+            label: "add".into(),
+            annotation: "".into(),
+            filter: None,
+            text: "add(a, b)".into(),
+            stops: [4..5, 7..8, 9..9].map(|stop| Vec::from([stop])).into(),
+            range: None,
+            extra: Vec::new(),
+        }],
+    };
+    editor.open_completion_popup(answer).unwrap();
+    editor.completion_popup_insert().unwrap();
+    let (bands, terminals) = (SpaceBands::default(), Terminals::default());
+    let mut cells = Vec::new();
+    for (for_agent, columns) in [(false, &[1][..]), (true, &[]), (false, &[1])] {
+        super::super::fill(&editor, (&bands, &terminals), &mut cells);
+        fill(&editor, (&Statuses::default(), for_agent), &mut cells);
+        for as_text in [false, true] {
+            let stops = sprites(as_text, &cells[0]).stops.iter();
+            let shown: Vec<usize> = stops.map(|stop| stop.columns).collect();
+            assert_eq!(shown, columns, "for an agent: {for_agent}");
+        }
+    }
 }

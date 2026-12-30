@@ -5,8 +5,9 @@
 
 use crate::buffer::{Buffer, Replacement};
 use crate::editor::Editor;
-use crate::frame::{FrameSize, Way};
+use crate::frame::{CellRect, FrameSize, Way};
 use crate::selection::{MarkActive, SelectionSet};
+use crate::window::Screen;
 
 /// An editor whose text is `// x` and a line with `add(aa, bb)` in it, being filled in.
 fn filling() -> Editor {
@@ -135,6 +136,65 @@ fn another_takes_its_place() {
     assert!(editor.snippet_next());
     assert_eq!(cursor(&editor), 4);
     assert!(!editor.snippet_filling());
+}
+
+/// The cells of the stops not yet reached, in the selected window.
+fn framed(editor: &Editor) -> Vec<CellRect> {
+    let id = editor.window().id();
+    let (mut screen, mut out) = (Screen::default(), Vec::new());
+    editor.screen_of(id, &mut screen);
+    let area = editor.window_in_tree(id).unwrap().2.text;
+    editor.snippet_cells(id, &screen, &mut out);
+    (out.iter())
+        .map(|cells| CellRect {
+            row: cells.row - area.row,
+            column: cells.column - area.column,
+            ..*cells
+        })
+        .collect()
+}
+
+#[test]
+fn the_stops_not_yet_reached_have_cells_and_the_others_none() {
+    let mut editor = Editor::with_buffer(Buffer::from_text("a.c", "// x\n  add(aa, 日, );\n"));
+    editor.set_frame_size(FrameSize {
+        rows: 24,
+        columns: 80,
+    });
+    editor.current_mut().0.selections = SelectionSet::new(22);
+    // `add(aa, 日, )`, with an empty stop before the closer.
+    editor.start_snippet(7..21, &[4..6, 8..11, 13..13, 14..14]);
+    let cells = |column, columns| CellRect {
+        row: 1,
+        column,
+        rows: 1,
+        columns,
+    };
+    assert_eq!(framed(&editor), [cells(10, 2), cells(14, 0)]);
+    // Each moves with what is typed before it.
+    put(&mut editor, 11..13, "1");
+    assert_eq!(framed(&editor), [cells(9, 2), cells(13, 0)]);
+    editor.snippet_next();
+    assert_eq!(framed(&editor), [cells(13, 0)]);
+    editor.snippet_quit();
+    assert!(framed(&editor).is_empty());
+}
+
+#[test]
+fn only_the_snippet_s_own_window_frames_them() {
+    let mut editor = filling();
+    editor.set_frame_size(FrameSize {
+        rows: 24,
+        columns: 80,
+    });
+    assert_eq!(framed(&editor).len(), 1);
+    let first = editor.window().id();
+    editor.split_window(Way::Down, false).unwrap();
+    editor.other_window(1);
+    assert_ne!(editor.window().id(), first);
+    assert!(framed(&editor).is_empty(), "the same buffer beside it");
+    editor.other_window(1);
+    assert_eq!(framed(&editor).len(), 1);
 }
 
 #[test]
