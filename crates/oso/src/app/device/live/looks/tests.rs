@@ -86,7 +86,7 @@ fn things() -> Arc<Things> {
 
 fn ask(number: u64, what: What) -> Ask {
     Ask {
-        udid: phone(),
+        id: phone(),
         number,
         what,
         keep: false,

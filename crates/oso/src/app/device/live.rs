@@ -33,8 +33,8 @@ use oso_device::limits::FIRST_FRAME;
 use oso_device::message::{Button, Finger, TextOver, Typed};
 use oso_render::{LiveFrames, LiveImage, NotWritten};
 
-use super::simctl::Udid;
 use super::touch::Sent;
+use super::which::DeviceId;
 use elements::Search;
 pub(super) use elements::{Press, Seen};
 pub(super) use kept::{Ask as AskKept, Does, Text};
@@ -50,7 +50,7 @@ mod pictures;
 fn follows<I>(before: &Sent, order: &Order<I>) -> bool {
     matches!(order, Order::Touch(sent) if sent.finger == Finger::Moves
         && sent.run == before.run
-        && sent.udid == before.udid)
+        && sent.id == before.id)
 }
 
 /// How long the thread waits for a buffer before it looks for one itself: nothing else may take
@@ -118,15 +118,15 @@ type Write<I> = Box<dyn FnMut((u32, u32), u32, &[u8]) -> Result<I, NotWritten> +
 
 enum Order<I> {
     Show {
-        udid: Udid,
+        id: DeviceId,
         run: u64,
         write: Write<I>,
     },
-    Hide(Udid),
+    Hide(DeviceId),
     Touch(Sent),
-    Press(Udid, u64, Button),
+    Press(DeviceId, u64, Button),
     Key {
-        udid: Udid,
+        id: DeviceId,
         run: u64,
         key: Typed,
         number: u64,
@@ -134,9 +134,9 @@ enum Order<I> {
         of: u64,
     },
     /// The keys sent before this are dropped.
-    Forget(Udid, u64),
+    Forget(DeviceId, u64),
     /// For the search of what can be pressed of this number, on the device of this run.
-    Search(Udid, u64, u64, Press),
+    Search(DeviceId, u64, u64, Press),
     /// An agent looks at a device.
     LookAt(Ask),
     /// The look of this number is over.
@@ -144,7 +144,7 @@ enum Order<I> {
     /// For a look that was kept.
     Kept(AskKept),
     /// Whether the touches before this went on to the device, for the act of this number.
-    Handed(Udid, u64, u64),
+    Handed(DeviceId, u64, u64),
     /// There is news of a helper, or a buffer is free.
     Look,
     Leave,
@@ -175,8 +175,8 @@ impl Frames {
     ///
     /// If the thread could not start.
     pub(super) fn start(
-        tell: impl Fn(Udid, u64, Came) + Send + 'static,
-        seen: impl Fn(Udid, u64, Result<Sight, Blind>) + Send + 'static,
+        tell: impl Fn(DeviceId, u64, Came) + Send + 'static,
+        seen: impl Fn(DeviceId, u64, Result<Sight, Blind>) + Send + 'static,
     ) -> std::io::Result<Self> {
         let (orders, queue) = channel();
         let news = orders.clone();
@@ -210,27 +210,27 @@ impl Frames {
     }
 
     /// Shows the device: a helper starts, whose frames go into `frames`.
-    pub(super) fn show(&self, udid: Udid, run: u64, mut frames: LiveFrames) {
+    pub(super) fn show(&self, id: DeviceId, run: u64, mut frames: LiveFrames) {
         let write = Box::new(move |size, stride, rows: &[u8]| frames.write(size, stride, rows));
-        let _ = self.0.send(Order::Show { udid, run, write });
+        let _ = self.0.send(Order::Show { id, run, write });
     }
 
     /// Hides the device: its helper ends.
-    pub(super) fn hide(&self, udid: Udid) {
-        let _ = self.0.send(Order::Hide(udid));
+    pub(super) fn hide(&self, id: DeviceId) {
+        let _ = self.0.send(Order::Hide(id));
     }
 
     pub(super) fn touch(&self, sent: Sent) {
         let _ = self.0.send(Order::Touch(sent));
     }
 
-    pub(super) fn press(&self, udid: Udid, run: u64, button: Button) {
-        let _ = self.0.send(Order::Press(udid, run, button));
+    pub(super) fn press(&self, id: DeviceId, run: u64, button: Button) {
+        let _ = self.0.send(Order::Press(id, run, button));
     }
 
-    pub(super) fn key(&self, udid: Udid, run: u64, key: Typed, number: u64) {
+    pub(super) fn key(&self, id: DeviceId, run: u64, key: Typed, number: u64) {
         let _ = self.0.send(Order::Key {
-            udid,
+            id,
             run,
             key,
             number,
@@ -238,8 +238,8 @@ impl Frames {
         });
     }
 
-    pub(super) fn search(&self, udid: Udid, run: u64, number: u64, press: Press) {
-        let _ = self.0.send(Order::Search(udid, run, number, press));
+    pub(super) fn search(&self, id: DeviceId, run: u64, number: u64, press: Press) {
+        let _ = self.0.send(Order::Search(id, run, number, press));
     }
 
     /// An agent looks at a device, shown or not.
@@ -256,13 +256,13 @@ impl Frames {
         let _ = self.0.send(Order::Kept(ask));
     }
 
-    pub(super) fn ask_handed(&self, udid: Udid, run: u64, number: u64) {
-        let _ = self.0.send(Order::Handed(udid, run, number));
+    pub(super) fn ask_handed(&self, id: DeviceId, run: u64, number: u64) {
+        let _ = self.0.send(Order::Handed(id, run, number));
     }
 
-    pub(super) fn forget(&self, udid: Udid, run: u64) {
+    pub(super) fn forget(&self, id: DeviceId, run: u64) {
         self.1.fetch_add(1, Ordering::Release);
-        let _ = self.0.send(Order::Forget(udid, run));
+        let _ = self.0.send(Order::Forget(id, run));
     }
 }
 
@@ -274,7 +274,7 @@ impl Drop for Frames {
 
 /// A device that shows.
 struct Feed<I> {
-    udid: Udid,
+    id: DeviceId,
     run: u64,
     pictures: Box<dyn Pictures>,
     write: Write<I>,
@@ -334,9 +334,9 @@ impl<I> Feed<I> {
     }
 }
 
-type Tell<I> = Box<dyn Fn(Udid, u64, Came<I>)>;
+type Tell<I> = Box<dyn Fn(DeviceId, u64, Came<I>)>;
 /// Tells what a look saw.
-type Told = Box<dyn Fn(Udid, u64, Result<Sight, Blind>)>;
+type Told = Box<dyn Fn(DeviceId, u64, Result<Sight, Blind>)>;
 
 /// What the thread works with.
 struct Serving<I> {
@@ -384,46 +384,46 @@ impl<I> Serving<I> {
                 match order {
                     Order::Touch(sent) if sent.finger == Finger::Moves => moves = Some(sent),
                     Order::Touch(sent) => self.touch(&sent),
-                    Order::Press(udid, run, button) => {
-                        if let Some(feed) = self.feed(&udid, run) {
+                    Order::Press(id, run, button) => {
+                        if let Some(feed) = self.feed(&id, run) {
                             feed.pictures.press(button);
                         }
                     }
                     Order::Key {
-                        udid,
+                        id,
                         run,
                         key,
                         number,
                         of,
                     } => {
                         let counts = self.forgets.load(Ordering::Acquire) == of;
-                        if let Some(feed) = self.feed_mut(&udid, run) {
+                        if let Some(feed) = self.feed_mut(&id, run) {
                             feed.keys.0 = number;
                             if counts {
                                 feed.pictures.key(key);
                             }
                         }
                     }
-                    Order::Forget(udid, run) => {
-                        if let Some(feed) = self.feed(&udid, run) {
+                    Order::Forget(id, run) => {
+                        if let Some(feed) = self.feed(&id, run) {
                             feed.pictures.forget_keys();
                         }
                     }
-                    Order::Search(udid, run, number, press) => {
-                        if let Some(feed) = self.feed_mut(&udid, run) {
+                    Order::Search(id, run, number, press) => {
+                        if let Some(feed) = self.feed_mut(&id, run) {
                             feed.searches(number, press);
                         }
                     }
-                    Order::Show { udid, run, write } => self.show(udid, run, write),
-                    Order::Hide(udid) => self.feeds.retain(|feed| feed.udid != udid),
+                    Order::Show { id, run, write } => self.show(id, run, write),
+                    Order::Hide(id) => self.feeds.retain(|feed| feed.id != id),
                     Order::LookAt(ask) => self.looks_at(ask, Instant::now()),
                     Order::Kept(ask) => {
-                        if let Some(feed) = self.feed_mut(&ask.udid, ask.run) {
+                        if let Some(feed) = self.feed_mut(&ask.id, ask.run) {
                             feed.asks_of_kept(ask);
                         }
                     }
-                    Order::Handed(udid, run, number) => {
-                        if let Some(feed) = self.feed_mut(&udid, run) {
+                    Order::Handed(id, run, number) => {
+                        if let Some(feed) = self.feed_mut(&id, run) {
                             feed.asks_handed(number);
                         }
                     }
@@ -444,11 +444,11 @@ impl<I> Serving<I> {
         }
     }
 
-    fn show(&mut self, udid: Udid, run: u64, write: Write<I>) {
-        self.feeds.retain(|feed| feed.udid != udid);
-        match (self.start)(&udid) {
+    fn show(&mut self, id: DeviceId, run: u64, write: Write<I>) {
+        self.feeds.retain(|feed| feed.id != id);
+        match (self.start)(&id) {
             Ok(pictures) => self.feeds.push(Feed {
-                udid,
+                id,
                 run,
                 pictures,
                 write,
@@ -463,22 +463,22 @@ impl<I> Serving<I> {
             }),
             Err(ended) => {
                 log::info!("no live picture of a device: {ended:?}");
-                (self.tell)(udid, run, Came::Ended(ended));
+                (self.tell)(id, run, Came::Ended(ended));
             }
         }
     }
 
     /// The device of this run, if it still shows.
-    fn feed(&self, udid: &Udid, run: u64) -> Option<&Feed<I>> {
-        (self.feeds.iter()).find(|feed| feed.udid == *udid && feed.run == run)
+    fn feed(&self, id: &DeviceId, run: u64) -> Option<&Feed<I>> {
+        (self.feeds.iter()).find(|feed| feed.id == *id && feed.run == run)
     }
 
-    fn feed_mut(&mut self, udid: &Udid, run: u64) -> Option<&mut Feed<I>> {
-        (self.feeds.iter_mut()).find(|feed| feed.udid == *udid && feed.run == run)
+    fn feed_mut(&mut self, id: &DeviceId, run: u64) -> Option<&mut Feed<I>> {
+        (self.feeds.iter_mut()).find(|feed| feed.id == *id && feed.run == run)
     }
 
     fn touch(&self, sent: &Sent) {
-        if let Some(feed) = self.feed(&sent.udid, sent.run) {
+        if let Some(feed) = self.feed(&sent.id, sent.run) {
             feed.pictures.touch(sent.finger, sent.at);
         }
     }
@@ -489,19 +489,19 @@ impl<I> Serving<I> {
         self.feeds.retain_mut(|feed| {
             let hands = feed.pictures.hands();
             if std::mem::replace(&mut feed.hands, hands) != hands {
-                tell(feed.udid.clone(), feed.run, Came::Hands(hands));
+                tell(feed.id.clone(), feed.run, Came::Hands(hands));
             }
             if let Some((number, seen)) = feed.found() {
-                tell(feed.udid.clone(), feed.run, Came::Elements(number, seen));
+                tell(feed.id.clone(), feed.run, Came::Elements(number, seen));
             }
             if let Some((number, there)) = feed.still_there() {
-                tell(feed.udid.clone(), feed.run, Came::Still(number, there));
+                tell(feed.id.clone(), feed.run, Came::Still(number, there));
             }
             if let Some((number, how)) = feed.typed() {
-                tell(feed.udid.clone(), feed.run, Came::Typed(number, how));
+                tell(feed.id.clone(), feed.run, Came::Typed(number, how));
             }
             if let Some((number, on)) = feed.was_handed() {
-                tell(feed.udid.clone(), feed.run, Came::Handed(number, on));
+                tell(feed.id.clone(), feed.run, Came::Handed(number, on));
             }
             let came = match feed.look() {
                 Look::Nothing => None,
@@ -513,13 +513,13 @@ impl<I> Serving<I> {
             };
             let goes_on = !matches!(came, Some(Came::Ended(_)));
             if let Some(came) = came {
-                tell(feed.udid.clone(), feed.run, came);
+                tell(feed.id.clone(), feed.run, came);
             }
             // After an end, which drops those that waited: they were not pressed.
             let done = feed.keys.0.saturating_sub(feed.pictures.keys_wait());
             if goes_on && done > feed.keys.1 {
                 feed.keys.1 = done;
-                tell(feed.udid.clone(), feed.run, Came::Keys(done));
+                tell(feed.id.clone(), feed.run, Came::Keys(done));
             }
             goes_on
         });

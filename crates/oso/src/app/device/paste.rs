@@ -13,7 +13,7 @@ use oso_core::buffer::BufferId;
 use oso_core::editor::Paste;
 
 use super::keys::{Goes, paste_key};
-use super::simctl::Udid;
+use super::which::DeviceId;
 use super::worker::Job;
 use super::{App, Devices};
 
@@ -60,7 +60,7 @@ impl App {
                 .echo("Not pasted: the last paste is still under way");
         }
         let Paste { text, secret } = paste;
-        let job = Job::Paste(goes.udid.clone(), text.into());
+        let job = Job::Paste(goes.id.clone(), text.into());
         if self.send_device(job).is_some() {
             self.devices.pasting = Some(Pasting {
                 goes,
@@ -70,15 +70,15 @@ impl App {
         }
     }
 
-    /// The text is on `udid`'s pasteboard, or why it is not, in oso's words.
-    pub(super) fn device_pasted(&mut self, udid: &Udid, copied: Result<(), &'static str>) {
+    /// The text is on `id`'s pasteboard, or why it is not, in oso's words.
+    pub(super) fn device_pasted(&mut self, id: &DeviceId, copied: Result<(), &'static str>) {
         self.settle_paste();
         let Some(mut pasting) = self.devices.pasting.take() else {
             return;
         };
         if let Err(why) = copied {
             self.devices.keys.drop_behind();
-            let name = self.devices.name_of(udid);
+            let name = self.devices.name_of(id);
             return self.editor.echo(format!("Not pasted into {name}: {why}"));
         }
         let key = paste_key().filter(|_| pasting.step == Step::Copying);
@@ -118,9 +118,9 @@ impl App {
         if let Some(pasting) = self.devices.pasting.take_if(pressed) {
             self.devices
                 .live
-                .forget(pasting.goes.udid.clone(), pasting.goes.run);
+                .forget(pasting.goes.id.clone(), pasting.goes.run);
             // The helper may have pressed it just before it was told to drop it.
-            let name = self.devices.name_of(&pasting.goes.udid);
+            let name = self.devices.name_of(&pasting.goes.id);
             let said = format!("The text is on {name}'s pasteboard. It may not have been pasted");
             self.editor.echo(said);
             self.request_redraw();
@@ -132,7 +132,7 @@ impl App {
         let pressed =
             |pasting: &mut Pasting| matches!(pasting.step, Step::Pressed(at) if at <= number);
         if let Some(pasting) = self.devices.pasting.take_if(pressed) {
-            let name = self.devices.name_of(&pasting.goes.udid);
+            let name = self.devices.name_of(&pasting.goes.id);
             let secret = if pasting.secret {
                 " The secret stays on its pasteboard."
             } else {
@@ -144,7 +144,7 @@ impl App {
     }
 
     fn say_not_pasted(&mut self, goes: &Goes) {
-        let name = self.devices.name_of(&goes.udid);
+        let name = self.devices.name_of(&goes.id);
         let said = format!("Not pasted, but the text is on {name}'s pasteboard");
         self.editor.echo(said);
         self.request_redraw();

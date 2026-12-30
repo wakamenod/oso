@@ -16,12 +16,12 @@ use std::fmt;
 use oso_device::client::{Handed, Look, Typing};
 use oso_device::message::{TextOver, Typed};
 
-use super::{Feed, Udid};
+use super::{DeviceId, Feed};
 
 /// What is asked of a look that was kept.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(in crate::app::device) struct Ask {
-    pub udid: Udid,
+    pub id: DeviceId,
     pub run: u64,
     /// The client's number of the look.
     pub look: u32,

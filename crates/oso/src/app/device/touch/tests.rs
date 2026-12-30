@@ -8,7 +8,7 @@ use oso_core::editor::Editor;
 use oso_device::message::{Finger, Point};
 use oso_render::DeviceFrame;
 
-use super::super::simctl::Udid;
+use super::super::which::{DeviceId, Udid};
 use super::{
     EDGE, HAIR, PHONE_STEP, REST, STIRS, Sent, TABLET_STEP, Target, Touch, on_screen, point,
 };
@@ -22,7 +22,7 @@ const MIDDLE: (f64, f64) = (200.0, 250.0);
 fn target(run: u64) -> Target {
     let editor = Editor::default();
     Target {
-        udid: Udid::parse("0A1B2C3D-0000-4000-8000-00000000000A").unwrap(),
+        id: DeviceId::Simulator(Udid::parse("0A1B2C3D-0000-4000-8000-00000000000A").unwrap()),
         run,
         shape: (300, 600),
         buffer: editor.tiled().0.buffer(),

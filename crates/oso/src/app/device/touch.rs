@@ -23,7 +23,7 @@ use oso_core::window::WindowId;
 use oso_device::message::{Finger, Point};
 use oso_render::DeviceFrame;
 
-use super::simctl::Udid;
+use super::which::DeviceId;
 
 /// How long after the wheel's last turn its finger comes up, and how long one that rests moves by a
 /// hair: a device forgets its speed after 50 ms of that.
@@ -45,7 +45,7 @@ const TABLET_STEP: f64 = 0.058;
 /// What goes to a device.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Sent {
-    pub(super) udid: Udid,
+    pub(super) id: DeviceId,
     pub(super) run: u64,
     pub(super) finger: Finger,
     pub(super) at: Point,
@@ -54,7 +54,7 @@ pub(super) struct Sent {
 /// What a finger is on: a device's live picture of one run, of one shape, in a window.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Target {
-    pub(super) udid: Udid,
+    pub(super) id: DeviceId,
     pub(super) run: u64,
     pub(super) shape: (u32, u32),
     pub(super) buffer: BufferId,
@@ -395,7 +395,7 @@ impl Down {
 impl Target {
     fn sent(&self, finger: Finger, at: Point) -> Sent {
         Sent {
-            udid: self.udid.clone(),
+            id: self.id.clone(),
             run: self.run,
             finger,
             at,

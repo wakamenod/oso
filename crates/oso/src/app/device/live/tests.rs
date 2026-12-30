@@ -8,14 +8,15 @@ use std::sync::{Arc, Mutex};
 use oso_device::client::{Elements, Handed, Names, Typing};
 use oso_device::message::{Point, Words};
 
+use super::super::which::Udid;
 use super::pictures::{See, helper};
 use super::*;
 
 const PHONE: &str = "0A1B2C3D-0000-4000-8000-00000000000A";
 const LONG: Duration = Duration::from_secs(60);
 
-pub(super) fn phone() -> Udid {
-    Udid::parse(PHONE).unwrap()
+pub(super) fn phone() -> DeviceId {
+    DeviceId::Simulator(Udid::parse(PHONE).unwrap())
 }
 
 /// A made-up picture: its state, and its newest frame's version.
@@ -201,12 +202,12 @@ impl Test {
         let forgets = Forgets::default();
         let its = Arc::clone(&forgets);
         std::thread::spawn(move || {
-            let tell = Box::new(move |udid, run, came| {
-                assert_eq!(udid, phone());
+            let tell = Box::new(move |id, run, came| {
+                assert_eq!(id, phone());
                 let _ = say.send((run, came));
             });
-            let seen = Box::new(move |udid, number, sight| {
-                assert_eq!(udid, phone());
+            let seen = Box::new(move |id, number, sight| {
+                assert_eq!(id, phone());
                 let _ = sees.send((number, sight));
             });
             Serving::new(start(), (tell, seen), its).run(&queue);
@@ -228,8 +229,8 @@ impl Test {
             *free = free.checked_sub(1).ok_or(NotWritten::NoneFree)?;
             Ok(rows[0])
         });
-        let udid = phone();
-        self.orders.send(Order::Show { udid, run, write }).unwrap();
+        let id = phone();
+        self.orders.send(Order::Show { id, run, write }).unwrap();
     }
 
     pub(super) fn is(&self, state: State, newest: Option<u64>) {
@@ -245,9 +246,9 @@ impl Test {
     }
 
     pub(super) fn touch(&self, run: u64, finger: Finger, x: u16) {
-        let (udid, at) = (phone(), Point { x, y: 0 });
+        let (id, at) = (phone(), Point { x, y: 0 });
         let sent = Sent {
-            udid,
+            id,
             run,
             finger,
             at,
@@ -257,9 +258,9 @@ impl Test {
 
     /// Sends the key of `code` with this number, as after `of` take-backs.
     fn key(&self, run: u64, code: u8, (number, of): (u64, u64)) {
-        let (udid, key) = (phone(), Typed::new(code, 0).unwrap());
+        let (id, key) = (phone(), Typed::new(code, 0).unwrap());
         let order = Order::Key {
-            udid,
+            id,
             run,
             key,
             number,
@@ -440,8 +441,8 @@ fn a_frame_the_gpu_does_not_take_ends_it() {
     });
     for refused in [NotWritten::Refused, NotWritten::Gone] {
         let write = Box::new(move |_, _, _: &[u8]| Err(refused));
-        let (udid, run) = (phone(), 1);
-        test.orders.send(Order::Show { udid, run, write }).unwrap();
+        let (id, run) = (phone(), 1);
+        test.orders.send(Order::Show { id, run, write }).unwrap();
         let ended = Came::Ended(Ended::NoBuffer);
         assert_eq!(test.told.recv_timeout(LONG), Ok((1, ended)));
     }

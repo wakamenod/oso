@@ -13,7 +13,8 @@ use oso_core::editor::{DEVICE_KEYS, DEVICE_LOOKING, DEVICE_STILL, OSO_KEYS};
 use oso_render::{LiveImage, PaneImage};
 
 use super::live::{End, Ended};
-use super::simctl::{Handle, Udid, Way};
+use super::simctl::Handle;
+use super::which::{DeviceId, Way};
 use super::words::{Sentence, key, words};
 use super::worker::Lost;
 
@@ -61,7 +62,7 @@ pub(super) struct Picture {
 
 /// A device a buffer shows.
 pub(super) struct Shown {
-    pub(super) udid: Udid,
+    pub(super) id: DeviceId,
     pub(super) name: String,
     /// Its system, as `iOS 26.5`.
     pub(super) system: String,
@@ -109,9 +110,9 @@ pub(super) enum Due {
 }
 
 impl Shown {
-    pub(super) fn new((udid, name, system): (Udid, String, String), buffer: BufferId) -> Self {
+    pub(super) fn new((id, name, system): (DeviceId, String, String), buffer: BufferId) -> Self {
         Self {
-            udid,
+            id,
             name,
             system,
             buffer,

@@ -11,8 +11,8 @@ use oso_device::message::{Button, Typed};
 use super::live::{Ask, AskKept, Came, Frames, Press, why};
 use super::picture::live_id;
 use super::shown::{Due, Shown, Watch};
-use super::simctl::Udid;
 use super::touch::Sent;
+use super::which::DeviceId;
 use super::worker::Told;
 use super::{App, Done, UserEvent, clock};
 use crate::app::Waker;
@@ -42,7 +42,7 @@ impl Live {
     /// `shown`'s buffer is gone: its helper ends.
     pub(super) fn hides(&self, shown: &Shown) {
         if let (Watch::Runs(_), Some(frames)) = (shown.watch, &self.frames) {
-            frames.hide(shown.udid.clone());
+            frames.hide(shown.id.clone());
         }
     }
 
@@ -54,23 +54,23 @@ impl Live {
     }
 
     /// A press of `button` goes to the device whose picture is `run`.
-    pub(super) fn press(&self, udid: Udid, run: u64, button: Button) {
+    pub(super) fn press(&self, id: DeviceId, run: u64, button: Button) {
         if let Some(frames) = &self.frames {
-            frames.press(udid, run, button);
+            frames.press(id, run, button);
         }
     }
 
     /// `key`, the one of this number, goes to the device whose picture is `run`.
-    pub(super) fn key(&self, udid: Udid, run: u64, key: Typed, number: u64) {
+    pub(super) fn key(&self, id: DeviceId, run: u64, key: Typed, number: u64) {
         if let Some(frames) = &self.frames {
-            frames.key(udid, run, key, number);
+            frames.key(id, run, key, number);
         }
     }
 
     /// `press` is done for the search of this number on the device whose picture is `run`.
-    pub(super) fn search(&self, udid: Udid, run: u64, number: u64, press: Press) {
+    pub(super) fn search(&self, id: DeviceId, run: u64, number: u64, press: Press) {
         if let Some(frames) = &self.frames {
-            frames.search(udid, run, number, press);
+            frames.search(id, run, number, press);
         }
     }
 
@@ -99,9 +99,9 @@ impl Live {
 
     /// Asks whether the touches sent before went on to the device whose picture is `run`, for the act of
     /// this number.
-    pub(super) fn ask_handed(&self, udid: Udid, run: u64, number: u64) {
+    pub(super) fn ask_handed(&self, id: DeviceId, run: u64, number: u64) {
         if let Some(frames) = &self.frames {
-            frames.ask_handed(udid, run, number);
+            frames.ask_handed(id, run, number);
         }
     }
 
@@ -110,11 +110,11 @@ impl Live {
         if self.frames.is_none() {
             let (told, seen) = (waker.clone(), waker.clone());
             let started = Frames::start(
-                move |udid, run, came| {
-                    let _ = told.send(UserEvent::Device(Done(Told::Live(udid, run, came))));
+                move |id, run, came| {
+                    let _ = told.send(UserEvent::Device(Done(Told::Live(id, run, came))));
                 },
-                move |udid, number, saw| {
-                    let _ = seen.send(UserEvent::Device(Done(Told::Looked(udid, number, saw))));
+                move |id, number, saw| {
+                    let _ = seen.send(UserEvent::Device(Done(Told::Looked(id, number, saw))));
                 },
             );
             match started {
@@ -126,9 +126,9 @@ impl Live {
     }
 
     /// The keys that device has not begun are dropped.
-    pub(super) fn forget(&self, udid: Udid, run: u64) {
+    pub(super) fn forget(&self, id: DeviceId, run: u64) {
         if let Some(frames) = &self.frames {
-            frames.forget(udid, run);
+            frames.forget(id, run);
         }
     }
 
@@ -177,14 +177,20 @@ impl App {
         let freed = frames.freed();
         let id = live_id(run, shown.buffer);
         let buffers = view.render_state.live_frames(id, move || freed.say());
-        frames.show(shown.udid.clone(), run, buffers);
+        frames.show(shown.id.clone(), run, buffers);
         shown.watched(run, now);
     }
 
     /// Something came of the device's live picture `run`. Whether what the editor knows changed.
-    pub(super) fn device_live(&mut self, udid: &Udid, run: u64, came: Came, now: Instant) -> bool {
+    pub(super) fn device_live(
+        &mut self,
+        id: &DeviceId,
+        run: u64,
+        came: Came,
+        now: Instant,
+    ) -> bool {
         let time = self.editor.utc_offset().and_then(clock);
-        let Some(shown) = self.devices.of_udid(udid) else {
+        let Some(shown) = self.devices.of_id(id) else {
             // Its buffer was killed.
             #[cfg(feature = "dev")]
             {

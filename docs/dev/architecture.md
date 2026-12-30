@@ -405,7 +405,8 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   (`commands/flutter.rs`) ask the host through the editor's
   `FlutterRequest`.
 - **The device pane** (`app/device.rs` and `app/device/`, [ADR 0357](adr/0357-a-device-pane.md)) is on macOS only. The
-  thread `oso-devices` (`worker.rs`) does what `simctl` is asked for (`simctl.rs`, `stills.rs`). `shown.rs` decides,
+  thread `oso-devices` (`worker.rs`) does what `simctl` is asked for (`simctl.rs`, `stills.rs`). The pane goes by the ID
+  in `which.rs`, whatever kind of device it is. `shown.rs` decides,
   with no editor or thread in it, when a still is due, when the live picture runs, and what the header and the text say.
   `choose.rs` is the prompt, `asked.rs` lists and turns on simulators for the Flutter commands, `picture.rs` draws, and
   `carried.rs` takes the buffers over a restart. `lending.rs` holds the loans to agents: whom, by `agent/borrowers.rs`

@@ -12,7 +12,7 @@ use oso_device::message::{Button, Finger, Point, Typed};
 use oso_platform::process::Executable;
 
 use super::elements::Look;
-use super::{Ended, Order, Udid};
+use super::{DeviceId, Ended, Order};
 
 /// The helper's name, beside oso.
 const HELPER: &str = "oso-device-helper";
@@ -150,12 +150,12 @@ impl Pictures for Live {
 }
 
 /// Starts a device's helper, or says why there is none.
-pub(super) type Start = Box<dyn FnMut(&Udid) -> Result<Box<dyn Pictures>, Ended>>;
+pub(super) type Start = Box<dyn FnMut(&DeviceId) -> Result<Box<dyn Pictures>, Ended>>;
 
 /// Starts the helpers with the program beside oso, whose news go to `news`.
 pub(super) fn helpers<I: Send + 'static>(news: Sender<Order<I>>) -> Start {
     let mut lives: Option<Lives> = None;
-    Box::new(move |udid| {
+    Box::new(move |id| {
         let lives = match &mut lives {
             Some(lives) => lives,
             none => {
@@ -168,6 +168,7 @@ pub(super) fn helpers<I: Send + 'static>(news: Sender<Order<I>>) -> Start {
         let xcode: OsString = (crate::app::servers::developer_dir())
             .ok_or(Ended::NoXcode)?
             .into();
+        let DeviceId::Simulator(udid) = id;
         Ok(Box::new(lives.live(udid.as_str(), &xcode)))
     })
 }

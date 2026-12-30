@@ -23,7 +23,8 @@ use oso_device::message::Button;
 use super::{App, UserEvent};
 use crate::commands::device::SHUT_DOWN_COMMAND;
 use shown::{Shown, State};
-use simctl::{Device, Simctl, Udid};
+use simctl::Simctl;
+use which::{Device, DeviceId};
 use worker::{Job, Told, Worker};
 
 mod act;
@@ -46,6 +47,7 @@ mod shown;
 pub(in crate::app) mod simctl;
 mod stills;
 mod touch;
+mod which;
 mod words;
 mod worker;
 
@@ -63,7 +65,7 @@ pub(in crate::app) struct Devices {
     known: Vec<Device>,
     /// The prompt that chooses one.
     choosing: Option<PromptId>,
-    /// The one last opened, and the UDID that comes first in it.
+    /// The one last opened, and the ID that comes first in it.
     prompt: Option<PromptId>,
     first: Option<String>,
     /// Those oso turned on whose buffer is gone.
@@ -85,7 +87,7 @@ pub(in crate::app) struct Devices {
 
 /// A device oso turned on, which no buffer shows any more.
 struct Left {
-    udid: Udid,
+    id: DeviceId,
     name: String,
     /// The person was asked about it.
     asked: bool,
@@ -94,7 +96,7 @@ struct Left {
 /// The question whether to shut a device down.
 struct Question {
     prompt: PromptId,
-    udid: Udid,
+    id: DeviceId,
 }
 
 impl Devices {
@@ -110,14 +112,14 @@ impl Devices {
         self.shown.iter_mut().find(|shown| shown.buffer == buffer)
     }
 
-    fn of_udid(&mut self, udid: &Udid) -> Option<&mut Shown> {
-        self.shown.iter_mut().find(|shown| shown.udid == *udid)
+    fn of_id(&mut self, id: &DeviceId) -> Option<&mut Shown> {
+        self.shown.iter_mut().find(|shown| shown.id == *id)
     }
 
-    fn name_of(&self, udid: &Udid) -> String {
-        let shown = (self.shown.iter()).map(|shown| (&shown.udid, &shown.name));
-        (shown.chain(self.left.iter().map(|left| (&left.udid, &left.name))))
-            .find(|(of, _)| *of == udid)
+    fn name_of(&self, id: &DeviceId) -> String {
+        let shown = (self.shown.iter()).map(|shown| (&shown.id, &shown.name));
+        (shown.chain(self.left.iter().map(|left| (&left.id, &left.name))))
+            .find(|(of, _)| *of == id)
             .map_or_else(|| "The device".into(), |(_, name)| name.clone())
     }
 
@@ -187,7 +189,7 @@ impl App {
         let killed: Vec<Shown> = (devices.shown)
             .extract_if(.., |shown| editor.buffer(shown.buffer).is_none())
             .collect();
-        let gone: Vec<Udid> = killed.iter().map(|shown| shown.udid.clone()).collect();
+        let gone: Vec<DeviceId> = killed.iter().map(|shown| shown.id.clone()).collect();
         for shown in killed {
             if (devices.touch.on()).is_some_and(|(on, _)| on.buffer == shown.buffer) {
                 devices.lift();
@@ -200,7 +202,7 @@ impl App {
             }
             if shown.turned_on {
                 devices.left.push(Left {
-                    udid: shown.udid,
+                    id: shown.id,
                     name: shown.name,
                     asked: false,
                 });
@@ -218,11 +220,11 @@ impl App {
             && let Some(left) = devices.left.iter_mut().find(|left| !left.asked)
         {
             left.asked = true;
-            let udid = left.udid.clone();
-            self.ask_about_device(udid);
+            let id = left.id.clone();
+            self.ask_about_device(id);
         }
-        for udid in gone {
-            self.simulator_goes(udid.as_str());
+        for id in gone {
+            self.simulator_goes(id.text());
         }
     }
 
@@ -273,9 +275,9 @@ impl App {
         for at in 0..self.devices.shown.len() {
             let seen = self.device_seen(self.devices.shown[at].buffer);
             if self.devices.shown[at].due(now, seen) {
-                let udid = self.devices.shown[at].udid.clone();
+                let id = self.devices.shown[at].id.clone();
                 self.devices.shown[at].takes();
-                self.send_device(Job::Still(udid));
+                self.send_device(Job::Still(id));
             }
             if (self.devices.shown[at].picture.refit).is_some_and(|refit| refit <= now) {
                 self.request_redraw();
@@ -347,51 +349,51 @@ impl App {
         let now = Instant::now();
         match told {
             // Many a second, and most change nothing the editor knows.
-            Told::Live(udid, run, came) => {
-                if !self.device_live(&udid, run, came, now) {
+            Told::Live(id, run, came) => {
+                if !self.device_live(&id, run, came, now) {
                     return;
                 }
             }
-            Told::Looked(udid, number, saw) => {
-                if !self.device_looked(&udid, number, saw) {
+            Told::Looked(id, number, saw) => {
+                if !self.device_looked(&id, number, saw) {
                     return;
                 }
             }
             Told::Answer(number, answer) => return self.device_look_answered(number, answer),
             Told::Listed(list) => self.devices_listed(list),
-            Told::TurnedOn(udid) => match self.devices.of_udid(&udid) {
+            Told::TurnedOn(id) => match self.devices.of_id(&id) {
                 Some(shown) => shown.turned_on = true,
                 // Its buffer was killed meanwhile: it is asked about as any other.
                 None => {
                     let name = (self.devices.known.iter())
-                        .find(|device| device.udid == udid)
+                        .find(|device| device.id == id)
                         .map_or_else(|| "the device".into(), |device| device.name.clone());
                     self.devices.left.push(Left {
-                        udid,
+                        id,
                         name,
                         asked: false,
                     });
                 }
             },
-            Told::Up(udid, up) => {
+            Told::Up(id, up) => {
                 let on = up == Ok(true);
-                match self.devices.of_udid(&udid) {
+                match self.devices.of_id(&id) {
                     // Its wait was stopped, and it was asked for again since.
                     Some(shown) if shown.again && up == Ok(false) => {
                         let buffer = shown.buffer;
-                        self.boot_device(&udid, buffer);
+                        self.boot_device(&id, buffer);
                     }
                     shown => {
                         if let Some(shown) = shown {
                             shown.booted(up, now);
                         }
-                        self.simulator_woke(udid.as_str(), on);
+                        self.simulator_woke(id.text(), on);
                     }
                 }
             }
-            Told::Still(udid, still) => {
+            Told::Still(id, still) => {
                 let time = self.editor.utc_offset().and_then(clock);
-                if let Some(shown) = self.devices.of_udid(&udid) {
+                if let Some(shown) = self.devices.of_id(&id) {
                     shown.took(still, time, now);
                 }
             }
@@ -402,20 +404,20 @@ impl App {
                     Err(why) => format!("The picture was not saved to {path}: {why}"),
                 });
             }
-            Told::Down(udid, down) => self.device_down(&udid, down),
-            Told::Pasted(udid, copied) => self.device_pasted(&udid, copied),
-            Told::Turned(udid, turned) => self.device_turned(&udid, turned, now),
+            Told::Down(id, down) => self.device_down(&id, down),
+            Told::Pasted(id, copied) => self.device_pasted(&id, copied),
+            Told::Turned(id, turned) => self.device_turned(&id, turned, now),
         }
         self.sync_devices();
         self.request_redraw();
     }
 
-    fn device_down(&mut self, udid: &Udid, down: Result<(), String>) {
-        let name = self.devices.name_of(udid);
+    fn device_down(&mut self, id: &DeviceId, down: Result<(), String>) {
+        let name = self.devices.name_of(id);
         match down {
             Ok(()) => {
-                self.devices.left.retain(|left| left.udid != *udid);
-                if let Some(shown) = self.devices.of_udid(udid) {
+                self.devices.left.retain(|left| left.id != *id);
+                if let Some(shown) = self.devices.of_id(id) {
                     shown.is_off();
                 }
                 self.editor.echo(format!("{name} is off"));
@@ -432,12 +434,12 @@ impl App {
             let said = format!("{} shows no picture to save", shown.name);
             return self.editor.echo(said);
         }
-        let udid = shown.udid.clone();
+        let id = shown.id.clone();
         let path = PathBuf::from(path);
         if !path.is_absolute() {
             return self.editor.echo("The picture needs a whole path");
         }
-        self.send_device(Job::Save(udid, path));
+        self.send_device(Job::Save(id, path));
     }
 
     /// `k`: asks about the device `buffer` shows, whoever turned it on.
@@ -449,33 +451,33 @@ impl App {
             let said = format!("{} is not on", shown.name);
             return self.editor.echo(said);
         }
-        let udid = shown.udid.clone();
-        self.ask_about_device(udid);
+        let id = shown.id.clone();
+        self.ask_about_device(id);
     }
 
-    fn ask_about_device(&mut self, udid: Udid) {
-        let question = format!("Shut down {}?", self.devices.name_of(&udid));
+    fn ask_about_device(&mut self, id: DeviceId) {
+        let question = format!("Shut down {}?", self.devices.name_of(&id));
         // Not asked with too many prompts open: the exit asks.
         match self.editor.ask(question, SHUT_DOWN_COMMAND) {
-            Ok(prompt) => self.devices.question = Some(Question { prompt, udid }),
+            Ok(prompt) => self.devices.question = Some(Question { prompt, id }),
             Err(e) => self.editor.echo(e.to_string()),
         }
         self.request_redraw();
     }
 
     fn shut_device_down(&mut self) {
-        let Some(Question { udid, .. }) = self.devices.question.take() else {
+        let Some(Question { id, .. }) = self.devices.question.take() else {
             return self.editor.echo("Nothing asked to shut a device down");
         };
-        let name = self.devices.name_of(&udid);
+        let name = self.devices.name_of(&id);
         if let Some(boot) = self
             .devices
-            .of_udid(&udid)
+            .of_id(&id)
             .and_then(|shown| shown.boot.as_ref())
         {
             boot.stop();
         }
-        if self.send_device(Job::ShutDown(udid)).is_some() {
+        if self.send_device(Job::ShutDown(id)).is_some() {
             self.editor.echo(format!("Shutting {name} down…"));
         }
     }
@@ -507,9 +509,8 @@ impl App {
             && let Ok(simctl) = Simctl::find()
         {
             let shown = devices.shown.iter().filter(|shown| shown.turned_on);
-            let on =
-                (shown.map(|shown| &shown.udid)).chain(devices.left.iter().map(|left| &left.udid));
-            for udid in on {
+            let on = (shown.map(|shown| &shown.id)).chain(devices.left.iter().map(|left| &left.id));
+            for DeviceId::Simulator(udid) in on {
                 if let Err(e) = simctl.shut_down_alone(udid) {
                     log::warn!("A device's shutdown did not start: {e}");
                 }

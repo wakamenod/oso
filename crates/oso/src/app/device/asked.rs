@@ -4,7 +4,7 @@
 //! Must not depend on: processes or the file system: the devices' thread lists and boots.
 
 use super::shown::State;
-use super::simctl::{Device, Power};
+use super::which::{Device, DeviceId, Power};
 use super::worker::Job;
 use crate::app::App;
 use crate::app::flutter::simulators::Simulator;
@@ -14,8 +14,9 @@ use crate::commands::device::DEVICES_LIST;
 const IOS: &str = "iOS ";
 
 fn simulator(device: &Device) -> Option<Simulator> {
+    let DeviceId::Simulator(udid) = &device.id;
     device.system.starts_with(IOS).then(|| Simulator {
-        id: device.udid.as_str().to_owned(),
+        id: udid.as_str().to_owned(),
         name: device.name.clone(),
         system: device.system.clone(),
         on: device.power == Power::On,
@@ -41,12 +42,12 @@ impl App {
     ///
     /// Why nothing was turned on.
     pub(in crate::app) fn turn_simulator_on(&mut self, id: &str) -> Result<bool, String> {
-        let device = (self.devices.known.iter()).find(|device| device.udid.as_str() == id);
+        let device = (self.devices.known.iter()).find(|device| device.id.text() == id);
         let Some(device) = device.cloned() else {
             return Err("That device is gone: choose again".into());
         };
         self.open_device(&device)?;
-        match self.devices.of_udid(&device.udid) {
+        match self.devices.of_id(&device.id) {
             Some(shown) if shown.boot.is_some() => Ok(false),
             Some(shown) if matches!(shown.state, State::On(_)) => Ok(true),
             _ => Err(format!("{} was not turned on", device.name)),
@@ -58,8 +59,9 @@ impl App {
         let mut on = (self.devices.shown.iter())
             .filter(|shown| matches!(shown.state, State::On(_)) && shown.system.starts_with(IOS));
         let one = on.next().filter(|_| on.next().is_none())?;
+        let DeviceId::Simulator(udid) = &one.id;
         Some(Simulator {
-            id: one.udid.as_str().to_owned(),
+            id: udid.as_str().to_owned(),
             name: one.name.clone(),
             system: one.system.clone(),
             on: true,
@@ -83,6 +85,6 @@ impl App {
     /// Brings the simulator that is to be first to the head of the list.
     pub(super) fn order_devices(&mut self) {
         let first = self.devices.first.as_deref();
-        (self.devices.known).sort_by_key(|device| Some(device.udid.as_str()) != first);
+        (self.devices.known).sort_by_key(|device| Some(device.id.text()) != first);
     }
 }
