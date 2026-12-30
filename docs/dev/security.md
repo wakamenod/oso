@@ -1341,6 +1341,7 @@ features beyond the browser (T11).
   but no link and none whose name says that it may hold secrets. It writes nothing and runs nothing, and starts only for a
   file whose previews the person listed. What an annotation stands for is worked out on the UI thread, so what is kept
   of the files and the steps through annotations on annotations are bounded too: a crafted project cannot stall oso.
+  The list, a Swift file's too, is withheld from agents.
 - **A Compose preview's drawing** ([ADR 0360](adr/0360-previews-beside-the-code.md), step 5) builds the
   project and runs its code, with the network. So it is started only by the person's own act: `preview-open`,
   a preview they choose, their save and `preview-refresh` (all `Reach::Person`), while a window shows the
