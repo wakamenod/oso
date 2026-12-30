@@ -205,7 +205,7 @@ fn questions_of_opencodes_withdrawn_close_their_float() {
         field(1, "Which name?", &["Ann", "Bob"], false),
     ];
     let [call, form] = asks("q1", fields, json!([]));
-    let wait = json!({ "sleep_ms": 9000 });
+    let wait = json!({ "wait_for": "withdraw" });
     let turn = json!([
         call,
         form,
@@ -217,6 +217,7 @@ fn questions_of_opencodes_withdrawn_close_their_float() {
     let (flow, mut app) = turns("opencode-withdrawn", &[turn]);
     open(&mut app, 2);
     pick(&mut app, "1");
+    flow.scratch.write("withdraw", b"");
     app.wait_for("the float gone", |state| {
         state["request"].is_null() && state["float"].is_null()
     });

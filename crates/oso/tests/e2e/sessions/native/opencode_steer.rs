@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 use super::super::super::harness::App;
 use super::super::super::worktrees::keys;
 use super::opencode::{CONVERSATION, read, script, send_long, started_with, update};
-use super::opencode_hosted::{Goes, exits, next};
+use super::opencode_hosted::{Goes, exits, next, plugged};
 use super::opencode_questions::{asks, came, field, open};
 use super::opencode_requests::answers;
 use super::questions::send as send_answer;
@@ -274,7 +274,7 @@ fn an_answered_question_goes_on_and_reads_the_messages() {
 fn unread_over(test: &str, goes: Goes) {
     let (flow, mut old) = started(
         test,
-        &[json!([steered("injected"), { "sleep_ms": 9000 }, ends()])],
+        &[json!([steered("injected"), { "wait_for": "end" }, ends()])],
         &json!([{ "reply": { "stopReason": "end_turn" } }]),
     );
     // Its plugin connects again, and says that the turn runs.
@@ -283,7 +283,11 @@ fn unread_over(test: &str, goes: Goes) {
     flow.scratch.write("running", running.as_bytes());
     send(&mut old, "wait for me");
     shows(&mut old, "〉wait for me");
+    let plugged = plugged(&flow);
     let (_old, mut new) = next(&flow, old, goes);
+    shows(&mut new, "This takes long.");
+    plugged.again(&mut new);
+    flow.scratch.write("end", b"");
     let shown = shows(&mut new, "opencode may not have read this yet");
     assert_eq!(shown.matches("〉wait for me").count(), 1, "{shown}");
     std::thread::sleep(Duration::from_millis(500));

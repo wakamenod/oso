@@ -40,6 +40,8 @@
 //!   the first whose `answer` is part of what came, `reply` still that of the rule's request;
 //! - `raw`: these characters as they are, such as half a line;
 //! - `oversized`: a well-formed notification of this many bytes, its line's end not counted;
+//! - `wait_for`: goes on once a file of this name is beside the script, which the flow writes. With
+//!   none after two minutes, or the directory gone, the agent says so and ends with 3;
 //! - `sleep_ms`: a pause; `stderr`: a line on the standard error; `exit`: the agent ends with
 //!   this code.
 
@@ -54,6 +56,8 @@ pub enum Action {
     Err(Vec<u8>),
     /// Waits this many milliseconds.
     Sleep(u64),
+    /// Waits until a file of this name is beside the script.
+    WaitFor(String),
     /// Ends the agent with this code.
     Exit(u8),
 }
@@ -69,6 +73,7 @@ enum Step {
     Raw(String),
     Oversized(usize),
     Sleep(u64),
+    WaitFor(String),
     Stderr(String),
     Exit(u8),
 }
@@ -207,6 +212,7 @@ impl Script {
                 Step::Raw(text) => Action::Out(text.clone().into_bytes()),
                 Step::Oversized(bytes) => Action::Out(oversized(*bytes)),
                 Step::Sleep(ms) => Action::Sleep(*ms),
+                Step::WaitFor(name) => Action::WaitFor(name.clone()),
                 Step::Stderr(text) => Action::Err(format!("{text}\n").into_bytes()),
                 Step::Exit(code) => Action::Exit(*code),
             });
@@ -318,6 +324,7 @@ fn step(step: &Value) -> Result<Step, String> {
         "raw" => Step::Raw(text()?),
         "oversized" => Step::Oversized(count(value).ok_or("`oversized` is a count")?),
         "sleep_ms" => Step::Sleep(number()?),
+        "wait_for" => Step::WaitFor(text()?),
         "stderr" => Step::Stderr(text()?),
         "exit" => Step::Exit(u8::try_from(number()?).map_err(|_| "`exit` is a code")?),
         _ => return Err(format!("no action `{name}`")),
@@ -447,6 +454,7 @@ mod tests {
     fn it_misbehaves_on_cue() {
         let mut script = script(&json!({ "log": true, "start": [
             { "raw": "{\"half" }, { "oversized": 100 }, { "sleep_ms": 5 },
+            { "wait_for": "go" },
             { "stderr": "words" }, { "exit": 3 },
         ]}));
         let actions = script.start();
@@ -456,7 +464,15 @@ mod tests {
         assert_eq!((&raw[..], long.len()), (&b"{\"half"[..], 101));
         assert!(serde_json::from_slice::<Value>(long).is_ok());
         let words = Action::Err(b"words\n".to_vec());
-        assert_eq!(rest, [Action::Sleep(5), words, Action::Exit(3)]);
+        assert_eq!(
+            rest,
+            [
+                Action::Sleep(5),
+                Action::WaitFor("go".into()),
+                words,
+                Action::Exit(3)
+            ]
+        );
         let read = Action::Err(b"read: {\"method\":\"m\"}\n".to_vec());
         assert_eq!(script.answer(&json!({ "method": "m" })), [read]);
     }

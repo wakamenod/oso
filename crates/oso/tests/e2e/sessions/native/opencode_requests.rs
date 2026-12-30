@@ -256,7 +256,7 @@ fn words_for_a_request_that_went_meanwhile_are_kept_and_not_sent() {
     let withdrawn =
         json!({ "notify": { "method": "$/cancel_request", "params": { "requestId": 1 } } });
     let asked = asks("c1", &shell("echo one"), &json!([]));
-    let turn = json!([asked, { "sleep_ms": 5000 }, came("c1", "failed"), withdrawn,
+    let turn = json!([asked, { "wait_for": "withdraw" }, came("c1", "failed"), withdrawn,
         ends("cancelled")]);
     let (flow, mut app) = turns("opencode-gone", &[turn, json!([ends("end_turn")])]);
     request(&mut app, "the request");
@@ -265,6 +265,7 @@ fn words_for_a_request_that_went_meanwhile_are_kept_and_not_sent() {
     app.wait_for("what to say", |state| {
         !state["prompts"][0]["prompt"].is_null()
     });
+    flow.scratch.write("withdraw", b"");
     app.wait_for("the request gone", |state| state["request"].is_null());
     app.send_keys(&format!("{} RET", keys("use ls")));
     app.wait_for("the words kept", |state| {

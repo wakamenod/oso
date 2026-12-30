@@ -17,10 +17,15 @@ use super::{Flow, in_composer, selected_composer, text};
 /// end. It exits once its input ends.
 const FOLLOW_FAKE: &str = r#"#!/bin/sh
 dir='DIR'
+# A request of oso's is refused at once: a restart waits for its answer.
+refuse() {
+  printf '{"type":"control_response","response":{"subtype":"error","request_id":"%s","error":"unsupported"}}\n' \
+    "$(printf '%s\n' "$1" | sed 's/.*"request_id":"\([^"]*\)".*/\1/')"
+}
 printf '%s\n' '{"type":"system","subtype":"init","cwd":"/w","session_id":"s","model":"m"}'
 n=0
 while IFS= read -r line; do
-  case "$line" in *'"control_request"'*) continue ;; esac
+  case "$line" in *'"control_request"'*) refuse "$line"; continue ;; esac
   n=$((n+1))
   said=$(printf '%s\n' "$line" | sed 's/.*"content":"\([^"]*\)".*/\1/')
   printf '{"type":"user","isReplay":true,"message":{"content":"%s"}}\n' "$said"
