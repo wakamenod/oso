@@ -13,6 +13,7 @@ pub(super) mod haskell;
 mod java;
 mod kotlin;
 mod objc;
+pub(super) mod ocaml;
 mod php;
 
 use brackets::after_brackets;
@@ -41,6 +42,8 @@ pub(super) enum Ends {
     /// Before the next line at the line's start that is no equation of the same name, and before
     /// the blank lines and comments above that one (ADR 0375).
     Declaration,
+    /// Before the next item of a structure or a signature, or what holds it ends (ADR 0378).
+    Item,
     /// After the line of the `;` that ends the statement, outside brackets and `$tag$ … $tag$`.
     Statement,
     /// After the line of the `\end{…}` that closes this `\begin{…}`.
@@ -75,13 +78,14 @@ pub(super) fn head(table: Table, line: Line<'_>, json_indent: Option<usize>) -> 
         .take_while(|&&b| b == b' ' || b == b'\t')
         .count();
     let text = &line.start[indent..];
-    let braces = |found: bool| {
+    let nested = |found: bool, ends: Ends| {
         found.then_some(Head {
             indent,
             level: indent,
-            ends: Ends::Braces,
+            ends,
         })
     };
+    let braces = |found: bool| nested(found, Ends::Braces);
     let level = |level: usize| Head {
         indent,
         level,
@@ -101,22 +105,16 @@ pub(super) fn head(table: Table, line: Line<'_>, json_indent: Option<usize>) -> 
         Table::ObjectiveC => objc::head(text, line.last, indent),
         Table::Groovy => braces(groovy::declares(text, indent)),
         Table::Php => braces(php::declares(text)),
-        Table::Python => python(text).then_some(Head {
-            indent,
-            level: indent,
-            ends: Ends::Indented,
-        }),
+        Table::Python => nested(python(text), Ends::Indented),
         // Which of these lines go on with the one before, `defun` tells.
         Table::Haskell => (indent == 0 && haskell::declared(text).is_some()).then_some(Head {
             indent,
             level: 0,
             ends: Ends::Declaration,
         }),
-        Table::Sql => sql(text).then_some(Head {
-            indent,
-            level: indent,
-            ends: Ends::Statement,
-        }),
+        // Which of these are in an expression, `defun` tells.
+        Table::Ocaml => nested(ocaml::declares(text), Ends::Item),
+        Table::Sql => nested(sql(text), Ends::Statement),
         Table::Shell => braces(shell(text)),
         Table::Dockerfile => build_files::from(text).then(|| level(0)),
         Table::Makefile | Table::Just => {

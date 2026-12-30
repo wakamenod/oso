@@ -182,9 +182,10 @@ impl Language {
             Mode::Blade => Some(Self::Blade),
             Mode::LiterateHaskell => Some(Self::Literate),
             Mode::ObjectiveC => Some(Self::ObjectiveC),
-            // LaTeX (ADR 0138) has no grammar yet.
+            // LaTeX (ADR 0138) and OCaml (ADR 0378) have no grammar yet.
             Mode::Fundamental
             | Mode::Latex
+            | Mode::Ocaml
             | Mode::CopyList
             | Mode::CopyView
             | Mode::Brief

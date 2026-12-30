@@ -1732,11 +1732,12 @@ As Emacs's motion by balanced expressions
 - `C-M-f` and `C-M-b` (`C-M-<right>`, `C-M-<left>`) move over a sexp: a string, a bracket group
   (`()`, `[]`, `{}`, and a tag in HTML, XML, a Vue template and the HTML around PHP or in a Blade template) with what it holds, or a run of letters, digits and `_`
   (and `$` in JavaScript, Groovy and PHP, `-` in CSS, HTML, XML and YAML, `-`, `$` and `.` in Bash, Makefiles, Dockerfiles
-  and Justfiles, `'` in Haskell, and most punctuation in Emacs Lisp, so that
+  and Justfiles, `'` in Haskell and OCaml, and most punctuation in Emacs Lisp, so that
   `use-package` and `string=` are one sexp). `C-M-n` and `C-M-p` move over bracket
   groups only. `C-M-u` (`C-M-<up>`) goes back up out of a group, `M-x up-list` forward out of
   one, and `C-M-d` (`C-M-<down>`) down into the next. Past the last sexp, point goes to the
   buffer's edge.
+- In OCaml ([ADR 0378](adr/0378-ocaml.md)) `begin`, `struct`, `sig` and `object` with their `end`, and `do` with its `done`, are bracket groups too, but not in a comment or a string.
 - In a Blade template ([ADR 0372](adr/0372-blade.md)) a directive with an end is a group up to that end, as `@if` to its `@endif`, and
   each `{{ }}`, `@php` block and other directive is one sexp. Inside one, a motion stays in its PHP, and `C-M-u` goes out of it.
 - `C-M-k` and `C-M-DEL` kill sexps, appending to a kill just before. `C-M-SPC` (or `C-M-@`) sets
@@ -2009,7 +2010,7 @@ As Emacs's `newcomment.el` ([ADR 0224](adr/0224-comment-commands.md)):
   shown, its lines, and point stays. `M-x comment-region` and `M-x uncomment-region` always
   comment or uncomment.
 - The markers are the mode's: `//` (Rust, Go, JavaScript, TypeScript, TSX, C, C++, Swift,
-  Dart, Java, Kotlin, Groovy, Objective-C, PHP), `#` (Ruby, Bash, Python, TOML, YAML, Makefile, Dockerfile, Just), `%` (LaTeX), `;;` (Emacs Lisp), `--` (Lua, SQL, Haskell, Cabal), or around each line `/* */` (CSS)
+  Dart, Java, Kotlin, Groovy, Objective-C, PHP), `#` (Ruby, Bash, Python, TOML, YAML, Makefile, Dockerfile, Just), `%` (LaTeX), `;;` (Emacs Lisp), `--` (Lua, SQL, Haskell, Cabal), or around each line `/* */` (CSS), `(* *)` (OCaml)
   and `<!-- -->` (HTML, XML, Markdown). In a Vue file each line takes those of its part, a script's, a style's or the template's, and a region its
   first line's ([ADR 0367](adr/0367-vue.md)). The HTML around PHP takes `<!-- -->` too, and there each line of a
   region goes by what is on it: `//` goes after a `<?php` that its line does not end, and a tag alone stays
@@ -2036,6 +2037,7 @@ As Emacs's `electric-pair-mode`, on by default
   between ([ADR 0115](adr/0115-indentation.md)).
 - A closer typed right before the one an opener brought steps over it. `DEL` between an empty
   pair deletes both. An opener typed over the region wraps it.
+- In OCaml, `*` typed right between `(` and `)` makes `(* | *)` ([ADR 0378](adr/0378-ocaml.md)), but not in a string.
 - In a Blade template, `SPC` right between `{{` and `}}`, or `{!!` and `!!}`, puts a space on both sides; at `{!!|}` it brings the `!!` too.
   `DEL` right after takes them back, and a closer typed over them leaves just what was typed ([ADR 0372](adr/0372-blade.md)).
 - Each cursor decides for itself, and one key is one undo step, joined with the typing around it.
@@ -2198,7 +2200,7 @@ step 3):
   Ruby `def`, `class` and `module`, after `private` and its kin, ending before the next of its
   level or above; in Bash `function NAME` and `NAME()`; in Lua `function`, after `local` or
   `global`, ending as Ruby's; in Python `def`, `async def` and `class`, ending by indentation; in Haskell a declaration at the line's start, a
-  function's signature and all its equations as one ([ADR 0375](adr/0375-haskell.md)); in a `.cabal` file a section at the line's start; in a Makefile a
+  function's signature and all its equations as one ([ADR 0375](adr/0375-haskell.md)); in OCaml an item of a structure or a signature, `let`, `and`, `type`, `module`, `val` and their kin, but no `let` of an expression ([ADR 0378](adr/0378-ocaml.md)); in a `.cabal` file a section at the line's start; in a Makefile a
   rule that may have a recipe and in a Justfile a recipe, both at the line's start and ending as Python's; in a Dockerfile `FROM`, ending before the next; in SQL a statement that starts with `CREATE`, ending at its `;` outside brackets and `$$ … $$` ([ADR 0348](adr/0348-sql.md)); in Emacs Lisp `(` at the line's start; a CSS rule's line that ends with `{`; a
   TOML `[table]`; a YAML key at the line's start, and a JSON key at the top level; a Markdown heading; a LaTeX `\section` and
   its kin, and `\begin{…}`; in Fundamental, `(` or `{` at the line's start.
@@ -2207,7 +2209,7 @@ step 3):
   before the next of its level or above, a Python block after its last line, before the first
   line of code indented no deeper than its head (one in brackets or after a `\` goes on, and a
   comment ends nothing), a Haskell declaration before the next at the line's start that is no equation of its
-  function, a LaTeX environment at its `\end`, and a JSON key after
+  function, an OCaml item before the next or after its `;;`, a LaTeX environment at its `\end`, and a JSON key after
   its value. A defun indented under another, such as a method in an `impl`, is held by it:
   between two methods `C-M-e` goes past the next, and after the last past what holds them.
 - Every cursor moves, and Shift selects. The mark is set where the cursors were, with "Mark
@@ -2219,7 +2221,7 @@ step 3):
 - `C-M-l` (`reposition-window`) scrolls so that the defun point is in starts at the window's
   top, its comment with it, unless point would then be below the window: then point's line is
   at the bottom.
-- With no highlights (LaTeX, Fundamental, a buffer past 12 MiB, 2 MiB in Markdown, or
+- With no highlights (LaTeX, OCaml, Fundamental, a buffer past 12 MiB, 2 MiB in Markdown, or
   before the first report), a head inside a string or a block comment that spans lines is taken
   as one. A defun's head must be among the first 512 bytes of its line. A key reads at most 4 MiB, about
   25 ms; past that it stops at the last defun it found whole and says "Count too large".
@@ -2511,7 +2513,7 @@ highlights. A buffer's language is its major mode, from the file's name
 on a visit and on `C-x C-w`, and set by hand with `rust-mode`, `markdown-mode`, `toml-mode`,
 `go-mode`, `typescript-mode`, `tsx-mode`, `javascript-mode`, `html-mode`, `css-mode`,
 `json-mode`, `yaml-mode`, `c-mode`, `cpp-mode`, `ruby-mode`, `bash-mode`, `dart-mode`, `python-mode`, `makefile-mode`,
-`dockerfile-mode`, `just-mode`, `java-mode`, `kotlin-mode`, `groovy-mode`, `objc-mode`, `haskell-mode`, `literate-haskell-mode`, `cabal-mode`, `xml-mode`, `vue-mode`, `php-mode`, `blade-mode`, `latex-mode`,
+`dockerfile-mode`, `just-mode`, `java-mode`, `kotlin-mode`, `groovy-mode`, `objc-mode`, `haskell-mode`, `literate-haskell-mode`, `ocaml-mode`, `cabal-mode`, `xml-mode`, `vue-mode`, `php-mode`, `blade-mode`, `latex-mode`,
 `swift-mode` and `fundamental-mode` (`M-x`, no keys),
 which refuse an internal buffer. Go, TypeScript, TSX and JavaScript are highlighted too (ADR
 0147), and HTML, CSS, JSON and YAML (ADR 0157): an HTML page's `<script>` is JavaScript, or
@@ -2528,7 +2530,8 @@ code in fences tagged `emacs-lisp` or `elisp`, and `lua` (ADR 0228): in Lisp the
 common macros and definers at a list's head are keywords, `:keywords`, `nil`, `t`, numbers and
 characters constants, and a definition's name a function's or a variable's; an unclosed long
 string or comment in Lua runs to the end, as Lua reads it. They have no mode command. LaTeX
-has no highlighting yet: it is there for its language server (ADR 0138). Haskell (`.hs`, `.hs-boot`, `.hsc`, and a script whose `#!` line runs
+has no highlighting yet: it is there for its language server (ADR 0138). Nor has OCaml (`.ml`, `.mli`, `.ocamlinit`, and a script whose `#!` line runs `ocaml` or `ocamlrun`; [ADR 0378](adr/0378-ocaml.md)), where
+`C-c C-a` (`ocaml-find-alternate-file`) goes from `tide.ml` to `tide.mli` in the same directory and back, or says that there is none. Haskell (`.hs`, `.hs-boot`, `.hsc`, and a script whose `#!` line runs
 `runghc`, `runhaskell`, `stack` or `cabal`; [ADR 0375](adr/0375-haskell.md)) is highlighted, and in fences tagged `haskell` or `hs`; what follows an `#else` or `#elif` up to its `#endif` stays plain. Of a literate file (`.lhs`, `.lhs-boot`) the code is highlighted so, on lines that start with `>` and between `\begin{code}` and `\end{code}`: the `>` is drawn as a comment, the two words as keywords, and the prose is plain. After the first 4,000 pieces of code (a line with a `>` is one), the rest is plain. Cabal's files (`.cabal`, `cabal.project` and `cabal.project.local` and the like) are highlighted, and in fences tagged `cabal`: a section's word is a keyword
 and its name a function's, a field's name a property, and a value plain but for what is in quotes. Vue (`.vue`, [ADR 0367](adr/0367-vue.md)) is highlighted by its parts,
 each in its language, and in fences tagged `vue`, with the code in each `{{ }}` and directive up to 4 KiB; after the first 1,000 `{{ }}` in a file, they are read as HTML; its keys

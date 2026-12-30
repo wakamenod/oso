@@ -19,6 +19,7 @@ mod ends;
 mod finder;
 mod haskell;
 mod lines;
+mod ocaml;
 mod ranges;
 
 use std::ops::Range;
@@ -201,6 +202,8 @@ struct ByLines<'a> {
     syntax: Syntax<'a>,
     /// The indentation of a JSON buffer's top-level keys, once looked for.
     json_indent: Option<Option<usize>>,
+    /// What holds the lines of OCaml looked at last, for each depth.
+    nests: Vec<ocaml::Nest>,
 }
 
 /// The start of the buffer line that holds `offset`, folded or not (ADR 0229).
@@ -235,6 +238,7 @@ impl<'a> ByLines<'a> {
         Self {
             syntax: *syntax,
             json_indent: None,
+            nests: Vec::new(),
         }
     }
 
@@ -279,6 +283,9 @@ impl<'a> ByLines<'a> {
             }
         }
         if table == Table::Haskell && !self.starts_declaration(line, text, budget)? {
+            return Ok(None);
+        }
+        if table == Table::Ocaml && !self.among_items(line, head.indent, budget)? {
             return Ok(None);
         }
         Ok(Some(Found {

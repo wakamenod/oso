@@ -49,6 +49,8 @@ pub enum Table {
     Haskell,
     /// A literate Haskell file (ADR 0375): Haskell's or [`Table::Fundamental`]'s, which [`super::Syntax::at`] finds.
     Literate,
+    /// OCaml (ADR 0378).
+    Ocaml,
     /// `.cabal` files and `cabal.project` (ADR 0375, step 6).
     Cabal,
     /// Makefiles (ADR 0349).
@@ -103,6 +105,7 @@ impl Table {
             Mode::ObjectiveC => Self::ObjectiveC,
             Mode::Haskell => Self::Haskell,
             Mode::LiterateHaskell => Self::Literate,
+            Mode::Ocaml => Self::Ocaml,
             Mode::Cabal => Self::Cabal,
             Mode::Makefile => Self::Makefile,
             Mode::Dockerfile => Self::Dockerfile,

@@ -1,7 +1,8 @@
 //! Brackets and quotes typed in pairs, as Emacs's `electric-pair-mode` and smartparens
 //! (ADR 0218): an opener typed brings its closer, a closer typed before the one it brought steps
 //! over it, `DEL` between an empty pair deletes both, and an opener typed over a region wraps it. In a
-//! Blade template `SPC` in an empty echo does its own (ADR 0372).
+//! Blade template `SPC` in an empty echo does its own (ADR 0372), and in OCaml `*` in an empty `()` makes
+//! a comment (ADR 0378).
 //!
 //! Must not depend on: `command` or `keymap`; the typing command and `DEL` call this.
 //!
@@ -27,6 +28,9 @@ use crate::sexp::{self, Literal, Parts, Syntax, Table};
 /// The most closers kept to step over. Past it, an opener still brings its closer, but a closer
 /// typed before it goes in.
 const MAX_BROUGHT_CLOSERS: usize = 4096;
+
+/// What `*` typed between `(` and `)` puts there in OCaml, the cursor in its middle.
+const COMMENT: &str = "*  *";
 
 /// The closer an opener brings in a buffer that pairs `quotes`, if it is one.
 fn closer_of(opener: char, quotes: Quotes) -> Option<char> {
@@ -121,6 +125,8 @@ enum Act {
     Skip,
     /// Wraps the cursor's region in the opener and its closer.
     Wrap,
+    /// Makes the comment `(*  *)` of the pair around the cursor, which goes between its blanks.
+    Comment,
     /// Opens or closes a Blade echo.
     Echo(echo::Change),
 }
@@ -136,6 +142,8 @@ enum Piece {
     Pair,
     /// The character typed, a space, and what it brings after it.
     Spaced(&'static str),
+    /// What `*` puts in an empty pair in OCaml.
+    Comment,
     /// Nothing.
     Gone,
 }
@@ -202,6 +210,11 @@ impl Plan {
                         at(start, shift) + open
                     });
                     shift += (open + close).cast_signed();
+                }
+                Act::Comment => {
+                    plan.edits.push((range, Piece::Comment));
+                    plan.targets.push(at(start, shift) + COMMENT.len() / 2);
+                    shift += COMMENT.len().cast_signed() - removed;
                 }
                 Act::Echo(echo::Change::Open(brought)) => {
                     plan.edits.push((range, Piece::Spaced(brought)));
@@ -357,22 +370,23 @@ impl Editor {
     /// 0218), if it is a bracket or a quote the buffer pairs and pairing changes what it does at
     /// any cursor: an opener brings its closer, the cursor between, or wraps the cursor's region;
     /// a closer steps over the one an opener brought. In a Blade template a space in an empty echo
-    /// brings another (ADR 0372). Each cursor decides for itself, and the edits go in as one. Returns `false`, having changed nothing, where typing it is plain
+    /// brings another (ADR 0372), and in OCaml `*` in an empty `()` makes a comment (ADR 0378). Each cursor decides for itself, and the edits go in as one. Returns `false`, having changed nothing, where typing it is plain
     /// typing at every cursor, for the caller to insert.
     pub fn type_paired(&mut self, typed: char) -> Result<bool, EditError> {
         // A character no mode pairs costs nothing more.
         if !matches!(
             typed,
-            '(' | '[' | '{' | ')' | ']' | '}' | '"' | '\'' | '`' | ' '
+            '(' | '[' | '{' | ')' | ']' | '}' | '"' | '\'' | '`' | ' ' | '*'
         ) {
             return Ok(false);
         }
-        let spaces = typed == ' ' && self.current().1.mode() == Mode::Blade;
+        let mode = self.current().1.mode();
+        let own = matches!((typed, mode), (' ', Mode::Blade) | ('*', Mode::Ocaml));
         let Some(quotes) = self.pairing() else {
             return Ok(false);
         };
         let closer = closer_of(typed, quotes);
-        if closer.is_none() && !is_closer(typed, quotes) && !spaces {
+        if closer.is_none() && !is_closer(typed, quotes) && !own {
             return Ok(false);
         }
         let acts = self.pair_acts(typed, quotes);
@@ -400,6 +414,7 @@ impl Editor {
                     Piece::Pair => pair,
                     Piece::Spaced(" ") => "  ",
                     Piece::Spaced(_) => "  !!",
+                    Piece::Comment => COMMENT,
                     Piece::Gone => "",
                 },
             })
@@ -464,6 +479,13 @@ impl Editor {
                 if typed == ' ' {
                     return Act::Plain;
                 }
+                if typed == '*' {
+                    let empty = !wraps
+                        && char_before(rope, cursor) == Some('(')
+                        && char_after(rope, cursor) == Some(')')
+                        && sexp::literal_at(&syntax, cursor, &mut budget) != Some(Literal::Str);
+                    return if empty { Act::Comment } else { Act::Plain };
+                }
                 // Where a component's part is too far to find, it pairs as in the template.
                 let part = syntax.at_with(cursor, &mut parts).unwrap_or(syntax);
                 let quotes = quotes.in_part(buffer.mode(), part.table());
@@ -518,5 +540,7 @@ impl Editor {
 
 #[cfg(test)]
 mod echo_tests;
+#[cfg(test)]
+mod ocaml_tests;
 #[cfg(test)]
 mod tests;

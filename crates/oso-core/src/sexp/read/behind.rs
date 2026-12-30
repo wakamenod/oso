@@ -4,6 +4,7 @@
 
 use std::ops::Range;
 
+use super::words::{self, Word};
 use super::{Read, Token, around, extends, has_tags, is_closer, is_opener, is_symbol, kind_of};
 use crate::motion::{SEEK_COST, WalkBudget};
 use crate::sexp::lex;
@@ -66,7 +67,10 @@ impl<'a, 'b> Behind<'a, 'b> {
             }
         };
         let within = syntax.within.filter(|_| limit == bounds.start);
-        let after = if has_tags(syntax.table) && from < display.len() {
+        let after = if words::has_brackets(syntax.table) {
+            // Whether it starts inside a word.
+            (display.text_in(from..display.len())).find_map(|piece| piece.chars().next())
+        } else if has_tags(syntax.table) && from < display.len() {
             let (_, end) = display.cluster_at(from);
             display
                 .text_in(from..end.max(from))
@@ -150,18 +154,21 @@ impl<'a, 'b> Behind<'a, 'b> {
         self.after = None;
     }
 
-    fn rest_of_atom(&mut self) -> Result<(), ScanError> {
+    /// Passes the rest of the atom that ends with `last`, and returns its word, read backward.
+    fn rest_of_atom(&mut self, last: char) -> Result<Word, ScanError> {
+        let mut word = Word::new(last);
         // A Blade directive's name ends one too.
         while self.pos > self.limit && !self.at_mark() && self.kind()? == Kind::Code {
             match self.peek() {
                 Some(c) if is_symbol(self.table, c) || extends(c) => {
                     self.charge(c.len_utf8())?;
                     self.bump(c);
+                    word.push(c);
                 }
                 _ => break,
             }
         }
-        Ok(())
+        Ok(word)
     }
 }
 
@@ -244,8 +251,15 @@ impl Read for Behind<'_, '_> {
                 return Ok(Token::Leave);
             }
             if is_symbol(self.table, base) {
-                self.rest_of_atom()?;
-                return Ok(Token::Atom);
+                // One with a mark on its last letter is no such word, as going forward.
+                let whole =
+                    !self.confined && base == c && !after.is_some_and(|c| is_symbol(self.table, c));
+                let word = self.rest_of_atom(base)?;
+                return Ok(match word.bracket(self.table, true).filter(|_| whole) {
+                    Some(true) => Token::Leave,
+                    Some(false) => Token::Enter,
+                    None => Token::Atom,
+                });
             }
         }
     }

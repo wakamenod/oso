@@ -7,6 +7,7 @@ mod above;
 mod build_files;
 mod haskell;
 mod objc;
+mod ocaml;
 mod python;
 mod sql;
 

@@ -34,13 +34,16 @@ const GROOVY: &str = "groovy";
 /// The interpreters of Haskell's mode (ADR 0375): Stack and Cabal run scripts of no other language.
 const HASKELLS: [&str; 4] = ["runghc", "runhaskell", "stack", "cabal"];
 
+/// The interpreters of OCaml's mode (ADR 0378): its toplevel, and what runs its bytecode.
+const OCAMLS: [&str; 2] = ["ocaml", "ocamlrun"];
+
 impl Mode {
     /// The mode `first_line`, a text's first line without its line end, gives a script by the
     /// interpreter it names (ADR 0192): `#!` and an interpreter's path, or `env`'s path (with
     /// `-S` or not) and a name. Bash for `bash`, `sh`, `dash`, `ksh` and `zsh`, Ruby for
     /// `ruby`, `jruby` and `truffleruby`, Dart for `dart` (ADR 0343), Python for `python` (ADR
     /// 0347), Makefile for `make` and Justfile for `just` (ADR 0349), PHP for `php` (ADR 0366), Groovy for `groovy` (ADR 0363),
-    /// and Haskell for `runghc`, `runhaskell`, `stack` and `cabal` (ADR 0375),
+    /// Haskell for `runghc`, `runhaskell`, `stack` and `cabal` (ADR 0375), and OCaml for `ocaml` and `ocamlrun` (ADR 0378),
     /// each with a version after it or not (`ruby3.3`). `None` for any other line, and for one longer
     /// than 128 bytes.
     pub fn for_interpreter(first_line: &[u8]) -> Option<Mode> {
@@ -66,6 +69,8 @@ pub(crate) fn mode_of_interpreter(name: &str) -> Mode {
         Mode::Groovy
     } else if HASKELLS.contains(&name) {
         Mode::Haskell
+    } else if OCAMLS.contains(&name) {
+        Mode::Ocaml
     } else {
         Mode::Ruby
     }
@@ -80,6 +85,7 @@ pub(crate) fn interpreter(first_line: &[u8]) -> Option<&'static str> {
         .chain(RUBIES)
         .chain([DART, PYTHON, MAKE, JUST, PHP, GROOVY])
         .chain(HASKELLS)
+        .chain(OCAMLS)
         .find(|known| known.as_bytes() == name)
 }
 
@@ -247,6 +253,10 @@ mod tests {
             ("#!/usr/bin/env -i stack", None),
             ("#!/usr/bin/env stack-run", None),
             ("#!/usr/bin/env cabal", Some("cabal")),
+            ("#!/usr/bin/env ocaml", Some("ocaml")),
+            ("#!/usr/bin/env -S ocaml unix.cma", Some("ocaml")),
+            ("#!/usr/bin/ocamlrun ocaml", Some("ocamlrun")),
+            ("#!/usr/bin/env ocamlfind", None),
             ("#!/usr/local/bin/php8.4 -q", Some("php")),
             ("#!/usr/bin/gmake", None),
             ("#!/usr/bin/perl5.40", None),
@@ -277,6 +287,17 @@ mod tests {
             assert_eq!(
                 Mode::for_interpreter(line.as_bytes()),
                 Some(Mode::Haskell),
+                "{line}"
+            );
+        }
+    }
+
+    #[test]
+    fn ocamls_interpreters_give_its_mode() {
+        for line in ["#!/usr/bin/env ocaml", "#!/usr/bin/ocamlrun ocaml"] {
+            assert_eq!(
+                Mode::for_interpreter(line.as_bytes()),
+                Some(Mode::Ocaml),
                 "{line}"
             );
         }

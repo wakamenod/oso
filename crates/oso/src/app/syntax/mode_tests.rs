@@ -60,6 +60,7 @@ every_mode!(
     ObjectiveC,
     Haskell,
     LiterateHaskell,
+    Ocaml,
     Cabal,
     CopyList,
     CopyView,

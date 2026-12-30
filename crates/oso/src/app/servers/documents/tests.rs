@@ -24,6 +24,19 @@ fn objective_c_is_named_by_its_file() {
     }
 }
 
+#[test]
+fn an_ocaml_interface_is_named_apart() {
+    for (name, language) in [
+        ("tide.ml", "ocaml"),
+        ("tide.mli", "ocaml.interface"),
+        ("TIDE.MLI", "ocaml.interface"),
+        (".ocamlinit", "ocaml"),
+    ] {
+        let path = std::path::Path::new(name);
+        assert_eq!(language_id(Mode::Ocaml, path), language, "{name}");
+    }
+}
+
 /// A buffer visiting `name` in a project, loaded, its file on the disk if `there`.
 fn visited(name: &str, there: bool) -> Buffer {
     let root = if cfg!(windows) { "C:/w" } else { "/w" };

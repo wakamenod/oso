@@ -1,7 +1,8 @@
 //! Where a defun ends, by its head's rule (ADR 0190, Q2): after a bracket group or a `;` in the
 //! languages of braces, before the next head of its level in sections, at its `\end` in a
 //! LaTeX environment, by indentation in Python (ADR 0347), at its `;` in SQL (ADR 0348), and past
-//! its last equation in Haskell (ADR 0375, `haskell`).
+//! its last equation in Haskell (ADR 0375, `haskell`), and before the next item in OCaml (ADR 0378,
+//! `ocaml`).
 //!
 //! Must not depend on: `window` or `word`; it reads text and runs over a display snapshot.
 
@@ -29,6 +30,7 @@ impl ByLines<'_> {
             Ends::Level => self.end_of_level(found, budget),
             Ends::Indented => self.end_of_indented(found, budget),
             Ends::Declaration => self.end_of_declaration(found, budget),
+            Ends::Item => self.end_of_item(found, budget),
             Ends::Statement => self.end_of_statement(found, budget),
             Ends::Env(name) => self.end_of_env(found, name, budget),
             Ends::AtEnd => self.end_at_end(found, budget),
