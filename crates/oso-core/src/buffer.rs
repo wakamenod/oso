@@ -61,7 +61,7 @@ mod trim;
 mod view;
 pub(crate) use trim::{Reads, TooLong, Trim, TrimRules, as_spans, trailing_whitespace};
 
-pub use crate::breakpoint::{LineAt, Unplaced};
+pub use crate::breakpoint::{KeptLine, LineAt, Unplaced};
 pub use crate::secret::{Verdict, WhyWithheld};
 pub use agent::ChangedBy;
 pub use baseline::{Baseline, DiskState, FileStamp};

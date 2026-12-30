@@ -1,7 +1,7 @@
 //! The debugger in the app (ADR 0371): which adapter there is (`find`), what the person named to be
 //! debugged (`program`), the programs of a Rust project (`programs`), whether a build made it (`made`), what is looked at on the disk before a start
 //! (`look`), what shows Rust's values (`rust`), the way to a start (`start`), that of the test at the cursor (`test_at`), the sessions that go on (`sessions`), what the windows show of them
-//! (`shown`), and the window of a program's calls (`window`) with its rows (`stack`) and its
+//! (`shown`), the breakpoints kept over a quit (`kept`), the files with breakpoints that are not open (`sources`), and the window of a program's calls (`window`) with its rows (`stack`) and its
 //! variables' (`values`).
 //!
 //! Must not depend on: the window system or the drawing.
@@ -28,6 +28,7 @@ use window::Calls;
 mod cargo;
 mod find;
 mod hand_over;
+mod kept;
 mod look;
 mod made;
 mod names;
@@ -37,6 +38,7 @@ mod rust;
 mod sessions;
 mod settings;
 mod shown;
+mod sources;
 mod stack;
 mod start;
 mod test_at;
@@ -52,6 +54,8 @@ pub(super) struct Debugger {
     /// The number of the start or the session made last.
     last: u64,
     starting: Option<Starting>,
+    /// The breakpoints kept over a quit.
+    kept: kept::KeptBreakpoints,
     live: Vec<Live>,
     known: Known,
     /// The buffer that the programs of each root print in.
@@ -66,6 +70,16 @@ pub(super) struct Debugger {
     breakpoints: u64,
     /// What the marks shown were worked out from.
     seen: shown::Seen,
+}
+
+impl Debugger {
+    /// With the breakpoints kept in `directory`, if there is one.
+    pub(super) fn start(directory: Option<PathBuf>) -> Self {
+        Self {
+            kept: kept::KeptBreakpoints::start(directory),
+            ..Self::default()
+        }
+    }
 }
 
 /// What the debugger's threads did.

@@ -518,8 +518,8 @@ impl Editor {
         }
         self.buffer_order.forget(id);
         if let Some(position) = self.buffers.iter().position(|(other, _)| *other == id) {
-            let (_, buffer) = self.buffers.remove(position);
-            self.closed_breakpoints.keep(&buffer);
+            let (_, mut buffer) = self.buffers.remove(position);
+            self.closed_breakpoints.keep(&mut buffer);
             let name = buffer
                 .path()
                 .map_or_else(|| buffer.name().to_owned(), buffer::file_base);

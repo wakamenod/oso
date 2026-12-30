@@ -2328,8 +2328,11 @@ nothing. It was tried with a real debugger on macOS only; on Linux its tests use
   takes all away if each line has one. A red dot beside the line shows it.
 - A breakpoint stays with its line while you edit, undo, or read the file again. It stays when you kill the buffer too, and is
   there when you open the file again.
-- `C-c b l` lists the project's breakpoints. `RET` goes to one, `C-o` shows it beside, and `g` makes the list again.
-- oso forgets them when it ends.
+- **oso keeps them when it ends,** but not those of a file whose name may hold secrets. They stop a program also in files that are not open.
+- If a file was changed while oso did not have it open, a breakpoint goes along with its line. If oso does not find the line nearby, the
+  breakpoint stays at its line number as a ring, and no program stops there. `C-c b b` takes it away, and once more sets it on the line as it is now.
+- `C-c b l` lists the project's breakpoints. `RET` goes to one, `C-o` shows it beside, `d` takes it away, and `g` makes the list again.
+- To forget them all, quit oso and delete `breakpoints` in the state directory (see `C-x C-r`'s files above).
 - Agents cannot set, take away or read breakpoints.
 
 ## Claude Code in a plain terminal

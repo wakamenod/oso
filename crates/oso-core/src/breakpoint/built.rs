@@ -26,6 +26,8 @@ pub enum Unplaced {
     Unchecked,
     /// The file on disk was another as the build began, or changed while it ran.
     OnDisk,
+    /// The file could not be read, is no regular file or is not in the project.
+    NotRead,
     /// It may hold secrets.
     Secret,
     /// The file was loaded anew since.
@@ -35,6 +37,8 @@ pub enum Unplaced {
     /// The line itself is new or was replaced since, could be one of several, or was past the limit of what is
     /// read to find lines.
     Changed,
+    /// The line is not the one the breakpoint was set on, which was not found as the file was read.
+    Lost,
 }
 
 impl Unplaced {
@@ -47,9 +51,11 @@ impl Unplaced {
             Self::NoRoom => "too many files are open",
             Self::Unchecked => "the file on disk was not looked at yet",
             Self::OnDisk => "the file on disk was changed before or during the build",
+            Self::NotRead => "the file could not be read before the build",
             Self::Secret => "the file may hold secrets",
             Self::Loaded => "the file was loaded again since the program was built",
             Self::TooManyEdits => "too many edits since the program was built",
+            Self::Lost => "the line is not the one it was set on",
             Self::Changed => "the line is not in the program that was built",
         }
     }

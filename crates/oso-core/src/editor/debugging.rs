@@ -123,7 +123,7 @@ impl Editor {
         }
     }
 
-    /// The open files of `root` that have breakpoints, each by where it is, links followed: every
+    /// The files of `root`, open or not, that have breakpoints, each by where it is, links followed: every
     /// breakpoint's row now, and in the text the program was built from, or why it has none there.
     pub fn breakpoints_as_built(&self, root: &Path) -> Vec<(PathBuf, Vec<BuiltRow>)> {
         (self.buffers())
@@ -134,6 +134,7 @@ impl Editor {
                 let location = buffer.baseline()?.location.clone();
                 Some((location, rows.iter().copied().zip(built).collect()))
             })
+            .chain(self.closed_as_built(root))
             .collect()
     }
 

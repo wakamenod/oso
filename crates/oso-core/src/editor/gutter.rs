@@ -423,7 +423,7 @@ impl Editor {
 }
 
 /// The lines of `shown`, rows of `display`, that have a breakpoint of `buffer`'s, or hide one in a
-/// fold, in order, into `out`, and those of them whose breakpoints are all among `refused`.
+/// fold, in order, into `out`, and those of them whose breakpoints are all lost or among `refused`.
 fn breakpoints_in_view(
     buffer: &Buffer,
     display: &DisplaySnapshot,
@@ -440,7 +440,8 @@ fn breakpoints_in_view(
     let text = buffer.text();
     for row in &rows[from..to.max(from)] {
         let line = display.offset_to_display_point(text.line_start(*row)).row;
-        let is_refused = refused.binary_search_by_key(row, |(row, _)| *row).is_ok();
+        let is_refused = buffer.is_lost_breakpoint(*row)
+            || refused.binary_search_by_key(row, |(row, _)| *row).is_ok();
         if out.last() != Some(&line) {
             out.push(line);
             if is_refused {

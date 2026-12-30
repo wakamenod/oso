@@ -8,7 +8,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use oso_core::buffer::DiskState;
-use oso_core::editor::BuiltFile;
+use oso_core::editor::{BuiltFile, ClosedFile};
 use oso_dap::answer::{Frame, Frames};
 use oso_dap::ask::Launch;
 use oso_dap::limits::FRAMES_MAX;
@@ -21,6 +21,7 @@ use super::made::Sources;
 use super::program::{self, Named, Program};
 use super::rust::{self, Formatters};
 use super::settings;
+use super::sources;
 use super::stack::Call;
 use crate::git::TrustedRoot;
 use crate::loader::watch::state_of;
@@ -64,8 +65,16 @@ pub(super) struct Wanted {
     pub by_cargo: bool,
 }
 
-/// Looks at the program `wanted` of the project at `root`, and at `files`, for the start `start`.
-pub(super) fn look(start: u64, root: &Path, wanted: &Wanted, files: Vec<BuiltFile>) -> Looked {
+/// Looks at the program `wanted` of the project at `root`, reads the lines of `closed`, and looks at them and at
+/// `files`, for the start `start`.
+pub(super) fn look(
+    start: u64,
+    root: &Path,
+    wanted: &Wanted,
+    mut files: Vec<BuiltFile>,
+    closed: Vec<ClosedFile>,
+) -> Looked {
+    files.extend(sources::read(root, closed));
     let directory = program::directory(root, &wanted.below);
     let unused = match &directory {
         Ok(directory) if wanted.by_cargo => settings::unused(root, directory),

@@ -11,6 +11,7 @@ impl Buffer {
         if snapshot.done {
             self.loaded_conflicts(snapshot.conflicts);
         }
+        self.breaks.loads(&self.text);
         self.text = snapshot.text;
         self.display = snapshot.display;
         self.info = snapshot.info;
@@ -19,7 +20,7 @@ impl Buffer {
         // A report or a job from before a load is dropped, not mapped (ADR 0111, ADR 0138).
         self.highlighting.forget();
         self.diagnosed = None;
-        (self.breaks).loaded(self.text.line_count(), self.loading.is_none());
+        (self.breaks).loaded(&self.text, self.loading.is_none());
         self.content = self.new_content();
         self.saved = self.content;
         self.clear_edited();

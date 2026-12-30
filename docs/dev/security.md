@@ -450,6 +450,14 @@ features beyond the browser (T11).
   has seen where its path leads, goes in, and the list read back is judged by its names again.
   The agent channel neither reads it nor opens a file from it, and nothing on it is looked at
   to list it.
+- The breakpoints (ADR 0371), `breakpoints` in oso's state directory, are private (`0600`, in a
+  `0700` directory) and hold paths, line numbers, times and a 32-bit number made from each line's
+  text, never the text. Who reads the file can test a guess of a line against that number. Only a
+  file judged `Ordinary` goes in, and the list read back is judged by its names again: at most 200
+  files, 5,000 breakpoints and 256 KiB. The empty `breakpoints.lock` beside it is held while it is
+  written. The agent channel neither reads it nor opens a file from it. Another program with the
+  person's rights can write it: it can then have a program stop at a line, which the person sees, and
+  nothing more, as no expression is kept there.
 - The PDFs' saved places (ADR 0231, step 5c-2), `pdf-places` in oso's state directory, are
   private (`0600`) and hold paths, page numbers, fits and turns, never contents. A path whose
   name may hold secrets, or that the recent files would not keep, is never written, and the
@@ -858,6 +866,9 @@ features beyond the browser (T11).
     Nothing starts by itself, and nothing in a repository says what to debug: no `launch.json` is read. The build before it is a
     run (below), with the command that the person sees in the prompt. Where oso did not see the program built, it sends
     breakpoints only once the person says that it was built from the files as they are.
+  - **Files with breakpoints that are not open** are read just before the build, on a thread: only in a trusted project, only regular
+    files under its root, links followed, 8 MiB a file and 64 MiB in all, and none whose name may hold secrets. They are not shown to an
+    agent, and the adapter gets their paths and line numbers alone.
   - **For a line that begins with `cargo run` or `cargo test`** oso runs the `cargo` on `PATH`, never the project's, with no shell, and trust is looked at just before.
     It gets a few known words of cargo's; any other is refused, as `--config` can name a program to run. One variable is added, `CARGO_PROFILE_DEV_DEBUG` or that of the
     profile asked for. Cargo runs the project's build scripts, as any build of it does. The program that cargo names passes the same look as one that the person names. A

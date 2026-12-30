@@ -15,6 +15,8 @@
 //! - Reading lines has a limit, shared by all the lines of one question. Past it a line that has to
 //!   be looked for is not known.
 //! - Two breakpoints that come to one line become one.
+//! - One that came with a text whose edits are not known, and whose line is not found there, is lost: it stays
+//!   at its number with the mark of its line (`kept`), so that the line is found if it comes back.
 //! - Nothing here panics: a row past the text is taken to its last line.
 
 use std::collections::{BTreeSet, HashMap};
@@ -24,11 +26,14 @@ use crate::rope::Rope;
 use crate::syntax::{Splice, compose};
 
 mod built;
+mod kept;
 #[cfg(test)]
 mod tests;
 
 pub(crate) use built::Built;
 pub use built::Unplaced;
+pub use kept::KeptLine;
+pub(crate) use kept::find;
 
 /// The most breakpoints of a buffer.
 pub(crate) const MAX_BREAKPOINTS: usize = 1000;
@@ -59,6 +64,8 @@ pub struct LineAt {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Breakpoints {
     rows: Vec<usize>,
+    /// Those of them whose line is not the one they were set on, each with that one's mark.
+    lost: Vec<KeptLine>,
 }
 
 impl Breakpoints {
@@ -76,6 +83,7 @@ impl Breakpoints {
         match self.rows.binary_search(&row) {
             Ok(index) => {
                 self.rows.remove(index);
+                self.lost.retain(|lost| lost.row != row);
                 Some(false)
             }
             Err(index) if self.rows.len() < MAX_BREAKPOINTS => {
@@ -93,32 +101,68 @@ impl Breakpoints {
             return;
         }
         let mut through = Through::new(&trail.splices, old, new);
+        let mut lost = std::mem::take(&mut self.lost).into_iter().peekable();
+        let mut sure = Vec::new();
+        let looks = lost.peek().is_some();
         for row in &mut self.rows {
-            *row = through.line(*row).row;
+            let now = through.line(*row).row;
+            if let Some(one) = lost.next_if(|lost| lost.row == *row) {
+                self.lost.push(KeptLine { row: now, ..one });
+            } else if looks {
+                sure.push(now);
+            }
+            *row = now;
         }
-        self.tidy();
+        self.tidy(sure);
     }
 
-    /// Sets them on `rows`, in order, each taken to a line of a text of `lines` lines.
-    pub(crate) fn set(&mut self, rows: Vec<usize>, lines: usize) {
-        self.rows = rows;
-        self.fit(lines);
+    /// Whether the one on `row` is on a line that is not the one it was set on.
+    pub(crate) fn is_lost(&self, row: usize) -> bool {
+        self.lost
+            .binary_search_by_key(&row, |lost| lost.row)
+            .is_ok()
     }
 
-    /// Takes each to a line of a text of `lines` lines, for a text that came in no edit.
-    pub(crate) fn fit(&mut self, lines: usize) {
-        for row in &mut self.rows {
-            *row = (*row).min(lines.saturating_sub(1));
-        }
-        self.tidy();
+    /// Each as it is kept while its text, `text`, is not there.
+    pub(crate) fn kept(&self, text: &Rope) -> Vec<KeptLine> {
+        let mut lost = self.lost.iter().peekable();
+        (self.rows.iter())
+            .map(|row| {
+                let lost = lost.next_if(|lost| lost.row == *row);
+                lost.copied().unwrap_or_else(|| kept::kept(text, *row))
+            })
+            .collect()
     }
 
-    fn tidy(&mut self) {
+    /// Puts `lines` in place of any there, each where it is found in `text`, or lost at its number.
+    pub(crate) fn find(&mut self, lines: &[KeptLine], text: &Rope) {
+        let found = kept::find(text, lines);
+        self.rows = found.iter().map(|at| at.row).collect();
+        let sure = (found.iter().filter(|at| at.there).map(|at| at.row)).collect();
+        self.lost = (found.iter().zip(lines))
+            .filter(|(at, _)| !at.there)
+            .map(|(at, line)| KeptLine {
+                row: at.row,
+                ..*line
+            })
+            .collect();
+        self.tidy(sure);
+    }
+
+    /// Puts them in order, each row once. One that is among the rows `sure`, of those not lost, is not lost.
+    fn tidy(&mut self, mut sure: Vec<usize>) {
         // In order most of the time, when this allocates nothing.
         if !self.rows.is_sorted() {
             self.rows.sort_unstable();
         }
         self.rows.dedup();
+        if !self.lost.is_empty() {
+            sure.sort_unstable();
+            self.lost
+                .retain(|lost| sure.binary_search(&lost.row).is_err());
+            self.lost.sort_by_key(|lost| lost.row);
+            self.lost.dedup_by_key(|lost| lost.row);
+        }
     }
 }
 

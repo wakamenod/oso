@@ -278,6 +278,11 @@ impl Rows {
         })
     }
 
+    /// Whether the text's line `at` is a line found, no heading and nothing said of one.
+    pub(in crate::editor) fn is_found(&self, at: usize) -> bool {
+        self.rows.binary_search_by_key(&at, |row| row.at).is_ok()
+    }
+
     /// Where the text of the first line found starts in the list's `text`.
     pub(in crate::editor) fn first(&self, text: &Rope) -> Option<usize> {
         self.rows.first().map(|row| row.starts_in(text))

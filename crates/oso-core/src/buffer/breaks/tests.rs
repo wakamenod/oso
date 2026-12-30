@@ -62,7 +62,7 @@ fn a_breakpoint_set_while_an_undo_goes_on_is_found_by_its_line() {
 }
 
 #[test]
-fn a_load_keeps_the_rows_within_its_text() {
+fn a_load_finds_the_lines_in_its_text_and_loses_those_that_are_gone() {
     let mut buffer = Buffer::from_text("t", CODE);
     buffer.toggle_breakpoint(1);
     buffer.toggle_breakpoint(3);
@@ -70,10 +70,19 @@ fn a_load_keeps_the_rows_within_its_text() {
         done: false,
         ..loaded("x")
     };
+    let whole = buffer.kept_breakpoints();
     buffer.apply_load(part);
+    assert_eq!(buffer.kept_breakpoints(), whole, "as in the text before");
     assert_eq!(buffer.breakpoints(), [1, 3], "more is to come");
-    buffer.apply_load(loaded("x\ny\nz"));
-    assert_eq!(buffer.breakpoints(), [1, 2]);
+    buffer.apply_load(loaded("x\ny\n    one();\nz"));
+    assert_eq!(buffer.breakpoints(), [2, 3]);
+    assert!(!buffer.is_lost_breakpoint(2) && buffer.is_lost_breakpoint(3));
+    let built = buffer.lines_as_built(&[2, 3]);
+    assert_eq!(built, [Err(Unplaced::NoText), Err(Unplaced::Lost)]);
+    // The text it was set in is back.
+    buffer.apply_load(loaded(CODE));
+    assert_eq!(buffer.breakpoints(), [1, 3]);
+    assert!(!buffer.is_lost_breakpoint(3));
 }
 
 #[test]

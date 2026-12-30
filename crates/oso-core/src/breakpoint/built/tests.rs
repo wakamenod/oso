@@ -109,7 +109,10 @@ fn a_thousand_lines_at_worst() {
         let start = Instant::now();
         std::hint::black_box(built.lines_then(&rows[..1], &now));
         let one = start.elapsed();
-        let mut points = crate::breakpoint::Breakpoints { rows: rows.clone() };
+        let mut points = crate::breakpoint::Breakpoints {
+            rows: rows.clone(),
+            lost: Vec::new(),
+        };
         let start = Instant::now();
         points.follow(&built.trail, &now, &built.text);
         let follow = start.elapsed();

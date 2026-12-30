@@ -15,7 +15,7 @@
 use std::path::Path;
 
 use oso_core::buffer::{BufferId, DiskState};
-use oso_core::editor::BuiltFile;
+use oso_core::editor::{BuiltFile, ClosedFile};
 use oso_core::minibuffer::PromptId;
 
 use super::cargo::{self, CargoRun};
@@ -296,7 +296,7 @@ impl App {
             .map(|(file, _)| file.clone())
             .collect();
         of.stage = Stage::After(Some(before));
-        self.look_at_build(files);
+        self.look_at_build(files, Vec::new());
         Ok(())
     }
 
@@ -304,11 +304,13 @@ impl App {
     fn look_for_debugger(&mut self) {
         if let Some(root) = self.starting_root() {
             let files = self.editor.keep_built_texts(&root);
-            self.look_at_build(files);
+            let closed = self.editor.closed_files_to_build(&root);
+            self.look_at_build(files, closed);
         }
     }
 
-    fn look_at_build(&mut self, files: Vec<BuiltFile>) {
+    /// Reads those `closed` that have breakpoints, and looks at them and at `files`.
+    fn look_at_build(&mut self, files: Vec<BuiltFile>, closed: Vec<ClosedFile>) {
         let Some(starting) = &self.debugger.starting else {
             return;
         };
@@ -323,7 +325,7 @@ impl App {
         let shows = matches!(starting.stage, Stage::After(_))
             .then(|| (starting.trust.clone(), self.terminal_settings().env));
         let look = move || {
-            let mut looked = look::look(number, &root, &wanted, files);
+            let mut looked = look::look(number, &root, &wanted, files, closed);
             if let Some((trust, env)) = shows {
                 looked.find_formatters(&trust, &wanted, &env);
             }
@@ -372,7 +374,10 @@ impl App {
         };
         let mut sources = look::sources(&now.files);
         let with_breakpoints = self.editor.breakpoints_as_built(&root);
-        sources.retain(|path, _| with_breakpoints.iter().any(|(of, _)| of == path));
+        let closed = |path: &Path| {
+            (now.files.iter()).any(|(file, _)| file.is_closed() && file.location == path)
+        };
+        sources.retain(|path, _| closed(path) || with_breakpoints.iter().any(|(of, _)| of == path));
         let built = before.is_some();
         let was = (before.as_ref()).map(|before| before.program.as_ref()?.as_ref().ok());
         let compiled = (self.debugger.starting.as_ref()).and_then(|starting| starting.compiled);

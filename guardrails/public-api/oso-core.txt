@@ -413,8 +413,10 @@ impl core::marker::StructuralPartialEq for oso_core::buffer::Start
 pub enum oso_core::buffer::Unplaced
 pub oso_core::buffer::Unplaced::Changed
 pub oso_core::buffer::Unplaced::Loaded
+pub oso_core::buffer::Unplaced::Lost
 pub oso_core::buffer::Unplaced::NoRoom
 pub oso_core::buffer::Unplaced::NoText
+pub oso_core::buffer::Unplaced::NotRead
 pub oso_core::buffer::Unplaced::OnDisk
 pub oso_core::buffer::Unplaced::Secret
 pub oso_core::buffer::Unplaced::TooLarge
@@ -696,6 +698,18 @@ impl core::fmt::Debug for oso_core::buffer::FileStamp
 pub fn oso_core::buffer::FileStamp::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::buffer::FileStamp
 impl core::marker::StructuralPartialEq for oso_core::buffer::FileStamp
+pub struct oso_core::buffer::KeptLine
+pub oso_core::buffer::KeptLine::mark: core::option::Option<u32>
+pub oso_core::buffer::KeptLine::row: usize
+impl core::clone::Clone for oso_core::buffer::KeptLine
+pub fn oso_core::buffer::KeptLine::clone(&self) -> oso_core::buffer::KeptLine
+impl core::cmp::Eq for oso_core::buffer::KeptLine
+impl core::cmp::PartialEq for oso_core::buffer::KeptLine
+pub fn oso_core::buffer::KeptLine::eq(&self, &oso_core::buffer::KeptLine) -> bool
+impl core::fmt::Debug for oso_core::buffer::KeptLine
+pub fn oso_core::buffer::KeptLine::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::buffer::KeptLine
+impl core::marker::StructuralPartialEq for oso_core::buffer::KeptLine
 pub struct oso_core::buffer::LineAt
 pub oso_core::buffer::LineAt::row: usize
 pub oso_core::buffer::LineAt::there: bool
@@ -4966,6 +4980,8 @@ pub fn oso_core::editor::BufferEdit::eq(&self, &oso_core::editor::BufferEdit) ->
 impl core::marker::StructuralPartialEq for oso_core::editor::BufferEdit
 pub struct oso_core::editor::BuiltFile
 pub oso_core::editor::BuiltFile::location: std::path::PathBuf
+impl oso_core::editor::BuiltFile
+pub fn oso_core::editor::BuiltFile::is_closed(&self) -> bool
 impl core::clone::Clone for oso_core::editor::BuiltFile
 pub fn oso_core::editor::BuiltFile::clone(&self) -> oso_core::editor::BuiltFile
 impl core::cmp::Eq for oso_core::editor::BuiltFile
@@ -4974,6 +4990,10 @@ pub fn oso_core::editor::BuiltFile::eq(&self, &oso_core::editor::BuiltFile) -> b
 impl core::fmt::Debug for oso_core::editor::BuiltFile
 pub fn oso_core::editor::BuiltFile::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_core::editor::BuiltFile
+pub struct oso_core::editor::ChangedBreakpoints
+impl oso_core::editor::ChangedBreakpoints
+pub fn oso_core::editor::ChangedBreakpoints::lines(&self) -> alloc::vec::Vec<oso_core::buffer::KeptLine>
+pub fn oso_core::editor::ChangedBreakpoints::path(&self) -> &std::path::Path
 pub struct oso_core::editor::ClipboardWrite
 pub oso_core::editor::ClipboardWrite::id: u64
 pub oso_core::editor::ClipboardWrite::pieces: alloc::vec::Vec<oso_core::kill::Piece>
@@ -4982,6 +5002,19 @@ impl oso_core::editor::ClipboardWrite
 pub fn oso_core::editor::ClipboardWrite::text(&self) -> alloc::string::String
 impl core::fmt::Debug for oso_core::editor::ClipboardWrite
 pub fn oso_core::editor::ClipboardWrite::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct oso_core::editor::ClosedFile
+pub oso_core::editor::ClosedFile::path: std::path::PathBuf
+impl oso_core::editor::ClosedFile
+pub fn oso_core::editor::ClosedFile::not_read(self, oso_core::buffer::Unplaced) -> oso_core::editor::BuiltFile
+pub fn oso_core::editor::ClosedFile::read(self, std::path::PathBuf, oso_core::buffer::FileStamp, &oso_core::rope::Rope) -> oso_core::editor::BuiltFile
+impl core::clone::Clone for oso_core::editor::ClosedFile
+pub fn oso_core::editor::ClosedFile::clone(&self) -> oso_core::editor::ClosedFile
+impl core::cmp::Eq for oso_core::editor::ClosedFile
+impl core::cmp::PartialEq for oso_core::editor::ClosedFile
+pub fn oso_core::editor::ClosedFile::eq(&self, &oso_core::editor::ClosedFile) -> bool
+impl core::fmt::Debug for oso_core::editor::ClosedFile
+pub fn oso_core::editor::ClosedFile::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::editor::ClosedFile
 pub struct oso_core::editor::CodeActionItem
 pub oso_core::editor::CodeActionItem::disabled: core::option::Option<alloc::string::String>
 pub oso_core::editor::CodeActionItem::kind: core::option::Option<alloc::string::String>
@@ -5726,6 +5759,13 @@ pub fn oso_core::editor::Editor::set_debug_rows(&mut self, alloc::vec::Vec<(oso_
 pub fn oso_core::editor::Editor::set_debugged(&mut self, alloc::vec::Vec<oso_core::editor::Debugged>) -> bool
 pub fn oso_core::editor::Editor::stopped_line_cells(&self, oso_core::window::WindowId, &oso_core::window::Screen) -> core::option::Option<oso_core::frame::CellRect>
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::breakpoints_are_not_kept(&self) -> bool
+pub fn oso_core::editor::Editor::delete_listed_breakpoint(&mut self) -> core::result::Result<(), &'static str>
+pub fn oso_core::editor::Editor::has_breakpoint(&self, &std::path::Path) -> bool
+pub fn oso_core::editor::Editor::list_breakpoints(&mut self) -> core::result::Result<(), &'static str>
+pub fn oso_core::editor::Editor::set_breakpoints_not_kept(&mut self, bool)
+pub fn oso_core::editor::Editor::toggle_breakpoints(&mut self) -> core::result::Result<(), &'static str>
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::buffer(&self, oso_core::buffer::BufferId) -> core::option::Option<&oso_core::buffer::Buffer>
 pub fn oso_core::editor::Editor::buffer_mut(&mut self, oso_core::buffer::BufferId) -> core::option::Option<&mut oso_core::buffer::Buffer>
 pub fn oso_core::editor::Editor::current(&self) -> (&oso_core::window::Window, &oso_core::buffer::Buffer)
@@ -5856,6 +5896,8 @@ pub fn oso_core::editor::Editor::show_hover(&mut self, oso_core::editor::AskAt, 
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::close_pop_up(&mut self, oso_core::editor::PopUp)
 pub fn oso_core::editor::Editor::pop_up_below(&mut self, oso_core::buffer::BufferId, usize) -> core::result::Result<oso_core::editor::PopUp, oso_core::frame::TooSmall>
+impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::closed_files_to_build(&self, &std::path::Path) -> alloc::vec::Vec<oso_core::editor::ClosedFile>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::code_action_disabled(&self, usize) -> core::option::Option<bool>
 pub fn oso_core::editor::Editor::open_code_actions(&mut self, &[oso_core::editor::CodeActionItem]) -> core::result::Result<oso_core::minibuffer::PromptId, oso_core::minibuffer::PromptError>
@@ -6220,10 +6262,6 @@ pub fn oso_core::editor::Editor::withdraw_agent_question(&mut self, oso_core::mi
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::hand_debugged(&mut self, &std::path::Path, core::option::Option<core::result::Result<oso_core::editor::HandedStop, &'static str>>)
 impl oso_core::editor::Editor
-pub fn oso_core::editor::Editor::has_breakpoint(&self, &std::path::Path) -> bool
-pub fn oso_core::editor::Editor::list_breakpoints(&mut self) -> core::result::Result<(), &'static str>
-pub fn oso_core::editor::Editor::toggle_breakpoints(&mut self) -> core::result::Result<(), &'static str>
-impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::hidden_commands(&self) -> &alloc::sync::Arc<[&'static str]>
 pub fn oso_core::editor::Editor::set_hidden_commands(&mut self, alloc::sync::Arc<[&'static str]>)
 impl oso_core::editor::Editor
@@ -6509,6 +6547,9 @@ pub fn oso_core::editor::Editor::quit_window(&mut self) -> core::option::Option<
 pub fn oso_core::editor::Editor::walk_buffers(&mut self, isize) -> core::result::Result<(), &'static str>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::reference_source(&self) -> core::option::Option<oso_core::editor::Source<'_>>
+impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::remember_breakpoints(&mut self, alloc::vec::Vec<(std::path::PathBuf, alloc::vec::Vec<oso_core::buffer::KeptLine>)>)
+pub fn oso_core::editor::Editor::take_changed_breakpoints(&mut self) -> alloc::vec::Vec<oso_core::editor::ChangedBreakpoints>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::replace_answer(&mut self, oso_core::editor::ReplaceAnswer)
 impl oso_core::editor::Editor

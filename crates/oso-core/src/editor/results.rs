@@ -489,6 +489,25 @@ impl Editor {
         })
     }
 
+    /// The file and the line, from 1, of the line at the primary cursor of the selected window's list of
+    /// breakpoints.
+    ///
+    /// # Errors
+    ///
+    /// Why there is none, to say.
+    pub(super) fn listed_breakpoint(&self) -> Result<(PathBuf, usize), &'static str> {
+        let list = (self.results_list(self.window().buffer()))
+            .filter(|list| list.places == Some(PlacesKind::Breakpoints))
+            .ok_or("Not in a list of breakpoints")?;
+        let (window, buffer) = self.current();
+        let cursor = window.selections.primary().cursor;
+        if !(list.rows).is_found(buffer.text().offset_to_point(cursor).row) {
+            return Err("No breakpoint on this line");
+        }
+        let ResultVisit { path, line, .. } = self.result_at_cursor()?;
+        Ok((path, line))
+    }
+
     /// Asks the host to show the place at the cursor of the selected window's list in another
     /// window, the list staying selected.
     ///
@@ -546,4 +565,4 @@ impl Editor {
 #[cfg(test)]
 mod costs;
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;

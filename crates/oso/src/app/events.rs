@@ -153,6 +153,8 @@ impl App {
         self.save_sessions();
         // And to the recent files (ADR 0148).
         self.sync_recent_files();
+        // And to the breakpoints (ADR 0371).
+        self.sync_kept_breakpoints();
         self.sync_prompt_history();
         // What the person chose from the completion popup (ADR 0295).
         self.sync_completion_history();
