@@ -60,6 +60,7 @@ pub(super) fn entry(name: &str, modes: &[Mode], command: &[&str]) -> Entry {
         xcode: false,
         watches: false,
         main_venv: false,
+        asks_dune: false,
         keeps_data: None,
         imports_by: None,
         shows_classes: None,
@@ -334,6 +335,7 @@ fn ocamllsp() -> Entry {
         // Never `OCAMLLIB`, `OCAMLPATH` or `CAML_LD_LIBRARY_PATH`: they name another switch's libraries.
         env: Vec::new(),
         skips: Skips::OcamlScripts,
+        asks_dune: true,
         ..entry("ocamllsp", &[Mode::Ocaml], &["ocamllsp"])
     }
 }

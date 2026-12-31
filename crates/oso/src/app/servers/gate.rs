@@ -1,8 +1,8 @@
 //! What a language server starts with, and the gate its thread runs before each start (ADR
 //! 0138, Which servers; ADR 0192): the trust, the program, the programs it runs itself and the
 //! files it takes its flags from, or an Xcode project nothing serves (ADR 0346), with what each
-//! project has been told once, a worktree's Python environment (ADR 0347), and the directory of a
-//! Java or Kotlin server's data (ADR 0356, ADR 0359).
+//! project has been told once, a worktree's Python environment (ADR 0347), dune's root for
+//! OCaml's (ADR 0378), and the directory of a Java or Kotlin server's data (ADR 0356, ADR 0359).
 //!
 //! Must not depend on: the window system or the editor; the gate runs on the server's thread and
 //! looks at files only through `find`, `flutter::near` and `data`, which alone writes.
@@ -22,6 +22,9 @@ use crate::git::TrustedRoot;
 
 /// The variable that names a Python environment.
 const VIRTUAL_ENV: &str = "VIRTUAL_ENV";
+
+/// The variable that names dune's root.
+const DUNE_ROOT: &str = "DUNE_ROOT";
 
 /// What the server of `entry` for `root` starts with, started by a visit to the file at `visited`.
 pub(super) fn start_of(
@@ -70,6 +73,7 @@ pub(super) fn gate(
     let needs = entry.needs;
     // The person's own choice of it stands.
     let main_venv = entry.main_venv && !entry.env.iter().any(|name| name == VIRTUAL_ENV);
+    let asks_dune = entry.asks_dune && !entry.env.iter().any(|name| name == DUNE_ROOT);
     let wanted = (entry.keeps_data).and_then(|keeps| data::Wanted::of(keeps, &entry.command));
     let near = near.clone();
     let root = root.to_owned();
@@ -109,13 +113,7 @@ pub(super) fn gate(
             missing.extend(find::unserved(&near.directory(&root), &root));
         }
         missing.retain(|line| said.first(&root, line));
-        let mut set: Vec<(String, OsString)> = Vec::new();
-        if main_venv
-            && let Some(venv) =
-                find::main_venv(&root, near.main_repository(&root).as_deref(), &mut notes)
-        {
-            set.push((VIRTUAL_ENV.into(), venv.into()));
-        }
+        let set = told(main_venv, asks_dune, (&root, &near), &mut notes);
         // Last, so that nothing is made for a server that does not start.
         let (mut lock, mut first_import) = (None, None);
         if let Some(wanted) = wanted {
@@ -138,6 +136,31 @@ pub(super) fn gate(
             lacks,
         })
     })
+}
+
+/// The variables with a value that a server gets for `root`: a worktree's Python environment if
+/// `main_venv`, and dune's root if `asks_dune`, where dune would take another. `notes` says so.
+fn told(
+    main_venv: bool,
+    asks_dune: bool,
+    (root, near): (&Path, &Near),
+    notes: &mut Vec<String>,
+) -> Vec<(String, OsString)> {
+    let mut set = Vec::new();
+    if main_venv
+        && let Some(venv) = find::main_venv(root, near.main_repository(root).as_deref(), notes)
+    {
+        set.push((VIRTUAL_ENV.into(), venv.into()));
+    }
+    if asks_dune && let Some(own) = find::dune_root(root) {
+        notes.push(
+            "dune is told that this project is its root: it would take one above it, and pass \
+             over this one"
+                .to_owned(),
+        );
+        set.push((DUNE_ROOT.into(), own.into()));
+    }
+    set
 }
 
 /// What the server at `program` goes without where the program `needs` names is not installed, for

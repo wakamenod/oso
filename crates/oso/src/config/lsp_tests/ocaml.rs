@@ -24,6 +24,9 @@ fn ocamllsp_is_the_switch_s_first_and_no_other_server_has_its_directory_in_path(
         .map(|own| (own.dir, own.program))
         .collect();
     assert_eq!(first, [("_opam/bin", "ocamllsp")]);
+    let asks = lsp.servers.iter().filter(|entry| entry.asks_dune);
+    assert_eq!(asks.count(), 1, "no other asks dune");
+    assert!(ocaml.asks_dune);
 }
 
 /// A command of the person's own is theirs alone: nothing of the project runs in its place.

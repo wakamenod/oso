@@ -133,6 +133,13 @@ By rules of oso's own, as other languages have them ([ADR 0115](0115-indentation
   - A small project takes 30 MB in all. A file of 8,456 lines takes 215 MB. Diagnostics come 0.3 to 0.4 s after an edit.
   - Before the first `dune build` the server marks each other module as unbound, and says to run it.
   - Two worktrees did not disturb each other, nor did a `dune build` beside the server.
+- **A worktree in `.claude/worktrees` of its main repository** is told to dune as its own root, by `DUNE_ROOT` (mended on 2026-12-31). As first built, the server did not work there: it said "No config found" for each file and marked other modules
+  as unbound, also after a build. dune takes the outermost directory above with a `dune-workspace`, else with a `dune-project`, and passes over names that start with `.` or `_`, so the worktree was in no build.
+  - It is given only where dune's root is above the project, such a name lies between the two, and the project has a `dune-project` or `dune-workspace` in its own root. In a worktree under other names dune builds it with the main tree, which works. The files are
+    looked for by name before each start, and none is read.
+  - In such a worktree a plain `dune build` fails, though the server advises it. `dune build --root .` works.
+  - **Not covered:** a project whose `dune-project` lies deeper than its root, and one that tells dune by `(dirs …)` to pass over other names.
+  - Tried in the sandbox, on the server alone: `DUNE_ROOT` mends it, for a project vendored in the worktree too. A `.` in place of the path does not do for that one, and one root for two projects side by side breaks both.
 - **Where it hangs:**
   - **A compile-time program that never ends** stops all answers, and they do not come back when the text is right again. `lsp-restart` then helps, but only once the text is right. This was tried in oso too, on 2026-12-31.
   - **Formatting a large file** gets no answer if the project's `.ocamlformat` asks for another version of `ocamlformat` than is installed. oso gives up after 30 s, and hover works meanwhile. In a small file the server says what is wrong.
