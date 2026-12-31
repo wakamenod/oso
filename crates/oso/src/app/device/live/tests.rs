@@ -34,6 +34,8 @@ pub(super) const ASKED: (Option<Finger>, u16) = (None, u16::MAX);
 pub(super) struct Hands {
     takes: Option<bool>,
     got: Vec<(Option<Finger>, u16)>,
+    /// The sizes it was to show in.
+    fits: Vec<(u32, u32)>,
     /// The keys it was given and that the helper is not done with, and how often it was told to
     /// forget.
     keys: Vec<Typed>,
@@ -77,6 +79,10 @@ impl Pictures for MadeUp {
 
     fn hands(&self) -> Option<bool> {
         self.1.lock().unwrap().takes
+    }
+
+    fn fit(&self, size: (u32, u32)) {
+        self.1.lock().unwrap().fits.push(size);
     }
 
     fn touch(&self, finger: Finger, at: Point) {
@@ -426,10 +432,16 @@ fn a_touch_of_a_run_that_is_over_or_of_another_goes_nowhere() {
         .send(Order::Press(phone(), 1, Button::Home))
         .unwrap();
     test.touch(2, Finger::Down, 4);
+    for run in [1, 2] {
+        let size = (300 + u32::try_from(run).unwrap(), 600);
+        (test.orders.send(Order::Fit(phone(), run, size))).unwrap();
+    }
     test.orders.send(Order::Hide(phone())).unwrap();
     test.touch(2, Finger::Up, 5);
     let down = Some(Finger::Down);
+    let picture = test.picture.clone();
     assert_eq!(test.got(), [(down, 1), (down, 4)]);
+    assert_eq!(picture.1.lock().unwrap().fits, [(302, 600)], "a size too");
 }
 
 #[test]

@@ -46,6 +46,13 @@ impl Live {
         }
     }
 
+    /// The picture `run` of the device shows within `size`.
+    pub(super) fn fit(&self, id: DeviceId, run: u64, size: (u32, u32)) {
+        if let Some(frames) = &self.frames {
+            frames.fit(id, run, size);
+        }
+    }
+
     /// What a finger does goes to its device.
     pub(super) fn touch(&self, sent: Sent) {
         if let Some(frames) = &self.frames {

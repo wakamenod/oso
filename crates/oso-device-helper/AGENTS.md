@@ -7,7 +7,7 @@ it to oso over `oso-device`'s protocol, and gives a simulator the person's touch
   the crate's `unsafe` is here, and no other file in oso loads or calls such a framework. A private
   call is made only after its object was asked for it and its type (`simulator/calls.rs`).
   `simulator/hands.rs` is what is said to its input service, over the calls of `simulator/xpc.rs`.
-- `emulator`: an Android emulator's screen, and the short runs `list`, `up` and `off`. No `unsafe`, no
+- `emulator`: an Android emulator's screen, and the short runs `list`, `up`, `still` and `off`. No `unsafe`, no
   framework and no feature, so it is built and tested on any Unix. `emulator/found.rs` says which
   emulators can be trusted, `emulator/curl.rs` alone starts processes, and
   `emulator/wire.rs` holds the bytes. Those are curl, two at a time at most, and before each `lsof`: only what it says

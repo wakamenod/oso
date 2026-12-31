@@ -20,6 +20,7 @@ use crate::limits::{EARLY_ENDS, Layout};
 use crate::message::{Asked, Button, Finger, PROTOCOL_VERSION, Point, Told, Words};
 
 mod elements;
+mod fit;
 mod handed;
 mod keys;
 mod last;

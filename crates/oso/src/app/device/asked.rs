@@ -5,7 +5,7 @@
 
 use super::shown::State;
 use super::which::{Device, DeviceId, Power};
-use super::worker::Job;
+use super::worker::{Asked, Job};
 use crate::app::App;
 use crate::app::flutter::simulators::Simulator;
 use crate::commands::device::DEVICES_LIST;
@@ -14,7 +14,9 @@ use crate::commands::device::DEVICES_LIST;
 const IOS: &str = "iOS ";
 
 fn simulator(device: &Device) -> Option<Simulator> {
-    let DeviceId::Simulator(udid) = &device.id;
+    let DeviceId::Simulator(udid) = &device.id else {
+        return None;
+    };
     device.system.starts_with(IOS).then(|| Simulator {
         id: udid.as_str().to_owned(),
         name: device.name.clone(),
@@ -26,7 +28,7 @@ fn simulator(device: &Device) -> Option<Simulator> {
 impl App {
     /// Has the list read, which [`App::simulators_told`] is told; whether it is.
     pub(in crate::app) fn list_simulators(&mut self) -> bool {
-        self.send_device(Job::List).is_some()
+        self.send_device(Job::List(Asked::Simulators)).is_some()
     }
 
     /// The list came: tells Flutter's side.
@@ -42,7 +44,8 @@ impl App {
     ///
     /// Why nothing was turned on.
     pub(in crate::app) fn turn_simulator_on(&mut self, id: &str) -> Result<bool, String> {
-        let device = (self.devices.known.iter()).find(|device| device.id.text() == id);
+        let device = (self.devices.known.iter())
+            .find(|device| !device.id.is_emulator() && device.id.text() == id);
         let Some(device) = device.cloned() else {
             return Err("That device is gone: choose again".into());
         };
@@ -59,7 +62,9 @@ impl App {
         let mut on = (self.devices.shown.iter())
             .filter(|shown| matches!(shown.state, State::On(_)) && shown.system.starts_with(IOS));
         let one = on.next().filter(|_| on.next().is_none())?;
-        let DeviceId::Simulator(udid) = &one.id;
+        let DeviceId::Simulator(udid) = &one.id else {
+            return None;
+        };
         Some(Simulator {
             id: udid.as_str().to_owned(),
             name: one.name.clone(),

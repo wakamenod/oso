@@ -13,6 +13,8 @@ use super::super::which::Udid;
 use super::super::words::text;
 use super::*;
 
+mod emulator;
+
 const SEEN: (bool, bool) = (true, true);
 
 fn shown() -> Shown {

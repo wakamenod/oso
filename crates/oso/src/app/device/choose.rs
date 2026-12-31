@@ -11,14 +11,15 @@ use oso_core::complete::Candidate;
 use oso_core::window::WindowId;
 
 use super::shown::{Shown, State};
+use super::simctl::Handle;
 use super::which::{Device, DeviceId, Power};
-use super::worker::Job;
+use super::worker::{Asked, Job};
 use crate::app::App;
 use crate::app::other_window::{ACROSS, other_or_split};
 use crate::commands::device::{CHOOSE_COMMAND, DEVICES_LIST};
 
-const LOOKING: &str = "Looking for simulators…";
-const NONE: &str = "No simulator is installed (Xcode's settings, Components, adds one)";
+const LOOKING: &str = "Looking for devices…";
+const NONE: &str = "No simulator is installed (Xcode's settings, Components, adds one), and no Android emulator is there";
 const NO_ROOM: &str = "There is no room for another window, so nothing was turned on";
 
 /// What each of `devices` reads as in the prompt, which is its answer: its name, with its system
@@ -76,24 +77,77 @@ impl App {
         }
         self.editor.prompt_says(LOOKING);
         self.devices.choosing = Some(prompt);
-        if self.send_device(Job::List).is_none() {
+        if self.list_devices().is_none() {
             // The prompt waits for nothing: the echo area says why.
             (self.editor).give_rows(prompt, self.simulator_candidates(), false);
         }
     }
 
-    /// The list came, or why it did not.
-    pub(super) fn devices_listed(&mut self, list: Result<Vec<Device>, String>) {
-        let why = match list {
-            Ok(list) => {
-                let none = list.is_empty();
-                self.devices.known = list;
-                self.order_devices();
-                none.then(|| NONE.to_owned())
-            }
-            Err(why) => Some(why),
+    /// Has the simulators and the emulators listed.
+    pub(super) fn list_devices(&mut self) -> Option<Arc<Handle>> {
+        let sdk = self.configuration.device().android_sdk.clone();
+        self.send_device(Job::List(Asked::All(sdk)))
+    }
+
+    /// The simulators came alone, or why they did not. What is known of the emulators stays, and the prompt
+    /// waits on for its own list.
+    fn simulators_listed(&mut self, simulators: Result<Vec<Device>, String>) {
+        let came = simulators.is_ok();
+        if let Ok(simulators) = simulators {
+            let known = std::mem::take(&mut self.devices.known);
+            self.devices.known = with_simulators(known, simulators);
+            self.order_devices();
+        }
+        self.tell_simulators(came);
+        let rows = self.simulator_candidates();
+        self.editor.set_listed(DEVICES_LIST, rows);
+    }
+
+    /// The lists came, or why they did not. One of a kind stands without the other's, and what is wrong with
+    /// that is said once.
+    pub(super) fn devices_listed(
+        &mut self,
+        simulators: Result<Vec<Device>, String>,
+        emulators: Option<Result<Vec<Device>, String>>,
+    ) {
+        let Some(emulators) = emulators else {
+            return self.simulators_listed(simulators);
         };
-        self.tell_simulators(why.is_none());
+        let came = simulators.is_ok();
+        let kinds = [simulators, emulators];
+        let whys: Vec<&String> = kinds
+            .iter()
+            .filter_map(|kind| kind.as_ref().err())
+            .collect();
+        let why = match whys[..] {
+            [] => {
+                self.devices.said = None;
+                None
+            }
+            _ => Some(
+                whys.into_iter()
+                    .map(String::as_str)
+                    .collect::<Vec<_>>()
+                    .join(". "),
+            ),
+        };
+        let mut list: Vec<Device> = kinds.into_iter().flatten().flatten().collect();
+        list.sort_by_key(|device| device.power != Power::On);
+        let none = list.is_empty();
+        // What was known stands if nothing is known now.
+        if !none || why.is_none() {
+            self.devices.known = list;
+            self.order_devices();
+        }
+        let why = match why {
+            Some(why) if none => Some(why),
+            Some(why) => (self.devices.said.as_ref() != Some(&why)).then(|| {
+                self.devices.said = Some(why.clone());
+                why
+            }),
+            None => none.then(|| NONE.to_owned()),
+        };
+        self.tell_simulators(came);
         let rows = self.simulator_candidates();
         self.editor.set_listed(DEVICES_LIST, rows.clone());
         let Some(prompt) = self.devices.choosing.take() else {
@@ -137,6 +191,9 @@ impl App {
             },
         };
         let buffer = there.unwrap_or_else(|| self.add_device(device));
+        if let Some(shown) = self.devices.of_buffer(buffer) {
+            shown.told_size = device.size;
+        }
         if let Some(window) = window {
             self.show_device(window, buffer);
         }
@@ -185,7 +242,7 @@ impl App {
         // One that oso turned on before, whose buffer was killed and which stayed on.
         let left = &mut self.devices.left;
         if let Some(at) = left.iter().position(|left| left.id == shown.id) {
-            left.remove(at);
+            shown.process = left.remove(at).process;
             shown.turned_on = true;
         }
         self.devices.shown.push(shown);
@@ -202,6 +259,13 @@ impl App {
         if let Some(boot) = &shown.boot {
             shown.again = boot.stopped();
             return;
+        }
+        if matches!(shown.state, State::GoingOff) {
+            let said = format!(
+                "{} is shutting down: open it again once it is off",
+                device.name
+            );
+            return self.editor.echo(said);
         }
         if device.power == Power::On {
             if !matches!(shown.state, State::On(_)) {
@@ -223,17 +287,27 @@ impl App {
             }
             None => {
                 if let Some(shown) = self.devices.of_buffer(buffer) {
-                    shown.becomes(State::Failed("xcrun could not be started".into()));
+                    shown.becomes(State::Failed(
+                        "The devices' thread could not be started.".into(),
+                    ));
                 }
             }
         }
     }
 }
 
+/// `known` with these `simulators` in place of its own, those that are on first.
+fn with_simulators(known: Vec<Device>, simulators: Vec<Device>) -> Vec<Device> {
+    let emulators = known.into_iter().filter(|device| device.id.is_emulator());
+    let mut list: Vec<Device> = simulators.into_iter().chain(emulators).collect();
+    list.sort_by_key(|device| device.power != Power::On);
+    list
+}
+
 #[cfg(test)]
 mod tests {
-    use super::super::which::{Device, DeviceId, Power, Udid};
-    use super::rows;
+    use super::super::which::{AvdId, Device, DeviceId, Power, Udid};
+    use super::{rows, with_simulators};
 
     fn device(last: char, name: &str, system: &str) -> Device {
         Device {
@@ -243,7 +317,22 @@ mod tests {
             name: name.into(),
             system: system.into(),
             power: Power::Off,
+            size: None,
         }
+    }
+
+    #[test]
+    fn simulators_listed_alone_leave_the_emulators() {
+        let pixel = Device {
+            id: DeviceId::Emulator(AvdId::parse("Pixel_9").unwrap()),
+            power: Power::On,
+            ..device('F', "Pixel 9", "Android 16")
+        };
+        let known = vec![pixel.clone(), device('A', "iPhone 17", "iOS 26.5")];
+        let new = device('B', "iPhone 18", "iOS 27.0");
+        let list = with_simulators(known.clone(), vec![new.clone()]);
+        assert_eq!(list, [pixel.clone(), new]);
+        assert_eq!(with_simulators(known, Vec::new()), [pixel]);
     }
 
     #[test]

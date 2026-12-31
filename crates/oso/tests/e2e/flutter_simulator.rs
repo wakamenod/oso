@@ -10,10 +10,12 @@
 
 use std::fs;
 use std::os::unix::fs::symlink;
+use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
 use super::config::set_mode;
+use super::device::PATIENCE;
 use super::flutter::{Flow, devices, echo_is, label, listed, quit, windows};
 use super::harness::{App, bin};
 use super::images::bmp;
@@ -35,6 +37,9 @@ case $2 in
 esac
 "#;
 
+/// The Android SDK's emulator, which has no device, and notes that it was asked.
+const ANDROID: &str = "#!/bin/sh\n: > \"${0%/sdk/*}/android-asked\"\n";
+
 /// Flutter's flow with an iPhone and an iPad that are both off.
 fn flow(name: &str) -> Flow {
     let mut flow = Flow::new(name);
@@ -47,6 +52,12 @@ fn flow(name: &str) -> Flow {
     fs::copy(fake, &helper).expect("the fake");
     set_mode(&helper, 0o755);
     flow.scratch.write("device-does", b"red");
+    let android = flow.scratch.path().join("sdk");
+    fs::create_dir_all(android.join("emulator")).expect("a made-up SDK");
+    let emulator = flow
+        .scratch
+        .write("sdk/emulator/emulator", ANDROID.as_bytes());
+    set_mode(&emulator, 0o755);
     all_off(&flow);
     let list = flow.scratch.path().join("list");
     symlink(list, flow.sdk.join("bin/simulators")).expect("the list beside the fake");
@@ -54,6 +65,7 @@ fn flow(name: &str) -> Flow {
     fs::create_dir(&xcode).expect("a made-up Xcode");
     flow.more = vec![
         ("OSO_DEV_SIMCTL", simctl),
+        ("OSO_DEV_ANDROID_SDK", android),
         ("OSO_DEV_DEVICE_HELPER", helper),
         ("DEVELOPER_DIR", xcode),
     ];
@@ -149,12 +161,23 @@ fn a_simulator_that_is_off_is_chosen_turned_on_in_the_pane_and_run_on() {
     app.send_keys(&format!("M-x {} RET", typing("flutter-quit")));
     echo_is(&mut app, "app stopped");
 
-    // The pane's prompt has the package's device first.
+    // Until now nothing asked for Android's devices: only the pane's prompt does. It has the package's
+    // device first.
+    let asked = flow.scratch.path().join("android-asked");
+    assert!(
+        !asked.exists(),
+        "Flutter's choice starts no Android emulator"
+    );
     all_off(&flow);
     app.send_keys(&format!("M-x {} RET", typing("device-open")));
     app.wait_for("the package's device first", |state| {
         state["prompts"][0]["completion"]["rows"] == json!(["iPhone 17", "iPad mini"])
     });
+    let started = Instant::now();
+    while !asked.exists() {
+        assert!(started.elapsed() < PATIENCE, "the prompt asks for them");
+        std::thread::sleep(Duration::from_millis(20));
+    }
     app.send_keys("C-g");
     quit_with_devices(app);
 }

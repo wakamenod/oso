@@ -20,14 +20,18 @@ use oso_render::DeviceFrame;
 use super::shown::{Shown, State};
 use super::touch::{Sent, Target, on_screen, point};
 use super::which::DeviceId;
-use super::worker::Job;
+use super::worker::{Job, NOT_YET};
 use super::{App, Devices};
 use crate::app::cards::text_grid;
 use crate::app::images::whole;
 use crate::app::input::{WHEEL_COLUMNS, WHEEL_ROWS};
 
 /// Why a device that is live is not touched, as the echo area says it.
-pub(super) fn takes_no_touch(name: &str) -> String {
+pub(super) fn takes_no_touch(shown: &Shown) -> String {
+    let name = &shown.name;
+    if shown.id.is_emulator() {
+        return format!("Touch: {NOT_YET}");
+    }
     format!("{name} takes no touch: the simulator's input service does not answer")
 }
 
@@ -103,7 +107,7 @@ impl App {
         };
         let Some(target) = Self::target(shown, window) else {
             if shown.refuses() {
-                let why = takes_no_touch(&shown.name);
+                let why = takes_no_touch(shown);
                 self.editor.echo(why);
             }
             return Some(false);
@@ -184,7 +188,7 @@ impl App {
                 self.person_touches(buffer);
                 return self.devices.live.press(id, run, button);
             }
-            None if shown.refuses() => takes_no_touch(&shown.name),
+            None if shown.refuses() => takes_no_touch(shown),
             None => format!("{} is not live, so its buttons do nothing", shown.name),
         };
         self.editor.echo(said);

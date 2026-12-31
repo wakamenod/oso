@@ -9,6 +9,7 @@ use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, channel};
 use std::time::Duration;
 
+use super::super::emulator::sdk::Places;
 use super::super::simctl::Simctl;
 use super::super::which::{DeviceId, Udid};
 use super::*;
@@ -45,7 +46,9 @@ impl Fake {
         fs::write(dir.join("fake"), FAKE).unwrap();
         let (tell, told) = channel();
         let simctl = Simctl::fake(&dir.join("fake"), LONG);
-        let worker = Worker::start(simctl, Some(dir.join("state")), move |of| {
+        // No SDK is looked for.
+        let emulators = Emulators::new(None, Places::new());
+        let worker = Worker::start((simctl, emulators), Some(dir.join("state")), move |of| {
             let _ = tell.send(of);
         });
         let fake = Self {
@@ -135,9 +138,11 @@ fn a_boot_is_told_twice_and_the_other_jobs_go_on_meanwhile() {
         r#"while [ ! -f "$at/up" ]; do sleep 0.05; done"#,
     );
     fake.send(Job::Boot(phone()));
-    assert!(matches!(fake.told(), Told::TurnedOn(id) if id == phone()));
-    fake.send(Job::List);
-    assert!(matches!(fake.told(), Told::Listed(Ok(list)) if list.len() == 1));
+    assert!(matches!(fake.told(), Told::TurnedOn(id, None) if id == phone()));
+    fake.send(Job::List(Asked::All(None)));
+    assert!(
+        matches!(fake.told(), Told::Listed(Ok(list), Some(Ok(none))) if list.len() == 1 && none.is_empty())
+    );
     fake.does("up", "");
     assert!(matches!(fake.told(), Told::Up(_, Ok(true))));
     assert_eq!(
@@ -155,7 +160,7 @@ fn a_stopped_wait_leaves_the_boot_and_one_that_is_on_already_is_not_osos() {
     let mut fake = Fake::new("stop");
     fake.does("bootstatus", "exec sleep 60");
     let boot = fake.send(Job::Boot(phone()));
-    assert!(matches!(fake.told(), Told::TurnedOn(_)));
+    assert!(matches!(fake.told(), Told::TurnedOn(..)));
     boot.stop();
     assert!(matches!(fake.told(), Told::Up(_, Ok(false))));
     fake.does("boot", "echo 'current state: Booted' >&2; exit 149");
@@ -180,10 +185,10 @@ fn a_wait_stopped_while_the_boot_is_asked_for_leaves_the_boot() {
     boot.stop();
     boot.stop();
     // As `k` asks for once it stopped the wait.
-    fake.send(Job::ShutDown(phone()));
+    fake.send(Job::ShutDown(phone(), None));
     fake.does("asked", "");
     let told = fake.told();
-    assert!(matches!(told, Told::TurnedOn(_)), "{told:?}");
+    assert!(matches!(told, Told::TurnedOn(..)), "{told:?}");
     assert!(matches!(fake.told(), Told::Up(_, Ok(false))));
     assert!(matches!(fake.told(), Told::Down(_, Ok(()))));
     assert_eq!(
@@ -284,7 +289,7 @@ fn an_exit_ends_a_wait_at_once() {
     let mut fake = Fake::new("leave");
     fake.does("bootstatus", r#"echo $$ > "$at/pid"; exec sleep 60"#);
     fake.send(Job::Boot(phone()));
-    assert!(matches!(fake.told(), Told::TurnedOn(_)));
+    assert!(matches!(fake.told(), Told::TurnedOn(..)));
     fake.waits_for("pid");
     let begun = std::time::Instant::now();
     fake.worker.take().unwrap().leave();

@@ -138,13 +138,13 @@ impl oso_device::client::Live
 pub fn oso_device::client::Live::again(&self, &std::ffi::os_str::OsStr)
 pub fn oso_device::client::Live::forget_keys(&self)
 pub fn oso_device::client::Live::hands(&self) -> core::option::Option<bool>
+pub fn oso_device::client::Live::id(&self) -> &str
 pub fn oso_device::client::Live::key(&self, oso_device::message::Typed) -> bool
 pub fn oso_device::client::Live::keys_wait(&self) -> u64
 pub fn oso_device::client::Live::newest(&self) -> core::option::Option<alloc::sync::Arc<oso_device::client::Frame>>
 pub fn oso_device::client::Live::press(&self, oso_device::message::Button) -> bool
 pub fn oso_device::client::Live::state(&self) -> oso_device::client::State
 pub fn oso_device::client::Live::touch(&self, oso_device::message::Finger, oso_device::message::Point) -> bool
-pub fn oso_device::client::Live::udid(&self) -> &str
 impl oso_device::client::Live
 pub fn oso_device::client::Live::ask_handed(&self) -> core::option::Option<u32>
 pub fn oso_device::client::Live::handed(&self, u32) -> oso_device::client::Handed
@@ -161,6 +161,8 @@ pub fn oso_device::client::Live::look_at_name(&self, u32, u16) -> bool
 pub fn oso_device::client::Live::name_look(&self, u32) -> core::option::Option<oso_device::client::Look>
 pub fn oso_device::client::Live::names(&self, u32) -> core::option::Option<oso_device::client::Names>
 impl oso_device::client::Live
+pub fn oso_device::client::Live::fit(&self, u32, u32)
+impl oso_device::client::Live
 pub fn oso_device::client::Live::stop_typing(&self, u32, bool)
 pub fn oso_device::client::Live::type_into(&self, u32, u16, &[oso_device::message::Typed]) -> bool
 pub fn oso_device::client::Live::typing(&self, u32) -> core::option::Option<oso_device::client::Typing>
@@ -168,6 +170,7 @@ impl core::clone::Clone for oso_device::client::Live
 pub fn oso_device::client::Live::clone(&self) -> oso_device::client::Live
 pub struct oso_device::client::Lives
 impl oso_device::client::Lives
+pub fn oso_device::client::Lives::emulator(&mut self, &str) -> oso_device::client::Live
 pub fn oso_device::client::Lives::live(&mut self, &str, &std::ffi::os_str::OsStr) -> oso_device::client::Live
 pub fn oso_device::client::Lives::new(oso_platform::process::Executable, impl core::ops::function::Fn(&str) + core::marker::Send + core::marker::Sync + 'static) -> Self
 pub struct oso_device::client::Things

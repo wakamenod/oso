@@ -25,7 +25,7 @@ fn a_helpers_process_is_killed_and_reaped_when_its_picture_goes() {
                 "-c".into(),
                 script.clone().into(),
                 udid.into(),
-                xcode.to_owned(),
+                xcode.unwrap().to_owned(),
             ];
             launch(&sh, &args).map(|(child, stream)| (Some(child), stream))
         });

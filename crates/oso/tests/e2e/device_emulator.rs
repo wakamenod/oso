@@ -1,0 +1,336 @@
+//! An Android emulator in the running app (ADR 0380, step 3): `device-open` lists it beside the simulators and
+//! starts it without a window; its live picture is drawn, and what it does not have yet says so; a shutdown says
+//! whether it is off; one that ends early says what to do; and it outlives oso, whose restart still knows it.
+//! The SDK's emulator and the helper's short runs are scripts of the flow's, and its picture is the dev-only
+//! `fake-device-helper`'s: no SDK, no real emulator and no `adb` is reached.
+//!
+//! Must not depend on: the app's internals, or what the tests of the devices' thread and of the helper check.
+
+use std::ffi::OsStr;
+use std::fs;
+use std::path::PathBuf;
+use std::time::Instant;
+
+use super::config::set_mode;
+use super::device::{self, GREEN, PATIENCE, RED};
+use super::harness::{App, Scratch, bin, process_exists};
+use super::png::{Png, near};
+use super::typing;
+
+/// Notes its process and its words, and runs until there is a file `over`; at once with one `refuses`.
+const EMULATOR: &str = r#"#!/bin/sh
+at=${0%/sdk/*}
+[ "$1" = -list-avds ] && { echo Pixel_9; exit 0; }
+echo "$$ $*" >> "$at/starts"
+[ -e "$at/refuses" ] && exit 1
+echo Pixel_9 > "$at/running"
+while [ ! -e "$at/over" ]; do sleep 0.05; done
+rm -f "$at/running"
+"#;
+
+/// With a file `shut` it finds no emulator, as one whose port was taken.
+/// The picture is the fake's, once there is no file `holds`. `up` waits for a file `is-up`; `off` ends the emulator, unless there is one `stays`.
+const HELPER: &str = r#"#!/bin/sh
+at=${0%/*}
+[ "$1" = emulator ] || exit 2
+echo "$2" >> "$at/calls"
+[ -e "$at/shut" ] && case $2 in up|off) exit 3 ;; esac
+case $2 in
+  show) while [ -e "$at/holds" ]; do sleep 0.05; done; exec "$at/fake" "$@" ;;
+  list) [ ! -e "$at/running" ] || cat "$at/running" ;;
+  up) while [ ! -e "$at/is-up" ]; do sleep 0.05; done ;;
+  off) [ ! -e "$at/stays" ] || exit 4
+       : > "$at/over"; while [ -e "$at/running" ]; do sleep 0.05; done ;;
+esac
+"#;
+
+const SIMCTL: &str = "#!/bin/sh\necho '{\"devices\":{}}'\n";
+
+struct Flow {
+    scratch: Scratch,
+    app: App,
+}
+
+impl Flow {
+    /// oso with the prompt of `device-open`, in which the emulator is.
+    fn new(name: &str) -> Self {
+        Self::with(name, "")
+    }
+
+    /// [`Self::new`], with more in the emulator's own settings.
+    fn with(name: &str, more: &str) -> Self {
+        let scratch = Scratch::new(name);
+        let at = scratch.path().to_owned();
+        fs::create_dir_all(at.join("sdk/emulator")).expect("a made-up SDK");
+        fs::create_dir_all(at.join("avd/Pixel_9.avd")).expect("a made-up device");
+        let settings = format!(
+            "avd.ini.displayname=Pixel 9\nimage.sysdir.1=system-images/android-36/a/b/\n{more}"
+        );
+        scratch.write("avd/Pixel_9.avd/config.ini", settings.as_bytes());
+        for (file, text) in [
+            ("sdk/emulator/emulator", EMULATOR),
+            ("helper", HELPER),
+            ("simctl", SIMCTL),
+        ] {
+            set_mode(&scratch.write(file, text.as_bytes()), 0o755);
+        }
+        let fake = at.join("fake");
+        fs::copy(bin(env!("CARGO_BIN_EXE_fake-device-helper")), &fake).expect("the fake");
+        set_mode(&fake, 0o755);
+        scratch.write("device-does", b"no-touch");
+        let config = scratch.write("config.toml", b"");
+        set_mode(&config, 0o644);
+        let paths = ["simctl", "helper", "sdk", "avd"].map(|name| at.join(name));
+        let [simctl, helper, sdk, avd] = paths.each_ref().map(|path: &PathBuf| path.as_os_str());
+        let set: [(&str, &OsStr); 4] = [
+            ("OSO_DEV_SIMCTL", simctl),
+            ("OSO_DEV_DEVICE_HELPER", helper),
+            ("OSO_DEV_ANDROID_SDK", sdk),
+            ("ANDROID_AVD_HOME", avd),
+        ];
+        let mut app = App::start_with_config_and_env(&at, &config, &set);
+        app.wait_until_ready();
+        app.call("window-focus", None);
+        let mut flow = Self { scratch, app };
+        flow.lists();
+        flow
+    }
+
+    /// Opens the prompt, whose one row has the name from the emulator's settings.
+    fn lists(&mut self) {
+        self.app
+            .send_keys(&format!("M-x {} RET", typing("device-open")));
+        self.app.wait_for("the emulator listed", |state| {
+            let completion = &state["prompts"][0]["completion"];
+            completion["pending"] == false && completion["rows"][0] == "Pixel 9"
+        });
+    }
+
+    fn has(&self, file: &str) {
+        self.scratch.write(file, b"");
+    }
+
+    /// The processes that were started, and with what.
+    fn starts(&self) -> Vec<(u32, String)> {
+        let starts = fs::read_to_string(self.scratch.path().join("starts")).unwrap_or_default();
+        (starts.lines())
+            .map(|line| {
+                let (pid, args) = line.split_once(' ').expect("its words");
+                (pid.parse().expect("a process"), args.to_owned())
+            })
+            .collect()
+    }
+
+    /// Waits until the device's buffer says `text`, which is what its empty screen shows.
+    fn says(&mut self, text: &str) {
+        (self.app).wait_for(text, |state| device::text(state).contains(text));
+    }
+
+    fn echoes(&mut self, text: &str) {
+        self.app.wait_for(text, |state| state["echo"] == text);
+    }
+
+    /// Waits until a pixel of the window is red, as the picture is.
+    fn shows(&mut self) {
+        let started = Instant::now();
+        while !(self.app.screenshot().rgba.chunks_exact(4)).any(|pixel| near(pixel, RED, 24)) {
+            assert!(started.elapsed() < PATIENCE, "no picture");
+        }
+    }
+
+    /// Asks for the shutdown, and says yes to `question`.
+    fn shuts_down(&mut self, question: &str) {
+        self.app.send_keys("k");
+        let question = format!("{question} (y or n)");
+        self.app.wait_for("the question", |state| {
+            state["prompts"][0]["prompt"] == *question
+        });
+        self.app.send_keys("y");
+    }
+}
+
+impl Drop for Flow {
+    fn drop(&mut self) {
+        // The emulator outlives oso, and ends by this.
+        self.has("over");
+        let started = Instant::now();
+        while self.starts().iter().any(|(pid, _)| process_exists(*pid))
+            && started.elapsed() < PATIENCE
+        {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+    }
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn an_emulator_is_started_shown_and_shut_down_from_the_pane() {
+    let mut flow = Flow::new("emulator-whole");
+    assert!(flow.starts().is_empty(), "a list starts nothing");
+    flow.app.send_keys("RET");
+    flow.app.wait_for("the device's window", |state| {
+        state["windows"]
+            .as_array()
+            .is_some_and(|all| all.len() == 2)
+    });
+    flow.app.send_keys("C-x o");
+    flow.says("Pixel 9 is turning on…");
+    flow.has("is-up");
+    flow.shows();
+    let [(pid, args)] = &flow.starts()[..] else {
+        panic!("one start: {:?}", flow.starts());
+    };
+    let (pid, words) = (*pid, args.split(' ').collect::<Vec<_>>());
+    assert_eq!(words[..4], ["-avd", "Pixel_9", "-no-window", "-grpc"]);
+    assert_eq!(words[5..], ["-grpc-use-token"]);
+    // Its picture was asked for in the window's size, once.
+    let sizes = fs::read_to_string(flow.scratch.path().join("device-touched")).unwrap_or_default();
+    assert_eq!(sizes.matches("fit ").count(), 1, "{sizes}");
+    for (key, what) in [
+        ("i", "Keys"),
+        ("h", "Home"),
+        ("f", "Hint letters"),
+        ("o", "Turning"),
+    ] {
+        flow.app.send_keys(key);
+        flow.echoes(&format!("{what}: not for an Android emulator yet"));
+    }
+
+    flow.has("stays");
+    flow.shuts_down("Shut down Pixel 9?");
+    flow.says("Pixel 9 is still on.");
+    assert!(process_exists(pid));
+    flow.app.send_keys("g");
+    flow.shows();
+    fs::remove_file(flow.scratch.path().join("stays")).expect("it stays no more");
+    flow.shuts_down("Shut down Pixel 9?");
+    flow.says("Pixel 9 is off.");
+    assert_eq!(flow.starts().len(), 1);
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn an_emulator_that_cannot_be_reached_is_not_called_off_after_a_restart() {
+    const SAYS: &str = "It runs, but oso cannot reach it.";
+    let mut flow = Flow::new("emulator-shut");
+    flow.has("shut");
+    flow.scratch.write("device-does", b"off");
+    flow.app.send_keys("RET");
+    flow.app.wait_for("the device's window", |state| {
+        state["windows"]
+            .as_array()
+            .is_some_and(|all| all.len() == 2)
+    });
+    flow.app.send_keys("C-x o C-x 1");
+    flow.says(SAYS);
+    let (pid, _) = flow.starts()[0];
+    let before = flow.app.instances_beside();
+    let _ = flow.app.run_command("oso-restart", None);
+    let mut new = App::started_by_a_restart_of(&flow.app, &before);
+    assert!(flow.app.wait_for_exit().success(), "the oso going exits");
+    new.wait_until_ready();
+    new.wait_for(SAYS, |state| device::text(state).contains(SAYS));
+    new.send_keys("k");
+    new.wait_for("the question", |state| {
+        state["prompts"][0]["prompt"] == "Shut down Pixel 9? (y or n)"
+    });
+    new.send_keys("y");
+    new.wait_for("still on", |state| {
+        device::text(state).contains("Pixel 9 is still on.")
+    });
+    assert!(process_exists(pid));
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_wide_emulators_frame_is_right_before_its_picture_comes() {
+    // The shape of the fake's turned picture.
+    let mut flow = Flow::with("emulator-wide", "hw.lcd.width=2600\nhw.lcd.height=1200\n");
+    flow.scratch.write("device-does", b"turned");
+    for file in ["is-up", "holds"] {
+        flow.has(file);
+    }
+    flow.app.send_keys("RET");
+    flow.app.wait_for("the device's window", |state| {
+        state["windows"]
+            .as_array()
+            .is_some_and(|all| all.len() == 2)
+    });
+    flow.app.send_keys("C-x o");
+    flow.says("The first picture of Pixel 9");
+    let before = flow.app.screenshot();
+    fs::remove_file(flow.scratch.path().join("holds")).expect("it holds no more");
+    let started = Instant::now();
+    let (after, [left, top, right, bottom]) = loop {
+        let shot = flow.app.screenshot();
+        let edges = device::edges(&shot, GREEN);
+        if edges[2] > edges[0] {
+            break (shot, edges);
+        }
+        assert!(started.elapsed() < PATIENCE, "no picture");
+    };
+    assert!(right - left > (bottom - top) * 2, "it is wide");
+    // From outside its frame to its screen, from the left and from above.
+    let (x, y) = (left.midpoint(right), top.midpoint(bottom));
+    let around = |shot: &Png| -> Vec<Vec<u8>> {
+        let at = |x: u32, y: u32| {
+            let at = (y * shot.width + x) as usize * 4;
+            shot.rgba[at..at + 4].to_vec()
+        };
+        let beside = (left - 12..left - 1).map(|x| at(x, y));
+        beside
+            .chain((top - 12..top - 1).map(|y| at(x, y)))
+            .collect()
+    };
+    let (before, after) = (around(&before), around(&after));
+    assert!(
+        after.iter().any(|pixel| *pixel != after[0]),
+        "the frame's line"
+    );
+    assert_eq!(before, after, "the frame did not move");
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn an_emulator_that_ends_early_says_what_to_do() {
+    let mut flow = Flow::new("emulator-early");
+    flow.has("refuses");
+    flow.app.send_keys("RET");
+    flow.app.wait_for("the device's window", |state| {
+        state["windows"]
+            .as_array()
+            .is_some_and(|all| all.len() == 2)
+    });
+    // The whole width, as only what fits is read: the rest of the words has a test of its own.
+    flow.app.send_keys("C-x o C-x 1");
+    flow.says("The emulator ended by itself.");
+    assert_eq!(flow.starts().len(), 1, "it is not tried again by itself");
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn an_emulator_outlives_oso_whose_restart_still_asks_about_it() {
+    let mut flow = Flow::new("emulator-restart");
+    flow.has("is-up");
+    flow.app.send_keys("RET");
+    flow.shows();
+    let (pid, _) = flow.starts()[0];
+    let before = flow.app.instances_beside();
+    let _ = flow.app.run_command("oso-restart", None);
+    let mut new = App::started_by_a_restart_of(&flow.app, &before);
+    assert!(flow.app.wait_for_exit().success(), "the oso going exits");
+    new.wait_until_ready();
+    assert!(process_exists(pid));
+    new.send_keys("C-x C-c");
+    new.wait_for("the question of the exit", |state| {
+        let asks = state["prompts"][0]["prompt"].as_str();
+        asks.is_some_and(|asks| asks.contains("Pixel 9"))
+    });
+    new.send_keys("y");
+    let started = Instant::now();
+    while process_exists(pid) {
+        assert!(started.elapsed() < PATIENCE, "it was not shut down");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    assert_eq!(flow.starts().len(), 1, "a restart starts none");
+}

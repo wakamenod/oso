@@ -26,6 +26,8 @@ pub(super) trait Pictures {
     /// Gives the newest frame to `look`.
     fn newest(&self, look: &mut See<'_>);
     fn hands(&self) -> Option<bool>;
+    /// It shows within this size.
+    fn fit(&self, size: (u32, u32));
     fn touch(&self, finger: Finger, at: Point);
     fn press(&self, button: Button);
     fn key(&self, key: Typed);
@@ -65,6 +67,10 @@ impl Pictures for Live {
 
     fn hands(&self) -> Option<bool> {
         self.hands()
+    }
+
+    fn fit(&self, (width, height): (u32, u32)) {
+        self.fit(width, height);
     }
 
     // One that is not sent finds a helper that ended, which is told of itself.
@@ -165,16 +171,20 @@ pub(super) fn helpers<I: Send + 'static>(news: Sender<Order<I>>) -> Start {
                 }))
             }
         };
-        let xcode: OsString = (crate::app::servers::developer_dir())
-            .ok_or(Ended::NoXcode)?
-            .into();
-        let DeviceId::Simulator(udid) = id;
-        Ok(Box::new(lives.live(udid.as_str(), &xcode)))
+        Ok(Box::new(match id {
+            DeviceId::Simulator(udid) => {
+                let xcode: OsString = (crate::app::servers::developer_dir())
+                    .ok_or(Ended::NoXcode)?
+                    .into();
+                lives.live(udid.as_str(), &xcode)
+            }
+            DeviceId::Emulator(avd) => lives.emulator(avd.as_str()),
+        }))
     })
 }
 
 /// The helper beside oso's executable, where links lead.
-pub(super) fn helper() -> Option<Executable> {
+pub(in crate::app::device) fn helper() -> Option<Executable> {
     let path = match dev_helper() {
         Some(path) => path,
         None => (std::env::current_exe().ok()?.canonicalize().ok()?).with_file_name(HELPER),

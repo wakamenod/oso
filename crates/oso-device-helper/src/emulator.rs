@@ -1,5 +1,5 @@
 //! An Android emulator's screen, through the interface that the emulator has for programs (ADR 0380,
-//! step 3): its live picture as a [`Screen`], and three short runs of the helper that ask what oso
+//! step 3): its live picture as a [`Screen`], and four short runs of the helper that ask what oso
 //! may not ask itself, as only the helper sees the emulator's token.
 //!
 //! Must not depend on: a framework of Apple's, or `simulator`.
@@ -367,6 +367,7 @@ pub fn short_run(args: &[&str], home: &Path, curls: &Curls, times: Times, out: i
     match args {
         ["list"] => list(home, out),
         ["up", id] if found::is_id(id) => up(&|| found::one(home, id), curls, times),
+        ["still", id] if found::is_id(id) => still(&|| found::one(home, id), curls, out),
         ["off", id] if found::is_id(id) => off(&|| found::one(home, id), curls, times),
         _ => NOT_ASKED,
     }
@@ -382,10 +383,24 @@ fn list(home: &Path, mut out: impl Write) -> u8 {
     DONE
 }
 
+/// Writes a picture of the screen, as a PNG.
+fn still(find: Find<'_>, curls: &Curls, mut out: impl Write) -> u8 {
+    let Some(found) = find() else {
+        return NOT_THERE;
+    };
+    let answer = curls.call_for(&found, "getScreenshot", &[], wire::MAX_PNG);
+    let png = answer.as_deref().ok().and_then(wire::png);
+    match png.map(|png| out.write_all(png).and_then(|()| out.flush())) {
+        Some(Ok(())) => DONE,
+        _ => NOT_TAKEN,
+    }
+}
+
 /// Looks for the emulator that is meant.
 type Find<'a> = &'a dyn Fn() -> Option<Found>;
 
-/// Waits until the device has started.
+/// Waits until the device has started. An emulator that refuses its token, or does not know the call, twice
+/// in a row will not take a later one either: once alone may be of its first moments.
 fn up(find: Find<'_>, curls: &Curls, times: Times) -> u8 {
     let began = Instant::now();
     let mut was_there = false;
@@ -408,6 +423,9 @@ fn up(find: Find<'_>, curls: &Curls, times: Times) -> u8 {
                     (failure == Some(Failure::Nobody)).then(|| silent.unwrap_or_else(Instant::now));
                 if shut && again || silent.is_some_and(|at| at.elapsed() > times.appears) {
                     return NO_WAY;
+                }
+                if again && matches!(failure, Some(Failure::Refused | Failure::Unknown)) {
+                    return NOT_TAKEN;
                 }
                 before = failure;
             }

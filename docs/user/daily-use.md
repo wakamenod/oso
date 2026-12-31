@@ -1028,6 +1028,17 @@ wheel is a finger that drags under the pointer. While you hold the button, a fai
 finger is. A click on the black frame only selects the window.
 `live · no touch` in the header means that the simulator does not take touches from oso.
 
+`device-open` lists your Android emulators too, if you have an SDK with the emulator. oso starts one that is off without
+a window of its own, and shows it live. For now you can only look at it, save a picture with `s` and shut it down with
+`k`. oso takes the SDK that `ANDROID_HOME` or `ANDROID_SDK_ROOT` names, or the one in `~/Library/Android/sdk`, or yours:
+
+```toml
+[device]
+android-sdk = "~/android-sdk"
+```
+
+An emulator that was started elsewhere often cannot be shown: close it there and open it here.
+
 | Key | Does | Command |
 |---|---|---|
 | `g` | take a new picture now | `device-refresh` |

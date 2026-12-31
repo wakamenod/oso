@@ -2,27 +2,44 @@
 //! oso turned it on. Nothing is asked, turned on or shut down for it.
 //!
 //! Must not depend on: `simctl`: the next still says how a device does.
+//!
+//! - An emulator that oso started counts as its own only if its process still runs, told by its number and
+//!   when it began (ADR 0380).
 
 use std::time::Instant;
 
 use oso_core::buffer::BufferId;
+use oso_platform::process::Carried;
 use serde_json::Value;
 
+use super::emulator::still_runs;
 use super::shown::Shown;
-use super::which::{DeviceId, Udid};
+use super::which::{AvdId, DeviceId, Udid};
 use crate::app::App;
 use crate::carry::{DeviceEntry, add_devices};
 
 /// What is carried of `shown`, whose buffer is called `title`.
 fn entry(shown: &Shown, title: String) -> DeviceEntry {
-    let DeviceId::Simulator(udid) = &shown.id;
     DeviceEntry {
         title,
-        udid: udid.as_str().to_owned(),
+        id: shown.id.text().to_owned(),
+        emulator: shown.id.is_emulator(),
+        process: (shown.process).map(|process| (process.id(), process.started())),
         name: shown.name.clone(),
         system: shown.system.clone(),
         turned_on: shown.turned_on,
     }
+}
+
+/// Whether oso turned on what `entry` shows, and the process of an emulator that oso started, if that runs
+/// still. It is there without the first if the emulator could not be reached.
+fn still_ours(entry: &DeviceEntry) -> (bool, Option<Carried>) {
+    if !entry.emulator {
+        return (entry.turned_on, None);
+    }
+    let process = (entry.process).map(|(id, started)| Carried::new(id, started));
+    let process = process.filter(|process| still_runs(Some(*process)));
+    (entry.turned_on && process.is_some(), process)
 }
 
 impl App {
@@ -38,17 +55,21 @@ impl App {
     }
 
     /// The buffer of a device the instance before showed, made again; none for an entry whose
-    /// device's UDID is not one.
+    /// device's UDID or ID is not one.
     pub(in crate::app) fn device_handed_over(
         &mut self,
         entry: DeviceEntry,
         added: &mut Vec<BufferId>,
     ) -> Option<BufferId> {
-        let id = DeviceId::Simulator(Udid::parse(&entry.udid)?);
+        let id = match entry.emulator {
+            false => DeviceId::Simulator(Udid::parse(&entry.id)?),
+            true => DeviceId::Emulator(AvdId::parse(&entry.id)?),
+        };
+        let (turned_on, process) = still_ours(&entry);
         let buffer = self.add_shown(&entry.title, (id, entry.name, entry.system));
         added.push(buffer);
         if let Some(shown) = self.devices.of_buffer(buffer) {
-            shown.turned_on = entry.turned_on;
+            (shown.turned_on, shown.process) = (turned_on, process);
             shown.wanted(Instant::now());
         }
         Some(buffer)
@@ -81,6 +102,33 @@ mod tests {
                 "system": "iOS 26.5",
                 "turned_on": true,
             })
+        );
+    }
+
+    #[test]
+    fn an_emulator_is_ours_only_while_its_own_process_runs() {
+        let me = std::process::id();
+        let began = oso_platform::process::start_time(me).unwrap().unwrap();
+        let entry = |process, turned_on| DeviceEntry {
+            title: "*device: Pixel 9*".into(),
+            id: "Pixel_9".into(),
+            emulator: true,
+            name: "Pixel 9".into(),
+            system: "Android 16".into(),
+            turned_on,
+            process,
+        };
+        assert!(still_ours(&entry(Some((me, began)), true)).0);
+        let before = began - std::time::Duration::from_secs(1);
+        // Its number is another's now, or it is not known.
+        for entry in [entry(Some((me, before)), true), entry(None, true)] {
+            assert_eq!(still_ours(&entry), (false, None));
+        }
+        // One that could not be reached: nothing is asked about it, and that it runs is known.
+        let process = Some(Carried::new(me, began));
+        assert_eq!(
+            still_ours(&entry(Some((me, began)), false)),
+            (false, process)
         );
     }
 }

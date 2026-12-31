@@ -10,6 +10,8 @@
 pub(in crate::app) enum DeviceId {
     /// One of Apple's simulators.
     Simulator(Udid),
+    /// An Android device that the person made for the emulator.
+    Emulator(AvdId),
 }
 
 impl DeviceId {
@@ -17,7 +19,34 @@ impl DeviceId {
     pub(super) fn text(&self) -> &str {
         match self {
             Self::Simulator(udid) => udid.as_str(),
+            Self::Emulator(id) => id.as_str(),
         }
+    }
+
+    /// Whether it is an Android emulator, which has no still and, until step 4, takes no touch.
+    pub(super) fn is_emulator(&self) -> bool {
+        match self {
+            Self::Simulator(_) => false,
+            Self::Emulator(_) => true,
+        }
+    }
+}
+
+/// The ID of an Android device, as the emulator lists it: letters, digits, `_`, `.` and `-`, and never
+/// what a program could take for an option.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub(in crate::app) struct AvdId(String);
+
+impl AvdId {
+    pub(super) fn parse(text: &str) -> Option<Self> {
+        let fits = |byte: u8| byte.is_ascii_alphanumeric() || b"_.-".contains(&byte);
+        let is =
+            (1..=128).contains(&text.len()) && !text.starts_with('-') && text.bytes().all(fits);
+        is.then(|| Self(text.to_owned()))
+    }
+
+    pub(super) fn as_str(&self) -> &str {
+        &self.0
     }
 }
 
@@ -55,6 +84,8 @@ pub(in crate::app) struct Device {
     pub(super) name: String,
     pub(super) system: String,
     pub(super) power: Power,
+    /// The width and height of its screen, if its own settings say them. For its frame alone.
+    pub(super) size: Option<(u32, u32)>,
 }
 
 /// How a device is held.
@@ -74,5 +105,23 @@ mod tests {
         let udid = "0A1B2C3D-0000-4000-8000-00000000000A";
         let id = DeviceId::Simulator(Udid::parse(udid).unwrap());
         assert_eq!(id.text(), udid);
+    }
+
+    #[test]
+    fn an_emulators_id_is_no_option_no_path_and_no_line_of_a_log() {
+        for id in ["Pixel_9", "a.b-c", "9", &"x".repeat(128)] {
+            assert_eq!(AvdId::parse(id).unwrap().as_str(), id);
+        }
+        for no in [
+            "",
+            "-wipe-data",
+            "a/b",
+            "a b",
+            "INFO | x",
+            "é",
+            &"x".repeat(129),
+        ] {
+            assert_eq!(AvdId::parse(no), None, "{no}");
+        }
     }
 }

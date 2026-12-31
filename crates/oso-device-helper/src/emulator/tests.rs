@@ -484,6 +484,32 @@ fn off_says_that_there_is_no_way_in_and_calls_nobody() {
 }
 
 #[test]
+fn up_ends_at_the_same_refusal_twice_and_not_at_one() {
+    for code in [16, 12] {
+        let curl = StandIn::new(&format!("refused-{code}"), &format!("printf {code} >&2"));
+        assert_eq!(up(&|| Some(found()), &curl.curls(), TIMES), NOT_TAKEN);
+        assert_eq!(curl.runs().0, 2);
+    }
+    // One of its first moments, another, and none between two: it goes on.
+    let curl = StandIn::new("refused-once", "exit 7");
+    let looks = AtomicUsize::new(0);
+    let find = || {
+        match looks.fetch_add(1, Ordering::Relaxed) {
+            0 | 3 => curl.does("printf 16 >&2"),
+            1 => curl.does("printf 12 >&2"),
+            2 => curl.does("exit 7"),
+            _ => {
+                curl.answers(&[&[24, 1]]);
+                curl.does("cat \"$at/answer\"; printf 0 >&2");
+            }
+        }
+        Some(found())
+    };
+    assert_eq!(up(&find, &curl.curls(), TIMES), DONE);
+    assert_eq!(looks.load(Ordering::Relaxed), 5);
+}
+
+#[test]
 fn off_asks_once_and_waits_for_the_process_to_go() {
     let curl = StandIn::new("off", "cat \"$at/answer\"; printf 0 >&2");
     curl.answers(&[&[]]);
@@ -507,6 +533,26 @@ fn off_asks_once_and_waits_for_the_process_to_go() {
     assert_eq!(off(&gone), DONE);
     curl.does("printf 16 >&2");
     assert_eq!(off(&|| Some(found())), NOT_TAKEN);
+}
+
+#[test]
+fn a_still_is_a_png_or_nothing() {
+    let curl = StandIn::new("still", "cat \"$at/answer\"; printf 0 >&2");
+    let png = b"\x89PNG\r\n\x1a\nand more";
+    let picture = [&[34, 16][..], png].concat();
+    let still = |find: Find<'_>| {
+        let mut out = Vec::new();
+        (still(find, &curl.curls(), &mut out), out)
+    };
+    curl.answers(&[&picture]);
+    assert_eq!(still(&|| Some(found())), (DONE, png.to_vec()));
+    assert!(curl.read("config").contains("/getScreenshot\""));
+    assert_eq!(curl.bytes("asked"), framed(&[]));
+    for other in [&b"\x22\x03GIF"[..], b"", b"\x22\x09\x89PNG"] {
+        curl.answers(&[other]);
+        assert_eq!(still(&|| Some(found())), (NOT_TAKEN, Vec::new()));
+    }
+    assert_eq!(still(&|| None).0, NOT_THERE);
 }
 
 #[test]

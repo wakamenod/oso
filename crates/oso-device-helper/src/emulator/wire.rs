@@ -19,6 +19,9 @@ pub(super) const PIXEL: usize = 3;
 /// is said beside them.
 pub(super) const MAX_PICTURE: usize = MAX_FRAME / BYTES_PER_PIXEL as usize * PIXEL + 1024;
 
+/// The most bytes of a message with one picture to save, as a PNG.
+pub(super) const MAX_PNG: usize = 64 << 20;
+
 /// The most bytes of any other message.
 pub(super) const MAX_ANSWER: usize = 64 << 10;
 
@@ -55,6 +58,19 @@ pub(super) fn next(from: &mut impl Read, into: &mut Vec<u8>, most: usize) -> io:
 /// Asks for pictures that fit in `width` × `height`, red, green and blue.
 pub(super) fn pictures((width, height): (u32, u32)) -> Vec<u8> {
     [number(1, 2), number(3, width), number(4, height)].concat()
+}
+
+/// The PNG in `message`, the answer to a call for one picture at the screen's own size, which asks for
+/// nothing in particular. `None` if there is none.
+pub(super) fn png(message: &[u8]) -> Option<&[u8]> {
+    let mut png = None;
+    let mut fields = Fields(message);
+    while let Some((field, value)) = fields.next()? {
+        if let (4, Value::Bytes(bytes)) = (field, value) {
+            png = Some(bytes);
+        }
+    }
+    png.filter(|png| png.starts_with(b"\x89PNG\r\n\x1a\n"))
 }
 
 /// Asks the emulator to shut down, as closing its window does.

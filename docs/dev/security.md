@@ -1224,8 +1224,7 @@ features beyond the browser (T11).
   never written to disk, and the device's window is painted over in the picture agents may get, as with a
   still. What the helper gives as a reason is cleaned and cut before the echo area shows it.
 - **An Android emulator's interface** ([ADR 0380](adr/0380-an-android-emulator-in-the-device-pane.md), step 3): the device
-  helper, and never oso itself, speaks to an emulator that runs, by runs of `/usr/bin/curl`. No oso starts the
-  helper for one yet. It finds an emulator by the file that the emulator writes into
+  helper, and never oso itself, speaks to an emulator that runs, by runs of `/usr/bin/curl`. It finds an emulator by the file that the emulator writes into
   `~/Library/Caches/TemporaryItems/avd/running`, opened with no link followed. The folder and the file must
   belong to the owner of the home directory and be writable by nobody else. The process named must run, must
   have begun before the file was written, and its program must be called `qemu-system-…`: a program that
@@ -1242,6 +1241,18 @@ features beyond the browser (T11).
   there is room for them. Of curl's words only the interface's status is read. At most two curls run at a time, and
   the helper ends them and `lsof` at each end of its own. If the helper is killed, both go with it, as they share a process group.
   The helper asks for three things: the state, the pictures and, for `off`, a shutdown. It never signals an emulator.
+- **Starting an Android emulator** (ADR 0380, step 3): `device-open` (`Reach::Person`) runs the emulator of the person's SDK,
+  to list the devices and to start one. The SDK is the one that `[device] android-sdk`, `ANDROID_HOME`, `ANDROID_SDK_ROOT` or
+  the usual place in the home directory names, never one of a project's; a setting that leads to none is said, and no
+  other place is tried. No file, project, agent or restart starts, lists or connects to one. An ID counts only with
+  letters, digits, `_`, `.` and `-`, and not with `-` first. A list has 10 s and 64 KiB, and a device's own settings are
+  read with no link followed and up to 64 KiB. The emulator is started with `-grpc` and a port at random from 20000 to
+  29999, and never without `-grpc-use-token`: one function makes the arguments, and a test holds it. It gets the base
+  variables, the SDK's place and the three that say where its devices are. It has a session of its own, its output
+  goes nowhere, and **it outlives oso**. oso never signals it. A shutdown goes through the helper, after a question. After
+  a restart it counts as oso's own only if a process with its number began when it did.
+  **What is left:** a program that has the port already keeps it. The emulator then listens elsewhere or not at all; the
+  helper calls nobody, and the pane says that oso cannot reach it.
 - **Touching a device** (ADR 0357, step 3): the person's mouse, wheel and two commands (`Reach::Person`) reach
   a live device through the helper's channel, as a point of its screen or one of two buttons. Only a device
   whose window shows it live is touched, and nothing is touched while oso has not the focus or a prompt is

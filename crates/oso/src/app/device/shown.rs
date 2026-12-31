@@ -10,9 +10,13 @@ use std::time::{Duration, Instant};
 
 use oso_core::buffer::BufferId;
 use oso_core::editor::{DEVICE_KEYS, DEVICE_LOOKING, DEVICE_STILL, OSO_KEYS};
-use oso_render::{LiveImage, PaneImage};
+use oso_platform::process::Carried;
+use oso_render::LiveImage;
 
-use super::live::{End, Ended};
+use super::emulator::{NO_WAY_IN, still_runs};
+use super::fit::Fit;
+use super::live::{End, Ended, reason};
+use super::picture::Picture;
 use super::simctl::Handle;
 use super::which::{DeviceId, Way};
 use super::words::{Sentence, key, words};
@@ -30,34 +34,13 @@ pub(super) enum State {
     TurningOn,
     /// It is on, and stills are taken; the time of the last, as the header says it.
     On(Option<String>),
+    /// An emulator was asked to shut down, which can take half a minute.
+    GoingOff,
+    /// It was asked to, and is still on: why.
+    StillOn(String),
     Off,
     Failed(String),
     Gone,
-}
-
-/// Its picture, and what was asked of the view helper for it.
-#[derive(Default)]
-pub(super) struct Picture {
-    /// The last still, open, whose name is gone.
-    pub(super) file: Option<File>,
-    /// Nothing was asked of it yet.
-    pub(super) fresh: bool,
-    /// Its size, as the view helper read it.
-    pub(super) coming: Option<(u32, u32)>,
-    /// The box its pixels were asked to fit.
-    pub(super) asked: Option<(u32, u32)>,
-    /// The box its window has now, and since when, if that is another.
-    pub(super) resized: Option<((u32, u32), Instant)>,
-    /// When its pixels are asked for again, to fit that.
-    pub(super) refit: Option<Instant>,
-    /// The request not answered yet.
-    pub(super) waits: Option<u64>,
-    pub(super) image: Option<PaneImage>,
-    /// The last frame of a live picture, shown in place of `image` until a newer still's pixels
-    /// come.
-    pub(super) live: Option<LiveImage>,
-    /// The size of the still `image` is of, or the last one there was.
-    pub(super) size: Option<(u32, u32)>,
 }
 
 /// A device a buffer shows.
@@ -70,6 +53,10 @@ pub(super) struct Shown {
     pub(super) state: State,
     /// oso turned it on, and asks before it shuts it down.
     pub(super) turned_on: bool,
+    /// The size its own settings say, for its frame until a picture says it.
+    pub(super) told_size: Option<(u32, u32)>,
+    /// The process of an emulator that oso started, by which a later oso tells that it is still that one.
+    pub(super) process: Option<Carried>,
     pub(super) picture: Picture,
     /// Stops the wait for its boot.
     pub(super) boot: Option<Arc<Handle>>,
@@ -89,6 +76,8 @@ pub(super) struct Shown {
     hands: Option<bool>,
     /// How oso turned it last. Else its picture says.
     held: Option<Way>,
+    /// The size its live picture was asked for in, if that can come in others.
+    pub(super) fit: Fit,
 }
 
 /// How its live picture does (ADR 0357, step 2).
@@ -118,6 +107,8 @@ impl Shown {
             buffer,
             state: State::On(None),
             turned_on: false,
+            told_size: None,
+            process: None,
             picture: Picture::default(),
             boot: None,
             again: false,
@@ -128,6 +119,7 @@ impl Shown {
             moving: false,
             hands: None,
             held: None,
+            fit: Fit::default(),
         }
     }
 
@@ -159,14 +151,17 @@ impl Shown {
         }
     }
 
-    /// The shape of its screen before a still said its size: a usual iPad's or iPhone's.
+    /// The shape of its screen. Before a picture said its size it is as its settings say, or a usual iPad's,
+    /// iPhone's or Android phone's.
     pub(super) fn shape(&self) -> (u32, u32) {
-        let usual = if self.name.starts_with("iPad") {
+        let usual = if self.id.is_emulator() {
+            (1080, 2400)
+        } else if self.name.starts_with("iPad") {
             (820, 1180)
         } else {
             (402, 874)
         };
-        self.picture.size.unwrap_or(usual)
+        (self.picture.size).or(self.told_size).unwrap_or(usual)
     }
 
     /// Its boot is waited for from `now`, stopped by `handle`.
@@ -189,8 +184,54 @@ impl Shown {
                 self.next = Some(now);
             }
             Ok(false) => self.becomes(State::TurningOn),
-            Err(why) => self.becomes(State::Failed(why)),
+            Err(why) => {
+                self.becomes(State::Failed(why));
+                if self.id.is_emulator() {
+                    // Its picture would only say that it is off, and not why.
+                    self.watch = Watch::Ended;
+                    // Its process is kept: one that cannot be reached is not off while that runs.
+                    self.turned_on = false;
+                }
+            }
         }
+        self.has_no_still();
+    }
+
+    /// oso has no say in it any more, and asks nothing about it at an exit.
+    fn is_not_ours(&mut self) {
+        (self.turned_on, self.process) = (false, None);
+    }
+
+    /// No still comes of an emulator by itself: its live picture is all there is (ADR 0380).
+    fn has_no_still(&mut self) {
+        if self.id.is_emulator() {
+            self.next = None;
+        }
+    }
+
+    /// Whether the emulator is on, which was asked about.
+    pub(super) fn runs(&mut self, runs: bool) {
+        self.taking = false;
+        if std::mem::take(&mut self.stale) || matches!(self.state, State::Booting(_)) {
+            return;
+        }
+        if !runs {
+            self.seems_off();
+        } else if !self.may_be_on() {
+            self.becomes(State::On(None));
+        }
+    }
+
+    /// The emulator was asked to shut down: its picture ends with that.
+    pub(super) fn goes_off(&mut self) {
+        self.becomes(State::GoingOff);
+        self.boot = None;
+        self.stale = self.taking;
+    }
+
+    /// It did not shut down, for `why`.
+    pub(super) fn stays_on(&mut self, why: String) {
+        self.becomes(State::StillOn(why));
     }
 
     /// Whether to take a still now: one is due, none is on its way, a window shows the device and
@@ -212,7 +253,9 @@ impl Shown {
     /// Asks for a still now, as after a hot reload. Not while it boots, nor while its picture is
     /// live, which is newer than any still.
     pub(super) fn wanted(&mut self, now: Instant) {
-        if !matches!(self.state, State::Booting(_)) && !self.moving {
+        // An emulator that may be on says how it is by its live picture.
+        let says = self.id.is_emulator() && self.may_be_on();
+        if !matches!(self.state, State::Booting(_) | State::GoingOff) && !self.moving && !says {
             self.next = Some(now);
         }
     }
@@ -249,15 +292,25 @@ impl Shown {
     pub(super) fn watched(&mut self, run: u64, now: Instant) {
         self.watch = Watch::Runs(run);
         self.hands = None;
+        self.fit = Fit::default();
         if self.picture.live.is_some() {
             self.next = Some(now + BETWEEN);
         }
+        self.has_no_still();
     }
 
     /// Its live picture is stopped here, at `time`, as the header says it.
     pub(super) fn unwatched(&mut self, time: Option<String>, now: Instant) {
         self.watch = Watch::Idle;
         self.stands(time, now);
+    }
+
+    /// When its live picture is asked for in another size, if one waits: only of one that runs, as nobody
+    /// takes the wait away once it ended.
+    pub(super) fn fits_at(&self) -> Option<Instant> {
+        self.fit
+            .wakes()
+            .filter(|_| matches!(self.watch, Watch::Runs(_)))
     }
 
     /// A frame of `run` came. Whether what the buffer says changed; none if the run is over, or
@@ -335,12 +388,24 @@ impl Shown {
         }
         match ended {
             // Nothing runs for a device that is not on; the next starts once it is.
-            Ended::Helper(End::Off) => self.is_off(),
+            Ended::Helper(End::Off) => {
+                self.seems_off();
+                if matches!(self.state, State::Failed(_)) {
+                    self.watch = Watch::Ended;
+                    return true;
+                }
+            }
             Ended::Helper(End::Gone) => self.is_gone(),
             // It went off here before its helper saw it: nothing is missed.
             _ if !self.may_be_on() => {
                 self.watch = Watch::Idle;
                 return false;
+            }
+            _ if self.id.is_emulator() => {
+                let why = reason(ended).unwrap_or_default();
+                self.becomes(State::Failed(format!("No live picture: {why}.")));
+                self.watch = Watch::Ended;
+                return true;
             }
             _ => {
                 self.stands(time, now);
@@ -358,6 +423,7 @@ impl Shown {
         if std::mem::take(&mut self.moving) {
             self.state = State::On(time);
             self.next = Some(now);
+            self.has_no_still();
         }
     }
 
@@ -394,16 +460,27 @@ impl Shown {
         }
     }
 
+    /// The helper finds none to speak to. That is off, unless it is an emulator of oso's that never showed a
+    /// picture and whose process runs: its interface is not there, or not yet.
+    fn seems_off(&mut self) {
+        let showed = self.moving || self.picture.live.is_some();
+        if showed || !still_runs(self.process) {
+            self.is_off();
+        } else if self.state != State::TurningOn {
+            self.becomes(State::Failed(NO_WAY_IN.into()));
+        }
+    }
+
     /// It is off, whoever turned it off.
     pub(super) fn is_off(&mut self) {
-        self.turned_on = false;
+        self.is_not_ours();
         self.boot = None;
         self.stale = self.taking;
         self.becomes(State::Off);
     }
 
     fn is_gone(&mut self) {
-        self.turned_on = false;
+        self.is_not_ours();
         self.stale = self.taking;
         self.becomes(State::Gone);
     }
@@ -441,7 +518,10 @@ impl Shown {
             State::On(_) if self.moving && device_has_keys => DEVICE_KEYS.into(),
             State::On(_) if self.moving && searched => DEVICE_LOOKING.into(),
             State::On(_) if self.moving => OSO_KEYS.into(),
+            State::On(None) if self.id.is_emulator() => "connecting".into(),
             State::On(None) => DEVICE_STILL.into(),
+            State::GoingOff => "shutting down".into(),
+            State::StillOn(_) => "still on".into(),
             State::On(Some(time)) => format!("{DEVICE_STILL} {time}"),
             State::Off => "off".into(),
             State::Failed(_) => "failed".into(),
@@ -478,6 +558,12 @@ impl Shown {
                 vec![one(format!("{name} as it was at {time}."))]
             }
             State::On(_) => vec![one(format!("The first picture of {name} is on its way…"))],
+            State::GoingOff => vec![one(format!("{name} is shutting down…"))],
+            State::StillOn(why) => vec![
+                one(format!("{name} is still on.")),
+                one(why.clone()),
+                Sentence::new(key("g").chain(words("shows it again."))),
+            ],
             State::Off => vec![
                 one(format!("{name} is off.")),
                 Sentence::new(key("M-x device-open").chain(words("turns it on."))),
