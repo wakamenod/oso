@@ -4,13 +4,13 @@
 //! Must not depend on: the network, the person's keychain or their `oso.app`.
 
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-use super::{Startup, Trial, roll_back, startup, swap_in};
+use super::{Startup, Trial, installed_by_oso, roll_back, startup, swap_in};
 use crate::update::aside::tests::{end, running_in};
 use crate::update::install::tests::{VERSION, ready, staged};
 use crate::update::install::{clear_new, clear_new_with, installed_version};
-use crate::update::note::{self, State, new_of};
+use crate::update::note::{self, State, identity, new_of};
 use crate::update::tests::Scratch;
 
 /// The state the note is in.
@@ -124,19 +124,153 @@ fn the_persons_rollback_marks_bad_and_swaps_at_the_next_restart() {
 }
 
 #[test]
-fn a_note_for_a_bundle_replaced_since_is_dropped_and_swaps_nothing() {
+fn a_staged_build_swaps_nothing_into_a_bundle_replaced_since_and_the_next_install_clears_it() {
     let scratch = Scratch::new("stale");
     let (app, browser, served) = ready(&scratch);
     staged(&served, &browser, &app, &mut Vec::new()).unwrap();
-    // `just install` puts a new binary in place: another inode.
     let exe = app.join("Contents/MacOS/oso");
-    let copy = app.join("Contents/MacOS/oso.copy");
-    fs::copy(&exe, &copy).unwrap();
-    fs::rename(&copy, &exe).unwrap();
+    let was = scratch.0.join("was");
+    fs::rename(&exe, &was).unwrap();
+    fs::copy(&was, &exe).unwrap();
     let error = swap_in(&browser, &app, || Ok(())).unwrap_err();
     assert!(error.contains("not the copy the install made"), "{error}");
-    assert_eq!(state(&browser), None);
-    assert!(new_of(&app).exists(), "a copy no note names is left alone");
+    // Nor once the bundle before is back: what is staged is no build to roll back to.
+    fs::rename(&was, &exe).unwrap();
+    only_clears(&browser, &app);
+}
+
+/// Another binary in `bundle`'s place, as an install from outside puts there: another inode.
+fn replaced(bundle: &Path) {
+    let exe = bundle.join("Contents/MacOS/oso");
+    let copy = bundle.join("Contents/MacOS/oso.copy");
+    fs::copy(&exe, &copy).unwrap();
+    fs::rename(&copy, &exe).unwrap();
+}
+
+/// The note in `browser` only says that `oso.app.new` is oso's: nothing is swapped, tried or
+/// rolled back by it, starts leave both as they are, and the next install clears the copy.
+fn only_clears(browser: &Path, app: &Path) {
+    let new = new_of(app);
+    let note = note::read(browser).unwrap().unwrap();
+    assert_eq!(note.state, State::Kept);
+    assert!(
+        swap_in(browser, app, || panic!("nothing to swap"))
+            .unwrap()
+            .is_none()
+    );
+    assert_eq!(startup(browser, app, identity(app)), Startup::default());
+    assert!(Trial::begin(browser, app).is_none());
+    assert_eq!(installed_by_oso(browser, app), None, "no rollback offered");
+    assert!(roll_back(browser, app).is_err());
+    assert_eq!(bad(browser), "");
+    assert_eq!(note::read(browser).unwrap(), Some(note));
+    assert!(new.exists(), "no start removes it");
+    let _lock = note::lock(browser).unwrap();
+    clear_new(browser, app, &new).unwrap();
+    assert!(!new.exists());
+    assert_eq!(state(browser), None);
+}
+
+/// `browser` with a build installed and kept, the build before in `oso.app.new`.
+fn kept_build(scratch: &Scratch) -> (PathBuf, PathBuf) {
+    let (app, browser, served) = ready(scratch);
+    staged(&served, &browser, &app, &mut Vec::new()).unwrap();
+    swap_in(&browser, &app, || Ok(())).unwrap().unwrap();
+    Trial::begin(&browser, &app).unwrap().done();
+    (app, browser)
+}
+
+#[test]
+fn a_bundle_replaced_from_outside_leaves_the_build_before_for_the_next_install_to_clear() {
+    let scratch = Scratch::new("replaced");
+    let (app, browser) = kept_build(&scratch);
+    replaced(&app);
+    assert_eq!(startup(&browser, &app, identity(&app)), Startup::default());
+    only_clears(&browser, &app);
+}
+
+/// Neither an install nor a start removes a copy with another inode than the note's.
+#[test]
+fn a_copy_oso_did_not_make_is_never_cleared() {
+    let scratch = Scratch::new("foreign");
+    let (app, browser) = kept_build(&scratch);
+    let new = new_of(&app);
+    replaced(&new);
+    {
+        let _lock = note::lock(&browser).unwrap();
+        let error = clear_new(&browser, &app, &new).unwrap_err();
+        assert!(error.contains("not a copy this oso made"), "{error}");
+    }
+    assert_eq!(startup(&browser, &app, identity(&app)), Startup::default());
+    assert_eq!(state(&browser), None, "the note names nothing any more");
+    assert!(new.join("Contents/MacOS/oso").is_file());
+}
+
+/// The person put a bundle of their own, or a folder, where a build rolled back from was.
+#[test]
+fn a_copy_the_person_put_there_outlives_the_start_after_a_rollback() {
+    for whole in [true, false] {
+        let scratch = Scratch::new("discard-foreign");
+        let (app, browser) = kept_build(&scratch);
+        roll_back(&browser, &app).unwrap();
+        swap_in(&browser, &app, || Ok(())).unwrap().unwrap();
+        assert_eq!(state(&browser), Some(State::Discard));
+        let new = new_of(&app);
+        fs::remove_dir_all(&new).unwrap();
+        fs::create_dir_all(new.join("Contents/MacOS")).unwrap();
+        fs::write(new.join("mine"), "mine").unwrap();
+        if whole {
+            fs::write(new.join("Contents/MacOS/oso"), "mine").unwrap();
+        }
+        for _ in 0..2 {
+            assert_eq!(startup(&browser, &app, identity(&app)), Startup::default());
+            assert_eq!(fs::read_to_string(new.join("mine")).unwrap(), "mine");
+        }
+        assert_eq!(state(&browser), None);
+    }
+}
+
+/// The note as it reads once the volume has another device number: `device` for `oso.app` and
+/// `new` for `oso.app.new`, neither the one it has now.
+fn under(browser: &Path, device: u64, new: u64) {
+    let mut note = note::read(browser).unwrap().unwrap();
+    note.at_app.0 = note.at_app.0.wrapping_add(device);
+    note.at_new.0 = note.at_new.0.wrapping_add(new);
+    note::write(browser, &note).unwrap();
+}
+
+/// On the scratch directory's own volume, which is APFS as the state directory's is.
+#[test]
+fn a_note_holds_under_another_device_number_and_only_with_its_inodes() {
+    let scratch = Scratch::new("renumbered");
+    let (app, browser) = kept_build(&scratch);
+    let now = note::read(&browser).unwrap().unwrap();
+    under(&browser, 1, 1);
+    assert_eq!(note::read(&browser).unwrap(), Some(now));
+    assert_eq!(startup(&browser, &app, identity(&app)), Startup::default());
+    assert_eq!(installed_by_oso(&browser, &app).as_deref(), Some(VERSION));
+    let new = new_of(&app);
+    // Two different old numbers: the note proves nothing, and the copy stays.
+    under(&browser, 1, 2);
+    let _lock = note::lock(&browser).unwrap();
+    assert!(clear_new(&browser, &app, &new).is_err());
+    assert!(new.exists());
+    under(&browser, 0, u64::MAX);
+    clear_new(&browser, &app, &new).unwrap();
+    assert!(!new.exists());
+}
+
+#[test]
+fn another_inode_under_another_device_number_is_not_osos_copy() {
+    let scratch = Scratch::new("renumbered-foreign");
+    let (app, browser) = kept_build(&scratch);
+    let new = new_of(&app);
+    under(&browser, 1, 1);
+    replaced(&new);
+    let _lock = note::lock(&browser).unwrap();
+    let error = clear_new(&browser, &app, &new).unwrap_err();
+    assert!(error.contains("not a copy this oso made"), "{error}");
+    assert!(new.exists());
 }
 
 #[test]

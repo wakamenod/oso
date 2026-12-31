@@ -1,7 +1,9 @@
 //! Staging a waiting dist (ADR 0212, step 3), once the person said yes: the dist in
 //! `browser/dist/<N>/` is checked again as a check checks it, then moved, by a rename, to
 //! `oso.app.new` beside the running bundle, checked once more there, and the install's note
-//! says it is staged, as `dist-N`; the next `oso-restart` swaps it in (`trial::swap_in`). It is
+//! says it is staged, as `dist-N`; the next `oso-restart` swaps it in (`trial::swap_in`). From
+//! before the move until then the note says `discard`, so that the next start removes a copy
+//! whose staging was cut short. It is
 //! not signed again: a dist is the author's, notarized, and no Mac it runs on holds the key. A
 //! bundle on another volume than the state directory, or in a folder the person cannot write,
 //! stops it, saying why.
@@ -13,6 +15,7 @@ use std::io;
 use std::path::Path;
 use std::time::SystemTime;
 
+use super::super::aside;
 use super::super::install::{self, Step};
 use super::super::list::Version;
 use super::super::note::{self, Note, State, identity, new_of};
@@ -86,25 +89,40 @@ pub(super) fn stage_with(
     let new = new_of(app);
     install::clear_new(browser, app, &new)?;
     let at_app = identity(app).ok_or("this oso is not an app bundle with a main executable")?;
-    fs::rename(&kept, &new).map_err(|e| moved(&e, app))?;
+    // A rename keeps the executable's identity, so the note can name the copy before it moves.
+    let moving = Note {
+        state: State::Discard,
+        version: named.clone(),
+        app: app.to_path_buf(),
+        at_app,
+        at_new: identity(&kept).ok_or("the dist has no main executable")?,
+        by: None,
+    };
+    let write =
+        |note: &Note| note::write(browser, note).map_err(|e| format!("the install's note: {e}"));
+    write(&moving)?;
+    if let Err(e) = fs::rename(&kept, &new) {
+        let _ = note::remove(browser);
+        return Err(moved(&e, app));
+    }
     progress(Step::Beside);
     let staged = checked(&new, "after").and_then(|()| {
-        let at_new = identity(&new).ok_or("the dist has no main executable")?;
-        let note = Note {
-            state: State::Staged,
-            version: named.clone(),
-            app: app.to_path_buf(),
-            at_app,
-            at_new,
-            by: None,
-        };
-        note::write(browser, &note).map_err(|e| format!("the install's note: {e}"))
+        if !moving.names_new(app) {
+            return Err(format!("{} is not the dist moved there", new.display()));
+        }
+        write(&moving.now(State::Staged))
     });
-    drop(lock);
     if let Err(why) = staged {
-        let _ = remove_tree(&new);
+        // Only the dist moved there is removed, never another put in its place meanwhile. One
+        // that could not be removed keeps its note, for the next start.
+        if !moving.names_new(app)
+            || aside::remove_or_keep(browser, &new, &named, &|_| Ok(false)).is_ok()
+        {
+            let _ = note::remove(browser);
+        }
         return Err(why);
     }
+    drop(lock);
     let _ = remove_tree(&dir.join(number.to_string()));
     Ok(named)
 }

@@ -32,7 +32,9 @@ pub(super) enum Done {
 
 /// Removes the bundle `bundle`, or, while `in_use` says a process runs from it, moves it into
 /// `browser/kept/`, named `label` and a random part. `bundle` is on the volume `browser` is on,
-/// as staging needs it to be, so the move is a rename and the processes keep their files.
+/// as staging needs it to be, so the move is a rename and the processes keep their files. One to
+/// remove goes there first too, where it can: a removal cut short then leaves no part of it in
+/// its place, which no note could name, and [`sweep`] removes the rest.
 ///
 /// # Errors
 ///
@@ -45,10 +47,15 @@ pub(super) fn remove_or_keep(
     in_use: InUse<'_>,
 ) -> io::Result<Done> {
     if in_use(bundle).unwrap_or(true) {
-        keep(browser, bundle, label).map(Done::Kept)
-    } else {
-        remove_tree(bundle).map(|()| Done::Removed)
+        return keep(browser, bundle, label).map(Done::Kept);
     }
+    match keep(browser, bundle, label) {
+        Ok(at) => {
+            let _ = remove_tree(at.parent().unwrap_or(&at));
+        }
+        Err(_) => remove_tree(bundle)?,
+    }
+    Ok(Done::Removed)
 }
 
 /// Moves `bundle` into a new directory of `browser/kept/`, private, named `label` and a random

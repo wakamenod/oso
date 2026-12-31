@@ -79,7 +79,7 @@ pub fn swap_in(
         _ => return Ok(None),
     };
     if !before.holds(app) {
-        let _ = note::remove(browser);
+        let _ = before.let_go(browser, app);
         return Err(format!(
             "{} is not the copy the install made; nothing was swapped",
             new_of(app).display()
@@ -165,9 +165,9 @@ fn look(
         return;
     };
     if !note.holds(app) {
-        // Another bundle's, or `just install` replaced one since.
+        // Another bundle's, or one was replaced since, as by `just install`.
         if note.app == app {
-            let _ = note::remove(browser);
+            let _ = note.let_go(browser, app);
         }
         return;
     }
@@ -205,8 +205,9 @@ fn look(
         }
         // Kept aside while a session's host of it runs, as one could not be proven again
         // once its file is gone; the note stays when neither works, to try at the next start.
-        // Gone already, as removed by hand: nothing is left to do.
-        State::Discard if std::fs::symlink_metadata(new_of(app)).is_err() => {
+        // Gone already, as removed by hand, or another is there now, which oso did not make
+        // and never removes: nothing is left to do.
+        State::Discard if !note.names_new(app) => {
             let _ = note::remove(browser);
         }
         State::Discard => {

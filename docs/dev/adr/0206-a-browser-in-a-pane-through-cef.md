@@ -1227,7 +1227,10 @@ network:
   removes the copy, and the message names the step.
 - **The note,** `browser/install`, one field a line: the state, the version, the app's path, and
   the device and inode of `oso.app`'s and `oso.app.new`'s main executables. A note whose path or
-  identities no longer match, as after `just install`, is dropped and swaps nothing. It is
+  identities no longer match, as after `just install`, swaps nothing. It is dropped, unless
+  `oso.app.new` is still the copy it names: then it goes on saying only that, so that the next
+  install may clear the copy (the author, 2026-12-31; ADR 0212, "As built (what a note proves,
+  2026-12-31)"). It is
   written whole and renamed, under `browser/install.lock`. It never decides what is signed; a
   forged one can at most ask for a swap of a copy that must first be signed as this app is.
 - **The swap:** staging ends with `oso-restart`. Its thread runs a `Before` step the UI gives it
@@ -1249,7 +1252,8 @@ network:
   build; the author accepted it.
 - **Rolling back:** `update::startup` finds `trying` left by an instance that never returned:
   the version goes to `cef/bad`, and `oso.app.new`, if signed as this app is, is swapped back.
-  The note says `discard`: the next start removes the copy, unless the running process came
+  The note says `discard`: the next start removes the copy, if it is still the one the note
+  names, unless the running process came
   from it, when the browser stays off and `oso-restart` runs the build before. `browser-rollback`
   asks `y`/`n` (a command's question), then marks the version `bad` and notes `back`; the next
   `oso-restart` swaps the build before in.

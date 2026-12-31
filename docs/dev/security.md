@@ -3669,6 +3669,15 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   once more, for this process's team and notarization, as the rollback checks
   the build before. A dist rolled back from goes to `dist/bad` and is never
   fetched or installed again.
+- A copy at `oso.app.new` is removed, at an install or at start, only if the
+  install's note names it: the same path of `oso.app`, and the device and inode
+  of the copy's main executable. Any other stays, and stops an install. As
+  macOS may number a volume anew over a restart, an old device number is read
+  as today's, but only if the note has the same one for both bundles and
+  `oso.app` lies on the state directory's volume, by its UUID, one of APFS,
+  which never gives an inode twice; the inode must match all the same. When
+  another `oso.app` was put in place, the note stays only to name the copy: it
+  swaps nothing and rolls nothing back.
 - A theme's font is fetched only after the person's own `y` ([ADR
   0377](adr/0377-a-themes-font-is-fetched-after-a-yes.md)). An agent can
   neither open nor answer the question. Only an oso with the browser whose
@@ -3691,7 +3700,8 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   proven again. Whether one runs is read from the process table only, with
   `proc_listallpids` and `proc_pidpath`; nothing is signalled or connected
   to, and an error counts as in use. Nothing in `browser/kept/` is run,
-  opened, signed or trusted. Each start and each daily check remove, under
+  opened, signed or trusted. A bundle to be removed is renamed there first, so
+  that a removal cut short leaves no part of it at `oso.app.new`. Each start and each daily check remove, under
   the note's lock, the entries no process runs from, links not followed.
 
 ### Web content (T11)

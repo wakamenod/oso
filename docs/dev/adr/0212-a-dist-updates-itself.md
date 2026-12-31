@@ -389,6 +389,33 @@ Each its own pull request:
   the index, and a dist refused again when a check is tried again by itself.
 - `Status`, `get-state` and the agent channel say nothing of it: the app gives it to the drawing.
 
+#### As built (what a note proves, 2026-12-31)
+
+The author's decision, 2026-12-31. The rule stays: oso removes `oso.app.new` only if the note in
+`browser/install` names it, by the path of `oso.app` and the inode of the copy's main executable.
+The note now goes on naming a copy that is still oso's, where it was dropped before and the next
+install refused the copy as not oso's:
+
+- **Another `oso.app` in its place,** as after `dist-install.sh` or a dist unzipped by hand: while
+  `oso.app.new` is still the copy the note names, the note stays and says only that. Nothing is
+  swapped, tried or rolled back by it, and no start removes the copy; the next install clears it.
+- **Another device number.** macOS numbers its volumes as it mounts them, so a volume's number may
+  change over a restart of the machine
+  ([ADR 0204](0204-a-directorys-identity-that-a-restart-keeps.md)). A note's old number is read as
+  today's only if both its identities have the same number, and its `oso.app` lies on the state
+  directory's volume, by the volume's UUID, one of APFS, which never gives an inode twice. The
+  inode must match as before. A note of another volume, or with two numbers, proves nothing.
+- **A staging cut short:** the note names the dist as `discard` before the rename to
+  `oso.app.new`, and as `staged` once it is checked there. If oso ends in between, the next start
+  removes the copy, and a later check fetches the dist again. A CEF build's staging, which makes
+  its copy rather than moving one, has no such note yet.
+- **At start, `discard`** removes the copy only if it is the one the note names; before, it removed
+  whatever was there. A copy to be removed is first renamed into `browser/kept/` (ADR 0320), so that a
+  removal cut short leaves no part of it at `oso.app.new`; the next sweep removes the rest.
+- **Not changed:** a build before that does not pass its check when a failed one is rolled back
+  from stays where it is with no note, and the next install refuses it. `discard` would remove it at
+  the next start, though it may be the only oso that works.
+
 ## Changes to accepted ADRs
 
 - [ADR 0205](0205-developer-id-signing-and-notarization.md), "`just dist` with the browser":
