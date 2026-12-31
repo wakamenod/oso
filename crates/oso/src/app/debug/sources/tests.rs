@@ -44,7 +44,7 @@ impl Scratch {
             })
             .collect();
         editor.built_files_seen(&seen);
-        editor.breakpoints_as_built(&root)[0].1[0].1
+        editor.breakpoints_as_built(&root)[0].1[0].built
     }
 }
 

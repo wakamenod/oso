@@ -16,7 +16,7 @@ use std::time::Instant;
 use oso_core::buffer::BufferId;
 use oso_core::editor::{DebugRows, DebugState, Debugged, Editor};
 use oso_dap::answer;
-use oso_dap::ask::FileBreakpoints;
+use oso_dap::ask::{Expression, FileBreakpoints};
 use oso_dap::session::State;
 
 use super::sessions::Live;
@@ -34,7 +34,16 @@ struct Told {
     id: Option<i64>,
     /// Its row in the text built from, as it was sent.
     row: u32,
+    condition: Option<Expression>,
     fate: Fate,
+}
+
+/// A breakpoint with a condition that a program stopped at.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) struct Hit {
+    /// The adapter's number for it.
+    pub(super) id: Option<i64>,
+    pub(super) condition: Expression,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -78,25 +87,22 @@ impl Fates {
         file: &FileBreakpoints,
         told: &Result<Vec<answer::Placed>, String>,
     ) {
-        let told = (file.rows().iter().enumerate())
-            .map(|(at, row)| match told {
-                Ok(placed) => placed.get(at).map_or_else(
-                    || Told {
-                        id: None,
-                        row: *row,
-                        fate: Fate::of(&answer::Placed::default(), *row),
-                    },
-                    |placed| Told {
-                        id: placed.id,
-                        row: *row,
-                        fate: Fate::of(placed, *row),
-                    },
-                ),
-                Err(why) => Told {
-                    id: None,
-                    row: *row,
-                    fate: Fate::Not(oso_dap::limits::shown(why, MAX_WHY)),
-                },
+        let untold = answer::Placed::default();
+        let told = (file.points().iter().enumerate())
+            .map(|(at, point)| {
+                let (id, fate) = match told {
+                    Ok(placed) => {
+                        let placed = placed.get(at).unwrap_or(&untold);
+                        (placed.id, Fate::of(placed, point.row))
+                    }
+                    Err(why) => (None, Fate::Not(oso_dap::limits::shown(why, MAX_WHY))),
+                };
+                Told {
+                    id,
+                    row: point.row,
+                    condition: point.condition.clone(),
+                    fate,
+                }
             })
             .collect();
         self.files.insert(file.path().to_owned(), told);
@@ -112,6 +118,31 @@ impl Fates {
             told.fate = Fate::of(placed, told.row);
             self.changed += 1;
         }
+    }
+
+    /// The breakpoint with a condition that a program stopped at: of those with the adapter's numbers `hit`, or if
+    /// it said none, of those at the line `at` of the text built from. None if one of them has no condition, as
+    /// the program would have stopped for that one alone.
+    pub(super) fn hit(&self, hit: &[i64], at: Option<(&Path, usize)>) -> Option<Hit> {
+        let is_here = |told: &&Told| {
+            let row = match told.fate {
+                Fate::Placed => told.row,
+                Fate::Elsewhere(row) => row,
+                Fate::Not(_) => return false,
+            };
+            at.is_some_and(|(_, at)| at == row as usize)
+        };
+        let of: Vec<&Told> = if hit.is_empty() {
+            let there = at.and_then(|(path, _)| self.files.get(path));
+            there.into_iter().flatten().filter(is_here).collect()
+        } else {
+            let is_hit = |told: &&Told| told.id.is_some_and(|id| hit.contains(&id));
+            self.files.values().flatten().filter(is_hit).collect()
+        };
+        let mut all = of.iter().map(|told| (told.id, told.condition.clone()));
+        let (id, first) = all.next()?;
+        let condition = first.filter(|_| all.all(|(_, condition)| condition.is_some()))?;
+        Some(Hit { id, condition })
     }
 
     /// Why the breakpoint sent for `row` of `path` is not placed there, if it is not.

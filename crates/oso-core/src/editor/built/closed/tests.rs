@@ -4,6 +4,7 @@
 
 use super::super::tests::{STAMP, first_line, open};
 use super::*;
+use crate::buffer::Condition;
 use crate::editor::edit_tests::edit;
 
 const CODE: &str = "one\ntwo\nthree\n";
@@ -45,12 +46,12 @@ fn other() -> FileStamp {
     FileStamp { len: 99, ..STAMP }
 }
 
-fn as_built(editor: &Editor) -> Vec<BuiltRow> {
+fn as_built(editor: &Editor) -> Vec<(usize, Result<usize, Unplaced>)> {
     let mut files = editor.breakpoints_as_built(w());
     assert_eq!(files.len(), 1, "{files:?}");
     let (location, rows) = files.pop().unwrap();
     assert_eq!(location, Path::new("/w/a.rs"));
-    rows
+    rows.iter().map(|of| (of.row, of.built)).collect()
 }
 
 #[test]
@@ -144,4 +145,26 @@ fn a_file_killed_after_the_build_keeps_its_rows_there_and_back() {
     );
     editor.loaded(id);
     assert_eq!(as_built(&editor), [(1, Ok(1))]);
+}
+
+#[test]
+fn a_condition_goes_along_from_an_open_file_and_a_closed_one() {
+    let mut editor = Editor::with_buffer(Buffer::from_text("t", "scratch"));
+    let id = open(&mut editor, "/w/a.rs", CODE);
+    let buffer = editor.buffer_mut(id).unwrap();
+    buffer.toggle_breakpoint(1);
+    buffer.toggle_breakpoint(2);
+    buffer.set_breakpoint_condition(1, Condition::new("i == 5"));
+    build(&mut editor, CODE, SAME, SAME);
+    let conditions = |editor: &Editor| -> Vec<_> {
+        let rows = editor.breakpoints_as_built(w()).pop().unwrap().1;
+        let text = |of: &Condition| of.as_str().to_owned();
+        (rows.iter())
+            .map(|of| (of.built, of.condition.as_ref().map(text)))
+            .collect()
+    };
+    let wanted = [(Ok(1), Some("i == 5".into())), (Ok(2), None)];
+    assert_eq!(conditions(&editor), wanted);
+    editor.kill_buffer(id);
+    assert_eq!(conditions(&editor), wanted);
 }

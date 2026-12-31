@@ -132,12 +132,19 @@ impl Editor {
                 return None;
             }
             let row = |line: &KeptLine| match built.map(|(_, closed)| &closed.rows) {
-                Some(Ok((_, rows))) => (rows.iter().find(|(of, _)| of == line))
+                Some(Ok((_, rows))) => (rows.iter())
+                    .find(|(of, _)| (of.row, of.mark) == (line.row, line.mark))
                     .map_or(Err(Unplaced::Changed), |(_, row)| *row),
                 Some(Err(why)) => Err(*why),
                 None => Err(Unplaced::NoText),
             };
-            let rows = lines.iter().map(|line| (line.row, row(line))).collect();
+            let rows = (lines.iter())
+                .map(|line| BuiltRow {
+                    row: line.row,
+                    built: row(line),
+                    condition: line.condition.clone(),
+                })
+                .collect();
             Some((location.to_path_buf(), rows))
         })
     }

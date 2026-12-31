@@ -15,9 +15,9 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use oso_core::buffer::BufferId;
-use oso_core::editor::DebugStep;
+use oso_core::editor::{BuiltRow, DebugStep};
 use oso_dap::answer::OutputKind;
-use oso_dap::ask::FileBreakpoints;
+use oso_dap::ask::{Breakpoint, Expression, FileBreakpoints};
 use oso_dap::session::{Answer, News, Order, Over, Report, Session, Stand, State, Waits};
 
 use super::Done;
@@ -32,8 +32,10 @@ use crate::app::shell_command::text::Decoder;
 use crate::app::{App, UserEvent};
 use crate::git::TrustedRoot;
 
+mod conditions;
 mod stops;
 
+use conditions::StoodAt;
 pub use stops::StopPlace;
 use stops::{is_said, is_step};
 
@@ -66,14 +68,18 @@ pub(super) struct Live {
     text: Decoder,
     /// What reads how its tests did, if it runs some.
     tested: Option<Tested>,
-    /// The rows sent for each file.
-    sent: HashMap<PathBuf, Vec<u32>>,
+    /// What was sent for each file.
+    sent: HashMap<PathBuf, Vec<Breakpoint>>,
     /// What became of them.
     pub(super) fates: Fates,
     pub(super) started: Instant,
     /// The stop whose place is known, with the file and the row in the text built from, if in a file of the
     /// project.
     stands: Option<(u64, (PathBuf, usize))>,
+    /// The breakpoint with a condition that it stood at last.
+    stood_at: Option<StoodAt>,
+    /// The numbers of the breakpoints whose condition the adapter could not work out, as it said at this stop.
+    wrong: Vec<i64>,
     /// Since when it runs, if it does and the window of its calls does not say so yet.
     pub(super) goes: Option<Instant>,
 }
@@ -212,6 +218,8 @@ impl App {
             fates: Fates::default(),
             started: Instant::now(),
             stands: None,
+            stood_at: None,
+            wrong: Vec::new(),
             goes: None,
         });
         self.send_breakpoints_to(self.debugger.live.len() - 1);
@@ -239,9 +247,21 @@ impl App {
         let mut said = String::new();
         for (path, rows) in files {
             let mut known = Vec::new();
-            for (row, built) in rows {
+            for BuiltRow {
+                row,
+                built,
+                condition,
+            } in rows
+            {
                 match built.map(u32::try_from) {
-                    Ok(Ok(row)) => known.push(row),
+                    Ok(Ok(row)) => {
+                        let typed = condition.as_ref().map(|typed| typed.as_str());
+                        let condition = typed.and_then(Expression::new);
+                        // Never without the condition it has.
+                        if condition.is_some() == typed.is_some() {
+                            known.push(Breakpoint { row, condition });
+                        }
+                    }
                     Ok(Err(_)) => {}
                     Err(why) => {
                         let place = path.strip_prefix(live.trust.path()).unwrap_or(&path);
@@ -372,13 +392,16 @@ impl App {
         if lost > 0 {
             text += &format!("({lost} bytes of output are left out)\n");
         }
-        let mut heard = Vec::new();
+        let (mut heard, mut wrong) = (Vec::new(), Vec::new());
         let (mut failed, mut refused) = (None, false);
         for one in news {
             match one {
                 News::Output(OutputKind::Telemetry, _) => {}
                 News::Output(OutputKind::Adapter, said) if is_echo(&said) => {}
                 News::Output(kind, said) => {
+                    if kind == OutputKind::Adapter {
+                        wrong.extend(conditions::wrong(&said));
+                    }
                     let said = live.text.feed(said.as_bytes());
                     if let (Some(tested), OutputKind::Program) = (&mut live.tested, kind) {
                         tested.read(&said);
@@ -419,6 +442,7 @@ impl App {
             State::Standing(stand) => {
                 let stays = refused && live.told == Some(stand.number);
                 self.debug_stopped(at, &stand);
+                self.conditions_wrong(at, wrong);
                 if stays {
                     self.debug_stays(at, &stand);
                 }

@@ -13,7 +13,7 @@ use oso_lsp::json::{array, uinteger};
 use serde_json::Value;
 
 use crate::limits::{
-    FRAMES_MAX, NAME_BYTES_MAX, PATH_BYTES_MAX, SCOPES_MAX, THREADS_MAX, TYPE_BYTES_MAX,
+    FRAMES_MAX, HIT_MAX, NAME_BYTES_MAX, PATH_BYTES_MAX, SCOPES_MAX, THREADS_MAX, TYPE_BYTES_MAX,
     VALUE_BYTES_MAX, VARIABLES_MAX, WORDS_BYTES_MAX, shown,
 };
 
@@ -30,6 +30,8 @@ pub struct Able {
     pub stack_in_parts: bool,
     /// It can look at the value of a text and run nothing for it.
     pub looks: bool,
+    /// It can stop at a breakpoint only if its condition holds.
+    pub conditions: bool,
 }
 
 impl Able {
@@ -43,6 +45,7 @@ impl Able {
             ),
             (&mut self.stack_in_parts, "supportsDelayedStackTraceLoading"),
             (&mut self.looks, "supportsEvaluateForHovers"),
+            (&mut self.conditions, "supportsConditionalBreakpoints"),
         ] {
             if let Some(able) = told[name].as_bool() {
                 *field = able;
@@ -283,6 +286,8 @@ pub struct Stopped {
     /// The adapter's own words for it.
     pub words: Option<String>,
     pub thread: Option<i64>,
+    /// The numbers of the breakpoints it stopped at, if the adapter says them, at most [`HIT_MAX`].
+    pub hit: Vec<i64>,
 }
 
 /// Why the program stands.
@@ -326,6 +331,10 @@ pub fn event(name: &str, body: &Value) -> Event {
             words: words(&body["text"], WORDS_BYTES_MAX)
                 .or_else(|| words(&body["description"], WORDS_BYTES_MAX)),
             thread: body["threadId"].as_i64(),
+            hit: (body["hitBreakpointIds"].as_array().into_iter().flatten())
+                .take(HIT_MAX)
+                .filter_map(Value::as_i64)
+                .collect(),
         }),
         "continued" => Event::Continued {
             // All of them go on unless it says that only one does.

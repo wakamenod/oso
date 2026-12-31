@@ -446,3 +446,75 @@ proptest! {
         prop_assert_eq!(points.rows(), expected.into_iter().collect::<Vec<_>>());
     }
 }
+
+/// Breakpoints on `rows`, each with the condition beside it if that is not empty.
+fn conditioned(rows: &[(usize, &str)]) -> Breakpoints {
+    let mut points = Breakpoints::default();
+    for (row, condition) in rows {
+        points.toggle(*row);
+        points.set_condition(*row, Condition::new(condition));
+    }
+    points
+}
+
+fn conditions(points: &Breakpoints) -> Vec<(usize, &str)> {
+    let of = points.conditions().iter();
+    of.map(|(row, of)| (*row, of.as_str())).collect()
+}
+
+/// `points` after one edit of [`CODE`].
+fn follow(mut points: Breakpoints, edit: (std::ops::Range<usize>, &str)) -> Breakpoints {
+    let (after, splices) = edited(CODE, &[edit]);
+    let mut trail = Trail::new(CODE.len());
+    trail.push(&splices);
+    points.follow(&trail, &Rope::from(CODE), &Rope::from(&after[..]));
+    points
+}
+
+#[test]
+fn a_condition_goes_with_its_line_and_of_two_on_one_line_the_one_there_counts() {
+    let set = conditioned(&[(1, "a"), (2, ""), (3, "c")]);
+    assert_eq!(set.condition(1).map(Condition::as_str), Some("a"));
+    assert_eq!(set.condition(2), None);
+    let moved = follow(set.clone(), (0..0, "new\n"));
+    assert_eq!(moved.rows(), [2, 3, 4]);
+    assert_eq!(conditions(&moved), [(2, "a"), (4, "c")]);
+
+    // The lines `one();` and `two();` are deleted, and `three();` stands there now.
+    let gone = CODE.find("    one").unwrap()..CODE.find("    three").unwrap();
+    let three = follow(set, (gone.clone(), ""));
+    assert_eq!(
+        (three.rows(), conditions(&three)),
+        (&[1][..], vec![(1, "c")])
+    );
+    let plain = follow(conditioned(&[(1, "a"), (3, "")]), (gone, ""));
+    assert_eq!((plain.rows(), conditions(&plain)), (&[1][..], vec![]));
+    // Both are on the line that `one();` and `two();` make now.
+    let joined = CODE.find("\n    two").unwrap();
+    let joined = follow(conditioned(&[(1, "a"), (2, "b")]), (joined..joined + 5, ""));
+    assert_eq!(conditions(&joined), [(1, "a")]);
+}
+
+#[test]
+fn a_condition_is_kept_and_found_with_its_line_and_stays_with_a_lost_one() {
+    let old = Rope::from("one\ntwo\nthree\nfour\n");
+    let set = conditioned(&[(1, "b"), (2, "c"), (3, "")]);
+    let lines = set.kept(&old);
+    let kept = lines
+        .iter()
+        .map(|line| line.condition.as_ref().map(Condition::as_str));
+    assert_eq!(kept.collect::<Vec<_>>(), [Some("b"), Some("c"), None]);
+    let mut found = Breakpoints::default();
+    found.find(&lines, &Rope::from("new\none\nx\nthree\ny\n"));
+    // `three` is on the number of `four`, which is lost and has no condition.
+    assert_eq!(conditions(&found), [(1, "b"), (3, "c")]);
+    assert!(found.is_lost(1) && !found.is_lost(3));
+    let mut back = Breakpoints::default();
+    back.find(&found.kept(&Rope::from("new\none\nx\nthree\ny\n")), &old);
+    assert_eq!(conditions(&back), [(1, "b"), (2, "c")]);
+    found.set_condition(3, None);
+    found.set_condition(7, Condition::new("nowhere"));
+    assert_eq!(conditions(&found), [(1, "b")]);
+    found.toggle(1);
+    assert!(found.conditions().is_empty());
+}

@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 use std::{env, fs};
 
 use oso_dap::answer::OutputKind;
-use oso_dap::ask::{FileBreakpoints, Launch};
+use oso_dap::ask::{Breakpoint, FileBreakpoints, Launch};
 use oso_dap::session::{
     Answer, Found, Gate, News, Order, Over, Report, Session, Stand, State, Waits,
 };
@@ -185,7 +185,11 @@ fn a_program_is_started_stopped_looked_at_and_ended() {
         ]}
     ]);
     let mut seen = started("whole", &script, Waits::default());
-    let file = FileBreakpoints::new(&source, &[3]).unwrap();
+    let at = Breakpoint {
+        row: 3,
+        condition: None,
+    };
+    let file = FileBreakpoints::new(&source, &[at]).unwrap();
     seen.session.breakpoints(file.clone());
     assert_eq!(seen.stands().number, 1);
     seen.session.order(1, Order::Frames { thread: 5, from: 0 });

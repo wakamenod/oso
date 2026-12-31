@@ -968,8 +968,15 @@ pub(crate) mod tests {
             Face::OrgDone | Face::OrgTag => &QUIET_SYNTAX_PAIRS,
             // A fold's placeholder, on whatever a buffer's text is on (ADR 0229).
             Face::FoldPlaceholder => &QUIET_SYNTAX_PAIRS,
-            // An inlay hint where a line's text is (ADR 0369); a test of its own has the fills.
-            Face::InlayHint => &[(Face::Text, LABEL), (Face::CurrentLine, LABEL)],
+            // An inlay hint where a line's text is (ADR 0369); a test of its own has the fills. A
+            // breakpoint's condition too, on the debugger's bands as well (ADR 0371).
+            Face::InlayHint => &[
+                (Face::Text, LABEL),
+                (Face::CurrentLine, LABEL),
+                (Face::StoppedLine, LABEL),
+                // In one light theme just below a label's floor, for a hint as for a condition.
+                (Face::CallerLine, 4.3),
+            ],
             // A jump's label is read on its own fill (ADR 0116). Nothing else is drawn on it, as
             // the text's glyphs under a label are not drawn: no escape or mark lists its fill.
             Face::JumpLabel => &[(Face::JumpLabel, READ)],

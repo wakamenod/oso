@@ -379,6 +379,12 @@ impl App {
         self.look_at_values(root);
     }
 
+    /// Whether the window of the calls of `root` is on the screen.
+    pub(super) fn calls_show(&self, root: &Path) -> bool {
+        let calls = (self.debugger.windows.iter()).find(|calls| calls.root == root);
+        calls.is_some_and(|calls| !showing(&self.editor, calls.buffer).is_empty())
+    }
+
     /// `debug-toggle-output`: the output in the window's place, or back.
     pub(super) fn turn_calls(&mut self, buffer: BufferId) {
         let root = self.debug_root(buffer);

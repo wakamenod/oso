@@ -11,6 +11,7 @@ use std::ops::Range;
 use std::path::PathBuf;
 
 use oso_core::syntax::Highlight;
+use oso_dap::ask::Expression;
 
 use super::names::readable;
 
@@ -18,6 +19,8 @@ use super::names::readable;
 pub(super) const MAX_CALLS: usize = 2000;
 /// The widest names after which the places still stand in one column.
 const NAME_CELLS: usize = 24;
+/// The most bytes shown of a condition.
+const MAX_CONDITION: usize = 200;
 
 /// A call on the stack.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -39,10 +42,48 @@ pub(super) enum Head {
     #[default]
     Starts,
     Runs,
-    /// It stands, and why, which is empty for another thread than the one that stopped.
-    Stands(&'static str),
+    /// It stands, and why.
+    Stands(Reason),
     /// It is over, and how.
     Over(String),
+}
+
+/// Why a program stands.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum Reason {
+    /// In a word, which is empty for another thread than the one that stopped.
+    Word(&'static str),
+    /// At a breakpoint with this condition, which holds, or which could not be worked out.
+    Condition(Expression),
+    /// At a breakpoint whose condition could not be worked out.
+    WrongCondition,
+}
+
+impl From<&'static str> for Reason {
+    fn from(word: &'static str) -> Self {
+        Self::Word(word)
+    }
+}
+
+impl Reason {
+    pub(super) fn is_none(&self) -> bool {
+        *self == Self::Word("")
+    }
+
+    /// As a message says it.
+    pub(super) fn text(&self) -> String {
+        match self {
+            Self::Word(word) => (*word).into(),
+            Self::Condition(condition) => format!("breakpoint {}", condition_shown(condition)),
+            Self::WrongCondition => "the condition could not be worked out".into(),
+        }
+    }
+}
+
+/// `condition` as a row or a message shows it.
+fn condition_shown(condition: &Expression) -> String {
+    let condition = oso_dap::limits::shown(condition.as_str(), MAX_CONDITION);
+    format!("if {condition}")
 }
 
 /// What a row of the window is.
@@ -101,10 +142,10 @@ pub(super) struct Shown {
 
 impl Stack {
     /// Takes the first `calls` of another stop.
-    pub(super) fn stopped(&mut self, why: &'static str, calls: Vec<Call>, more: bool) {
+    pub(super) fn stopped(&mut self, why: impl Into<Reason>, calls: Vec<Call>, more: bool) {
         let stands = calls.iter().position(|call| call.inside).unwrap_or(0);
         *self = Self {
-            head: Head::Stands(why),
+            head: Head::Stands(why.into()),
             threads: std::mem::take(&mut self.threads),
             thread: self.thread,
             listed: false,
@@ -183,8 +224,18 @@ impl Stack {
             Head::Runs => shown.word("running", Some(Highlight::SessionWorking)),
             Head::Stands(why) => {
                 shown.word("stopped", Some(Highlight::SessionAlert));
-                if !why.is_empty() {
-                    shown.word(&format!("  {why}"), None);
+                match why {
+                    Reason::Word("") => {}
+                    Reason::Word(word) => shown.word(&format!("  {word}"), None),
+                    Reason::Condition(condition) => {
+                        shown.word("  breakpoint  ", None);
+                        let condition = condition_shown(condition);
+                        shown.word(&condition, Some(Highlight::SessionQuiet));
+                    }
+                    Reason::WrongCondition => {
+                        shown.word("  ", None);
+                        shown.word(&why.text(), Some(Highlight::ListedError));
+                    }
                 }
                 let at = (self.threads.iter()).position(|(id, _)| Some(*id) == self.thread);
                 if let Some(at) = at.filter(|_| self.threads.len() > 1) {

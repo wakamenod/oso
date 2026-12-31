@@ -18,7 +18,7 @@ use oso_dap::session::{Answer, Order, State, Told};
 
 use super::{Calls, SLOW, STEP, showing};
 use crate::app::App;
-use crate::app::debug::stack::{Head, Row};
+use crate::app::debug::stack::{Head, Reason, Row};
 use crate::app::debug::values::{Ask, Way};
 
 /// Said of a key on what is no longer so.
@@ -92,7 +92,7 @@ impl App {
 
     /// The program of `root` stands where it did, for `why`, as a step was refused: its calls and values are
     /// true again, and values that were still asked for are asked for again.
-    pub(in crate::app::debug) fn calls_stay(&mut self, root: &Path, why: &'static str) {
+    pub(in crate::app::debug) fn calls_stay(&mut self, root: &Path, why: Reason) {
         let mut whole = true;
         self.change_window(root, |calls| {
             calls.stack.head = Head::Stands(why);

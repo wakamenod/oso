@@ -451,13 +451,16 @@ features beyond the browser (T11).
   The agent channel neither reads it nor opens a file from it, and nothing on it is looked at
   to list it.
 - The breakpoints (ADR 0371), `breakpoints` in oso's state directory, are private (`0600`, in a
-  `0700` directory) and hold paths, line numbers, times and a 32-bit number made from each line's
-  text, never the text. Who reads the file can test a guess of a line against that number. Only a
+  `0700` directory) and hold paths, line numbers, times, a 32-bit number made from each line's
+  text, never the text, and the conditions that the person typed for breakpoints, as they were typed.
+  Who reads the file can test a guess of a line against that number. Only a
   file judged `Ordinary` goes in, and the list read back is judged by its names again: at most 200
   files, 5,000 breakpoints and 256 KiB. The empty `breakpoints.lock` beside it is held while it is
   written. The agent channel neither reads it nor opens a file from it. Another program with the
-  person's rights can write it: it can then have a program stop at a line, which the person sees, and
-  nothing more, as no expression is kept there.
+  person's rights can write it: it can then have a program stop at a line, and have a condition worked
+  out in a program that the person debugs, which runs code with the rights that this other program has
+  already. The condition shows at its line and in the list. One that is damaged leaves its file's
+  breakpoints out, so that none loses its condition alone.
 - The PDFs' saved places (ADR 0231, step 5c-2), `pdf-places` in oso's state directory, are
   private (`0600`) and hold paths, page numbers, fits and turns, never contents. A path whose
   name may hold secrets, or that the recent files would not keep, is never written, and the
@@ -900,8 +903,10 @@ features beyond the browser (T11).
   - **LLDB looks for no value's real type,** as that let a program hang, unless `real-types` says so for a project. Each start then says it.
   - **LLDB** takes no script from a program's debug information, and downloads none. The person's own `~/.lldbinit` is read.
     **An expression runs code in the program,** with the person's rights, so it goes only by the person's own key, one at a time, and never by itself.
+    **A breakpoint's condition counts as typed:** the person typed it, and LLDB works it out each time the program passes there, in later starts too, as it is kept. It goes with the breakpoint to the program of that project alone, and never to an adapter
+    that does not say that it can stop by one. LLDB's words on one that failed are known only in what LLDB says itself. They change a row of the window and nothing else.
     A look at a named value goes again at each stop. It is sent in the one way of the protocol for which LLDB ran nothing of a program in a trial of 2026-12-31, and is refused where the adapter does not offer that way.
-    No text goes in the way in which LLDB would take it as a command. One from a file that may hold secrets is not sent. What is typed is in memory alone: no log, no agent and no restart gets it.
+    No text goes in the way in which LLDB would take it as a command. One from a file that may hold secrets is not sent. An expression is in memory alone, and a condition in the breakpoints' private file too: no log and no agent gets either.
   - **What the program prints, where it stops and what called it is told to no agent:** the output's buffer and the one of the
     calls are withheld, and so is what the echo area says of a stop. A stop moves the cursor, which an agent can see. A path that the
     adapter names opens by itself only if it is a regular file under the root. One outside it opens only when the person goes to

@@ -216,7 +216,8 @@ impl Keys {
 /// rest of its layer: each one's cells in its face's background, cut to the pane like the fills,
 /// and its keys in its face's foreground, one a cell from its first and cut to its cells,
 /// wherever the pane's view is scrolled and its cursor box is, on its row's pixels as `screen`
-/// places it (ADR 0246). A label whose fill finds no room draws no key.
+/// places it (ADR 0246). A label whose fill finds no room draws no key. One in [`Face::InlayHint`], a
+/// breakpoint's condition behind its line (ADR 0371), has no fill, so that the line's band goes on under it.
 pub(super) fn draw_labels<G: GlyphSource>(
     draws: &mut Draws,
     labels: &[(CellRect, Span<'_>)],
@@ -241,7 +242,7 @@ pub(super) fn draw_labels<G: GlyphSource>(
             continue;
         };
         let on_row = layout.on_index_cells(screen, row);
-        if !draws.fill_over(fill, span.face) {
+        if span.face != Face::InlayHint && !draws.fill_over(fill, span.face) {
             return;
         }
         let columns = region.column..region.column.saturating_add(region.columns);

@@ -399,7 +399,7 @@ fn buffer_state(
     Ok(entry)
 }
 
-/// The history of the expressions that a debugger works out (ADR 0371): what is typed there may hold a
+/// The history of the expressions that a debugger works out, conditions among them (ADR 0371): what is typed there may hold a
 /// secret, and it goes as oso ends.
 const NOT_CARRIED: &str = "debug-work-out";
 

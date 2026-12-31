@@ -9,7 +9,7 @@
 
 use super::Buffer;
 use super::highlighting::splice_of;
-use crate::breakpoint::{Breakpoints, KeptLine, Trail, Unplaced};
+use crate::breakpoint::{Breakpoints, Condition, KeptLine, Trail, Unplaced};
 use crate::rope::Rope;
 use crate::selection::OffsetEdit;
 use crate::syntax::Splice;
@@ -96,6 +96,24 @@ impl Buffer {
         let set = self.breaks.points.toggle(row);
         self.breaks.changed |= set.is_some();
         set
+    }
+
+    /// The conditions of its breakpoints, each with the row of its breakpoint, in order.
+    pub(crate) fn breakpoint_conditions(&self) -> &[(usize, Condition)] {
+        self.breaks.points.conditions()
+    }
+
+    /// The condition of the breakpoint on `row`, if it has one.
+    pub fn breakpoint_condition(&self, row: usize) -> Option<&Condition> {
+        self.breaks.points.condition(row)
+    }
+
+    /// Gives the breakpoint on `row` `condition` in place of any it has, or none. Nothing happens if no
+    /// breakpoint is there.
+    pub fn set_breakpoint_condition(&mut self, row: usize, condition: Option<Condition>) {
+        self.breaks.before = None; // Of a load that never ended.
+        self.breaks.points.set_condition(row, condition);
+        self.breaks.changed = true;
     }
 
     /// Whether the breakpoint on `row` is on a line that is not the one it was set on.

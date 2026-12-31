@@ -84,6 +84,7 @@ pub(super) const DEBUG: BuiltInMenu = BuiltInMenu {
             "Breakpoints",
             &[
                 exit("b", "debug-toggle-breakpoint", "toggle here"),
+                exit("i", "debug-set-condition", "only if\u{2026}"),
                 exit("l", "debug-list-breakpoints", "list"),
             ],
         ),

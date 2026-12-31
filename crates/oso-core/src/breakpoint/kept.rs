@@ -1,5 +1,5 @@
-//! A breakpoint kept while its file was not open (ADR 0371): its line's number, and a mark made from the
-//! line's text, by which the line is found again in a text that came with no edits known.
+//! A breakpoint kept while its file was not open (ADR 0371): its line's number, its condition, and a mark made
+//! from the line's text, by which the line is found again in a text that came with no edits known.
 //!
 //! Must not depend on: `buffer`, `editor` or `window`; it sees only texts.
 //!
@@ -9,24 +9,17 @@
 
 use std::collections::HashMap;
 
-use super::{LINES_READ, LONGEST, LineAt, NEAR, SHORT, read};
+use super::{Condition, LINES_READ, LONGEST, LineAt, NEAR, SHORT, read};
 use crate::rope::Rope;
 
-/// A line as it is kept.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// A breakpoint and its line as they are kept.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct KeptLine {
     /// Its row, from 0.
     pub row: usize,
     /// Made from its text, the blanks around it left out. `None` for a blank line or one too long to compare.
     pub mark: Option<u32>,
-}
-
-/// The line `row` of `text`, to be kept.
-pub(crate) fn kept(text: &Rope, row: usize) -> KeptLine {
-    KeptLine {
-        row,
-        mark: mark(text, row),
-    }
+    pub condition: Option<Condition>,
 }
 
 /// Where each of `lines` is in `text`. One that is not `there` stays at its number, within the text.
@@ -88,8 +81,8 @@ impl Near<'_> {
     }
 }
 
-/// FNV-1a of the line's text, 64 bits folded to 32.
-fn mark(text: &Rope, row: usize) -> Option<u32> {
+/// The mark of the line `row`: FNV-1a of its text, 64 bits folded to 32.
+pub(super) fn mark(text: &Rope, row: usize) -> Option<u32> {
     let line = read(text, row).filter(|line| !line.is_empty())?;
     let hash = (line.bytes()).fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
         (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
@@ -101,6 +94,14 @@ fn mark(text: &Rope, row: usize) -> Option<u32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn kept(text: &Rope, row: usize) -> KeptLine {
+        KeptLine {
+            row,
+            mark: mark(text, row),
+            condition: None,
+        }
+    }
 
     fn numbered(lines: std::ops::Range<usize>) -> String {
         lines.map(|line| format!("line {line}\n")).collect()

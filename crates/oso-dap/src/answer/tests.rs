@@ -34,7 +34,8 @@ fn capabilities_are_taken_in_and_changed_by_name() {
         Able {
             configuration_done: true,
             stack_in_parts: false,
-            looks: false
+            looks: false,
+            conditions: false
         }
     );
     able.take(&json!({"supportsRestartRequest": true}));
@@ -209,10 +210,11 @@ fn every_list_and_every_text_has_an_end() {
 
 #[test]
 fn a_stop_says_why_and_whose() {
-    let body = json!({"allThreadsStopped": true, "description": "breakpoint 1.1", "reason": "breakpoint", "threadId": 76_101_044});
+    let body = json!({"allThreadsStopped": true, "description": "breakpoint 1.1", "reason": "breakpoint", "threadId": 76_101_044, "hitBreakpointIds": [1, "x", 3]});
     let Event::Stopped(stop) = event("stopped", &body) else {
         panic!("a stop")
     };
+    assert_eq!(stop.hit, [1, 3]);
     assert_eq!(
         (stop.why, stop.words.as_deref(), stop.thread),
         (Why::Breakpoint, Some("breakpoint 1.1"), Some(76_101_044))
@@ -234,7 +236,13 @@ fn a_stop_says_why_and_whose() {
             (stop.why, stop.words.as_deref(), stop.thread),
             (why, Some("t"), None)
         );
+        assert!(stop.hit.is_empty());
     }
+    let many: Vec<_> = (0..1000).collect();
+    let Event::Stopped(stop) = event("stopped", &json!({"hitBreakpointIds": many})) else {
+        panic!("a stop")
+    };
+    assert_eq!(stop.hit.len(), HIT_MAX);
 }
 
 #[test]

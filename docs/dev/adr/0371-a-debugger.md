@@ -126,7 +126,7 @@ design: it starts the program, can work out expressions in it, and may ask the e
 - **`d` in the list takes a breakpoint away** (the author, 2026-12-30), also one whose file is gone. oso forgets none by itself but past
   the bounds: 200 files, 1,000 breakpoints a file, 5,000 in all and 256 KiB. Then the file changed longest ago goes first.
 - **The kept file** is `oso/breakpoints` in the per-user state directory, for the person alone: mode `0600`, in a directory of `0700`. Its
-  first line says its form, `{"form":1}`. Each line after it is one file's: `{"path":"/w/a.rs","at":1767080000000,"lines":[[3,2887713]]}`, with the time
+  first line says its form, `{"form":1}`, or `{"form":2}` if a breakpoint has a condition (below). Each line after it is one file's: `{"path":"/w/a.rs","at":1767080000000,"lines":[[3,2887713]]}`, with the time
   in milliseconds and each breakpoint as its line's number and its mark, `null` for a line that has none. It is written 1 s after a change, and at a quit or a restart.
   - **Damaged:** a line that holds no whole entry is left out, and the rest is used; the next write drops that line. With a first line that says no form, the file is read as empty,
     and the next write replaces it. Only how many lines were left out is logged.
@@ -155,6 +155,21 @@ The author, 2026-12-31, chose the two keys, the rows, what goes by itself at a s
 - **In Rust, LLDB takes `->` where the code goes through a reference with `.`.** So where it refuses a whole look, oso goes from the left, one part at a time, and tries `->` after `.`: at most eight parts with two questions each, all of them looks. The row has the text as
   the code does. In the second trial of 2026-12-31 LLDB took it through one reference and through two. Where it takes neither sign, the row says that the value is not known.
 - **LLDB reads an expression in a Rust program as C++,** and the row of one that failed says so.
+
+### Conditions
+
+The author, 2026-12-31, chose how a line shows its condition, the key, and that conditions are kept.
+
+- **`C-c b i` asks for the condition of the breakpoint on the cursor's line,** with the one that is there filled in. A line with none gets a breakpoint. An empty text takes the condition away and leaves the breakpoint. A condition has the bounds of an expression.
+- **It shows dim behind its line, `if i == 5`,** cut with `›` where the window ends, and is left out where fewer than six cells are free. The dot stays as it is. The list shows it on a row of its own below the breakpoint's (the author, 2026-12-31, from a picture).
+- **LLDB works it out each time the program passes,** with no key. That counts as typed (answer 6 below). It slows a line that is passed often: 4 to 8 ms a pass in trials of 2026-12-31. One that calls a function can hang the program.
+- **A breakpoint is never sent without its condition.** If an adapter does not say that it can stop by one (`supportsConditionalBreakpoints`), the breakpoint is not sent, and is a ring that says why.
+- **One that cannot be worked out stops the program,** at the first pass. The stop itself does not tell that from a condition that holds, so the window says it in two steps: at once `stopped  breakpoint  if nosuch == 1`, right in both cases, and once LLDB's words come
+  `stopped  the condition could not be worked out`. The words count only in LLDB's own output, and only for the breakpoint that the program stands at. If a version of LLDB words it otherwise, the first form stays.
+- **Kept with the breakpoint,** in the same private file. With a condition the file has form 2 and a line is `[3,2887713,"i == 5"]`; without one it has form 1 as before. An older oso neither reads nor writes form 2, so that it never stops at each pass instead.
+  An entry with a damaged condition is left out whole.
+- A condition goes along with its line as the breakpoint does. If two breakpoints come to be on one line, the condition of the one that was there stays.
+- No agent sees a condition: not in the list, the echo area, a picture or the log. `@stack` and `@variables` do not take it along.
 
 ### Agents
 
@@ -275,7 +290,7 @@ The text for `security.md`, each start of a process, and the file for breakpoint
 2. Rust: the build and the program found by oso, and its values shown well.
 3. A test at the cursor, over ADR 0361's.
 4. Kept breakpoints and the settings. Done (2026-12-30).
-5. Expressions and conditions. The values asked for by a key are done (2026-12-31); conditions are not.
+5. Expressions and conditions. Done (2026-12-31).
 6. Values at the lines' ends.
 7. Go, Python, a program in a terminal of oso's, JavaScript and TypeScript, Dart and Flutter, Swift's tests, Ruby,
    attaching to a process, Java and Kotlin.
@@ -332,14 +347,23 @@ The text for `security.md`, each start of a process, and the file for breakpoint
 - **A trial on 2026-12-31** of texts sent to LLDB, 23 starts of small programs of our own in C and Rust, with Rust 1.96.0 and Xcode's `lldb-dap` (LLDB 2103.0.37.1), on the same Mac. oso itself was not part of it.
   - A look ran nothing: the programs' own counts of calls stayed at 0, and each text with a call was refused. It read names, fields and indexes, and in C a field through a pointer. In Rust `lent.count` was refused where `lent` is a reference.
   - Worked out, all 12 texts were right in C, calls among them. In Rust sums, comparisons and a plain function were; methods, and a string compared with a text, were not.
+  - Conditions, in C and in Rust: a plain one took 4 to 5 ms a pass and one that calls a function 6 to 8 ms, each over 778 passes and with the start in it. One that could not be worked out stopped the program at the first pass, with LLDB's words behind the stop.
   - 0 of 10 programs with waiting threads hung after an expression that calls a function, and 0 of 3 without one. That is too few to rule it out, and other programs were not tried.
 - **A second trial on 2026-12-31,** of oso itself by its own keys, with one small program in C++ and one in Rust, both our own, and the same LLDB and Rust on the same Mac. The adapter was started three times.
   - The looks ran nothing: each program counted its own calls, and the count at its end was 1, from the one expression, after 94 looks in C++ and 109 in Rust. Among them was a name behind an `operator->` and one behind a `Deref`, which are functions: LLDB refused both.
   - `lent.count` and `deep.cart.count` in Rust, through one reference and two, were right and stood as written. `texts::rings()`, a function by its path, was worked out, and its row was dim after a step. A method that is not there was `not known`, with LLDB's reason.
   - From a stop until all was there took 4 ms without looks and 5 ms with ten in C++, 6 ms and 14 ms in Rust, each the median of six steps.
   - **An expression that never ends was given up by LLDB itself after 0.7 s,** with the program put back as it was, by its words. So what the window says of a long one, and `C-c b k` while it runs, were shown with a stand-in only.
-    Why LLDB gave up is not known: in the first trial a function of 1.5 s came back each of the 25 times it was called.
+    The third trial says more of it.
   - Not tried: Swift and Objective-C, other versions, and an optimised build.
+- **A third trial on 2026-12-31,** of conditions and long expressions, by oso's own keys with one small C++ program of our own, and the same LLDB on the same Mac. The adapter was started five times.
+  - The program stopped at the wanted passes of a line and at no other: 500, 1,500, 1,520, 1,521, and in another start 0 and 3. The condition was changed at a stop each time, and taken away once.
+  - A plain condition took 4.0 ms a pass, over 1,000 passes. One that calls a function called it once a pass, and took 15 ms over only 20 passes, with what comes once in it.
+  - One that could not be worked out stopped the program at the first pass. LLDB's words came right behind the stop, and the window said `the condition could not be worked out`.
+  - **LLDB gave up every long expression after 0.74 s:** one of 1.5 s with one thread, the same with a second thread that waits, and one without an end. It said `interrupted: breakpoint 1.1` each time. The program took a step after the two of 1.5 s; after the third none was asked for. oso sent nothing meanwhile. Why is not known.
+    The first trial does not speak against it, as this text once said: its function of 1.5 s was one single sleep, and the starts that called it five times took only 0.6 s a call longer than those with a quick one. A sleep that LLDB cut short would do that; it was not looked at.
+  - So an expression that runs longer than that was seen in no trial, and the row after 5 s and `C-c b k` meanwhile are still shown with a stand-in only.
+  - Not tried: a condition in Rust by oso's own keys, one that takes long, and a long expression where the program stands after a step.
 
 ## Alternatives considered
 

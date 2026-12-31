@@ -42,7 +42,7 @@ impl App {
                 return Err(why);
             }
             let (stack, values, wanted) = calls.shows();
-            match stack.head {
+            match &stack.head {
                 Head::Stands(_) => Ok(HandedStop {
                     place: place(stack),
                     stack: stack_text(stack, root),
@@ -186,6 +186,7 @@ mod tests {
                 why: Why::Step,
                 words: None,
                 thread: Some(1),
+                hit: Vec::new(),
             },
         });
         assert_eq!(why_not(&stands, (Some(4), None)), None);
