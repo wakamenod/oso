@@ -263,8 +263,12 @@ pub fn oso_device::message::Asked::fmt(&self, &mut core::fmt::Formatter<'_>) -> 
 impl core::marker::Copy for oso_device::message::Asked
 impl core::marker::StructuralPartialEq for oso_device::message::Asked
 pub enum oso_device::message::Button
+pub oso_device::message::Button::Back
 pub oso_device::message::Button::Home
 pub oso_device::message::Button::Lock
+pub oso_device::message::Button::Recents
+impl oso_device::message::Button
+pub const oso_device::message::Button::ALL: [Self; 4]
 impl core::clone::Clone for oso_device::message::Button
 pub fn oso_device::message::Button::clone(&self) -> oso_device::message::Button
 impl core::cmp::Eq for oso_device::message::Button

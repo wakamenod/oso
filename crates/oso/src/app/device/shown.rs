@@ -353,7 +353,8 @@ impl Shown {
             return false;
         }
         let before = self.refuses();
-        self.hands = hands;
+        // oso does not touch an emulator before the second part of step 4 of ADR 0380.
+        self.hands = hands.map(|takes| takes && !self.id.is_emulator());
         self.refuses() != before
     }
 

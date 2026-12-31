@@ -53,7 +53,7 @@ pub const MAX_MESSAGE: usize = 256;
 /// The version of these messages, which [`Told::Hello`] carries. Raise it with any change to a
 /// message's bytes or meaning: an oso and a helper of different builds then part plainly, as
 /// after an install that replaced the helper beside a running oso.
-pub const PROTOCOL_VERSION: u32 = 8;
+pub const PROTOCOL_VERSION: u32 = 9;
 
 /// What the helper tells oso.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -124,6 +124,14 @@ pub enum Button {
     Home,
     /// It turns the screen off, and on again.
     Lock,
+    /// To where the person was before. An iPhone has none.
+    Back,
+    /// The apps used last. An iPhone has none.
+    Recents,
+}
+
+impl Button {
+    pub const ALL: [Self; 4] = [Self::Home, Self::Lock, Self::Back, Self::Recents];
 }
 
 /// What is held down with a key, as bits: a [`Typed`]'s modifiers.
@@ -402,7 +410,7 @@ impl Asked {
                     y: read.take().map(u16::from_le_bytes)?,
                 },
             },
-            4 => Self::Press(read.one_of([Button::Home, Button::Lock])?),
+            4 => Self::Press(read.one_of(Button::ALL)?),
             5 => {
                 let [code, modifiers] = read.take()?;
                 Self::Key(Typed::new(code, modifiers).ok_or(Error::Bounds)?)

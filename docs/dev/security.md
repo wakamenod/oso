@@ -1261,9 +1261,14 @@ features beyond the browser (T11).
   ends in it and another program takes the port, that program gets the token of an emulator that has ended. curl reads no
   `.curlrc` and gets the base variables. What it sends back is taken as anybody's: a picture has at most 4,096
   pixels a side and as many bytes as its size says, any other answer 64 KiB, and lengths are checked before
-  there is room for them. Of curl's words only the interface's status is read. At most two curls run at a time, and
+  there is room for them. Of curl's words only the interface's status is read. At most three curls run at a time, and
   the helper ends them and `lsof` at each end of its own. If the helper is killed, both go with it, as they share a process group.
-  The helper asks for three things: the state, the pictures and, for `off`, a shutdown. It never signals an emulator.
+  The helper asks for the state, the size of the screen and the pictures, for `off` a shutdown, and for `turn` the angle of the
+  device's own sensor, which it sets. One curl stays open for what the person does (`emulator/hands.rs`): a finger's place, and
+  Home, Back, Recents and Power by their names; no text and no key. The look at who listens is before that curl starts, and its
+  connection stays the same one. A finger that went down is lifted when the helper goes and first of all in each new curl. If
+  helper and curl are killed with it down, it stays down until the next helper comes, or for 120 s. No oso sends any of it to
+  an emulator yet. The helper never signals an emulator.
 - **Starting an Android emulator** (ADR 0380, step 3): `device-open` (`Reach::Person`) runs the emulator of the person's SDK,
   to list the devices and to start one. The SDK is the one that `[device] android-sdk`, `ANDROID_HOME`, `ANDROID_SDK_ROOT` or
   the usual place in the home directory names, never one of a project's; a setting that leads to none is said, and no

@@ -152,6 +152,8 @@ impl Hands {
         let code = match button {
             Button::Home => HOME,
             Button::Lock => LOCK,
+            // An iPhone has no such buttons.
+            Button::Back | Button::Recents => return,
         };
         for state in [DOWN, UP] {
             self.sends(c"IndigoButtonEvent", |xpc| {

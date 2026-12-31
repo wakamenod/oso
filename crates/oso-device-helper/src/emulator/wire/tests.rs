@@ -4,19 +4,58 @@
 
 use super::*;
 
-/// A field of bytes.
-fn bytes(field: u8, value: &[u8]) -> Vec<u8> {
-    let mut made = vec![field << 3 | 2];
-    let len = number(0, u32::try_from(value.len()).unwrap());
-    made.extend(if len.is_empty() { &[0][..] } else { &len[1..] });
-    made.extend(value);
-    made
-}
-
 /// A picture as an emulator sends it, whose format says `size`.
 pub(in crate::emulator) fn sent(size: (u32, u32), pixels: &[u8]) -> Vec<u8> {
     let format = [number(1, 2), number(3, size.0), number(4, size.1)].concat();
     [bytes(1, &format), bytes(4, pixels), number(5, 7)].concat()
+}
+
+/// The answer with one picture as a PNG, of which only the beginning is there.
+pub(in crate::emulator) fn shot(width: u32, height: u32) -> Vec<u8> {
+    let sides = [width.to_be_bytes(), height.to_be_bytes()].concat();
+    bytes(4, &[b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR", &sides[..]].concat())
+}
+
+#[test]
+fn a_finger_and_a_press_have_the_interfaces_bytes() {
+    let down = [18, 11, 10, 9, 8, 0x9c, 4, 16, 0xb0, 9, 32, 0x80, 8];
+    assert_eq!(finger((540, 1200), true), down);
+    assert_eq!(
+        finger((540, 1200), false),
+        [18, 8, 10, 6, 8, 0x9c, 4, 16, 0xb0, 9]
+    );
+    assert_eq!(
+        finger((0, 0), false),
+        [18, 2, 10, 0],
+        "a lift with no place"
+    );
+    let back = [&[10, 10, 16, 2, 34, 6][..], b"GoBack"].concat();
+    assert_eq!(pressed("GoBack"), back);
+}
+
+#[test]
+fn a_png_says_its_size_and_one_that_lies_has_none() {
+    let of = screen;
+    assert_eq!(of(&shot(1080, 2400)), Some((1080, 2400)));
+    for (width, height) in [(0, 2400), (1080, MAX_SIDE + 1)] {
+        assert_eq!(of(&shot(width, height)), None);
+    }
+    assert_eq!(png_size(&png(&shot(1080, 2400)).unwrap()[..20]), None);
+    // A picture that is turned a quarter has the screen's sides the other way round.
+    for (says, size) in [(1, (1080, 2400)), (2, (2400, 1080)), (3, (1080, 2400))] {
+        let format = bytes(1, &bytes(2, &number(1, says)));
+        assert_eq!(of(&[format, shot(2400, 1080)].concat()), Some(size));
+    }
+}
+
+#[test]
+fn the_sensors_angles_go_there_and_back() {
+    let set = angles_set([-5.0, 0.0, 90.0]);
+    assert_eq!(set[..6], [8, 1, 26, 14, 10, 12]);
+    assert_eq!(angles(&set), Some([-5.0, 0.0, 90.0]));
+    assert_eq!(angles(&angles_asked()), None);
+    assert_eq!(angles(&set[..set.len() - 1]), None);
+    assert_eq!(angles(&angles_set([0.0, 0.0, f32::NAN])), None);
 }
 
 #[test]

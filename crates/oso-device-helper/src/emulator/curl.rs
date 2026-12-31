@@ -11,14 +11,14 @@
 //! - **Before each curl, `lsof` says whether the emulator's own process listens there.** The configuration is
 //!   made of a [`Reached`] alone, so the token goes to no other program that has the port.
 //! - What is asked goes to its standard input, so no file is written.
-//! - [`Curls`] holds every run, two of curl at most. A run ends with its [`Running`], and all of them with
+//! - [`Curls`] holds every run, three of curl at most. A run ends with its [`Running`], and all of them with
 //!   [`AtTheEnd`], after which none starts: whatever else hangs or fell, the helper leaves none.
 //! - Of what curl says only its exit code and the interface's status come out, never its words.
 
 use std::ffi::OsString;
 use std::io::{self, Read, Write};
 use std::os::fd::AsFd;
-use std::process::{ChildStderr, ChildStdout};
+use std::process::{ChildStderr, ChildStdin, ChildStdout};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, mpsc};
 use std::time::{Duration, Instant};
 
@@ -37,8 +37,8 @@ const BACKSTOP: Duration = Duration::from_secs(1);
 /// How long `lsof` may take. It takes under a tenth of a second.
 const LOOKS: Duration = Duration::from_secs(5);
 
-/// The most runs of curl at a time: the picture's, and the one that takes its place.
-const MOST: usize = 2;
+/// The most runs of curl at a time: the picture's, the one that takes its place, and the input's.
+const MOST: usize = 3;
 
 /// The most bytes of curl's configuration. A pipe holds as much on every system, so writing it
 /// waits for nobody.
@@ -57,6 +57,8 @@ enum Lasts {
     Short(usize),
     /// As long as somebody listens.
     On,
+    /// As long as somebody speaks: it sends what comes to its standard input as that comes.
+    Sends,
 }
 
 /// How a call ended that did not go well.
@@ -93,6 +95,11 @@ impl Failure {
             (_, "12") => Self::Unknown,
             _ => Self::Ended,
         }
+    }
+
+    /// Whether the emulator cannot be reached, whatever it is asked.
+    pub(super) fn shuts(self) -> bool {
+        matches!(self, Self::Nobody | Self::Elsewhere | Self::Unsure)
     }
 
     /// In words, for the pane's header.
@@ -185,7 +192,8 @@ impl Curls {
         message: &[u8],
         most: usize,
     ) -> Result<Vec<u8>, Failure> {
-        let (running, out) = self.start(found, method, message, Lasts::Short(most))?;
+        let (running, asks, out) = self.start(found, method, Lasts::Short(most))?;
+        says(asks, message);
         let (give, given) = mpsc::channel();
         let reads = move || {
             let mut answer = Vec::new();
@@ -214,16 +222,27 @@ impl Curls {
         method: &str,
         message: &[u8],
     ) -> Result<(Running, Out), Failure> {
-        self.start(found, method, message, Lasts::On)
+        let (running, asks, out) = self.start(found, method, Lasts::On)?;
+        says(asks, message);
+        Ok((running, out))
+    }
+
+    /// Starts a call of `method` that takes messages until its input is closed. Each goes there
+    /// [`framed`].
+    pub(super) fn input(
+        &self,
+        found: &Found,
+        method: &str,
+    ) -> Result<(Running, ChildStdin, Out), Failure> {
+        self.start(found, method, Lasts::Sends)
     }
 
     fn start(
         &self,
         found: &Found,
         method: &str,
-        message: &[u8],
         lasts: Lasts,
-    ) -> Result<(Running, Out), Failure> {
+    ) -> Result<(Running, ChildStdin, Out), Failure> {
         let config = config(&self.reaches(found)?, method, lasts);
         let mut held = self.held();
         let runs = |of: &&u64| held.runs.iter().any(|(number, _)| number == *of);
@@ -235,12 +254,10 @@ impl Curls {
         let running = self.hold(&mut held, child);
         held.curls.push(running.number);
         drop(held);
-        let (Some(mut asks), Some(answer), Some(status)) = pipes else {
+        let (Some(asks), Some(answer), Some(status)) = pipes else {
             return Err(Failure::NoCurl);
         };
-        // It fails only if curl is gone already, which its end says better.
-        let _ = asks.write_all(&framed(message));
-        Ok((running, Out { answer, status }))
+        Ok((running, asks, Out { answer, status }))
     }
 
     /// Looks whether `found`'s own process listens where curl would call it.
@@ -352,6 +369,12 @@ impl Drop for Running {
     }
 }
 
+/// Says `message`, the only one, to a call.
+fn says(mut asks: ChildStdin, message: &[u8]) {
+    // It fails only if curl is gone already, which its end says better.
+    let _ = asks.write_all(&framed(message));
+}
+
 /// Ends `child` and reaps it, which takes no time after a KILL.
 fn kill(child: &mut Child) {
     let _ = child.kill();
@@ -418,14 +441,19 @@ fn begin(program: &Executable, config: &str) -> io::Result<Child> {
 fn config(reached: &Reached<'_>, method: &str, lasts: Lasts) -> String {
     let limits = match lasts {
         Lasts::Short(most) => format!("max-time = {}\nmax-filesize = {}\n", LIMIT.as_secs(), most),
-        Lasts::On => String::new(),
+        Lasts::On | Lasts::Sends => String::new(),
+    };
+    // With `.` curl sends what there is, and with `@-` only once it has all.
+    let asks = match lasts {
+        Lasts::Sends => "request = \"POST\"\nupload-file = \".\"",
+        Lasts::Short(_) | Lasts::On => "data-binary = \"@-\"",
     };
     format!(
         "silent\nno-buffer\ngloboff\n{limits}connect-timeout = {}\n\
          noproxy = \"*\"\nproto = \"=http\"\nmax-redirs = 0\nhttp2-prior-knowledge\n\
          header = \"content-type: application/grpc\"\nheader = \"te: trailers\"\nheader = \"expect:\"\n\
          header = \"authorization: Bearer {}\"\n\
-         data-binary = \"@-\"\nwrite-out = \"%{{stderr}}%header{{grpc-status}}\"\n\
+         {asks}\nwrite-out = \"%{{stderr}}%header{{grpc-status}}\"\n\
          url = \"http://127.0.0.1:{}{SERVICE}{method}\"\n",
         LIMIT.as_secs(),
         reached.token(),

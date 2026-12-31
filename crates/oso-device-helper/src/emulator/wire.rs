@@ -12,6 +12,8 @@ use std::ops::Range;
 
 use oso_device::limits::{BYTES_PER_PIXEL, MAX_FRAME, MAX_SIDE};
 
+use crate::turn::Turn;
+
 /// Bytes a pixel as they come: red, green, blue.
 pub(super) const PIXEL: usize = 3;
 
@@ -21,6 +23,9 @@ pub(super) const MAX_PICTURE: usize = MAX_FRAME / BYTES_PER_PIXEL as usize * PIX
 
 /// The most bytes of a message with one picture to save, as a PNG.
 pub(super) const MAX_PNG: usize = 64 << 20;
+
+/// How hard the finger presses. Any number but 0 is a touch.
+const PRESSURE: u32 = 1024;
 
 /// The most bytes of any other message.
 pub(super) const MAX_ANSWER: usize = 64 << 10;
@@ -78,6 +83,77 @@ pub(super) fn shut_down() -> Vec<u8> {
     number(1, 5)
 }
 
+/// The finger is at `x` and `y`, in pixels of the screen as it is not turned, and `down` or not.
+pub(super) fn finger((x, y): (u32, u32), down: bool) -> Vec<u8> {
+    let pressure = if down { PRESSURE } else { 0 };
+    let touch = [number(1, x), number(2, y), number(4, pressure)].concat();
+    bytes(2, &bytes(1, &touch))
+}
+
+/// The key of this name goes down and up again.
+pub(super) fn pressed(name: &str) -> Vec<u8> {
+    bytes(1, &[number(2, 2), bytes(4, name.as_bytes())].concat())
+}
+
+/// The width and height of the screen as it is not turned, which `message` with a [`png`] says.
+pub(super) fn screen(message: &[u8]) -> Option<(u32, u32)> {
+    let (width, height) = png_size(png(message)?)?;
+    let (mut turn, mut fields) = (Turn::None, Fields(message));
+    while let Some((field, value)) = fields.next()? {
+        if let (1, Value::Bytes(format)) = (field, value) {
+            turn = size_of(format)?.1;
+        }
+    }
+    Some(match turn {
+        Turn::None | Turn::Half => (width, height),
+        Turn::Left | Turn::Right => (height, width),
+    })
+}
+
+/// Asks for the angles that the device's own sensor has.
+pub(super) fn angles_asked() -> Vec<u8> {
+    number(1, 1)
+}
+
+/// Sets them, in degrees around the three axes. The last is the one through the screen.
+pub(super) fn angles_set(angles: [f32; 3]) -> Vec<u8> {
+    let floats = angles.map(f32::to_le_bytes).concat();
+    [number(1, 1), bytes(3, &bytes(1, &floats))].concat()
+}
+
+/// The angles in `message`, the answer to [`angles_asked`].
+pub(super) fn angles(message: &[u8]) -> Option<[f32; 3]> {
+    let part = |of: &'_ [u8], wanted: u64| {
+        let (mut found, mut fields) = (None, Fields(of));
+        while let Some((field, value)) = fields.next()? {
+            if let (true, Value::Bytes(bytes)) = (field == wanted, value) {
+                found = Some(bytes.to_vec());
+            }
+        }
+        found
+    };
+    let floats = part(&part(message, 3)?, 1)?;
+    let (floats, []) = floats.as_chunks::<4>() else {
+        return None;
+    };
+    let angles: [[u8; 4]; 3] = floats.try_into().ok()?;
+    let angles = angles.map(f32::from_le_bytes);
+    angles
+        .iter()
+        .all(|angle| angle.is_finite())
+        .then_some(angles)
+}
+
+/// The width and height of a PNG, which its first part says.
+fn png_size(png: &[u8]) -> Option<(u32, u32)> {
+    let side = |at: usize| {
+        let side = u32::from_be_bytes(*png.get(at..)?.first_chunk()?);
+        (1..=MAX_SIDE).contains(&side).then_some(side)
+    };
+    (png.get(12..16)? == b"IHDR").then_some(())?;
+    Some((side(16)?, side(20)?))
+}
+
 /// Whether `status`, what the emulator says of itself, says that its device has started; `None` if
 /// it is no such message.
 pub(super) fn has_started(status: &[u8]) -> Option<bool> {
@@ -91,21 +167,22 @@ pub(super) fn has_started(status: &[u8]) -> Option<bool> {
     Some(started)
 }
 
-/// A picture's size, and where its pixels are in its message.
+/// A picture's size, how the screen is turned to be seen so, and where its pixels are in its message.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Picture {
     pub(super) width: usize,
     pub(super) height: usize,
+    pub(super) turn: Turn,
     pub(super) pixels: Range<usize>,
 }
 
 /// The picture in `message`, if there is a whole one.
 pub(super) fn picture(message: &[u8]) -> Option<Picture> {
-    let (mut size, mut pixels) = ((0, 0), 0..0);
+    let (mut size, mut turn, mut pixels) = ((0, 0), Turn::None, 0..0);
     let mut fields = Fields(message);
     while let Some((field, value)) = fields.next()? {
         match (field, value) {
-            (1, Value::Bytes(format)) => size = size_of(format)?,
+            (1, Value::Bytes(format)) => (size, turn) = size_of(format)?,
             (4, Value::Bytes(bytes)) => {
                 let end = message.len() - fields.0.len();
                 pixels = end - bytes.len()..end;
@@ -122,22 +199,40 @@ pub(super) fn picture(message: &[u8]) -> Option<Picture> {
     (pixels.len() == width * height * PIXEL).then_some(Picture {
         width,
         height,
+        turn,
         pixels,
     })
 }
 
-/// The width and height that a picture's format names.
-fn size_of(format: &[u8]) -> Option<(u64, u64)> {
-    let mut size = (0, 0);
+/// The width and height that a picture's format names, and how the screen is turned.
+fn size_of(format: &[u8]) -> Option<((u64, u64), Turn)> {
+    let (mut size, mut turn) = ((0, 0), Turn::None);
     let mut fields = Fields(format);
     while let Some((field, value)) = fields.next()? {
         match (field, value) {
+            (2, Value::Bytes(rotation)) => turn = turn_of(rotation)?,
             (3, Value::Number(width)) => size.0 = width,
             (4, Value::Number(height)) => size.1 = height,
             _ => {}
         }
     }
-    Some(size)
+    Some((size, turn))
+}
+
+/// How the screen was turned for a picture whose format has this `rotation`, as a trial showed it.
+fn turn_of(rotation: &[u8]) -> Option<Turn> {
+    let (mut turn, mut fields) = (Turn::None, Fields(rotation));
+    while let Some((field, value)) = fields.next()? {
+        if let (1, Value::Number(number)) = (field, value) {
+            turn = match number {
+                1 => Turn::Left,
+                2 => Turn::Half,
+                3 => Turn::Right,
+                _ => Turn::None,
+            };
+        }
+    }
+    Some(turn)
 }
 
 /// The field `field` with this number, or nothing for 0, which goes without saying.
@@ -146,13 +241,25 @@ fn number(field: u8, value: u32) -> Vec<u8> {
         return Vec::new();
     }
     let mut bytes = vec![field << 3];
+    varint(value, &mut bytes);
+    bytes
+}
+
+/// The field `field` with these bytes.
+fn bytes(field: u8, value: &[u8]) -> Vec<u8> {
+    let mut bytes = vec![field << 3 | 2];
+    varint(u32::try_from(value.len()).unwrap_or(u32::MAX), &mut bytes);
+    bytes.extend(value);
+    bytes
+}
+
+fn varint(value: u32, into: &mut Vec<u8>) {
     let mut left = value;
     while left > 0x7f {
-        bytes.push(left.to_le_bytes()[0] | 0x80);
+        into.push(left.to_le_bytes()[0] | 0x80);
         left >>= 7;
     }
-    bytes.push(left.to_le_bytes()[0]);
-    bytes
+    into.push(left.to_le_bytes()[0]);
 }
 
 enum Value<'a> {
