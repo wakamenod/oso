@@ -74,13 +74,14 @@ fn started(scratch: &Scratch, text: &str) -> App {
     let record = scratch.write("conf/trusted-projects", record_line(&root).as_bytes());
     set_mode(&record, 0o600);
     let mut app = App::start_with_file_config_and_env(&main, scratch.path(), &config, &[]);
-    app.visual_aids_off();
     app.wait_until_ready();
     // `C-M-i` before the server is ready asks no one. The modeline says `lsp` while it starts
     // too; its message comes after oso has its `initialize` answer, when it is ready.
     app.wait_for("the server is ready", |state| {
         state["echo"].as_str() == Some("rust-analyzer: hello")
     });
+    // Only now: each of them says so in the echo area, over a message that was there before.
+    app.visual_aids_off();
     app
 }
 
