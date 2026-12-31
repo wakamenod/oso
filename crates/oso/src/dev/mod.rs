@@ -9,6 +9,8 @@
 mod build_errors;
 pub mod ctl;
 pub mod fds;
+#[cfg(target_os = "macos")]
+mod no_window;
 mod protocol;
 mod restart;
 mod server;
@@ -142,6 +144,40 @@ pub struct DevState {
     /// Removes the socket and screenshots when the app exits.
     _cleanup: CleanupGuard,
     next_screenshot: u32,
+}
+
+/// Ends an instance asked to show no window (ADR 0381) that would work on the person's own state,
+/// before it has read any of it.
+#[cfg(target_os = "macos")]
+pub fn check_state_of_no_window() {
+    use oso_platform::privacy::{STATE_DIR_VARIABLE, state_home};
+    if oso_platform::window::no_window_asked() {
+        let state = std::env::var_os(STATE_DIR_VARIABLE).map(PathBuf::from);
+        let persons = state_home().map(|home| home.join("oso"));
+        end_if(no_window::refusal(state.as_deref(), persons.as_deref()));
+    }
+}
+
+/// Ends an instance asked to show no window whose control socket did not start.
+#[cfg(target_os = "macos")]
+pub fn check_socket_of_no_window(dev: Option<&DevState>) {
+    if dev.is_none() && oso_platform::window::no_window_asked() {
+        end_if(Some(
+            "OSO_DEV_NO_WINDOW needs the dev socket, which did not start",
+        ));
+    }
+}
+
+#[cfg(target_os = "macos")]
+#[expect(
+    clippy::disallowed_macros,
+    reason = "command-line output, with no window to say it in"
+)]
+fn end_if(refusal: Option<&str>) {
+    if let Some(refusal) = refusal {
+        eprintln!("oso: {refusal}");
+        std::process::exit(2);
+    }
 }
 
 /// Starts the control socket. `send` hands a request to the UI thread and

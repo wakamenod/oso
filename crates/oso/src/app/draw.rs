@@ -50,6 +50,7 @@ pub(super) mod over;
 use origins::on_grid;
 mod pages;
 mod presented;
+use presented::Ended;
 mod replace_keys;
 mod request;
 mod spaces;
@@ -524,6 +525,8 @@ impl App {
         let window_size = || view.window.inner_size();
         statuses_into(&self.editor, &mut self.statuses);
         let presented = view.render_state.presented_frames();
+        #[cfg(all(feature = "dev", target_os = "macos"))]
+        let unseen = dev::is_unseen(view.window.shows_nothing(), acquired.as_ref());
         let surface = view.render_state.surface_size();
         let fits = (self.editor.frame()).fits(view.render_state.frame_size(), surface);
         let rendering = Instant::now();
@@ -546,6 +549,18 @@ impl App {
                     })
                 }))
             }
+            #[cfg(all(feature = "dev", target_os = "macos"))]
+            Some(Ok(Acquired::NotNow(_))) if unseen => {
+                let (bands, natives) = (self.watch.pane_bands(), &self.hosting.natives);
+                let shown = (&self.editor, &self.terminals.map, bands, Some(natives));
+                let open_menu = self.dispatcher.menu();
+                Ok(dev::build_unseen(
+                    shown,
+                    open_menu.as_ref(),
+                    &self.statuses,
+                    cells,
+                ))
+            }
             Some(Ok(Acquired::NotNow(redraw))) => Ok(redraw),
             Some(Err(e)) => Err(e),
             None => return,
@@ -554,44 +569,23 @@ impl App {
         // Panes stop at their regions, so the editor catches up now.
         let size = view.render_state.frame_size();
         let caught_up = origins::catch_up(&mut self.editor, size, view.render_state.surface_size());
+        let frames = view.render_state.presented_frames();
+        let (shown, any_shown) = (frames > presented, frames > 0);
+        // One built with no window counts as shown (ADR 0381).
+        #[cfg(all(feature = "dev", target_os = "macos"))]
+        let (shown, any_shown) = (shown || unseen, any_shown || unseen);
         // Every glyph of it, at the size it was laid out for, before and after.
-        let whole = fits
-            && matches!(result, Ok(Redraw::NotNeeded))
-            && view.render_state.presented_frames() > presented
-            && !caught_up;
+        let whole = fits && matches!(result, Ok(Redraw::NotNeeded)) && shown && !caught_up;
         if caught_up {
             view.window.request_redraw();
         }
-        match result {
-            Ok(redraw) => {
-                view.redraw_if(redraw);
-                #[cfg(feature = "dev")]
-                if view.render_state.presented_frames() > presented {
-                    let times = view.render_state.last_frame_times();
-                    (self.timings).frame_spans(dev::frame_spans((frame, rendering), times));
-                    let complete = redraw == Redraw::NotNeeded;
-                    let withheld = self.editor.shows_secret();
-                    self.timings.session_marks(self.watch.needs_input());
-                    self.timings.frame_presented(complete, withheld);
-                }
-                // A frame skipped while the window is hidden draws
-                // nothing yet.
-                if view.render_state.presented_frames() == 0 {
-                    return;
-                }
-                self.note_first_frame();
-                log::trace!("frame drawn in {:?}", frame.elapsed());
-                self.note_first_screens();
-            }
-            // Not fatal: the frame is skipped and the next one retries.
-            Err(e) => log::error!("render error: {e}"),
-        }
-        self.what_waits_was_drawn(whole);
-        self.take_thumbs_seen();
-        self.what_turns_was_drawn();
-        // Pages' views: hidden under a float (ADR 0206, B3c), and their dress (ADR 0313).
-        #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
-        self.take_covered_pages();
+        let ended = Ended {
+            #[cfg(feature = "dev")]
+            presented: frames > presented,
+            any_shown,
+            whole,
+        };
+        self.frame_ended(result, (frame, rendering), &ended);
     }
 }
 

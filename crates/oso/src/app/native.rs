@@ -312,6 +312,12 @@ impl Window {
         Some(self.0.secure_input())
     }
 
+    /// Whether this dev instance shows no window (ADR 0381).
+    #[cfg(feature = "dev")]
+    pub(super) fn shows_nothing(&self) -> bool {
+        self.0.shows_nothing()
+    }
+
     /// The steps of the last live resize and the frames drawn for them, for the dev socket.
     #[cfg(feature = "dev")]
     pub(super) fn live_resize(&self) -> Option<(u32, u32)> {

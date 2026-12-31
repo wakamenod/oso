@@ -19,6 +19,8 @@ mod appkit;
 mod pace;
 #[cfg(target_os = "macos")]
 mod utf16;
+#[cfg(all(target_os = "macos", feature = "dev"))]
+pub use appkit::no_window_asked;
 #[cfg(all(target_os = "macos", feature = "browser"))]
 pub use appkit::{ChildView, OverlayChip, Pump, hide_foreign_window};
 #[cfg(target_os = "macos")]

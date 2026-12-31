@@ -1,6 +1,6 @@
 # 0049. End-to-end test harness
 
-- Status: Accepted, amended by 0166, 0174 and 0188; "WindowServer's Mach ports, as amended" (2026-12-20); "How long starts take, as amended" (2026-12-23)
+- Status: Accepted, amended by 0166, 0174, 0188 and 0381; "WindowServer's Mach ports, as amended" (2026-12-20); "How long starts take, as amended" (2026-12-23)
 - Date: 2026-11-04
 
 ## Context
