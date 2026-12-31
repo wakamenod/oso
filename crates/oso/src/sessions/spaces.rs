@@ -11,7 +11,7 @@
 //! A session belongs to the space its record names. One with none joins by [`Spaces::join`]:
 //! the space holding its worktree; else the space in front when the repository is one of its;
 //! else the open space entered last that holds the repository; else a new space of that one
-//! repository.
+//! repository. One that is or holds the home directory takes only what is at its root ([`home`]).
 
 mod areas;
 pub mod beside;
@@ -25,6 +25,7 @@ pub mod finish;
 pub mod first;
 mod forget;
 mod front;
+pub mod home;
 pub mod issue;
 pub mod kept;
 mod left_out;
@@ -110,6 +111,7 @@ impl Space {
 #[derive(Debug)]
 pub struct Places {
     roots: HashMap<OsString, usize>,
+    home: home::Home,
 }
 
 impl Places {
@@ -119,6 +121,7 @@ impl Places {
         let spelled: PathBuf = path.components().collect();
         spelled
             .ancestors()
+            .filter(|dir| *dir == spelled || !self.home.is_held_by(dir))
             .find_map(|dir| self.roots.get(dir.as_os_str()).copied())
     }
 }
@@ -161,6 +164,8 @@ pub struct Spaces {
     switch: plain::Switch,
     /// The browser areas of the sides out of the frame (ADR 0253).
     areas: areas::Areas,
+    /// The home directory, as the worker found it.
+    home: home::Home,
     /// A space changed since the file was last written.
     unsaved: bool,
     /// The `spaces` file could not be read: a session joins a space in this instance only.
@@ -343,7 +348,8 @@ impl Spaces {
                     .or_insert(at);
             }
         }
-        Places { roots }
+        let home = self.home.clone();
+        Places { roots, home }
     }
 
     /// The open space `path` is in, as [`Places::of`] finds it.
@@ -352,12 +358,13 @@ impl Spaces {
         self.places().of(path)
     }
 
-    /// The deepest repository of an open space above `place`.
+    /// The deepest repository of an open space above `place` that holds no home directory.
     fn above(&self, place: &Path) -> Option<&Path> {
         self.open()
             .flat_map(|at| self.spaces[at].stored.members.iter())
             .map(|member| member.root.as_path())
             .filter(|root| place.starts_with(root) && !same(root, place))
+            .filter(|root| !self.home.is_held_by(root))
             .max_by_key(|root| root.components().count())
     }
 

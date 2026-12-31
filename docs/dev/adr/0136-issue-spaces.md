@@ -1,6 +1,6 @@
 # 0136. Issue spaces
 
-- Status: Accepted, amended by 0140, 0143, 0151, 0153, 0155, 0159, 0161, 0162 (also 2026-11-27), 0163, 0173, 0176, 0177, 0185, 0194, 0204, 0219, 0221, 0222, 0223, 0243, 0254, 0265, 0275, 0285 and 0332 (the session switches name the repository), by 0231 (the rows' marks drawn as icons) and by 0355 (a blank more after a mark drawn as one); "A chosen space is closed, as amended" (2026-11-24); "A first entry, as amended" (2026-11-30); "Session switches, as amended" (2026-11-30); "Session rows in `space_status`, as amended" (2026-12-09); "A new space's repository, as amended" (2026-12-16)
+- Status: Accepted, amended by 0140, 0143, 0151, 0153, 0155, 0159, 0161, 0162 (also 2026-11-27), 0163, 0173, 0176, 0177, 0185, 0194, 0204, 0219, 0221, 0222, 0223, 0243, 0254, 0265, 0275, 0285 and 0332 (the session switches name the repository), by 0231 (the rows' marks drawn as icons) and by 0355 (a blank more after a mark drawn as one); "A chosen space is closed, as amended" (2026-11-24); "A first entry, as amended" (2026-11-30); "Session switches, as amended" (2026-11-30); "Session rows in `space_status`, as amended" (2026-12-09); "A new space's repository, as amended" (2026-12-16); "A home directory's space, as amended" (2026-12-31)
 - Key changed by [ADR 0184](0184-continue-a-review-where-it-was-left.md): the review key is the
   agents menu's `v`, `C-c a v`, and the review menu its `V`, `C-c a V`.
 - Date: 2026-11-15
@@ -1025,6 +1025,25 @@ so a space was sometimes made over a repository the author did not mean, such as
   `space-new` while its prompt was the one answered. The root is trusted as a project the
   worker's look found (`Editor::add_project`, then `trust_project`), as `trust-project` would
   trust the selected buffer's.
+
+## A home directory's space, as amended
+
+Amended on 2026-12-31, the author's choice of that day. A session started right
+in the home directory made a space of it, and every session started below, in a directory that no
+other space had, then joined that space: it gathered sessions that had nothing to do with each
+other.
+
+- **A repository of a space that is the home directory, or holds it, takes only what is at its
+  root.** Below it, the join (step 1a) goes on as if the repository were not there.
+- **The same holds** for the sessions run outside oso and the files a space's first entry shows,
+  for the rows of `*Spaces*` (such a session goes in `Other projects`), for the repository offered
+  from the selected buffer, for the sessions archived at the start as their worktree is gone, and
+  for the directories `session-search` looks in for the space in front.
+- **A session already in such a space stays in it,** and its row stays there: a session's own space
+  goes before its directory.
+- **The home directory** is the one the environment names and its real place, which the sessions
+  worker looks up with the recalled spaces (`sessions/spaces/home.rs`), so that the join compares
+  paths alone.
 
 ## Consequences
 

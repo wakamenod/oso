@@ -1421,7 +1421,9 @@ file of its repositories you used last, with the session's window selected, or `
 when it has neither. Showing a
 session of another space switches to that space. A worktree made in a space stays in it. A
 session started in a repository joins the space in front when that space has the repository,
-else the space you were in last that has it, else a new space of that repository. Each
+else the space you were in last that has it, else a new space of that repository. In a folder
+that is no repository, it joins a space that has a folder above, else a new space of the folder.
+A space of your home folder takes only sessions started right in it. Each
 repository you used before spaces came becomes a space of its own. The selected window's
 header names the space in front.
 

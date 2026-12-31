@@ -20,7 +20,7 @@ impl Tree {
             return Vec::new();
         };
         let space = &self.spaces[s];
-        let worktrees = by_depth(&self.spaces);
+        let worktrees = by_depth(self);
         let mut orchestrators: Vec<&Entry> = Vec::new();
         let mut placed: Vec<Vec<Vec<&Entry>>> = (space.projects.iter())
             .map(|project| vec![Vec::new(); project.worktrees.len()])

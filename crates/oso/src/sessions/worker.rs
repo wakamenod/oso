@@ -118,6 +118,8 @@ pub struct Recalled {
     /// The spaces deleted (ADR 0275), which the spaces leave out.
     pub deleted: Vec<super::spaces::deleted::Deleted>,
     pub migrated: bool,
+    /// The home directory, which the spaces compare their repositories with.
+    pub home: super::spaces::home::Home,
     /// Whether the `spaces` file could be read, or was missing: if not, sessions are placed
     /// in this instance only, and keep the spaces their record names.
     pub readable: bool,
