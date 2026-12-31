@@ -122,7 +122,7 @@ fn asked() -> impl Strategy<Value = Asked> {
                 finger,
                 at: Point { x, y },
             }),
-        prop::sample::select(vec![Button::Home, Button::Lock]).prop_map(Asked::Press),
+        prop::sample::select(Button::ALL.to_vec()).prop_map(Asked::Press),
         any::<(u8, u8)>()
             .prop_filter_map("a key", |(code, held)| Typed::new(code, held % 16))
             .prop_map(Asked::Key),
@@ -211,7 +211,7 @@ fn sizes_and_places_past_the_limits_are_errors() {
     assert_eq!(Told::decode(&[3, PLACES]), Err(Error::Bounds));
     assert_eq!(Asked::decode(&[2, PLACES]), Err(Error::Bounds));
     assert_eq!(Asked::decode(&[3, 3, 0, 0, 0, 0]), Err(Error::Bounds));
-    assert_eq!(Asked::decode(&[4, 2]), Err(Error::Bounds));
+    assert_eq!(Asked::decode(&[4, 4]), Err(Error::Bounds));
     for (width, height) in [(0, 9), (9, 0), (MAX_SIDE + 1, 9), (9, u32::MAX)] {
         let fit = Asked::Fit { width, height }.encode();
         assert_eq!(Asked::decode(body(&fit)), Err(Error::Bounds));

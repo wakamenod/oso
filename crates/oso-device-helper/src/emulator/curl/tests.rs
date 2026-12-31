@@ -42,6 +42,14 @@ fn the_pictures_have_no_limit() {
 }
 
 #[test]
+fn the_input_is_sent_as_it_comes() {
+    let config = config("streamInputEvent", Lasts::Sends);
+    assert!(config.contains("request = \"POST\"\nupload-file = \".\"\n"));
+    assert!(!config.contains("data-binary") && !config.contains("max-time"));
+    assert_eq!(config.matches(TOKEN).count(), 1);
+}
+
+#[test]
 fn the_token_is_in_the_pipe_alone() {
     let curl = StandIn::new("token", "cat \"$at/answer\"; printf 0 >&2");
     curl.answers(&[&[8, 1]]);
@@ -153,20 +161,21 @@ fn an_lsof_that_hangs_is_ended_by_its_limit_and_by_the_end() {
 }
 
 #[test]
-fn there_are_two_at_most_and_none_after_the_end() {
+fn there_are_three_at_most_and_none_after_the_end() {
     let curl = StandIn::new("most", "exec sleep 600");
     let curls = curl.curls();
     let stream = || curls.stream(&found(), "streamScreenshot", &[]);
     let first = stream().unwrap();
     let second = stream().unwrap();
+    let input = curls.input(&found(), "streamInputEvent").unwrap();
     assert_eq!(stream().err(), Some(Failure::NoCurl));
-    curl.until_running(2);
+    curl.until_running(3);
     drop(first);
-    curl.until_running(1);
-    let third = stream().unwrap();
     curl.until_running(2);
+    let third = stream().unwrap();
+    curl.until_running(3);
     drop(curls.at_the_end());
     curl.until_running(0);
     assert_eq!(stream().err(), Some(Failure::NoCurl));
-    drop((second, third));
+    drop((second, third, input));
 }

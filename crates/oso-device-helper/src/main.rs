@@ -9,7 +9,7 @@
 //! - Its arguments are a simulator's UDID and the Xcode's developer directory, or `emulator show` and
 //!   the ID of an Android device. It takes its channel first then, its end at descriptor 3, and
 //!   stops if that is not one (exit 2).
-//! - With `emulator list`, or `up`, `still` or `off` and an ID, it has no channel: it does that and
+//! - With `emulator list`, or `up`, `still`, `off` or `turn` and an ID, it has no channel: it does that and
 //!   ends, with the codes of `emulator`.
 //! - It then says how the device does until oso closes the channel: the library half's `serve`, over
 //!   its `simulator` or its `emulator`. After that it ends at once, also with a thread that hangs in the framework.

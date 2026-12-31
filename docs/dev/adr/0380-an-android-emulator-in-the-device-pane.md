@@ -118,9 +118,11 @@ This is the one exception to "No port" of ADR 0357. ADR 0010 stays as it is: oso
   goes to its very corners, and the radius that ADR 0357 has for such a phone, 15.4%, would cut what is there. A phone
   here is a screen over 1.7 times as long as it is wide. Any other has a tablet's corners, those that ADR 0357 gives an
   iPad.
-- **Touch and the wheel** are ADR 0357's finger. How far it goes first is Android's own: 0.022 of the short side. The interface's own wheel did nothing in a trial. A new helper first lifts a finger that was left down.
+- **Touch and the wheel** are ADR 0357's finger. How far it goes first is Android's own: 0.022 of the short side. The interface's own wheel did nothing in a trial. A new helper first lifts a finger that was left down, at no place,
+  as it cannot know where it was. If a helper is killed with the finger down and none follows, the emulator lifts it after 120 s.
 - **Back and Recents** are new: `device-back` (`b`) and `device-recents` (`t`), both `Person`. A device without them says so.
-- **`o` turns the device** through the interface.
+- **`o` turns the device** through the interface, which sets the angle of the device's own sensor. The picture turns with it. An app
+  turns only if auto-rotate is on in the device; otherwise it lies on its side, as on a real phone. Nothing tells oso which it is.
 - **Keys** are ADR 0357's whole presses of a US keyboard. **`M-v`** puts the text on the device's clipboard and presses
   Control-V. oso never reads that clipboard. The text may show on the device for a moment, as newer Androids show what
   was copied, and stays there afterwards.

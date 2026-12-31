@@ -6,13 +6,14 @@
 //! The stand-in is a copy of this program, called as an emulator is, which cargo's harness starts for
 //! the ignored test `stand_in`. It writes an emulator's file into a home directory of the test's own, listens on
 //! 127.0.0.1 alone on a port that the system picks, or where a test says, and speaks just enough of HTTP/2 to one
-//! connection at a time. It ends when it is asked to, with the test, or after [`LIFE`].
+//! connection at a time. What its input call hears it keeps in the file [`HEARD`] of its home. It ends when it is asked to, with the test, or after [`LIFE`].
 #![cfg(target_os = "macos")]
 #![expect(
     clippy::disallowed_types,
     reason = "stands in for an emulator, which listens on the loopback; no program of oso's has it"
 )]
 
+use std::cell::Cell;
 use std::fs::{self, Permissions};
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -23,7 +24,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use oso_device::channel::Channel;
-use oso_device::message::{Asked, Told};
+use oso_device::message::{Asked, Button, Finger, Point, Told};
 use oso_device_helper::emulator::{Curls, Times, short_run, show};
 use oso_platform::control::ControlStream;
 use oso_platform::process::{
@@ -46,6 +47,8 @@ const PLACE: &str = "OSO_TEST_EMULATOR_PLACE";
 /// Where it listens otherwise: on 127.0.0.1, in the form that an emulator uses.
 const LOOPBACK: &str = "[::ffff:127.0.0.1]:0";
 const PORT: &str = "OSO_TEST_EMULATOR_PORT";
+/// What the last input call heard, whole, once that ended.
+const HEARD: &str = "heard";
 const RUNNING: &str = "Library/Caches/TemporaryItems/avd/running";
 
 /// A token that HTTP/2's shorter spelling makes longer, so that it comes as it is.
@@ -121,7 +124,10 @@ fn answer(mut stream: TcpStream) {
     let (mut headers, mut asked) = (Vec::new(), Vec::new());
     let call = loop {
         let mut head = [0; 9];
-        stream.read_exact(&mut head).unwrap();
+        if stream.read_exact(&mut head).is_err() {
+            // An input call whose curl was killed.
+            return heard(&asked);
+        }
         let [a, b, c, kind, flags, d, e, f, g] = head;
         let mut body = vec![0; u32::from_be_bytes([0, a, b, c]) as usize];
         stream.read_exact(&mut body).unwrap();
@@ -162,8 +168,19 @@ fn answer(mut stream: TcpStream) {
         }
     };
     match &asked[5..] {
+        // Its screen, of which the size is there.
+        [] if is_of(&headers, "getScreenshot") => {
+            let sides = [WIDTH.to_be_bytes(), HEIGHT.to_be_bytes()].concat();
+            let png = [b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR", &sides[..]].concat();
+            says(&[&[4 << 3 | 2, u8::try_from(png.len()).unwrap()], &png[..]].concat());
+        }
         // Its status: it has started.
         [] => says(&[24, 1]),
+        // A finger or a press, and all that came after.
+        [18 | 10, ..] => {
+            heard(&asked);
+            says(&[]);
+        }
         // It is to shut down.
         [8, 5] => says(&[]),
         // Pictures, of which there are two.
@@ -184,6 +201,31 @@ fn answer(mut stream: TcpStream) {
     if asked[5..] == [8, 5] {
         std::process::exit(0);
     }
+}
+
+/// Keeps what an input call heard, where the test finds it.
+fn heard(asked: &[u8]) {
+    if let Some(home) = std::env::var_os(HOME).map(PathBuf::from) {
+        let _ = fs::write(home.join("next-heard"), asked);
+        let _ = fs::rename(home.join("next-heard"), home.join(HEARD));
+    }
+}
+
+/// Whether a call's `headers` are of `method`: by the length of its path, which comes in HTTP/2's shorter
+/// spelling. No two calls without a message have the same.
+fn is_of(headers: &[u8], method: &str) -> bool {
+    let path = format!("/android.emulation.control.EmulatorController/{method}");
+    let bits: usize = path
+        .bytes()
+        .map(|letter| match letter {
+            b'a' | b'c' | b'e' | b'i' | b'o' | b's' | b't' => 5,
+            b'v' | b'A'..=b'Z' => 7,
+            _ => 6,
+        })
+        .sum();
+    let len = u8::try_from(bits.div_ceil(8)).unwrap() | 0x80;
+    // A path that is spelled out, to be kept or not.
+    (headers.windows(2)).any(|at| matches!(at, [4 | 0x44, of] if *of == len))
 }
 
 /// A picture that is all of one shade.
@@ -320,10 +362,50 @@ fn run_within(appears: Duration, args: &[&str], home: &Path, curls: &Curls) -> (
         appears,
         starts: LONG,
         goes: GOES,
+        turns: LONG,
         pace: Duration::from_millis(20),
     };
     let code = short_run(args, home, curls, times, &mut out);
     (code, String::from_utf8(out).unwrap())
+}
+
+/// A finger goes down in the last corner and stays there, and Back is pressed, once the helper `takes` touches.
+fn touches(oso: &Channel, mut takes: bool, until: Instant) {
+    while !takes {
+        // The pictures go on, and one may come first.
+        if let Told::Hands(hands) = oso.told(Some(until)).unwrap() {
+            takes = hands;
+        }
+    }
+    let at = Point {
+        x: u16::MAX,
+        y: u16::MAX,
+    };
+    let finger = Finger::Down;
+    oso.ask(Asked::Touch { finger, at }).unwrap();
+    oso.ask(Asked::Press(Button::Back)).unwrap();
+    // What still waits as oso goes is left out.
+    oso.ask(Asked::Handed { number: 7 }).unwrap();
+    while !matches!(
+        oso.told(Some(until)).unwrap(),
+        Told::Handed {
+            number: 7,
+            on: true
+        }
+    ) {}
+}
+
+/// What the stand-in heard of [`touches`], between a lift with no place and the last one.
+fn heard_of_touches() -> Vec<u8> {
+    let down = [18, 10, 10, 8, 8, 99, 16, 0x81, 1, 32, 0x80, 8];
+    let back = [&[10, 10, 16, 2, 34, 6][..], b"GoBack"].concat();
+    let up = [18, 7, 10, 5, 8, 99, 16, 0x81, 1];
+    [&[18, 2, 10, 0][..], &down, &back, &up]
+        .map(|message| {
+            let len = u32::try_from(message.len()).unwrap().to_be_bytes();
+            [&[0][..], &len, message].concat()
+        })
+        .concat()
 }
 
 #[test]
@@ -343,9 +425,11 @@ fn macos_own_curl_gets_an_emulators_pictures_and_ends_it() {
     });
     let oso = Channel::new(ours).unwrap();
     let until = Instant::now() + LONG;
+    let takes = Cell::new(false);
     let told = || loop {
         match oso.told(Some(until)).unwrap() {
-            Told::Hello { .. } | Told::Hands(false) => {}
+            Told::Hello { .. } => {}
+            Told::Hands(hands) => takes.set(hands),
             told => return told,
         }
     };
@@ -372,8 +456,11 @@ fn macos_own_curl_gets_an_emulators_pictures_and_ends_it() {
     }
     let last = layout.stride() as usize * (HEIGHT as usize - 1) + WIDTH as usize * 4 - 4;
     assert_eq!(frame[last..last + 4], [2, 2, 2, 255]);
+    touches(&oso, takes.get(), until);
+    // It goes with the finger down.
     drop(oso);
     helper.join().unwrap().unwrap();
+    assert_eq!(fs::read(home.join(HEARD)).unwrap(), heard_of_touches());
     assert_eq!(
         run(&["off", "Stand_in"], &home, &curls).0,
         5,
@@ -518,20 +605,28 @@ fn a_helpers_curl_ends_with_it_when_oso_is_gone_and_when_it_is_killed() {
     for killed in [false, true] {
         let (mut helper, oso) = helper_of(home);
         let until = Instant::now() + LONG;
-        while !matches!(oso.told(Some(until)).unwrap(), Told::Size(_)) {}
+        // Then both of its calls run, for the pictures and for the input.
+        let (mut size, mut hands) = (false, false);
+        while !(size && hands) {
+            match oso.told(Some(until)).unwrap() {
+                Told::Size(_) => size = true,
+                Told::Hands(takes) => hands = takes,
+                _ => {}
+            }
+        }
         let started = start_time(helper.id()).unwrap().unwrap();
         let children = Carried::new(helper.id(), started).children().unwrap();
-        let [curl] = children[..] else {
-            panic!("{children:?}")
-        };
-        assert_eq!(curl.program().unwrap(), Path::new("/usr/bin/curl"));
+        assert_eq!(children.len(), 2, "{children:?}");
+        for curl in &children {
+            assert_eq!(curl.program().unwrap(), Path::new("/usr/bin/curl"));
+        }
         if killed {
             helper.signal_group(Signal::Kill).unwrap();
         } else {
             // As when oso itself is killed: its end closes, and nobody signals.
             drop(oso);
         }
-        while curl.runs().unwrap() || !helper.exited().unwrap() {
+        while children.iter().any(|curl| curl.runs().unwrap()) || !helper.exited().unwrap() {
             assert!(Instant::now() < until, "killed: {killed}");
             std::thread::sleep(Duration::from_millis(5));
         }

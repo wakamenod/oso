@@ -1,5 +1,5 @@
 //! An Android emulator's screen, through the interface that the emulator has for programs (ADR 0380,
-//! step 3): its live picture as a [`Screen`], and four short runs of the helper that ask what oso
+//! step 3): its live picture as a [`Screen`], and five short runs of the helper that ask what oso
 //! may not ask itself, as only the helper sees the emulator's token.
 //!
 //! Must not depend on: a framework of Apple's, or `simulator`.
@@ -8,12 +8,12 @@
 //!   none.
 //! - The pictures come from one run of curl, at the size that oso asks for. For another size a second
 //!   one starts, and the first ends once the second gave a picture, so that there is always one to show.
-//!   A size asked for meanwhile waits, the newest alone: there is never a third.
+//!   A size asked for meanwhile waits, the newest alone: there is never a third for pictures.
 //! - A thread for each run reads the pictures. Of each run one is being read, and one whole one is
 //!   kept for all: three at most, of [`wire::MAX_PICTURE`] bytes each.
 //! - A thread is told to go by the end of its run, and never waited for: it may wait for the lock of
 //!   who ends the run.
-//! - There are no hands yet: they come with step 4 of the ADR.
+//! - What the person's finger and the buttons do goes through `hands`, whose one run of curl is the third.
 
 use std::io::{self, Write};
 use std::path::Path;
@@ -26,14 +26,17 @@ use oso_device::message::{Button, Finger, NoElements, Point, Typed};
 
 use crate::search::Service;
 use crate::serve::{News, NoScreen, Now, Screen, serve};
+use crate::turn::Turn;
 
 mod curl;
 mod found;
+mod hands;
 mod wire;
 
 pub use curl::Curls;
 use curl::{Failure, Out, Running};
 use found::Found;
+use hands::Hands;
 use wire::Picture;
 
 /// The sides that a picture fits in before oso said how large it shows it.
@@ -77,6 +80,8 @@ struct Stream {
 
 /// The screen of an emulator.
 struct Emulator {
+    /// It goes first, as the finger may be down.
+    hands: Hands,
     found: Found,
     curls: Curls,
     news: Arc<dyn Fn() + Send + Sync>,
@@ -112,17 +117,26 @@ pub fn show(channel: Channel, id: &str, home: &Path, curls: &Curls) -> io::Resul
 /// If it does not run or cannot be reached.
 pub fn open(id: &str, home: &Path, curls: &Curls, news: News) -> Result<Box<dyn Screen>, NoScreen> {
     let found = found::one(home, id).ok_or(NoScreen::Off)?;
-    let screen = Emulator::new(found, curls.clone(), Arc::new(move || news.tell()));
+    let tell = Arc::new(move || news.tell());
+    let hands = Hands::new(found.clone(), curls.clone(), tell.clone())
+        .map_err(|error| NoScreen::Failed(format!("no thread: {error}")))?;
+    let screen = Emulator::new(found, curls.clone(), tell, hands);
     let screen = screen.map_err(|failure| NoScreen::Failed(failure.words().into()))?;
     Ok(Box::new(screen))
 }
 
 impl Emulator {
-    fn new(found: Found, curls: Curls, news: Arc<dyn Fn() + Send + Sync>) -> Result<Self, Failure> {
+    fn new(
+        found: Found,
+        curls: Curls,
+        news: Arc<dyn Fn() + Send + Sync>,
+        hands: Hands,
+    ) -> Result<Self, Failure> {
         let seen = Shared::default();
         lock(&seen).shows = 1;
         let shows = stream(&found, &curls, (1, FIRST), &seen, &news)?;
         Ok(Self {
+            hands,
             found,
             curls,
             news,
@@ -224,17 +238,38 @@ impl Screen for Emulator {
     }
 
     fn hands(&mut self) -> Option<bool> {
-        Some(false)
+        self.hands.takes()
     }
 
-    fn touch(&mut self, _finger: Finger, _at: Point) {}
+    fn touch(&mut self, finger: Finger, at: Point) {
+        let turn = (lock(&self.seen).picture.as_ref()).map_or(Turn::None, |picture| picture.turn);
+        self.hands.touch(finger, unturned(turn, at));
+    }
 
-    fn press(&mut self, _button: Button) {}
+    fn press(&mut self, button: Button) {
+        self.hands.press(button);
+    }
 
     fn key(&mut self, _key: Typed) {}
 
     fn elements(&mut self) -> Result<Box<dyn Service>, NoElements> {
         Err(NoElements::Missing)
+    }
+}
+
+/// Where `at` of a picture that is turned so is on the screen itself.
+fn unturned(turn: Turn, at: Point) -> Point {
+    let whole = f64::from(u16::MAX);
+    let (x, y) = turn.back((f64::from(at.x) / whole, f64::from(at.y) / whole));
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "a part from 0 to 1 of a u16's most"
+    )]
+    let part = |part: f64| (part * whole).round() as u16;
+    Point {
+        x: part(x),
+        y: part(y),
     }
 }
 
@@ -346,6 +381,8 @@ pub struct Times {
     pub starts: Duration,
     /// How long it has to go.
     pub goes: Duration,
+    /// How long its sensor has to turn.
+    pub turns: Duration,
     /// How often it is looked.
     pub pace: Duration,
 }
@@ -356,6 +393,7 @@ impl Default for Times {
             appears: Duration::from_secs(60),
             starts: Duration::from_secs(180),
             goes: Duration::from_secs(30),
+            turns: Duration::from_secs(4),
             pace: Duration::from_millis(500),
         }
     }
@@ -369,6 +407,7 @@ pub fn short_run(args: &[&str], home: &Path, curls: &Curls, times: Times, out: i
         ["up", id] if found::is_id(id) => up(&|| found::one(home, id), curls, times),
         ["still", id] if found::is_id(id) => still(&|| found::one(home, id), curls, out),
         ["off", id] if found::is_id(id) => off(&|| found::one(home, id), curls, times),
+        ["turn", id] if found::is_id(id) => turn(&|| found::one(home, id), curls, times),
         _ => NOT_ASKED,
     }
 }
@@ -437,6 +476,43 @@ fn up(find: Find<'_>, curls: &Curls, times: Times) -> u8 {
     TOO_LONG
 }
 
+/// Turns the device on its side, with its top to the left, or upright again if it is not, and waits until its
+/// sensor says so: until then it tells of an angle between, and the next turn would go by that. Its picture
+/// turns with it, and an app only if the device lets it.
+fn turn(find: Find<'_>, curls: &Curls, times: Times) -> u8 {
+    let Some(found) = find() else {
+        return NOT_THERE;
+    };
+    let now = || {
+        let answer = curls.call(&found, "getPhysicalModel", &wire::angles_asked())?;
+        wire::angles(&answer).ok_or(Failure::Wrong)
+    };
+    let turned = now().and_then(|[x, y, z]| {
+        let to = if is_near(z, 0.0, 45.0) { 90.0 } else { 0.0 };
+        curls.call(&found, "setPhysicalModel", &wire::angles_set([x, y, to]))?;
+        Ok(to)
+    });
+    let to = match turned {
+        Ok(to) => to,
+        Err(failure) => return if failure.shuts() { NO_WAY } else { NOT_TAKEN },
+    };
+    let began = Instant::now();
+    while began.elapsed() < times.turns {
+        // It goes the last bit by itself.
+        if now().is_ok_and(|[.., z]| is_near(z, to, 1.0)) {
+            return DONE;
+        }
+        std::thread::sleep(times.pace.min(Duration::from_millis(100)));
+    }
+    TOO_LONG
+}
+
+/// Whether two angles are less than `by` degrees apart, whichever way round.
+fn is_near(one: f32, other: f32, by: f32) -> bool {
+    let apart = (one - other).rem_euclid(360.0);
+    apart.min(360.0 - apart) < by
+}
+
 /// Asks the emulator to shut down, and waits until its process is gone. It is never signalled.
 fn off(find: Find<'_>, curls: &Curls, times: Times) -> u8 {
     let Some(found) = find() else {
@@ -454,8 +530,7 @@ fn off(find: Find<'_>, curls: &Curls, times: Times) -> u8 {
             return DONE;
         }
         if !may_go {
-            let no_way = [Failure::Nobody, Failure::Elsewhere, Failure::Unsure];
-            let shut = took.is_err_and(|failure| no_way.contains(&failure));
+            let shut = took.is_err_and(Failure::shuts);
             return if shut { NO_WAY } else { NOT_TAKEN };
         }
         std::thread::sleep(times.pace);

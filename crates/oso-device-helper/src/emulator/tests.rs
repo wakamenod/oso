@@ -14,6 +14,8 @@ use super::wire::framed;
 use super::wire::tests::sent;
 use super::*;
 
+mod short_runs;
+
 const LONG: Duration = Duration::from_secs(60);
 
 /// The token of [`found`].
@@ -33,9 +35,13 @@ pub(super) struct StandIn(PathBuf);
 
 impl StandIn {
     pub(super) fn new(name: &str, does: &str) -> Self {
-        let at = std::env::temp_dir().join(format!("oso-curl-{}-{name}", std::process::id()));
-        let _ = fs::remove_dir_all(&at);
-        fs::create_dir_all(at.join("running")).unwrap();
+        // Two tests may use one name at a time.
+        let own = (0..)
+            .map(|n| format!("oso-curl-{}-{name}-{n}", std::process::id()))
+            .map(|own| std::env::temp_dir().join(own))
+            .find(|at| fs::create_dir(at).is_ok());
+        let at = own.unwrap();
+        fs::create_dir(at.join("running")).unwrap();
         let curl = Self(at);
         curl.does(does);
         let at = curl.0.display();
@@ -143,6 +149,22 @@ impl StandIn {
         (pids.len(), pids.iter().filter(running).count())
     }
 
+    /// The run that has heard `whole` so far, once there is one.
+    pub(super) fn until_heard(&self, whole: &[u8]) -> u32 {
+        let mut heard = None;
+        until("run that heard it", || {
+            let all = fs::read_dir(self.0.join("running")).unwrap().flatten();
+            heard = all
+                .filter_map(|entry| entry.file_name().to_str()?.parse::<u32>().ok())
+                .find(|pid| {
+                    let at = self.0.join(format!("asked.{pid}"));
+                    fs::read(at).is_ok_and(|asked| asked == whole)
+                });
+            heard.is_some()
+        });
+        heard.unwrap()
+    }
+
     pub(super) fn until_running(&self, count: usize) {
         until(&format!("{count} runs"), || self.runs().1 == count);
     }
@@ -154,7 +176,7 @@ impl Drop for StandIn {
     }
 }
 
-fn until(what: &str, mut is: impl FnMut() -> bool) {
+pub(super) fn until(what: &str, mut is: impl FnMut() -> bool) {
     let end = Instant::now() + LONG;
     while !is() {
         assert!(Instant::now() < end, "no {what}");
@@ -167,6 +189,8 @@ const SHOWS: &str = "cat \"$at/answer\"; exec sleep 600";
 
 struct Test {
     curl: StandIn,
+    /// Where its hands find nobody.
+    handless: StandIn,
     screen: Emulator,
     curls: Curls,
     news: Arc<AtomicUsize>,
@@ -183,9 +207,12 @@ impl Test {
         let tell = Arc::new(move || {
             tells.fetch_add(1, Ordering::Relaxed);
         });
-        let screen = Emulator::new(found(), curls.clone(), tell).unwrap();
+        let handless = StandIn::new(&format!("{name}-hands"), "exit 7");
+        let hands = handless.hands();
+        let screen = Emulator::new(found(), curls.clone(), tell, hands).unwrap();
         Self {
             curl,
+            handless,
             screen,
             curls,
             news,
@@ -208,6 +235,10 @@ impl Test {
 }
 
 impl StandIn {
+    fn hands(&self) -> Hands {
+        Hands::new(found(), self.curls(), Arc::new(|| {})).unwrap()
+    }
+
     fn shows(&self, (width, height): (u32, u32)) {
         let pixels = [200, 100, 50].repeat((width * height) as usize);
         self.answers(&[&sent((width, height), &pixels)]);
@@ -232,7 +263,7 @@ fn a_picture_comes_with_blue_first_and_a_number() {
     assert!(out.iter().all(|&byte| byte == 9), "nothing is new");
     let other = Layout::new(2, 3, 64).unwrap();
     assert_eq!(test.screen.copy(other, None, &mut out), None);
-    assert_eq!(test.screen.hands(), Some(false));
+    assert_ne!(test.screen.hands(), Some(true));
     assert!(test.screen.elements().is_err());
     test.curl.until_running(1);
     drop(test.screen);
@@ -341,7 +372,7 @@ fn an_end_is_told_with_its_reason_and_off_once_the_emulator_is_gone() {
         // Of a run that shows, not of one that comes.
         test.screen = {
             let (news, curls) = (Arc::clone(&test.screen.news), test.curls.clone());
-            Emulator::new(found(), curls, news).unwrap()
+            Emulator::new(found(), curls, news, test.handless.hands()).unwrap()
         };
         let mut end = Now::Nothing;
         until("end", || {
@@ -367,209 +398,4 @@ fn an_end_is_told_with_its_reason_and_off_once_the_emulator_is_gone() {
     assert_eq!(end, said(Failure::Ended));
     test.screen.found.process = Carried::new(std::process::id(), SystemTime::UNIX_EPOCH);
     assert_eq!(test.screen.now(), Now::Off);
-}
-
-const TIMES: Times = Times {
-    appears: Duration::from_millis(300),
-    starts: LONG,
-    goes: LONG,
-    pace: Duration::from_millis(5),
-};
-
-#[test]
-fn up_waits_until_the_device_has_started() {
-    let curl = StandIn::new("up", "exit 7");
-    let looks = AtomicUsize::new(0);
-    let find = || {
-        match looks.fetch_add(1, Ordering::Relaxed) {
-            // It does not run yet, then does not answer, then has not started.
-            0..3 => return None,
-            3 => curl.does("exit 7"),
-            4 => {
-                curl.answers(&[&[16, 1]]);
-                curl.does("cat \"$at/answer\"; printf 0 >&2");
-            }
-            _ => curl.answers(&[&[16, 1, 24, 1]]),
-        }
-        Some(found())
-    };
-    assert_eq!(up(&find, &curl.curls(), TIMES), DONE);
-    assert_eq!(looks.load(Ordering::Relaxed), 6);
-    assert!(curl.read("config").contains("/getStatus\""));
-}
-
-#[test]
-fn up_ends_when_there_is_none_or_it_takes_too_long() {
-    let curl = StandIn::new("none", "exit 7");
-    assert_eq!(up(&|| None, &curl.curls(), TIMES), NOT_THERE);
-    let looks = AtomicUsize::new(0);
-    let goes = || (looks.fetch_add(1, Ordering::Relaxed) == 0).then(found);
-    let long = Times {
-        appears: LONG,
-        ..TIMES
-    };
-    assert_eq!(up(&goes, &curl.curls(), long), NOT_THERE, "it went");
-    let short = Times {
-        starts: Duration::from_millis(50),
-        ..TIMES
-    };
-    assert_eq!(up(&|| Some(found()), &curl.curls(), short), TOO_LONG);
-}
-
-#[test]
-fn up_ends_soon_if_the_emulator_listens_elsewhere_and_goes_on_if_that_was_once() {
-    let curl = StandIn::new("elsewhere", "cat \"$at/answer\"; printf 0 >&2");
-    curl.answers(&[&[24, 1]]);
-    let long = Times {
-        appears: LONG,
-        starts: LONG,
-        ..TIMES
-    };
-    let up = |looks: &dyn Fn(usize)| {
-        let count = AtomicUsize::new(0);
-        let find = || {
-            looks(count.fetch_add(1, Ordering::Relaxed));
-            Some(found())
-        };
-        let code = up(&find, &curl.curls(), long);
-        (code, count.into_inner())
-    };
-    let shut: [&dyn Fn(); 2] = [&|| curl.listens("[::1]:8554"), &|| curl.looks("exit 3")];
-    for shut in shut {
-        assert_eq!(up(&|_| shut()), (NO_WAY, 2));
-        // Between two that find no way in, one that does.
-        let once = |at| match at {
-            1 => curl.looks("exit 1"),
-            4 => curl.listens("127.0.0.1:8554"),
-            _ => shut(),
-        };
-        assert_eq!(
-            up(&|at| if at == 3 {
-                curl.looks("exit 1")
-            } else {
-                once(at)
-            }),
-            (DONE, 5)
-        );
-    }
-}
-
-#[test]
-fn up_ends_if_the_emulator_never_listens() {
-    let curl = StandIn::new("never", "exit 7");
-    curl.looks("exit 1");
-    let soon = Times {
-        appears: Duration::from_millis(50),
-        starts: LONG,
-        ..TIMES
-    };
-    assert_eq!(up(&|| Some(found()), &curl.curls(), soon), NO_WAY);
-    assert_eq!(curl.runs().0, 0, "nothing was called");
-}
-
-#[test]
-fn off_says_that_there_is_no_way_in_and_calls_nobody() {
-    let curl = StandIn::new("no-way", "exit 7");
-    for looks in ["exit 1", "exit 3", "printf 'p1\\nn127.0.0.1:8554\\n'"] {
-        curl.looks(looks);
-        assert_eq!(
-            off(&|| Some(found()), &curl.curls(), TIMES),
-            NO_WAY,
-            "{looks}"
-        );
-    }
-    curl.listens("[::1]:8554");
-    assert_eq!(off(&|| Some(found()), &curl.curls(), TIMES), NO_WAY);
-    assert_eq!(curl.runs().0, 0);
-}
-
-#[test]
-fn up_ends_at_the_same_refusal_twice_and_not_at_one() {
-    for code in [16, 12] {
-        let curl = StandIn::new(&format!("refused-{code}"), &format!("printf {code} >&2"));
-        assert_eq!(up(&|| Some(found()), &curl.curls(), TIMES), NOT_TAKEN);
-        assert_eq!(curl.runs().0, 2);
-    }
-    // One of its first moments, another, and none between two: it goes on.
-    let curl = StandIn::new("refused-once", "exit 7");
-    let looks = AtomicUsize::new(0);
-    let find = || {
-        match looks.fetch_add(1, Ordering::Relaxed) {
-            0 | 3 => curl.does("printf 16 >&2"),
-            1 => curl.does("printf 12 >&2"),
-            2 => curl.does("exit 7"),
-            _ => {
-                curl.answers(&[&[24, 1]]);
-                curl.does("cat \"$at/answer\"; printf 0 >&2");
-            }
-        }
-        Some(found())
-    };
-    assert_eq!(up(&find, &curl.curls(), TIMES), DONE);
-    assert_eq!(looks.load(Ordering::Relaxed), 5);
-}
-
-#[test]
-fn off_asks_once_and_waits_for_the_process_to_go() {
-    let curl = StandIn::new("off", "cat \"$at/answer\"; printf 0 >&2");
-    curl.answers(&[&[]]);
-    let short = Times {
-        goes: Duration::from_millis(50),
-        ..TIMES
-    };
-    let off = |find: Find<'_>| off(find, &curl.curls(), short);
-    assert_eq!(off(&|| None), NOT_THERE);
-    assert_eq!(curl.runs().0, 0);
-    assert_eq!(off(&|| Some(found())), TOO_LONG, "this process stays");
-    assert_eq!(curl.bytes("asked"), framed(&wire::shut_down()));
-    assert!(curl.read("config").contains("/setVmState\""));
-    assert_eq!(curl.runs().0, 1);
-    let gone = || {
-        let process = Carried::new(std::process::id(), SystemTime::UNIX_EPOCH);
-        Some(Found { process, ..found() })
-    };
-    // It went before it had answered.
-    curl.does("exit 56");
-    assert_eq!(off(&gone), DONE);
-    curl.does("printf 16 >&2");
-    assert_eq!(off(&|| Some(found())), NOT_TAKEN);
-}
-
-#[test]
-fn a_still_is_a_png_or_nothing() {
-    let curl = StandIn::new("still", "cat \"$at/answer\"; printf 0 >&2");
-    let png = b"\x89PNG\r\n\x1a\nand more";
-    let picture = [&[34, 16][..], png].concat();
-    let still = |find: Find<'_>| {
-        let mut out = Vec::new();
-        (still(find, &curl.curls(), &mut out), out)
-    };
-    curl.answers(&[&picture]);
-    assert_eq!(still(&|| Some(found())), (DONE, png.to_vec()));
-    assert!(curl.read("config").contains("/getScreenshot\""));
-    assert_eq!(curl.bytes("asked"), framed(&[]));
-    for other in [&b"\x22\x03GIF"[..], b"", b"\x22\x09\x89PNG"] {
-        curl.answers(&[other]);
-        assert_eq!(still(&|| Some(found())), (NOT_TAKEN, Vec::new()));
-    }
-    assert_eq!(still(&|| None).0, NOT_THERE);
-}
-
-#[test]
-fn a_short_run_that_nobody_knows_does_nothing() {
-    let curl = StandIn::new("asked", "exit 7");
-    let home = std::env::temp_dir().join("oso-no-such-home");
-    let run = |args: &[&str]| short_run(args, &home, &curl.curls(), TIMES, std::io::sink());
-    for args in [
-        &[][..],
-        &["up"],
-        &["off", "-wipe-data"],
-        &["up", "a b"],
-        &["wipe", "Pixel_9"],
-    ] {
-        assert_eq!(run(args), NOT_ASKED, "{args:?}");
-    }
-    assert_eq!(run(&["list"]), DONE);
-    assert_eq!(run(&["off", "Pixel_9"]), NOT_THERE);
-    assert_eq!(curl.runs().0, 0);
 }
