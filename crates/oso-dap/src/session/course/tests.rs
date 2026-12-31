@@ -17,6 +17,7 @@ const WAITS: Waits = Waits {
 };
 
 mod any;
+mod expressions;
 mod first_threads;
 
 /// A course, the time, and what it said: the requests sent and not answered, with their numbers.
@@ -162,6 +163,16 @@ impl Talk {
             State::Standing(stand) => Some(stand.number),
             _ => None,
         }
+    }
+}
+
+/// The value of `n` in the call 1.
+fn value(how: How) -> Order {
+    let text = crate::ask::Expression::new("n").unwrap();
+    Order::Evaluate {
+        frame: 1,
+        text,
+        how,
     }
 }
 
@@ -344,7 +355,7 @@ fn an_answer_with_no_list_failed() {
         (Order::Scopes { frame: 1 }, "scopes"),
         (Order::Variables { of: 1, from: 0 }, "variables"),
     ] {
-        talk.order(1, order);
+        talk.order(1, order.clone());
         talk.answer(command, Value::Null);
         let told = talk.news.pop();
         assert!(
@@ -359,8 +370,8 @@ fn an_answer_with_no_list_failed() {
 fn one_step_goes_at_a_time_and_a_refused_one_leaves_the_program_where_it_stood() {
     for order in MOVES {
         let mut talk = Talk::standing();
-        talk.order(1, order);
-        talk.order(1, order);
+        talk.order(1, order.clone());
+        talk.order(1, order.clone());
         assert_eq!(talk.sent.len(), 1, "{order:?}");
         assert_eq!(*talk.course.state(), State::Running);
         let command = talk.sent[0].1.clone();
@@ -369,7 +380,7 @@ fn one_step_goes_at_a_time_and_a_refused_one_leaves_the_program_where_it_stood()
         assert!(matches!(&talk.news[..], [News::Told(told)]
             if told.answer == Answer::Failed("no".into())));
         // One that stops before its step is answered, or refused, stands at the new stop.
-        talk.order(1, order);
+        talk.order(1, order.clone());
         talk.stop(7);
         talk.refuse(&command);
         assert_eq!(talk.number(), Some(2), "{order:?}");

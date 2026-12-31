@@ -146,7 +146,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "debug-show-window",
-        doc: "Show the window of the program under the debugger beside the code: how it does, the calls that led to where it stands, and the variables of the one you look at.\n\nIt opens by itself at the first stop after a start, unless every other window shows a session, a terminal or a page: then this command puts it below the code. There `n`, `s`, `f` and `c` step, `RET` goes to a call, and opens or closes a value or the calls outside the project, `u` and `j` go to the caller and back, `t` lists the threads, `o` shows what the program printed, and `q` closes the window, and the program goes on. A value that changed since the last stop has a `*`. Agents never see it.",
+        doc: "Show the window of the program under the debugger beside the code: how it does, the calls that led to where it stands, and the variables of the one you look at.\n\nIt opens by itself at the first stop after a start, unless every other window shows a session, a terminal or a page: then this command puts it below the code. There `n`, `s`, `f` and `c` step, `RET` goes to a call, and opens or closes a value or the calls outside the project, `u` and `j` go to the caller and back, `e` and `x` ask for a value as `debug-look` and `debug-work-out` do, `t` lists the threads, `o` shows what the program printed, and `q` closes the window, and the program goes on. A value that changed since the last stop has a `*`. Agents never see it.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: |ctx, _| ask(ctx, |buffer| DebugRequest::ShowWindow { buffer }),
@@ -157,7 +157,7 @@ pub const COMMANDS: &[Command] = &[
         doc: "Go to the call or the thread on this line of the debugger's window, or open or close the value, or the calls outside the project.",
         args: ArgSpec::None,
         reach: Reach::Person,
-        run: visit,
+        run: |ctx, _| on_row(ctx, |buffer, row| DebugRequest::Visit { buffer, row }),
         state: None,
     },
     Command {
@@ -190,6 +190,41 @@ pub const COMMANDS: &[Command] = &[
         args: ArgSpec::None,
         reach: Reach::Person,
         run: |ctx, _| ask(ctx, |buffer| DebugRequest::TurnThreads { buffer }),
+        state: None,
+    },
+    Command {
+        name: "debug-look",
+        doc: "Show the value of the name under the cursor, in the program that stands under the debugger.\n\nWith the cursor on `price` in `cart.price` it is that of `cart.price`; with text selected, that of the text. It only looks, and runs nothing of the program: what needs a call or a sum is for `debug-work-out`. The value gets a row below the variables in the debugger's window, and is looked at again at each stop. There `RET` opens it, and `d` takes it away. With no such window on the screen the value shows in the echo area. In a Rust program a way through a reference, such as `item.price`, is followed as LLDB writes it, `item->price`. Agents never see it.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: |ctx, _| ask(ctx, |buffer| DebugRequest::Look { buffer }),
+        state: None,
+    },
+    Command {
+        name: "debug-work-out",
+        doc: "Work out an expression in the program that stands under the debugger, such as `total * 2`.\n\nThis can run the program's code and change what it holds. It is done once, by this key alone: at the next stop its row in the debugger's window is dim until `g` on it works it out again, and `d` takes it away. While it is worked out the program does not step; `debug-quit` ends one that hangs. LLDB reads an expression in a Rust program as C++, so sums, comparisons and plain functions work, and methods do not. What you type is not kept when oso ends or restarts, and does not go with `@variables`.",
+        args: ArgSpec::Text {
+            prompt: "Work out in the program: ",
+            history: "debug-work-out",
+        },
+        reach: Reach::Person,
+        run: work_out,
+        state: None,
+    },
+    Command {
+        name: "debug-ask-again",
+        doc: "In the debugger's window, ask again for the value on this line that `debug-look` or `debug-work-out` asked for.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: |ctx, _| on_row(ctx, |buffer, row| DebugRequest::AskAgain { buffer, row }),
+        state: None,
+    },
+    Command {
+        name: "debug-forget-value",
+        doc: "In the debugger's window, take away the value on this line that `debug-look` or `debug-work-out` asked for.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: |ctx, _| on_row(ctx, |buffer, row| DebugRequest::Forget { buffer, row }),
         state: None,
     },
     Command {
@@ -303,8 +338,19 @@ fn ask(
     Ok(())
 }
 
-/// `RET` in the debugger's window: nothing elsewhere.
-fn visit(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+fn work_out(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    let text = answer(ctx)?;
+    if text.trim().is_empty() {
+        return Err(CommandError::new("No expression was typed"));
+    }
+    ask(ctx, |buffer| DebugRequest::WorkOut { buffer, text })
+}
+
+/// Asks for what a key does on a line of the debugger's window: nothing elsewhere.
+fn on_row(
+    ctx: &mut Ctx<'_>,
+    request: impl FnOnce(BufferId, usize) -> DebugRequest,
+) -> Result<(), CommandError> {
     super::not_in_prompt(ctx)?;
     let (window, shown) = ctx.editor.current();
     if shown.mode() != Mode::Debug {
@@ -314,7 +360,7 @@ fn visit(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
         .offset_to_point(window.selections.primary().cursor)
         .row;
     let buffer = window.buffer();
-    (ctx.editor).request_debug(DebugRequest::Visit { buffer, row });
+    ctx.editor.request_debug(request(buffer, row));
     Ok(())
 }
 

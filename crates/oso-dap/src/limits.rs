@@ -27,13 +27,15 @@ pub const TYPE_BYTES_MAX: usize = 1 << 10;
 pub const VALUE_BYTES_MAX: usize = 4 << 10;
 /// The most bytes shown of what an adapter says for the person: why it failed or stopped.
 pub const WORDS_BYTES_MAX: usize = 4 << 10;
+/// The most bytes of an expression that the person asks the value of.
+pub const EXPRESSION_BYTES_MAX: usize = 1 << 10;
 /// The longest path read of a source; a longer one is no path.
 pub const PATH_BYTES_MAX: usize = 4 << 10;
 
 /// The most files whose breakpoints a session holds.
 pub const FILES_MAX: usize = 1000;
 /// The most questions about a stop that wait for their answers at once.
-pub const ASKS_MAX: usize = 32;
+pub const ASKS_MAX: usize = 64;
 /// The most messages that wait to be written; past it the adapter does not read, and the session ends.
 pub const WRITES_MAX: usize = 2048;
 /// The most messages read that the session has not looked at yet; the reader then waits, and so does

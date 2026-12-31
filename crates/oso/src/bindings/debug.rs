@@ -19,6 +19,10 @@ pub const CALLS: &[(&str, &str)] = &[
     ("u", "debug-up"),
     ("j", "debug-down"),
     ("t", "debug-toggle-threads"),
+    ("e", "debug-look"),
+    ("x", "debug-work-out"),
+    ("g", "debug-ask-again"),
+    ("d", "debug-forget-value"),
     ("o", "debug-toggle-output"),
     ("q", "quit-window"),
 ];

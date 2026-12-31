@@ -390,11 +390,11 @@ impl App {
                     text += &format!("(oso refused what the debugger asked for: {what})\n");
                 }
                 News::Told(told) => match told.answer {
-                    Answer::Failed(_) if !is_said(told.order) => heard.push(told),
+                    Answer::Failed(_) if !is_said(&told.order) => heard.push(told),
                     Answer::Failed(why) => {
                         // The program stands where it did, so the next key counts.
                         live.left = live.left.filter(|left| *left != told.stop);
-                        refused |= is_step(told.order);
+                        refused |= is_step(&told.order);
                         failed = Some(oso_dap::limits::shown(&why, 1024));
                     }
                     _ => heard.push(told),

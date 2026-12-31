@@ -16,6 +16,14 @@ fn launch() -> Launch {
         .unwrap_or_else(|_| panic!("a name"))
 }
 
+fn value(how: How) -> Ask {
+    Ask::Evaluate {
+        frame: 4,
+        text: Expression::new(" `id` a->b ").unwrap(),
+        how,
+    }
+}
+
 /// Every request there is.
 fn all() -> Vec<Ask> {
     let file = FileBreakpoints::new(&absolute("a.rs").unwrap(), &[0, 9])
@@ -38,6 +46,8 @@ fn all() -> Vec<Ask> {
         Ask::StepOut { thread: 1 },
         Ask::Pause { thread: 1 },
         Ask::Disconnect,
+        value(How::Look),
+        value(How::WorkOut),
     ]
 }
 
@@ -60,7 +70,9 @@ fn a_request_has_its_number_its_name_and_its_arguments() {
             "stepIn",
             "stepOut",
             "pause",
-            "disconnect"
+            "disconnect",
+            "evaluate",
+            "evaluate"
         ]
     );
     for ask in all() {
@@ -89,6 +101,31 @@ fn a_request_has_its_number_its_name_and_its_arguments() {
     );
     assert_eq!(of(8), json!({"threadId": 1}));
     assert_eq!(of(13)["terminateDebuggee"], true);
+}
+
+#[test]
+fn an_expression_is_looked_at_or_worked_out_and_never_a_command() {
+    for (how, context) in [(How::Look, "hover"), (How::WorkOut, "watch")] {
+        assert_eq!(
+            said(&value(how))["arguments"],
+            json!({"expression": "`id` a->b", "frameId": 4, "context": context})
+        );
+    }
+    let long = "a".repeat(EXPRESSION_BYTES_MAX);
+    assert_eq!(Expression::new(&long).unwrap().as_str(), long);
+    for bad in [
+        "",
+        " \t",
+        "a\nb",
+        "a\rb",
+        "a\0",
+        "a\u{2028}b",
+        &(long + "a"),
+    ] {
+        assert!(Expression::new(bad).is_none(), "{bad:?}");
+    }
+    let shown = format!("{:?}", Expression::new("token").unwrap());
+    assert!(!shown.contains("token"), "{shown}");
 }
 
 #[test]

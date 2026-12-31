@@ -31,9 +31,10 @@ use oso_platform::process::Executable;
 use serde_json::Value;
 
 use crate::answer::{
-    self, Frames, OutputKind, Placed, Scope, Stopped, Thread, Variables, frames, scopes, variables,
+    self, Frames, OutputKind, Placed, Scope, Stopped, Thread, Variable, Variables, frames, scopes,
+    variables,
 };
-use crate::ask::{Ask, FileBreakpoints, Launch};
+use crate::ask::{Ask, Expression, FileBreakpoints, How, Launch};
 use crate::limits::{ANSWER_WAIT, END_WAIT, INITIALIZE_WAIT};
 
 use ending::Processes;
@@ -115,7 +116,7 @@ pub enum Over {
 }
 
 /// What a person asks at a stop, or of a running program.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Order {
     Continue {
         thread: i64,
@@ -146,17 +147,34 @@ pub enum Order {
         of: i64,
         from: u32,
     },
+    /// The value of `text` in the call `frame`. While one is worked out, the program goes on by nothing else.
+    Evaluate {
+        frame: i64,
+        text: Expression,
+        how: How,
+    },
 }
 
 impl Order {
     /// Whether the program goes on by it.
-    fn moves(self) -> bool {
+    fn moves(&self) -> bool {
         self.ask().is_some_and(|ask| ask.runs())
     }
 
+    /// Whether the program may run for it, though it stands where it did after.
+    fn works_out(&self) -> bool {
+        matches!(
+            self,
+            Self::Evaluate {
+                how: How::WorkOut,
+                ..
+            }
+        )
+    }
+
     /// Its request. A pause has none, as it needs a thread first.
-    fn ask(self) -> Option<Ask> {
-        Some(match self {
+    fn ask(&self) -> Option<Ask> {
+        Some(match *self {
             Self::Continue { thread } => Ask::Continue { thread },
             Self::Next { thread } => Ask::Next { thread },
             Self::StepIn { thread } => Ask::StepIn { thread },
@@ -166,19 +184,36 @@ impl Order {
             Self::Frames { thread, from } => Ask::Frames { thread, from },
             Self::Scopes { frame } => Ask::Scopes { frame },
             Self::Variables { of, from } => Ask::Variables { of, from },
+            Self::Evaluate {
+                frame,
+                ref text,
+                how,
+            } => Ask::Evaluate {
+                frame,
+                text: text.clone(),
+                how,
+            },
         })
     }
 
     /// Its answer, `None` for one that says nothing more than that it was done.
-    fn answer(self, body: &Value) -> Option<Answer> {
+    fn answer(&self, body: &Value) -> Option<Answer> {
         let read = match self {
             Self::Threads => answer::threads(body).map(Answer::Threads),
             Self::Frames { .. } => frames(body).map(Answer::Frames),
             Self::Scopes { .. } => scopes(body).map(Answer::Scopes),
             Self::Variables { .. } => variables(body).map(Answer::Variables),
+            Self::Evaluate { text, .. } => {
+                answer::evaluated(text.as_str(), body).map(Answer::Value)
+            }
             _ => return None,
         };
-        Some(read.unwrap_or_else(|_| Answer::Failed("the adapter's answer has no list".into())))
+        let without = if matches!(self, Self::Evaluate { .. }) {
+            "the adapter's answer has no value"
+        } else {
+            "the adapter's answer has no list"
+        };
+        Some(read.unwrap_or_else(|_| Answer::Failed(without.into())))
     }
 }
 
@@ -189,6 +224,7 @@ pub enum Answer {
     Frames(Frames),
     Scopes(Vec<Scope>),
     Variables(Variables),
+    Value(Variable),
     /// It was not done, and why.
     Failed(String),
 }

@@ -899,7 +899,9 @@ features beyond the browser (T11).
     - oso's own is built into oso and written to a private directory of oso's, `debug/rust`. It is compared again just before each start and put right if it differs. A link there is replaced, not followed.
   - **LLDB looks for no value's real type,** as that let a program hang, unless `real-types` says so for a project. Each start then says it.
   - **LLDB** takes no script from a program's debug information, and downloads none. The person's own `~/.lldbinit` is read.
-    oso sends no expression.
+    **An expression runs code in the program,** with the person's rights, so it goes only by the person's own key, one at a time, and never by itself.
+    A look at a named value goes again at each stop. It is sent in the one way of the protocol for which LLDB ran nothing of a program in a trial of 2026-12-31, and is refused where the adapter does not offer that way.
+    No text goes in the way in which LLDB would take it as a command. One from a file that may hold secrets is not sent. What is typed is in memory alone: no log, no agent and no restart gets it.
   - **What the program prints, where it stops and what called it is told to no agent:** the output's buffer and the one of the
     calls are withheld, and so is what the echo area says of a stop. A stop moves the cursor, which an agent can see. A path that the
     adapter names opens by itself only if it is a regular file under the root. One outside it opens only when the person goes to
@@ -3353,6 +3355,7 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     ([ADR 0371](adr/0371-a-debugger.md)). **A value can be a secret, oso cannot tell, and what goes reaches the model's maker.**
     - It goes only by a name in the person's own message, under the rule above. The person is told the place, how many values go
       and the outer ones' names, never a value. If the program went on or a value changed since, the send stops.
+    - An expression that the person typed does not go, nor its value: only what they looked at by its name or by a selection in a file.
     - Only what is open in the window goes: at most 100 values and 100 calls, 200 characters of each name and value. Calls outside the
       project are counted. Nothing goes while the program runs or a value is asked for.
     - Names and values are the program's, which can hold text written to steer the agent. They go in a fence, with control, bidi and

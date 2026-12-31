@@ -17,7 +17,7 @@ use crate::limits::{
     VALUE_BYTES_MAX, VARIABLES_MAX, WORDS_BYTES_MAX, shown,
 };
 
-/// An answer with no list where the protocol has one.
+/// An answer with no list, or no value, where the protocol has one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NoList;
 
@@ -28,6 +28,8 @@ pub struct Able {
     pub configuration_done: bool,
     /// It tells a stack in parts, and how long it is.
     pub stack_in_parts: bool,
+    /// It can look at the value of a text and run nothing for it.
+    pub looks: bool,
 }
 
 impl Able {
@@ -40,6 +42,7 @@ impl Able {
                 "supportsConfigurationDoneRequest",
             ),
             (&mut self.stack_in_parts, "supportsDelayedStackTraceLoading"),
+            (&mut self.looks, "supportsEvaluateForHovers"),
         ] {
             if let Some(able) = told[name].as_bool() {
                 *field = able;
@@ -228,6 +231,23 @@ pub fn variables(body: &Value) -> Result<Variables, NoList> {
         cut: body["variables"]
             .as_array()
             .is_some_and(|all| all.len() > told.len()),
+    })
+}
+
+/// The value of the expression `name`.
+///
+/// # Errors
+///
+/// [`NoList`] if the answer has none.
+pub fn evaluated(name: &str, body: &Value) -> Result<Variable, NoList> {
+    if !body["result"].is_string() {
+        return Err(NoList);
+    }
+    Ok(Variable {
+        name: shown(name, NAME_BYTES_MAX),
+        value: words(&body["result"], VALUE_BYTES_MAX).unwrap_or_default(),
+        kind: words(&body["type"], TYPE_BYTES_MAX),
+        holds: holds(body),
     })
 }
 

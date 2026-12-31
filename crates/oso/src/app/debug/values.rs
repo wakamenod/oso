@@ -14,11 +14,16 @@ use std::collections::{HashMap, HashSet};
 
 use oso_core::syntax::Highlight;
 use oso_dap::answer::{Scope, Variable, Variables};
+use oso_dap::session::Order;
 
 use super::names::readable;
 use super::stack::{Row, Shown};
 
 mod listed;
+mod route;
+mod wanted;
+
+pub(super) use wanted::{Place, Wanted};
 
 /// The most values kept of one call.
 const MAX_VALUES: usize = 2000;
@@ -26,6 +31,8 @@ const MAX_VALUES: usize = 2000;
 const MAX_DEPTH: usize = 32;
 /// The most values opened again by themselves at a stop; more questions than the session holds are lost.
 const MAX_AGAIN: usize = 24;
+/// The same for a value that a key asked for.
+const MAX_AGAIN_OF_ONE: usize = 3;
 /// The widest names after which the values still stand in one column.
 const NAME_CELLS: usize = 16;
 
@@ -49,6 +56,13 @@ pub(super) struct Of {
 pub(super) struct Ask {
     pub of: i64,
     pub from: u32,
+}
+
+impl Ask {
+    pub(super) fn order(self) -> Order {
+        let Self { of, from } = self;
+        Order::Variables { of, from }
+    }
 }
 
 /// What is known of the parts of a value.
@@ -110,6 +124,8 @@ pub(super) struct Values {
     /// Whether what came of `coming` is shown though some is missing.
     late: bool,
     open: HashSet<(String, Way)>,
+    /// Whether they are one value that a key asked for, with its parts.
+    one: bool,
     /// The values known of each call at this stop, and at the one before.
     now: HashMap<Of, HashMap<Way, String>>,
     before: HashMap<Of, HashMap<Way, String>>,
@@ -118,6 +134,15 @@ pub(super) struct Values {
 impl Tree {
     fn waits(&self) -> bool {
         !self.told || self.nodes.iter().any(|node| node.parts == Parts::Asked)
+    }
+
+    /// The node that waits for the parts asked for with `ask`.
+    fn node_for(&self, ask: Ask) -> Option<usize> {
+        self.nodes.iter().position(|node| {
+            node.parts == Parts::Asked
+                && node.holds == Some(ask.of)
+                && node.children.len() == ask.from as usize
+        })
     }
 
     /// Whether there is something to show: the first scope that was asked for.
@@ -202,6 +227,14 @@ impl Tree {
 }
 
 impl Values {
+    /// For one value that a key asks for.
+    pub(super) fn of_one() -> Self {
+        Self {
+            one: true,
+            ..Self::default()
+        }
+    }
+
     /// The program stands anew: what was known is of the stop before.
     pub(super) fn stopped(&mut self) {
         self.keep_known();
@@ -310,22 +343,28 @@ impl Values {
         asks
     }
 
+    /// Whether the parts asked for with `ask` are still to come.
+    pub(super) fn waits_for(&self, ask: Ask) -> bool {
+        let shown = self.shown.as_ref().filter(|_| self.fresh);
+        (self.coming.iter().chain(shown)).any(|tree| tree.node_for(ask).is_some())
+    }
+
     /// The parts asked for with `ask`, or why there are none. What to ask for next.
     pub(super) fn parts(&mut self, ask: Ask, told: Result<Variables, String>) -> Vec<Ask> {
         // The numbers of an earlier stop may be used again.
         let shown = self.shown.as_mut().filter(|_| self.fresh);
         let trees = [self.coming.as_mut(), shown];
-        let waits = |node: &Node| {
-            node.parts == Parts::Asked
-                && node.holds == Some(ask.of)
-                && node.children.len() == ask.from as usize
-        };
-        let found = (trees.into_iter().flatten())
-            .find_map(|tree| Some((tree.nodes.iter().position(waits)?, tree)));
+        let found =
+            (trees.into_iter().flatten()).find_map(|tree| Some((tree.node_for(ask)?, tree)));
         let Some((at, tree)) = found else {
             return Vec::new();
         };
         let mut asks = Vec::new();
+        let most = if self.one {
+            MAX_AGAIN_OF_ONE
+        } else {
+            MAX_AGAIN
+        };
         match told {
             Err(why) => tree.nodes[at].parts = Parts::Failed(why),
             Ok(told) => {
@@ -334,7 +373,7 @@ impl Values {
                 for nth in ask.from as usize..tree.nodes[at].children.len() {
                     let child = tree.nodes[at].children[nth];
                     let open = (tree.of.name.clone(), tree.nodes[child].way.clone());
-                    if tree.again < MAX_AGAIN && self.open.contains(&open) {
+                    if tree.again < most && self.open.contains(&open) {
                         tree.again += 1;
                         asks.extend(tree.ask(child));
                     }
@@ -429,6 +468,7 @@ impl Values {
         let drawing = Drawing {
             tree,
             dim: self.dim,
+            item: None,
         };
         for (nth, scope) in tree.scopes.iter().enumerate() {
             // The first scope's values stand without its name, as they are what one looks for.
@@ -445,6 +485,8 @@ impl Values {
 struct Drawing<'a> {
     tree: &'a Tree,
     dim: bool,
+    /// The number, the name and the note of the row that a key asked for, if it is one's.
+    item: Option<(usize, &'a str, &'a str)>,
 }
 
 impl Drawing<'_> {
@@ -467,7 +509,11 @@ impl Drawing<'_> {
         match &node.parts {
             Parts::Asked => quiet("asking\u{2026}", Row::Words),
             Parts::Failed(why) => quiet(&format!("not known: {why}"), Row::Words),
-            Parts::Open if node.more => quiet("more\u{2026}", Row::MoreValues(at)),
+            Parts::Open if node.more => {
+                let more =
+                    (self.item).map_or(Row::MoreValues(at), |(of, ..)| Row::MoreAsked(of, at));
+                quiet("more\u{2026}", more);
+            }
             Parts::Open if node.full => quiet("no more are kept", Row::Words),
             Parts::Open if node.children.is_empty() => quiet("nothing here", Row::Words),
             Parts::Open | Parts::Closed => {}
@@ -491,7 +537,10 @@ impl Drawing<'_> {
         } else {
             shown.word(" ", None);
         }
-        let name = if node.name.is_empty() {
+        let asked = self.item.filter(|_| depth == 0);
+        let name = if let Some((_, name, _)) = asked {
+            name
+        } else if node.name.is_empty() {
             "(no name)"
         } else {
             &node.name
@@ -507,7 +556,10 @@ impl Drawing<'_> {
             shown.word(&" ".repeat(gap), None);
             shown.word(words, face(Some(of)));
         }
-        shown.end(Row::Value(at));
+        if let Some((.., note)) = asked.filter(|(.., note)| !note.is_empty()) {
+            shown.word(&format!("  ({note})"), quiet);
+        }
+        shown.end((self.item).map_or(Row::Value(at), |(of, ..)| Row::Asked(of, at)));
         if node.parts != Parts::Closed {
             self.under(shown, at, depth + 1);
         }
