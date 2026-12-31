@@ -416,6 +416,18 @@ fn asked_last(flow: &Flow, command: &str, times: usize, key: &str) -> Value {
     }
 }
 
+/// Goes from the code to the row of `cart` in the window of the calls, once it is drawn: that the debugger was
+/// asked for the variables does not say that they are there. The rows: the state, the stack's four, `Variables`,
+/// `a`, and `cart`.
+#[track_caller]
+fn to_cart(app: &mut App) {
+    app.send_keys("C-x o M-<");
+    app.wait_for("the row of `cart`", |state| {
+        (state["text"]["rows"][7].as_str()).is_some_and(|row| row.contains("cart"))
+    });
+    app.send_keys("C-n C-n C-n C-n C-n C-n C-n");
+}
+
 /// At a stop the call's first scope is asked for and no slow one, a value's parts only once it is opened, and
 /// again at the next stop; a caller's values as one goes to it; and a thread chosen is the one stepped.
 #[test]
@@ -428,8 +440,8 @@ fn values_are_asked_for_as_they_are_opened_and_a_chosen_thread_is_stepped() {
     assert_eq!(asked_last(&flow, "variables", 1, "variablesReference"), 1);
     beside_is(&mut app, "*debug: proj-debug*");
 
-    // Its rows: the state, the stack's four, `Variables`, `a`, and `cart`.
-    app.send_keys("C-x o M-< C-n C-n C-n C-n C-n C-n C-n RET");
+    to_cart(&mut app);
+    app.send_keys("RET");
     assert_eq!(asked_last(&flow, "variables", 2, "variablesReference"), 20);
     app.send_keys("u");
     assert_eq!(asked_last(&flow, "scopes", 2, "frameId"), 3);
@@ -524,7 +536,8 @@ fn a_step_refused_late_leaves_the_window_as_it_was() {
     };
 
     // On `cart`, whose parts are told only once the step was asked for.
-    app.send_keys("C-x o M-< C-n C-n C-n C-n C-n C-n C-n RET n");
+    to_cart(&mut app);
+    app.send_keys("RET n");
     asked(20, 2);
 
     // Nothing is on its way at the second step. The closed scope below can be opened after it.
@@ -586,7 +599,8 @@ fn a_stop_goes_to_a_session_by_name_and_not_once_the_program_ended() {
     asked_last(&flow, "variables", 1, "variablesReference");
     beside_is(&mut app, "*debug: proj-debug*");
     // `cart` is opened, and the one in it is not.
-    app.send_keys("C-x o M-< C-n C-n C-n C-n C-n C-n C-n RET");
+    to_cart(&mut app);
+    app.send_keys("RET");
     assert_eq!(asked_last(&flow, "variables", 2, "variablesReference"), 20);
     app.send_keys("C-x o");
     flow.stands(&mut app, 2);
