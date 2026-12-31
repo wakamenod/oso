@@ -74,6 +74,7 @@ impl App {
                 // The size it had: a window of another size resizes it, and the program
                 // redraws.
                 hosted.sized = Some(size);
+                hosted.carried = terminal.pid;
             }
             let adopt = Adopt {
                 state: Vec::new(),
@@ -132,7 +133,7 @@ impl App {
 
     /// Restores the terminal of `buffer` from `adopt` and `text`, its state in base64, on a
     /// thread: decoding and the engine's restore cost more than a frame.
-    fn restore_terminal(&self, buffer: BufferId, mut adopt: Adopt, text: Rope) {
+    fn restore_terminal(&mut self, buffer: BufferId, mut adopt: Adopt, text: Rope) {
         let waker = self.waker.clone();
         let ready = self.waker.clone();
         let spawned = std::thread::Builder::new()
@@ -155,6 +156,9 @@ impl App {
             });
         if spawned.is_err() {
             log::warn!("restart: no thread to restore a carried terminal");
+            if let Some(hosted) = self.terminals.map.get_mut(buffer) {
+                hosted.carried = None;
+            }
         }
     }
 

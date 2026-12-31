@@ -31,6 +31,9 @@ const WAITING_MAX: usize = 256;
 pub(crate) struct Hosted {
     /// Its thread, once the start thread handed it over; `None` before, and after the end.
     pub terminal: Option<Terminal>,
+    /// The process of a terminal carried over a restart, as the state named it, until its thread
+    /// has restored it and says the process itself: until its first snapshot.
+    pub carried: Option<u32>,
     pub grid: Grid,
     /// The window whose size the PTY takes: the last that selected it (ADR 0120), or the
     /// review layout's window below the slot it was lent to (ADR 0169).
@@ -100,6 +103,7 @@ impl Hosted {
     fn new() -> Hosted {
         Hosted {
             terminal: None,
+            carried: None,
             grid: Grid::default(),
             owner: None,
             lent_from: None,
@@ -157,10 +161,18 @@ impl Hosted {
             return None;
         }
         let snapshot = self.terminal.as_ref().and_then(Terminal::take_snapshot);
-        if snapshot.is_none() {
-            self.ready = false;
+        match snapshot {
+            Some(_) => self.carried = None,
+            None => self.ready = false,
         }
         snapshot
+    }
+
+    /// The program's process while it runs and is not reaped, as its thread has it; of a carried
+    /// terminal that is not back yet, as the state named it.
+    pub(crate) fn child(&self) -> Option<u32> {
+        let said = self.terminal.as_ref().and_then(Terminal::pid);
+        said.or_else(|| self.carried.filter(|_| self.ended.is_none()))
     }
 
     /// Gives the PTY `size` once it runs, if it differs from the size it has. Before it
@@ -883,5 +895,69 @@ mod tests {
             hosted.take_ready().is_some(),
             "the snapshot sent before the hand-over"
         );
+    }
+
+    /// A carried terminal's process is the one the state named until its thread says it, and none
+    /// once it ended or could not be restored.
+    #[cfg(unix)]
+    #[test]
+    fn a_carried_terminal_has_the_process_named_until_its_thread_says_it() {
+        use std::sync::mpsc::{Receiver, channel};
+        use std::time::Duration;
+
+        use oso_term::{Adopt, Encoding, Palette, Rgb, Terminal};
+
+        fn adopt(state: &[u8]) -> (Terminal, Receiver<()>) {
+            let (tx, woken) = channel();
+            let adopt = Adopt {
+                state: state.to_vec(),
+                encoding: Encoding::Escapes,
+                size: Size {
+                    rows: 6,
+                    columns: 40,
+                    width: 0,
+                    height: 0,
+                },
+                scrollback: 100,
+                palette: Palette {
+                    foreground: Rgb::default(),
+                    background: Rgb::default(),
+                    cursor: None,
+                    ansi: [Rgb::default(); 16],
+                },
+                pid: Some(77),
+                started: None,
+            };
+            let wake = Box::new(move || {
+                let _ = tx.send(());
+            });
+            (Terminal::adopt(adopt, wake).unwrap(), woken)
+        }
+
+        let (a, _) = ids();
+        let mut terminals = Terminals::default();
+        let hosted = terminals.add(a);
+        assert_eq!(hosted.child(), None, "nothing named, nothing started");
+        hosted.carried = Some(77);
+        assert_eq!(hosted.child(), Some(77), "not installed yet");
+
+        let (terminal, woken) = adopt(b"one");
+        hosted.install(terminal);
+        assert_eq!(hosted.child(), Some(77), "installed");
+        woken.recv_timeout(Duration::from_secs(30)).unwrap();
+        assert!(hosted.take_ready().is_some());
+        assert_eq!(hosted.carried, None);
+        assert_eq!(hosted.child(), Some(77), "as its thread says");
+
+        // Its thread lets the process go: what the state named does not bring it back.
+        hosted.terminal.as_ref().unwrap().abandon();
+        woken.recv_timeout(Duration::from_secs(30)).unwrap();
+        assert_eq!(hosted.child(), None);
+
+        let hosted = terminals.restart(a);
+        assert_eq!(hosted.child(), None, "started over");
+        hosted.carried = Some(77);
+        hosted.ended = Some("failed".to_owned());
+        assert_eq!(hosted.child(), None, "not restored");
     }
 }
