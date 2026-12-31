@@ -255,6 +255,9 @@ impl Reader<'_> {
 
     /// Reads a piece of OCaml behind an opening of `open` bytes, to `close`.
     fn piece(&mut self, open: usize, close: &[u8]) {
+        // No OCaml stands between `rule` and its name. A name that still waited would begin an item from before this piece,
+        // though the item at hand may have ended behind it.
+        self.waits = Waits::Nothing;
         self.at += open;
         let from = self.at;
         let mut depth = 0_usize;

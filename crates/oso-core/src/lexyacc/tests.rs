@@ -183,6 +183,31 @@ fn what_nothing_closes_holds_the_rest() {
     assert_eq!(texts("%{ a } %} b", &found.code), [" a } "]);
 }
 
+/// The OCaml behind the piece ended the item before it, and the name behind both then began one that starts within that.
+#[test]
+fn a_piece_of_ocaml_ends_the_wait_for_a_name() {
+    let names = |text, file| -> Vec<_> {
+        let found = read(text, file);
+        (found.items.iter())
+            .map(|item| (&text[item.name.clone()], &text[item.range.clone()]))
+            .collect()
+    };
+    let text = "let x%}rule %{\"\"%}{%}a:";
+    assert_eq!(
+        names(text, File::Lexer),
+        [("x", "let x%}rule %{\"\"%}")],
+        "{text}"
+    );
+    for text in [
+        "%%\na: B\n%inline { c } d",
+        "%%\na: B\n%public %{ c %} d",
+        "%%\na: B\nlet { c } d",
+    ] {
+        let whole = &text["%%\n".len()..];
+        assert_eq!(names(text, File::Parser), [("a", whole)], "{text}");
+    }
+}
+
 /// Each crafted text is one long line, or lines, of what may be looked at more than once.
 #[test]
 fn a_crafted_text_costs_its_length() {
