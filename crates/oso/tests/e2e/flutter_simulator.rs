@@ -102,9 +102,13 @@ fn choose_the_phone(app: &mut App) {
 
 /// Waits until the pane, in the other window, has a live picture.
 fn is_live(app: &mut App) {
+    pane_says(app, "iPhone 17 is live.");
+}
+
+fn pane_says(app: &mut App, wanted: &str) {
     app.send_keys("C-x o");
-    app.wait_for("the device on", |state| {
-        state["text"].to_string().contains("iPhone 17 is live.")
+    app.wait_for(&format!("{wanted:?} in the pane"), |state| {
+        state["text"].to_string().contains(wanted)
     });
     app.send_keys("C-x o");
 }
@@ -170,16 +174,20 @@ fn what_ends_the_wait_for_a_simulator_leaves_the_app_not_run() {
     };
     let goes_on = || fs::remove_file(flow.scratch.path().join("boot-waits")).expect("it waits");
     let ended = "app is not run: the wait for iPhone 17 ended";
+    // Each part ends with the pane's word that its boot is over: one still under way would write
+    // that the iPhone is on after the next part wrote that it is off.
 
     waits(&mut app);
     app.send_keys("C-g");
     echo_is(&mut app, ended);
+    pane_says(&mut app, "iPhone 17 is still turning on.");
     goes_on();
 
     waits(&mut app);
     app.send_keys(&format!("M-x {} RET", typing("flutter-quit")));
     echo_is(&mut app, "The app is not started");
     goes_on();
+    is_live(&mut app);
 
     waits(&mut app);
     app.send_keys(&format!("M-x {} RET", typing("untrust-project")));
