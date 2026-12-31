@@ -1285,6 +1285,31 @@ features beyond the browser (T11).
   time. It ends when the person ends it, the buffer is killed, the device goes off, the agent leaves, the channel
   stops, and at a restart. Each loan and its end is a row in `*Device log*`, withheld from agents, with the agent's
   name, the device's, and nothing of what it shows. An agent cannot ask for a loan.
+- **An agent asks for a device** ([ADR 0382](adr/0382-an-agent-asks-for-a-device.md)). **Decided, not built yet:** until its
+  steps are, no agent can ask, and what is said here of `simctl`, the live picture and lending holds as it stands.
+  - `device_ask` is for a session that oso hosts, its connection proven, and for no agent from outside oso. The person gets one
+    question. It names the session and the device, cleaned, with no word of the agent's, and says what a loan lets the agent
+    see and do, accounts signed in there and what is typed there included. `y` lends the device to look, `A` to act as well,
+    `d` chooses another device and asks again, `n` refuses, and `C-g` puts the question off. Only then does oso turn the device
+    on if it is off, show it and lend it. Before the yes it only reads the list of devices.
+  - The question waits until the person goes to it, takes its answer from their keys in the window alone, and is not asked if the
+    window would cut it. At the yes oso looks again whether the agent is connected and the device is there and not lent. No
+    setting skips the question, no yes is remembered, and an orchestrator can neither answer it nor ask for a worker.
+  - `simctl` then starts for an agent too: for the list as it asks, and for a boot only after the yes. The live picture's helper
+    starts also for a device whose buffer an agent's ask opened, once the person agreed. No project or file starts either.
+  - The loan begins at the yes, before the device is on, and ends as any other. It also ends if the boot fails, takes longer than
+    180 s, or the person stops waiting for it. The device stays on after the loan. oso shuts down one that it turned on only
+    after a question, and an agent shuts none down.
+  - **After `n` that session gets no question again,** for no device, until the person lends it one by hand. A session has at
+    most 5 such questions an hour, and one waits at a time. Both are kept by session and not by connection, in memory only.
+  - **What an agent learns:** no list of devices. A name or a UDID that does not exist and one lent to another agent get the same
+    words, `No free simulator has that name`. After a yes it gets the device's name, system and UDID.
+  - **`device_ask` and `device_look` run without a question of the agent's own program,** by a rule that oso passes to each session it
+    hosts. What checks `device_ask` is oso's own question, each time. What checks `device_look` is the loan, as the look begins and
+    again before the answer goes out. `device_act` gets no such rule.
+  - **What is left:** a question that waits or was refused tells the agent that a free device has the name it gave. A person who
+    says yes without reading lends what is signed in there. A restart of oso forgets an `n`, and an agent can restart oso
+    only with the person's yes or where their configuration lets it. An agent that may start sessions can have a new one ask. One with a shell can run `simctl` itself, for the list and for a boot.
 - **Looking at a lent device** (ADR 0357, step 7) is the tool `device_look`. It gives the picture, without hint
   letters, and the elements with their kinds, places and names, to the connection that has the loan and to no other: one
   without a loan is told only that none is lent to it. A loan that ends during a look gives nothing. **The agent

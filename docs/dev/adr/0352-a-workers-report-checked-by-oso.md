@@ -1,6 +1,6 @@
 # 0352. A worker's report, checked by oso
 
-- Status: Accepted (the author, 2026-12-27). Its steps are built, step 7 with ADR 0341's step 9. Not built: the word in
+- Status: Accepted (the author, 2026-12-27), amended by 0382 (two device tools run unasked too, 2026-12-31). Its steps are built, step 7 with ADR 0341's step 9. Not built: the word in
   the workers strip, as ADR 0307's strip is not there yet.
 - Date: 2026-12-27
 

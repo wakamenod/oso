@@ -1,0 +1,180 @@
+# 0382. An agent asks for a device
+
+- Status: Accepted (the author, 2026-12-31). Nothing of it is built yet
+- Date: 2026-12-31
+
+## Context
+
+An agent that builds an iOS app can look at a simulator and act on it only after the person ran `device-open`, chose a
+device, pressed `a`, chose the agent and answered ([ADR 0357](0357-a-device-pane.md), steps 7 and 8). The agent cannot ask
+for it. With a shell it can boot a simulator itself, but not show it in oso.
+
+## Decision
+
+The author chose, on 2026-12-31:
+
+- **The form:** the agent asks, and one answer of the person's, `y` to look or `A` to look and act, turns the device on if
+  it is off, shows it and lends it. `n` refuses. An agent never opens a device without that question.
+- The device shows in the space of the agent's session, also when that space is not in front.
+- The person turns it off, as any device that oso turned on.
+- `device_ask` and `device_look` run without a question of the agent's own program.
+- `n` holds for that session the whole time, until the person lends it a device by hand.
+
+The rest is this design's. ADR 0357 holds for all that is not said here.
+
+### The tool
+
+- **`device_ask`**, on macOS only, listed with the tools that act. It takes `device`, which may be left out: a name as Xcode
+  lists it, `iPhone 17` or `iPhone 17 [iOS 26.5]`, or a UDID.
+- **With none,** oso proposes a device that is not lent: the one that is on in the pane, else the one kept for the Flutter
+  package of the session's directory. If there is neither, the answer is `Name a device`.
+- **It answers once,** when the device is on or the ask has failed. The call is held while the person has not answered, and
+  then for the boot, at most 180 s. The answer has the device's name, system and UDID, what it is lent for, whether oso
+  turned it on and whether a window shows it.
+- **Installing and starting the app stay with the agent's own shell,** for which the answer gives the UDID.
+
+### The question
+
+For a device that is off, from the session `fix-login`:
+
+> fix-login asks for iPhone 17 (iOS 26.5), which is off. Turn it on, show it and lend it? Until you end the loan, it sees
+> all the device shows: accounts signed in there and what you type there, also while its window is not shown. With A it also
+> taps and types there as you, in password fields too, while its window is shown, and oso does not ask before each act.
+> (y look, A look and act, d another device, n no)
+
+- For one that is on it begins: `fix-login asks for iPhone 17 (iOS 26.5), which is on. Show it and lend it?`
+- The names are cleaned. **No word of the agent's is in it,** as a reason it gives could mislead.
+- **`d`** opens the list of `device-open`. Then the question comes again with the device chosen, or with the same one after
+  `C-g`. So a yes is always to a device that the question names.
+- **It waits as every question of an agent's does** ([ADR 0315](0315-where-floats-appear-and-how-they-are-answered.md)): it
+  takes no key until the person goes to it with `C-c C-j`. One such question waits at a time, and another ask meanwhile is
+  told to try later.
+- **`C-g` puts it off,** and it goes on waiting. Only `n` refuses.
+- If the window would cut the question, it is not asked, and the agent is told so.
+
+### After the yes
+
+oso looks again whether the agent is connected and the device is there and not lent. Then the loan begins, before the boot,
+and the header says `lent` or `lent to act` from then on.
+
+**A session's place** is its space, or, for a session in no space, the windows there are while spaces are off. With a space in
+front, a session in no space is away, as one of another space is.
+
+| Case | What happens |
+|---|---|
+| The session's place is in front | The device shows in the other window, by `device-open`'s rule, and the cursor stays |
+| Its place is not in front | It shows beside the session there, and the session stays selected there. The echo area says where. The agent can look, and can act once the person goes there |
+| A window shows the device already | It stays there |
+| There is no room for a window | Nothing is turned on or lent, and both are told. It is no refusal |
+| The device was on | It is shown and lent. oso does not count it as one that it turned on |
+| The boot fails | The loan ends. The agent gets `It did not turn on`, without `simctl`'s words |
+| 180 s pass, or the person ends the waiting with `C-g` | The loan ends, and the agent is told which it was. The device goes on turning on, as ADR 0357 has it |
+| The agent leaves | Its question closes, or its loan ends |
+| oso restarts | The question closes, or the loan ends. The buffer stays |
+
+**The device stays on when the loan ends.** If oso turned it on, it asks before it shuts it down, when the buffer is killed
+and once at quitting. The echo area says at the loan's end that the device is still on.
+
+### What asks before each tool
+
+The agent's own program may ask before it runs a tool, so one ask could take two answers, and each look one more. oso passes a
+rule that lets these two run, on Claude Code and on opencode, in every session that it hosts. This is the check that remains:
+
+- **`device_ask`: oso's own question, each time.** Only the person's key in the window answers it. No setting skips it, no
+  answer to it is remembered for the next, and no orchestrator can answer it or ask for a worker. Before the yes oso only reads
+  the list of devices.
+- **`device_look`: the loan.** Without one the tool gives nothing. The loan is of one device to one connection, by an answer of
+  the person's, to look or to act. oso looks at it as the look begins and again before the answer goes out. A look changes
+  nothing, there are at most two a second, and each is a row in `*Device log*`.
+- **`device_act` gets no such rule.** The agent's program asks before it as its mode says, and oso wants a loan to act.
+- In plan mode Claude Code asks all the same, as it does for `session_report`. The person's own rules in their agent's program are
+  not changed. How a rule of theirs that refuses goes together with oso's is measured before that step is accepted.
+
+### After a refusal
+
+- **A session that was refused gets no question again,** for no device, until the person lends it one by hand. The refusal is
+  kept by session, as the session tools' are, and each connection proves whose it is. So a new connection, or a session that was
+  stopped and resumed, is no new chance. Its asks are answered at once: `The person refused you a device. That is their
+  decision; they can lend you one with M-x device-lend`.
+- **A session has at most 5 questions an hour,** counted by session too. One that comes back after `d` is not counted.
+  `device_ask` also counts among the 30 calls a minute of the session tools ([ADR 0178](0178-a-rate-limit-on-the-session-tools.md)).
+- **Both are kept in memory only,** so a restart of oso forgets them, as it forgets the session tools' refusals.
+
+### What an agent learns
+
+- **It gets no list of devices.** Their names are the person's own words, and can name a client or a project.
+- **`No free simulator has that name` is the one answer** for a name or a UDID that does not exist and for one that is lent to
+  another agent, so the words do not tell the two apart.
+- `Give the system or the UDID too` says that two free devices have that name.
+- An agent that has a device already is told so before its name is looked at.
+- **What is left:** a question that waits, or was refused, tells the agent that a free device has the name it gave. After an `n`
+  it can try no further name, and before that at most 5 an hour. After a restart of oso a session that was refused can ask
+  again. An agent can restart oso only with the person's yes, or where their configuration lets it
+  ([ADR 0230](0230-agents-restart-oso-after-an-install.md)). An agent that may start sessions can have a new one ask, which is
+  asked about by its own name. One with a shell can read the whole list with `simctl`, and boot a device.
+
+### Who may ask, and what stays out
+
+- **Each session that oso hosts,** its connection proven: an orchestrator, a worker, one in no space, on Claude Code or on
+  opencode. An agent from outside oso cannot ask at first. The person can lend to it with `a`, as before.
+- **An agent never** makes, erases, deletes or installs a device, shuts one down, or turns a loan to look into one to act.
+- **Android's emulators are out at first.** oso does not start one yet ([ADR 0380](0380-an-android-emulator-in-the-device-pane.md)).
+- **The simulators of previews are out for good.** They are in a set of oso's own that the list does not read
+  ([ADR 0360](0360-previews-beside-the-code.md)).
+- `*Device log*` has a row for each ask, its answer, the boot and the end, with the session and the device.
+
+### Steps
+
+One pull request each:
+
+1. This ADR.
+2. In `oso-core`, a question of an agent's with keys of its own.
+3. `device_ask` for a device that is on: the list, the question, the loan and the limits.
+4. The boot after the yes, with its ends.
+5. A session whose place is not in front: in another space, or in none while a space is in front.
+6. The rules that let the two tools run unasked.
+
+Tests use the fake `simctl`, the fake helper and hidden flows. After step 5 it is tried once on a real simulator made for it,
+with the author's leave.
+
+## Changes to accepted ADRs
+
+Each passage stays as written. What holds now follows it, each from the step that builds it.
+
+- [ADR 0357](0357-a-device-pane.md), The whole, "A boot is always the person's command": or their yes to an agent's question.
+  Opening a file or a project still boots nothing.
+- ADR 0357, step 1, "**`C-g` while a device boots** ends only oso's waiting", and "The 180 s limit does the same": for a device an
+  agent asked for, both also end the loan.
+- ADR 0357, step 7, "**`a` in a device's buffer** (`device-lend`) asks, for a device that is live": a loan that an agent asked for
+  begins at the yes, before the device is live.
+- ADR 0357, step 7, "No agent can ask for a loan": an agent can, with `device_ask`. Only the person's answer makes one.
+- ADR 0357, step 7, "**What an agent cannot do:** touch, type, press, turn, boot, shut down, erase, install": it cannot boot
+  without the person's yes. The rest holds.
+- ADR 0357, step 7, "**One not lent gets one answer,**": the answer also names `device_ask`.
+- ADR 0357, step 8, "`n`, `C-g` and every other key lend nothing": that holds for `a`'s question. In an agent's, `C-g` puts it off
+  and `d` chooses another device.
+- ADR 0357, step 8, "An agent cannot ask for either": it can ask for a first loan, and never for a larger one.
+- ADR 0357, step 8, "**What an agent still cannot do:** boot", and in the outline of step 7, "An agent never boots, erases or
+  installs": it never boots without the person's yes. The rest holds.
+- [ADR 0352](0352-a-workers-report-checked-by-oso.md), section 8, "**`session_report`, and no other tool, runs unasked**":
+  `device_ask` and `device_look` do too, in every session that oso hosts.
+
+## Consequences
+
+- The person gives one answer in place of up to five steps, and an agent can check its own work.
+- An agent can put a question to the person that nobody waited for. The limits above hold that down.
+- A device turned on for an agent takes 2 to 4 GB of memory until the person turns it off.
+- An agent whose place is not in front can look and not act, so its work may stop until the person goes there.
+- `security.md` says now what is decided, and which of its sentences go with which step. The person's guide changes with step 3.
+
+## Alternatives considered
+
+- **Showing the device beside what the person looks at,** also for another space: the agent could act at once, but the person's
+  windows would change for work elsewhere.
+- **oso shuts the device down when the agent leaves:** it frees the memory, but the app is gone before the person looks, and oso
+  asks before each shutdown today.
+- **Leaving the agent program's own questions as they are:** one ask could take two answers.
+- **A refusal that holds for a minute,** as for the session tools: the agent could ask again at once.
+- **A list of devices for agents:** it tells them the person's names for no need, as the person can choose with `d`.
+- **An answer at the yes, before the boot:** the agent would ask again and again whether the device is on.
+- **A tool that installs and starts the app:** oso would start a project's code on an agent's word.
