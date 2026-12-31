@@ -14,7 +14,7 @@ const LONGEST: usize = 6;
 
 /// Whether some words of `table`'s text are brackets.
 pub(super) fn has_brackets(table: Table) -> bool {
-    table == Table::Ocaml
+    matches!(table, Table::Ocaml | Table::Lexyacc)
 }
 
 /// The characters of a word in the order they were read, as many as tell whether it is a bracket.

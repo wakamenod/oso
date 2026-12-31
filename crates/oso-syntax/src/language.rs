@@ -102,6 +102,10 @@ pub enum Language {
     Dune,
     /// opam's files (ADR 0378): read by `oso_core::opam`'s reader, with no tree-sitter grammar.
     Opam,
+    /// ocamllex's files (ADR 0378): OCaml read with its grammar, and the rest by `oso_core::lexyacc`.
+    Ocamllex,
+    /// menhir's and ocamlyacc's files (ADR 0378), read as [`Self::Ocamllex`].
+    Menhir,
     /// Literate Haskell (ADR 0375): its code read with Haskell's grammar, and found by `oso_core::literate`.
     Literate,
     /// Objective-C (ADR 0364): read by `oso_core::objc`'s reader, with no tree-sitter grammar.
@@ -110,7 +114,8 @@ pub enum Language {
 
 impl Language {
     /// Every language with a tree-sitter grammar, once each: all but [`Self::Org`],
-    /// [`Self::Diff`], [`Self::Sql`], [`Self::Xml`], [`Self::Groovy`], [`Self::Cabal`], [`Self::Dune`], [`Self::Opam`], [`Self::Vue`],
+    /// [`Self::Diff`], [`Self::Sql`], [`Self::Xml`], [`Self::Groovy`], [`Self::Cabal`], [`Self::Dune`], [`Self::Opam`], [`Self::Ocamllex`],
+    /// [`Self::Menhir`], [`Self::Vue`],
     /// [`Self::Blade`], [`Self::Literate`] and [`Self::ObjectiveC`].
     pub(crate) const ALL: [Self; 31] = [
         Self::Rust,
@@ -194,6 +199,8 @@ impl Language {
             Mode::Cabal => Some(Self::Cabal),
             Mode::Dune => Some(Self::Dune),
             Mode::Opam => Some(Self::Opam),
+            Mode::Ocamllex => Some(Self::Ocamllex),
+            Mode::Menhir => Some(Self::Menhir),
             Mode::Vue => Some(Self::Vue),
             Mode::Blade => Some(Self::Blade),
             Mode::LiterateHaskell => Some(Self::Literate),
@@ -318,6 +325,8 @@ impl Language {
             Self::Cabal => "cabal",
             Self::Dune => "dune",
             Self::Opam => "opam",
+            Self::Ocamllex => "ocamllex",
+            Self::Menhir => "menhir",
             Self::Vue => "vue",
             Self::Blade => "blade",
             Self::Literate => "literate-haskell",
@@ -370,6 +379,8 @@ impl Language {
             | Self::Cabal
             | Self::Dune
             | Self::Opam
+            | Self::Ocamllex
+            | Self::Menhir
             | Self::Vue
             | Self::Blade
             | Self::Literate
@@ -441,6 +452,8 @@ mod tests {
     #[test]
     fn vue_and_blade_are_read_by_their_parts() {
         for (mode, language) in [
+            (Mode::Ocamllex, Language::Ocamllex),
+            (Mode::Menhir, Language::Menhir),
             (Mode::Vue, Language::Vue),
             (Mode::Blade, Language::Blade),
             (Mode::LiterateHaskell, Language::Literate),

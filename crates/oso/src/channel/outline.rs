@@ -82,6 +82,8 @@ fn has_definitions(language: Language) -> bool {
             | Language::Cabal
             | Language::Dune
             | Language::Opam
+            | Language::Ocamllex
+            | Language::Menhir
             | Language::Vue
             | Language::Blade
             | Language::ObjectiveC

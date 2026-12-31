@@ -234,6 +234,8 @@ fn language(name: &str) -> Option<(Language, bool)> {
         "cabal" => (Language::Cabal, false),
         "dune" => (Language::Dune, false),
         "opam" => (Language::Opam, false),
+        "mll" => (Language::Ocamllex, false),
+        "mly" => (Language::Menhir, false),
         "vue" => (Language::Vue, false),
         "blade" => (Language::Blade, false),
         "objc" => (Language::ObjectiveC, false),

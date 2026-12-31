@@ -213,6 +213,50 @@ fn an_opam_file_has_its_indentation_fields_and_comments() {
     );
 }
 
+/// A lexer's and a parser's file: `RET` keeps the column, `M-;` writes OCaml's comment, and the rules are listed, with
+/// what stands in OCaml's braces taken for none.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_lexer_and_a_parser_have_their_modes() {
+    let scratch = Scratch::new("lexyacc");
+    scratch.write("made/.git/HEAD", b"");
+    let lexer = "let digit = ['0'-'9']\nrule token = parse\n  | digit { \"}\" }\n";
+    let lexer = scratch.write("made/lexer.mll", lexer.as_bytes());
+    let parser = "%token <int> INT\n%%\nmain:\n  | INT { let rule = $1 in rule }\n";
+    let parser = scratch.write("made/parser.mly", parser.as_bytes());
+    let coloured = |state: &serde_json::Value| state["buffer"]["highlighted"] == true;
+    let mut app = App::start(Some(&lexer), scratch.path());
+    app.wait_until_ready();
+    app.wait_for("highlights", coloured);
+
+    app.send_keys("C-n C-n C-e RET | SPC e o f SPC { SPC E SPC }");
+    app.send_keys("C-p C-p C-e M-; c");
+    let rows = app.call("get-text", Some(json!({ "start_row": 1, "rows": 3 })))["rows"].clone();
+    assert_eq!(rows[0], "rule token = parse (* c *)");
+    assert_eq!(rows[1], "  | digit { \"}\" }");
+    assert_eq!(rows[2], "  | eof { E }");
+    app.wait_for("highlights", coloured);
+    app.send_keys("M-< M-g i");
+    app.send_keys("t o k RET");
+    assert_eq!(app.state()["cursor"]["row"], 1);
+    app.send_keys("C-x C-s");
+    app.wait_for("the save", |state| state["buffer"]["modified"] == false);
+
+    let mut agent = let_in(&mut app);
+    for (file, expected) in [
+        (
+            &lexer,
+            "ocamllex, 4 lines, 2 definitions\n1-1 const digit\n2-4 fn token\n",
+        ),
+        (&parser, "menhir, 4 lines, 1 definition\n3-4 fn main\n"),
+    ] {
+        let outline = agent
+            .call("outline", Some(json!({ "path": file })))
+            .unwrap();
+        assert_eq!(outline["text"], format!("{}: {expected}", file.display()));
+    }
+}
+
 /// ADR 0378, step 4: the project's own server starts with its directory first in its `PATH`, and again
 /// so at a restart. It asks by name for a `dune` that stands beside it and nowhere else. In a directory that
 /// dune would pass over from a project above, it is told its root.

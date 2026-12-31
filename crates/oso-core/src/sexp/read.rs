@@ -88,7 +88,7 @@ fn is_symbol(table: Table, c: char) -> bool {
             // `@x`, `$x`, and names that end in `?` or `!` (ADR 0192).
             Table::Ruby => matches!(c, '@' | '$' | '?' | '!'),
             // `x'` and `foldl'` (ADR 0375), and `'a` (ADR 0378).
-            Table::Haskell | Table::Ocaml => c == '\'',
+            Table::Haskell | Table::Ocaml | Table::Lexyacc => c == '\'',
             // `--flag`, `$x`, `run.sh` (ADR 0192).
             Table::Shell | Table::Makefile | Table::Dockerfile | Table::Just => {
                 matches!(c, '-' | '$' | '.')

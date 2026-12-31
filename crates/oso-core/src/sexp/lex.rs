@@ -106,7 +106,7 @@ fn rules(table: Table) -> Rules {
         // Read by the part a place is in: `part`.
         Table::Literate => (&[], None, None),
         // Its comments, quoted strings and characters are read by `ocaml` (ADR 0378).
-        Table::Ocaml => (&[(b'"', true)], None, None),
+        Table::Ocaml | Table::Lexyacc => (&[(b'"', true)], None, None),
         // A string that starts with `"\|` or `"\>` ends with its line: `lex` sees to it (ADR 0378).
         Table::Dune => (&[(b'"', true)], SEMICOLON, None),
         // `"""` reads as Python's, and a comment in a comment as ending at the first `*)`: the highlights know better
@@ -165,7 +165,7 @@ pub(super) fn lex(table: Table, line: &[u8], base: usize, out: &mut Vec<(Range<u
         let rest = &line[at..text_end];
         let special = match table {
             Table::Haskell => haskell::special(&line[..text_end], at),
-            Table::Ocaml => ocaml::special(&line[..text_end], at),
+            Table::Ocaml | Table::Lexyacc => ocaml::special(&line[..text_end], at),
             Table::Dune if rest.starts_with(b"\"\\|") || rest.starts_with(b"\"\\>") => {
                 Some((at..text_end, Kind::Str))
             }

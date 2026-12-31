@@ -52,9 +52,11 @@ pub oso_syntax::Language::Lua
 pub oso_syntax::Language::Make
 pub oso_syntax::Language::Markdown
 pub oso_syntax::Language::MarkdownInline
+pub oso_syntax::Language::Menhir
 pub oso_syntax::Language::ObjectiveC
 pub oso_syntax::Language::Ocaml
 pub oso_syntax::Language::OcamlInterface
+pub oso_syntax::Language::Ocamllex
 pub oso_syntax::Language::Opam
 pub oso_syntax::Language::Org
 pub oso_syntax::Language::Php

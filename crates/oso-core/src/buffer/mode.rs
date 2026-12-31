@@ -88,6 +88,10 @@ pub enum Mode {
     Dune,
     /// An `opam` file (ADR 0378, step 6).
     Opam,
+    /// A lexer for ocamllex, `.mll` (ADR 0378, step 7).
+    Ocamllex,
+    /// A parser for menhir or ocamlyacc, `.mly` (ADR 0378, step 7).
+    Menhir,
     /// A Makefile, whose recipe lines keep the TAB they start with (ADR 0349).
     Makefile,
     /// A Dockerfile or a Containerfile (ADR 0349).
@@ -329,6 +333,8 @@ impl Mode {
             Self::Cabal => "Cabal",
             Self::Dune => "Dune",
             Self::Opam => "opam",
+            Self::Ocamllex => "ocamllex",
+            Self::Menhir => "Menhir",
             Self::Makefile => "Makefile",
             Self::Dockerfile => "Dockerfile",
             Self::Just => "Just",
@@ -720,6 +726,22 @@ mod tests {
     }
 
     #[test]
+    fn a_lexers_and_a_parsers_files_have_their_modes() {
+        for (path, expected) in [
+            ("/p/lexer.mll", Mode::Ocamllex),
+            ("/p/PARSER.MLY", Mode::Menhir),
+            ("/p/mll", Mode::Fundamental),
+            ("/p/.mly", Mode::Fundamental),
+            ("/p/a.mll.ml", Mode::Ocaml),
+        ] {
+            assert_eq!(Mode::for_path(Path::new(path)), expected, "{path}");
+        }
+        assert_eq!(Mode::Ocamllex.name(), "ocamllex");
+        assert_eq!(Mode::Menhir.name(), "Menhir");
+        assert_eq!(Mode::Menhir.default_indent().indent_size(), 2);
+    }
+
+    #[test]
     fn opams_files_have_their_mode() {
         for (path, expected) in [
             ("/p/opam", Mode::Opam),
@@ -767,9 +789,7 @@ mod tests {
             ("/p/.ocamlinit", Mode::Ocaml),
             ("/p/ocamlinit", Mode::Fundamental),
             ("/p/ml", Mode::Fundamental),
-            // Other languages: ADR 0378's later steps, and those it leaves out.
-            ("/p/lexer.mll", Mode::Fundamental),
-            ("/p/parser.mly", Mode::Fundamental),
+            // Other languages, which ADR 0378 leaves out.
             ("/p/tide.re", Mode::Fundamental),
             ("/p/.ocamlformat", Mode::Fundamental),
         ] {

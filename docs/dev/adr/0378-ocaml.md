@@ -1,6 +1,6 @@
 # 0378. OCaml
 
-- Status: Accepted (the author, 2026-12-30), with the answers below. Steps 1 to 4 and 6 are built.
+- Status: Accepted (the author, 2026-12-30), with the answers below. Steps 1 to 4, 6 and 7 are built.
 - Date: 2026-12-30
 
 ## Context
@@ -179,6 +179,19 @@ By rules of oso's own, as other languages have them ([ADR 0115](0115-indentation
   - **Tried on opam's package files,** 20,220 of them, by reindenting them whole: of 452,405 lines in brackets and values 10,730 move (2.4 %), in 3,418 files. A second run moves no line.
 - **Its files have OCaml's icon** (the author, 2026-12-31).
 - `Mode::Opam`, `sexp::Table::Opam`, `indent::opam`, `oso_core::opam`, `Language::Opam` and `DefunKind::Field` join the public API, and `opam` the layer of `cabal` in `guardrails/layers.txt`.
+
+## Step 7 as built: `.mll` and `.mly` (2027-01-01)
+
+- **`Mode::Ocamllex` is for `.mll` and `Mode::Menhir` for `.mly`,** also one written for ocamlyacc. `ocamllex-mode` and `menhir-mode` set them by hand (reach `Look`).
+- **`oso_core::lexyacc` reads a file in one pass,** each byte once: the pieces of OCaml in the braces, between `%{` and `%}` and behind the second `%%`; the words of the file's own language; and its rules. A brace in a comment, a string
+  or a character closes nothing. A piece that nothing closes holds the rest of the file.
+- **Each piece is read alone by OCaml's grammar, as it is painted,** and its tree is not kept. Read as one text, as the code of a literate Haskell file is, up to 5 % of the code was in errors, as one action ran on into the next,
+  and an edit in OCaml's own parser (139 kB, 889 pieces) cost 13 ms and more. Read alone, five files had none. A piece past 64 KiB, or with more than 1,000 words such as `$1`, stays plain.
+- **The `$` of `$1` and `$startpos` is left out of what the grammar reads,** as it is no OCaml: what stays is a number or a name in its place. The whole word is drawn as a macro (the author, 2027-01-01, by pictures of both files).
+- **The outline** has the rules as `fn`, and the patterns that a lexer's `let` names as `const`.
+- **No indentation** (the author, 2027-01-01): `RET` keeps the column of the line above, and `TAB` goes to the next tab stop.
+- `M-;` writes `(* *)`. No server: `ocamllsp` is not started for them.
+- `Mode::Ocamllex`, `Mode::Menhir`, `sexp::Table::Lexyacc`, `oso_core::lexyacc`, `Language::Ocamllex` and `Language::Menhir` join the public API, and `lexyacc` the layer of `opam` in `guardrails/layers.txt`.
 
 ## Changes to accepted ADRs
 

@@ -51,6 +51,8 @@ pub enum Table {
     Literate,
     /// OCaml (ADR 0378).
     Ocaml,
+    /// ocamllex's and menhir's files (ADR 0378, step 7): OCaml's words, but none of its definitions.
+    Lexyacc,
     /// `.cabal` files and `cabal.project` (ADR 0375, step 6).
     Cabal,
     /// dune's files (ADR 0378, step 6).
@@ -110,6 +112,7 @@ impl Table {
             Mode::Haskell => Self::Haskell,
             Mode::LiterateHaskell => Self::Literate,
             Mode::Ocaml => Self::Ocaml,
+            Mode::Ocamllex | Mode::Menhir => Self::Lexyacc,
             Mode::Cabal => Self::Cabal,
             Mode::Dune => Self::Dune,
             Mode::Opam => Self::Opam,

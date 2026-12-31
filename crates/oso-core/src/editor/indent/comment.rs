@@ -137,7 +137,8 @@ fn markers_of(buffer: &Buffer) -> Result<Markers, CommentError> {
         Mode::Dune => (";", ""),
         Mode::Lua | Mode::Sql | Mode::Haskell | Mode::LiterateHaskell | Mode::Cabal => ("--", ""),
         Mode::Css => ("/*", "*/"),
-        Mode::Ocaml => ("(*", "*)"),
+        // menhir takes `/* */` as well, but not in its OCaml.
+        Mode::Ocaml | Mode::Ocamllex | Mode::Menhir => ("(*", "*)"),
         // A Vue component's script and style have their own (ADR 0367): `part::reading`.
         Mode::Html | Mode::Xml | Mode::Vue | Mode::Markdown => ("<!--", "-->"),
         // The PHP in it has PHP's (ADR 0372).

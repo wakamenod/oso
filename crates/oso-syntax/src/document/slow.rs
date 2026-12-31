@@ -122,7 +122,11 @@ impl Document {
     pub(super) fn too_slow(&mut self, took: Duration) -> Option<Highlighted> {
         let apart = matches!(
             self.language,
-            Language::Markdown | Language::Html | Language::Org
+            Language::Markdown
+                | Language::Html
+                | Language::Org
+                | Language::Ocamllex
+                | Language::Menhir
         );
         match self.slow.longest.take() {
             Some((ran, block)) if apart && ran >= took / 2 => {

@@ -63,6 +63,7 @@ impl Document {
         self.tree.is_some()
             || self.org.is_some()
             || self.diff.is_some()
+            || self.lexyacc.is_some()
             || self.lines.is_some()
             || self.parts.is_some()
     }
@@ -71,7 +72,11 @@ impl Document {
     pub(crate) fn finds_defuns(&self) -> bool {
         matches!(
             self.language,
-            Language::Vue | Language::Blade | Language::Literate
+            Language::Vue
+                | Language::Blade
+                | Language::Literate
+                | Language::Ocamllex
+                | Language::Menhir
         ) || of(self.language).is_some()
             || Defined::of(self.language).is_some()
             || super::super::defuns::by_walk(self.language)

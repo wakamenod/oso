@@ -114,6 +114,8 @@ fn each_mode_comments_with_its_markers() {
         (Mode::Latex, "% a\n"),
         (Mode::Css, "/* a */\n"),
         (Mode::Ocaml, "(* a *)\n"),
+        (Mode::Ocamllex, "(* a *)\n"),
+        (Mode::Menhir, "(* a *)\n"),
         (Mode::Html, "<!-- a -->\n"),
         (Mode::Xml, "<!-- a -->\n"),
         (Mode::Markdown, "<!-- a -->\n"),

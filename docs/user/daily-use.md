@@ -874,6 +874,10 @@ So have dune's files (`dune`, `dune-project`, `dune-workspace` and `*.dune`): co
 And so have opam's files (`opam`, `*.opam`, and `*.opam.template` and `*.opam.locked`): `M-g i` lists the fields and the
 sections such as `url`, `M-;` writes `#`, and `RET` and `TAB` indent by two columns.
 
+An OCaml lexer (`.mll`) and parser (`.mly`), for ocamllex and for menhir or ocamlyacc, have both languages' colours: that of
+the file, and OCaml's in the braces, where `$1` and `$startpos` have one of their own. `M-g i` lists the rules, and a lexer's
+named patterns. `RET` keeps the column of the line above and `TAB` goes to the next tab stop; oso does not indent these files. No server reads them.
+
 For a Haskell file, the server is `haskell-language-server`, by the `haskell-language-server-wrapper` on
 `PATH`; oso does not install it. It needs `ghc`, and `cabal` or `stack`, on `PATH` too, and a build of the
 server for the very GHC your project uses. If none fits, the echo area shows what the server says, and it does
