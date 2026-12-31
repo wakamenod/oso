@@ -3,12 +3,14 @@
 //!
 //! Must not depend on: a tool; nothing is run.
 
+use std::collections::HashMap;
 use std::path::Path;
 
 use oso_core::buffer::Mode;
 use oso_core::editor::NamedTest;
 use oso_core::rope::Rope;
 
+use super::super::cmake;
 use super::super::offered::Row;
 use super::super::program::Program;
 use super::super::results::TestTool;
@@ -85,12 +87,24 @@ impl Project {
         Self(root)
     }
 
+    /// The one command there is.
     fn row(&self, file: &str, wanted: &Wanted) -> Result<Row, Not> {
+        let mut rows = self.rows(file, wanted, &HashMap::new())?;
+        assert_eq!(rows.len(), 1);
+        Ok(rows.remove(0))
+    }
+
+    fn rows(
+        &self,
+        file: &str,
+        wanted: &Wanted,
+        picked: &HashMap<String, String>,
+    ) -> Result<Vec<Row>, Not> {
         found(
             &self.0,
             (&self.0.join(file), Mode::Fundamental),
             wanted,
-            (&RunSettings::default(), &Flutter::default(), &[]),
+            (&RunSettings::default(), &Flutter::default(), &[], picked),
         )
     }
 }
@@ -350,7 +364,7 @@ fn a_row_of_cmake_s_says_the_build_and_the_tests_after_it() {
     let project = Project::new("cmake", &[("a/CMakeLists.txt", ""), ("a/src/x.c", "")]);
     let home = project.0.join("a");
     let cache = format!(
-        "CMAKE_GENERATOR:INTERNAL=Ninja\nCMAKE_HOME_DIRECTORY:INTERNAL={}\n",
+        "CMAKE_CACHEFILE_DIR:INTERNAL={0}/build\nCMAKE_GENERATOR:INTERNAL=Ninja\nCMAKE_HOME_DIRECTORY:INTERNAL={0}\n",
         home.display()
     );
     std::fs::create_dir(home.join("build")).unwrap();
@@ -360,15 +374,74 @@ fn a_row_of_cmake_s_says_the_build_and_the_tests_after_it() {
         let row = project.row(file, &Wanted::All).unwrap();
         assert_eq!(row.text, shown);
         assert_eq!(row.file, "CMakeLists.txt, may get packages");
-        assert_eq!(row.then.map(|(program, _)| *program), Some("ctest"));
+        assert_eq!(row.then.map(|step| step.program), Some("ctest"));
     }
     let of_file = found(
         &project.0,
         (&home.join("src/x.c"), Mode::C),
         &Wanted::File(Vec::new()),
-        (&RunSettings::default(), &Flutter::default(), &[]),
+        (
+            &RunSettings::default(),
+            &Flutter::default(),
+            &[],
+            &HashMap::new(),
+        ),
     );
     assert!(why(of_file.unwrap_err()).contains("C-c c a runs all"));
+
+    // With another build beside it there is a row for each, with its kind, and the one that was taken goes first.
+    let cache = |kind: &str, build: &str| {
+        let text = format!(
+            "CMAKE_BUILD_TYPE:STRING={kind}\nCMAKE_CACHEFILE_DIR:INTERNAL={0}/{build}\n\
+             CMAKE_GENERATOR:INTERNAL=Ninja\nCMAKE_HOME_DIRECTORY:INTERNAL={0}\n",
+            home.display()
+        );
+        std::fs::create_dir_all(home.join(build)).unwrap();
+        std::fs::write(home.join(build).join("CMakeCache.txt"), text).unwrap();
+    };
+    cache("Release", "out/build/fast");
+    let rows = |picked: &HashMap<String, String>| {
+        let rows = project.rows("a/src/x.c", &Wanted::All, picked).unwrap();
+        (rows.into_iter())
+            .map(|row| (row.text, row.file.into_owned()))
+            .collect::<Vec<_>>()
+    };
+    let plain = (shown.to_owned(), "no kind, may get packages".to_owned());
+    let fast = (
+        "cd a && cmake --build out/build/fast && ctest --test-dir out/build/fast --output-on-failure"
+            .to_owned(),
+        "Release, may get packages".to_owned(),
+    );
+    assert_eq!(rows(&HashMap::new()), [plain.clone(), fast.clone()]);
+    let taken = HashMap::from([("a".to_owned(), "out/build/fast".to_owned())]);
+    assert_eq!(rows(&taken), [fast, plain]);
+    // Whichever is selected, its build and its kind are read.
+    for row in project.rows("a/src/x.c", &Wanted::All, &taken).unwrap() {
+        is_drawn_whole(&row);
+    }
+}
+
+/// Taking a row of the prompt takes its build, and an answer that is none of its rows takes none.
+#[test]
+fn the_row_that_answers_the_prompt_is_the_build_from_then_on() {
+    let row = |build: &str| {
+        let command = TestCommand {
+            program: Program::Named("cmake"),
+            words: cmake::words(build),
+            directory: "/w".into(),
+        };
+        let row = Row::of_tests(Path::new("/w"), command, TestTool::Ctest).unwrap();
+        row.followed_by(cmake::tests_in(build))
+    };
+    let rows = [row("debug"), row("release")];
+    let mut testing = Testing::default();
+    let mut answer = |text: &str| {
+        let taken = testing.take(Path::new("/w"), rows.to_vec(), text);
+        (taken, testing.builds.of_root(Path::new("/w")))
+    };
+    assert_eq!(answer("cmake --build other"), (None, HashMap::new()));
+    let picked = HashMap::from([(String::new(), "release".to_owned())]);
+    assert_eq!(answer(&rows[1].text), (Some(rows[1].clone()), picked));
 }
 
 #[test]
@@ -392,7 +465,10 @@ fn a_haskell_row_says_its_suite_and_its_test_as_a_person_would() {
 
 #[track_caller]
 fn is_drawn_whole(row: &Row) {
-    crate::app::draw::float::is_drawn_whole(&listed(row), (&row.text, &row.file));
+    crate::app::draw::float::is_drawn_whole(
+        &listed(std::slice::from_ref(row)),
+        (&row.text, &row.file),
+    );
 }
 
 #[test]

@@ -2,6 +2,7 @@
 //!
 //! Must not depend on: a CMake installed, or a process.
 
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -9,7 +10,7 @@ use oso_core::editor::NamedTest;
 
 use super::super::program::Program;
 use super::super::results::TestTool;
-use super::{Not, Which, command, is_project};
+use super::{Not, Which, is_project, rows};
 
 struct Project(PathBuf);
 
@@ -33,7 +34,8 @@ impl Project {
     fn set_up(&self, build: &str, home: &Path, generator: &str) {
         let cache = format!(
             "# A comment\nCMAKE_HOME_DIRECTORY_X:STRING=/x\nCMAKE_GENERATOR:INTERNAL={generator}\n\
-             CMAKE_HOME_DIRECTORY:INTERNAL={}\n",
+             CMAKE_CACHEFILE_DIR:INTERNAL={}\nCMAKE_HOME_DIRECTORY:INTERNAL={}\n",
+            self.0.join(build).display(),
             home.display()
         );
         self.write(&format!("{build}/CMakeCache.txt"), &cache);
@@ -41,12 +43,16 @@ impl Project {
 
     fn all(&self) -> Result<(PathBuf, Vec<String>), Not> {
         let root = self.0.join("p");
-        let (found, tool) = command(&root, &root, &root.join("a/src/x.c"), Which::All)?;
+        let file = root.join("a/src/x.c");
+        let mut found = rows(&root, &root, &file, Which::All, &HashMap::new())?;
+        assert_eq!(found.len(), 1);
+        let row = found.remove(0);
+        let tool = Some(TestTool::Ctest);
         assert_eq!(
-            (found.program, tool),
-            (Program::Named("cmake"), TestTool::Ctest)
+            (&row.program, &row.tests),
+            (&Program::Named("cmake"), &tool)
         );
-        Ok((found.directory, found.words))
+        Ok((row.directory(&root), row.words))
     }
 
     fn why(&self) -> String {
@@ -83,7 +89,7 @@ fn a_build_above_the_root_is_none() {
     assert!(project.why().contains("cmake -B build"));
 }
 
-/// `cmake --build` would build the other directory's code, and its tests would say nothing of this one's.
+/// It is a build of the other directory's code, and its tests would say nothing of this one's.
 #[test]
 fn a_build_copied_from_another_directory_runs_nothing() {
     let project = Project::new("copied");
@@ -113,6 +119,41 @@ fn one_of_several_configurations_runs_nothing() {
     }
 }
 
+/// Without `--build` the same program sets a project up, and by `-D`, `-G` or `-S` as it is told. So whatever a build is
+/// called, `cmake` gets these two words, and the second begins no option.
+#[test]
+fn cmake_is_never_told_to_set_a_project_up() {
+    let project = Project::new("names");
+    let root = project.0.join("p");
+    let home = root.join("a");
+    let odd = ["-Bx", "-DX=1", "--fresh", "-S", "-", "a b", "$x", "x;y"];
+    let plain = ["build", "out", "B", "x-DX", "out/build/-S", "build/-Gx"];
+    for name in odd.iter().chain(&plain) {
+        project.set_up(&format!("p/a/{name}"), &home, "Ninja");
+    }
+    let picked = HashMap::from([("a".to_owned(), "-Bx".to_owned())]);
+    for picked in [HashMap::new(), picked] {
+        let rows = rows(&root, &root, &home.join("src/x.c"), Which::All, &picked).unwrap();
+        let mut built = Vec::new();
+        for row in rows {
+            let [how, build] = &row.words[..] else {
+                panic!("{:?}", row.words);
+            };
+            assert_eq!(
+                (&row.program, &**how),
+                (&Program::Named("cmake"), "--build")
+            );
+            assert!(!build.starts_with('-'), "{build}");
+            assert_eq!(row.then, Some(super::tests_in(build)));
+            built.push(build.clone());
+        }
+        built.sort();
+        let mut plain = plain.map(str::to_owned);
+        plain.sort();
+        assert_eq!(built, plain);
+    }
+}
+
 #[test]
 fn a_file_s_tests_and_one_are_not_known() {
     let project = Project::new("which");
@@ -125,7 +166,13 @@ fn a_file_s_tests_and_one_are_not_known() {
         call: false,
     };
     for which in [Which::File(&[]), Which::One(&test)] {
-        let found = command(&root, &root, &root.join("a/src/x.c"), which);
+        let found = rows(
+            &root,
+            &root,
+            &root.join("a/src/x.c"),
+            which,
+            &HashMap::new(),
+        );
         assert!(matches!(found, Err(Not::Said(why)) if why.contains("C-c c a")));
     }
     assert!(is_project(&root, &root, &root.join("a/src/x.c")));

@@ -8,6 +8,23 @@ use super::{Flow, asks};
 use crate::harness::App;
 use crate::typing;
 
+/// `flow` in the instance that `oso-restart` starts, on the project's file `name`, and the instance that went. The new
+/// one is to be dropped first: the log of the old one ends only with it.
+pub(super) fn restarted(mut flow: Flow, name: &str) -> (App, Flow) {
+    let before = flow.app.instances_beside();
+    flow.app
+        .send_keys(&format!("M-x {} RET", typing("oso-restart")));
+    let new = App::started_by_a_restart_of(&flow.app, &before);
+    let mut old = std::mem::replace(&mut flow.app, new);
+    assert!(old.wait_for_exit().success(), "the instance going exits");
+    flow.app.wait_until_ready();
+    flow.app.wait_for("the file's project", |state| {
+        let project = (state["modeline"].as_str()).is_some_and(|line| line.contains("shop"));
+        project && state["buffer"]["name"] == *name && state["buffer"]["secret"] == false
+    });
+    (old, flow)
+}
+
 /// The tests' command shows once: not again after a restart, where the last command also runs again. That
 /// one runs no tests here, as each run of tests counts as one that the person saw.
 #[test]
@@ -36,20 +53,7 @@ fn after_a_restart_the_tests_run_at_once_and_so_does_the_last_command() {
     flow.app
         .wait_for("the end", |state| state["modeline"].is_null());
 
-    let before = flow.app.instances_beside();
-    flow.app
-        .send_keys(&format!("M-x {} RET", typing("oso-restart")));
-    let new = App::started_by_a_restart_of(&flow.app, &before);
-    let mut old = std::mem::replace(&mut flow.app, new);
-    // Dropped before `old`, whose log ends only with the new instance, which has it too.
-    let mut flow = flow;
-    assert!(old.wait_for_exit().success(), "the instance going exits");
-    flow.app.wait_until_ready();
-    flow.app.wait_for("the file's project", |state| {
-        let project = (state["modeline"].as_str()).is_some_and(|line| line.contains("shop"));
-        project && state["buffer"]["name"] == "lib.rs" && state["buffer"]["secret"] == false
-    });
-
+    let (_old, mut flow) = restarted(flow, "lib.rs");
     // The last command is a program and its words still: as text, a shell would find another cargo.
     flow.app.send_keys("C-c c r");
     flow.ran(&[file, "build", "build"]);

@@ -1,5 +1,5 @@
 //! What `oso-restart` hands over of runs (ADR 0361, step 8c): the commands that ran for each project, the last one and the
-//! last test, and which test commands the person saw, so that they do not show again.
+//! last test, which test commands the person saw, so that they do not show again, and which build of CMake's they took.
 //!
 //! Must not depend on: how the state is written, files or processes.
 //!
@@ -55,6 +55,7 @@ impl Runs {
                 commands: carried.into_iter().flatten().collect(),
                 test: self.testing.last.get(&of.root).and_then(Row::to_carry),
                 agreed: agreed.remove(of.root.as_path()).unwrap_or_default(),
+                builds: self.testing.builds.to_carry(&of.root),
                 root: of.root,
             });
         }
@@ -65,6 +66,7 @@ impl Runs {
             commands: Vec::new(),
             test: self.testing.last.get(root).and_then(Row::to_carry),
             agreed,
+            builds: self.testing.builds.to_carry(root),
         }));
         all
     }
@@ -77,6 +79,7 @@ impl Runs {
             for (program, own) in agreed {
                 (self.testing.agreed).insert((of.root.clone(), program, own));
             }
+            self.testing.builds.carried(&of.root, of.builds);
             if let Some((_, Some(row))) = of.test.and_then(read) {
                 self.testing.last.insert(of.root.clone(), row);
             }

@@ -11,10 +11,16 @@ use super::{
     Control, MAX_PIECE, MAX_SYNC_OUTPUT, Program, Shared, ShellEvent, Start, TestTool, What,
     recipe_args, run,
 };
+use crate::app::runs::Step;
 use crate::app::runs::program::Python;
 use crate::app::shell_command::text::End;
 use crate::git::TrustedRoot;
 use crate::terminal::shell;
+
+fn step(program: &'static str, words: &[&str]) -> Box<Step> {
+    let words = words.iter().map(|word| (*word).to_owned()).collect();
+    Box::new(Step { program, words })
+}
 
 fn start(command: &str, streamed: bool) -> Start {
     Start {
@@ -488,7 +494,7 @@ fn a_second_program_runs_only_after_a_good_end_of_the_first() {
             words: vec![code.into(), seconds.into()],
             tests: None,
             builds: None,
-            then: Some(&("echo", &["$HOME;", "second"])),
+            then: Some(step("echo", &["$HOME;", "second"])),
             trust: trust.clone(),
             trusted: Vec::new(),
         },
@@ -534,7 +540,7 @@ fn a_stop_reaches_the_second_program() {
             words: vec!["first".into()],
             tests: None,
             builds: None,
-            then: Some(&("sleep", &["60"])),
+            then: Some(step("sleep", &["60"])),
             trust: TrustedRoot::for_tests(base.clone()),
             trusted: Vec::new(),
         },

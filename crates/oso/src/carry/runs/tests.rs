@@ -8,8 +8,8 @@ use serde_json::{Value, json};
 
 use super::super::tests::absolute;
 use super::{
-    CarriedAgreed, CarriedCommand, CarriedKind, CarriedRow, CarriedRuns, MAX_BYTES, MAX_COMMANDS,
-    MAX_ROOTS, add, parse,
+    CarriedAgreed, CarriedBuild, CarriedCommand, CarriedKind, CarriedRow, CarriedRuns, MAX_BYTES,
+    MAX_COMMANDS, MAX_ROOTS, add, parse,
 };
 
 fn strings(words: &[&str]) -> Vec<String> {
@@ -35,6 +35,7 @@ fn row() -> CarriedCommand {
         own: Some(vec![strings(&["cargo"]), strings(&["=test"])]),
         builds: Some("VARIABLE".to_owned()),
         then: Some("ctest".to_owned()),
+        tests_in: Some("out".to_owned()),
     };
     CarriedCommand {
         text: "cargo test --lib".to_owned(),
@@ -58,6 +59,11 @@ fn runs(root: &str) -> CarriedRuns {
                 own: Some(vec![strings(&["x"])]),
             },
         ],
+        builds: vec![CarriedBuild {
+            below: "a".to_owned(),
+            build: "out/build/debug".to_owned(),
+            among: true,
+        }],
     }
 }
 
@@ -102,7 +108,7 @@ fn a_row_that_does_not_read_whole_is_never_text_for_a_shell() {
             command["row"].as_object_mut().unwrap().remove(key);
         });
     }
-    for key in ["tests", "one", "own", "builds", "then"] {
+    for key in ["tests", "one", "own", "builds", "then", "tests_in"] {
         unread(&|command| command["row"][key] = json!(7));
     }
     unread(&|command| command["row"]["words"][1] = json!(7));

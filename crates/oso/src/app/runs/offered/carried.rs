@@ -3,17 +3,26 @@
 //! Must not depend on: the disk or the editor; these are values.
 //!
 //! - A row comes back whole or not at all, and its command with it: never as text that a shell would run.
+//! - An older oso reads `then` as the tests of `build/` whatever the row builds. So one of another build is handed over by
+//!   a key that it does not know, and it drops the command.
 
-use super::Row;
+use super::{Row, Step};
 use crate::app::runs::cmake;
 use crate::app::runs::program::{Program, below};
 use crate::app::runs::results::TestTool;
 use crate::carry::runs::{CarriedAgreed, CarriedCommand, CarriedKind, CarriedRow};
 use crate::config::{OwnCommand, Part};
 
+/// `then` for the tests of `build/`.
+const CTEST: &str = "ctest";
+
 impl Row {
     /// It as a command to hand over; `None` for one that would not come back.
     pub(in crate::app::runs) fn to_carry(&self) -> Option<CarriedCommand> {
+        let after = match &self.then {
+            None => None,
+            Some(step) => Some(cmake::build_of(step)?),
+        };
         let row = CarriedRow {
             file: self.file.clone().into_owned(),
             program: self.program.to_carry()?,
@@ -23,7 +32,10 @@ impl Row {
             one: self.one.clone(),
             own: self.own.as_ref().map(own_words),
             builds: self.builds.clone(),
-            then: self.then.map(|(program, _)| (*program).to_owned()),
+            then: (after == Some(cmake::BUILD)).then(|| CTEST.to_owned()),
+            tests_in: after
+                .filter(|build| *build != cmake::BUILD)
+                .map(str::to_owned),
         };
         Some(CarriedCommand {
             text: self.text.clone(),
@@ -34,15 +46,22 @@ impl Row {
     /// The row of the command `text` that was handed over as `row`.
     pub(in crate::app::runs) fn carried(text: String, row: CarriedRow) -> Option<Self> {
         below(&row.below)?;
+        let program = Program::carried(&row.program)?;
+        let then = after(row.then.as_deref(), row.tests_in.as_deref())?;
+        // The tests are those of the build that the row makes: else it would test what it did not build.
+        // And `cmake` never comes without them, as with other words it could set a project up.
+        let is_cmake = program == Program::Named("cmake");
+        let whole = match &then {
+            Some(step) => is_cmake && row.words == cmake::words(cmake::build_of(step)?),
+            None => !is_cmake,
+        };
+        whole.then_some(())?;
         Some(Self {
             text,
             file: row.file.into(),
-            program: Program::carried(&row.program)?,
+            program,
             words: row.words,
-            then: match row.then {
-                None => None,
-                Some(then) => Some(Some(cmake::TESTS).filter(|(known, _)| *known == then)?),
-            },
+            then,
             tests: match row.tests {
                 None => None,
                 Some(tests) => Some(tool(&tests)?),
@@ -55,6 +74,20 @@ impl Row {
             builds: row.builds,
             below: row.below,
         })
+    }
+}
+
+/// The program that runs after a row's, as `then` or `tests_in` says it: `None` if they say what oso would not run.
+#[expect(
+    clippy::option_option,
+    reason = "a row with no second program is no fault, one whose does not read is"
+)]
+fn after(then: Option<&str>, tests_in: Option<&str>) -> Option<Option<Step>> {
+    match (then, tests_in) {
+        (None, None) => Some(None),
+        (Some(CTEST), None) => Some(Some(cmake::tests_in(cmake::BUILD))),
+        (None, Some(build)) if cmake::is_build(build) => Some(Some(cmake::tests_in(build))),
+        _ => None,
     }
 }
 

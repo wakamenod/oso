@@ -1094,12 +1094,17 @@ features beyond the browser (T11).
   names of the directories after `-pl` only letters, digits, `_`, `-` and `.`, with a letter, a digit or `_` first. Another sign runs nothing. oso
   reads each `pom.xml` from the file up to the root as text, to 1 MiB each, for the parts it names.
 
-  **A CMake project's tests** run by two programs, `cmake --build build` and, only if it ended with 0 and was not stopped, `ctest`, both
+  **A CMake project's tests** run by two programs, `cmake --build DIRECTORY` and, only if it ended with 0 and was not stopped, `ctest`, both
   from `PATH` and never the project's, under the rules for `cargo` and `go` above. The prompt of the first time shows both. The project's
-  trust is looked at again before each, and a stop reaches the one that runs. They run where the nearest `build/CMakeCache.txt` is, no
-  higher than the root and not by a link that leads out of it. oso reads that file, to 1 MiB, and never makes or sets up a build. One
-  that names another directory as its source, as a build copied into a worktree does, runs nothing. The words are fixed: nothing in a
-  file goes into them. **What this does not stop:** `build/` and CMake's files say which compiler, which tool and which test programs
+  trust is looked at again before each, and a stop reaches the one that runs. They run in the nearest directory with a build, no
+  higher than the root and not by a link that leads out of it. A build is a directory with a `CMakeCache.txt`, directly in that directory, in its
+  `build/` or in its `out/build/`. oso reads those files, to 1 MiB each, and never makes or sets up a build. One whose cache names a source
+  outside that directory, as a build copied into a worktree does, runs nothing, nor does one whose cache names another place than its own,
+  or none. **The build's directory goes into the words of both programs,** as one argument each: only a name of ASCII letters, digits
+  and `_ - . : / @` that does not begin with `-`. Nothing that a file says goes into them. With several builds the person picks one in the prompt, which
+  shows the exact command of the selected one. The pick holds until oso ends; a command for a build that they did not take shows first. The
+  kind that it shows, as `Debug`, is the file's word, and shows only as letters and digits. **What this does not stop:** the build and CMake's
+  files say which compiler, which tool and which test programs
   run, with the person's rights. The build sets the project up again when those files changed, and that may fetch what the
   project names; the prompt says `may get packages`. That was not tried.
 
@@ -1126,7 +1131,7 @@ features beyond the browser (T11).
   trusted project runs. The person decides by looking at the change first.
 
   **`oso-restart` hands over** the commands that ran, the last one and the last test of each project, and which test commands
-  the person has seen, so that those do not show again. They go in the restart's state, between the two instances alone and never
+  the person has seen and which of a CMake project's builds they picked, so that those do not show again. They go in the restart's state, between the two instances alone and never
   through a file. A command that a secret was yanked into never goes, nor does what a run wrote. A command that ran with no shell
   goes as its program and its words. If the new oso cannot read those whole, or finds a program that oso itself would not make, it
   drops the command: as text the person's shell would run it. Nothing runs by the restart, and the project's trust is looked at
