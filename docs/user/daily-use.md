@@ -2279,7 +2279,7 @@ session's worktree, so you can check what an agent wrote. `C-c c` opens a menu o
   match: `C-n` moves to a row. oso forgets them when it ends; `oso-restart` keeps them. It never lists one that you yanked a secret into.
 - **In a project you trust,** the commands that its files name come below: the recipes of a `justfile`, the targets of a
   `Makefile`, the scripts of `package.json`, and the build and tests of cargo, go, swift, cabal, stack and dune. The row is just what runs. For dune it is `_opam/bin/dune`
-  if the project has a switch of its own, else the `dune` on `PATH`.
+  if the project has a switch of its own, else the `dune` on `PATH`. In another project oso reads none of these files, and the prompt says that `M-x trust-project` lists more.
 - **Tests** of Rust, Go, Python, Ruby, JavaScript, Dart, Swift, Haskell, Java, Kotlin and C or C++ run by those languages' own tools, only in a project you trust. The first time in a project oso shows the command, a
   long one on several lines with what it may download below, and `RET` runs it; `C-u C-c c t` always shows it. With no test at the cursor or above it, the test command that ran last runs
   again, so you can mend the code and press `C-c c t` there. The end says what ran: `a::tests::adds passed`, `2 failed, 14 passed`
