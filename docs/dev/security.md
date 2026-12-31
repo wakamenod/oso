@@ -1271,8 +1271,8 @@ features beyond the browser (T11).
   device's own sensor, which it sets. One curl stays open for what the person does (`emulator/hands.rs`): a finger's place, and
   Home, Back, Recents and Power by their names; no text and no key. The look at who listens is before that curl starts, and its
   connection stays the same one. A finger that went down is lifted when the helper goes and first of all in each new curl. If
-  helper and curl are killed with it down, it stays down until the next helper comes, or for 120 s. No oso sends any of it to
-  an emulator yet. The helper never signals an emulator.
+  helper and curl are killed with it down, it stays down until the next helper comes, or for 120 s. Only the person's
+  mouse and `Reach::Person` commands send any of it: an agent gets no loan of an emulator. The helper never signals an emulator.
 - **Starting an Android emulator** (ADR 0380, step 3): `device-open` (`Reach::Person`) runs the emulator of the person's SDK,
   to list the devices and to start one. The SDK is the one that `[device] android-sdk`, `ANDROID_HOME`, `ANDROID_SDK_ROOT` or
   the usual place in the home directory names, never one of a project's; a setting that leads to none is said, and no

@@ -1,5 +1,5 @@
 //! An Android emulator in the running app (ADR 0380, step 3): `device-open` lists it beside the simulators and
-//! starts it without a window; its live picture is drawn, and what it does not have yet says so; a shutdown says
+//! starts it without a window; its live picture is drawn and touched, and what it does not have yet says so; a shutdown says
 //! whether it is off; one that ends early says what to do; and it outlives oso, whose restart still knows it.
 //! The SDK's emulator and the helper's short runs are scripts of the flow's, and its picture is the dev-only
 //! `fake-device-helper`'s: no SDK, no real emulator and no `adb` is reached.
@@ -11,14 +11,18 @@ use std::fs;
 use std::path::PathBuf;
 use std::time::Instant;
 
+use serde_json::json;
+
 use super::config::set_mode;
 use super::device::{self, GREEN, PATIENCE, RED};
 use super::harness::{App, Scratch, bin, process_exists};
 use super::png::{Png, near};
+use super::previews_compose::started_once;
 use super::typing;
 
 /// Notes its process and its words, and runs until there is a file `over`; at once with one `refuses`.
 const EMULATOR: &str = r#"#!/bin/sh
+[ $# -gt 0 ] || exit 0
 at=${0%/sdk/*}
 [ "$1" = -list-avds ] && { echo Pixel_9; exit 0; }
 echo "$$ $*" >> "$at/starts"
@@ -31,6 +35,7 @@ rm -f "$at/running"
 /// With a file `shut` it finds no emulator, as one whose port was taken.
 /// The picture is the fake's, once there is no file `holds`. `up` waits for a file `is-up`; `off` ends the emulator, unless there is one `stays`.
 const HELPER: &str = r#"#!/bin/sh
+[ $# -gt 0 ] || exit 0
 at=${0%/*}
 [ "$1" = emulator ] || exit 2
 echo "$2" >> "$at/calls"
@@ -38,13 +43,14 @@ echo "$2" >> "$at/calls"
 case $2 in
   show) while [ -e "$at/holds" ]; do sleep 0.05; done; exec "$at/fake" "$@" ;;
   list) [ ! -e "$at/running" ] || cat "$at/running" ;;
+  turn) echo "$3" >> "$at/turns" ;;
   up) while [ ! -e "$at/is-up" ]; do sleep 0.05; done ;;
   off) [ ! -e "$at/stays" ] || exit 4
        : > "$at/over"; while [ -e "$at/running" ]; do sleep 0.05; done ;;
 esac
 "#;
 
-const SIMCTL: &str = "#!/bin/sh\necho '{\"devices\":{}}'\n";
+const SIMCTL: &str = "#!/bin/sh\n[ $# -gt 0 ] || exit 0\necho '{\"devices\":{}}'\n";
 
 struct Flow {
     scratch: Scratch,
@@ -72,12 +78,15 @@ impl Flow {
             ("helper", HELPER),
             ("simctl", SIMCTL),
         ] {
-            set_mode(&scratch.write(file, text.as_bytes()), 0o755);
+            let program = scratch.write(file, text.as_bytes());
+            set_mode(&program, 0o755);
+            started_once(&program);
         }
         let fake = at.join("fake");
         fs::copy(bin(env!("CARGO_BIN_EXE_fake-device-helper")), &fake).expect("the fake");
         set_mode(&fake, 0o755);
-        scratch.write("device-does", b"no-touch");
+        started_once(&fake);
+        scratch.write("device-does", b"red");
         let config = scratch.write("config.toml", b"");
         set_mode(&config, 0o644);
         let paths = ["simctl", "helper", "sdk", "avd"].map(|name| at.join(name));
@@ -138,6 +147,45 @@ impl Flow {
         }
     }
 
+    /// A click, the wheel, each button and a turn go to the device.
+    fn is_pressed_and_turned(&mut self) {
+        let shot = self.app.screenshot();
+        let [left, top, right, bottom] = device::edges(&shot, RED);
+        let at = json!({ "x": left.midpoint(right), "y": top.midpoint(bottom) });
+        for action in ["press", "release"] {
+            self.app
+                .call("mouse", Some(json!({ "at": at, action: "left" })));
+        }
+        self.touched("down 50 50\nup 50 50\n");
+        self.app
+            .call("wheel", Some(json!({ "at": at, "pixels": [0, -60] })));
+        self.touched("up 50 50\ndown 50 50\nmoves ");
+        self.app.send_keys("h b t l");
+        self.touched("home\nback\nrecents\nlock\n");
+        self.app.send_keys("o");
+        let started = Instant::now();
+        while fs::read_to_string(self.scratch.path().join("turns")).unwrap_or_default()
+            != "Pixel_9\n"
+        {
+            assert!(started.elapsed() < PATIENCE, "no turn");
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+    }
+
+    /// Waits until the device was touched so.
+    fn touched(&self, what: &str) {
+        let started = Instant::now();
+        loop {
+            let all = fs::read_to_string(self.scratch.path().join("device-touched"));
+            let all = all.unwrap_or_default();
+            if all.contains(what) {
+                return;
+            }
+            assert!(started.elapsed() < PATIENCE, "no {what} in {all}");
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+    }
+
     /// Asks for the shutdown, and says yes to `question`.
     fn shuts_down(&mut self, question: &str) {
         self.app.send_keys("k");
@@ -186,15 +234,19 @@ fn an_emulator_is_started_shown_and_shut_down_from_the_pane() {
     // Its picture was asked for in the window's size, once.
     let sizes = fs::read_to_string(flow.scratch.path().join("device-touched")).unwrap_or_default();
     assert_eq!(sizes.matches("fit ").count(), 1, "{sizes}");
+    // A paste needs something to paste.
+    flow.app.send_keys("C-x o x C-SPC C-a M-w C-x o");
     for (key, what) in [
         ("i", "Keys"),
-        ("h", "Home"),
         ("f", "Hint letters"),
-        ("o", "Turning"),
+        ("a", "Lending"),
+        ("M-v", "Pasting"),
     ] {
         flow.app.send_keys(key);
         flow.echoes(&format!("{what}: not for an Android emulator yet"));
     }
+
+    flow.is_pressed_and_turned();
 
     flow.has("stays");
     flow.shuts_down("Shut down Pixel 9?");

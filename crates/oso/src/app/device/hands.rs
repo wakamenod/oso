@@ -20,7 +20,7 @@ use oso_render::DeviceFrame;
 use super::shown::{Shown, State};
 use super::touch::{Sent, Target, on_screen, point};
 use super::which::DeviceId;
-use super::worker::{Job, NOT_YET};
+use super::worker::Job;
 use super::{App, Devices};
 use crate::app::cards::text_grid;
 use crate::app::images::whole;
@@ -30,7 +30,7 @@ use crate::app::input::{WHEEL_COLUMNS, WHEEL_ROWS};
 pub(super) fn takes_no_touch(shown: &Shown) -> String {
     let name = &shown.name;
     if shown.id.is_emulator() {
-        return format!("Touch: {NOT_YET}");
+        return format!("{name} takes no touch now: the emulator does not take what oso says");
     }
     format!("{name} takes no touch: the simulator's input service does not answer")
 }
@@ -180,6 +180,15 @@ impl App {
         let Some(shown) = self.devices.of_buffer(buffer) else {
             return;
         };
+        let of_androids = match button {
+            Button::Back => Some("Back"),
+            Button::Recents => Some("Recents"),
+            Button::Home | Button::Lock => None,
+        };
+        if let Some(its) = of_androids.filter(|_| !shown.id.is_emulator()) {
+            let said = format!("{} has no {its} button: Android devices do", shown.name);
+            return self.editor.echo(said);
+        }
         let said = match shown.touchable() {
             Some(run) => {
                 let id = shown.id.clone();

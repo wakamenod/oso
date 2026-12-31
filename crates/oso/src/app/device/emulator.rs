@@ -32,6 +32,7 @@ const LIST: Duration = Duration::from_secs(10);
 const UP: Duration = Duration::from_secs(200);
 const OFF: Duration = Duration::from_secs(45);
 const STILL: Duration = Duration::from_secs(15);
+const TURN: Duration = Duration::from_secs(20);
 /// The most bytes read of a list, and of a still.
 const MAX_LIST: usize = 64 << 10;
 const MAX_STILL: usize = 64 << 20;
@@ -112,6 +113,23 @@ impl Calls {
             Ok((Some(DONE), png)) => Ok(png),
             Ok((Some(NOT_THERE), _)) => Err("the emulator is not on".into()),
             Ok(_) => Err("the emulator gave no picture".into()),
+            Err(failed) => Err(said(&failed)),
+        }
+    }
+
+    /// Lays `id` on its side, or sets it upright again.
+    ///
+    /// # Errors
+    ///
+    /// Why it was not turned.
+    pub(super) fn turn(&self, id: &AvdId, handle: &Handle) -> Result<(), String> {
+        let bounds = (TURN, MAX_LIST);
+        match self.run(&["turn", id.as_str()], bounds, (handle, &mut || true)) {
+            Ok((Some(DONE), _)) => Ok(()),
+            Ok((Some(NOT_THERE), _)) => Err("the emulator is not on".into()),
+            Ok((Some(TOO_LONG), _)) => Err("its sensor did not follow in time".into()),
+            Ok((Some(NO_WAY), _)) => Err("oso cannot reach it".into()),
+            Ok(_) => Err("the emulator refused".into()),
             Err(failed) => Err(said(&failed)),
         }
     }

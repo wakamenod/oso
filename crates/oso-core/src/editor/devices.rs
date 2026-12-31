@@ -75,6 +75,10 @@ pub enum DeviceRequest {
     Home(BufferId),
     /// Press the lock button of the device `buffer` shows.
     Lock(BufferId),
+    /// Presses its Back button, which Android devices have.
+    Back(BufferId),
+    /// Shows the apps used last, by its Recents button, which Android devices have.
+    Recents(BufferId),
     /// Turn the device `buffer` shows on its side, or upright again.
     Rotate(BufferId),
     /// Take a still of the device `buffer` shows, and write it to the new file at `path`.
