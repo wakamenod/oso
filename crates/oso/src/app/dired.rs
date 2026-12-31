@@ -56,6 +56,10 @@ struct Listing {
     /// one before until then, so that no row's name is taken as one in another directory.
     rows_of: PathBuf,
     header_lines: usize,
+    /// The column of the blanks each row's icon is drawn over, if the listing shown has them.
+    icon_column: Option<usize>,
+    /// Whether the newest request asked for them.
+    icons: bool,
     /// The name point goes to once the next listing comes, as `^` and `C-x C-j` ask.
     point: Option<OsString>,
     /// The line point goes to once the next listing comes, as a restart carried it.
@@ -272,6 +276,8 @@ impl App {
             rows: Arc::from([]),
             rows_of: PathBuf::new(),
             header_lines: 0,
+            icon_column: None,
+            icons: false,
             point,
             line: None,
             stamp: None,
@@ -311,6 +317,8 @@ impl App {
             rows: Arc::from([]),
             rows_of: PathBuf::new(),
             header_lines: 0,
+            icon_column: None,
+            icons: false,
             point: None,
             line: Some(entry.line),
             stamp: None,
@@ -383,11 +391,13 @@ impl App {
             return;
         };
         listing.asked(generation);
+        listing.icons = self.configuration.marks_as_images();
         self.lister.list_for_dired(dired::Request {
             buffer,
             generation,
             directory: listing.directory.clone(),
             options: listing.options.clone(),
+            icons: listing.icons,
             home: self.editor.home().map(Path::to_path_buf),
             partials: !listing.whole,
             marked: Arc::clone(&listing.marked),
@@ -531,6 +541,7 @@ pub(in crate::app) fn lexically_clean(directory: &Path, start: &Path) -> PathBuf
 }
 
 mod browse;
+mod icons;
 mod marks;
 mod names;
 mod open;

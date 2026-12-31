@@ -395,6 +395,7 @@ impl App {
             }
             // A new strength applies at once while unfocused (ADR 0257).
             self.apply_translucency();
+            self.fit_listings();
             (self.key_list_timer)
                 .configure(&mut self.dispatcher, &self.configuration.in_force.key_list);
         }

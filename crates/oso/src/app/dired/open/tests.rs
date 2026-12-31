@@ -35,6 +35,8 @@ fn listing(names: &[&str], marked: &[&str]) -> Listing {
         rows: names.iter().map(|name| row(name)).collect(),
         rows_of: PathBuf::from("/d"),
         header_lines: 1,
+        icon_column: None,
+        icons: true,
         point: None,
         line: None,
         stamp: None,

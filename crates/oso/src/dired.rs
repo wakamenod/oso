@@ -88,6 +88,8 @@ pub(crate) struct Request {
     pub(crate) generation: u64,
     pub(crate) directory: PathBuf,
     pub(crate) options: Options,
+    /// Whether its rows have room for an icon: not with `[ui] marks = "text"` (ADR 0355).
+    pub(crate) icons: bool,
     /// The home directory, which the header writes as `~`.
     pub(crate) home: Option<PathBuf>,
     /// Whether to send partial listings while a large directory is read: not when the buffer
@@ -229,6 +231,8 @@ pub(crate) struct Built {
     pub(crate) header_lines: usize,
     /// The column of each row's name.
     pub(crate) name_column: usize,
+    /// The column of the blanks each row's icon is drawn over, if its rows have icons.
+    pub(crate) icon_column: Option<usize>,
     /// The directory's real place, and each link's target on the way, for its verdict; `None`
     /// if it could not be found.
     pub(crate) resolved: Option<Vec<PathBuf>>,

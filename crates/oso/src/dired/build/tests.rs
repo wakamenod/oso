@@ -58,13 +58,19 @@ fn entries() -> Vec<Entry> {
     ]
 }
 
+/// A listing with no icons, as with `[ui] marks = "text"`.
 fn shown(details: bool, entries: &[Entry]) -> (String, super::Shown) {
+    shown_with((details, false), entries)
+}
+
+fn shown_with((details, icons): (bool, bool), entries: &[Entry]) -> (String, super::Shown) {
     let refs: Vec<&Entry> = entries.iter().collect();
     let marked = HashSet::new();
     let shape = Shape {
         header: b"~/crates/",
         notes: &[],
         details,
+        icons,
         marked: &marked,
         flagged: &HashSet::new(),
     };
@@ -187,6 +193,7 @@ fn notes_go_under_the_header() {
         header: b"/tmp/",
         notes: &notes,
         details: true,
+        icons: false,
         marked: &marked,
         flagged: &HashSet::new(),
     };
@@ -230,6 +237,7 @@ fn a_marked_row_shows_its_mark_and_its_name_in_the_marked_face() {
         header: b"/tmp/",
         notes: &[],
         details: false,
+        icons: false,
         marked: &marked,
         flagged: &HashSet::new(),
     };
@@ -245,4 +253,32 @@ fn a_marked_row_shows_its_mark_and_its_name_in_the_marked_face() {
     let row = &shown.rows[5];
     assert_eq!(row.face, Some(Highlight::DiredExecutable));
     assert_eq!(row.name_len, "run.sh".len());
+}
+
+/// Every row has the same three blanks before its name, and is the row without them otherwise
+/// (ADR 0355).
+#[test]
+fn an_icon_has_three_blanks_before_the_name_and_none_with_marks_as_text() {
+    for details in [true, false] {
+        let (plain, without) = shown(details, &entries());
+        let (text, with) = shown_with((details, true), &entries());
+        assert_eq!(without.icon_column, None);
+        let column = with.icon_column.unwrap();
+        assert_eq!(column, without.name_column);
+        assert_eq!(with.name_column, column + 3);
+        assert_eq!(text.lines().next(), plain.lines().next(), "the header");
+        for (row, plain) in text.lines().zip(plain.lines()).skip(1) {
+            assert_eq!(
+                row,
+                format!("{}   {}", &plain[..column], &plain[column..]),
+                "only blanks are added"
+            );
+        }
+        assert_eq!(with.rows, without.rows);
+        // The name's face starts at the name.
+        let oso = text.find("oso\n").unwrap();
+        assert_eq!(with.highlights.at(oso), Some(Highlight::DiredDirectory));
+        assert_eq!(with.highlights.at(oso - 1), None);
+        assert_eq!(with.highlights.len(), text.len());
+    }
 }

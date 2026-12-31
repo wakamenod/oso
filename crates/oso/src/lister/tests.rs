@@ -321,6 +321,7 @@ fn dired_of(
         generation,
         directory: directory.to_path_buf(),
         options: crate::dired::Options::default(),
+        icons: true,
         home: None,
         partials: false,
         marked: std::sync::Arc::default(),

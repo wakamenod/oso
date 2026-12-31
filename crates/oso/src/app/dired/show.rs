@@ -82,6 +82,7 @@ impl App {
         listing.identity = built.identity;
         listing.real = (built.resolved.as_ref()).and_then(|resolved| resolved.first().cloned());
         let old_header = std::mem::replace(&mut listing.header_lines, built.header_lines);
+        listing.icon_column = built.icon_column;
         let header = built.header_lines;
         // The name a command asked for, once the whole listing is in.
         let asked = if built.done {

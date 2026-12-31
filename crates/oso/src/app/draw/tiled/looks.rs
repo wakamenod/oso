@@ -56,8 +56,8 @@ impl Looks {
 }
 
 /// Which marks the window of `cells` draws as images (ADR 0231): a fold's placeholder in every
-/// buffer, those `*Spaces*` placed, and a git status's icons and bars and a session's icons and marks
-/// (ADR 0355), each in its window; none with `[ui] marks = "text"`.
+/// buffer, those `*Spaces*` placed, a git status's icons and bars, a session's icons and marks, and a
+/// listing's icons (ADR 0355), each in its window; none with `[ui] marks = "text"`.
 pub(super) fn sprites(as_text: bool, cells: &WindowCells) -> Sprites<'_> {
     if as_text {
         return Sprites {
@@ -71,8 +71,11 @@ pub(super) fn sprites(as_text: bool, cells: &WindowCells) -> Sprites<'_> {
         turning: &cells.status.turning,
         step: cells.status.step,
         boxes: &[],
-        icons: (cells.status.built.as_deref())
-            .map_or(&cells.status.signs[..], |built| &built.icons),
+        icons: match cells.status.built.as_deref() {
+            Some(built) => &built.icons,
+            None if !cells.status.listing.shown.is_empty() => &cells.status.listing.shown,
+            None => &cells.status.signs,
+        },
         changes: &cells.status.bars,
         stops: &cells.status.stops,
     }

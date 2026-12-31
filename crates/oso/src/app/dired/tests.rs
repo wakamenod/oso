@@ -352,6 +352,8 @@ fn shown_listing(names: &[&str]) -> super::Listing {
         rows: rows.into(),
         rows_of: PathBuf::from("/tmp/d"),
         header_lines: 1,
+        icon_column: None,
+        icons: true,
         point: None,
         line: None,
         stamp: None,

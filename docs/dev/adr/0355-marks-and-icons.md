@@ -1,7 +1,7 @@
 # 0355. Marks that say how, and icons that say what
 
 - Status: Accepted (the author, 2026-12-25, from pictures), amended the same day by 0301 (a message's mark) and by
-  0356 (Java's icon) and 0359 (Kotlin's icon)
+  0356 (Java's icon) and 0359 (Kotlin's icon), and on 2027-01-01 (a fifth place, directory listings)
 - Date: 2026-12-25
 
 ## Context
@@ -52,6 +52,8 @@ The author chose four places, a pull request each, and sees each before the next
 2. the pane header
 3. Git status
 4. the transcript
+
+A fifth was added on 2027-01-01 (the author): directory listings ([ADR 0134](0134-a-directory-editor.md)).
 
 ### In a list
 
@@ -158,6 +160,24 @@ The author chose the third of three drawings on 2026-12-25.
 - **oso keeps the places of a row's icons with the row.** A frame looks up only the rows in view.
 - **The marks of messages that are being sent stay characters for now.**
 
+### Directory listings, as built
+
+The author decided the points marked so, on 2027-01-01, from pictures of three places for the icon.
+
+- **A row's icon is right before its name, in the colour it has in the lists** (the author). It is drawn over three
+  blanks, as in Git status.
+- **`.` and `..` have a folder too** (the author), as a directory and a link to one have.
+- **A program of no known language has a document** (the author). Its name's colour says that it runs.
+- **Icons stay in narrow windows** (the author), with the details shown too.
+- **Any other row has its file's icon by its own name,** a link's too. A pipe, a socket or a device has the quiet
+  document, whatever its name.
+- **The icon comes from the row table,** never from the text. So while names are edited it stays that of the file
+  listed.
+- **A window keeps the icons of whole blocks of 256 lines** around its rows, as a new list of icons has the renderer
+  shape a window's rows again. So scrolling by a line shapes no more rows than before, in a listing of 100,000 too.
+- **With `[ui] marks = "text"` there are no icons and no blanks for them.** A change of the setting lists the open
+  listings again.
+
 ### The pane header, as built
 
 "(The author)" marks what the author chose on 2026-12-25, before the build. A choice made from pictures of the built
@@ -196,6 +216,8 @@ What each says of these points holds no more:
   is a picture, not two.
 - **[ADR 0127](0127-source-control-and-github.md), "Step 1a: the status buffer":** a row is no longer only its letter, its
   path and its counts, two blanks apart. Icons, the column and the bar are added, as "Git status, as built" says.
+- **[ADR 0134](0134-a-directory-editor.md), "No icons in step 1" and "File-type icons once oso has a font setting":**
+  listings have icons, and need no font.
 - **[ADR 0165](0165-native-claude-sessions-the-route.md), "The rows' colours, as built":** the badge's characters, where
   marks are pictures, and the chip behind them.
 - **[ADR 0354](0354-strength-weight-and-size-of-osos-own-text.md), "A tool's name and what tells it from a reply":** "the

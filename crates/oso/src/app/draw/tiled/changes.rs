@@ -42,6 +42,8 @@ pub(super) struct Shown {
     pub(super) bars: Vec<(CellRect, [u16; 2])>,
     /// The icons in view of the session the window shows (`signs`).
     pub(super) signs: Vec<(usize, Icon, Face)>,
+    /// The icons of the listing the window shows (`listed`).
+    pub(super) listing: super::listed::Icons,
     /// Its marks in view that turn, and the spinner's step they show.
     pub(super) turning: Vec<usize>,
     pub(super) step: u8,

@@ -7,8 +7,10 @@ use std::path::Path;
 
 use oso_core::buffer::{Buffer, Mode};
 use oso_core::complete::PickedKind;
+use oso_core::syntax::Highlight;
 use oso_render::{Face, Icon};
 
+use crate::dired::Row;
 use crate::dispatch::picked_kind;
 
 /// The icon of what a row that picks a file or a buffer stands for, whose text is `name`: a
@@ -86,6 +88,19 @@ pub(in crate::app) fn of_file(path: &str) -> (Icon, Face) {
     }
 }
 
+/// The icon of a directory listing's row (ADR 0134): a folder where `RET` lists, `.` and `..` among
+/// them, the quiet document of a pipe, a socket or a device, whose name says nothing of it, and a
+/// file's by its own name, a link's too.
+pub(super) fn of_listed(row: &Row) -> (Icon, Face) {
+    if row.enters {
+        (Icon::Folder, Face::IconBlue)
+    } else if row.face == Some(Highlight::DiredSpecial) {
+        (Icon::Document, Face::CompletionAnnotation)
+    } else {
+        of_file(&row.name.to_string_lossy())
+    }
+}
+
 /// Whether `path` ends in `.known`, whatever the case.
 fn has_extension(path: &Path, known: &str) -> bool {
     (path.extension()).is_some_and(|extension| extension.eq_ignore_ascii_case(known))
@@ -133,6 +148,46 @@ mod tests {
                 "{name:?}"
             );
         }
+    }
+
+    #[test]
+    fn a_listings_row_has_a_folder_its_files_icon_or_a_quiet_document() {
+        let row = |name: &str, enters, face| Row {
+            name: name.into(),
+            enters,
+            modified: None,
+            len: 0,
+            face,
+            name_len: name.len(),
+            target_len: None,
+        };
+        let icon = |name, enters, face| of_listed(&row(name, enters, face));
+        let folder = (Icon::Folder, Face::IconBlue);
+        let quiet = (Icon::Document, Face::CompletionAnnotation);
+        let rust = (Icon::Rust, Face::IconOrange);
+        // A directory's own name says no language, nor does that of a link to one.
+        for name in [".", "..", "src", "main.rs"] {
+            assert_eq!(icon(name, true, Some(Highlight::DiredDirectory)), folder);
+        }
+        assert_eq!(
+            icon("latest.rs", true, Some(Highlight::DiredSymlink)),
+            folder
+        );
+        assert_eq!(icon("main.rs", false, None), rust);
+        assert_eq!(icon("main.rs", false, Some(Highlight::DiredSymlink)), rust);
+        assert_eq!(
+            icon("main.rs", false, Some(Highlight::DiredBrokenSymlink)),
+            rust
+        );
+        // A pipe, a socket or a device.
+        assert_eq!(icon("main.rs", false, Some(Highlight::DiredSpecial)), quiet);
+        // A program: its language's, or a document (the author, 2027-01-01).
+        let program = Some(Highlight::DiredExecutable);
+        assert_eq!(
+            icon("build.sh", false, program),
+            (Icon::Bash, Face::IconGreen)
+        );
+        assert_eq!(icon("deploy", false, program), quiet);
     }
 
     /// A page's or a session's name never gives it a file's icon: its kind alone does.
