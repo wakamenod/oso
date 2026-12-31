@@ -10,7 +10,7 @@
 //! - A run that collected tests and has no last line ended early, also with 0, as after `os._exit(0)`.
 //! - A test may write any of these lines itself, so all of it is a hint and no proof.
 
-use super::{Failure, Results, add_line, cut, place_at};
+use super::{Failure, Results, add_line, cut, is_from_the_top, place_at};
 
 /// What the lines are part of.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -79,7 +79,7 @@ impl Reader {
         } else if let Some(place) = place_at(line).filter(|_| !line.starts_with(' ')) {
             // One of an installed package or of Python's own is told by its whole path.
             let told = failure.place.as_ref();
-            if told.is_none_or(|(path, ..)| path.starts_with('/') && !place.0.starts_with('/')) {
+            if told.is_none_or(|(path, ..)| is_from_the_top(path) && !is_from_the_top(&place.0)) {
                 failure.place = Some(place);
             }
         }

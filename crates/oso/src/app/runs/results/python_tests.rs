@@ -253,6 +253,31 @@ ERROR tests/test_b.py
 =============================== 1 error in 0.04s ===============================
 "#;
 
+/// As Windows would have it, made from the one above: this was not tried there.
+#[test]
+fn pytest_s_failure_is_in_the_project_s_file_on_windows_too() {
+    for top in [r"C:\py\Lib\", "c:/py/Lib/", r"\\host\py\Lib\"] {
+        let text = PYTEST_B
+            .replace("/usr/lib/python3.15/", top)
+            .replace("tests/test_b.py:1", r"tests\test_b.py:1");
+        let results = read(&TestTool::Pytest, &text);
+        let place = results.failures[0].place.clone();
+        assert_eq!(
+            place,
+            Some((r"tests\test_b.py".to_owned(), 1, None)),
+            "{top}"
+        );
+        // With none in the project's files it is the first.
+        let text = text.replace(r"tests\test_b.py:1", &format!("{top}other.py:7"));
+        let results = read(&TestTool::Pytest, &text);
+        let place = results.failures[0].place.clone();
+        assert_eq!(
+            place,
+            Some((format!("{top}importlib/__init__.py"), 88, None))
+        );
+    }
+}
+
 const PYTEST_EXIT: &str = r#"============================= test session starts ==============================
 platform darwin -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
 rootdir: /w

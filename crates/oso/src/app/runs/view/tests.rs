@@ -117,3 +117,18 @@ fn tests_that_passed_are_counted_alone_and_none_is_no_pass() {
     assert_eq!(of(0, 1).text, "t\nNo test ran  1 ignored  0:02\n");
     assert!(of(16, 1).failures.is_empty());
 }
+
+/// A path from the top stands as it is, whatever directory its tool said it was in.
+#[test]
+fn a_failure_finds_its_place_by_a_path_from_the_top() {
+    for path in ["/w/a.py", r"C:\w\a.py", "c:/w/a.py", r"\\host\w\a.py"] {
+        let results = Results {
+            failed: 1,
+            failures: vec![failure("adds", Some((path, 5)), "no")],
+            ..Results::default()
+        };
+        let places = [place(path, Some("/w/sub"), 5)];
+        let view = view("pytest", &results, Duration::ZERO, &places);
+        assert_eq!(view.failures[0].place, Some(0), "{path}");
+    }
+}
