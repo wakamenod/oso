@@ -53,6 +53,8 @@ const MOVED: &str = "It is not there any more: look again";
 const SILENT: &str = "The device did not answer, and nothing was touched; try again";
 const UNKNOWN: &str = "The device did not say whether it got that. It may have happened: look before you do anything again";
 const NOT_SHOWN: &str = "Ask the person to show the device";
+/// A window shows it, but has only just begun to.
+const NOT_READY: &str = "The device is not ready yet; try again in a moment";
 const NO_TOUCH: &str = "The device takes no touch: the simulator's input service does not answer";
 const IN_USE: &str = "The person is using the device";
 /// Of a scroll, and of a text.
@@ -321,9 +323,11 @@ impl App {
         let shown = (self.devices.shown.iter()).find(|shown| shown.buffer == buffer);
         let seen = self.device_seen(buffer).0 && !self.watch.out_of_sight();
         let shown = shown.filter(|_| seen).ok_or(NOT_SHOWN)?;
-        shown
-            .touchable()
-            .ok_or(if shown.refuses() { NO_TOUCH } else { NOT_SHOWN })
+        shown.touchable().ok_or(match shown {
+            _ if shown.refuses() => NO_TOUCH,
+            _ if shown.gets_ready() => NOT_READY,
+            _ => NOT_SHOWN,
+        })
     }
 
     /// Whether the person uses the device `buffer` shows.

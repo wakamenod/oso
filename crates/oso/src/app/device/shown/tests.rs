@@ -326,6 +326,31 @@ fn only_a_live_picture_whose_device_says_so_is_touched_and_its_header_says_if_no
     assert_eq!(shown.note(true, false), "live · no touch");
 }
 
+/// What an agent's act hears goes by it: that the device is not ready yet, and not that nobody shows it.
+#[test]
+fn a_device_gets_ready_until_its_first_frame_and_its_word_on_touches() {
+    let now = Instant::now();
+    let mut shown = shown();
+    for state in [State::Booting(now), State::TurningOn, State::Off] {
+        shown.state = state;
+        assert!(!shown.gets_ready());
+    }
+    shown.state = State::On(None);
+    assert!(shown.gets_ready(), "its picture is about to run");
+    shown.watched(1, now);
+    assert!(shown.gets_ready(), "no frame");
+    shown.framed_by(1, (300, 600)).unwrap();
+    assert!(shown.gets_ready(), "no word on touches");
+    shown.told_hands(1, Some(true));
+    assert_eq!((shown.touchable(), shown.gets_ready()), (Some(1), false));
+    shown.told_hands(1, Some(false));
+    assert_eq!((shown.refuses(), shown.gets_ready()), (true, false));
+    // No live picture will come: it would never be ready.
+    shown.told_hands(1, None);
+    shown.watch = Watch::Ended;
+    assert!(!shown.gets_ready());
+}
+
 #[test]
 fn a_turn_goes_between_upright_and_one_side() {
     let now = Instant::now();

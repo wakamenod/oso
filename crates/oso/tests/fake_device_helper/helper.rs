@@ -10,6 +10,7 @@
 //!   lies on its side.
 //! - `moves`: a frame of another grey each time.
 //! - `no-touch`: as `red`, of a device that takes no touches. All others take them.
+//! - `touch-late`: as `red`, and it does not say whether it takes touches.
 //! - `off`, `missing`: it says so, and waits for its end. `dies`: it ends at once. `dies-once`: the
 //!   first helper does, and those after it are as with `red`.
 //! - `never-done`: as `red`, and it says of no key that it is done with it.
@@ -343,12 +344,12 @@ mod macos {
             searches.answer(&channel, does)?;
             let word = std::fs::read_to_string(does).unwrap_or_default();
             let takes = word.trim() != "no-touch";
-            if hands.replace(takes) != Some(takes) {
+            if word.trim() != "touch-late" && hands.replace(takes) != Some(takes) {
                 channel.tell(&Told::Hands(takes))?;
             }
             let (layout, colour) = match word.trim() {
                 "dies-once" if first => return Ok(()),
-                "red" | "no-touch" | "dies-once" | "never-done" => {
+                "red" | "no-touch" | "touch-late" | "dies-once" | "never-done" => {
                     (Layout::new(300, 650, 1216), [0, 0, 255, 255])
                 }
                 "blue" => (Layout::new(300, 650, 1216), [255, 0, 0, 255]),

@@ -275,6 +275,10 @@ fn said(blind: &Blind) -> String {
     }
 }
 
+/// The device answered, and with nothing: seen right after a first boot (ADR 0382).
+const NAMED_NOTHING: &str =
+    "the device named nothing; if it only just turned on, look again in a moment";
+
 /// Why there are no elements, for the agent.
 fn no_elements(why: Unseen) -> &'static str {
     match why {
@@ -302,6 +306,8 @@ fn answer(of: &Of, (what, look): (What, Option<&str>), sight: &Sight, word: &str
         fields["look"] = json!(look);
     }
     match &sight.things {
+        // Without a word of it, an agent could take the screen for empty.
+        Some(Ok(things)) if things.all.is_empty() => fields["no_elements"] = json!(NAMED_NOTHING),
         Some(Ok(things)) => {
             fields["elements"] = json!(told(things, nominal, word));
             fields["whole_screen"] = json!(things.whole);
@@ -318,7 +324,9 @@ fn answer(of: &Of, (what, look): (What, Option<&str>), sight: &Sight, word: &str
             encoded(rgb, sight.size, (most, LEAST_WIDTH)).map_err(|_| TOO_DETAILED.to_owned())?;
         let size = (picture.width, picture.height);
         // No longer than before: its places are smaller numbers.
-        if let Some(Ok(things)) = sight.things.as_ref().filter(|_| size != nominal) {
+        if let Some(Ok(things)) = sight.things.as_ref().filter(|_| size != nominal)
+            && !things.all.is_empty()
+        {
             fields["elements"] = json!(told(things, size, word));
         }
         fields["width"] = json!(size.0);
