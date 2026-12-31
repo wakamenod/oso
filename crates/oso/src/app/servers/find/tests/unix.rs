@@ -33,6 +33,7 @@ fn typescript_with(server: &'static str, tsc: &str) -> Where {
             dir: "node_modules/.bin",
             program: "tsc",
             args: &["--lsp", "--stdio"],
+            dir_first: false,
         }],
         when_there: Some(WhenThere {
             file: "node_modules/typescript/lib/tsserver.js",
@@ -346,6 +347,7 @@ fn a_project_s_own_ty_comes_before_path_s_and_must_stay_inside() {
             dir: ".venv/bin",
             program: "ty",
             args: &["server"],
+            dir_first: false,
         }],
         ..plain(&["sh", "server"], AlsoIn::LocalBin)
     };

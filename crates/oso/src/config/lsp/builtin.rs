@@ -120,6 +120,7 @@ pub(super) fn builtin() -> Vec<Entry> {
                 dir: "node_modules/.bin",
                 program: "tsc",
                 args: &["--lsp", "--stdio"],
+                dir_first: false,
             }],
             options: Some(typescript_options()),
             needs: Some(VUE),
@@ -152,6 +153,7 @@ pub(super) fn builtin() -> Vec<Entry> {
         jdtls(),
         kotlin_lsp(),
         haskell_language_server(),
+        ocamllsp(),
     ]
 }
 
@@ -315,6 +317,23 @@ fn haskell_language_server() -> Entry {
     }
 }
 
+/// ocamllsp for OCaml (ADR 0378): the one of the project's own switch, which finds `dune` and
+/// `ocamlformat` beside itself. It runs the project's compile-time programs, which security.md says.
+fn ocamllsp() -> Entry {
+    Entry {
+        in_project: vec![InProject {
+            dir: "_opam/bin",
+            program: "ocamllsp",
+            args: &[],
+            dir_first: true,
+        }],
+        // Never `OCAMLLIB`, `OCAMLPATH` or `CAML_LD_LIBRARY_PATH`: they name another switch's libraries.
+        env: Vec::new(),
+        skips: Skips::OcamlScripts,
+        ..entry("ocamllsp", &[Mode::Ocaml], &["ocamllsp"])
+    }
+}
+
 /// The Dart SDK's own server (ADR 0343).
 fn dart() -> Entry {
     Entry {
@@ -428,6 +447,7 @@ fn ty() -> Entry {
             dir: ".venv/bin",
             program: "ty",
             args: &["server"],
+            dir_first: false,
         }],
         also_in: AlsoIn::LocalBin,
         // Where the person's own settings for it are. Never `VIRTUAL_ENV`: an oso started in a
@@ -488,6 +508,7 @@ fn ruff() -> Entry {
             dir: ".venv/bin",
             program: "ruff",
             args: &["server"],
+            dir_first: false,
         }],
         also_in: AlsoIn::LocalBin,
         // Where the person's own settings for it are.

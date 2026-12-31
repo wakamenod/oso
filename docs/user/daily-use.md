@@ -651,7 +651,7 @@ typescript-language-server for a TypeScript before 7 (the project's in `node_mod
 one on `PATH`) or `tsc --lsp` for TypeScript 7 or a project with none (the project's, or the one
 on `PATH`, unless that one is before 7, when typescript-language-server on `PATH` runs instead; Vue files are below),
 texlab, sourcekit-lsp for Swift and Objective-C, taplo, marksman, ruby-lsp, clangd for C and C++, and bash-language-server
-for shell scripts but zsh's, ty and ruff for Python, the Dart SDK's own server, jdtls for Java, kotlin-lsp for Kotlin, haskell-language-server for Haskell, `phpantom_lsp` for PHP and Blade and `lemminx` for XML (all below). One that is not installed is said once. ruby-lsp writes `.ruby-lsp/` into the project and
+for shell scripts but zsh's, ty and ruff for Python, the Dart SDK's own server, jdtls for Java, kotlin-lsp for Kotlin, haskell-language-server for Haskell, `ocamllsp` for OCaml, `phpantom_lsp` for PHP and Blade and `lemminx` for XML (all below). One that is not installed is said once. ruby-lsp writes `.ruby-lsp/` into the project and
 installs its own gems there with Bundler, which can reach rubygems.org. bash-language-server
 runs ShellCheck and shfmt when they are on `PATH`, and oso says once a project which one is not
 installed. clangd reads the project's `compile_commands.json` (CMake writes one with
@@ -880,6 +880,25 @@ globalOn = false
 With Stack's own defaults the server asks the network for a list of compilers even when the right one is
 installed. `system-ghc: true` and `install-ghc: false` in your own Stack configuration make it use yours.
 oso was tried with version 2.15.0.0 and GHC 9.12.4 on macOS.
+
+For an OCaml file, the server is `ocamllsp`: the one of the project's own switch, `_opam/bin/ocamllsp`, or else the one on
+`PATH`. oso does not install it: `opam install ocaml-lsp-server ocamlformat` in the project's switch does. Each switch needs
+its own, as a server is for one version of the compiler. Before you trust an OCaml project, know this:
+
+- **Its own switch runs.** The server starts with `_opam/bin` first in its `PATH`, so the `dune` and `ocamlformat` there run
+  too. A switch that is a link, as `opam switch link` makes, is not used, nor is one that others can change; `*LSP*` says why.
+- **Opening a file runs the project's compile-time programs** (ppx), as a build left them in `_build`.
+- **The server does not build.** Until the first `dune build` it marks the project's other modules as unbound. After a build it
+  sees what changed at your next edit.
+- **`.ocamlinit` and scripts** with no `.ml` in their name get no server.
+- **A worktree** has a switch only if you make one there. Without one it gets the server on `PATH`.
+
+If the server answers nothing any more, a compile-time program may be hanging: put the code right, then `M-x lsp-restart`.
+`M-x lsp-format-buffer` needs a `.ocamlformat` in the project. If that asks for another version of `ocamlformat` than you have, the
+server says so, but for a large file it says nothing, and oso gives up after 30 seconds.
+
+The server takes its settings only from a message that oso does not send, so `options` under `[lsp.servers.ocamllsp]` change
+nothing. oso was tried with version 1.28.1, OCaml 5.5.2 and dune 3.25.0 on macOS.
 
 For an SQL file, the server is `sql-language-server`, the one on `PATH`, then `~/.local/bin`'s, never
 one from the project. It is the program from

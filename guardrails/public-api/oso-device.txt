@@ -172,7 +172,7 @@ pub struct oso_device::client::Lives
 impl oso_device::client::Lives
 pub fn oso_device::client::Lives::emulator(&mut self, &str) -> oso_device::client::Live
 pub fn oso_device::client::Lives::live(&mut self, &str, &std::ffi::os_str::OsStr) -> oso_device::client::Live
-pub fn oso_device::client::Lives::new(oso_platform::process::Executable, impl core::ops::function::Fn(&str) + core::marker::Send + core::marker::Sync + 'static) -> Self
+pub fn oso_device::client::Lives::new(oso_platform::process::executable::Executable, impl core::ops::function::Fn(&str) + core::marker::Send + core::marker::Sync + 'static) -> Self
 pub struct oso_device::client::Things
 pub oso_device::client::Things::all: alloc::vec::Vec<oso_device::message::Named>
 pub oso_device::client::Things::moved: bool

@@ -1,6 +1,6 @@
 # 0378. OCaml
 
-- Status: Accepted (the author, 2026-12-30), with the answers below. Steps 1 to 3 and 6 are built.
+- Status: Accepted (the author, 2026-12-30), with the answers below. Steps 1 to 4 and 6 are built.
 - Date: 2026-12-30
 
 ## Context
@@ -45,8 +45,8 @@ What is said here of the grammar and the server was read in their sources on 202
 - **The body of a `match` arm goes four columns in from its `|`** when it starts on its own line (step 3).
 - **Colours by both tree-sitter grammars, from a repaired copy in `patches/`** ([ADR 0157](0157-highlighting-html-css-json-and-yaml.md)), if they pass a trial. The copy bounds nested comments and keeps string
   names whole.
-- **The server starts when a file is opened, in a trusted project alone,** as every server. Whether oso has an entry for it is decided after a trial. That step says in `security.md` what trust then allows.
-  - **A trusted project's own switch comes first:** its `_opam/bin` is first in the `PATH` of this one server, as the server there is the one for the project's compiler. That step
+- **The server starts when a file is opened, in a trusted project alone,** as every server. `security.md` says what trust then allows.
+  - **A trusted project's own switch comes first:** its `_opam/bin` is first in the `PATH` of this one server, as the server there is the one for the project's compiler. This
     amends [ADR 0047](0047-process-spawning-and-restart-handoff.md), whose rule keeps a project's directories out of every child's `PATH`.
 - **Runs and tests** as [ADR 0361](0361-running-builds-and-tests.md) has them, for dune.
 
@@ -117,6 +117,26 @@ By rules of oso's own, as other languages have them ([ADR 0115](0115-indentation
   Limits of the rules: arms of two and of four columns in one `match`, where all follow the first; the body of a `(fun x ->` that starts its line, three columns in from the bracket as in dune, where others write two; and
   the contents of `module M : sig`, which `ocamlformat` puts further in within a `.ml` file.
 
+## Step 4: the server (2026-12-31)
+
+- **oso has an entry for `ocamllsp`,** for `.ml` and `.mli` files. In a trusted project it is the one in `_opam/bin` in the root, else the one from `PATH`.
+- **The one in `_opam/bin` starts with that directory first in its `PATH`,** and nothing else of the project. It finds `dune`, `ocamlformat` and `ocamlformat-rpc` by name, so without this it says "dune binary not found" and marks
+  correct code as wrong. No caller can name a directory: it is always the one the program itself is in.
+  - `_opam` and its `bin` must be directories in the root, this user's, that no one else can change, and `ocamllsp` must lead to a regular file inside the root. This is looked at before each start. If it fails, `*LSP*` says why, and the server from `PATH` starts with the `PATH` of
+    any other. The other programs there are not looked at one by one.
+  - An `_opam` that is a link out of the project, as `opam switch link` makes, is not used. On Windows none is, as oso reads no owners there. A worktree with no `_opam` is not given its main repository's.
+- **`OPAM_SWITCH_PREFIX` is not set.** The plan the author agreed to on 2026-12-31 set it to the project's `_opam`. It was dropped after the trial: alone it did not help, and beside the `PATH` it changed nothing that was tried, on the server alone and not on builds.
+  dune takes the folder of libraries from it; without it dune uses ocamlfind's, or the `lib` beside the compiler it finds in `PATH`, as its source says. The server asks dune only for what a build has written already, so nothing is lost where oso starts the server alone. `OCAMLLIB`, `OCAMLPATH` and
+  `CAML_LD_LIBRARY_PATH` are not passed on, as before: with the first set to a wrong folder, the server could check no file outside a dune project.
+- **Tried in a sandbox,** `ocamllsp` 1.28.1 with OCaml 5.5.2 and dune 3.25.0, on macOS (arm64) alone:
+  - Opening a file runs `dune ocaml-merlin` and, where the project has them, its compile-time programs (ppx) from `_build`. The server built nothing, changed no file of the project and tried no network.
+  - A small project takes 30 MB in all. A file of 8,456 lines takes 215 MB. Diagnostics come 0.3 to 0.4 s after an edit.
+  - Before the first `dune build` the server marks each other module as unbound, and says to run it.
+  - Two worktrees did not disturb each other, nor did a `dune build` beside the server.
+- **Where it hangs:**
+  - **A compile-time program that never ends** stops all answers, and they do not come back when the text is right again. `lsp-restart` then helps, but only once the text is right. This was tried in oso too, on 2026-12-31.
+  - **Formatting a large file** gets no answer if the project's `.ocamlformat` asks for another version of `ocamlformat` than is installed. oso gives up after 30 s, and hover works meanwhile. In a small file the server says what is wrong.
+
 ## Step 6 as built: dune's files (2026-12-31)
 
 - **`Mode::Dune`** is for `dune`, `dune-project`, `dune-workspace`, that with an ending of the project's own (`dune-workspace.dev`), `dune.inc` and `*.dune`. `dune-mode` sets it by hand (reach `Look`).
@@ -151,8 +171,8 @@ By rules of oso's own, as other languages have them ([ADR 0115](0115-indentation
 
 - **[ADR 0190](0190-emacs-motion-by-expressions-defuns-paragraphs-and-sentences.md),** motion by expressions: a group is what brackets hold. In OCaml it is also what the words above hold.
 - **[ADR 0218](0218-brackets-and-quotes-typed-in-pairs.md),** what pairs: in OCaml `*` between an empty pair of parentheses makes a comment. It goes off with `electric-pair-mode`, as the rest does.
-
-Step 4 changes [ADR 0047](0047-process-spawning-and-restart-handoff.md), and is not built.
+- **[ADR 0047](0047-process-spawning-and-restart-handoff.md),** a child's `PATH` (the author, 2026-12-31): it leaves the project out, but for one child. The `ocamllsp` of a trusted project's own switch starts with its own directory, `_opam/bin`, first in its `PATH`,
+  as those of another switch are for another compiler. No other program gets this.
 
 ## Alternatives considered
 

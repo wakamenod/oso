@@ -1,7 +1,8 @@
 # 0047. Process spawning and the restart handoff
 
-- Status: Accepted, amended by 0090, 0120, 0122, 0206 and 0261 (a child's standard error may
-  join its standard output's pipe, `Sink::Stdout`)
+- Status: Accepted, amended by 0090, 0120, 0122, 0206, 0261 (a child's standard error may
+  join its standard output's pipe, `Sink::Stdout`) and 0378 (one server's own directory in a
+  trusted project comes first in its `PATH`)
 - Date: 2026-11-04
 
 ## Context

@@ -26,7 +26,9 @@ mod leave_out;
 mod parts;
 
 use builtin::{builtin, entry};
-pub use parts::{AlsoIn, InProject, InSdk, Keeps, Needs, WhenThere};
+#[cfg(test)]
+pub(super) use parts::ZSH_NAMES;
+pub use parts::{AlsoIn, InProject, InSdk, Keeps, Needs, Skips, WhenThere};
 
 /// The most entries `[lsp.servers]` takes.
 pub(super) const MAX_SERVERS: usize = 64;
@@ -141,47 +143,6 @@ pub struct Helper {
     pub setting: &'static str,
     /// What the server goes without when it is not installed, for the person (`lint`).
     pub without: &'static str,
-}
-
-/// The files of an entry's modes it does not follow.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Skips {
-    Nothing,
-    /// zsh's: `.zsh` files, ignoring ASCII case, zsh's own start-up files, and a file whose
-    /// shebang runs zsh, which Bash's mode holds but ShellCheck refuses.
-    Zsh,
-    /// `.hsc` files, which are Haskell only once `hsc2hs` has read them (ADR 0375).
-    Hsc,
-}
-
-/// The names of zsh's start-up files, compared exactly, as `Mode::for_path` does.
-pub(super) const ZSH_NAMES: [&str; 5] = [".zshrc", ".zshenv", ".zprofile", ".zlogin", ".zlogout"];
-
-impl Skips {
-    /// Whether a file at `path`, whose first line names the interpreter `interpreter` gives,
-    /// is one of those skipped. The first line is read only once the name has not decided.
-    pub fn covers(
-        self,
-        path: &std::path::Path,
-        interpreter: impl FnOnce() -> Option<&'static str>,
-    ) -> bool {
-        match self {
-            Self::Nothing => false,
-            Self::Hsc => path.extension().is_some_and(|extension| extension == "hsc"),
-            Self::Zsh => {
-                let named = path
-                    .file_name()
-                    .and_then(|name| name.to_str())
-                    .is_some_and(|name| {
-                        ZSH_NAMES.contains(&name)
-                            || std::path::Path::new(name)
-                                .extension()
-                                .is_some_and(|extension| extension.eq_ignore_ascii_case("zsh"))
-                    });
-                named || interpreter() == Some("zsh")
-            }
-        }
-    }
 }
 
 /// `[lsp]`, with the table it leads to.

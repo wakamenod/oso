@@ -1,5 +1,5 @@
-//! What an entry of the server table says of where its program is found and of the directory oso
-//! keeps for it (ADR 0138, ADR 0356).
+//! What an entry of the server table says of where its program is found, of the directory oso keeps
+//! for it (ADR 0138, ADR 0356) and of the files it does not follow.
 //!
 //! Must not depend on: `app`, `dispatch` or the file system, as `[lsp]`'s parsing.
 
@@ -9,6 +9,8 @@ pub struct InProject {
     pub dir: &'static str,
     pub program: &'static str,
     pub args: &'static [&'static str],
+    /// It starts with `dir` first in its `PATH`: OCaml's server alone (ADR 0378).
+    pub dir_first: bool,
 }
 
 /// A program of a Flutter or Dart SDK.
@@ -68,4 +70,52 @@ pub struct Needs {
     pub without: &'static str,
     /// What the person is told without it where the server is itself a script that it runs.
     pub server_without: &'static str,
+}
+
+/// The files of an entry's modes it does not follow.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Skips {
+    Nothing,
+    /// zsh's: `.zsh` files, ignoring ASCII case, zsh's own start-up files, and a file whose
+    /// shebang runs zsh, which Bash's mode holds but ShellCheck refuses.
+    Zsh,
+    /// `.hsc` files, which are Haskell only once `hsc2hs` has read them (ADR 0375).
+    Hsc,
+    /// What is neither `.ml` nor `.mli`, in any letter case: `.ocamlinit` and scripts, which belong to
+    /// no build (ADR 0378).
+    OcamlScripts,
+}
+
+/// The names of zsh's start-up files, compared exactly, as `Mode::for_path` does.
+pub(in crate::config) const ZSH_NAMES: [&str; 5] =
+    [".zshrc", ".zshenv", ".zprofile", ".zlogin", ".zlogout"];
+
+impl Skips {
+    /// Whether a file at `path`, whose first line names the interpreter `interpreter` gives,
+    /// is one of those skipped. The first line is read only once the name has not decided.
+    pub fn covers(
+        self,
+        path: &std::path::Path,
+        interpreter: impl FnOnce() -> Option<&'static str>,
+    ) -> bool {
+        match self {
+            Self::Nothing => false,
+            Self::Hsc => path.extension().is_some_and(|extension| extension == "hsc"),
+            Self::OcamlScripts => !path.extension().is_some_and(|extension| {
+                extension.eq_ignore_ascii_case("ml") || extension.eq_ignore_ascii_case("mli")
+            }),
+            Self::Zsh => {
+                let named = path
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    .is_some_and(|name| {
+                        ZSH_NAMES.contains(&name)
+                            || std::path::Path::new(name)
+                                .extension()
+                                .is_some_and(|extension| extension.eq_ignore_ascii_case("zsh"))
+                    });
+                named || interpreter() == Some("zsh")
+            }
+        }
+    }
 }

@@ -458,7 +458,7 @@ impl core::fmt::Debug for oso_dap::session::State
 pub fn oso_dap::session::State::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_dap::session::State
 pub struct oso_dap::session::Found
-pub oso_dap::session::Found::adapter: oso_platform::process::Executable
+pub oso_dap::session::Found::adapter: oso_platform::process::executable::Executable
 pub oso_dap::session::Found::args: alloc::vec::Vec<std::ffi::os_str::OsString>
 pub oso_dap::session::Found::cwd: std::path::PathBuf
 pub oso_dap::session::Found::inherit: alloc::vec::Vec<alloc::string::String>
