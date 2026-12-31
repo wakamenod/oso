@@ -69,7 +69,7 @@ pub(in crate::app::flutter) enum Wanted<'a> {
     Kept(&'a Chosen),
     /// `[flutter] device`, an id or a name.
     Named(&'a str),
-    /// The simulator that is on in the device pane.
+    /// The simulator or emulator that is on in the device pane.
     Pane(&'a Simulator),
     /// The only one there is.
     Only,
@@ -96,21 +96,28 @@ pub(super) fn settle(
 ) -> Settled {
     let found = match wanted {
         Wanted::Kept(kept) => devices.iter().find(|device| device.id == kept.id),
-        Wanted::Pane(pane) => devices.iter().find(|device| device.id == pane.id),
+        Wanted::Pane(pane) => devices.iter().find(|device| pane.is(device)),
         Wanted::Named(named) => (devices.iter().find(|device| device.id == named))
             .or_else(|| devices.iter().find(|device| device.name == named)),
         // Another may still come.
         Wanted::Only => devices.first().filter(|_| whole && devices.len() == 1),
     };
+    // An emulator that is on has another id for Flutter than the one that is kept or named.
+    let meant = simulators::meant(wanted, simulators);
+    let found = found.or_else(|| {
+        let meant = meant.filter(|of| of.android)?;
+        devices.iter().find(|device| meant.is(device))
+    });
     match found {
         Some(device) => Settled::Run(Chosen {
             id: device.id.clone(),
-            name: device.name.clone(),
+            name: (simulators.iter().find(|of| of.is(device)))
+                .map_or(&device.name, |of| &of.name)
+                .clone(),
         }),
-        None if whole => simulators::meant(wanted, simulators)
-            .map_or(Settled::Choose, |simulator| {
-                Settled::Wake(simulator.clone())
-            }),
+        None if whole => meant.map_or(Settled::Choose, |simulator| {
+            Settled::Wake(simulator.clone())
+        }),
         None => Settled::Wait,
     }
 }
@@ -227,9 +234,9 @@ impl App {
             .cloned()
             .collect();
         // One that Flutter runs nothing on, as with no Xcode of its liking, is not meant.
-        let pane = self.simulator_in_pane().filter(|pane| {
+        let pane = self.device_in_pane().filter(|pane| {
             simulators.iter().any(|of| of.id == pane.id)
-                || devices.iter().any(|device| device.id == pane.id)
+                || devices.iter().any(|device| pane.is(device))
         });
         let kept = self.kept_device(&place.package);
         let wanted = simulators::wanted(kept, named, pane.as_ref());

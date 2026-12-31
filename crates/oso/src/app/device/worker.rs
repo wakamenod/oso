@@ -75,20 +75,36 @@ pub(super) enum Lost {
 /// Which devices a list is of.
 #[derive(Debug)]
 pub(super) enum Asked {
-    /// The simulators alone, as Flutter's choice needs them: no Android program is started.
+    /// The simulators alone, for an agent's ask.
     Simulators,
-    /// The emulators too, with the setting that names the SDK.
+    /// Those that Flutter's choice needs: a kind that it does not know starts no program.
+    Flutters {
+        simulators: bool,
+        /// The emulators, with the setting that names the SDK.
+        emulators: Option<Option<String>>,
+    },
+    /// Both, with the setting that names the SDK.
     All(Option<String>),
+}
+
+/// Who asked for a list.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::app) enum Whose {
+    /// The pane's prompt, for both kinds.
+    Pane,
+    Flutter,
+    Agent,
 }
 
 /// What the thread tells.
 #[derive(Debug)]
 pub(in crate::app) enum Told {
-    /// The simulators, and the emulators if they were asked for, or why each are not known.
-    Listed(
-        Result<Vec<Device>, String>,
-        Option<Result<Vec<Device>, String>>,
-    ),
+    /// Those that were asked for of each kind, or why they are not known.
+    Listed {
+        whose: Whose,
+        simulators: Option<Result<Vec<Device>, String>>,
+        emulators: Option<Result<Vec<Device>, String>>,
+    },
     /// oso asked for its boot, which goes on: it was off. An emulator's process.
     TurnedOn(DeviceId, Option<Carried>),
     /// The wait for a boot ended: it is on, or the wait was stopped or took too long, or why it
@@ -252,13 +268,22 @@ impl Serving {
     fn serve(&mut self, job: Job, handle: Arc<Handle>, waits: &mut Waits) {
         let told = match job {
             Job::List(asked) => {
-                let list = self.simctl.list(&handle).map_err(|e| e.to_string());
-                let simulators = list.map(|list| list.into_iter().map(Device::from).collect());
-                let emulators = match asked {
-                    Asked::Simulators => None,
-                    Asked::All(sdk) => Some(self.emulators.list(sdk.as_deref(), &handle)),
+                let (whose, simulators, emulators) = match asked {
+                    Asked::Simulators => (Whose::Agent, true, None),
+                    Asked::Flutters {
+                        simulators,
+                        emulators,
+                    } => (Whose::Flutter, simulators, emulators),
+                    Asked::All(sdk) => (Whose::Pane, true, Some(sdk)),
                 };
-                Told::Listed(simulators, emulators)
+                Told::Listed {
+                    whose,
+                    simulators: simulators.then(|| {
+                        let list = self.simctl.list(&handle).map_err(|e| e.to_string())?;
+                        Ok(list.into_iter().map(Device::from).collect())
+                    }),
+                    emulators: emulators.map(|sdk| self.emulators.list(sdk.as_deref(), &handle)),
+                }
             }
             Job::Boot(id) => match self.boot(&id, &handle) {
                 Ok(Power::On) => Told::Up(id, Ok(true)),

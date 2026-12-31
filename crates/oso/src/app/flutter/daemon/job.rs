@@ -8,6 +8,7 @@ use std::path::PathBuf;
 use super::super::find;
 use super::super::kept::Package;
 use super::super::near::Near;
+use super::super::simulators::Simulator;
 use super::super::wire::{Device, Emulator};
 use crate::git::TrustedRoot;
 
@@ -57,12 +58,11 @@ pub(in crate::app::flutter) enum Job {
         trust: TrustedRoot,
         emulator: String,
     },
-    /// Tell of the device of this id, a simulator called `name` that is on, once it is listed.
+    /// Tell of the device that `simulator` is, which is on, once it is listed.
     Await {
         number: u64,
         trust: TrustedRoot,
-        device: String,
-        name: String,
+        simulator: Simulator,
     },
     /// End the daemon: a project it served is no longer trusted.
     Stop,

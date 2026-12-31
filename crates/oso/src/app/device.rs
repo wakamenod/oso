@@ -269,8 +269,8 @@ impl App {
             let id = left.id.clone();
             self.ask_about_device(id);
         }
-        for id in gone.iter().filter(|id| !id.is_emulator()) {
-            self.simulator_goes(id.text());
+        for id in &gone {
+            self.simulator_goes(id.text(), id.is_emulator());
         }
     }
 
@@ -410,11 +410,11 @@ impl App {
                 }
             }
             Told::Answer(number, answer) => return self.device_look_answered(number, answer),
-            Told::Listed(simulators, emulators) => {
-                let came = simulators.is_ok();
-                self.devices_listed(simulators, emulators);
-                self.device_ask_listed(came);
-            }
+            Told::Listed {
+                whose,
+                simulators,
+                emulators,
+            } => self.lists_came(whose, simulators, emulators),
             Told::TurnedOn(id, process) => match self.devices.of_id(&id) {
                 Some(shown) => (shown.turned_on, shown.process) = (true, process),
                 // Its buffer was killed meanwhile: it is asked about as any other.
@@ -446,9 +446,7 @@ impl App {
                         if lost {
                             self.devices.left.retain(|left| left.id != id);
                         }
-                        if !id.is_emulator() {
-                            self.simulator_woke(id.text(), on);
-                        }
+                        self.simulator_woke(id.text(), id.is_emulator(), on);
                     }
                 }
             }

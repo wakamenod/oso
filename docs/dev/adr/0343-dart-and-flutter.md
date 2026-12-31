@@ -254,7 +254,8 @@ The plan had five more for tests, `t`, `p`, `T`, `a` and `v`. They were not buil
   its platform. It opens at once with the last list, and rows come as they are found. An emulator
   chosen is started, and becomes the device once it is up. On macOS each iOS simulator has a row by its
   name, in place of Flutter's one row for them all, and oso turns it on in the device pane ([ADR
-  0357](0357-a-device-pane.md), step 6; the author, 2026-12-29).
+  0357](0357-a-device-pane.md), step 6; the author, 2026-12-29). An Android emulator that oso knows is started there too, on macOS, and
+  has one row by its name ([ADR 0380](0380-an-android-emulator-in-the-device-pane.md), step 6).
 - **It asks `flutter daemon`,** started by the first choice, and stopped after 10 minutes with no
   question, at quitting and at untrusting. It is `flutter run --machine`'s protocol, so one module
   reads both.
@@ -670,7 +671,8 @@ disk and what agents read. `M-&`'s buffers stay withheld (ADR 0261).
 - **`M-x flutter-select-device`** opens the prompt at once with the rows last seen; its label says
   which device is kept, `Device (now iPhone 16): ` (the author, 2026-12-23). Rows that would read the
   same have their ids. An emulator chosen is waited for for 3 minutes, asking again every 5 s, and
-  then becomes the device. A simulator is turned on by oso instead (ADR 0357, step 6). `d` on `C-c f` comes with the menu, in step 7.
+  then becomes the device. A simulator is turned on by oso instead (ADR 0357, step 6), and so is
+  an Android emulator that oso knows (ADR 0380, step 6). `d` on `C-c f` comes with the menu, in step 7.
 - **`flutter/projects`** starts with a line of the version and the time of the last clear of every
   package, then has one line of JSON a package, the last used first: 200 packages, 1 MiB, `0600`. A
   write reads the file again and merges it, under a lock, the later change of a device or of the

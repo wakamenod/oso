@@ -403,10 +403,10 @@ impl App {
             Told::Up { number, device } => {
                 let launching = &mut self.flutter.devices.launching;
                 if let Some(launched) = launching.take_if(|wait| wait.number == number) {
-                    let device = Chosen {
-                        id: device.id,
-                        name: device.name,
-                    };
+                    // An emulator's own ID, and not the serial it has for now.
+                    let (id, name) = (launched.simulator)
+                        .map_or((device.id, device.name), |its| (its.id, its.name));
+                    let device = Chosen { id, name };
                     match launched.run {
                         // Its device is kept or named already.
                         Some(buffer) if !launched.keep => self.run_flutter(buffer, false),

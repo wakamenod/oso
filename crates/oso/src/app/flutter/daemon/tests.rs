@@ -11,6 +11,7 @@ use std::sync::mpsc::Receiver;
 use oso_platform::process;
 
 use super::super::near::Near;
+use super::super::simulators::Simulator;
 use super::super::wire::{Device, Emulator};
 use super::*;
 use crate::git::TrustedRoot;
@@ -310,8 +311,13 @@ fn awaits(s: &Scratch, device: &str) {
     s.daemon.send(Job::Await {
         number: 2,
         trust: s.trust(),
-        device: device.into(),
-        name: "iPhone 17".into(),
+        simulator: Simulator {
+            id: device.into(),
+            name: "iPhone 17".into(),
+            system: "iOS 26.5".into(),
+            on: true,
+            android: false,
+        },
     });
 }
 

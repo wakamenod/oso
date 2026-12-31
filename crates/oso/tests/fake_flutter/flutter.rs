@@ -13,6 +13,8 @@
 //!   `emulatorId`. An emulator not known is an error.
 //! - While a file `simulators` is beside it, a list as `simctl list -j devices` writes one, there is
 //!   the emulator [`SIMULATORS`] too, and each simulator that is on is a device, by its UDID.
+//! - While a file `running` beside it names `Pixel_8`, that runs too, by the name that such a device gives
+//!   itself.
 //! - `--suppress-analytics --no-version-check run --machine -d ID`, and any arguments after it, runs
 //!   an app in the directory it is started in: words, a line of those arguments, `app.start`, a step of the build, a debugger's address
 //!   with [`TOKEN`] in it, `app.started` and a line the app logs. `app.restart` is answered as done, or,
@@ -237,6 +239,13 @@ fn simulators() -> Option<Value> {
     serde_json::from_slice(&list).ok()
 }
 
+/// Whether the emulator was started by another program, which the list beside this one says.
+fn runs() -> bool {
+    let list = std::env::current_exe().map(|exe| exe.with_file_name("running"));
+    let list = list.and_then(std::fs::read_to_string).unwrap_or_default();
+    list.lines().any(|line| line == EMULATOR)
+}
+
 /// Those of `list` that are on, as devices.
 fn booted(list: &Value) -> impl Iterator<Item = Value> {
     let systems = list["devices"].as_object().into_iter().flatten();
@@ -284,7 +293,14 @@ fn answers(request: &Value, launched: &mut bool, simulators: Option<&Value>) -> 
                 json!({"id": "macos", "name": "macOS", "platform": "darwin", "emulatorId": null}),
                 json!({"id": "00008130-FAKE", "name": "iPhone 16", "platform": "ios", "emulatorId": null}),
             ];
-            devices.extend(launched.then_some(pixel));
+            if *launched {
+                devices.push(pixel);
+            } else if runs() {
+                devices.push(json!({
+                    "id": "emulator-5556", "name": "sdk gphone64 arm64", "platform": "android-arm64",
+                    "emulator": true, "emulatorId": EMULATOR,
+                }));
+            }
             devices.extend(simulators.into_iter().flat_map(booted));
             vec![json!([{"id": id, "result": devices}])]
         }

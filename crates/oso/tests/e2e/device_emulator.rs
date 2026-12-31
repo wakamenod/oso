@@ -21,7 +21,7 @@ use super::previews_compose::started_once;
 use super::typing;
 
 /// Notes its process and its words, and runs until there is a file `over`; at once with one `refuses`.
-const EMULATOR: &str = r#"#!/bin/sh
+pub(super) const EMULATOR: &str = r#"#!/bin/sh
 [ $# -gt 0 ] || exit 0
 at=${0%/sdk/*}
 [ "$1" = -list-avds ] && { echo Pixel_9; exit 0; }
@@ -34,7 +34,7 @@ rm -f "$at/running"
 
 /// With a file `shut` it finds no emulator, as one whose port was taken.
 /// The picture is the fake's, once there is no file `holds`. `up` waits for a file `is-up`; `off` ends the emulator, unless there is one `stays`.
-const HELPER: &str = r#"#!/bin/sh
+pub(super) const HELPER: &str = r#"#!/bin/sh
 [ $# -gt 0 ] || exit 0
 at=${0%/*}
 [ "$1" = emulator ] || exit 2

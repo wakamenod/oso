@@ -77,7 +77,10 @@ impl Flow {
     fn start_at(&self, file: &Path) -> App {
         let home = self.scratch.path().join("home");
         let cache = home.join("fvm");
+        // No SDK of this machine's: a flow that has a made-up one names it after this.
+        let none = home.join("no-android-sdk");
         let mut set = vec![
+            ("OSO_DEV_ANDROID_SDK", none.as_os_str()),
             ("HOME", home.as_os_str()),
             ("FVM_CACHE_PATH", cache.as_os_str()),
         ];

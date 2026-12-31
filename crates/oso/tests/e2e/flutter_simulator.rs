@@ -166,13 +166,10 @@ fn a_simulator_that_is_off_is_chosen_turned_on_in_the_pane_and_run_on() {
     app.send_keys(&format!("M-x {} RET", typing("flutter-quit")));
     echo_is(&mut app, "app stopped");
 
-    // Until now nothing asked for Android's devices: only the pane's prompt does. It has the package's
-    // device first.
+    // Flutter told of an Android emulator, so the SDK was asked which there are: none. The pane's prompt
+    // asks again, and has the package's device first.
     let asked = flow.scratch.path().join("android-asked");
-    assert!(
-        !asked.exists(),
-        "Flutter's choice starts no Android emulator"
-    );
+    fs::remove_file(&asked).expect("the SDK was asked");
     all_off(&flow);
     app.send_keys(&format!("M-x {} RET", typing("device-open")));
     app.wait_for("the package's device first", |state| {

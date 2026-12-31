@@ -67,6 +67,7 @@ fn a_simulator_that_is_not_listed_is_woken_once_all_are_told() {
         name: "A".into(),
         system: "iOS 26.5".into(),
         on: false,
+        android: false,
     };
     let known = std::slice::from_ref(&phone);
     let kept = chosen("a", "A");
@@ -80,6 +81,47 @@ fn a_simulator_that_is_not_listed_is_woken_once_all_are_told() {
     let listed = [device("a", "A")];
     let run = Settled::Run(chosen("a", "A"));
     assert_eq!(settle(wanted, &listed, known, false), run);
+}
+
+#[test]
+fn an_emulator_is_run_on_by_the_serial_it_has_now() {
+    let pixel = |on| Simulator {
+        id: "Pixel_9".into(),
+        name: "Pixel 9".into(),
+        system: "Android 16".into(),
+        on,
+        android: true,
+    };
+    let listed = [
+        device("macos", "macOS"),
+        Device {
+            emulator: Some("Pixel_9".into()),
+            ..device("emulator-5556", "sdk gphone64 arm64")
+        },
+    ];
+    let run = Settled::Run(chosen("emulator-5556", "Pixel 9"));
+    let kept = chosen("Pixel_9", "Pixel 9");
+    // One of before that was kept by its serial, too.
+    let old = chosen("emulator-5556", "sdk gphone64 arm64");
+    for wanted in [
+        Wanted::Kept(&kept),
+        Wanted::Kept(&old),
+        Wanted::Named("Pixel 9"),
+        Wanted::Named("Pixel_9"),
+        Wanted::Pane(&pixel(true)),
+    ] {
+        assert_eq!(settle(wanted, &listed, &[pixel(true)], true), run);
+        // oso cannot reach it, or has looked before it was on.
+        assert_eq!(settle(wanted, &listed, &[pixel(false)], true), run);
+    }
+    let off = settle(Wanted::Kept(&kept), &listed[..1], &[pixel(false)], true);
+    assert_eq!(off, Settled::Wake(pixel(false)));
+    let gone = settle(Wanted::Kept(&old), &listed[..1], &[pixel(false)], true);
+    assert_eq!(
+        gone,
+        Settled::Choose,
+        "a serial says nothing of which it was"
+    );
 }
 
 #[test]

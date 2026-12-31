@@ -13,7 +13,7 @@ use oso_core::window::WindowId;
 use super::shown::{Shown, State};
 use super::simctl::Handle;
 use super::which::{Device, DeviceId, Power};
-use super::worker::{Asked, Job};
+use super::worker::{Asked, Job, Whose};
 use crate::app::App;
 use crate::app::other_window::{ACROSS, other_or_split};
 use crate::channel::Connection;
@@ -93,31 +93,60 @@ impl App {
         self.send_device(Job::List(Asked::All(sdk)))
     }
 
-    /// The simulators came alone, or why they did not. What is known of the emulators stays, and the prompt
-    /// waits on for its own list.
-    fn simulators_listed(&mut self, simulators: Result<Vec<Device>, String>) {
-        let came = simulators.is_ok();
-        if let Ok(simulators) = simulators {
-            let known = std::mem::take(&mut self.devices.known);
-            self.devices.known = with_simulators(known, simulators);
-            self.order_devices();
+    /// The lists that were asked for came: `whose` is each.
+    pub(super) fn lists_came(
+        &mut self,
+        whose: Whose,
+        simulators: Option<Result<Vec<Device>, String>>,
+        emulators: Option<Result<Vec<Device>, String>>,
+    ) {
+        let came = simulators.as_ref().map(Result::is_ok);
+        match (simulators, emulators) {
+            (Some(simulators), Some(emulators)) if whose == Whose::Pane => {
+                self.devices_listed(simulators, emulators);
+            }
+            (simulators, emulators) => {
+                self.some_devices_listed(simulators, emulators, whose == Whose::Flutter);
+            }
         }
-        self.tell_simulators(came);
+        if let Some(came) = came {
+            self.device_ask_listed(came);
+        }
+    }
+
+    /// What Flutter's side asked for, which is told, or an agent's ask, came or not. What is known of a kind
+    /// that did not come stays, and the prompt waits on for its own list.
+    fn some_devices_listed(
+        &mut self,
+        simulators: Option<Result<Vec<Device>, String>>,
+        emulators: Option<Result<Vec<Device>, String>>,
+        flutters: bool,
+    ) {
+        let lists = [(simulators, false), (emulators, true)];
+        let came = lists.map(|(list, emulators)| {
+            let Some(Ok(list)) = list else {
+                return false;
+            };
+            let known = std::mem::take(&mut self.devices.known);
+            self.devices.known = with_kind(known, list, emulators);
+            true
+        });
+        self.order_devices();
+        if flutters {
+            self.tell_simulators(came);
+        }
         let rows = self.simulator_candidates();
         self.editor.set_listed(DEVICES_LIST, rows);
     }
 
     /// The lists came, or why they did not. One of a kind stands without the other's, and what is wrong with
     /// that is said once.
-    pub(super) fn devices_listed(
+    fn devices_listed(
         &mut self,
         simulators: Result<Vec<Device>, String>,
-        emulators: Option<Result<Vec<Device>, String>>,
+        emulators: Result<Vec<Device>, String>,
     ) {
-        let Some(emulators) = emulators else {
-            return self.simulators_listed(simulators);
-        };
-        let came = simulators.is_ok();
+        let came = [simulators.is_ok(), emulators.is_ok()];
         let kinds = [simulators, emulators];
         let whys: Vec<&String> = kinds
             .iter()
@@ -312,10 +341,14 @@ impl App {
     }
 }
 
-/// `known` with these `simulators` in place of its own, those that are on first.
-fn with_simulators(known: Vec<Device>, simulators: Vec<Device>) -> Vec<Device> {
-    let emulators = known.into_iter().filter(|device| device.id.is_emulator());
-    let mut list: Vec<Device> = simulators.into_iter().chain(emulators).collect();
+/// `known` with `these` in place of its own `emulators`, or simulators, those that are on first.
+fn with_kind(known: Vec<Device>, these: Vec<Device>, emulators: bool) -> Vec<Device> {
+    let others = (known.into_iter()).filter(|device| device.id.is_emulator() != emulators);
+    let mut list: Vec<Device> = if emulators {
+        others.chain(these).collect()
+    } else {
+        these.into_iter().chain(others).collect()
+    };
     list.sort_by_key(|device| device.power != Power::On);
     list
 }
@@ -323,7 +356,7 @@ fn with_simulators(known: Vec<Device>, simulators: Vec<Device>) -> Vec<Device> {
 #[cfg(test)]
 mod tests {
     use super::super::which::{AvdId, Device, DeviceId, Power, Udid};
-    use super::{rows, with_simulators};
+    use super::{rows, with_kind};
 
     fn device(last: char, name: &str, system: &str) -> Device {
         Device {
@@ -338,7 +371,7 @@ mod tests {
     }
 
     #[test]
-    fn simulators_listed_alone_leave_the_emulators() {
+    fn one_kind_listed_alone_leaves_the_other() {
         let pixel = Device {
             id: DeviceId::Emulator(AvdId::parse("Pixel_9").unwrap()),
             power: Power::On,
@@ -346,9 +379,10 @@ mod tests {
         };
         let known = vec![pixel.clone(), device('A', "iPhone 17", "iOS 26.5")];
         let new = device('B', "iPhone 18", "iOS 27.0");
-        let list = with_simulators(known.clone(), vec![new.clone()]);
+        let list = with_kind(known.clone(), vec![new.clone()], false);
         assert_eq!(list, [pixel.clone(), new]);
-        assert_eq!(with_simulators(known, Vec::new()), [pixel]);
+        assert_eq!(with_kind(known.clone(), Vec::new(), false), [pixel]);
+        assert_eq!(with_kind(known.clone(), Vec::new(), true), known[1..]);
     }
 
     #[test]

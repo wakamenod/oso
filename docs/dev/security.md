@@ -1294,7 +1294,8 @@ features beyond the browser (T11).
   the app in front read it. The device's clipboard is never read. oso refuses a longer text: Android dropped one
   silently in a trial, and Control-V then pasted what the device had on its clipboard before.
 - **Starting an Android emulator** (ADR 0380, step 3): `device-open` (`Reach::Person`) runs the emulator of the person's SDK,
-  to list the devices and to start one. The SDK is the one that `[device] android-sdk`, `ANDROID_HOME`, `ANDROID_SDK_ROOT` or
+  to list the devices and to start one. From step 6 `flutter-select-device` and `flutter-run`, both the person's too, do the same, in a trusted
+  project alone, as Flutter's own tool did for them before. The SDK is the one that `[device] android-sdk`, `ANDROID_HOME`, `ANDROID_SDK_ROOT` or
   the usual place in the home directory names, never one of a project's; a setting that leads to none is said, and no
   other place is tried. No file, project, agent or restart starts, lists or connects to one. An ID counts only with
   letters, digits, `_`, `.` and `-`, and not with `-` first. A list has 10 s and 64 KiB, and a device's own settings are

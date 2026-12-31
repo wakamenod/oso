@@ -11,6 +11,32 @@ fn simulator(id: &str, name: &str, system: &str, on: bool) -> Simulator {
         name: name.into(),
         system: system.into(),
         on,
+        android: false,
+    }
+}
+
+fn pixel(on: bool) -> Simulator {
+    Simulator {
+        android: true,
+        ..simulator("Pixel_9", "Pixel 9", "Android 16", on)
+    }
+}
+
+/// What Flutter lists of an emulator that is on.
+fn serial(id: &str, avd: &str) -> Device {
+    Device {
+        id: id.into(),
+        name: "sdk gphone64 arm64".into(),
+        platform: "android-arm64".into(),
+        emulator: Some(avd.into()),
+    }
+}
+
+fn androids(id: &str, name: &str) -> Emulator {
+    Emulator {
+        id: id.into(),
+        name: name.into(),
+        platform: "android".into(),
     }
 }
 
@@ -136,4 +162,74 @@ fn the_device_kept_comes_before_the_one_named_and_the_panes() {
     assert_eq!(wanted(None, all.1, all.2), Wanted::Named("macos"));
     assert_eq!(wanted(None, None, all.2), Wanted::Pane(&pane));
     assert_eq!(wanted(None, None, None), Wanted::Only);
+}
+
+#[test]
+fn an_android_emulator_has_one_row_by_its_name_whether_it_is_on_or_off() {
+    let flutters = [androids("Pixel_9", "Pixel 9"), androids("Old", "Old one")];
+    let row = |rows: &[Row], at: usize| (rows[at].text.clone(), rows[at].note.clone());
+    let off = rows(&[], &flutters, &known(vec![pixel(false)], Look::Told));
+    assert_eq!(
+        texts(&off),
+        [
+            ("Pixel 9", "Android 16 emulator, off"),
+            // One that oso does not know is Flutter's to start.
+            ("Old one", "android emulator, not running"),
+        ]
+    );
+    assert_eq!(off[0].pick, Pick::Simulator(pixel(false)));
+    // While it is on, it goes by its own ID and not by the serial, also if oso cannot reach it.
+    let its = serial("emulator-5554", "Pixel_9");
+    for on in [true, false] {
+        let list = known(vec![pixel(on)], Look::Told);
+        assert!(list.is_on(&its));
+        let on = rows(std::slice::from_ref(&its), &flutters, &list);
+        assert_eq!(
+            row(&on, 0),
+            ("Pixel 9".into(), "Android 16 emulator, on".into())
+        );
+        let kept = Chosen {
+            id: "Pixel_9".into(),
+            name: "Pixel 9".into(),
+        };
+        assert_eq!(on[0].pick, Pick::Device(kept));
+        assert_eq!(on.len(), 2);
+    }
+    // On, and not listed yet: it is waited for.
+    let soon = rows(&[], &flutters, &known(vec![pixel(true)], Look::Told));
+    assert_eq!(soon[0].note, "Android 16 emulator, on");
+    assert_eq!(soon[0].pick, Pick::Simulator(pixel(true)));
+}
+
+#[test]
+fn flutters_row_of_an_emulator_waits_until_oso_said_which_it_knows() {
+    let flutters = [androids("Pixel_9", "Pixel 9")];
+    let shown = |look| texts(&rows(&[], &flutters, &known(Vec::new(), look))).len();
+    assert_eq!(shown(Look::Asked), 0, "chosen, it would open a window");
+    assert_eq!(shown(Look::Told), 1, "there is no SDK that oso finds");
+}
+
+#[test]
+fn a_simulator_and_an_emulator_of_one_id_are_two() {
+    let phone = simulator("Pixel_9", "iPhone", "iOS 26.5", true);
+    let its = serial("emulator-5554", "Pixel_9");
+    assert!(pixel(true).is(&its));
+    assert!(!phone.is(&its));
+    assert!(phone.is(&device("Pixel_9", "iPhone")));
+    assert!(!pixel(true).is(&device("Pixel_9", "iPhone")));
+}
+
+#[test]
+fn an_emulator_that_was_on_and_went_off_is_off_though_flutter_lists_it() {
+    let its = serial("emulator-5554", "Pixel_9");
+    let mut simulators = known(vec![pixel(false)], Look::Told);
+    assert!(simulators.is_on(&its), "oso may not reach it");
+    simulators.note_on(&pixel(true));
+    assert!(!simulators.is_on(&its));
+    let shown = rows(std::slice::from_ref(&its), &[], &simulators);
+    assert_eq!(texts(&shown), [("Pixel 9", "Android 16 emulator, off")]);
+    simulators.list = vec![pixel(true)];
+    assert!(simulators.is_on(&its));
+    simulators.ask_again();
+    assert!(!simulators.is_on(&its), "nothing is run before oso looked");
 }

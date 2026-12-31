@@ -118,7 +118,11 @@ impl Fake {
     fn listed(&mut self) -> Result<Vec<Device>, String> {
         self.send(Job::List(Asked::All(None)));
         match self.told() {
-            Told::Listed(Ok(simulators), Some(emulators)) if simulators.is_empty() => emulators,
+            Told::Listed {
+                simulators: Some(Ok(simulators)),
+                emulators: Some(emulators),
+                ..
+            } if simulators.is_empty() => emulators,
             other => panic!("{other:?}"),
         }
     }
@@ -472,15 +476,22 @@ fn the_next_oso_does_not_call_one_off_that_runs() {
 }
 
 #[test]
-fn a_list_of_the_simulators_alone_starts_nothing_of_androids() {
+fn a_list_for_flutter_starts_only_what_it_is_of() {
     let mut fake = Fake::new("alone");
     let calls = |fake: &Fake| {
         ["emulator-calls", "helper-calls"].map(|file| fs::read(fake.dir.join(file)).unwrap())
     };
     let before = calls(&fake);
-    fake.send(Job::List(Asked::Simulators));
-    assert!(matches!(fake.told(), Told::Listed(Ok(_), None)));
-    assert_eq!(calls(&fake), before);
+    for (simulators, not_asked) in [(true, "emulators: None"), (false, "simulators: None")] {
+        let emulators = (!simulators).then_some(None);
+        fake.send(Job::List(Asked::Flutters {
+            simulators,
+            emulators,
+        }));
+        let told = format!("{:?}", fake.told());
+        assert!(told.contains(not_asked), "{told}");
+        assert_eq!(calls(&fake) == before, simulators);
+    }
 }
 
 #[test]

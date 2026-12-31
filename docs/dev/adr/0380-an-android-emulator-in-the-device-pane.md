@@ -155,6 +155,11 @@ This is the one exception to "No port" of ADR 0357. ADR 0010 stays as it is: oso
 - **The emulator's id is what is kept for the package.** Flutter calls it by that while it is off, and by its serial,
   `emulator-5554`, while it is on. oso gives Flutter the serial of the moment.
 - **One that runs and cannot be shown** still takes `flutter run`, in its own window.
+- **What Flutter still lists may be off.** One that oso saw on before and now finds off is off, and a run starts it. One that oso never
+  saw on may be one that it cannot reach: Flutter's word counts then, and an app runs on it.
+- **The SDK's emulator is asked for its list** once `flutter daemon` told of an Android emulator, which it does only for a project
+  that the person trusts. One that oso does not know, as with no SDK that it finds, stays Flutter's to start.
+- **With no device kept or named** an app runs on the one that is on in the pane, of either kind, if there is exactly one.
 - *Not tried yet:* that Flutter finds an emulator which oso started.
 
 ### Agents
