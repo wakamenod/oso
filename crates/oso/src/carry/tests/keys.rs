@@ -354,6 +354,7 @@ fn every_run() -> runs::CarriedRuns {
         own: Some(vec![one()]),
         builds: Some("VARIABLE".to_owned()),
         then: Some("ctest".to_owned()),
+        tests_in: Some("out".to_owned()),
     };
     let command = runs::CarriedCommand {
         text: "cargo test".to_owned(),
@@ -367,6 +368,11 @@ fn every_run() -> runs::CarriedRuns {
         agreed: vec![runs::CarriedAgreed {
             program: one(),
             own: Some(vec![one()]),
+        }],
+        builds: vec![runs::CarriedBuild {
+            below: "a".to_owned(),
+            build: "out".to_owned(),
+            among: true,
         }],
     }
 }

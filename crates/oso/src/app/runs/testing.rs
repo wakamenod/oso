@@ -46,8 +46,10 @@ pub(super) struct Testing {
     pub(super) agreed: HashSet<Agreed>,
     /// The test command that ran last, by its root.
     pub(super) last: HashMap<PathBuf, Row>,
-    /// The command that a prompt shows now.
-    shown: Option<(PromptId, Row)>,
+    /// The builds of CMake's projects that the person took.
+    pub(super) builds: cmake::Picks,
+    /// The root and the commands that a prompt shows now.
+    shown: Option<(PromptId, PathBuf, Vec<Row>)>,
 }
 
 impl Testing {
@@ -61,8 +63,16 @@ impl Testing {
 
     /// The command that the prompt just answered with `command` showed.
     pub(super) fn taken(&mut self, command: &str) -> Option<Row> {
-        let (_, row) = self.shown.take()?;
-        (row.text == command).then_some(row)
+        let (_, root, rows) = self.shown.take()?;
+        self.take(&root, rows, command)
+    }
+
+    /// The one of `rows` that reads `command`, which the person took for `root`.
+    fn take(&mut self, root: &Path, mut rows: Vec<Row>, command: &str) -> Option<Row> {
+        let row = rows.iter().position(|row| row.text == command)?;
+        let row = rows.swap_remove(row);
+        self.builds.take(root, &row, !rows.is_empty());
+        Some(row)
     }
 }
 
@@ -73,11 +83,19 @@ pub(crate) struct TestFound {
     buffer: BufferId,
     /// It shows, whether or not it was before.
     show: bool,
-    /// The command, or why there is none.
-    found: Result<Row, String>,
+    /// The command, several where the person is to choose one, or why there is none.
+    found: Result<Vec<Row>, String>,
     /// The line for the debugger, if the test is to be debugged and not run.
     debug: Option<TestLine>,
 }
+
+/// What a search knows of the person's settings, of the roots they trust and of the builds they took.
+type Known<'a> = (
+    &'a RunSettings,
+    &'a Flutter,
+    &'a [PathBuf],
+    &'a HashMap<String, String>,
+);
 
 /// The tests asked for, as their thread takes them.
 enum Wanted {
@@ -139,6 +157,7 @@ impl App {
             let last = self.editor.run_command(&root).map(|(last, ..)| last);
             asked_from(&root, &self.editor.process_directory(buffer), last).join("-")
         });
+        let picked = self.runs.testing.builds.of_root(&root);
         let trusted = self.trusted_roots();
         let flutter = self.configuration.flutter().clone();
         // The person's own command is for a run: the debugger needs the program that cargo names.
@@ -150,13 +169,14 @@ impl App {
         self.look_on_thread(move |_, _| {
             let found = match trust.check() {
                 Ok(()) => {
-                    found(&root, (&file, mode), &wanted, (&run, &flutter, &trusted)).map_err(why)
+                    let of = (&run, &flutter, &trusted[..], &picked);
+                    found(&root, (&file, mode), &wanted, of).map_err(why)
                 }
                 Err(_) => Err(NOT_TRUSTED.to_owned()),
             };
             let (found, debug) = match found {
-                Ok(row) if debug => match line(&root, &file, &row) {
-                    Ok(line) => (Ok(row), Some(line)),
+                Ok(rows) if debug => match line(&root, &file, &rows) {
+                    Ok(line) => (Ok(rows), Some(line)),
                     Err(why) => (Err(why), None),
                 },
                 found => (found, None),
@@ -209,16 +229,22 @@ impl App {
             debug,
         } = found;
         self.request_redraw();
-        let row = match found {
-            Ok(row) => row,
+        let mut rows = match found {
+            Ok(rows) => rows,
             Err(why) => return self.editor.echo(why),
         };
-        let agreed = !show && (self.runs.testing.agreed).contains(&agreed(&root, &row));
+        let Some(row) = rows.first() else {
+            return;
+        };
+        let testing = &self.runs.testing;
+        let agreed = !show
+            && testing.agreed.contains(&agreed(&root, row))
+            && testing.builds.hold(&root, &rows);
         if let Some(line) = debug {
             return self.debug_test_found(buffer, line, agreed);
         }
         if agreed {
-            return self.run_row(root, row);
+            return self.run_row(root, rows.swap_remove(0));
         }
         // The person went on: a prompt now would take keys meant for something else.
         if self.editor.window().buffer() != buffer || self.editor.prompt().is_some() {
@@ -227,8 +253,8 @@ impl App {
         let Some(prompt) = self.open_host_prompt(COMPILE) else {
             return;
         };
-        if (self.editor).list_under_text(prompt, listed(&row), true) {
-            self.runs.testing.shown = Some((prompt, row));
+        if (self.editor).list_under_text(prompt, listed(&rows), true) {
+            self.runs.testing.shown = Some((prompt, root, rows));
         }
     }
 
@@ -240,20 +266,21 @@ impl App {
 
     /// Whether the prompt `prompt` shows the command for tests, and lists nothing else.
     pub(super) fn shows_test_command(&self, prompt: PromptId) -> bool {
-        (self.runs.testing.shown.as_ref()).is_some_and(|(shown, _)| *shown == prompt)
+        (self.runs.testing.shown.as_ref()).is_some_and(|(shown, ..)| *shown == prompt)
     }
 
     /// Forgets the command that a prompt showed, once that prompt is closed.
     pub(super) fn drop_test_command(&mut self) {
-        let closed = |(prompt, _): &(PromptId, Row)| !self.is_open(*prompt);
+        let closed = |(prompt, ..): &(PromptId, PathBuf, Vec<Row>)| !self.is_open(*prompt);
         if self.runs.testing.shown.as_ref().is_some_and(closed) {
             self.runs.testing.shown = None;
         }
     }
 }
 
-/// The line that debugs the test that `row` runs.
-fn line(root: &Path, file: &Path, row: &Row) -> Result<TestLine, String> {
+/// The line that debugs the test that the first of `rows` runs.
+fn line(root: &Path, file: &Path, rows: &[Row]) -> Result<TestLine, String> {
+    let row = rows.first().ok_or("No command")?;
     let real = root.canonicalize().map_err(|error| error.to_string())?;
     test_line((root, &real), file, row)
 }
@@ -305,14 +332,14 @@ fn at_point(tests: &[NamedTest], cursor: usize) -> Option<usize> {
         .checked_sub(1)
 }
 
-/// The command for `wanted` from `file`, of `mode`, under `root`, as a row: the person's own of `run`, else
-/// oso's. `flutter` is `[flutter]`.
+/// The command for `wanted` from `file`, of `mode`, under `root`, as rows, of which the person takes one: the person's
+/// own of `run`, else oso's. `flutter` is `[flutter]`, and `picked` the builds of CMake's that were taken before.
 fn found(
     root: &Path,
     (file, mode): (&Path, Mode),
     wanted: &Wanted,
-    (run, flutter, trusted): (&RunSettings, &Flutter, &[PathBuf]),
-) -> Result<Row, Not> {
+    (run, flutter, trusted, picked): Known<'_>,
+) -> Result<Vec<Row>, Not> {
     let real = root.canonicalize().map_err(|_| Not::Package)?;
     let which = match wanted {
         Wanted::One(test, _) => Which::One(test),
@@ -332,7 +359,7 @@ fn found(
     if let Some(row) = own::row(run, (root, file, mode), which, trusted) {
         let mut row = row?;
         row.one = one_of(wanted, row.tests.as_ref());
-        return Ok(row);
+        return Ok(vec![row]);
     }
     let is_of = |end: &str| file.extension().is_some_and(|of| of == end);
     let line = match wanted {
@@ -345,7 +372,7 @@ fn found(
     let of_dart = || dart::command(root, &real, file, which, (flutter, trusted));
     let of_swift = || swift::command(root, &real, file, which);
     let of_java = || java(root, &real, file, which);
-    let of_cmake = || cmake::command(root, &real, file, which);
+    let of_cmake = || cmake::rows(root, &real, file, which, picked);
     let is_java = || {
         gradle::project(root, &real, file).is_some() || maven::project(root, &real, file).is_some()
     };
@@ -358,7 +385,7 @@ fn found(
         _ if dart::is_dart(file) => of_dart()?,
         _ if swift::is_swift(file) => of_swift()?,
         _ if jvm::is_jvm(file) => of_java()?,
-        _ if cmake::is_c(mode) && is_cmake() => of_cmake()?,
+        _ if cmake::is_c(mode) && is_cmake() => return of_cmake(),
         _ if is_of("hs") || is_of("lhs") => of_haskell()?,
         // A file of no language's asks for all of the project's.
         Err(Not::Package) if python::is_project(root, &real, file) => of_python()?,
@@ -367,7 +394,7 @@ fn found(
         Err(Not::Package) if dart::project(root, file).is_some() => of_dart()?,
         Err(Not::Package) if swift::project(root, &real, file).is_some() => of_swift()?,
         Err(Not::Package) if is_java() => of_java()?,
-        Err(Not::Package) if is_cmake() => of_cmake()?,
+        Err(Not::Package) if is_cmake() => return of_cmake(),
         Err(Not::Package) if haskell::project(root, &real, file).is_some() => of_haskell()?,
         command => {
             let command = command?;
@@ -376,13 +403,9 @@ fn found(
         }
     };
     let one = one_of(wanted, Some(&tests));
-    let after = (tests == TestTool::Ctest).then_some(cmake::TESTS);
     let mut row = Row::of_tests(root, command, tests).ok_or(Not::Unclear)?;
-    if let Some(step) = after {
-        row = row.followed_by(step);
-    }
     row.one = one;
-    Ok(row)
+    Ok(vec![row])
 }
 
 /// The command of the tool that builds the nearest project of Java's or Kotlin's around `file`: Gradle, where
@@ -469,11 +492,12 @@ fn why(not: Not) -> String {
     why.to_owned()
 }
 
-/// The list of the first prompt: the command, and what is said of it, such as that it may download. The person
-/// agrees to both, so they show whole.
-fn listed(row: &Row) -> Arc<[Candidate]> {
-    let command = Candidate::new(row.text.as_str(), "", &*row.file);
-    [command.whole_when_selected()].into()
+/// The list of the first prompt: each command, and what is said of it, such as that it may download. The person
+/// agrees to both, so those of the selected row show whole.
+fn listed(rows: &[Row]) -> Arc<[Candidate]> {
+    (rows.iter())
+        .map(|row| Candidate::new(row.text.as_str(), "", &*row.file).whole_when_selected())
+        .collect()
 }
 
 #[cfg(all(test, unix))]

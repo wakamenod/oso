@@ -321,7 +321,7 @@ impl App {
                     words: row.words.clone(),
                     tests: row.tests.clone(),
                     builds: row.builds.clone(),
-                    then: row.then,
+                    then: row.then.clone().map(Box::new),
                     trust,
                 }
             }

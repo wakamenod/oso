@@ -36,6 +36,17 @@ pub struct CarriedRuns {
     pub test: Option<CarriedCommand>,
     /// The test commands that the person saw and ran.
     pub agreed: Vec<CarriedAgreed>,
+    /// The builds of CMake's projects that the person took.
+    pub builds: Vec<CarriedBuild>,
+}
+
+/// A build of the project in `below`, from the root, that the person took.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CarriedBuild {
+    pub below: String,
+    pub build: String,
+    /// They took it among several.
+    pub among: bool,
 }
 
 /// A command that ran.
@@ -81,8 +92,10 @@ pub struct CarriedRow {
     pub own: Option<Vec<Vec<String>>>,
     /// The variable that makes cargo tell what it built.
     pub builds: Option<String>,
-    /// The program that runs after it.
+    /// The program that runs after it, in `build/`.
     pub then: Option<String>,
+    /// The build whose tests run after it, if it is another: an older oso knows no such key and drops the row.
+    pub tests_in: Option<String>,
 }
 
 /// A program for tests, and the person's own command if it is one.
@@ -139,6 +152,12 @@ fn entry(runs: &CarriedRuns) -> Option<Value> {
             value
         })
         .collect();
+    if !runs.builds.is_empty() {
+        let builds = runs.builds.iter().take(MAX_COMMANDS);
+        entry["builds"] = builds
+            .map(|of| json!({ "below": of.below, "build": of.build, "among": of.among }))
+            .collect();
+    }
     Some(entry)
 }
 
@@ -168,6 +187,7 @@ fn row_value(row: &CarriedRow) -> Value {
     set("own", row.own.as_ref().map(|own| json!(own)));
     set("builds", row.builds.as_ref().map(|builds| json!(builds)));
     set("then", row.then.as_ref().map(|then| json!(then)));
+    set("tests_in", row.tests_in.as_ref().map(|build| json!(build)));
     value
 }
 
@@ -203,6 +223,15 @@ fn parse_entry(entry: &Map<String, Value>) -> Option<CarriedRuns> {
                 })
             })
             .collect(),
+        builds: list("builds")
+            .filter_map(|of| {
+                Some(CarriedBuild {
+                    below: text(of.get("below")?)?,
+                    build: text(of.get("build")?)?,
+                    among: of.get("among")?.as_bool()?,
+                })
+            })
+            .collect(),
     })
 }
 
@@ -227,8 +256,8 @@ fn parse_command(entry: &Value) -> CarriedCommand {
 }
 
 fn parse_row(row: &Map<String, Value>) -> Option<CarriedRow> {
-    const KEYS: [&str; 9] = [
-        "file", "program", "words", "below", "tests", "one", "own", "builds", "then",
+    const KEYS: [&str; 10] = [
+        "file", "program", "words", "below", "tests", "one", "own", "builds", "then", "tests_in",
     ];
     // What is not known here may say how it runs.
     (row.keys().all(|key| KEYS.contains(&key.as_str()))).then_some(())?;
@@ -242,6 +271,7 @@ fn parse_row(row: &Map<String, Value>) -> Option<CarriedRow> {
         own: optional(row, "own", lists)?,
         builds: optional(row, "builds", text)?,
         then: optional(row, "then", text)?,
+        tests_in: optional(row, "tests_in", text)?,
     })
 }
 

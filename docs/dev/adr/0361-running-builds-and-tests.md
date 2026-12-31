@@ -630,14 +630,39 @@ Built on 2026-12-30 from a trial of CMake with its makefiles on a Mac, in a sand
   (the author, 2026-12-29). `ctest` alone runs what was built last, and passes on code that no longer compiles (tried).
 - **It is the first run of two programs.** Both show in the prompt, their output is one, and the project's trust is looked at before each.
 - **Where:** beside the nearest `build/CMakeCache.txt`. oso reads there which directory the build is for, and runs nothing for another's: a
-  build copied into a worktree would build the other tree's code. oso never sets a project up.
+  build copied into a worktree still names the other tree as its source. oso never sets a project up.
 - **All of the tests alone,** by `C-c c a`: a test's name is only in CMake's files.
 - **A failure's place** is the first that the test's program wrote. macOS's `assert` says `file x.c, line 3.`, which every run's output is
   now read for.
 - **No test found** ends with 0 in `ctest`; oso says `No test ran`.
 - **Not tried:** a test that is skipped, disabled or out of time, whose words are from CMake's source; Ninja; Linux; and what a build fetches.
-- **Not done:** a build in another directory than `build/`, and one of several configurations. `--test-dir` needs CMake 3.20: an older
-  `ctest` finds no test.
+- **Not done:** one of several configurations. A build in another directory than `build/` came later, below. `--test-dir` needs CMake 3.20: an
+  older `ctest` finds no test.
+
+### Builds in other directories
+
+Built on 2026-12-31. A trial of CMake with its makefiles on a Mac, in a sandbox with no network, then changed it in one place: a cache
+that does not say where it was set up is refused.
+
+- **A build is a directory with a `CMakeCache.txt`,** whatever its name: directly in the project's directory, in its `build/` or in its
+  `out/build/`. No deeper, as a build holds builds of its own for what it fetched. The nearest directory above the file with any build
+  decides, also if oso would run none of them: the tests of a project around it would say nothing of this one.
+- **With several, the person picks one** (the author, 2026-12-30). The first prompt lists them. The selected one shows its whole command and its kind,
+  as `Debug`, or `no kind`; of the others the kind shows where there is room (the author, 2026-12-31). `build/` comes first, then the
+  one set up last. A good `build/` does not run by itself where others are beside it.
+- **The pick holds until oso ends,** also when another build is set up later, and `oso-restart` hands it over. `C-u C-c c a` lists them again, with the
+  picked one first. If the picked one is gone, oso asks again. Where there was only one, nobody chose, so oso asks once there is a second.
+- **A command shows until it was taken for that very build.** To have run `build/` once says nothing of `out/`.
+- **Left out:** a build set up for a directory outside the project or, by its cache, in another place, as a copy and a renamed one are;
+  one of several configurations; and a name with other signs than letters, digits and `_ - . : / @`. If only such are there, oso says why.
+- **Why a copy is left out:** CMake says `CMake Error` for it, as binaries may be "created in the wrong place", but builds all the same
+  and ends with 0, and its tests pass. A renamed build fails (both tried). Every cache of the trial says its place, as the path that CMake was
+  given, so with the links in it; oso compares the real paths.
+- **Limits:** 10,000 names in each place, 64 caches, 1 MiB of each. Past the first two the list says `more builds are not listed`.
+- **The kind is a file's text:** it shows only if it is up to 20 letters or digits.
+- **No version bump:** a row for `build/` is handed over as before. One for another build has a key that an older oso does not know, so that one
+  drops the command and never tests `build/` in its place.
+- **Not tried:** which tree's code a copied build compiles; Ninja; Linux; and a build that fetches what it needs.
 
 ## Changes to accepted ADRs
 

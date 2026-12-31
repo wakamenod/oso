@@ -114,7 +114,7 @@ pub(in crate::app) enum What {
         /// (ADR 0371), whose lines for programs are read and not shown.
         builds: Option<String>,
         /// What runs after it, if it ended well.
-        then: Option<&'static Step>,
+        then: Option<Box<Step>>,
         trust: TrustedRoot,
         /// The roots that the person trusts as it starts, for a worktree's main repository.
         trusted: Vec<PathBuf>,
@@ -125,7 +125,7 @@ impl What {
     /// What runs once this ended well, in the same project and with the same checks.
     fn after(&self) -> Option<Self> {
         let Self::Named {
-            then: Some((name, words)),
+            then: Some(step),
             trust,
             trusted,
             ..
@@ -134,8 +134,8 @@ impl What {
             return None;
         };
         Some(Self::Named {
-            program: Program::Named(name),
-            words: words.iter().map(|word| (*word).to_owned()).collect(),
+            program: Program::Named(step.program),
+            words: step.words.clone(),
             tests: None,
             builds: None,
             then: None,

@@ -46,8 +46,12 @@ const MAX_ABOVE: usize = 32;
 /// The most names of a directory looked through for a justfile.
 const MAX_ENTRIES: usize = 10_000;
 
-/// A second program of one run: one of oso's own few names, on `PATH`, and its words, which are oso's too.
-pub(in crate::app) type Step = (&'static str, &'static [&'static str]);
+/// A second program of one run: one of oso's own few names, on `PATH`, and its words.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(in crate::app) struct Step {
+    pub(in crate::app) program: &'static str,
+    pub(in crate::app) words: Vec<String>,
+}
 
 /// A command that a project's file offers.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -59,7 +63,7 @@ pub(super) struct Row {
     pub(super) program: Program,
     pub(super) words: Vec<String>,
     /// The program that runs after it, if it ended well, and its words.
-    pub(super) then: Option<&'static Step>,
+    pub(super) then: Option<Step>,
     /// The tool whose tests it runs, if they are read.
     pub(super) tests: Option<TestTool>,
     /// The one test that it runs, for a person, if one was asked for.
@@ -128,10 +132,8 @@ impl Row {
     }
 
     /// This row with `step` after it, which runs only if the first program ended well.
-    pub(super) fn followed_by(mut self, step: &'static Step) -> Self {
-        let (program, words) = step;
-        let words: Vec<String> = words.iter().map(|word| (*word).to_owned()).collect();
-        self.text = format!("{} && {}", self.text, shown(program, &words));
+    pub(super) fn followed_by(mut self, step: Step) -> Self {
+        self.text = format!("{} && {}", self.text, shown(step.program, &step.words));
         self.then = Some(step);
         self
     }
@@ -178,6 +180,11 @@ impl Row {
     /// Its text with `words` in the place of its own.
     pub(super) fn text_with(&self, program: &str, words: &[String]) -> String {
         in_directory(&self.below, &shown(program, words))
+    }
+
+    /// Where it runs, from the root.
+    pub(super) fn below(&self) -> &str {
+        &self.below
     }
 
     /// Where it runs, for a run in `base`.

@@ -2218,7 +2218,9 @@ session's worktree, so you can check what an agent wrote. `C-c c` opens a menu o
   part that needs one whose tests failed is left out. A Kotlin test whose
   name has other signs than letters, digits, `_`, `$` and blanks does not run at the cursor: `C-c c f` runs the file.
 - **The tests of a CMake project**, for C and C++, run by `C-c c a`: `cmake --build build`, then `ctest` if that went well. The project must be
-  set up in `build/` first, with `cmake -B build`; oso says so if it is not. A build may get what the project depends on. The name of a
+  set up first, as with `cmake -B build`; oso says so if it is not. The build may have any name, such as `cmake-build-debug`, and be in the
+  project's directory, in `build/` or in `out/build/`. **With several, oso lists them;** the selected one shows its kind, such as `Debug`. `RET` runs it, and
+  `C-c c a` then runs the same one until oso ends. `C-u C-c c a` shows the list again. One that was copied or renamed is left out. A build may get what the project depends on. The name of a
   test is only in CMake's files, so none runs at the cursor or by its file. A failure has a place if the test's program wrote one. A
   build with several configurations, as Xcode's, runs nothing here: `C-c c c` runs a command.
 - **Haskell's tests**, hspec's, tasty's and HUnit's, run by `stack test` where a `stack.yaml` is, else by `cabal test`. Both may get
