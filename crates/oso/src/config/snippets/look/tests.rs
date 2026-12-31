@@ -96,6 +96,57 @@ fn added_removed_and_replaced_files_are_seen_at_once_and_one_written_in_place_wh
     assert_eq!(by_itself.unwrap(), r#"[("b", "once more")]"#);
 }
 
+/// Writes `text` in the file `rust/a`, as if at `time`.
+fn write_at(scratch: &Scratch, text: &str, time: SystemTime) {
+    scratch.write("rust/a", text);
+    let file = scratch.0.join("snippets/rust/a");
+    let file = fs::OpenOptions::new().write(true).open(file).unwrap();
+    file.set_modified(time).unwrap();
+}
+
+/// The clock that gives the times moves in steps, so the second change may leave the same stamp.
+#[test]
+fn a_second_change_within_one_step_of_the_clock_is_seen() {
+    let scratch = Scratch::new("step");
+    let mut watch = scratch.watch();
+    let now = SystemTime::now();
+    write_at(&scratch, "one", now);
+    assert_eq!(
+        words(&watch.look(true).unwrap(), Mode::Rust),
+        [("a", "one")]
+    );
+    write_at(&scratch, "two", now);
+    assert_eq!(
+        words(&watch.look(true).unwrap(), Mode::Rust),
+        [("a", "two")]
+    );
+    // One changed long before the look is told by its stamp alone, and not read each time.
+    let before = now - Duration::from_secs(60);
+    write_at(&scratch, "old", before);
+    assert!(watch.look(true).is_some());
+    write_at(&scratch, "new", before);
+    assert!(watch.look(true).is_none());
+}
+
+#[cfg(unix)]
+#[test]
+fn a_file_in_another_s_place_within_one_step_of_the_clock_is_seen_at_the_next_look() {
+    let scratch = Scratch::new("step-folder");
+    scratch.write("rust/a", "one");
+    let folder = scratch.0.join("snippets/rust");
+    let at = |time| fs::File::open(&folder).unwrap().set_modified(time).unwrap();
+    let now = SystemTime::now();
+    at(now);
+    let mut watch = scratch.watch();
+    assert!(watch.look(false).is_some());
+    // As many files as before, as some systems give a folder a size by their number.
+    fs::remove_file(folder.join("a")).unwrap();
+    scratch.write("rust/b", "two");
+    at(now);
+    let there = watch.look(false).unwrap();
+    assert_eq!(words(&there, Mode::Rust), [("b", "two")]);
+}
+
 #[test]
 fn a_mistake_is_said_once_and_keeps_what_was_there() {
     let scratch = Scratch::new("mistake");

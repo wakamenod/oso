@@ -7,12 +7,16 @@
 //!   by putting another in its place changes its folder's. One written in place does not, so every
 //!   file's stamp is looked at when a look is asked for, and every tenth time.
 //! - Only a file whose stamp changed is read. One with a mistake keeps what it gave before.
+//! - A second change within one step of the clock that gives the stamps leaves the same stamp, 16 ms on
+//!   Windows and up to 2 s on some disks. So what changed just before a look counts as changed at the
+//!   next one too.
 //! - A problem is said once, until it is gone.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::{Duration, SystemTime};
 
 use oso_core::buffer::Mode;
 use oso_platform::privacy::{self, Writers};
@@ -32,9 +36,40 @@ const BYTES_MAX: usize = 4 << 20;
 /// Every how many looks each file is looked at though no folder changed.
 const EACH: u32 = 10;
 
+/// How long before a look a change is one that another may have followed with the same stamp: more than
+/// the longest step of a file system's clock.
+const SETTLES: Duration = Duration::from_secs(3);
+
+/// What a file or folder was at a look, and whether any later change gives it another stamp.
+struct Looked {
+    seen: Seen,
+    settled: bool,
+}
+
+impl Looked {
+    fn at(path: &Path) -> Self {
+        // Before the look, so that what changes during it is after it.
+        let now = SystemTime::now();
+        let seen = look(path);
+        let settled = match &seen {
+            Seen::Stamp(stamp) => {
+                let apart = now.duration_since(stamp.modified);
+                apart.unwrap_or_else(|ahead| ahead.duration()) > SETTLES
+            }
+            Seen::Missing | Seen::Unknown(_) => true,
+        };
+        Self { seen, settled }
+    }
+
+    /// Whether `path` is surely as it was then.
+    fn is_still(&self, path: &Path) -> bool {
+        self.settled && look(path) == self.seen
+    }
+}
+
 /// A file as it was last looked at: its stamp, what it gives, and its bytes.
 struct Kept {
-    seen: Seen,
+    looked: Looked,
     gives: Option<Arc<OwnSnippet>>,
     bytes: usize,
     wrong: Option<String>,
@@ -44,7 +79,7 @@ struct Kept {
 pub(in crate::config) struct SnippetsWatch {
     folder: PathBuf,
     /// The folders' stamps: the folder's own, and those in it.
-    folders: Vec<(PathBuf, Seen)>,
+    folders: Vec<(PathBuf, Looked)>,
     /// The files by their names as said, `rust/tfn`.
     files: BTreeMap<String, Kept>,
     said: BTreeSet<String>,
@@ -70,7 +105,7 @@ impl SnippetsWatch {
     pub(in crate::config) fn look(&mut self, asked: bool) -> Option<SnippetsReport> {
         self.looks = (self.looks + 1) % EACH;
         let still = !self.folders.is_empty()
-            && (self.folders.iter()).all(|(folder, seen)| look(folder) == *seen);
+            && (self.folders.iter()).all(|(folder, looked)| looked.is_still(folder));
         if still && !asked && self.looks != 0 {
             return None;
         }
@@ -93,7 +128,7 @@ impl SnippetsWatch {
     /// Lists the files and reads those that changed, with what is wrong with them now.
     fn read_changed(&mut self, wrong: &mut BTreeSet<String>) {
         // Before the lists, so that what changes meanwhile is seen at the next look.
-        let mut folders = vec![(self.folder.clone(), look(&self.folder))];
+        let mut folders = vec![(self.folder.clone(), Looked::at(&self.folder))];
         let mut found: Vec<(String, PathBuf, Option<Mode>)> = Vec::new();
         for (name, path) in entries(&self.folder, FOLDER, wrong) {
             let is_folder = fs::metadata(&path).is_ok_and(|metadata| metadata.is_dir());
@@ -108,7 +143,7 @@ impl SnippetsWatch {
                 }
                 continue;
             };
-            folders.push((path.clone(), look(&path)));
+            folders.push((path.clone(), Looked::at(&path)));
             for (file, path) in entries(&path, &shown, wrong) {
                 if is_a_word(&file, &shown, wrong) {
                     found.push((format!("{name}/{file}"), path, Some(mode)));
@@ -126,10 +161,13 @@ impl SnippetsWatch {
         let mut before = std::mem::take(&mut self.files);
         let mut bytes = 0;
         for (name, path, mode) in found {
-            let seen = look(&path);
             let kept = match before.remove(&name) {
-                Some(kept) if kept.seen == seen => kept,
-                old => read_one(&name, &path, mode, (seen, old.and_then(|old| old.gives))),
+                Some(kept) if kept.looked.is_still(&path) => kept,
+                old => {
+                    let looked = Looked::at(&path);
+                    let gave = old.and_then(|old| old.gives);
+                    read_one(&name, &path, mode, (looked, gave))
+                }
             };
             bytes += kept.bytes;
             if bytes > BYTES_MAX {
@@ -150,10 +188,10 @@ fn read_one(
     name: &str,
     path: &Path,
     mode: Option<Mode>,
-    (seen, before): (Seen, Option<Arc<OwnSnippet>>),
+    (looked, before): (Looked, Option<Arc<OwnSnippet>>),
 ) -> Kept {
     let kept = |gives, bytes, wrong| Kept {
-        seen,
+        looked,
         gives,
         bytes,
         wrong,

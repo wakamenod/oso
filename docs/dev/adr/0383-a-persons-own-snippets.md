@@ -63,6 +63,9 @@ the text
 - **Once a second the folders' times are looked at.** A file added, removed, renamed or saved by putting another in its place
   changes its folder's. One written in place does not, so each file's time is looked at when oso gains the focus or saves
   a file, and every tenth second. Only changed files are read.
+- **What changed less than 3 s before a look is looked at again at the next one,** as the clock that gives the times moves in steps, 16 ms on Windows
+  and up to 2 s on some disks: a second change within one step leaves the same time. Should Windows write a
+  folder's time late, a new file there is seen within 10 s at worst.
 - **Measured** with 2,000 files in 20 folders, in a development build: the first read 0.25 s, a look at each file 10 to 16 ms, and at the folders
   alone 0.03 ms.
 - **A file with a mistake** gives what it gave before, until it is mended or gone. The mistake is said once in `*Messages*`,
