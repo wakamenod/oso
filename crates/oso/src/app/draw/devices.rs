@@ -12,6 +12,8 @@ use super::tiled::{Part, pane_id};
 /// What the window of a device shows.
 pub(in crate::app) struct DeviceDrawn {
     pub(in crate::app) frame: DeviceFrame,
+    /// A phone's corners are almost square.
+    pub(in crate::app) near_square: bool,
     pub(in crate::app) image: Option<Picture>,
     /// Where the button holds a finger on it.
     pub(in crate::app) finger: Option<[u32; 2]>,
@@ -82,6 +84,7 @@ pub(super) fn show<'a>(
         if let Some(pane) = list.iter_mut().find(|pane| pane.id == id) {
             pane.content = PaneContent::Device(DeviceView {
                 frame: device.frame,
+                near_square: device.near_square,
                 image: device.image.as_ref(),
                 finger: device.finger,
                 ring: device.ring,

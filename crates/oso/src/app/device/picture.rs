@@ -291,6 +291,7 @@ fn drawn(
     };
     Some(DeviceDrawn {
         frame,
+        near_square: shown.id.is_emulator(),
         image,
         finger: held.map(|at| frame.place((at.x, at.y))),
         ring,
@@ -366,7 +367,10 @@ mod tests {
 
     use oso_view::client::Ask;
 
-    use super::{DeviceFrame, Picture, on_screen, placed};
+    use oso_core::editor::Editor;
+
+    use super::{DeviceFrame, Picture, Shown, drawn, on_screen, placed};
+    use crate::app::device::which::{AvdId, DeviceId, Udid};
     use crate::app::device::words::{Sentence, laid_out, words};
     use crate::app::images::REFIT_AFTER;
 
@@ -375,6 +379,22 @@ mod tests {
             file: Some(std::fs::File::open("/dev/null").unwrap()),
             fresh: true,
             ..Picture::default()
+        }
+    }
+
+    #[test]
+    fn an_emulators_corners_are_almost_square_and_a_simulators_are_not() {
+        let udid = Udid::parse("0A1B2C3D-0000-4000-8000-00000000000A").unwrap();
+        let avd = AvdId::parse("Pixel_9").unwrap();
+        for (id, near_square) in [
+            (DeviceId::Simulator(udid), false),
+            (DeviceId::Emulator(avd), true),
+        ] {
+            let buffer = Editor::default().window().buffer();
+            let shown = Shown::new((id, "It".into(), "1".into()), buffer);
+            let now = Instant::now();
+            let drawn = drawn(&shown, (900, 1800), (90, 90), (None, false), now).unwrap();
+            assert_eq!(drawn.near_square, near_square);
         }
     }
 

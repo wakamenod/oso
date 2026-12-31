@@ -22,6 +22,7 @@ fn drawn(agent: Option<[u32; 4]>) -> (Vec<Rect>, usize, [f32; 4]) {
     let frame = DeviceFrame::fitted((400, 400), (402, 874)).unwrap();
     let view = DeviceView {
         frame,
+        near_square: false,
         image: Some(&picture),
         finger: None,
         ring: false,

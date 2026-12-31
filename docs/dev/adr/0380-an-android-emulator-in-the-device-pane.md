@@ -42,8 +42,11 @@ The author chose, on 2026-12-30:
 - Back is on `b` and Recents on `t`.
 - `adb` (step 8) is asked again, with the numbers of a trial, before anything of it is built.
 
-**Still open:** what oso does when a copied secret is pasted (step 5, after a trial), and how a phone's and a foldable's
-frame look. The author sees pictures of those before the step that draws them.
+The author chose, on 2026-12-31, from pictures of four frames: a phone's corners are almost square, and a tablet's are
+those of ADR 0357.
+
+**Still open:** what oso does when a copied secret is pasted (step 5, after a trial), and how a foldable's frame looks.
+The author sees pictures of that before the step that draws it.
 
 ### The whole
 
@@ -111,6 +114,10 @@ This is the one exception to "No port" of ADR 0357. ADR 0010 stays as it is: oso
   No frame is written to disk.
 - **There are no stills by themselves:** a still would come from the same place as the frames. If the picture ends, the
   header says `failed` with the reason, and `g` tries again. `s` saves one picture, taken for it.
+- **A phone's corners are cut to a radius of 4% of its screen's short side,** inside ADR 0357's band. An emulator's picture
+  goes to its very corners, and the radius that ADR 0357 has for such a phone, 15.4%, would cut what is there. A phone
+  here is a screen over 1.7 times as long as it is wide. Any other has a tablet's corners, those that ADR 0357 gives an
+  iPad.
 - **Touch and the wheel** are ADR 0357's finger. How far it goes first is Android's own: 0.022 of the short side. The interface's own wheel did nothing in a trial. A new helper first lifts a finger that was left down.
 - **Back and Recents** are new: `device-back` (`b`) and `device-recents` (`t`), both `Person`. A device without them says so.
 - **`o` turns the device** through the interface.

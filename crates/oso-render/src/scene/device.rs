@@ -12,7 +12,7 @@ use oso_platform::text::TextSystem;
 use super::image_pane::{draw_image, draw_live};
 use super::lines::draw_lines;
 use super::{Draws, GlyphSource, panel};
-use crate::pane::{DeviceFrame, DeviceView, Face, ImageView, Picture, Placement, Shown};
+use crate::pane::{DeviceView, Face, ImageView, Picture, Placement, Shown};
 use crate::rows::Rows;
 use crate::shape::MAX_ROUNDED;
 use crate::text::Layout;
@@ -60,7 +60,7 @@ pub(super) fn draw_device<G: GlyphSource>(
     };
     draw_boxes(draws, view, (screen, pane));
     if let Some(picture) = view.image {
-        draw_picture(draws, picture, frame, (layout, region));
+        draw_picture(draws, picture, view, (layout, region));
         if let Some(at) = view.finger {
             finger::draw_finger(draws, at, frame, (layout, region));
         }
@@ -112,7 +112,7 @@ fn draw_boxes(draws: &mut Draws, view: &DeviceView<'_>, (screen, pane): (PixelRe
         width: screen.width + 2.0 * band,
         height: screen.height + 2.0 * band,
     };
-    let radius = frame.radius();
+    let (radius, _) = frame.corners(view.near_square);
     let around = panel::framed(
         body,
         (radius + band, colour(BLACK)),
@@ -147,10 +147,10 @@ fn draw_boxes(draws: &mut Draws, view: &DeviceView<'_>, (screen, pane): (PixelRe
 fn draw_picture(
     draws: &mut Draws,
     picture: &Picture,
-    frame: DeviceFrame,
+    view: &DeviceView<'_>,
     (layout, region): (&Layout, CellRect),
 ) {
-    let [left, top, width, height] = frame.screen;
+    let [left, top, width, height] = view.frame.screen;
     let shown = Shown {
         width,
         height,
@@ -175,9 +175,10 @@ fn draw_picture(
     }
     // A picture's corners are square: those that reach past the frame are cut. A still's are
     // black by `simctl`'s mask, and a live frame's show what is on the screen.
-    if frame.corners_reach_out() {
+    let (radius, cut) = view.frame.corners(view.near_square);
+    if cut {
         for drawn in &mut draws.images[before..] {
-            drawn.instance.radius = frame.radius();
+            drawn.instance.radius = radius;
         }
     }
 }
@@ -208,6 +209,7 @@ mod tests {
         ];
         let view = DeviceView {
             frame: DeviceFrame::fitted((400, 400), (402, 874)).unwrap(),
+            near_square: false,
             image,
             finger,
             ring: false,
@@ -294,6 +296,38 @@ mod tests {
         );
     }
 
+    /// Its picture, its frame's outside and an empty screen all have the small corners.
+    #[test]
+    fn near_square_corners_are_those_of_the_picture_the_frame_and_an_empty_screen() {
+        let still = still();
+        let frame = DeviceFrame::fitted((400, 400), (1080, 2400)).unwrap();
+        let of = |image| {
+            let view = DeviceView {
+                frame,
+                near_square: true,
+                image,
+                finger: None,
+                ring: false,
+                words: &[],
+                letters: &[],
+                agent: None,
+            };
+            let device = pane(0, rect(0, 0, 20, 40), 0, PaneContent::Device(view));
+            let mut scene = Scene::new(LIMITS, theme_at(0));
+            build(&mut scene, &[device], &mut FakeAtlas::default());
+            scene
+        };
+        let (radius, _) = frame.corners(true);
+        let (band, _) = frame.widths();
+        let shown = of(Some(&still));
+        assert_eq!(shown.images()[0].instance.radius, radius);
+        let empty = of(None);
+        assert_eq!(empty.rounded()[1].radii, [radius; 4]);
+        for scene in [shown, empty] {
+            assert!(scene.rounded()[0].radii[0] >= radius + band);
+        }
+    }
+
     /// The ring is around the frame, inside the room there always is for it, and moves nothing.
     #[test]
     fn a_ring_is_just_outside_the_line_and_only_while_it_is_asked_for() {
@@ -302,6 +336,7 @@ mod tests {
         let of = |ring| {
             let view = DeviceView {
                 frame,
+                near_square: false,
                 image: Some(&still),
                 finger: None,
                 ring,
