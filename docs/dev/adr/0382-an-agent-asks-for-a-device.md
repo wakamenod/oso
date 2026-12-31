@@ -1,6 +1,6 @@
 # 0382. An agent asks for a device
 
-- Status: Accepted (the author, 2026-12-31). Steps 1 to 5 are built
+- Status: Accepted (the author, 2026-12-31). All its steps are built. Not tried yet: a real simulator
 - Date: 2026-12-31
 
 ## Context
@@ -188,6 +188,27 @@ with the author's leave.
   has no boot to end and does what it else does. A boot that waits behind another hears the stop at once.
 - **Boots are still waited for one after another,** as before. If an agent's device boots elsewhere, one that the person opens
   counts as on only once that wait is over. It starts in the system's service all the same.
+
+### Step 6, as built
+
+- **On Claude Code** `--settings` allows `mcp__oso__device_ask` and `mcp__oso__device_look`, in a terminal and native, for each
+  session that oso starts or resumes on macOS. **On opencode** the two are in oso's policies and in the plugin's list, as
+  `session_report` is, and one test holds the two together. With `opencode_permissions = "own"` the person's own rules hold.
+- **Measured on 2026-12-31,** with Claude Code 2.1.358 over its stream, with no account and a stand-in for the model:
+
+| The rules | `device_ask` and `device_look` | `device_act` |
+|---|---|---|
+| None | each asks | asks |
+| oso's | run unasked | asks |
+| oso's, in plan mode | each asks | asks |
+| oso's, in the mode that never asks | run | refused |
+| oso's, and the person's that denies the two | refused: Claude is told that there is no such tool | asks |
+| oso's, and the person's that asks for the two | each asks | asks |
+| oso's, and the person's that denies all of oso's tools | refused | refused |
+
+  The person's rules were tried in their own settings, and the first two also in the project's, with the same result. **So a rule of
+  theirs always wins over oso's.** Not measured again: a session in a terminal and opencode, where `session_report` went by the same two
+  ways (ADR 0352).
 
 ## Changes to accepted ADRs
 

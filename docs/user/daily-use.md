@@ -1109,6 +1109,7 @@ device are orange. oso cannot tell whether a field is for a password.
 - When the device is turned off elsewhere or removed, the picture goes and the window says so, within
   about ten seconds.
 - An agent of a session in oso can ask you for a simulator, with its tool `device_ask`, to check an app it builds.
+  Claude Code or opencode does not ask before it, as oso asks you itself; a rule of your own that asks or refuses wins.
   The question waits until you go to it with `C-c C-j`. `y` shows the simulator and lends it to look, `A` to act as well, and
   turns it on first if it is off; `C-g` then stops waiting and ends the loan. If the session is in another space, the simulator
   shows there beside it, and the agent acts on it once you go there. `d`

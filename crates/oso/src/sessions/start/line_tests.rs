@@ -161,6 +161,12 @@ fn a_sessions_own_model_goes_on_each_of_its_lines_unless_a_choice_since_names_on
     }
 }
 
+/// What every session's settings allow on a Mac, where oso shows devices (ADR 0382).
+fn devices() -> Option<Value> {
+    let tools = ["mcp__oso__device_ask", "mcp__oso__device_look"];
+    cfg!(target_os = "macos").then(|| serde_json::json!({ "allow": tools }))
+}
+
 /// Every native start has Remote Control off, and its thoughts come with their summaries' text
 /// (ADR 0165; ADR 0327, as amended 2026-12-21).
 #[test]
@@ -168,10 +174,13 @@ fn every_native_start_has_remote_control_off_and_asks_for_thought_summaries() {
     for kind in kinds() {
         for gated in [false, true] {
             let said = settings(kind.clone(), native(), false, gated);
-            let off = serde_json::json!({
+            let mut off = serde_json::json!({
                 "disableRemoteControl": true,
                 "showThinkingSummaries": true,
             });
+            if let Some(devices) = devices() {
+                off["permissions"] = devices;
+            }
             assert_eq!(said, Some(off), "{kind:?}");
         }
     }
@@ -209,9 +218,11 @@ fn no_terminal_start_has_remote_control_off() {
     for kind in kinds() {
         for handed in [None, Some(Chosen::default())] {
             let runs = || terminal(handed.clone());
-            assert_eq!(settings(kind.clone(), runs(), false, false), None);
+            let alone = devices().map(|devices| serde_json::json!({ "permissions": devices }));
+            assert_eq!(settings(kind.clone(), runs(), false, false), alone);
             let said = settings(kind.clone(), runs(), true, false).unwrap();
-            let keys: Vec<&String> = said.as_object().unwrap().keys().collect();
+            let keys = said.as_object().unwrap().keys();
+            let keys: Vec<&String> = keys.filter(|key| *key != "permissions").collect();
             assert_eq!(keys, ["hooks"], "{kind:?}");
         }
     }
@@ -236,6 +247,7 @@ fn a_terminal_that_tells_of_its_commands_has_the_hooks_for_this_oso() {
 }
 
 /// Native or in a terminal, and again as it is resumed: one tool of oso's, for a session that another session started.
+/// Every session on a Mac has the two of ADR 0382 besides.
 #[test]
 fn only_a_session_another_started_may_file_a_report_unasked() {
     for kind in kinds() {
@@ -248,8 +260,17 @@ fn only_a_session_another_started_may_file_a_report_unasked() {
                 let args = arguments(&order, false);
                 let settings = args.iter().find_map(|arg| arg.strip_prefix("--settings="));
                 let said = settings.map_or(Value::Null, |text| serde_json::from_str(text).unwrap());
-                let rule = serde_json::json!({ "allow": ["mcp__oso__session_report"] });
-                let wanted = if reports { rule } else { Value::Null };
+                let mut allowed = Vec::new();
+                if reports {
+                    allowed.push("mcp__oso__session_report");
+                }
+                if cfg!(target_os = "macos") {
+                    allowed.extend(["mcp__oso__device_ask", "mcp__oso__device_look"]);
+                }
+                let wanted = match allowed.is_empty() {
+                    true => Value::Null,
+                    false => serde_json::json!({ "allow": allowed }),
+                };
                 assert_eq!(said["permissions"], wanted, "{kind:?} {said}");
             }
         }

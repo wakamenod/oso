@@ -1329,8 +1329,7 @@ features beyond the browser (T11).
   stops, and at a restart. Each loan and its end is a row in `*Device log*`, withheld from agents, with the agent's
   name, the device's, and nothing of what it shows. An agent can ask for a loan, as under "An agent asks for a device",
   and only the person's answer makes one.
-- **An agent asks for a device** ([ADR 0382](adr/0382-an-agent-asks-for-a-device.md)). Built but for the rule that
-  lets two tools run unasked.
+- **An agent asks for a device** ([ADR 0382](adr/0382-an-agent-asks-for-a-device.md)). Built.
   - `device_ask` is for a session that oso hosts, its connection proven, and for no agent from outside oso. The person gets one
     question. It names the session and the device, cleaned, with no word of the agent's, and says what a loan lets the agent
     see and do, accounts signed in there and what is typed there included. `y` lends the device to look, `A` to act as well,
@@ -1355,7 +1354,8 @@ features beyond the browser (T11).
     words, `No free simulator has that name`. After a yes it gets the device's name, system and UDID.
   - **`device_ask` and `device_look` run without a question of the agent's own program,** by a rule that oso passes to each session it
     hosts. What checks `device_ask` is oso's own question, each time. What checks `device_look` is the loan, as the look begins and
-    again before the answer goes out. `device_act` gets no such rule.
+    again before the answer goes out. `device_act` gets no such rule. A rule of the
+    person's own that asks or refuses wins over oso's.
   - **What is left:** a question that waits or was refused tells the agent that a free device has the name it gave. A person who
     says yes without reading lends what is signed in there. A restart of oso forgets an `n`, and an agent can restart oso
     only with the person's yes or where their configuration lets it. An agent that may start sessions can have a new one ask. One with a shell can run `simctl` itself, for the list and for a boot.
@@ -2351,9 +2351,11 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     - Five of oso's tools go unasked in it, which change nothing: `session_list`, `session_state`, `space_status`,
       `worktree_list` and `session_report_read`. Policies allow them for an orchestrator alone. A tool of a plugin's
       with such a name is asked about. What they return is other agents' text and names too, which may hold bad words.
-      Every other tool of oso's asks, but the next point's.
+      Every other tool of oso's asks, but the next two points'.
     - **`session_report` goes unasked in a session that another session started,** by a policy for that session alone, as for
       Claude Code (ADR 0352). It writes oso's record of the worker's own report and nothing else.
+    - **`device_ask` and `device_look` go unasked in every session** on macOS (ADR 0382): the first has a question of oso's own, and
+      the second gives nothing without a loan.
   - **A tool that oso does not know as opencode's own asks before it runs,** by oso's plugin, whoever calls it: the agent, a
     script or a subagent. In opencode each tool asks by itself, and oso's plugin asks beside it. An MCP server's asks by itself,
     and a plugin's that does so too asks twice. With no answer it does not run.
@@ -3001,7 +3003,8 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     rate. Only a session that another session started calls it, and only for itself: it writes that session's report,
     at most 32 KiB, over the one before. **A report is information, never a permission:** nothing in oso acts on one.
     To a session that another started, and to no other, oso passes one permission rule in `--settings`,
-    `mcp__oso__session_report`, so that Claude Code runs this tool, and no other of oso's, with no question of its own.
+    `mcp__oso__session_report`, so that Claude Code runs this tool with no question of its own. The only others of oso's
+    are `device_ask` and `device_look`, on macOS and in every session ([ADR 0382](adr/0382-an-agent-asks-for-a-device.md)).
     In plan mode it asks all the same.
   - `session_report_read` only reads. A worker's report and the text of every command it ran go to the current
     orchestrator of its space and to the session that started it, and to nobody else; a worker reads its own report,

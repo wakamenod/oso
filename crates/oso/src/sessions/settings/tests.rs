@@ -75,6 +75,7 @@ fn settings_need_a_utf8_path() {
         remote_control: RemoteControl::Off,
         thought_summaries: true,
         reports: false,
+        devices: false,
     };
     assert_eq!(settings(path, &parts), Err(super::SettingsError::NotUtf8));
     assert_eq!(
@@ -170,16 +171,25 @@ fn settings_install_the_hooks_that_tell_of_commands() {
     assert_eq!(hooks(true)["PreToolUse"], json!([steers, tells("Bash")]));
 }
 
-/// One tool, named whole, and nothing else is allowed.
+/// The tools named whole, and nothing else is allowed: an act on a device asks as before.
 #[test]
-fn settings_allow_a_worker_to_file_its_report() {
-    let parts = Parts {
-        reports: true,
-        ..Parts::default()
-    };
-    let text = settings(Path::new("/bin/oso"), &parts).unwrap().unwrap();
-    assert_eq!(
-        serde_json::from_str::<Value>(&text).unwrap(),
-        json!({"permissions": {"allow": ["mcp__oso__session_report"]}})
-    );
+fn settings_allow_a_report_an_ask_for_a_device_and_a_look_at_it() {
+    let devices = ["mcp__oso__device_ask", "mcp__oso__device_look"];
+    let report = "mcp__oso__session_report";
+    for (reports, shows, wanted) in [
+        (true, false, vec![report]),
+        (false, true, devices.to_vec()),
+        (true, true, [&[report][..], &devices].concat()),
+    ] {
+        let parts = Parts {
+            reports,
+            devices: shows,
+            ..Parts::default()
+        };
+        let text = settings(Path::new("/bin/oso"), &parts).unwrap().unwrap();
+        assert_eq!(
+            serde_json::from_str::<Value>(&text).unwrap(),
+            json!({ "permissions": { "allow": wanted } })
+        );
+    }
 }

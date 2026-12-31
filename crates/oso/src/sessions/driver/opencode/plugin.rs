@@ -19,7 +19,7 @@ use crate::own_file::{is_right, replace};
 /// The plugin. The author approves each change of it by its SHA-256, [`SHA256`].
 const TEXT: &str = include_str!("plugin/index.js");
 /// [`TEXT`]'s SHA-256, which a test holds it to.
-const SHA256: &str = "f357747b75d195bc55384c00681bb1d6a8a270901ccd10ea9940cc49ae89e60d";
+const SHA256: &str = "e2249a8a5169cd0c4d5ba99f85873a0f12193d3c073e0cc2fef9af916fa05c08";
 /// How much of [`SHA256`] names the directory.
 const NAME: usize = 16;
 /// The directory of the plugins' directories, in oso's state directory.
