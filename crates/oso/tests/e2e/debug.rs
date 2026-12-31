@@ -15,10 +15,11 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 
 use super::config::set_mode;
-use super::harness::{App, Scratch, bin, process_exists};
+use super::harness::{App, Scratch, bin, output_of, process_exists};
 use super::starts::{project, record_line};
 use super::typing;
 
+mod expressions;
 mod kept;
 mod settings;
 
@@ -86,16 +87,15 @@ impl Flow {
         scratch.write("script.json", script.to_string().as_bytes());
         let at = scratch.path().display();
         let fake = bin(env!("CARGO_BIN_EXE_fake-debug-adapter"));
-        let adapter = scratch.write(
+        write_script(
+            &scratch,
             "fake/lldb-dap",
-            format!(
-                "#!/bin/sh\n/usr/bin/env > '{at}/env'\n/bin/pwd > '{at}/cwd'\necho $$ > '{at}/pid'\n\
+            &format!(
+                "/usr/bin/env > '{at}/env'\n/bin/pwd > '{at}/cwd'\necho $$ > '{at}/pid'\n\
                  exec '{}' '{at}/script.json' 2>> '{at}/asked'\n",
                 fake.display()
-            )
-            .as_bytes(),
+            ),
         );
-        set_mode(&adapter, 0o755);
         // What macOS would find if the fake were not taken, so that it is never a real one.
         let other = scratch.write("dev/usr/bin/lldb-dap", b"#!/bin/sh\nexit 1\n");
         set_mode(&other, 0o755);
@@ -194,6 +194,22 @@ fn prompt(app: &mut App, wanted: &str) {
     });
 }
 
+/// Writes the program `name`, a shell script of `lines`, and starts it once: macOS looks a new one over at its
+/// first start, which took up to 17 s on a busy Mac, and oso waits 5 s for a toolchain.
+fn write_script(scratch: &Scratch, name: &str, lines: &str) -> PathBuf {
+    let text = format!("#!/bin/sh\n[ \"$1\" = --first-start ] && exit 0\n{lines}");
+    let program = scratch.write(name, text.as_bytes());
+    set_mode(&program, 0o755);
+    start_once(&program);
+    program
+}
+
+/// Starts what [`write_script`] wrote, or a copy of it, where it does nothing.
+fn start_once(program: &Path) {
+    let program = program.to_str().expect("scratch paths are UTF-8");
+    output_of("sh", &["-c", "\"$0\" --first-start", program]).expect("the script starts");
+}
+
 /// Writes a `rustc` that says it is of the toolchain made beside it, or fails once the file `no-toolchain` is
 /// there.
 fn no_toolchain_is_real(scratch: &Scratch) {
@@ -201,12 +217,11 @@ fn no_toolchain_is_real(scratch: &Scratch) {
         scratch.write(&format!("tool/lib/rustlib/etc/{file}"), b"");
     }
     let at = scratch.path().display();
-    let script = format!(
-        "#!/bin/sh\necho \"$(/bin/pwd) $RUSTUP_AUTO_INSTALL $*\" >> '{at}/located'\n\
+    let lines = format!(
+        "echo \"$(/bin/pwd) $RUSTUP_AUTO_INSTALL $*\" >> '{at}/located'\n\
          [ -e '{at}/no-toolchain' ] && exit 1\necho '{at}/tool'\n"
     );
-    let rustc = scratch.write("bin/rustc", script.as_bytes());
-    set_mode(&rustc, 0o755);
+    write_script(scratch, "bin/rustc", &lines);
 }
 
 /// The commands that the start `launch` gives LLDB after oso's settings.
@@ -771,13 +786,12 @@ fn a_cargo_run_is_built_and_its_program_starts_where_a_shell_would_run_it() {
     };
     // Its first build compiles the program, the next one does not, and one with no `--bin` has two.
     let (one, two) = (artifact("shop"), artifact("other"));
-    let script = format!(
-        "#!/bin/sh\necho \"$(/bin/pwd) $CARGO_PROFILE_DEV_DEBUG $*\" >> '{at}/built'\n\
+    let lines = format!(
+        "echo \"$(/bin/pwd) $CARGO_PROFILE_DEV_DEBUG $*\" >> '{at}/built'\n\
          echo '{one}' | if [ -e '{at}/fresh' ]; then sed 's/\"fresh\":false/\"fresh\":true/'; else cat; fi\n\
          : > '{at}/fresh'\ncase \"$*\" in *--bin=*) ;; *) echo '{two}' ;; esac\n"
     );
-    let cargo = flow.scratch.write("bin/cargo", script.as_bytes());
-    set_mode(&cargo, 0o755);
+    let cargo = write_script(&flow.scratch, "bin/cargo", &lines);
     let mut app = flow.start_with(&[("OSO_DEV_CARGO", cargo.as_os_str())]);
 
     debug_line(&mut app, "cargo run --config x");
@@ -935,15 +949,13 @@ fn cargo_of_tests(flow: &Flow, at: &str) -> PathBuf {
             root = flow.root.display()
         )
     };
-    let script = format!(
-        "#!/bin/sh\necho \"$(/bin/pwd) $CARGO_PROFILE_TEST_DEBUG $*\" >> '{at}/built'\n\
+    let lines = format!(
+        "echo \"$(/bin/pwd) $CARGO_PROFILE_TEST_DEBUG $*\" >> '{at}/built'\n\
          echo '{}'\necho '{}'\n",
         artifact(false).replace("\"lib\"]", "\"bin\"]"),
         artifact(true)
     );
-    let cargo = flow.scratch.write("bin/cargo", script.as_bytes());
-    set_mode(&cargo, 0o755);
-    cargo
+    write_script(&flow.scratch, "bin/cargo", &lines)
 }
 
 /// Waits until the debugger was started `times` times.

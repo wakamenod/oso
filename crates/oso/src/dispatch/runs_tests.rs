@@ -8,7 +8,8 @@ use std::path::Path;
 
 #[cfg(unix)]
 use oso_core::complete::Candidate;
-use oso_core::editor::{Editor, RunRequest};
+use oso_core::editor::{DebugRequest, Editor, RunRequest};
+use oso_core::kill::FromClipboard;
 
 use super::motion_tests::{at, send};
 #[cfg(unix)]
@@ -211,8 +212,6 @@ fn what_the_files_offer_is_asked_for_only_in_a_trusted_project() {
 #[cfg(unix)]
 #[test]
 fn the_project_s_programs_are_asked_for_only_in_a_trusted_project() {
-    use oso_core::editor::DebugRequest;
-
     let (mut d, mut editor) = in_oso(Some(""));
     let buffer = editor.window().buffer();
     let mut asked = |editor: &mut Editor| {
@@ -293,4 +292,57 @@ fn the_keys_of_errors_and_of_a_run_s_buffer_ask_the_host() {
     );
     send(&mut d, &mut editor, "q");
     assert_eq!(editor.window().buffer(), buffer);
+}
+
+/// `C-c b e` and `C-c b x`, and in the debugger's window `e`, `g` and `d` with the cursor's row (ADR 0371).
+#[test]
+fn the_keys_of_values_ask_the_host_and_an_expression_goes_as_typed_or_not_at_all() {
+    let (mut d, mut editor) = at("alpha\n", &[0]);
+    let buffer = editor.window().buffer();
+    send(&mut d, &mut editor, "C-c b e C-c b x n * 2 RET");
+    let work_out = DebugRequest::WorkOut {
+        buffer,
+        text: "n*2".into(),
+    };
+    assert_eq!(
+        editor.take_debug_requests(),
+        [DebugRequest::Look { buffer }, work_out]
+    );
+    send(&mut d, &mut editor, "C-c b x SPC RET");
+    assert_eq!(editor.take_debug_requests(), [], "an empty one");
+    let window = editor.add_debug_window(Path::new("/w"));
+    editor.write_debug_window(window, "stopped\nAsked\n  n  5\n", &[]);
+    editor.show(window);
+    send(&mut d, &mut editor, "M-< C-n C-n e g d");
+    let (buffer, row) = (window, 2);
+    assert_eq!(
+        editor.take_debug_requests(),
+        [
+            DebugRequest::Look { buffer },
+            DebugRequest::AskAgain { buffer, row },
+            DebugRequest::Forget { buffer, row },
+        ]
+    );
+}
+
+/// What was cut out of a file that may hold secrets is given to no debugger.
+#[test]
+fn an_expression_from_a_secret_file_is_not_sent() {
+    let (mut d, mut editor) = at("alpha\n", &[0]);
+    for secret in [false, true] {
+        editor.kill_new("hunter", secret);
+        send(&mut d, &mut editor, "C-c b x C-y");
+        assert!(d.take_clipboard_request().is_some());
+        d.clipboard_answered(&mut editor, &FromClipboard::Own);
+        send(&mut d, &mut editor, "RET");
+        assert_eq!(editor.take_debug_requests().len(), usize::from(!secret));
+    }
+    // By this name a restart leaves out what was typed there.
+    let history = editor
+        .histories()
+        .find(|(name, _)| *name == "debug-work-out");
+    let typed: Vec<&str> = history
+        .map(|(_, typed)| typed.collect())
+        .unwrap_or_default();
+    assert_eq!(typed, ["hunter"], "the first one alone");
 }

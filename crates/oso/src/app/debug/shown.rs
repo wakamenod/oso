@@ -20,7 +20,7 @@ use oso_dap::ask::FileBreakpoints;
 use oso_dap::session::State;
 
 use super::sessions::Live;
-use super::window::{Calls, STEP};
+use super::window::Calls;
 use crate::app::App;
 use crate::app::runs::clock::next_second;
 
@@ -254,7 +254,7 @@ impl App {
             return None;
         }
         let now = Instant::now();
-        let asked = (self.debugger.windows.iter()).filter_map(|calls| Some(calls.asked()? + STEP));
+        let asked = (self.debugger.windows.iter()).filter_map(Calls::due);
         (self.debugger.live.iter())
             .filter(|live| matches!(live.state(), State::Running))
             .map(|live| next_second(live.started, now))

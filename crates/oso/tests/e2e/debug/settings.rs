@@ -9,12 +9,10 @@ use super::*;
 #[ignore = "opens windows; run with `just e2e`"]
 fn the_person_s_own_adapter_and_variables_are_taken_for_their_project() {
     let flow = Flow::new("debug-settings");
-    let own = flow.at("own/lldb-dap");
     let script = flow.read("fake/lldb-dap").replace("/env'", "/own-env'");
-    set_mode(
-        &flow.scratch.write("own/lldb-dap", script.as_bytes()),
-        0o755,
-    );
+    let own = flow.scratch.write("own/lldb-dap", script.as_bytes());
+    set_mode(&own, 0o755);
+    start_once(&own);
     let settings = format!(
         "[debug]\nlldb-dap = {:?}\n[debug.projects.{:?}]\n\
          env = [\"DATABASE_URL\", \"OSO_UNSET\"]\nreal-types = true\n",

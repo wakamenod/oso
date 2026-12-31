@@ -8,14 +8,18 @@
 use oso_core::editor::Handed;
 
 use super::super::hand_over::{MAX_ROWS, cut};
-use super::{Parts, Tree, Values};
+use super::{Parts, Tree, Values, Wanted};
 
 impl Values {
-    /// The values that the rows show, as text for a session, or why none can go: not while any is asked for.
-    pub(in crate::app::debug) fn handed(&self) -> Result<Handed, &'static str> {
+    /// The values that the rows show, as text for a session, or why none can go: not while any is asked for. Those
+    /// `wanted` by a look go too, and no expression that was typed, as it can hold what is secret.
+    pub(in crate::app::debug) fn handed(&self, wanted: &Wanted) -> Result<Handed, &'static str> {
         let tree = self.shown.as_ref().filter(|_| self.coming.is_none());
         let Some(tree) = tree.filter(|tree| self.fresh && !tree.waits()) else {
             return Err("The variables are still asked for");
+        };
+        let Some(looked_at) = wanted.looked_at() else {
+            return Err("The values are still asked for");
         };
         let mut listed = Listed::default();
         for (nth, scope) in tree.scopes.iter().enumerate() {
@@ -26,6 +30,15 @@ impl Values {
             if open {
                 listed.under(tree, *scope, 0);
             }
+        }
+        let looked_at: Vec<&Tree> = (looked_at.into_iter())
+            .filter(|tree| tree.nodes.len() > 1)
+            .collect();
+        if !looked_at.is_empty() && listed.count < MAX_ROWS {
+            listed.text += "Looked at:\n";
+        }
+        for tree in looked_at {
+            listed.under(tree, 0, 0);
         }
         if listed.count == 0 {
             return Err("No variables are known in this call");

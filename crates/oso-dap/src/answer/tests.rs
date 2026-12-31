@@ -12,6 +12,20 @@ use super::*;
 use crate::limits::tests::any_json;
 
 #[test]
+fn a_value_has_its_text_and_what_it_holds_and_none_is_no_guess() {
+    let told = json!({"result": "a\nb", "type": "T", "variablesReference": 4});
+    let value = Variable {
+        name: "x * 2".into(),
+        value: "a\\nb".into(),
+        kind: Some("T".into()),
+        holds: Some(4),
+    };
+    assert_eq!(evaluated("x * 2", &told), Ok(value));
+    assert_eq!(evaluated("x", &json!({"result": 5})), Err(NoList));
+    assert_eq!(evaluated("x", &json!({"result": ""})).unwrap().value, "");
+}
+
+#[test]
 fn capabilities_are_taken_in_and_changed_by_name() {
     let mut able = Able::default();
     able.take(&json!({"supportsConfigurationDoneRequest": true, "supportsDelayedStackTraceLoading": "yes"}));
@@ -19,7 +33,8 @@ fn capabilities_are_taken_in_and_changed_by_name() {
         able,
         Able {
             configuration_done: true,
-            stack_in_parts: false
+            stack_in_parts: false,
+            looks: false
         }
     );
     able.take(&json!({"supportsRestartRequest": true}));

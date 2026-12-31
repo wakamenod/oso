@@ -967,6 +967,47 @@ mod tests {
         );
     }
 
+    /// An expression for the debugger can hold a secret: no agent reads it as it is typed, as it is brought back
+    /// from its history, or once it was given (ADR 0371).
+    #[test]
+    fn what_the_person_types_in_a_prompt_reaches_no_agent() {
+        use crate::channel::{screen, sight, text};
+
+        let typed = "check(TOKEN-4711)";
+        let mut editor = editor("abc");
+        let kind = oso_core::minibuffer::Kind::Text {
+            history: Some("debug-work-out"),
+        };
+        let told = |editor: &Editor| {
+            let screen = screen::screen(editor, None, &|_, _| None).to_string();
+            format!("{}{screen}", state(editor, None, 0))
+        };
+        for brought_back in [false, true] {
+            editor.open_prompt("Work out: ", kind).unwrap();
+            if brought_back {
+                editor.walk_history(true).unwrap();
+            } else {
+                let (window, _) = editor.current();
+                let text = typed;
+                let put = oso_core::buffer::Replacement { range: 0..0, text };
+                let prompt = window.buffer();
+                editor.apply_edits(prompt, &[put]).unwrap();
+            }
+            let (_, prompt) = editor.current();
+            assert_eq!(prompt.text().to_string(), typed);
+            assert!(!told(&editor).contains("TOKEN"), "{}", told(&editor));
+            assert!(sight::hold(&editor).is_some(), "no picture");
+            let rows = crate::channel::protocol::TextOf::Rows {
+                buffer: editor.prompt().unwrap().buffer().get(),
+                start_row: 0,
+                rows: 1,
+            };
+            assert!(text::start(&editor, &|_, _| None, rows).is_err());
+            editor.submit_prompt().unwrap();
+            assert!(!told(&editor).contains("TOKEN"));
+        }
+    }
+
     /// An agent's question whose label quotes the person's draft is listed open, by an
     /// agent, with its label withheld: no word of the draft reaches the state (ADR 0248).
     #[test]

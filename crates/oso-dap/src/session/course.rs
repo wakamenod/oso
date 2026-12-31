@@ -11,6 +11,9 @@
 //! - **Each stop has a number of oso's own.** Frames and variables belong to it, so a question about
 //!   another stop is not sent, and an answer that comes after the program went on is dropped.
 //! - **One step at a time:** a step or a continue goes only from a stop, and ends it at once.
+//! - **One expression is worked out at a time,** and until its answer no step goes: the program may run for it.
+//!   It has no limit, as an adapter still busy with it would do nothing else either; the person can end
+//!   the program.
 
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
@@ -18,11 +21,16 @@ use std::time::{Duration, Instant};
 use serde_json::Value;
 
 use crate::answer::{self, Able, Event, OutputKind, Stopped};
-use crate::ask::{Ask, FileBreakpoints, Launch};
+use crate::ask::{Ask, FileBreakpoints, How, Launch};
 use crate::limits::{ASKS_MAX, FILES_MAX, FLOOD_MESSAGES_MAX, FLOOD_WINDOW};
 use crate::message::{self, Incoming, Outcome};
 
 use super::{Answer, News, Order, Over, Stand, State, Told, Waits};
+
+/// Said of what cannot be done while an expression is worked out.
+const WORKS: &str = "an expression is still worked out";
+/// Said of a look that an adapter would work out instead.
+const NO_LOOK: &str = "this debugger cannot look at a value without working it out";
 
 /// What the session's thread is to do.
 pub(super) enum Do {
@@ -139,9 +147,11 @@ impl Course {
             Asked::Initialize => Some(self.waits.initialize),
             Asked::Disconnect => Some(self.waits.end),
             Asked::ToPause => Some(self.waits.answer),
-            Asked::Order(_, order) if !order.moves() => Some(self.waits.answer),
-            // A start reads the program's debug information, which can take long, and a step ends
-            // when the program does it. The person can end both.
+            Asked::Order(_, ref order) if !order.moves() && !order.works_out() => {
+                Some(self.waits.answer)
+            }
+            // A start reads the program's debug information, which can take long, and a step or an
+            // expression ends when the program does it. The person can end each.
             _ => None,
         };
         self.seq += 1;
@@ -182,7 +192,7 @@ impl Course {
     /// which belongs to none.
     pub(super) fn order(&mut self, stop: u64, order: Order, now: Instant) {
         if order == Order::Pause {
-            if self.state != State::Running || self.asks(Order::Pause) {
+            if self.state != State::Running || self.asks(&Order::Pause) {
                 return;
             }
             match self.thread {
@@ -196,6 +206,13 @@ impl Course {
         };
         if stand.number != stop {
             return;
+        }
+        if (order.moves() || order.works_out()) && self.works() {
+            return self.told(stop, order, Answer::Failed(WORKS.into()));
+        }
+        let looks = matches!(order, Order::Evaluate { how: How::Look, .. });
+        if looks && !self.able.looks {
+            return self.told(stop, order, Answer::Failed(NO_LOOK.into()));
         }
         if order.moves() {
             self.left = Some(stand.clone());
@@ -236,11 +253,18 @@ impl Course {
         self.ask(&Ask::Pause { thread }, asked, now);
     }
 
+    /// Whether an expression is worked out at the last stop.
+    fn works(&self) -> bool {
+        (self.waiting.values()).any(|waiting| {
+            matches!(&waiting.asked, Asked::Order(at, order) if *at == self.stops && order.works_out())
+        })
+    }
+
     /// Whether `order`, or the question that leads to it, is in flight.
-    fn asks(&self, order: Order) -> bool {
-        self.waiting.values().any(|waiting| match waiting.asked {
+    fn asks(&self, order: &Order) -> bool {
+        self.waiting.values().any(|waiting| match &waiting.asked {
             Asked::Order(_, asked) => asked == order,
-            Asked::ToPause => order == Order::Pause,
+            Asked::ToPause => *order == Order::Pause,
             _ => false,
         })
     }

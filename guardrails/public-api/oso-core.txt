@@ -2568,14 +2568,22 @@ pub fn oso_core::editor::CursorError::fmt(&self, &mut core::fmt::Formatter<'_>) 
 impl core::marker::Copy for oso_core::editor::CursorError
 impl core::marker::StructuralPartialEq for oso_core::editor::CursorError
 pub enum oso_core::editor::DebugRequest
+pub oso_core::editor::DebugRequest::AskAgain
+pub oso_core::editor::DebugRequest::AskAgain::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::DebugRequest::AskAgain::row: usize
 pub oso_core::editor::DebugRequest::Build
 pub oso_core::editor::DebugRequest::Build::command: alloc::string::String
 pub oso_core::editor::DebugRequest::Climb
 pub oso_core::editor::DebugRequest::Climb::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::DebugRequest::Climb::up: bool
+pub oso_core::editor::DebugRequest::Forget
+pub oso_core::editor::DebugRequest::Forget::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::DebugRequest::Forget::row: usize
 pub oso_core::editor::DebugRequest::Go
 pub oso_core::editor::DebugRequest::Go::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::DebugRequest::Go::by: oso_core::editor::DebugStep
+pub oso_core::editor::DebugRequest::Look
+pub oso_core::editor::DebugRequest::Look::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::DebugRequest::Made(bool)
 pub oso_core::editor::DebugRequest::Offer
 pub oso_core::editor::DebugRequest::Offer::buffer: oso_core::buffer::BufferId
@@ -2600,6 +2608,9 @@ pub oso_core::editor::DebugRequest::TurnThreads::buffer: oso_core::buffer::Buffe
 pub oso_core::editor::DebugRequest::Visit
 pub oso_core::editor::DebugRequest::Visit::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::DebugRequest::Visit::row: usize
+pub oso_core::editor::DebugRequest::WorkOut
+pub oso_core::editor::DebugRequest::WorkOut::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::DebugRequest::WorkOut::text: alloc::string::String
 impl core::clone::Clone for oso_core::editor::DebugRequest
 pub fn oso_core::editor::DebugRequest::clone(&self) -> oso_core::editor::DebugRequest
 impl core::cmp::Eq for oso_core::editor::DebugRequest

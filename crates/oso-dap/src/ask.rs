@@ -3,15 +3,18 @@
 //! Must not depend on: `answer`, threads or processes; this builds values.
 //!
 //! - oso claims neither `runInTerminal` nor `startDebugging`, so an adapter may ask for neither.
-//! - Nothing here works out an expression, changes the program, or is a command for the debugger, but
-//!   for the settings that [`Launch::lldb`] makes and the formatters that [`Launch::with_rust`] loads. A
-//!   caller adds no other.
+//! - **An expression goes in two ways alone** ([`How`]): to be looked at, which runs nothing of the program,
+//!   or to be worked out, which can. The protocol has others, in one of which LLDB takes the text as a
+//!   command of its own, and none of them can be said here.
+//! - Nothing else here changes the program or is a command for the debugger, but for the settings that
+//!   [`Launch::lldb`] makes and the formatters that [`Launch::with_rust`] loads. A caller adds no other.
 
 use std::path::Path;
+use std::sync::Arc;
 
 use serde_json::{Value, json};
 
-use crate::limits::{BREAKPOINTS_MAX, FRAMES_MAX, VARIABLES_MAX};
+use crate::limits::{BREAKPOINTS_MAX, EXPRESSION_BYTES_MAX, FRAMES_MAX, VARIABLES_MAX};
 
 /// A request.
 #[derive(Clone, PartialEq)]
@@ -39,6 +42,12 @@ pub enum Ask {
         of: i64,
         from: u32,
     },
+    /// The value of `text` in the call `frame`.
+    Evaluate {
+        frame: i64,
+        text: Expression,
+        how: How,
+    },
     Continue {
         thread: i64,
     },
@@ -59,6 +68,41 @@ pub enum Ask {
     },
     /// The end, of the program too.
     Disconnect,
+}
+
+/// What an adapter may do for the value of an expression.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum How {
+    /// It follows the way to a value that is there, and runs nothing of the program (ADR 0371).
+    Look,
+    /// It works the text out in the program: it can call its functions and change what it holds.
+    WorkOut,
+}
+
+/// A text whose value is asked for: one line of at most [`EXPRESSION_BYTES_MAX`] bytes, with no control
+/// character. It can hold a secret, so no `Debug` output has it.
+#[derive(Clone, PartialEq, Eq, Hash)]
+pub struct Expression(Arc<str>);
+
+impl Expression {
+    /// `text` without the blanks around it, `None` if it is no such text.
+    pub fn new(text: &str) -> Option<Self> {
+        let text = text.trim();
+        let good = !text.is_empty()
+            && text.len() <= EXPRESSION_BYTES_MAX
+            && !text.contains(|c: char| c.is_control() || matches!(c, '\u{2028}' | '\u{2029}'));
+        good.then(|| Self(text.into()))
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl std::fmt::Debug for Expression {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Expression({} bytes)", self.0.len())
+    }
 }
 
 /// A path that is not UTF-8, or not absolute, or that a command cannot hold: the file cannot be named.
@@ -194,6 +238,7 @@ impl Ask {
             Self::Frames { .. } => "stackTrace",
             Self::Scopes { .. } => "scopes",
             Self::Variables { .. } => "variables",
+            Self::Evaluate { .. } => "evaluate",
             Self::Continue { .. } => "continue",
             Self::Next { .. } => "next",
             Self::StepIn { .. } => "stepIn",
@@ -248,6 +293,13 @@ impl Ask {
             Self::Scopes { frame } => json!({"frameId": frame}),
             Self::Variables { of, from } => {
                 json!({"variablesReference": of, "start": from, "count": VARIABLES_MAX})
+            }
+            Self::Evaluate { frame, text, how } => {
+                let context = match how {
+                    How::Look => "hover",
+                    How::WorkOut => "watch",
+                };
+                json!({"expression": text.as_str(), "frameId": frame, "context": context})
             }
             Self::Continue { thread }
             | Self::Next { thread }

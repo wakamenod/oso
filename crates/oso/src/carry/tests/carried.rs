@@ -506,3 +506,17 @@ fn histories_past_what_a_state_carries_are_left_out_and_those_named_alone_kept()
         "a name too long is left out"
     );
 }
+
+/// What was typed to be worked out in a program can hold a secret, and goes as oso ends (ADR 0371).
+#[test]
+fn the_expressions_of_a_debugger_are_not_carried() {
+    let mut editor = visiting(&absolute("/p/a.txt"), "abc\n");
+    editor.carry_history("debug-work-out", ["check(token)".to_owned()]);
+    editor.carry_history("line", ["12".to_owned()]);
+    let state = export(&editor, &[], None, None).unwrap();
+    let state = parse(&state).unwrap();
+    let names: Vec<&str> = (state.histories.iter())
+        .map(|history| history.name.as_str())
+        .collect();
+    assert_eq!(names, ["line"]);
+}

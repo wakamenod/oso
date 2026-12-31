@@ -60,6 +60,14 @@ pub enum DebugRequest {
     TurnOutput { buffer: BufferId },
     /// Show or hide the program's threads in that window.
     TurnThreads { buffer: BufferId },
+    /// Look at the value of what is selected, or named under the cursor, in `buffer`.
+    Look { buffer: BufferId },
+    /// Work out the value of `text`, which can run code of the program.
+    WorkOut { buffer: BufferId, text: String },
+    /// Ask again for the value on the line `row` of the window's buffer `buffer`.
+    AskAgain { buffer: BufferId, row: usize },
+    /// Take the value on the line `row` of the window's buffer `buffer` away.
+    Forget { buffer: BufferId, row: usize },
 }
 
 /// How a program under the debugger goes on, or stops.

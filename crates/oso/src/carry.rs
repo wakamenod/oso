@@ -399,6 +399,10 @@ fn buffer_state(
     Ok(entry)
 }
 
+/// The history of the expressions that a debugger works out (ADR 0371): what is typed there may hold a
+/// secret, and it goes as oso ends.
+const NOT_CARRIED: &str = "debug-work-out";
+
 /// The histories, each as one item of its answers, the newest first. Only as many as a state
 /// carries go, each with a name it carries: a project's own history, named after its root
 /// after a `:` (ADR 0114), may be too long, and there may be too many, so those named alone
@@ -406,6 +410,7 @@ fn buffer_state(
 fn histories_state(editor: &Editor, items: &mut Vec<Item>) -> Vec<Value> {
     let mut histories: Vec<_> = editor
         .histories()
+        .filter(|(name, _)| *name != NOT_CARRIED)
         .filter(|(name, _)| !name.is_empty() && name.len() <= MAX_HISTORY_NAME)
         .collect();
     // Stable: each kind keeps its order.

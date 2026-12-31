@@ -2326,6 +2326,14 @@ nothing. It was tried with a real debugger on macOS only; on Linux its tests use
 - Calls outside your project share one row there. `RET` on it shows them, and hides them again.
 - **Below the calls are the variables** of the call you look at. `RET` or `TAB` on one with `▸` opens it, and on `more…` shows the next 100.
   What you opened stays open as you step. A yellow `*` marks a value that changed since the last stop.
+- **`C-c b e` shows the value of the name under the cursor,** or of what you selected: with the cursor on `price` in `cart.price`, that of
+  `cart.price`. It only looks and runs nothing of the program. The value gets a row below the variables and is looked at again at each stop.
+  If the debugger's window is not on the screen, it shows at the bottom. In that window `e` does the same for the variable of the line.
+- **`C-c b x` works out an expression that you type,** such as `total * 2`. This can run the program's code and change what it holds, so it happens
+  only when you press the key. At the next stop its row is dim: `g` on it works it out again. Until the answer is there, the program takes no step;
+  `C-c b k` ends one that hangs. LLDB can also give up a long one by itself: the row then says `not known: Expression execution was interrupted`.
+- `d` takes the row of either away. There are ten at most.
+- In a Rust program LLDB reads an expression as C++. In a trial sums, comparisons and plain functions worked, and methods such as `.len()` did not.
 - `t` in that window lists the program's threads. `RET` on one shows its calls and variables, and the steps are then for it, until the
   program stops again.
 - A value shows as the type that the code declares. In C++, Objective-C and Swift, a value of a type made from that one may show without the parts it adds; how much
@@ -2707,7 +2715,7 @@ window is too narrow for the row to name the file and its lines, the first `C-c 
 with no region, stops the message and says why. From a file that may hold secrets only the place goes, never the text.
 
 **A variable's value can be a password or a token, and what you send reaches the maker of the model.** oso cannot tell which values are
-secret. `@variables` sends what the debugger's window shows and nothing that is closed there: at most 100 values, then how many more there are,
+secret. `@variables` sends what the debugger's window shows and nothing that is closed there, and no expression that you typed or its value: at most 100 values, then how many more there are,
 and 200 characters of each. Before it goes, the row says the place and the names of the outer variables, such as
 `src/shop.c:41: 3 values (cart, sum, first) go with it`. While the program runs, and while the debugger is still asked for what a name
 stands for, the message stops and says so.

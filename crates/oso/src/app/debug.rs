@@ -25,6 +25,7 @@ use sessions::{Live, StopPlace};
 use start::Starting;
 use window::Calls;
 
+mod at_point;
 mod cargo;
 mod chosen;
 mod find;
@@ -115,6 +116,10 @@ impl App {
                 DebugRequest::Climb { buffer, up } => self.climb(buffer, up),
                 DebugRequest::TurnOutput { buffer } => self.turn_calls(buffer),
                 DebugRequest::TurnThreads { buffer } => self.turn_threads(buffer),
+                DebugRequest::Look { buffer } => self.look_at_name(buffer),
+                DebugRequest::WorkOut { buffer, text } => self.work_out(buffer, &text),
+                DebugRequest::AskAgain { buffer, row } => self.ask_again(buffer, row),
+                DebugRequest::Forget { buffer, row } => self.forget_value(buffer, row),
             }
             self.request_redraw();
         }

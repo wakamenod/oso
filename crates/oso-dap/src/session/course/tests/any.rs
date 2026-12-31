@@ -28,6 +28,8 @@ fn any_order() -> impl Strategy<Value = Order> {
         Just(Order::Frames { thread: 7, from: 0 }),
         Just(Order::Scopes { frame: 1 }),
         Just(Order::Variables { of: 1, from: 0 }),
+        Just(value(How::Look)),
+        Just(value(How::WorkOut)),
     ]
 }
 
@@ -65,7 +67,7 @@ fn anything() -> impl Strategy<Value = Happens> {
 proptest! {
     /// Whatever happens in whatever order: no panic; stops are numbered on; what is over stays over
     /// and closes in the end; an answer told is of the stop that the program stands at; and at most
-    /// one step is in flight.
+    /// one step or one expression to work out is in flight.
     #[test]
     fn whatever_happens_the_session_keeps_its_order(
         all in prop::collection::vec(anything(), 0..60)
@@ -103,7 +105,10 @@ proptest! {
             }
             let mut steps = 0;
             for waiting in talk.course.waiting.values() {
-                if let Asked::Order(stop, order) = waiting.asked && order.moves() && stop == last {
+                if let Asked::Order(stop, order) = &waiting.asked
+                    && (order.moves() || order.works_out())
+                    && *stop == last
+                {
                     steps += 1;
                 }
             }

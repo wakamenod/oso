@@ -50,7 +50,8 @@ design: it starts the program, can work out expressions in it, and may ask the e
 
 - **oso says that it runs nothing for an adapter:** neither a command in a terminal nor a further session. Every
   request from an adapter is refused. A step that needs one changes this, in this ADR.
-- **oso sends no expression by itself,** and none as a command for the debugger, which could be a shell's.
+- **oso sends no expression by itself,** and none as a command for the debugger, which could be a shell's. The one thing it asks for by itself is a
+  look at a value that the person asked for before (Values asked for by a key, below), which runs nothing of the program.
 - LLDB is told to take no script from a program's debug information. The person's own `~/.lldbinit` is read.
 - **LLDB is told to show a value as its declared type** and not to look for its real one (the author, 2026-12-29). With that
   look, opening another thread's variables could leave the program hanging, as the third trial below says. A project's `real-types` turns the look on (Settings, below).
@@ -136,6 +137,24 @@ design: it starts the program, can work out expressions in it, and may ask the e
   stays for 30 days as an entry with none, so that another oso does not bring the old ones back.
 - A file that the recent files would not keep ([ADR 0148](0148-recent-files.md)), as one that may hold secrets, is not kept: its breakpoints go when oso ends.
 - An edit that is not saved as oso ends changes the mark of its line too. If it is dropped, that breakpoint can be a ring at the next start.
+
+### Values asked for by a key
+
+The author, 2026-12-31, chose the two keys, the rows, what goes by itself at a stop, and what a session gets.
+
+- **`C-c b e` looks, and `C-c b x` works out.** The two are never mixed: `oso-dap` has these two ways to send a text and no third.
+  - **A look** follows the way to a value that is there and runs nothing of the program. Its text is what is selected, or the name under the cursor
+    with the names, signs and indexes that lead to it, read from the line alone. With a call in it nothing is sent, and oso names the other key.
+    If an adapter does not say that it can look (`supportsEvaluateForHovers`), the look is refused, and not worked out instead.
+  - **An expression** is typed. It can call the program's functions and change what it holds, so after it oso asks anew for all that the window shows.
+- **Both get a row below the variables,** under `Asked`, at most ten. `RET` opens it, `g` asks again, and `d` takes it away. With no such window on the screen, the answer shows in the echo area.
+- **At the next stop, and in another call, a look is asked for again by itself.** An expression is not: its row stays, dim, with `before; g: again`.
+- **One expression at a time.** Until it is worked out the program takes no step. After 5 s the row says that no answer came and that `C-c b k` ends the program, which works all the while. oso sets no limit, as nothing takes an expression back.
+- A text is one line of at most 1,024 bytes with no control character. What was typed is kept in memory alone: it goes as oso ends, and no restart carries it.
+- **`@variables` takes the looks along, and no expression,** as a typed text can hold a secret.
+- **In Rust, LLDB takes `->` where the code goes through a reference with `.`.** So where it refuses a whole look, oso goes from the left, one part at a time, and tries `->` after `.`: at most eight parts with two questions each, all of them looks. The row has the text as
+  the code does. In the second trial of 2026-12-31 LLDB took it through one reference and through two. Where it takes neither sign, the row says that the value is not known.
+- **LLDB reads an expression in a Rust program as C++,** and the row of one that failed says so.
 
 ### Agents
 
@@ -256,7 +275,7 @@ The text for `security.md`, each start of a process, and the file for breakpoint
 2. Rust: the build and the program found by oso, and its values shown well.
 3. A test at the cursor, over ADR 0361's.
 4. Kept breakpoints and the settings. Done (2026-12-30).
-5. Expressions and conditions.
+5. Expressions and conditions. The values asked for by a key are done (2026-12-31); conditions are not.
 6. Values at the lines' ends.
 7. Go, Python, a program in a terminal of oso's, JavaScript and TypeScript, Dart and Flutter, Swift's tests, Ruby,
    attaching to a process, Java and Kotlin.
@@ -310,6 +329,17 @@ The text for `security.md`, each start of a process, and the file for breakpoint
   - Not tried: an `lldb-dap` other than Xcode's, C++ and Swift, and what `real-types` gains or whether it is safe.
 - An exit during a debugging session can take a second longer.
 - A file written with the same time, size and identity as before is taken for the same, as a save takes it.
+- **A trial on 2026-12-31** of texts sent to LLDB, 23 starts of small programs of our own in C and Rust, with Rust 1.96.0 and Xcode's `lldb-dap` (LLDB 2103.0.37.1), on the same Mac. oso itself was not part of it.
+  - A look ran nothing: the programs' own counts of calls stayed at 0, and each text with a call was refused. It read names, fields and indexes, and in C a field through a pointer. In Rust `lent.count` was refused where `lent` is a reference.
+  - Worked out, all 12 texts were right in C, calls among them. In Rust sums, comparisons and a plain function were; methods, and a string compared with a text, were not.
+  - 0 of 10 programs with waiting threads hung after an expression that calls a function, and 0 of 3 without one. That is too few to rule it out, and other programs were not tried.
+- **A second trial on 2026-12-31,** of oso itself by its own keys, with one small program in C++ and one in Rust, both our own, and the same LLDB and Rust on the same Mac. The adapter was started three times.
+  - The looks ran nothing: each program counted its own calls, and the count at its end was 1, from the one expression, after 94 looks in C++ and 109 in Rust. Among them was a name behind an `operator->` and one behind a `Deref`, which are functions: LLDB refused both.
+  - `lent.count` and `deep.cart.count` in Rust, through one reference and two, were right and stood as written. `texts::rings()`, a function by its path, was worked out, and its row was dim after a step. A method that is not there was `not known`, with LLDB's reason.
+  - From a stop until all was there took 4 ms without looks and 5 ms with ten in C++, 6 ms and 14 ms in Rust, each the median of six steps.
+  - **An expression that never ends was given up by LLDB itself after 0.7 s,** with the program put back as it was, by its words. So what the window says of a long one, and `C-c b k` while it runs, were shown with a stand-in only.
+    Why LLDB gave up is not known: in the first trial a function of 1.5 s came back each of the 25 times it was called.
+  - Not tried: Swift and Objective-C, other versions, and an optimised build.
 
 ## Alternatives considered
 

@@ -60,6 +60,10 @@ pub(super) enum Row {
     Value(usize),
     /// There are more parts of the value of this number than were asked for.
     MoreValues(usize),
+    /// The value of the second number, of what a key asked for with the first.
+    Asked(usize, usize),
+    /// There are more parts of it than were asked for.
+    MoreAsked(usize, usize),
     /// The thread of this place among them.
     Thread(usize),
 }

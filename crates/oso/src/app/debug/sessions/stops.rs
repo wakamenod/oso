@@ -22,15 +22,15 @@ use crate::app::debug::stack::Call;
 
 /// Whether it is said in the echo area that `order` was not done. Of the others the window says it, or does
 /// without them.
-pub(super) fn is_said(order: Order) -> bool {
+pub(super) fn is_said(order: &Order) -> bool {
     !matches!(
         order,
-        Order::Threads | Order::Scopes { .. } | Order::Variables { .. }
+        Order::Threads | Order::Scopes { .. } | Order::Variables { .. } | Order::Evaluate { .. }
     )
 }
 
 /// Whether the program goes on by `order`.
-pub(super) fn is_step(order: Order) -> bool {
+pub(super) fn is_step(order: &Order) -> bool {
     matches!(
         order,
         Order::Continue { .. } | Order::Next { .. } | Order::StepIn { .. } | Order::StepOut { .. }
@@ -80,7 +80,7 @@ impl App {
                         })
                     });
                 }
-                (order @ (Order::Scopes { .. } | Order::Variables { .. }), answer) => {
+                (order, answer) if !is_said(&order) => {
                     values.push(Told {
                         stop: told.stop,
                         order,

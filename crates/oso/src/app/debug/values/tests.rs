@@ -321,10 +321,10 @@ fn values_that_are_late_never_leave_those_of_another_call_in_their_place() {
 #[test]
 fn only_what_the_window_shows_goes_to_a_session_and_nothing_while_it_is_asked_for() {
     let mut values = Values::default();
-    assert!(values.handed().is_err());
+    assert!(values.handed(&Wanted::default()).is_err());
     let all = [("sum", "1080", 0), ("cart", "0x10", 20), ("user", "", 30)];
     stop(&mut values, 10, &all);
-    let handed = values.handed().unwrap();
+    let handed = values.handed(&Wanted::default()).unwrap();
     assert_eq!(handed.said, "3 values (sum, cart, user)");
     assert_eq!(
         handed.text,
@@ -333,10 +333,13 @@ fn only_what_the_window_shows_goes_to_a_session_and_nothing_while_it_is_asked_fo
 
     let cart = at(&values, "cart");
     values.turn(cart).unwrap();
-    assert!(values.handed().is_err(), "its parts are asked for");
+    assert!(
+        values.handed(&Wanted::default()).is_err(),
+        "its parts are asked for"
+    );
     let long = "x".repeat(300);
     values.parts(ask(20, 0), told(&[("name", &long, 0), ("count", "9", 0)]));
-    let handed = values.handed().unwrap();
+    let handed = values.handed(&Wanted::default()).unwrap();
     assert_eq!(handed.said, "5 values (sum, cart, user)");
     let cut = format!("  name = {}\u{2026} (cut)\n  count = 9\n", "x".repeat(200));
     assert!(handed.text.contains(&cut), "{}", handed.text);
@@ -344,12 +347,24 @@ fn only_what_the_window_shows_goes_to_a_session_and_nothing_while_it_is_asked_fo
     // Closed again, its parts are known and do not show.
     let cart = at(&values, "cart");
     values.turn(cart).unwrap();
-    assert!(!values.handed().unwrap().text.contains("count"));
+    assert!(
+        !values
+            .handed(&Wanted::default())
+            .unwrap()
+            .text
+            .contains("count")
+    );
 
     values.look_at(of("main"), 2);
-    assert!(values.handed().is_err(), "another call's are asked for");
+    assert!(
+        values.handed(&Wanted::default()).is_err(),
+        "another call's are asked for"
+    );
     values.stopped();
-    assert!(values.handed().is_err(), "they are of the stop before");
+    assert!(
+        values.handed(&Wanted::default()).is_err(),
+        "they are of the stop before"
+    );
 }
 
 #[test]
@@ -363,7 +378,7 @@ fn a_hundred_values_go_and_the_rest_is_counted() {
     values.turn(list).unwrap();
     let parts: Vec<(&str, &str, i64)> = names.iter().map(|name| (name.as_str(), "1", 0)).collect();
     values.parts(ask(20, 0), told(&parts));
-    let handed = values.handed().unwrap();
+    let handed = values.handed(&Wanted::default()).unwrap();
     assert_eq!(handed.said, "100 of 110 values (list)");
     assert_eq!(handed.text.lines().count(), 101);
     assert!(handed.text.ends_with("and 10 more\n"));

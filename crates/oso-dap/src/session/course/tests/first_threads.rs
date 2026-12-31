@@ -32,7 +32,7 @@ fn the_first_list_of_threads_is_never_a_stop_s() {
             panic!("{:?}", talk.news);
         };
         assert!(matches!(&told.answer, Answer::Threads(all) if all.len() == 2));
-        assert_eq!((told.stop, told.order), (1, Order::Threads));
+        assert_eq!((told.stop, &told.order), (1, &Order::Threads));
     };
     // Before the stop, before the stop's own answer, and after it.
     for answered in 0..3 {

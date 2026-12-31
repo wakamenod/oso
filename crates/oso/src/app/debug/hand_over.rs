@@ -41,12 +41,12 @@ impl App {
             if let Some(why) = why_not(live.state(), live.known_and_left()) {
                 return Err(why);
             }
-            let (stack, values) = calls.shows();
+            let (stack, values, wanted) = calls.shows();
             match stack.head {
                 Head::Stands(_) => Ok(HandedStop {
                     place: place(stack),
                     stack: stack_text(stack, root),
-                    variables: values.handed(),
+                    variables: values.handed(wanted),
                 }),
                 _ => Err(ASKS),
             }

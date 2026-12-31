@@ -19,15 +19,18 @@ use oso_dap::session::{Order, State};
 
 use super::sessions::Live;
 use super::stack::{Head, Row, Stack};
-use super::values::Values;
+use super::values::{Values, Wanted};
 use crate::app::App;
 use crate::app::other_window::{ACROSS, other_or_split};
 use crate::app::shell_command::shows_output;
 
 mod variables;
+mod wanted;
 
 /// How long a program runs, or the values are asked for, before the window says so.
 pub(super) const STEP: Duration = Duration::from_millis(300);
+/// How long an expression is worked out before the window says how to end the program.
+const SLOW: Duration = Duration::from_secs(5);
 
 /// The window of the programs of one root.
 pub(super) struct Calls {
@@ -35,6 +38,12 @@ pub(super) struct Calls {
     buffer: BufferId,
     stack: Stack,
     values: Values,
+    /// What a key asked for.
+    wanted: Wanted,
+    /// The one of them that the last key asked for, until it is known.
+    unseen: Option<u64>,
+    /// Since when an expression is worked out, if the window does not say yet that it takes long.
+    working: Option<Instant>,
     /// Since when the values of the call looked at are asked for, if the window does not say so yet.
     asked: Option<Instant>,
     rows: Vec<Row>,
@@ -45,9 +54,11 @@ pub(super) struct Calls {
 }
 
 impl Calls {
-    /// Since when the values are asked for, while the window does not say so yet.
-    pub(super) fn asked(&self) -> Option<Instant> {
-        self.asked
+    /// When the window is to say that something it asked for takes long.
+    pub(super) fn due(&self) -> Option<Instant> {
+        let asked = self.asked.map(|since| since + STEP);
+        let working = self.working.map(|since| since + SLOW);
+        asked.into_iter().chain(working).min()
     }
 
     pub(super) fn buffer(&self) -> BufferId {
@@ -55,8 +66,8 @@ impl Calls {
     }
 
     /// The calls and the values that it shows.
-    pub(super) fn shows(&self) -> (&Stack, &Values) {
-        (&self.stack, &self.values)
+    pub(super) fn shows(&self) -> (&Stack, &Values, &Wanted) {
+        (&self.stack, &self.values, &self.wanted)
     }
 
     /// The row to show as chosen.
@@ -91,6 +102,9 @@ impl App {
                 buffer,
                 stack: Stack::default(),
                 values: Values::default(),
+                wanted: Wanted::default(),
+                unseen: None,
+                working: None,
                 asked: None,
                 rows: Vec::new(),
                 chosen: None,
@@ -110,8 +124,8 @@ impl App {
                 head,
                 ..Stack::default()
             };
-            calls.values = Values::default();
-            calls.asked = None;
+            (calls.values, calls.wanted) = (Values::default(), Wanted::default());
+            (calls.asked, calls.working, calls.unseen) = (None, None, None);
         });
     }
 
@@ -147,14 +161,12 @@ impl App {
         }
         let mut shown = calls.stack.shown();
         calls.values.rows(&mut shown);
+        (calls.wanted).rows(&mut shown, calls.place().map(|place| place.frame));
         (calls.rows, calls.chosen) = (shown.rows, shown.chosen);
         let buffer = calls.buffer;
         (self.editor).write_debug_window(buffer, &shown.text, &shown.marks);
-        for (window, way) in on {
-            let is = |row: &Row| match row {
-                Row::Value(at) => calls.values.way(*at) == Some(&way),
-                _ => false,
-            };
+        for (window, spot) in on {
+            let is = |row: &Row| calls.spot(*row).as_ref() == Some(&spot);
             if let Some(row) = calls.rows.iter().position(is) {
                 self.editor.put_on_debug_row(window, row);
             }
@@ -176,6 +188,7 @@ impl App {
             self.change_window(root, |calls| {
                 calls.stack.head = Head::Runs;
                 calls.values.fade();
+                calls.wanted.fade();
             });
         }
         let waited = self.values_say_late(now);
@@ -246,6 +259,14 @@ impl App {
             Some(Row::MoreValues(at)) => {
                 let at = *at;
                 self.more_values(&root, at);
+            }
+            Some(Row::Asked(of, at)) => {
+                let of = (*of, *at);
+                self.turn_asked(&root, of, false);
+            }
+            Some(Row::MoreAsked(of, at)) => {
+                let of = (*of, *at);
+                self.turn_asked(&root, of, true);
             }
             Some(Row::Thread(at)) => {
                 let at = *at;
