@@ -129,6 +129,25 @@ fn an_edit_in_the_prose_keeps_the_function_around_it() {
     assert_eq!(defuns(&document).len(), 2);
 }
 
+/// What a run of the property below found: without its `\end{code}`, the last function goes on into the prose, and
+/// when the mark was back, the outline had lost it.
+#[test]
+fn a_function_whose_blocks_end_was_broken_and_mended_stays_in_the_outline() {
+    let mut document = read(LITERATE);
+    edit(&mut document, 147, 7, "\\end{code}\n");
+    edit(&mut document, 0, 6, "f");
+    let before = document.text.to_string();
+    edit(&mut document, 143, 0, "f");
+    assert!(defuns(&document)[1].1.ends_with("The where"));
+    edit(&mut document, 143, 1, "");
+    assert_eq!(document.text.to_string(), before);
+    assert_eq!(defuns(&document), defuns(&read(&before)));
+    assert_eq!(
+        defuns(&document)[1],
+        ("k".to_owned(), "k = do\n".to_owned())
+    );
+}
+
 /// Edits give the colours and the outline that reading the text anew gives, where no tree holds an error: with one,
 /// what the grammar makes of it goes by the edits too. Most random edits leave an error. So two edits in a row may
 /// leave one, and are then undone, which gives a text to compare in nearly each case.
