@@ -1282,11 +1282,17 @@ features beyond the browser (T11).
   there is room for them. Of curl's words only the interface's status is read. At most three curls run at a time, and
   the helper ends them and `lsof` at each end of its own. If the helper is killed, both go with it, as they share a process group.
   The helper asks for the state, the size of the screen and the pictures, for `off` a shutdown, and for `turn` the angle of the
-  device's own sensor, which it sets. One curl stays open for what the person does (`emulator/hands.rs`): a finger's place, and
-  Home, Back, Recents and Power by their names; no text and no key. The look at who listens is before that curl starts, and its
+  device's own sensor, which it sets. One curl stays open for what the person does (`emulator/hands.rs`): a finger's place,
+  Home, Back, Recents and Power by their names, the keys while the person has handed them over, and Control-V behind a
+  paste. A key is a whole press in one write, and is logged nowhere. The look at who listens is before that curl starts, and its
   connection stays the same one. A finger that went down is lifted when the helper goes and first of all in each new curl. If
   helper and curl are killed with it down, it stays down until the next helper comes, or for 120 s. Only the person's
   mouse and `Reach::Person` commands send any of it: an agent gets no loan of an emulator. The helper never signals an emulator.
+  `M-v` starts the run `emulator paste ID`, which gets the text on its standard input, at most 100,000 bytes, and puts it on the device's
+  clipboard by a call of its own. The text is in no argument, variable, file or log, also when the call fails: then the run ends with a
+  code, and oso says a sentence of its own. A secret goes there too, without a question (the author, 2026-12-31): it stays there, and Android lets
+  the app in front read it. The device's clipboard is never read. oso refuses a longer text: Android dropped one
+  silently in a trial, and Control-V then pasted what the device had on its clipboard before.
 - **Starting an Android emulator** (ADR 0380, step 3): `device-open` (`Reach::Person`) runs the emulator of the person's SDK,
   to list the devices and to start one. The SDK is the one that `[device] android-sdk`, `ANDROID_HOME`, `ANDROID_SDK_ROOT` or
   the usual place in the home directory names, never one of a project's; a setting that leads to none is said, and no

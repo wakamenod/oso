@@ -33,6 +33,7 @@ const UP: Duration = Duration::from_secs(200);
 const OFF: Duration = Duration::from_secs(45);
 const STILL: Duration = Duration::from_secs(15);
 const TURN: Duration = Duration::from_secs(20);
+const PASTE: Duration = Duration::from_secs(10);
 /// The most bytes read of a list, and of a still.
 const MAX_LIST: usize = 64 << 10;
 const MAX_STILL: usize = 64 << 20;
@@ -50,7 +51,8 @@ pub(super) struct Calls {
 }
 
 impl Calls {
-    fn spawn(&self, args: &[&str], leaves: bool) -> Result<Child, Failed> {
+    /// It `leaves` oso, or is waited for, and `reads` a text or nothing.
+    fn spawn(&self, args: &[&str], leaves: bool, reads: bool) -> Result<Child, Failed> {
         let missing = || Failed::NotStarted("oso-device-helper is not beside oso".into());
         let args: Vec<OsString> = (["emulator"].iter().chain(args))
             .map(OsString::from)
@@ -61,7 +63,7 @@ impl Calls {
             cwd: Some(Path::new("/")),
             project: None,
             inherit: &[],
-            stdin: Source::Closed,
+            stdin: if reads { Source::Piped } else { Source::Closed },
             stdout: if leaves { Sink::Null } else { Sink::Piped },
             stderr: Sink::Null,
             own_process_group: !leaves,
@@ -78,15 +80,30 @@ impl Calls {
     fn run(
         &self,
         args: &[&str],
+        bounds: (Duration, usize),
+        on: (&Handle, &mut dyn FnMut() -> bool),
+    ) -> Result<(Option<i32>, Vec<u8>), Failed> {
+        self.run_with(args, None, bounds, on)
+    }
+
+    /// [`Self::run`] of one that reads `text`.
+    fn run_with(
+        &self,
+        args: &[&str],
+        text: Option<String>,
         (limit, most): (Duration, usize),
         (handle, meanwhile): (&Handle, &mut dyn FnMut() -> bool),
     ) -> Result<(Option<i32>, Vec<u8>), Failed> {
         if handle.stopped() {
             return Err(Failed::Stopped);
         }
-        let child = ("oso-device-helper", self.spawn(args, false)?);
-        let (status, wrote) =
-            to_its_end(child, None, (limit, Some(most)), (handle, false, meanwhile))?;
+        let child = self.spawn(args, false, text.is_some())?;
+        let (status, wrote) = to_its_end(
+            ("oso-device-helper", child),
+            text.map(String::into_bytes),
+            (limit, Some(most)),
+            (handle, false, meanwhile),
+        )?;
         Ok((status.code(), wrote))
     }
 
@@ -117,6 +134,25 @@ impl Calls {
         }
     }
 
+    /// Puts `text` on `id`'s clipboard. Why it did not is said in oso's words alone.
+    pub(super) fn copy(
+        &self,
+        id: &AvdId,
+        text: String,
+        handle: &Handle,
+    ) -> Result<(), &'static str> {
+        let (args, bounds) = (["paste", id.as_str()], (PASTE, MAX_LIST));
+        match self.run_with(&args, Some(text), bounds, (handle, &mut || true)) {
+            Ok((Some(DONE), _)) => Ok(()),
+            Ok((Some(NOT_THERE), _)) => Err("the emulator is not on"),
+            Ok((Some(NO_WAY), _)) => Err("oso cannot reach it"),
+            Ok(_) | Err(Failed::Said(_)) => Err("the emulator refused"),
+            Err(Failed::NotStarted(_)) => Err("the device helper could not be started"),
+            Err(Failed::Stopped) => Err("it was stopped"),
+            Err(Failed::TimedOut(_)) => Err("the emulator took too long"),
+        }
+    }
+
     /// Lays `id` on its side, or sets it upright again.
     ///
     /// # Errors
@@ -140,7 +176,7 @@ impl Calls {
     ///
     /// If the helper does not start.
     pub(super) fn shut_down_alone(&self, id: &AvdId) -> Result<(), Failed> {
-        self.spawn(&["off", id.as_str()], true).map(drop)
+        self.spawn(&["off", id.as_str()], true, false).map(drop)
     }
 }
 

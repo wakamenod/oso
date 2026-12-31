@@ -220,10 +220,14 @@ pub(super) fn typed(key: KeyPress) -> Option<Typed> {
     Typed::new(code, held)
 }
 
-/// Command-V.
-pub(super) fn paste_key() -> Option<Typed> {
+/// Command-V, and on an Android emulator Control-V.
+pub(super) fn paste_key(id: &DeviceId) -> Option<Typed> {
     typed(KeyPress {
-        modifiers: Modifiers::META,
+        modifiers: if id.is_emulator() {
+            Modifiers::CONTROL
+        } else {
+            Modifiers::META
+        },
         key: Key::Char('v'),
     })
 }

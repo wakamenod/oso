@@ -47,7 +47,7 @@ fn an_emulator_whose_id_reads_as_a_udid_is_no_simulator() {
     assert_eq!(arguments(UDID, Some(xcode)), [UDID, "/Xcode"]);
     assert_eq!(arguments("Pixel_9", None), ["emulator", "show", "Pixel_9"]);
     let mut fakes = fakes(TIMES, |_, helper| {
-        helper.hello();
+        // No hello: the emulator's may be over before a slow helper says it.
         assert_eq!(helper.ended(), []);
     });
     let simulator = fakes.live();

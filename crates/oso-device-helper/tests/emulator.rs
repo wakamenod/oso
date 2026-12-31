@@ -365,7 +365,7 @@ fn run_within(appears: Duration, args: &[&str], home: &Path, curls: &Curls) -> (
         turns: LONG,
         pace: Duration::from_millis(20),
     };
-    let code = short_run(args, home, curls, times, &mut out);
+    let code = short_run(args, home, curls, times, (std::io::empty(), &mut out));
     (code, String::from_utf8(out).unwrap())
 }
 
@@ -471,6 +471,23 @@ fn macos_own_curl_gets_an_emulators_pictures_and_ends_it() {
     assert_eq!(run(&["off", "Stand_in"], &home, &curls).0, 0);
     assert!(emulator.child.wait().unwrap().success());
     assert_eq!(run(&["off", "Stand_in"], &home, &curls).0, 3);
+}
+
+#[test]
+fn a_text_to_paste_comes_whole_to_the_emulator() {
+    let emulator = Emulator::new("pastes");
+    let (home, curls) = (&emulator.home, macos_curls());
+    assert_eq!(run(&["up", "Stand_in"], home, &curls).0, 0);
+    let text = "日本語 @file \"quoted\" 'and' $HOME\nüber zwei Zeilen";
+    let mut out = Vec::new();
+    let io = (text.as_bytes(), &mut out);
+    let args = ["paste", "Stand_in"];
+    assert_eq!(short_run(&args, home, &curls, Times::default(), io), 0);
+    assert!(out.is_empty(), "it says nothing");
+    let len = u8::try_from(text.len()).unwrap();
+    let message = [&[10, len][..], text.as_bytes()].concat();
+    let framed = [&[0, 0, 0, 0, len + 2][..], &message].concat();
+    assert_eq!(fs::read(home.join(HEARD)).unwrap(), framed);
 }
 
 #[test]

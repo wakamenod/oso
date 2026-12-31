@@ -2,6 +2,8 @@
 //!
 //! Must not depend on: an emulator, or curl.
 
+use oso_device::message::{COMMAND, CONTROL, OPTION, SHIFT};
+
 use super::*;
 
 /// A picture as an emulator sends it, whose format says `size`.
@@ -147,4 +149,48 @@ fn no_bytes_make_it_fall() {
             }
         }
     }
+}
+
+#[test]
+fn a_key_is_a_whole_press_with_what_is_held_around_it() {
+    // Its event: down is not said, and 1 is up. The code has the page of keyboards in front.
+    let down = |code: u8| vec![10, 4, 24, code | 0x80, 0x80, 28];
+    let up = |code: u8| vec![10, 6, 16, 1, 24, code | 0x80, 0x80, 28];
+    let held = |code: u8, goes_up: bool| {
+        let code = [24, code & 0x7f | 0x80, 0x81, 28];
+        match goes_up {
+            false => [&[10, 4][..], &code].concat(),
+            true => [&[10, 6, 16, 1][..], &code].concat(),
+        }
+    };
+    let of = |code: u8, modifiers: u8| typed(Typed::new(code, modifiers).unwrap());
+    assert_eq!(of(4, 0), [down(4), up(4)]);
+    assert_eq!(
+        of(25, CONTROL | SHIFT),
+        [
+            held(0xe0, false),
+            held(0xe1, false),
+            down(25),
+            up(25),
+            held(0xe1, true),
+            held(0xe0, true)
+        ]
+    );
+    let all = CONTROL | SHIFT | OPTION | COMMAND;
+    assert_eq!(of(4, all).len(), 10);
+    // The one whose code does not arrive.
+    assert_eq!(of(53, 0), [pressed("`")]);
+    assert_eq!(of(53, SHIFT), [pressed("~")]);
+    assert_eq!(
+        of(53, CONTROL),
+        [held(0xe0, false), pressed("`"), held(0xe0, true)]
+    );
+}
+
+#[test]
+fn a_text_for_the_clipboard_goes_as_it_is() {
+    assert_eq!(clip("あ"), [10, 3, 0xe3, 0x81, 0x82]);
+    let long = clip(&"a".repeat(1024 * 1024));
+    assert_eq!(long[..4], [10, 0x80, 0x80, 0x40]);
+    assert_eq!(long.len(), 4 + 1024 * 1024);
 }
