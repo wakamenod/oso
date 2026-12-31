@@ -178,7 +178,12 @@ impl App {
     /// A save of `id` ended: unless it failed, what it starts runs, or waits if it was the
     /// agent's; the person's lets go what an agent's save left waiting there.
     /// Returns who started it, a save no one here started being the agent's.
-    pub(super) fn save_starts(&mut self, id: BufferId, failed: bool, elsewhere: bool) -> Acted {
+    pub(super) fn save_starts(
+        &mut self,
+        id: BufferId,
+        (failed, wrote): (bool, bool),
+        elsewhere: bool,
+    ) -> Acted {
         let by = self.starting.save_ended(id);
         if failed {
             return by;
@@ -194,13 +199,18 @@ impl App {
             .map_or(Starts::NONE, |b| b.save_waits());
         // A write to another file tells the old document nothing: the new one's open is
         // settled once its project is known.
-        let would = if elsewhere {
+        let mut would = if elsewhere {
             Starts::NONE
         } else {
             self.would_start(id, true)
         };
+        // With nothing written there is nothing new to test, but for what an agent's save left.
+        if !wrote && !held.contains(Start::TestRun) {
+            would = would.without(Start::TestRun);
+        }
         // The person's was formatted before it was written, so only the agent's waits (ADR 0343).
-        let would = if by == Acted::Agent && !would.is_empty() && self.editor.formats_on_save(id) {
+        let told = would.contains(Start::ServerSave);
+        let would = if by == Acted::Agent && told && self.editor.formats_on_save(id) {
             would.with(Start::Format)
         } else {
             would
@@ -237,14 +247,18 @@ impl App {
 
     /// What would start for the person as `id` is opened, or saved if `save`, with the settings
     /// as they are: on an open, its mode's server when none runs for its project, and the open of
-    /// its document; on a save, telling the server that has it.
+    /// its document; on a save, telling the server that has it, and the project's tests if the person
+    /// turned that on.
     fn would_start(&self, id: BufferId, save: bool) -> Starts {
         if save {
-            return if self.would_tell_a_save(id) {
-                Starts::of(Start::ServerSave)
-            } else {
-                Starts::NONE
-            };
+            let mut starts = Starts::NONE;
+            if self.would_tell_a_save(id) {
+                starts = starts.with(Start::ServerSave);
+            }
+            if self.would_test_a_save(id) {
+                starts = starts.with(Start::TestRun);
+            }
+            return starts;
         }
         let mut starts = Starts::NONE;
         if self.would_start_server(id) {
@@ -270,6 +284,9 @@ impl App {
         }
         if runs.iter().any(|start| start == Start::ServerSave) {
             self.tell_a_save(id);
+        }
+        if runs.iter().any(|start| start == Start::TestRun) {
+            self.test_a_save(id);
         }
         let kinds: Vec<&str> = runs.iter().map(Start::id).collect();
         let name = self.editor.buffer(id).map_or("", |b| b.name()).to_owned();
@@ -320,7 +337,13 @@ mod tests {
 
     /// Every kind that runs a program, so waits after an agent's open or save (ADR 0118, Q2). A
     /// new kind, or one that changes sides, shows in review here.
-    const PROGRAM: &[&str] = &["server-start", "server-open", "server-save", "format"];
+    const PROGRAM: &[&str] = &[
+        "server-start",
+        "server-open",
+        "server-save",
+        "format",
+        "test-run",
+    ];
 
     #[test]
     fn the_kinds_that_run_a_program_are_these() {

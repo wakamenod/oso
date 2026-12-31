@@ -46,6 +46,8 @@ pub(super) struct Testing {
     pub(super) agreed: HashSet<Agreed>,
     /// The test command that ran last, by its root.
     pub(super) last: HashMap<PathBuf, Row>,
+    /// The roots where a test command ran in this instance: one that a restart handed over is not.
+    pub(super) here: HashSet<PathBuf>,
     /// The builds of CMake's projects that the person took.
     pub(super) builds: cmake::Picks,
     /// The root and the commands that a prompt shows now.
@@ -55,9 +57,10 @@ pub(super) struct Testing {
 impl Testing {
     /// Notes that `row` runs for `root`, if it runs tests.
     pub(super) fn ran(&mut self, root: &Path, row: &Row) {
-        if row.tests.is_some() || row.own.is_some() {
+        if row.is_tests() {
             self.agreed.insert(agreed(root, row));
             self.last.insert(root.to_path_buf(), row.clone());
+            self.here.insert(root.to_path_buf());
         }
     }
 
@@ -209,14 +212,7 @@ impl App {
     }
 
     fn run_row(&mut self, root: PathBuf, row: Row) {
-        self.compile(Asked {
-            directory: row.directory(&root),
-            command: row.text.clone(),
-            root,
-            secret: false,
-            row: Some(row),
-            debug: None,
-        });
+        self.compile(Asked::of_row(root, row));
     }
 
     /// The command for tests was found: runs it, or shows it first.

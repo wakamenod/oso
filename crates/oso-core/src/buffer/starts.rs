@@ -19,6 +19,8 @@ pub enum Start {
     ServerSave,
     /// The buffer's language server formats it before a save writes it (ADR 0343).
     Format,
+    /// The project's last tests run again after a save (ADR 0361, step 9c).
+    TestRun,
 }
 
 /// Whether a [`Start`] runs a program, so that it waits when an agent's open or save would start
@@ -33,17 +35,22 @@ pub enum Runs {
 
 impl Start {
     /// Every kind, in the order a set lists them.
-    pub const ALL: [Self; 4] = [
+    pub const ALL: [Self; 5] = [
         Self::ServerStart,
         Self::ServerOpen,
         Self::ServerSave,
         Self::Format,
+        Self::TestRun,
     ];
 
     /// Whether it runs a program. Every kind says so, with no default.
     pub const fn runs(self) -> Runs {
         match self {
-            Self::ServerStart | Self::ServerOpen | Self::ServerSave | Self::Format => Runs::Program,
+            Self::ServerStart
+            | Self::ServerOpen
+            | Self::ServerSave
+            | Self::Format
+            | Self::TestRun => Runs::Program,
         }
     }
 
@@ -54,6 +61,7 @@ impl Start {
             Self::ServerOpen => "server-open",
             Self::ServerSave => "server-save",
             Self::Format => "format",
+            Self::TestRun => "test-run",
         }
     }
 
@@ -68,6 +76,7 @@ impl Start {
         match self {
             Self::ServerStart | Self::ServerOpen | Self::ServerSave => "server",
             Self::Format => "format",
+            Self::TestRun => "tests",
         }
     }
 
@@ -90,6 +99,12 @@ impl Starts {
     /// The set of `start` alone.
     pub const fn of(start: Start) -> Self {
         Self(start.bit())
+    }
+
+    /// This set and no `start`.
+    #[must_use]
+    pub const fn without(self, start: Start) -> Self {
+        Self(self.0 & !start.bit())
     }
 
     /// This set and `start`.
@@ -226,6 +241,7 @@ mod tests {
                 Start::ServerOpen => 1,
                 Start::ServerSave => 2,
                 Start::Format => 3,
+                Start::TestRun => 4,
             };
             assert_eq!(place, expected, "{start:?}");
             assert_eq!(start as usize, place, "a bit of its own");

@@ -206,6 +206,7 @@ impl Editor {
             return;
         }
         self.drop_untrusted_waits();
+        self.drop_untrusted_on_save();
         let again: Vec<BufferId> = self
             .buffers
             .iter()

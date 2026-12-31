@@ -182,6 +182,11 @@ impl Row {
         in_directory(&self.below, &shown(program, words))
     }
 
+    /// Whether it runs tests, by oso's own command or by the person's for them.
+    pub(super) fn is_tests(&self) -> bool {
+        self.tests.is_some() || self.own.is_some()
+    }
+
     /// Where it runs, from the root.
     pub(super) fn below(&self) -> &str {
         &self.below

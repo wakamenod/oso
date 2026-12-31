@@ -395,8 +395,9 @@ pub oso_core::buffer::Start::Format
 pub oso_core::buffer::Start::ServerOpen
 pub oso_core::buffer::Start::ServerSave
 pub oso_core::buffer::Start::ServerStart
+pub oso_core::buffer::Start::TestRun
 impl oso_core::buffer::Start
-pub const oso_core::buffer::Start::ALL: [Self; 4]
+pub const oso_core::buffer::Start::ALL: [Self; 5]
 pub fn oso_core::buffer::Start::from_id(&str) -> core::option::Option<Self>
 pub const fn oso_core::buffer::Start::id(self) -> &'static str
 pub const fn oso_core::buffer::Start::runs(self) -> oso_core::buffer::Runs
@@ -835,6 +836,7 @@ pub fn oso_core::buffer::Starts::programs(self) -> Self
 pub fn oso_core::buffer::Starts::shown(self) -> impl core::iter::traits::iterator::Iterator<Item = &'static str>
 pub const fn oso_core::buffer::Starts::union(self, Self) -> Self
 pub const fn oso_core::buffer::Starts::with(self, oso_core::buffer::Start) -> Self
+pub const fn oso_core::buffer::Starts::without(self, oso_core::buffer::Start) -> Self
 impl core::clone::Clone for oso_core::buffer::Starts
 pub fn oso_core::buffer::Starts::clone(&self) -> oso_core::buffer::Starts
 impl core::cmp::Eq for oso_core::buffer::Starts
@@ -4355,6 +4357,9 @@ pub oso_core::editor::RunRequest::Listed
 pub oso_core::editor::RunRequest::Offer
 pub oso_core::editor::RunRequest::Offer::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::RunRequest::Offer::prompt: oso_core::minibuffer::PromptId
+pub oso_core::editor::RunRequest::OnSave
+pub oso_core::editor::RunRequest::OnSave::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::RunRequest::OnSave::on: bool
 pub oso_core::editor::RunRequest::Pick(alloc::string::String)
 pub oso_core::editor::RunRequest::Replace
 pub oso_core::editor::RunRequest::Show
@@ -6786,6 +6791,10 @@ pub fn oso_core::editor::Editor::set_native_titles(&mut self, oso_core::buffer::
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::set_org_src_content_indentation(&mut self, usize)
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::set_tests_on_save(&mut self, &std::path::Path, bool)
+pub fn oso_core::editor::Editor::tests_on_save(&self, &std::path::Path) -> bool
+pub fn oso_core::editor::Editor::tests_on_save_for(&self, oso_core::buffer::BufferId) -> bool
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::set_wait_sign(&mut self, oso_core::editor::WaitSign)
 pub fn oso_core::editor::Editor::wait_sign(&self) -> &oso_core::editor::WaitSign
 impl oso_core::editor::Editor
@@ -8001,6 +8010,7 @@ pub oso_core::editor::Status::lsp: alloc::string::String
 pub oso_core::editor::Status::lsp_counts: alloc::string::String
 pub oso_core::editor::Status::lsp_face: oso_core::editor::ServerFace
 pub oso_core::editor::Status::name: alloc::string::String
+pub oso_core::editor::Status::on_save: &'static str
 pub oso_core::editor::Status::page: alloc::string::String
 pub oso_core::editor::Status::project: alloc::string::String
 pub oso_core::editor::Status::region: alloc::string::String

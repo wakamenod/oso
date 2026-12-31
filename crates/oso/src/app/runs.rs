@@ -24,6 +24,7 @@
 //!   (`runs/results.rs`), which the end says (`runs/ended.rs`).
 //! - A run of tests that ended shows how they did in place of its output (`runs/shown.rs`), as
 //!   text that `runs/view.rs` makes.
+//! - A save of the person's may run a project's last tests again, once they turned that on (`runs/on_save.rs`).
 //! - `oso-restart` hands over the commands that ran, and no output (`runs/carried.rs`).
 //! - `run-list-errors` lists the errors and warnings of the project's files (`runs/list.rs`).
 //! - The headers say how long a run has gone on (`runs/clock.rs`), and that it failed until its
@@ -66,6 +67,7 @@ mod moved;
 mod named;
 mod node;
 mod offered;
+mod on_save;
 mod own;
 mod places;
 pub(super) mod program;
@@ -145,6 +147,25 @@ pub(super) struct Asked {
     row: Option<Row>,
     /// The start of a debugging session that it is the build of (ADR 0371).
     debug: Option<u64>,
+}
+
+impl Asked {
+    /// The command `row`, which oso made from the files of the project at `root`.
+    fn of_row(root: PathBuf, row: Row) -> Self {
+        Self {
+            directory: row.directory(&root),
+            command: row.text.clone(),
+            root,
+            secret: false,
+            row: Some(row),
+            debug: None,
+        }
+    }
+
+    /// Whether it runs tests, and is not the build of a debugging session.
+    fn is_tests(&self) -> bool {
+        self.debug.is_none() && self.row.as_ref().is_some_and(Row::is_tests)
+    }
 }
 
 /// What `shell_command` keeps of a run that goes on.
@@ -227,6 +248,7 @@ impl App {
                     }
                 }
                 RunRequest::Unsaved { save } => self.unsaved_answered(save),
+                RunRequest::OnSave { buffer, on } => self.turn_on_save(buffer, on),
                 RunRequest::Kill { buffer } => self.kill_run(buffer),
                 RunRequest::List { buffer } => self.list_errors(buffer),
                 RunRequest::Listed => self.go_to_listed(),

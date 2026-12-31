@@ -8,6 +8,9 @@ use std::fmt::Write as _;
 use super::{GAP, Status};
 use crate::editor::RunState;
 
+/// What the headers say while a save runs the project's tests again, with the gap after it.
+pub(super) const ON_SAVE: &str = "tests on save  ";
+
 /// `run 0:42`, `run 1:02:03`, `✗ 3 errors`, `✗ 2 failed` or, for a run that failed and named none, `✗ failed`,
 /// and the gap after it into `status.run`, or nothing, and whether it failed.
 pub(super) fn push_run(status: &mut Status, state: Option<RunState>) {

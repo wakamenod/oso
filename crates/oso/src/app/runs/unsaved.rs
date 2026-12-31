@@ -28,6 +28,16 @@ pub(super) struct Held {
     waits: Waits,
 }
 
+impl Held {
+    /// `asked`, which a save of the person's asked for.
+    pub(super) fn on_save(asked: Asked) -> Self {
+        Self {
+            asked,
+            waits: Waits::OnSave,
+        }
+    }
+}
+
 /// What it waits for.
 #[derive(Clone, Copy)]
 enum Waits {
@@ -37,6 +47,8 @@ enum Waits {
     Answer(PromptId),
     /// For the saves the person agreed to.
     Saves,
+    /// For every save that goes on, as one of the person's asked for it (`runs/on_save.rs`).
+    OnSave,
 }
 
 impl App {
@@ -107,6 +119,14 @@ impl App {
                 }
                 Some(held)
             }
+            Waits::OnSave => {
+                let unsaved = self.editor.run_unsaved(root);
+                if unsaved.saving {
+                    return Some(held);
+                }
+                self.saves_ended(held.asked, &unsaved.files);
+                None
+            }
             // `C-g` closed it with no answer.
             Waits::Answer(question) => self.is_open(question).then_some(held),
             Waits::Saves => {
@@ -131,7 +151,7 @@ impl App {
 }
 
 /// The place of `buffer`'s file from `root`.
-fn place(editor: &Editor, root: &Path, buffer: BufferId) -> String {
+pub(super) fn place(editor: &Editor, root: &Path, buffer: BufferId) -> String {
     let path = editor.buffer(buffer).and_then(|buffer| buffer.path());
     path.map_or_else(
         || "A file".to_owned(),
