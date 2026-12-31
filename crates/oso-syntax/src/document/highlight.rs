@@ -360,19 +360,18 @@ impl Document {
         deadline: Instant,
     ) -> (Range<usize>, Piece) {
         self.slow.begin();
-        if self.org.is_some() {
-            return self.highlight_org(queries, piece, deadline);
-        }
-        if self.diff.is_some() {
-            return self.highlight_diff(piece);
-        }
         if let Some(table) = &self.lines {
             return table.paint(&self.text, piece);
         }
         match self.language {
+            Language::Org => return self.highlight_org(queries, piece, deadline),
+            Language::Diff => return self.highlight_diff(piece),
             Language::Vue => return self.highlight_vue(queries, piece, deadline),
             Language::Blade => return self.highlight_blade(queries, piece, deadline),
             Language::Literate => return self.highlight_literate(queries, piece, deadline),
+            Language::Ocamllex | Language::Menhir => {
+                return self.highlight_lexyacc(queries, piece, deadline);
+            }
             _ => {}
         }
         // A new handle on the same tree, so that its nodes outlive the borrows of `self`.

@@ -180,6 +180,8 @@ fn a_mode_command_gives_the_buffer_its_modes_indentation() {
         Mode::Cabal,
         Mode::Dune,
         Mode::Opam,
+        Mode::Ocamllex,
+        Mode::Menhir,
         Mode::Makefile,
         Mode::Dockerfile,
         Mode::Just,

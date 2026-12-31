@@ -95,6 +95,8 @@ pub struct Document {
     org: Option<org::Table>,
     /// For a diff, its lines as the newest pass read them, as `org` holds Org's.
     diff: Option<diff::Table>,
+    /// For ocamllex's and menhir's files, what they are made of, as `org` holds Org's lines.
+    lexyacc: Option<lexyacc::Table>,
     /// For a language read line by line, as SQL, the states its reader left along the text, and its
     /// definitions.
     lines: Option<Box<dyn line_reader::Kept>>,
@@ -172,6 +174,7 @@ impl Document {
             tree: None,
             org: None,
             diff: None,
+            lexyacc: None,
             lines: None,
             parts: None,
             highlights: Highlights::new(text.len()),
@@ -262,50 +265,37 @@ impl Document {
             self.waiting = Some((joined, after.clone()));
             return;
         }
-        if let Some(tree) = &mut self.tree {
-            match input_edits(&self.text, after, splices) {
-                Some(edits) => edits.iter().for_each(|edit| tree.edit(edit)),
-                None => {
-                    self.tree = None;
-                    self.lines_checked = false;
+        match input_edits(&self.text, after, splices) {
+            Some(edits) => {
+                if let Some(tree) = &mut self.tree {
+                    edits.iter().for_each(|edit| tree.edit(edit));
+                }
+                if let Some(table) = &mut self.org {
+                    table.map(splices);
+                }
+                if let Some(table) = &mut self.diff {
+                    table.map(splices);
+                }
+                if let Some(table) = &mut self.lexyacc {
+                    table.map(splices);
+                }
+                if let Some(table) = &mut self.lines {
+                    table.map(splices);
+                }
+                if let Some(trees) = &mut self.parts {
+                    trees.edit(&edits, splices);
                 }
             }
-        }
-        if let Some(table) = &mut self.org {
-            match input_edits(&self.text, after, splices) {
-                Some(_) => table.map(splices),
-                None => {
-                    self.org = None;
-                    self.lines_checked = false;
-                }
+            None if self.is_read() => {
+                self.tree = None;
+                self.org = None;
+                self.diff = None;
+                self.lexyacc = None;
+                self.lines = None;
+                self.parts = None;
+                self.lines_checked = false;
             }
-        }
-        if let Some(table) = &mut self.diff {
-            match input_edits(&self.text, after, splices) {
-                Some(_) => table.map(splices),
-                None => {
-                    self.diff = None;
-                    self.lines_checked = false;
-                }
-            }
-        }
-        if let Some(table) = &mut self.lines {
-            match input_edits(&self.text, after, splices) {
-                Some(_) => table.map(splices),
-                None => {
-                    self.lines = None;
-                    self.lines_checked = false;
-                }
-            }
-        }
-        if let Some(trees) = &mut self.parts {
-            match input_edits(&self.text, after, splices) {
-                Some(edits) => trees.edit(&edits, splices),
-                None => {
-                    self.parts = None;
-                    self.lines_checked = false;
-                }
-            }
+            None => {}
         }
         self.text = after.clone();
         self.current = false;
@@ -354,6 +344,8 @@ impl Document {
                 self.read_org(&watch)
             } else if self.language == Language::Diff {
                 self.read_diff(&watch)
+            } else if matches!(self.language, Language::Ocamllex | Language::Menhir) {
+                self.read_lexyacc(&watch)
             } else if line_reader::of(self.language).is_some() {
                 self.read_lines(deadline, &watch)
             } else if self.language == Language::Vue {
@@ -502,6 +494,8 @@ impl Document {
             | Language::Cabal
             | Language::Dune
             | Language::Opam
+            | Language::Ocamllex
+            | Language::Menhir
             | Language::Vue
             | Language::Blade
             | Language::Literate
@@ -515,6 +509,7 @@ impl Document {
         self.tree = None;
         self.org = None;
         self.diff = None;
+        self.lexyacc = None;
         self.lines = None;
         self.parts = None;
         self.waiting = None;
@@ -584,6 +579,7 @@ mod groovy;
 mod heredoc;
 mod highlight;
 mod inline;
+mod lexyacc;
 mod line_reader;
 mod literate;
 mod long_line;

@@ -174,6 +174,8 @@ fn languages() -> Vec<Language> {
             Language::Cabal,
             Language::Dune,
             Language::Opam,
+            Language::Ocamllex,
+            Language::Menhir,
             Language::Vue,
             Language::Blade,
             Language::Literate,

@@ -2048,7 +2048,7 @@ As Emacs's `newcomment.el` ([ADR 0224](adr/0224-comment-commands.md)):
   shown, its lines, and point stays. `M-x comment-region` and `M-x uncomment-region` always
   comment or uncomment.
 - The markers are the mode's: `//` (Rust, Go, JavaScript, TypeScript, TSX, C, C++, Swift,
-  Dart, Java, Kotlin, Groovy, Objective-C, PHP), `#` (Ruby, Bash, Python, TOML, YAML, Makefile, Dockerfile, Just, opam), `%` (LaTeX), `;;` (Emacs Lisp), `;` (dune), `--` (Lua, SQL, Haskell, Cabal), or around each line `/* */` (CSS), `(* *)` (OCaml)
+  Dart, Java, Kotlin, Groovy, Objective-C, PHP), `#` (Ruby, Bash, Python, TOML, YAML, Makefile, Dockerfile, Just, opam), `%` (LaTeX), `;;` (Emacs Lisp), `;` (dune), `--` (Lua, SQL, Haskell, Cabal), or around each line `/* */` (CSS), `(* *)` (OCaml, ocamllex, Menhir)
   and `<!-- -->` (HTML, XML, Markdown). In a Vue file each line takes those of its part, a script's, a style's or the template's, and a region its
   first line's ([ADR 0367](adr/0367-vue.md)). The HTML around PHP takes `<!-- -->` too, and there each line of a
   region goes by what is on it: `//` goes after a `<?php` that its line does not end, and a tag alone stays
@@ -2555,7 +2555,7 @@ highlights. A buffer's language is its major mode, from the file's name
 on a visit and on `C-x C-w`, and set by hand with `rust-mode`, `markdown-mode`, `toml-mode`,
 `go-mode`, `typescript-mode`, `tsx-mode`, `javascript-mode`, `html-mode`, `css-mode`,
 `json-mode`, `yaml-mode`, `c-mode`, `cpp-mode`, `ruby-mode`, `bash-mode`, `dart-mode`, `python-mode`, `makefile-mode`,
-`dockerfile-mode`, `just-mode`, `java-mode`, `kotlin-mode`, `groovy-mode`, `objc-mode`, `haskell-mode`, `literate-haskell-mode`, `ocaml-mode`, `dune-mode`, `opam-mode`, `cabal-mode`, `xml-mode`, `vue-mode`, `php-mode`, `blade-mode`, `latex-mode`,
+`dockerfile-mode`, `just-mode`, `java-mode`, `kotlin-mode`, `groovy-mode`, `objc-mode`, `haskell-mode`, `literate-haskell-mode`, `ocaml-mode`, `dune-mode`, `opam-mode`, `ocamllex-mode`, `menhir-mode`, `cabal-mode`, `xml-mode`, `vue-mode`, `php-mode`, `blade-mode`, `latex-mode`,
 `swift-mode` and `fundamental-mode` (`M-x`, no keys),
 which refuse an internal buffer. Go, TypeScript, TSX and JavaScript are highlighted too (ADR
 0147), and HTML, CSS, JSON and YAML (ADR 0157): an HTML page's `<script>` is JavaScript, or
@@ -2574,7 +2574,7 @@ characters constants, and a definition's name a function's or a variable's; an u
 string or comment in Lua runs to the end, as Lua reads it. They have no mode command. LaTeX
 has no highlighting yet: it is there for its language server (ADR 0138). OCaml (`.ml`, `.mli`, `.ocamlinit`, and a script whose `#!` line runs `ocaml` or `ocamlrun`; [ADR 0378](adr/0378-ocaml.md)) is highlighted, and in fences tagged `ocaml` or `ml`: an `.mli` file by a grammar of its own. There
 `C-c C-a` (`ocaml-find-alternate-file`) goes from `tide.ml` to `tide.mli` in the same directory and back, or says that there is none. dune's files (`dune`, `dune-project`, `dune-workspace`, that with an ending as `dune-workspace.dev`, `dune.inc` and `*.dune`) are
-highlighted, and in fences tagged `dune`: a stanza's first word is a keyword, that of a list in it a property, a word with `:` before it a constant and `%{…}` a macro. opam's files (`opam`, `*.opam`, and these with `.template` or `.locked` after) are so too, and in fences tagged `opam`: a section's word is a keyword, a field's name a property, `true` and `false` constants and `%{…}%` in a string a macro. Haskell (`.hs`, `.hs-boot`, `.hsc`, and a script whose `#!` line runs
+highlighted, and in fences tagged `dune`: a stanza's first word is a keyword, that of a list in it a property, a word with `:` before it a constant and `%{…}` a macro. opam's files (`opam`, `*.opam`, and these with `.template` or `.locked` after) are so too, and in fences tagged `opam`: a section's word is a keyword, a field's name a property, `true` and `false` constants and `%{…}%` in a string a macro. Lexers and parsers (`.mll`, `.mly`) are highlighted too: the OCaml in their braces as OCaml, up to 64 KiB a piece, `$1` and `$startpos` as macros, their own words as keywords, and a rule's name as a function's. Haskell (`.hs`, `.hs-boot`, `.hsc`, and a script whose `#!` line runs
 `runghc`, `runhaskell`, `stack` or `cabal`; [ADR 0375](adr/0375-haskell.md)) is highlighted, and in fences tagged `haskell` or `hs`; what follows an `#else` or `#elif` up to its `#endif` stays plain. Of a literate file (`.lhs`, `.lhs-boot`) the code is highlighted so, on lines that start with `>` and between `\begin{code}` and `\end{code}`: the `>` is drawn as a comment, the two words as keywords, and the prose is plain. After the first 4,000 pieces of code (a line with a `>` is one), the rest is plain. Cabal's files (`.cabal`, `cabal.project` and `cabal.project.local` and the like) are highlighted, and in fences tagged `cabal`: a section's word is a keyword
 and its name a function's, a field's name a property, and a value plain but for what is in quotes. Vue (`.vue`, [ADR 0367](adr/0367-vue.md)) is highlighted by its parts,
 each in its language, and in fences tagged `vue`, with the code in each `{{ }}` and directive up to 4 KiB; after the first 1,000 `{{ }}` in a file, they are read as HTML; its keys

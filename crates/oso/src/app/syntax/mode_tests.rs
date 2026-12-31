@@ -64,6 +64,8 @@ every_mode!(
     Cabal,
     Dune,
     Opam,
+    Ocamllex,
+    Menhir,
     CopyList,
     CopyView,
     Brief,

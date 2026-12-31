@@ -270,6 +270,22 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
+        name: "ocamllex-mode",
+        doc: "Set the current buffer's major mode to ocamllex, that of a lexer in a `.mll` file.\n\nThe OCaml in its braces has OCaml's colours, each piece read by itself, and `M-g i` lists the rules and the named patterns. The comment, pair and expression commands know the language. `RET` keeps the column of the line above. Setting it again in a buffer whose highlighting stopped starts it afresh, even in a read-only one.",
+        args: ArgSpec::None,
+        reach: Reach::Look,
+        run: ocamllex_mode,
+        state: None,
+    },
+    Command {
+        name: "menhir-mode",
+        doc: "Set the current buffer's major mode to Menhir, that of a parser in a `.mly` file, for menhir or ocamlyacc.\n\nThe OCaml in its braces has OCaml's colours, each piece read by itself, with `$1` and `$startpos` in a colour of their own, and `M-g i` lists the rules. The comment, pair and expression commands know the language. `RET` keeps the column of the line above. Setting it again in a buffer whose highlighting stopped starts it afresh, even in a read-only one.",
+        args: ArgSpec::None,
+        reach: Reach::Look,
+        run: menhir_mode,
+        state: None,
+    },
+    Command {
         name: "makefile-mode",
         doc: "Set the current buffer's major mode to Makefile.\n\nIts text is highlighted as a Makefile, and the shell commands in it as Bash. Setting it again in a buffer whose highlighting stopped tries again.\n\nA recipe line keeps the TAB it must start with: `RET` after a rule starts one, `TAB` puts back a missing one, and `tab-to-tab-stop` inserts a TAB.\n\nA file whose name has no extension and gives no mode is visited in it when its first line runs `make`, as `#!/usr/bin/make -f` does, unless it may hold secrets.",
         args: ArgSpec::None,
@@ -465,6 +481,14 @@ fn dune_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 
 fn opam_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     set_mode(ctx, Mode::Opam)
+}
+
+fn ocamllex_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    set_mode(ctx, Mode::Ocamllex)
+}
+
+fn menhir_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    set_mode(ctx, Mode::Menhir)
 }
 
 fn cabal_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {

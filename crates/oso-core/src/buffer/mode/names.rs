@@ -289,6 +289,10 @@ impl Mode {
             Some(Self::Dune)
         } else if any(&["opam"]) {
             Some(Self::Opam)
+        } else if any(&["mll"]) {
+            Some(Self::Ocamllex)
+        } else if any(&["mly"]) {
+            Some(Self::Menhir)
         } else if any(&["mk", "mak"]) {
             Some(Self::Makefile)
         } else if any(&["dockerfile", "containerfile"]) {

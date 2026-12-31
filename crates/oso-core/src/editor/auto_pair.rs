@@ -395,7 +395,10 @@ impl Editor {
             return Ok(false);
         }
         let mode = self.current().1.mode();
-        let own = matches!((typed, mode), (' ', Mode::Blade) | ('*', Mode::Ocaml));
+        let own = matches!(
+            (typed, mode),
+            (' ', Mode::Blade) | ('*', Mode::Ocaml | Mode::Ocamllex | Mode::Menhir)
+        );
         let Some(quotes) = self.pairs_there() else {
             return Ok(false);
         };

@@ -151,7 +151,12 @@ pub(super) fn head(table: Table, line: Line<'_>, json_indent: Option<usize>) -> 
                 ends: Ends::Group,
             })
         }
-        Table::Html | Table::Vue | Table::Blade | Table::BladeHtml | Table::Literate => None,
+        Table::Html
+        | Table::Vue
+        | Table::Blade
+        | Table::BladeHtml
+        | Table::Literate
+        | Table::Lexyacc => None,
     }
 }
 
