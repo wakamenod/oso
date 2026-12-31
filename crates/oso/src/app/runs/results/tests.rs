@@ -410,3 +410,21 @@ fn the_places_of_the_whole_output_are_these() {
         assert_eq!(super::node_tests::places(text), *places);
     }
 }
+
+#[test]
+fn a_path_from_the_top_is_told_by_its_text() {
+    for path in ["/w/a.py", r"C:\w\a.py", "c:/w/a.py", r"\\host\w\a.py"] {
+        assert!(super::is_from_the_top(path), "{path}");
+    }
+    for path in [
+        "",
+        "a.py",
+        "C:",
+        "C:a.py",
+        "é:/a.py",
+        r"tests\a.py",
+        "./a.py",
+    ] {
+        assert!(!super::is_from_the_top(path), "{path}");
+    }
+}

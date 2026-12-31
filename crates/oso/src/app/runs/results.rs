@@ -302,6 +302,16 @@ fn is_of_others(path: &str) -> bool {
     path.split(['/', '\\']).any(|part| part == "node_modules")
 }
 
+/// Whether a tool wrote `path` from the top: `/w/a.py`, or on Windows `C:\w\a.py`, `C:/w/a.py` or `\\host\w\a.py`. It is
+/// told by the text on every system, as the path is never opened by it.
+pub(super) fn is_from_the_top(path: &str) -> bool {
+    match path.as_bytes() {
+        [b'/' | b'\\', ..] => true,
+        [drive, b':', b'/' | b'\\', ..] => drive.is_ascii_alphabetic(),
+        _ => false,
+    }
+}
+
 /// How many `text` says of `what`, as `1 example` or `7 examples` does.
 fn count_of(text: &str, what: &str) -> Option<usize> {
     let (count, said) = text.split_once(' ')?;

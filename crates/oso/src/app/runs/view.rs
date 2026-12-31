@@ -14,7 +14,7 @@ use std::time::Duration;
 use oso_core::editor::{RunFailure, RunPlace, RunView};
 use oso_core::syntax::Highlight;
 
-use super::results::{Failure, Results};
+use super::results::{Failure, Results, is_from_the_top};
 
 /// The most lines shown of what a test wrote.
 const MAX_LINES: usize = 8;
@@ -163,7 +163,7 @@ fn numbers(places: &[RunPlace]) -> HashMap<(String, usize), usize> {
     let mut numbers = HashMap::with_capacity(places.len());
     for (number, place) in places.iter().enumerate() {
         let path = match &place.directory {
-            Some(directory) if !place.path.starts_with('/') => {
+            Some(directory) if !is_from_the_top(&place.path) => {
                 format!("{directory}/{}", place.path)
             }
             _ => place.path.clone(),
