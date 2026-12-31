@@ -18,6 +18,7 @@
 //!   Kotlin's compiler begins an error with `e: ` ([`KOTLIN`]). Maven's has `[4,31]` after the file ([`MAVEN`]). What
 //!   Gradle and Maven say again of errors that were named before, as they end, is a note.
 //! - What C's `assert` says on macOS is one too ([`ASSERTION`]).
+//! - TypeScript's compiler has the numbers in parentheses, `a.ts(3,5): error TS2322` (`read/tsc.rs`).
 //! - OCaml's compiler names a place and says below it how bad it is (`read/ocaml.rs`).
 //! - Python's `File "PATH", line LINE` is a place too. The calls that led to one failure are told
 //!   as one's (`read/trace.rs`), and with each place goes the directory its tool said it is in.
@@ -34,6 +35,7 @@ use trace::{Of, Told};
 
 pub(super) mod ocaml;
 mod trace;
+mod tsc;
 
 /// The most bytes read of a line.
 const MAX_LINE: usize = 4 * 1024;
@@ -168,6 +170,7 @@ struct Patterns {
     /// One as C's `assert` names it.
     assertion: Option<Regex>,
     ocaml: Option<Regex>,
+    typescript: Option<Regex>,
     /// One as Node names a call, and where a test of its runner is made.
     call: Option<Regex>,
     made: Option<Regex>,
@@ -194,6 +197,7 @@ impl Patterns {
             python: pattern(r#"^\s*File "([^"<]+)", line ([0-9]{1,7})\b"#),
             assertion: pattern(ASSERTION),
             ocaml: ocaml::pattern(),
+            typescript: tsc::pattern(),
             call: pattern(NODE_CALL),
             made: pattern(r"^test at ([^:]+):([0-9]{1,7}):([0-9]{1,7})$"),
             jest: pattern(JEST_CALL),
@@ -266,7 +270,7 @@ impl Reader {
 
     fn line(&mut self, line: &str, start: usize, out: &mut RunText) {
         let of = self.told.line(line);
-        if self.ocaml_s(line, of, start, out) {
+        if self.ocaml_s(line, of, start, out) || self.typescript_s(line, of, start, out) {
             return;
         }
         if let Some(head) = self
