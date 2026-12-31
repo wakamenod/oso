@@ -103,6 +103,10 @@ pub trait Screen: Send {
     /// not of that size now. With `not` the number it has, it writes nothing and gives that.
     fn copy(&mut self, layout: Layout, not: Option<u64>, out: &mut [u8]) -> Option<u64>;
 
+    /// oso shows it within this many pixels, so a picture need not be larger. Nothing for one that
+    /// comes in a size of its own.
+    fn fit(&mut self, _width: u32, _height: u32) {}
+
     /// Whether the device takes touches and presses; `None` while that is not known. It tells
     /// news when that changes.
     fn hands(&mut self) -> Option<bool>;
@@ -175,6 +179,7 @@ fn serve_with(
         says,
         screen: None,
         layout: None,
+        fit: None,
         memory: None,
         hands: None,
         finger: None,
@@ -313,6 +318,8 @@ struct Serving {
     layout: Option<Layout>,
     /// The memory for that size, once it came.
     memory: Option<Memory>,
+    /// How large oso shows the picture, if it said so before the screen was there.
+    fit: Option<(u32, u32)>,
     /// Whether the device takes touches, as last told.
     hands: Option<bool>,
     /// Where the finger is, while it is down.
@@ -342,7 +349,10 @@ impl Serving {
     fn starts(&mut self, started: Result<Box<dyn Screen>, NoScreen>) -> Option<Box<dyn Screen>> {
         match started {
             Ok(screen) if self.over => return Some(screen),
-            Ok(screen) => {
+            Ok(mut screen) => {
+                if let Some((width, height)) = self.fit {
+                    screen.fit(width, height);
+                }
                 self.screen = Some(screen);
                 self.look();
             }
@@ -451,6 +461,10 @@ impl Serving {
                     *free = true;
                 }
             }
+            (Asked::Fit { width, height }, _) => match &mut self.screen {
+                Some(screen) => screen.fit(width, height),
+                None => self.fit = Some((width, height)),
+            },
             // They change nothing here: what the device makes of them is news of its own.
             (Asked::Touch { finger, at }, _) => return self.touch(finger, at),
             (Asked::Press(button), _) => {

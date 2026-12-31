@@ -69,8 +69,12 @@ This is the one exception to "No port" of ADR 0357. ADR 0010 stays as it is: oso
   never has it.
 - **The file is used only if** it is a plain file and no link, the person's own, not writable by others and at most
   64 KiB, and the process it names runs, began before the file was written and is an emulator's.
+- **The token goes only to the emulator itself.** Before each run of curl the helper asks `/usr/sbin/lsof` whether the
+  emulator's own process listens on 127.0.0.1 at that port. If another program has the port there, the emulator listens
+  on `[::1]` alone. Then, and when `lsof` gives no answer, nothing is called, and the pane says that oso cannot reach it.
 - **What is left:** another program of the person's can read that file too, with or without oso. And if an emulator dies
-  and another program takes its port in that moment, it gets the token.
+  and another program takes its port in the moment between that look and curl's connection, it gets the token, which is
+  of no use then, as each start makes a new one.
 
 ### Which emulators, and their life
 
@@ -197,7 +201,8 @@ Each passage stays as written. What holds now follows it, each from the step tha
 - oso rests on an interface that Google calls experimental and may change, as it rests on a private one for iOS. A new
   engine may not have it.
 - The person needs an SDK with the emulator, and a device made in it. oso says what is missing and does not fetch it.
-- An emulator that is on takes some 4 GB of memory, also while no window shows it.
+- An emulator that is on takes some 4 GB of memory, also while no window shows it. On 2026-12-31 about 5.1 GB was
+  measured over ten minutes.
 - Android has hint letters and taps by agents later than iOS, or not at all if the listing proves too slow.
 - `security.md` gets the port, the token, the emulator's start and, from step 8, `adb`.
 

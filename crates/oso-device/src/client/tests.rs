@@ -517,7 +517,7 @@ fn a_picture_let_go_while_its_helper_starts_ends_it() {
 fn a_helpers_process_is_killed_and_reaped_when_its_picture_goes() {
     // Its hello, and a sleep that reads nothing and so does not see its channel close. The second
     // takes touches too, so it gets a moment to end by itself, which it does not.
-    let hello = format!(r"\005\000\000\000\001\00{PROTOCOL_VERSION}\000\000\000");
+    let hello = format!(r"\005\000\000\000\001\{PROTOCOL_VERSION:03o}\000\000\000");
     for (hands, says) in [(None, ""), (Some(true), r"\002\000\000\000\010\001")] {
         let script = format!("printf '{hello}{says}' >&3; exec sleep 60");
         let mut fakes = fakes(TIMES, |_, _| {});

@@ -219,11 +219,12 @@ wire
 limits
 
 [oso-device-helper]
-# The device helper (ADR 0357): `simulator` gets a simulator's picture, in the program alone, for
-# `serve`, its life over any screen that gives pictures. `turn` sets a turned one right. `elements`
+# The device helper (ADR 0357): `simulator` gets a simulator's picture, in the program alone, and
+# `emulator` an Android emulator's, through curl (ADR 0380), for `serve`, its life over any screen
+# that gives pictures. The two do not know each other. `turn` sets a turned one right. `elements`
 # is the thread of the searches for what can be pressed, and `search` how one goes.
 crate
-simulator
+simulator emulator
 serve
 elements
 search

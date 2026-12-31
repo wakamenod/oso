@@ -212,6 +212,9 @@ pub mod oso_device::message
 pub enum oso_device::message::Asked
 pub oso_device::message::Asked::Elements
 pub oso_device::message::Asked::Elements::search: u32
+pub oso_device::message::Asked::Fit
+pub oso_device::message::Asked::Fit::height: u32
+pub oso_device::message::Asked::Fit::width: u32
 pub oso_device::message::Asked::Forget
 pub oso_device::message::Asked::Free
 pub oso_device::message::Asked::Free::place: u8

@@ -9,7 +9,7 @@ use super::{
     Asked, Button, Error, Finger, Keys, Kind, MAX_MESSAGE, MAX_NAME, Name, Named, NamesPart,
     NoElements, PART_KEYS, PART_PLACES, Part, Place, Point, TextOver, Told, Typed, Words, body_len,
 };
-use crate::limits::{Layout, MAX_WORDS, PLACES};
+use crate::limits::{Layout, MAX_SIDE, MAX_WORDS, PLACES};
 
 fn layout() -> impl Strategy<Value = Layout> {
     (1u32..=4096, 1u32..=2048, 0u32..512)
@@ -151,6 +151,7 @@ fn asked() -> impl Strategy<Value = Asked> {
             }),
         any::<(u32, bool)>().prop_map(|(look, person)| Asked::StopTyping { look, person }),
         any::<u32>().prop_map(|number| Asked::Handed { number }),
+        (1..=MAX_SIDE, 1..=MAX_SIDE).prop_map(|(width, height)| Asked::Fit { width, height }),
     ]
 }
 
@@ -211,6 +212,10 @@ fn sizes_and_places_past_the_limits_are_errors() {
     assert_eq!(Asked::decode(&[2, PLACES]), Err(Error::Bounds));
     assert_eq!(Asked::decode(&[3, 3, 0, 0, 0, 0]), Err(Error::Bounds));
     assert_eq!(Asked::decode(&[4, 2]), Err(Error::Bounds));
+    for (width, height) in [(0, 9), (9, 0), (MAX_SIDE + 1, 9), (9, u32::MAX)] {
+        let fit = Asked::Fit { width, height }.encode();
+        assert_eq!(Asked::decode(body(&fit)), Err(Error::Bounds));
+    }
     assert_eq!(Told::decode(&[8, 2]), Err(Error::Bounds));
 }
 
