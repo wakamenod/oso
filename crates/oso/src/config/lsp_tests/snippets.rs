@@ -19,7 +19,9 @@ fn only_a_server_seen_or_named_by_the_person_is_told_of_snippets() {
     let names = |names: &[&str]| names.iter().map(|&name| name.to_owned()).collect();
     let seen: BTreeSet<String> = names(&[
         "clangd",
+        "dart",
         "gopls",
+        "jdtls",
         "phpantom_lsp",
         "rust-analyzer",
         "sourcekit-lsp",
@@ -34,6 +36,13 @@ fn only_a_server_seen_or_named_by_the_person_is_told_of_snippets() {
     assert_eq!(said, Vec::<String>::new());
     assert_eq!(
         told(&lsp),
-        names(&["phpantom_lsp", "rust-analyzer", "sourcekit-lsp", "ty"])
+        names(&[
+            "dart",
+            "jdtls",
+            "phpantom_lsp",
+            "rust-analyzer",
+            "sourcekit-lsp",
+            "ty"
+        ])
     );
 }

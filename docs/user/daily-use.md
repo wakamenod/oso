@@ -686,7 +686,7 @@ goes on after it, and `C-g` leaves the word as you typed it. A click on a row pu
 the wheel over the popup scrolls its rows, and a click or a wheel turn elsewhere puts the shown
 item in first, as another key does. No popup opens when the only item is the word you typed, so
 `RET` after it breaks the line. An item that needs a `use` line adds it as it goes in; when that
-line is out of view, the echo area says which it is. In C, C++, Objective-C, Rust, Go, Swift, PHP and Blade, a function goes in with its
+line is out of view, the echo area says which it is. In C, C++, Objective-C, Rust, Go, Swift, PHP, Blade, Dart and Java, a function goes in with its
 parentheses and the names of its arguments (in Swift their labels and types), the first selected: type over it, `TAB` goes to the
 next and `S-TAB` back, and after the last one `TAB` goes past the `)`, as typing `)` does. `C-g`, or
 moving out of the call, ends that, and a name you did not type over stays as text. A thin frame is
@@ -698,7 +698,7 @@ end. Before a `(` that is there already, only the name goes in. In Objective-C a
 list's last row says so; after a `&` that takes a function's address, the name goes in alone by
 itself. The list has templates too, such as `for` and `while`: their lines are indented to where
 they go. In Rust and Go some rows stand after a value, such as `match` after `cart.size.`: they take the value in, as `match cart.size { }`, and
-with several cursors they go in only at the one the list is at. `M-RET` puts such a row in whole, as the name alone would lose the value. In Rust a call that gives nothing back brings its `;`. Where the server adds a `;` or a `,` after the call, `TAB` goes past that too, and a typed `)` stops before it. `snippets = false` under `[lsp.servers.clangd]` turns it off; `snippets = true` under
+with several cursors they go in only at the one the list is at. `M-RET` puts such a row in whole, as the name alone would lose the value. In Rust and Java a call that gives nothing back brings its `;`. Where the server adds a `;` or a `,` after the call, `TAB` goes past that too, and a typed `)` stops before it. `snippets = false` under `[lsp.servers.clangd]` turns it off; `snippets = true` under
 another server's name tries it there.
 The items you put in before come first,
 those you put in last and most often leading, one history for each major mode, as

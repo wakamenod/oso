@@ -261,6 +261,15 @@ fn one(value: &Value, snippets: bool) -> Option<(Option<String>, Offered)> {
     if text.len() > INSERT_TEXT_BYTES_MAX || has_controls(text) {
         return None;
     }
+    // jdtls gives the whole snippet to match by, with the names of the arguments.
+    let filter = filter.map(|filter| {
+        let whole = snippet && filter == text;
+        if whole {
+            before_opener(text).to_owned()
+        } else {
+            filter
+        }
+    });
     let (text, stops) = if snippet {
         let read = super::snippet::snippet(text);
         (read.text, if snippets { read.stops } else { Vec::new() })
@@ -281,6 +290,16 @@ fn one(value: &Value, snippets: bool) -> Option<(Option<String>, Offered)> {
             extra: extra_edits(value.get("additionalTextEdits")),
         },
     ))
+}
+
+/// A snippet's `source` up to its first opener, stop or blank: the name it starts with. All of it if
+/// it starts with none.
+fn before_opener(source: &str) -> &str {
+    let end = source.find(|c: char| "(<{$;".contains(c) || c.is_whitespace());
+    match end {
+        Some(end) if end > 0 => &source[..end],
+        _ => source,
+    }
 }
 
 /// The word an item's kind is shown as, as Corfu's kind margin names it.

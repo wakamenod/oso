@@ -241,7 +241,11 @@ fn jdtls() -> Entry {
             // With libraries shown, the references of a common name in them too are tens of
             // thousands of places.
             "search": {"scope": "projectOnly"},
+            // Its rows after a value come with parts of the text around them.
+            "completion": {"postfix": {"enabled": false}},
         })),
+        // Seen (ADR 0379, step 5c).
+        snippets: true,
         keeps_data: Some(Keeps::Jdtls),
         // Of its requests the one that reaches builds in subfolders too.
         imports_by: Some(Import::Command("java.project.import")),
@@ -354,11 +358,12 @@ fn dart() -> Entry {
         ]
         .map(str::to_owned)
         .to_vec(),
-        // oso shows neither.
+        // Calls with their arguments, and its templates (ADR 0379, step 5c).
         options: Some(json!({
-            "completeFunctionCalls": false,
-            "enableSnippets": false,
+            "completeFunctionCalls": true,
+            "enableSnippets": true,
         })),
+        snippets: true,
         ..entry(
             "dart",
             &[Mode::Dart],

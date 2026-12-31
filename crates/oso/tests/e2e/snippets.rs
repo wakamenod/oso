@@ -1,5 +1,5 @@
-//! What Swift's and PHP's servers send for a completed call, put in in the running app (ADR 0379, step
-//! 5b): labels, a closure with stops of its own, a keyword with its block, a function to write, an
+//! What the servers of step 5b and 5c send for a completed call, put in in the running app (ADR
+//! 0379): labels, a closure with stops of its own, a keyword with its block, a function to write, an
 //! attribute's line added above, a call in a Blade template's echo, and a message of Objective-C.
 //!
 //! Must not depend on: a real server. The items are as the real ones sent them, from the fake one.
@@ -198,4 +198,68 @@ fn a_call_in_a_blade_echo_has_its_arguments_and_the_echo_stays_closed() {
     reads(&mut app, "$ a", &["{{ $box->add($a, $count) }}"]);
     let state = reads(&mut app, "TAB 2 )", &["{{ $box->add($a, 2) }}"]);
     assert_eq!(state["cursor"]["column"], 19, "before the closer: {state}");
+}
+
+/// Dart's server indents a template's lines itself, and says so.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_dart_call_has_its_arguments_and_a_template_goes_in_as_it_is() {
+    let items = json!([
+        {
+            "label": "fill(…)", "filterText": "fill", "kind": 2, "insertTextFormat": 2,
+            "insertText": "fill(${1:price}, unit: ${2:unit})",
+        },
+        {
+            "label": "only(…)", "filterText": "only", "kind": 2, "insertTextFormat": 2,
+            "insertText": "only(${0:price})",
+        },
+        {
+            "label": "while", "kind": 15, "insertTextFormat": 2, "insertTextMode": 1,
+            "insertText": "while (${1:condition}) {\n    $0\n  }",
+        },
+    ]);
+    let text = "void main() {\n\n}\n";
+    let (_scratch, mut app) = offered("dart", ("main.dart", text), &items);
+    reads(&mut app, "f i C-M-i", &["  fill(price, unit: unit)"]);
+    let state = reads(&mut app, "1 TAB 2 )", &["  fill(1, unit: 2)"]);
+    assert_eq!(state["cursor"]["column"], 18, "{state}");
+    // The one argument is the last stop.
+    reads(&mut app, "C-a C-k TAB o n C-M-i", &["  only(price)"]);
+    let state = reads(&mut app, "5 )", &["  only(5)"]);
+    assert_eq!(state["cursor"]["column"], 9, "{state}");
+    let lines = ["  while (condition) {", "", "  }"];
+    reads(&mut app, "C-a C-k TAB w h C-M-i", &lines);
+    reads(&mut app, "a TAB x", &["  while (a) {", "    x", "  }"]);
+}
+
+/// Java's server gives a call's snippet to match by, so that `co` would find `add` by its `count`.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_java_call_is_found_by_its_name_and_not_by_its_arguments() {
+    let item = |label: &str, text: &str| {
+        json!({
+            "label": label, "filterText": text, "kind": 2,
+            "insertTextFormat": 2, "insertText": text,
+        })
+    };
+    let items = json!([
+        item(
+            "add(int price, int count) : int",
+            "add(${1:price}, ${2:count})",
+        ),
+        item("countAll(int from) : int", "countAll(${1:from})"),
+        item("clear() : void", "clear();"),
+    ]);
+    let text = "class Main {\n\n}\n";
+    let (_scratch, mut app) = offered("jdtls", ("Main.java", text), &items);
+    // The only match goes in at once.
+    reads(&mut app, "c o C-M-i", &["    countAll(from)"]);
+    reads(
+        &mut app,
+        "C-a C-k TAB a d C-M-i",
+        &["    add(price, count)"],
+    );
+    let state = reads(&mut app, "1 TAB 2 )", &["    add(1, 2)"]);
+    assert_eq!(state["cursor"]["column"], 13, "{state}");
+    reads(&mut app, "C-a C-k TAB c l C-M-i", &["    clear();"]);
 }
