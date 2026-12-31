@@ -16,6 +16,7 @@ use serde_json::Value;
 use super::super::super::harness::emergency_dir;
 use super::super::super::spaces::trust_restricted;
 use super::super::super::worktrees::keys;
+use super::super::sets_only_the_device_tools;
 use super::{Flow, MESSAGE, in_composer, remote_control_off, text};
 
 /// The fake: run `N` from 1 logs its arguments to `run.N`. With `-p`, it prints `stream.jsonl`,
@@ -199,7 +200,7 @@ fn a_native_session_is_handed_to_the_tui_which_resumes_its_conversation() {
     assert_eq!(flag(&tui, "permission-prompt-tool"), None, "{tui:?}");
     // Remote Control is off natively; in the TUI the person's own settings decide.
     assert!(remote_control_off(&native), "{native:?}");
-    assert_eq!(flag(&tui, "settings"), None, "{tui:?}");
+    sets_only_the_device_tools(&tui);
     // The terminal takes the session's name, and shows the TUI.
     app.wait_for("the TUI's screen", |state| {
         state["buffer"]["name"] == "*claude: proj*" && screen(state).contains("auto mode on")

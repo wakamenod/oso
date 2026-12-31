@@ -184,7 +184,8 @@ Built on 2026-12-27, from pictures (the author, 2026-12-27).
 - **While a run goes on,** the header of the selected window says `run 0:42`, in the green of what runs. oso wakes for it once
   a second, only then, and only while its window is in sight.
 - **Once it failed,** the header says `✗ 3 errors`, or `✗ failed` where it named none, in an error's red, until a window shows
-  the run's output or a new run starts. One that ends with its output in view says nothing there. Nor does one that passed,
+  the run's output or a new run starts. One that ends with its output in view says nothing there, until something that oso
+  shows by itself takes that window, as the log of a Flutter app's failed reload does (2027-01-01). Nor does one that passed,
   or that the person stopped. A narrow header drops the time before the position, and never the failure.
   A web page's header says the failure alone, with no time: its address is of more use (the author, 2026-12-27). The page's
   own words and its site give way for it, and only whether the page is secure outlasts it.

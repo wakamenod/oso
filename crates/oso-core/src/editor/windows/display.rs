@@ -57,7 +57,8 @@ impl Editor {
     }
 
     /// Shows `buffer` as [`Editor::display_buffer`] does, not selected, but never in place of what the selected window
-    /// shows: for what comes by itself while the person types there.
+    /// shows: for what comes by itself while the person types there. Where it takes the place of a failed run's
+    /// output, the headers say that failure again.
     ///
     /// # Errors
     ///
@@ -67,7 +68,14 @@ impl Editor {
         buffer: BufferId,
         reuse: impl Fn(&Self, &Window) -> bool,
     ) -> Result<WindowId, TooSmall> {
-        self.display(buffer, reuse, false, false)
+        let before: Vec<(WindowId, BufferId)> = (self.windows.iter())
+            .map(|window| (window.id(), window.buffer()))
+            .collect();
+        let window = self.display(buffer, reuse, false, false)?;
+        if let Some((_, covered)) = before.into_iter().find(|(id, _)| *id == window) {
+            self.run_covered(covered);
+        }
+        Ok(window)
     }
 
     /// [`Editor::display_buffer`], the selected window taken only if `here_too`, or if it shows `buffer` already.

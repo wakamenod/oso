@@ -217,6 +217,21 @@ fn flag<'a>(args: &'a [String], flag: &str) -> Option<&'a str> {
     args.iter().find_map(|arg| arg.strip_prefix(flag))
 }
 
+/// Asserts that the line of a session in a terminal, which the person started, sets only what each such
+/// session's does: on a Mac, that two tools for devices run unasked (ADR 0382), and elsewhere nothing.
+fn sets_only_the_device_tools(args: &[String]) {
+    let settings: Vec<Value> = (args.iter())
+        .filter_map(|arg| arg.strip_prefix("--settings="))
+        .map(|text| serde_json::from_str(text).expect("--settings is JSON"))
+        .collect();
+    let allowed = ["mcp__oso__device_ask", "mcp__oso__device_look"];
+    let mut wanted = Vec::new();
+    if cfg!(target_os = "macos") {
+        wanted.push(json!({ "permissions": { "allow": allowed } }));
+    }
+    assert_eq!(settings, wanted, "{args:?}");
+}
+
 /// The UNIX time now, in ms.
 fn now_ms() -> u128 {
     SystemTime::now()
@@ -275,12 +290,14 @@ fn start_with_a_bridge(flow: &Flow, app: &mut App) -> String {
     let id = flag(&args, "--session-id=").unwrap().to_owned();
     assert_eq!(session, id, "OSO_SESSION is the session's id");
     assert!(
-        args.iter()
-            .all(|arg| ["--session-id=", "--name=", "--mcp-config="]
+        args.iter().all(|arg| {
+            ["--session-id=", "--name=", "--mcp-config=", "--settings="]
                 .iter()
-                .any(|known| arg.starts_with(known))),
+                .any(|known| arg.starts_with(known))
+        }),
         "{args:?}"
     );
+    sets_only_the_device_tools(&args);
     // Its bridge was let in without a question, as the session's.
     assert_eq!(asks(&state), None);
     let answered = fs::read_dir(flow.scratch.path())

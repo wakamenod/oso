@@ -323,6 +323,47 @@ fn a_header_says_how_a_run_does_until_its_output_was_looked_at() {
     assert_eq!(said_of_run(&editor), (String::new(), false), "a new run");
 }
 
+/// A save's reload that fails shows its log where the tests of the same save failed a moment before (ADR 0343).
+#[test]
+fn a_failure_is_said_again_once_what_came_by_itself_covers_its_output() {
+    let mut editor = Editor::with_buffer(Buffer::from_text("t", "t"));
+    let here = editor.window().id();
+    let log = editor.add_buffer(Buffer::from_text("log", ""));
+    let other = editor.add_buffer(Buffer::from_text("other", ""));
+    let run = begun(&mut editor, "/w/a");
+    let beside = editor.display_buffer(run, |_, _| false, false).unwrap();
+    let ends = |editor: &mut Editor, state| {
+        editor.show_in(beside, run);
+        editor.set_run_state(run, state);
+        editor.note_runs_seen();
+        assert_eq!(said_of_run(editor), (String::new(), false), "in view");
+    };
+    let failed = Some(RunState::Failed { errors: 0 });
+
+    ends(&mut editor, failed);
+    let shown = editor.display_buffer_beside(log, |_, _| false);
+    assert_eq!(shown, Ok(beside), "in its place");
+    editor.note_runs_seen();
+    assert_eq!(said_of_run(&editor), ("✗ failed".to_owned(), true));
+
+    // Looked at, it is said no more, also once the person shows something else there.
+    editor.show_in(beside, run);
+    editor.note_runs_seen();
+    editor.show_in(beside, other);
+    editor.note_runs_seen();
+    assert_eq!(said_of_run(&editor), (String::new(), false), "looked at");
+
+    // Nor where it stays in view in another window, or where the run did not fail.
+    ends(&mut editor, failed);
+    editor.show_in(here, run);
+    editor.display_buffer_beside(log, |_, _| false).unwrap();
+    assert_eq!(said_of_run(&editor), (String::new(), false), "still shown");
+    editor.show_in(here, other);
+    ends(&mut editor, None);
+    editor.display_buffer_beside(log, |_, _| false).unwrap();
+    assert_eq!(said_of_run(&editor), (String::new(), false), "no failure");
+}
+
 #[test]
 fn the_end_of_a_run_is_a_notice_that_agents_are_not_told() {
     let mut editor = Editor::with_buffer(Buffer::from_text("t", "t"));

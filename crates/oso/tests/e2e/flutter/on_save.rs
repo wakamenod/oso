@@ -41,8 +41,16 @@ fn asked(flow: &Flow, count: usize) {
 
 fn visit(app: &mut App, name: &str) {
     app.send_keys(&format!("C-x C-f {} RET", typing(name)));
+    is_visited(app, name);
+}
+
+/// Waits until the file `name` is loaded and its project is known, which is found off the UI thread: until then
+/// oso takes the project for one that is not trusted, and a save reloads nothing.
+fn is_visited(app: &mut App, name: &str) {
     app.wait_for(name, |state| {
-        state["buffer"]["name"] == name && state["buffer"]["loading"] != json!(true)
+        state["buffer"]["name"] == name
+            && state["buffer"]["loading"] != json!(true)
+            && modeline(state).contains("  proj-flutter  ")
     });
 }
 
@@ -254,13 +262,19 @@ fn ended(state: &Value) -> bool {
     !modeline(state).contains("run 0:")
 }
 
+/// Waits until the header says that the reload and the tests failed, with the file still selected.
+fn both_failed(app: &mut App) {
+    let state = app.wait_for("both failures", |state| {
+        modeline(state).contains("flutter: reload failed  tests on save  \u{2717} ")
+    });
+    assert_eq!(state["buffer"]["name"], "main.dart", "{state}");
+}
+
 /// Visits the file `name` of the package's `lib`, from whatever is selected.
 fn visit_at(app: &mut App, package: &Path, name: &str) {
     let path = format!("{}/lib/{name}", package.display());
     app.send_keys(&format!("C-x C-f {} RET", typing(&path)));
-    app.wait_for(name, |state| {
-        state["buffer"]["name"] == name && state["buffer"]["loading"] != json!(true)
-    });
+    is_visited(app, name);
 }
 
 /// An app that runs, and the package's tests, which ran once and run at each save now (ADR 0361, step 9c).
@@ -278,9 +292,7 @@ fn with_tests(flow: &Flow) -> (PathBuf, App) {
         "C-x C-f {} RET",
         typing(&format!("{}/test/a_test.dart", package.display()))
     ));
-    app.wait_for("the tests' file", |state| {
-        state["buffer"]["name"] == "a_test.dart" && state["buffer"]["loading"] != json!(true)
-    });
+    is_visited(&mut app, "a_test.dart");
     // oso says to try again while it does not know the file's tests yet.
     let started = Instant::now();
     loop {
@@ -343,13 +355,38 @@ fn a_save_reloads_the_app_and_runs_the_tests_beside_each_other() {
     tested(&flow, 3);
     app.wait_for("the run's end", ended);
 
-    // Code that does not compile fails both, and the header keeps both.
-    fs::write(package.join("broken"), "").expect("the mark");
+    // Code that does not compile fails both, and the header keeps both, whichever fails first: here the reload.
+    for mark in ["broken", "testing"] {
+        fs::write(package.join(mark), "").expect("the mark");
+    }
     app.send_keys("SPC C-x C-s");
-    let state = app.wait_for("both failures", |state| {
-        modeline(state).contains("flutter: reload failed  tests on save  \u{2717} ")
+    app.wait_for("the reload's failure", |state| {
+        modeline(state).contains("flutter: reload failed  tests on save  run 0:")
     });
-    assert_eq!(state["buffer"]["name"], "main.dart", "{state}");
+    fs::remove_file(package.join("testing")).expect("the mark");
+    both_failed(&mut app);
+
+    fs::remove_file(package.join("broken")).expect("the mark");
+    app.send_keys("SPC C-x C-s");
+    asked(&flow, 4);
+    tested(&flow, 5);
+    app.wait_for("no failure", |state| {
+        let line = modeline(state);
+        line.contains("flutter: macOS  tests on save  ")
+            && ended(state)
+            && !line.contains('\u{2717}')
+    });
+
+    // Here the tests, whose output is in view until the reload's log takes its window.
+    for mark in ["broken", "testing", "held"] {
+        fs::write(package.join(mark), "").expect("the mark");
+    }
+    app.send_keys("SPC C-x C-s");
+    app.wait_for("the tests to go on", |state| !ended(state));
+    fs::remove_file(package.join("testing")).expect("the mark");
+    app.wait_for("the run's end", ended);
+    fs::remove_file(package.join("held")).expect("the mark");
+    both_failed(&mut app);
     quit(app);
 }
 

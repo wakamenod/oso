@@ -203,8 +203,10 @@ struct Run {
     /// The open files' texts as it read them.
     texts: Vec<texts::Kept>,
     ended: bool,
-    /// What the headers say of it.
+    /// What the headers say of it, unless it was `seen`.
     state: Option<RunState>,
+    /// It failed, and a window showed its output since.
+    seen: bool,
     view: Option<view::Shown>,
 }
 
@@ -335,6 +337,7 @@ impl Editor {
             texts,
             ended: false,
             state: None,
+            seen: false,
             view: Run::emptied(view),
         });
         self.bound_run_texts();
@@ -364,10 +367,11 @@ impl Editor {
     pub fn set_run_state(&mut self, id: BufferId, state: Option<RunState>) {
         if let Some(run) = self.runs.kept.iter_mut().find(|run| run.buffer == id) {
             run.state = state;
+            run.seen = false;
         }
     }
 
-    /// Takes back that a run failed once a window shows its output.
+    /// Has the headers say no more that a run failed once a window shows its output.
     pub fn note_runs_seen(&mut self) {
         for run in &mut self.runs.kept {
             let failed = matches!(
@@ -375,19 +379,28 @@ impl Editor {
                 Some(RunState::Failed { .. } | RunState::TestsFailed { .. })
             );
             if failed && self.windows.iter().any(|window| run.has(window.buffer())) {
-                run.state = None;
+                run.seen = true;
             }
+        }
+    }
+
+    /// Something that came by itself took a window from `buffer`. If that was the output of a run that failed, or
+    /// its view, and no window shows it now, the headers say again that it failed: the person may not have seen it.
+    pub(in crate::editor) fn run_covered(&mut self, buffer: BufferId) {
+        if let Some(run) = self.runs.kept.iter_mut().find(|run| run.has(buffer)) {
+            run.seen &= self.windows.iter().any(|window| run.has(window.buffer()));
         }
     }
 
     /// How the run that `next-error` goes by in `buffer` does, if its headers say so.
     pub(in crate::editor) fn run_state_for(&self, buffer: BufferId) -> Option<RunState> {
         // Most of the time there is none, and this is asked for each frame.
-        if self.runs.kept.iter().all(|run| run.state.is_none()) {
+        if (self.runs.kept.iter()).all(|run| run.state.is_none() || run.seen) {
             return None;
         }
         let id = self.run_for(buffer)?;
-        self.runs.kept.iter().find(|run| run.buffer == id)?.state
+        let run = self.runs.kept.iter().find(|run| run.buffer == id)?;
+        run.state.filter(|_| !run.seen)
     }
 
     /// Leaves `M-g n` and `M-g p` to the diagnostics in the root of the run whose buffer is `id`,
