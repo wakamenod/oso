@@ -204,9 +204,12 @@ impl App {
         } else {
             self.would_start(id, true)
         };
-        // With nothing written there is nothing new to test, but for what an agent's save left.
-        if !wrote && !held.contains(Start::TestRun) {
-            would = would.without(Start::TestRun);
+        // With nothing written there is nothing new to test or to reload, but for what an agent's
+        // save left.
+        for start in [Start::TestRun, Start::HotReload] {
+            if !wrote && !held.contains(start) {
+                would = would.without(start);
+            }
         }
         // The person's was formatted before it was written, so only the agent's waits (ADR 0343).
         let told = would.contains(Start::ServerSave);
@@ -248,7 +251,7 @@ impl App {
     /// What would start for the person as `id` is opened, or saved if `save`, with the settings
     /// as they are: on an open, its mode's server when none runs for its project, and the open of
     /// its document; on a save, telling the server that has it, and the project's tests if the person
-    /// turned that on.
+    /// turned that on, and the reload of the Flutter app that runs.
     fn would_start(&self, id: BufferId, save: bool) -> Starts {
         if save {
             let mut starts = Starts::NONE;
@@ -257,6 +260,9 @@ impl App {
             }
             if self.would_test_a_save(id) {
                 starts = starts.with(Start::TestRun);
+            }
+            if self.would_reload_a_save(id) {
+                starts = starts.with(Start::HotReload);
             }
             return starts;
         }
@@ -287,6 +293,9 @@ impl App {
         }
         if runs.iter().any(|start| start == Start::TestRun) {
             self.test_a_save(id);
+        }
+        if runs.iter().any(|start| start == Start::HotReload) {
+            self.reload_a_save(id);
         }
         let kinds: Vec<&str> = runs.iter().map(Start::id).collect();
         let name = self.editor.buffer(id).map_or("", |b| b.name()).to_owned();
@@ -343,6 +352,7 @@ mod tests {
         "server-save",
         "format",
         "test-run",
+        "hot-reload",
     ];
 
     #[test]

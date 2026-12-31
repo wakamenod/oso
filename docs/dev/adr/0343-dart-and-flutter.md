@@ -757,3 +757,46 @@ and errors (7c), arguments and what agents read (7d), the menu and `pub get` (7e
     words. **Agents never read it,** as they never read `M-&`'s (the author, 2026-12-23): it may name a
     private host.
   - **It is not named** by `C-x C-c`, as an app is: a `pub get` cut short is run again.
+
+### Step 8: reload on save
+
+- **Which saves:** the person's, that wrote a `.dart` file under the directory of the app's package, by where
+  its path leads, in the project the app runs for. Not a write to another file, nor a save on the way out of
+  oso. A local package elsewhere that the app depends on reloads nothing: `C-c f r` does.
+- **oso joins the saves,** where the text above leaves that to the tool: one reload at a time, as in 7c, asked
+  for once no save of the project goes on, and at most one more after it, however many saves came. A save
+  during a reload would be lost otherwise. The message still has `reason: "save"` and `debounce: true`.
+- **During the first build** oso holds the reload, where the text above lets the tool do so, and asks for one at
+  `app.started`. The build may have read the file before the save.
+- **Debug mode** is `mode` in `app.start`, or none given, and `supportsRestart` not false. The mode's place there
+  was read in the source of Flutter 3.47.2.
+- **The log's window** (the author, 2026-12-31): a save's reload that fails shows it only if the one before it did
+  not fail. The header and the echo area say each failure, and one by hand always shows it.
+- **What fails never takes the selected window** (2026-12-31), as the person may type there: not a reload, nor a run or a
+  `pub get`. Where no other window can show the log, the header and the echo area alone say it. `display-buffer`'s rule
+  ([ADR 0247](0247-help-in-another-window.md)) takes the selected window if it showed the log before and no other did.
+- **`flutter-toggle-reload-on-save`** is for every project, until oso ends or the setting changes in `config.toml`
+  (the author, 2026-12-31). A restart does not hand it over.
+- **`waits: reload`** goes at any reload or restart of the app, by hand too, as it takes the files from the disk,
+  and at the app's end (ADR 0118).
+- **With the tests at each save on too** ([ADR 0361](0361-running-builds-and-tests.md), step 9c), one save asks for both once
+  no save of the project goes on: for the reload first, then the tests start, and neither waits for the other. With another file
+  unsaved the app still reloads, with what is on disk, and the tests do not run. **One line says both** (the author, 2026-12-31):
+  `Reloaded app in 320 ms. Tests not run: lib/b.dart is not saved`, or after a failed reload its failure first. In a narrow window
+  the file loses its directories first. If there is still no room, only why the tests did not run is said, or only the
+  failure. The header says `flutter: iPhone 17  tests on save  run 0:42`, and keeps each failure: `flutter: reload failed
+  tests on save  ✗ 2 failed`.
+- **What an agent wrote on disk** runs in the app at the person's next save there: accepted (the author,
+  2026-12-31), and in `security.md`.
+- **A refusal of the tool's** is said by its first line that is not blank, whether it comes as an error or as an
+  answer with a code. The rest of an error was said before, its line breaks as `\u{a}`.
+- **Code that does not compile** is said by the first error that the tool wrote since the reload was asked for:
+  `app: reload failed: lib/main.dart:77:15: Expected an identifier, but got ';'.` Its answer says only `DevFS synchronization
+  failed`. The place opens from the log, not by `M-g n`, which goes by the errors of a project's runs (ADR 0361).
+- **Tried once with the real SDK** (Flutter 3.47.2, an iPhone simulator, 2026-12-31), without the last mend of the log's window:
+  - A save reloaded the app 0.4 s after the keys, two files saved at once were one reload, and the app kept its state. After code
+    that does not compile the app ran on, and the mended save reloaded it.
+  - With the tests at each save on, the reload came 0.3 s after the keys, while `flutter test` still ran. The tests passed, and wrote nothing
+    of a lock that they waited for.
+  - **Not known:** whether the tests passed as they ran alone before that, as the trial's script did not read it; and what a
+    `flutter test` does that is started during a first build.

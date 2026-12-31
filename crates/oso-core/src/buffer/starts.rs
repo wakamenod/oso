@@ -21,6 +21,8 @@ pub enum Start {
     Format,
     /// The project's last tests run again after a save (ADR 0361, step 9c).
     TestRun,
+    /// The Flutter app that runs for the buffer's package reloads its code after a save (ADR 0343).
+    HotReload,
 }
 
 /// Whether a [`Start`] runs a program, so that it waits when an agent's open or save would start
@@ -35,12 +37,13 @@ pub enum Runs {
 
 impl Start {
     /// Every kind, in the order a set lists them.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::ServerStart,
         Self::ServerOpen,
         Self::ServerSave,
         Self::Format,
         Self::TestRun,
+        Self::HotReload,
     ];
 
     /// Whether it runs a program. Every kind says so, with no default.
@@ -50,7 +53,8 @@ impl Start {
             | Self::ServerOpen
             | Self::ServerSave
             | Self::Format
-            | Self::TestRun => Runs::Program,
+            | Self::TestRun
+            | Self::HotReload => Runs::Program,
         }
     }
 
@@ -62,6 +66,7 @@ impl Start {
             Self::ServerSave => "server-save",
             Self::Format => "format",
             Self::TestRun => "test-run",
+            Self::HotReload => "hot-reload",
         }
     }
 
@@ -77,6 +82,7 @@ impl Start {
             Self::ServerStart | Self::ServerOpen | Self::ServerSave => "server",
             Self::Format => "format",
             Self::TestRun => "tests",
+            Self::HotReload => "reload",
         }
     }
 
@@ -242,6 +248,7 @@ mod tests {
                 Start::ServerSave => 2,
                 Start::Format => 3,
                 Start::TestRun => 4,
+                Start::HotReload => 5,
             };
             assert_eq!(place, expected, "{start:?}");
             assert_eq!(start as usize, place, "a bit of its own");

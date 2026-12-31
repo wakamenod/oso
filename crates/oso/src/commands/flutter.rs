@@ -8,7 +8,7 @@
 
 use oso_core::buffer::{BufferId, Mode};
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
-use oso_core::editor::FlutterRequest;
+use oso_core::editor::{Editor, FlutterRequest};
 use oso_core::rope::Rope;
 use oso_core::selection::SelectionSet;
 
@@ -24,6 +24,9 @@ pub const DEVICE_COMMAND: &str = "flutter-use-device";
 /// The prompt the host opens for `C-u flutter-run`, once the package and what is kept are known.
 pub const ARGUMENTS_COMMAND: &str = "flutter-use-arguments";
 
+/// The command that turns reload on save on and off.
+const TOGGLE: &str = "flutter-toggle-reload-on-save";
+
 /// Whether the prompt over `list` shows its rows in the order given: the devices before the
 /// emulators.
 pub fn listed_in_given_order(list: &str) -> bool {
@@ -32,7 +35,7 @@ pub fn listed_in_given_order(list: &str) -> bool {
 
 /// The names the host hides until a package was visited in a trusted project (ADR 0343, Keys):
 /// the commands and their menu.
-pub const HIDDEN: [&str; 14] = [
+pub const HIDDEN: [&str; 15] = [
     "flutter-run",
     ARGUMENTS_COMMAND,
     "flutter-hot-reload",
@@ -42,6 +45,7 @@ pub const HIDDEN: [&str; 14] = [
     "flutter-previous-place",
     "flutter-quit",
     "flutter-show-log",
+    TOGGLE,
     "flutter-select-device",
     DEVICE_COMMAND,
     "flutter-pub-get",
@@ -74,7 +78,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "flutter-hot-reload",
-        doc: "Reload the code of the Flutter app that runs for this buffer's project, or that writes in this log.\n\nThe app keeps its state. The echo area says how long it took, or why it failed, and a failure shows the log. It takes files as they are on disk: save first.",
+        doc: "Reload the code of the Flutter app that runs for this buffer's project, or that writes in this log.\n\nThe app keeps its state. The echo area says how long it took, or why it failed, and a failure shows the log. It takes files as they are on disk: save first. A save of yours does this by itself, unless `flutter-toggle-reload-on-save` turned that off.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: hot_reload,
@@ -127,6 +131,14 @@ pub const COMMANDS: &[Command] = &[
         reach: Reach::Person,
         run: show_log,
         state: None,
+    },
+    Command {
+        name: TOGGLE,
+        doc: "Turn on or off that a save reloads the Flutter app that runs, in every project.\n\nWhile it is on, each save of yours of a `.dart` file of the app's package reloads its code, as `flutter-hot-reload` does. Several files saved at once are one reload, and a save during the first build or during a reload is one more after it. Only for an app in debug mode. The reload takes every file of the app as it is on disk, also what an agent wrote there. An agent's own save through oso reloads nothing: the modeline says `waits: reload` until your next save there or the next reload.\n\nIt is on by default. `[flutter] reload-on-save` in `config.toml` sets it, and this command changes it until oso ends or that setting changes.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: toggle_reload_on_save,
+        state: Some(Editor::flutter_reload_on_save),
     },
     Command {
         name: "flutter-select-device",
@@ -197,6 +209,19 @@ fn hot_reload(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 
 fn hot_restart(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     ask(ctx, |buffer| FlutterRequest::Reload { buffer, full: true })
+}
+
+fn toggle_reload_on_save(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    super::not_in_prompt(ctx)?;
+    let on = !ctx.editor.flutter_reload_on_save();
+    ctx.editor.set_flutter_reload_on_save(on);
+    ctx.editor.done(if on {
+        "A save now reloads the Flutter app that runs"
+    } else {
+        "A save reloads no Flutter app"
+    });
+    ctx.request_redraw();
+    Ok(())
 }
 
 /// The log in the selected window, its text and the cursor's offset.
@@ -293,8 +318,6 @@ fn forget(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
 
 #[cfg(test)]
 mod tests {
-    use oso_core::editor::Editor;
-
     use super::*;
 
     fn requests(name: &str, args: Args) -> Vec<FlutterRequest> {
@@ -330,6 +353,21 @@ mod tests {
             requests("flutter-run", Args::numeric(4)),
             [FlutterRequest::Run { buffer, ask: true }]
         );
+    }
+
+    #[test]
+    fn a_save_s_reload_is_turned_off_and_on_again_and_said() {
+        let mut editor = Editor::default();
+        for (on, said) in [
+            (false, "A save reloads no Flutter app"),
+            (true, "A save now reloads the Flutter app that runs"),
+        ] {
+            let (ran, _) = crate::commands::tests::run(&mut editor, TOGGLE, Args::NONE);
+            ran.unwrap();
+            assert_eq!(editor.flutter_reload_on_save(), on);
+            let kept = crate::commands::messages::kept_messages(&editor);
+            assert_eq!(kept.last().unwrap(), said);
+        }
     }
 
     #[test]

@@ -11,12 +11,14 @@
 //!   withheld for as long as it lives, and its headers say `private`.
 //! - While the app runs, `C-x k` asks before its log goes, `C-x C-c` names it, and the host ends
 //!   the run once the log is gone.
+//! - Whether the person's saves reload the app that runs is one switch for every project, and an
+//!   agent's save leaves `reload` waiting in its buffer (ADR 0118) until any reload takes its file.
 
 use std::ops::Range;
 use std::path::Path;
 
 use super::Editor;
-use crate::buffer::{Buffer, BufferId, Mode};
+use crate::buffer::{Buffer, BufferId, Mode, Start};
 use crate::syntax::Highlight;
 
 /// The most bytes a run's log keeps: its last ones, in whole lines (ADR 0343).
@@ -129,6 +131,41 @@ impl Editor {
             .map(|(_, state)| state)
     }
 
+    /// Whether the person's save of a package's Dart file reloads the app that runs for it.
+    pub fn flutter_reload_on_save(&self) -> bool {
+        !self.tools.no_reload_on_save
+    }
+
+    /// Turns that on or off, in every project. Off lets go of what agents' saves left waiting for it
+    /// (ADR 0118).
+    pub fn set_flutter_reload_on_save(&mut self, on: bool) {
+        self.tools.no_reload_on_save = !on;
+        if !on {
+            self.drop_reload_waits(|_| true);
+        }
+    }
+
+    /// Whether `id` visits a `.dart` file under `directory`, by where its path leads.
+    pub fn is_dart_file_in(&self, id: BufferId, directory: &Path) -> bool {
+        self.buffer(id)
+            .is_some_and(|buffer| is_dart_file_in(buffer, directory))
+    }
+
+    /// The app of the package at `directory` takes its files as they are on disk now, or runs no
+    /// more: no reload waits in the buffers of its Dart files (ADR 0118).
+    pub fn let_reload_waits_go(&mut self, directory: &Path) {
+        self.drop_reload_waits(|buffer| is_dart_file_in(buffer, directory));
+    }
+
+    fn drop_reload_waits(&mut self, of: impl Fn(&Buffer) -> bool) {
+        for (_, buffer) in &mut self.buffers {
+            let (open, save) = (buffer.open_waits(), buffer.save_waits());
+            if save.contains(Start::HotReload) && of(buffer) {
+                buffer.carry_waits(open, save.without(Start::HotReload));
+            }
+        }
+    }
+
     /// Notes whether an app runs that writes in the log `id`: `C-x k` asks before it goes, and
     /// `C-x C-c` names it. Nothing happens to another buffer.
     pub fn set_flutter_running(&mut self, id: BufferId, running: bool) {
@@ -148,6 +185,18 @@ impl Editor {
     }
 }
 
+/// Whether `buffer` visits a `.dart` file under `directory`, by where its path leads.
+fn is_dart_file_in(buffer: &Buffer, directory: &Path) -> bool {
+    let real = buffer
+        .baseline()
+        .map(|baseline| baseline.location.as_path());
+    (real.or(buffer.path())).is_some_and(|path| {
+        path.extension()
+            .is_some_and(|extension| extension == "dart")
+            && path.starts_with(directory)
+    })
+}
+
 /// Whether `buffer` is a Flutter run's log.
 fn is_flutter_log(buffer: &Buffer) -> bool {
     buffer.is_internal() && buffer.mode() == Mode::FlutterLog
@@ -157,10 +206,64 @@ fn is_flutter_log(buffer: &Buffer) -> bool {
 mod tests {
     use std::slice;
 
+    use std::path::Path;
+
     use super::{FlutterRequest, FlutterState, MAX_FLUTTER_LOG};
-    use crate::buffer::Mode;
+    use crate::buffer::{Baseline, Buffer, Mode, Start, Starts};
     use crate::editor::{Editor, KillRefused};
     use crate::syntax::Highlight;
+
+    #[test]
+    fn a_dart_file_counts_by_where_its_path_leads() {
+        let mut editor = Editor::default();
+        let mut visits = |path: &str, real: Option<&str>| {
+            let mut buffer = Buffer::visiting(path.into());
+            if let Some(real) = real {
+                buffer.set_baseline(Baseline {
+                    location: real.into(),
+                    file: None,
+                });
+            }
+            editor.add_buffer(buffer)
+        };
+        let inside = visits("/w/app/lib/a.dart", None);
+        let other_kind = visits("/w/app/lib/a.txt", None);
+        let beside = visits("/w/app2/lib/a.dart", None);
+        let leads_out = visits("/w/app/lib/b.dart", Some("/w/shared/b.dart"));
+        let leads_in = visits("/w/link/c.dart", Some("/w/app/lib/c.dart"));
+        let no_file = editor.add_buffer(Buffer::new("a.dart"));
+        let counts = |id| editor.is_dart_file_in(id, Path::new("/w/app"));
+        assert!(counts(inside) && counts(leads_in));
+        for id in [other_kind, beside, leads_out, no_file] {
+            assert!(!counts(id));
+        }
+    }
+
+    #[test]
+    fn what_waits_for_a_reload_goes_with_one_of_its_package_or_once_saves_reload_none() {
+        let mut editor = Editor::default();
+        let both = Starts::of(Start::ServerSave).with(Start::HotReload);
+        let told = Starts::of(Start::ServerSave);
+        let open = Starts::of(Start::ServerOpen);
+        let [app, other] = ["/w/app/a.dart", "/w/other/b.dart"].map(|path| {
+            let mut buffer = Buffer::visiting(path.into());
+            buffer.carry_waits(open, both);
+            editor.add_buffer(buffer)
+        });
+        let waits = |editor: &Editor, id| {
+            let buffer = editor.buffer(id).unwrap();
+            (buffer.open_waits(), buffer.save_waits())
+        };
+        editor.let_reload_waits_go(Path::new("/w/app"));
+        assert_eq!(waits(&editor, app), (open, told));
+        assert_eq!(waits(&editor, other), (open, both));
+        assert!(editor.flutter_reload_on_save(), "on by itself");
+        editor.set_flutter_reload_on_save(false);
+        assert!(!editor.flutter_reload_on_save());
+        assert_eq!(waits(&editor, other), (open, told));
+        editor.set_flutter_reload_on_save(true);
+        assert!(editor.flutter_reload_on_save());
+    }
 
     #[test]
     fn requests_are_taken_once_in_order() {
@@ -266,7 +369,7 @@ mod tests {
 
     #[test]
     fn the_dart_buffers_of_a_project_say_how_its_app_does() {
-        use std::path::{Path, PathBuf};
+        use std::path::PathBuf;
         let mut editor = Editor::default();
         editor.set_frame_size(crate::frame::FrameSize {
             rows: 10,

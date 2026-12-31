@@ -399,7 +399,7 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   with `give_rows` as the daemon tells; `kept.rs` keeps the choices in `flutter/projects`, on
   `oso-flutter-kept`. `simulators.rs` joins the simulators of `simctl` to these rows by their
   UDID, and holds the run that waits for one to turn on. `runs/start.rs` settles the arguments (`arguments.rs`) and the device of
-  `flutter-run`, and `runs.rs` keeps one app a project root and its log; `run.rs` starts, reads and stops each `flutter run --machine` on a thread of its own,
+  `flutter-run`, and `runs.rs` keeps one app a project root and its log; `runs/on_save.rs` has the person's saves reload it; `run.rs` starts, reads and stops each `flutter run --machine` on a thread of its own,
   `oso-flutter-run`, and `run/heard.rs` turns its lines into text for the log, its errors marked (`run/piece.rs`).
   `places.rs` finds the file a place in the log names, on `oso-flutter-place`. `gets.rs` has `run.rs`
   run `flutter pub get`. `visited.rs` looks for a package on `oso-flutter-package`; until one is found,

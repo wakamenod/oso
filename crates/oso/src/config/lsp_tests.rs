@@ -8,6 +8,7 @@ use oso_core::buffer::Mode;
 use serde_json::json;
 
 mod docker;
+mod flutter;
 mod haskell;
 mod hints;
 mod java;
@@ -569,32 +570,4 @@ fn dart_s_server_is_the_sdk_s() {
         said[0].contains("[flutter] sdk takes an absolute path"),
         "{said:?}"
     );
-}
-
-/// `[flutter] env` names variables, never values, and is Flutter's tool's alone.
-#[test]
-fn flutter_s_device_is_an_id_or_a_name() {
-    let f = Fixture::new();
-    let device = |text: &str| {
-        let loaded = f.parse(text);
-        let said = messages(&loaded).len();
-        (loaded.settings.flutter.device, said)
-    };
-    let given = device("[flutter]\ndevice = \"iPhone 16\"\n");
-    assert_eq!(given, (Some("iPhone 16".to_owned()), 0));
-    assert_eq!(device("[flutter]\ndevice = \" \"\n"), (None, 1));
-    assert_eq!(device("[flutter]\ndevice = 3\n"), (None, 1));
-}
-
-#[test]
-fn flutter_s_env_is_names() {
-    let f = Fixture::new();
-    let env = |text: &str| {
-        let loaded = f.parse(text);
-        let said = messages(&loaded).len();
-        (loaded.settings.flutter.env, said)
-    };
-    let given = env("[flutter]\nenv = [\"HTTPS_PROXY\"]\n");
-    assert_eq!(given, (vec!["HTTPS_PROXY".to_owned()], 0));
-    assert_eq!(env("[flutter]\nenv = [\"A=b\"]\n"), (Vec::new(), 1));
 }

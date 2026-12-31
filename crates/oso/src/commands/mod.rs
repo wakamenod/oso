@@ -716,6 +716,7 @@ mod tests {
         "flutter-run",
         "flutter-select-device",
         "flutter-show-log",
+        "flutter-toggle-reload-on-save",
         "flutter-use-device",
         "flutter-visit-place",
         // `simctl`, which turns a simulator on and off and shows what is on it, a picture of it

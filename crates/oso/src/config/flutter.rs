@@ -1,5 +1,6 @@
 //! `[flutter]`: the SDK that Dart's language server and Flutter's tool come from (ADR 0343, Which
-//! SDK), the device an app runs on when none was chosen, and more variables the tool gets. Only the person's own configuration says this; nothing
+//! SDK), the device an app runs on when none was chosen, whether a save reloads the app, and more
+//! variables the tool gets. Only the person's own configuration says this; nothing
 //! is looked at on disk here.
 //!
 //! Must not depend on: `app` or the file system.
@@ -10,6 +11,7 @@ use toml::de::DeValue;
 use super::paths::user_path;
 use super::problems::Found;
 use super::sessions::env_names;
+use super::settings::switch;
 use super::{table, type_name, unknown};
 
 /// The longest path `sdk` takes, in bytes.
@@ -26,6 +28,15 @@ pub struct Flutter {
     pub device: Option<String>,
     /// `env`: more variables of oso's that Flutter's tool gets, by name.
     pub env: Vec<String>,
+    /// `reload-on-save`: whether the person's save reloads the app that runs, if the file says.
+    pub reload_on_save: Option<bool>,
+}
+
+impl Flutter {
+    /// Whether the person's save of a Dart file reloads its package's app: on unless the file says.
+    pub fn reloads_on_save(&self) -> bool {
+        self.reload_on_save.unwrap_or(true)
+    }
 }
 
 /// `device`: a device's id or name, of characters a person can read.
@@ -64,6 +75,9 @@ pub(super) fn flutter(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Flutte
             }
             "device" => flutter.device = device(value, found),
             "env" => flutter.env = env_names(value, TABLE, found),
+            "reload-on-save" => {
+                flutter.reload_on_save = switch(value, TABLE, "reload-on-save", found);
+            }
             other => unknown(found, name.span().start, other, TABLE),
         }
     }

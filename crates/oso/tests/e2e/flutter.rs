@@ -22,6 +22,8 @@ use super::harness::{App, Scratch};
 use super::starts::{project, record_line};
 use super::typing;
 
+mod on_save;
+
 /// A trusted project with a package in `packages/app`, whose link leads to the made-up SDK.
 pub(super) struct Flow {
     pub(super) scratch: Scratch,
@@ -50,7 +52,8 @@ impl Flow {
         let root = project(&scratch, "proj-flutter", &[]);
         fs::create_dir(root.join(".fvm")).expect("the link's directory");
         std::os::unix::fs::symlink(&sdk, root.join(".fvm/flutter_sdk")).expect("the link");
-        let config = scratch.write("conf/config.toml", b"");
+        // No Dart server: one that this machine has must not start here.
+        let config = scratch.write("conf/config.toml", b"[lsp.servers.dart]\nenabled = false\n");
         let record = scratch.write("conf/trusted-projects", record_line(&root).as_bytes());
         set_mode(&scratch.path().join("conf"), 0o700);
         set_mode(&config, 0o644);

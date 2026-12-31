@@ -25,10 +25,11 @@ use crate::vcs::commit::{log_lines, log_rest};
 pub(super) enum Heard {
     Nothing,
     /// The app of this id is on its way: it can be asked to stop by it, and if `reloads` its
-    /// code can be reloaded.
+    /// code can be reloaded. It runs in debug mode if `debug`, or the tool does not say in which.
     Begun {
         app: String,
         reloads: bool,
+        debug: bool,
     },
     /// It runs.
     Started,
@@ -93,6 +94,7 @@ impl Ear {
             "app.start" if is_id(word("appId")) => Heard::Begun {
                 app: word("appId").to_owned(),
                 reloads: params["supportsRestart"] != json!(false),
+                debug: params["mode"].as_str().is_none_or(|mode| mode == "debug"),
             },
             "app.started" => Heard::Started,
             "app.log" => {
@@ -160,10 +162,7 @@ fn outcome(result: &Value) -> Result<(), String> {
     if result["code"].as_i64().unwrap_or(0) == 0 {
         return Ok(());
     }
-    let why = result["message"].as_str().unwrap_or_default().trim();
-    let why = why
-        .lines()
-        .next()
+    let why = wire::first_line(result["message"].as_str().unwrap_or_default())
         .unwrap_or("Flutter's tool does not say why");
     Err(printable(why, MAX_WHY))
 }
@@ -209,13 +208,18 @@ mod tests {
     #[test]
     fn an_app_begins_starts_and_writes() {
         let id = json!({"appId": "a-1", "deviceId": "macos"});
-        let begun = |reloads| Heard::Begun {
+        let begun = |reloads, debug| Heard::Begun {
             app: "a-1".into(),
             reloads,
+            debug,
         };
-        assert_eq!(heard("app.start", &id), begun(true));
+        assert_eq!(heard("app.start", &id), begun(true, true));
         let fixed = json!({"appId": "a-1", "supportsRestart": false});
-        assert_eq!(heard("app.start", &fixed), begun(false));
+        assert_eq!(heard("app.start", &fixed), begun(false, true));
+        for (mode, debug) in [("debug", true), ("profile", false), ("release", false)] {
+            let told = json!({"appId": "a-1", "supportsRestart": true, "mode": mode});
+            assert_eq!(heard("app.start", &told), begun(true, debug), "{mode}");
+        }
         assert_eq!(heard("app.started", &id), Heard::Started);
         // An id that is no plain one is not one to ask by.
         assert_eq!(heard("app.start", &json!({"appId": "-x"})), Heard::Nothing);
@@ -247,6 +251,11 @@ mod tests {
         assert_eq!(
             answered(br#"[{"id":7,"error":"no such app"}]"#),
             why("no such app")
+        );
+        // As a real tool refused a reload: only its first line is said, with no `\u{a}`.
+        assert_eq!(
+            answered(br#"[{"id":7,"error":"\n Failed to create a directory.\nPlease check"}]"#),
+            why("Failed to create a directory.")
         );
         assert_eq!(answered(br#"[{"id":7,"result":true}]"#), Ok(()));
         let result =

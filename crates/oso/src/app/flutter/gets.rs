@@ -206,12 +206,12 @@ impl App {
                 gets.remove(at);
                 (self.editor).append_shell_output(output, &format!("{said}\n"));
                 if matches!(ended, Ended::NotStarted(_) | Ended::Failed(_)) {
-                    // Never selected; not where no window may show it.
-                    let _ = self.editor.display_buffer(output, shows_output, false);
+                    // Never in the selected window; not where no other may show it.
+                    let _ = self.editor.display_buffer_beside(output, shows_output);
                 }
                 self.editor.echo(said);
             }
-            Ran::From(_) | Ran::Started | Ran::Reloaded { .. } => {}
+            Ran::From(_) | Ran::Begun { .. } | Ran::Started | Ran::Reloaded { .. } => {}
         }
         self.request_redraw();
     }

@@ -53,13 +53,41 @@ impl Editor {
         reuse: impl Fn(&Self, &Window) -> bool,
         select: bool,
     ) -> Result<WindowId, TooSmall> {
+        self.display(buffer, reuse, select, true)
+    }
+
+    /// Shows `buffer` as [`Editor::display_buffer`] does, not selected, but never in place of what the selected window
+    /// shows: for what comes by itself while the person types there.
+    ///
+    /// # Errors
+    ///
+    /// [`TooSmall`] when `buffer` does not exist, or no other window may show it. Nothing changes.
+    pub fn display_buffer_beside(
+        &mut self,
+        buffer: BufferId,
+        reuse: impl Fn(&Self, &Window) -> bool,
+    ) -> Result<WindowId, TooSmall> {
+        self.display(buffer, reuse, false, false)
+    }
+
+    /// [`Editor::display_buffer`], the selected window taken only if `here_too`, or if it shows `buffer` already.
+    fn display(
+        &mut self,
+        buffer: BufferId,
+        reuse: impl Fn(&Self, &Window) -> bool,
+        select: bool,
+        here_too: bool,
+    ) -> Result<WindowId, TooSmall> {
         if self.buffer(buffer).is_none() {
             return Err(TooSmall);
         }
         let here = self.tiled_id();
+        // Each gives the selected one only if no other will do.
+        let me = self.tree_id();
+        let may = |id: &WindowId| here_too || *id != me;
         let shown = (self.window_showing(buffer))
-            .or_else(|| self.window_reused(&reuse))
-            .or_else(|| self.window_shown_before(buffer))
+            .or_else(|| self.window_reused(&reuse).filter(may))
+            .or_else(|| self.window_shown_before(buffer).filter(may))
             .map(Shown::In)
             .or_else(|| self.split_for_display())
             .or_else(|| self.least_recent_other().map(Shown::In))

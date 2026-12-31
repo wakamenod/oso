@@ -146,6 +146,7 @@ pub(super) const FLUTTER: BuiltInMenu = BuiltInMenu {
                 exit("R", "flutter-hot-restart", "restart"),
                 exit("k", "flutter-quit", "quit"),
                 exit("l", "flutter-show-log", "log"),
+                exit("s", "flutter-toggle-reload-on-save", "reload on save"),
             ],
         ),
         (

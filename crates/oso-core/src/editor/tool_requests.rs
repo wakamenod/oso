@@ -22,4 +22,6 @@ pub(super) struct ToolRequests {
     pub(super) flutter_runs: Vec<BufferId>,
     /// How the Flutter app of each project's root does.
     pub(super) flutter_states: Vec<(PathBuf, FlutterState)>,
+    /// The person's saves reload no Flutter app: `[flutter] reload-on-save` or the command says so.
+    pub(super) no_reload_on_save: bool,
 }
