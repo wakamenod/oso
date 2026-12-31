@@ -391,3 +391,39 @@ fn only_y_and_a_capital_a_lend_a_device() {
         assert_eq!(editor.take_device_requests(), [], "{other}");
     }
 }
+
+/// The same question as the agent channel would ask it: it takes no key until the person goes to it,
+/// `C-g` puts it off, and what a key runs is the agent's.
+#[test]
+fn an_agents_question_to_lend_takes_a_key_only_once_the_person_went_to_it() {
+    let asks = || {
+        let (d, mut editor, _) = device(false);
+        let kind = Kind::Keyed {
+            command: LEND_YES,
+            answers: LEND_ANSWERS,
+        };
+        let asked = editor.for_agent(|editor| editor.open_prompt("Lend iPhone 17?", kind));
+        asked.unwrap();
+        (d, editor)
+    };
+    for (key, lent) in [("y", DeviceLent::Look), ("A", DeviceLent::Act)] {
+        let (mut d, mut editor) = asks();
+        send(&mut d, &mut editor, "A");
+        assert_eq!(editor.waiting_prompts().len(), 1, "it waits");
+        assert_eq!(editor.take_device_requests(), [], "and took no key");
+        editor.open_waiting_prompt().unwrap();
+        send(&mut d, &mut editor, "C-g");
+        assert_eq!(editor.waiting_prompts().len(), 1, "it is put off");
+        assert_eq!(editor.take_device_requests(), []);
+        editor.open_waiting_prompt().unwrap();
+        send(&mut d, &mut editor, key);
+        assert!(editor.prompt().is_none() && editor.waiting_prompts().is_empty());
+        let asked = editor.take_device_requests();
+        assert_eq!(asked, [DeviceRequest::ConfirmLend(lent)], "{key}");
+    }
+    let (mut d, mut editor) = asks();
+    editor.open_waiting_prompt().unwrap();
+    send(&mut d, &mut editor, "n");
+    assert!(editor.prompt().is_none() && editor.waiting_prompts().is_empty());
+    assert_eq!(editor.take_device_requests(), [], "n lends nothing");
+}

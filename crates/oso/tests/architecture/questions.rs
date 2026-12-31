@@ -8,7 +8,9 @@
 //! `ask_keyed` has its callers named as well: `C-x s`, the question about unsaved files
 //! before a run (ADR 0361), whether a program to be debugged was built from the files as they are,
 //! whose `n` starts it with no breakpoint (ADR 0371), and whether to lend a device to an agent, whose
-//! `y` lends it to look, `A` to look and act, and `n` lends nothing (ADR 0357, step 8).
+//! `y` lends it to look, `A` to look and act, and `n` lends nothing (ADR 0357, step 8). The agent
+//! channel's question of that kind, `ask_for_agent_keyed`, is guarded the same: nothing asks with it
+//! yet, and the first is to be `device_ask`'s (ADR 0382).
 //!
 //! Must not depend on: the file system or the other checks; it sees only tokens.
 //!
@@ -55,29 +57,49 @@ pub const KEYED: [&str; 5] = [
 /// The way of asking a question with keys of its own.
 pub const KEYED_ASKER: &str = "ask_keyed";
 
+/// The tests of questions with keys of their own, which may name either asker anywhere.
+pub const KEYED_TESTS: &str = "crates/oso-core/src/editor/prompts/keyed/tests.rs";
+
+/// Where [`AGENTS_KEYED_ASKER`] is defined, and its callers, of which there are none yet. One needs the
+/// author's word and an ADR.
+pub const AGENTS_KEYED: [&str; 1] = ["crates/oso-core/src/editor/prompts/keyed.rs"];
+
+/// The way of asking a question of the agent channel's with keys of its own.
+pub const AGENTS_KEYED_ASKER: &str = "ask_for_agent_keyed";
+
 /// What is wrong with `files`: [`KEYED_ASKER`] named outside [`KEYED`], or in one of them other
-/// than once.
+/// than once, and [`AGENTS_KEYED_ASKER`] the same of [`AGENTS_KEYED`].
 pub fn keyed_problems(files: &[(String, String)]) -> Vec<String> {
+    let found = parallel::map(files, |(_, src)| {
+        let tokens = tokenize(src);
+        [KEYED_ASKER, AGENTS_KEYED_ASKER].map(|asker| names(&tokens, asker))
+    });
     let mut problems = Vec::new();
-    let mut named = [0; KEYED.len()];
-    let found = parallel::map(files, |(_, src)| names(&tokenize(src), KEYED_ASKER));
-    for ((at, _), lines) in files.iter().zip(found) {
-        if let Some(which) = KEYED.iter().position(|file| at == file) {
-            named[which] += lines.len();
-            continue;
+    for (which, asker, allowed) in [
+        (0, KEYED_ASKER, &KEYED[..]),
+        (1, AGENTS_KEYED_ASKER, &AGENTS_KEYED[..]),
+    ] {
+        let mut named = vec![0; allowed.len()];
+        for ((at, _), found) in files.iter().zip(&found) {
+            let lines = &found[which];
+            if let Some(file) = allowed.iter().position(|file| at == file) {
+                named[file] += lines.len();
+                continue;
+            }
+            for line in lines.iter().filter(|_| at != KEYED_TESTS) {
+                problems.push(format!(
+                    "{at}:{line}: {} may call {asker}, whose every key runs a command (ADR 0072)",
+                    match &allowed[1..] {
+                        [] => "nothing".to_owned(),
+                        callers => format!("only {}", callers.join(" and ")),
+                    }
+                ));
+            }
         }
-        for line in lines {
-            problems.push(format!(
-                "{at}:{line}: only {} may call {KEYED_ASKER}, whose every key runs a command (ADR 0072)",
-                KEYED[1..].join(" and ")
-            ));
-        }
-    }
-    for (file, named) in KEYED.iter().zip(named) {
-        if named != 1 {
-            problems.push(format!(
-                "{file} must name {KEYED_ASKER} once, not {named} times"
-            ));
+        for (file, named) in allowed.iter().zip(named) {
+            if named != 1 {
+                problems.push(format!("{file} must name {asker} once, not {named} times"));
+            }
         }
     }
     problems
@@ -190,7 +212,11 @@ mod tests {
         let mut list = vec![
             (
                 "crates/oso-core/src/editor/prompts/keyed.rs",
-                "pub fn ask_keyed() {}",
+                "pub fn ask_keyed() {} pub fn ask_for_agent_keyed() {}",
+            ),
+            (
+                "crates/oso-core/src/editor/prompts/keyed/tests.rs",
+                "fn a() { editor.ask_for_agent_keyed(q, NAME, ANSWERS); editor.ask_keyed(q, NAME, ANSWERS); }",
             ),
             ("crates/oso/src/commands/save_some.rs", ask),
             ("crates/oso/src/app/runs/unsaved.rs", ask),
@@ -205,7 +231,28 @@ mod tests {
             found[0].starts_with("crates/oso/src/commands/restart.rs:1:"),
             "{found:?}"
         );
-        assert_eq!(keyed_problems(&files(&list[..4])).len(), 1);
+        assert_eq!(keyed_problems(&files(&list[..5])).len(), 1);
+    }
+
+    #[test]
+    fn nothing_asks_for_the_agent_with_keys_of_its_own_yet() {
+        let ask = "fn ask() { editor.ask_keyed(q, NAME, ANSWERS).ok(); }";
+        let defined = "pub fn ask_keyed() {} pub fn ask_for_agent_keyed() {}";
+        let agents = "fn ask() { editor.ask_for_agent_keyed(q, NAME, ANSWERS).ok(); }";
+        let mut list: Vec<(&str, &str)> = super::KEYED.iter().map(|file| (*file, ask)).collect();
+        list[0].1 = defined;
+        assert_eq!(keyed_problems(&files(&list)), Vec::<String>::new());
+        list.push(("crates/oso/src/app/device/asking.rs", agents));
+        let found = keyed_problems(&files(&list));
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(
+            found[0].contains(": nothing may call ask_for_agent_keyed"),
+            "{found:?}"
+        );
+        // Gone from where it is defined, the guard would watch for nothing.
+        list.pop();
+        list[0].1 = "pub fn ask_keyed() {}";
+        assert_eq!(keyed_problems(&files(&list)).len(), 1);
     }
 
     const TASK_LIST: &str =
