@@ -20,6 +20,9 @@
 //! - When the last [`Live`] of a device goes, its helper is killed at once, without a wait: the
 //!   thread reaps it. Only one whose device takes touches has [`GRACE`] to end by itself, as a
 //!   finger may be down, or its end be on the way: such a helper lifts it first.
+//! - Each helper leads a process group of its own, and the whole group is killed, before the helper is
+//!   reaped: what a helper started, as `curl` for an emulator, ends with it, also if the helper had ended
+//!   by itself (ADR 0380). If oso is killed nobody does that: the helper ends as its channel closes.
 
 use std::ffi::{OsStr, OsString};
 use std::io;
@@ -27,7 +30,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::{Duration, Instant};
 
 use oso_platform::control::ControlStream;
-use oso_platform::process::{Child, Executable, PassedFd, Sink, Source, Spawn, spawn};
+use oso_platform::process::{Child, Executable, PassedFd, Signal, Sink, Source, Spawn, spawn};
 
 use crate::channel::Channel;
 use crate::limits::{EARLY, EARLY_ENDS, FIRST_FRAME, Layout};
@@ -354,11 +357,12 @@ impl Running {
         }
     }
 
-    /// Ends it, so that a read of its channel ends too. It waits for nothing.
+    /// Ends it and what it started, so that a read of its channel ends too. It waits for nothing.
     fn end(&mut self) {
         self.stream.shutdown();
         if let Some(child) = &mut self.child {
-            let _ = child.kill();
+            // It is not reaped yet, so the group's number is still its own.
+            let _ = child.signal_group(Signal::Kill);
         }
     }
 }
@@ -517,7 +521,7 @@ fn launch(program: &Executable, args: &[OsString]) -> io::Result<(Child, Control
         stdin: Source::Closed,
         stdout: Sink::Null,
         stderr: Sink::Null,
-        own_process_group: false,
+        own_process_group: true,
         own_session: false,
         set: &[],
         terminal: None,

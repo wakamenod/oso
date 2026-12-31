@@ -20,11 +20,12 @@ use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
+use oso_device::channel::Channel;
 use oso_device::limits::{BYTES_PER_PIXEL, Layout};
 use oso_device::message::{Button, Finger, NoElements, Point, Typed};
 
 use crate::search::Service;
-use crate::serve::{News, NoScreen, Now, Screen};
+use crate::serve::{News, NoScreen, Now, Screen, serve};
 
 mod curl;
 mod found;
@@ -90,6 +91,18 @@ struct Emulator {
     waits: Option<(u32, u32)>,
     /// The size that was asked for before.
     asked: (u32, u32),
+}
+
+/// Shows the emulator whose device's ID is `id` over `channel`, until that closes or the emulator ends.
+/// No run of `curls` is left then, also of a thread that hangs, and none starts any more.
+///
+/// # Errors
+///
+/// If oso's end does not keep to the protocol, or a thread cannot start.
+pub fn show(channel: Channel, id: &str, home: &Path, curls: &Curls) -> io::Result<()> {
+    let _ends = curls.at_the_end();
+    let (id, home, curls) = (id.to_owned(), home.to_owned(), curls.clone());
+    serve(channel, move |news| open(&id, &home, &curls, news))
 }
 
 /// The screen of the emulator whose device's ID is `id`, of the person whose home directory `home` is.

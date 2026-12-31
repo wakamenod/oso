@@ -13,7 +13,7 @@ fn main() {
 #[cfg(unix)]
 mod unix {
     use std::ffi::OsStr;
-    use std::io::Write;
+    use std::io::{BufRead, BufReader, Write};
     use std::os::fd::AsFd;
     use std::path::Path;
     use std::sync::mpsc::{Receiver, channel};
@@ -40,6 +40,10 @@ mod unix {
 
     const PATIENCE: Duration = Duration::from_secs(20);
 
+    /// What this program is called with to be an oso that shows the device named next, until it is
+    /// killed.
+    const IS_OSO: &str = "is-oso";
+
     /// How long the made-up device takes for a touch, and the moves that take it 3.6 s.
     const TOUCH: Duration = Duration::from_millis(30);
     const MOVES: u16 = 120;
@@ -53,6 +57,7 @@ mod unix {
         // none runs, so that a helper started without its Xcode never starts helpers of its own.
         match (args.first(), args.get(1)) {
             (Some(udid), Some(xcode)) if xcode.starts_with('/') => helper(udid, xcode),
+            (Some(word), Some(udid)) if word == IS_OSO => is_oso(udid),
             (Some(word), _) if !word.starts_with('-') => {}
             _ => {
                 a_picture_that_moves_ends_with_its_last_one();
@@ -60,6 +65,7 @@ mod unix {
                 off_and_missing_reach_oso();
                 the_helper_goes_with_the_last_who_wants_it();
                 the_helper_goes_with_oso_also_while_its_screen_hangs();
+                the_helper_goes_when_oso_itself_is_killed();
                 a_thread_that_panics_ends_the_helper_with_a_reason();
                 a_finger_comes_up_before_the_helper_goes();
                 a_finger_comes_up_when_oso_is_killed_however_much_waits();
@@ -303,7 +309,8 @@ mod unix {
             stdin: Source::Closed,
             stdout: Sink::Null,
             stderr: Sink::Null,
-            own_process_group: false,
+            // As the client starts it.
+            own_process_group: true,
             own_session: false,
             set: &[],
             terminal: None,
@@ -351,6 +358,53 @@ mod unix {
             assert!(good, "{udid}");
             // 3 s at most, and room for a loaded machine.
             assert!(took < Duration::from_secs(10), "{udid}: {took:?}");
+        }
+    }
+
+    /// Shows `udid` with the real client, and says the number of the helper's process.
+    fn is_oso(udid: &str) {
+        let mut oso = Oso::new();
+        let live = oso.live(udid);
+        oso.until(&live, "a picture", |live| newest(live).is_some());
+        let (_, pid) = newest(&live).unwrap();
+        let mut out = std::io::stdout();
+        writeln!(out, "{pid}").unwrap();
+        loop {
+            std::thread::park();
+        }
+    }
+
+    /// The helper is in no group of oso's, so nothing but the end of its channel ends it.
+    fn the_helper_goes_when_oso_itself_is_killed() {
+        let this = Executable::absolute(std::env::current_exe().unwrap()).unwrap();
+        let mut oso = spawn(&Spawn {
+            executable: &this,
+            args: &[IS_OSO.into(), "still".into()],
+            cwd: None,
+            project: None,
+            inherit: &[],
+            stdin: Source::Closed,
+            stdout: Sink::Piped,
+            stderr: Sink::Null,
+            own_process_group: false,
+            own_session: false,
+            set: &[],
+            terminal: None,
+            pass_fd: None,
+            args_logged: true,
+        })
+        .unwrap();
+        let mut says = String::new();
+        let _ = BufReader::new(oso.stdout.take().unwrap()).read_line(&mut says);
+        let runs = |pid| start_time(pid).is_ok_and(|started| started.is_some());
+        let pid = says.trim().parse().ok().filter(|&pid| runs(pid));
+        oso.kill().unwrap();
+        oso.wait().unwrap();
+        let pid = pid.expect("a helper that runs");
+        let until = Instant::now() + PATIENCE;
+        while runs(pid) {
+            assert!(Instant::now() < until, "the helper runs on without oso");
+            std::thread::sleep(Duration::from_millis(5));
         }
     }
 

@@ -1207,7 +1207,9 @@ features beyond the browser (T11).
   size that cannot change, and maps it only to read. Each frame is copied out within its bounds, so a
   helper that breaks its word only makes wrong pixels. Messages are at most 256 bytes, and any that is
   not whole and known ends the helper. It has 5 s to its first frame, and three early ends in a row are
-  the last until the person asks again. It is killed when no such window shows the device any more.
+  the last until the person asks again. It is killed when no such window shows the device any more: it leads a
+  process group of its own, and the whole group is killed before it is reaped. If oso is killed, nobody signals
+  it, and it ends within some 3 s as its channel closes.
   The last frame stays in oso's memory until the device's buffer is gone or a newer picture comes. It is
   never written to disk, and the device's window is painted over in the picture agents may get, as with a
   still. What the helper gives as a reason is cleaned and cut before the echo area shows it.
@@ -1228,7 +1230,7 @@ features beyond the browser (T11).
   `.curlrc` and gets the base variables. What it sends back is taken as anybody's: a picture has at most 4,096
   pixels a side and as many bytes as its size says, any other answer 64 KiB, and lengths are checked before
   there is room for them. Of curl's words only the interface's status is read. At most two curls run at a time, and
-  the helper ends them and `lsof` at each end of its own. If the helper is killed, a curl goes on until it next writes or the emulator ends.
+  the helper ends them and `lsof` at each end of its own. If the helper is killed, both go with it, as they share a process group.
   The helper asks for three things: the state, the pictures and, for `off`, a shutdown. It never signals an emulator.
 - **Touching a device** (ADR 0357, step 3): the person's mouse, wheel and two commands (`Reach::Person`) reach
   a live device through the helper's channel, as a point of its screen or one of two buttons. Only a device

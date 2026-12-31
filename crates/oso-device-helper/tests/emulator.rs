@@ -4,7 +4,7 @@
 //! Must not depend on: a real emulator, an SDK, or the person's folders.
 //!
 //! The stand-in is a copy of this program, called as an emulator is, which cargo's harness starts for
-//! its one ignored test. It writes an emulator's file into a home directory of the test's own, listens on
+//! the ignored test `stand_in`. It writes an emulator's file into a home directory of the test's own, listens on
 //! 127.0.0.1 alone on a port that the system picks, or where a test says, and speaks just enough of HTTP/2 to one
 //! connection at a time. It ends when it is asked to, with the test, or after [`LIFE`].
 #![cfg(target_os = "macos")]
@@ -24,10 +24,11 @@ use std::time::{Duration, Instant};
 
 use oso_device::channel::Channel;
 use oso_device::message::{Asked, Told};
-use oso_device_helper::emulator::{Curls, Times, open, short_run};
-use oso_device_helper::serve::serve;
+use oso_device_helper::emulator::{Curls, Times, short_run, show};
 use oso_platform::control::ControlStream;
-use oso_platform::process::{Child, Executable, Sink, Source, Spawn, spawn};
+use oso_platform::process::{
+    Carried, Child, Executable, PassedFd, Signal, Sink, Source, Spawn, end_now, spawn, start_time,
+};
 use oso_platform::shared_map::SharedMap;
 
 /// The most that anything here takes.
@@ -201,7 +202,45 @@ fn picture(shade: u8) -> Vec<u8> {
     [begins, pixels].concat()
 }
 
-// --- The test
+// --- The helper
+
+#[test]
+#[ignore = "the helper, which another test starts in a process of its own"]
+fn helper() {
+    let Some(home) = std::env::var_os(HOME).map(PathBuf::from) else {
+        return;
+    };
+    let channel = Channel::new(ControlStream::inherited().unwrap()).unwrap();
+    let curls = macos_curls();
+    let shown = show(channel, "Stand_in", &home, &curls);
+    end_now(i32::from(shown.is_err()))
+}
+
+/// The helper for the emulator of `home`, as oso's client starts it, and oso's end of its channel.
+fn helper_of(home: &Path) -> (Child, Channel) {
+    let (ours, theirs) = ControlStream::pair().unwrap();
+    let args = ["--ignored", "--exact", "helper"].map(Into::into);
+    let child = spawn(&Spawn {
+        executable: &Executable::absolute(std::env::current_exe().unwrap()).unwrap(),
+        args: &args,
+        cwd: None,
+        project: None,
+        inherit: &[],
+        stdin: Source::Closed,
+        stdout: Sink::Null,
+        stderr: Sink::Inherit,
+        own_process_group: true,
+        own_session: false,
+        set: &[(HOME, home.as_os_str())],
+        terminal: None,
+        pass_fd: Some(PassedFd::new(theirs.as_fd())),
+        args_logged: true,
+    })
+    .unwrap();
+    (child, Channel::new(ours).unwrap())
+}
+
+// --- The tests
 
 /// The stand-in, and its home. Both go with it.
 struct Emulator {
@@ -300,7 +339,7 @@ fn macos_own_curl_gets_an_emulators_pictures_and_ends_it() {
     let (its_home, its) = (home.clone(), curls.clone());
     let helper = std::thread::spawn(move || {
         let channel = Channel::new(theirs).unwrap();
-        serve(channel, move |news| open("Stand_in", &its_home, &its, news))
+        show(channel, "Stand_in", &its_home, &its)
     });
     let oso = Channel::new(ours).unwrap();
     let until = Instant::now() + LONG;
@@ -335,6 +374,12 @@ fn macos_own_curl_gets_an_emulators_pictures_and_ends_it() {
     assert_eq!(frame[last..last + 4], [2, 2, 2, 255]);
     drop(oso);
     helper.join().unwrap().unwrap();
+    assert_eq!(
+        run(&["off", "Stand_in"], &home, &curls).0,
+        5,
+        "it starts none"
+    );
+    let curls = macos_curls();
 
     assert_eq!(run(&["off", "Stand_in"], &home, &curls).0, 0);
     assert!(emulator.child.wait().unwrap().success());
@@ -408,12 +453,10 @@ impl Stranger {
 /// What oso is told first of the pictures.
 fn shows(home: &Path, curls: &Curls) -> Told {
     let (ours, theirs) = ControlStream::pair().unwrap();
-    // As the program does: no curl is left that would hold the other end.
-    let ends = curls.at_the_end();
     let (home, curls) = (home.to_owned(), curls.clone());
     let helper = std::thread::spawn(move || {
         let channel = Channel::new(theirs).unwrap();
-        serve(channel, move |news| open("Stand_in", &home, &curls, news))
+        show(channel, "Stand_in", &home, &curls)
     });
     let oso = Channel::new(ours).unwrap();
     let until = Instant::now() + LONG;
@@ -425,7 +468,6 @@ fn shows(home: &Path, curls: &Curls) -> Told {
     };
     drop(oso);
     let _ = helper.join().unwrap();
-    drop(ends);
     told
 }
 
@@ -465,4 +507,34 @@ fn a_program_at_the_port_of_an_emulator_that_does_not_listen_hears_nothing() {
     let port = stranger.port.to_string();
     let mut emulator = Emulator::at("nowhere", &[(PLACE, "none"), (PORT, &port)]);
     hears_nothing(&stranger, &mut emulator);
+}
+
+#[test]
+fn a_helpers_curl_ends_with_it_when_oso_is_gone_and_when_it_is_killed() {
+    let emulator = Emulator::new("ends");
+    let home = &emulator.home;
+    let curls = macos_curls();
+    assert_eq!(run(&["up", "Stand_in"], home, &curls).0, 0);
+    for killed in [false, true] {
+        let (mut helper, oso) = helper_of(home);
+        let until = Instant::now() + LONG;
+        while !matches!(oso.told(Some(until)).unwrap(), Told::Size(_)) {}
+        let started = start_time(helper.id()).unwrap().unwrap();
+        let children = Carried::new(helper.id(), started).children().unwrap();
+        let [curl] = children[..] else {
+            panic!("{children:?}")
+        };
+        assert_eq!(curl.program().unwrap(), Path::new("/usr/bin/curl"));
+        if killed {
+            helper.signal_group(Signal::Kill).unwrap();
+        } else {
+            // As when oso itself is killed: its end closes, and nobody signals.
+            drop(oso);
+        }
+        while curl.runs().unwrap() || !helper.exited().unwrap() {
+            assert!(Instant::now() < until, "killed: {killed}");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert_eq!(helper.wait().unwrap().success(), !killed);
+    }
 }

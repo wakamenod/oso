@@ -22,6 +22,7 @@ it to oso over `oso-device`'s protocol, and gives a simulator the person's touch
   it is oso, with the real client; started by that client it is the helper, with a made-up
   screen. No test loads a private framework or starts a simulator. The tests of
   `hands` speak XPC to a stand-in for the input service in their own process.
-- `tests/emulator.rs` runs macOS's own curl and `lsof` against a stand-in for an emulator, on the loopback alone. No
+- `tests/emulator.rs` runs macOS's own curl and `lsof` against a stand-in for an emulator, on the loopback alone, and
+  shows that curl ends with the helper. No
   test starts an emulator or needs an SDK.
 - Depends on `oso-device` and `oso-platform` only.
