@@ -17,6 +17,7 @@ use super::agent::let_in;
 use super::config::set_mode;
 use super::harness::App;
 use super::images::bmp;
+use super::previews_compose::started_once;
 use super::session_tools::{Bridge, FAKE, answer, hosted_with};
 use super::worktrees::Flow;
 
@@ -27,6 +28,7 @@ const TABLET: &str = "0A1B2C3D-0000-4000-8000-00000000000C";
 /// What `simctl` answers over the file `list`, one device a line. A boot fails while `boot-fails` is there,
 /// and ends once `boot-waits` is gone.
 const SIMCTL: &str = r#"#!/bin/sh
+[ $# -gt 0 ] || exit 0
 at=${0%/*}
 echo "$2 $3" >> "$at/calls"
 case $2 in
@@ -60,6 +62,7 @@ pub(super) fn simulators(flow: &Flow) -> Vec<(&'static str, PathBuf)> {
     let at = flow.scratch.path().to_owned();
     let simctl = flow.scratch.write("simctl", SIMCTL.as_bytes());
     set_mode(&simctl, 0o755);
+    started_once(&simctl);
     flow.scratch.write("still", &bmp((300, 650), [255, 255, 0]));
     flow.scratch.write("list", list("Booted").as_bytes());
     fs::create_dir(at.join("xcode")).expect("a made-up Xcode");

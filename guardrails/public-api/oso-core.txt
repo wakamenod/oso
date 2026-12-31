@@ -2693,6 +2693,7 @@ impl core::marker::StructuralPartialEq for oso_core::editor::DeviceLent
 pub enum oso_core::editor::DeviceRequest
 pub oso_core::editor::DeviceRequest::AnswerAsk(oso_core::editor::DeviceAnswer)
 pub oso_core::editor::DeviceRequest::AskAbout(alloc::string::String)
+pub oso_core::editor::DeviceRequest::Back(oso_core::buffer::BufferId)
 pub oso_core::editor::DeviceRequest::Choose(alloc::string::String)
 pub oso_core::editor::DeviceRequest::ConfirmLend(oso_core::editor::DeviceLent)
 pub oso_core::editor::DeviceRequest::ConfirmShutDown
@@ -2710,6 +2711,7 @@ pub oso_core::editor::DeviceRequest::Open
 pub oso_core::editor::DeviceRequest::Paste
 pub oso_core::editor::DeviceRequest::Paste::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::DeviceRequest::Paste::paste: oso_core::editor::Paste
+pub oso_core::editor::DeviceRequest::Recents(oso_core::buffer::BufferId)
 pub oso_core::editor::DeviceRequest::Refresh(oso_core::buffer::BufferId)
 pub oso_core::editor::DeviceRequest::Rotate(oso_core::buffer::BufferId)
 pub oso_core::editor::DeviceRequest::SavePicture

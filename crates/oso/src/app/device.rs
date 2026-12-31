@@ -168,6 +168,8 @@ impl App {
                 }
                 DeviceRequest::Home(buffer) => self.press_device(buffer, Button::Home),
                 DeviceRequest::Lock(buffer) => self.press_device(buffer, Button::Lock),
+                DeviceRequest::Back(buffer) => self.press_device(buffer, Button::Back),
+                DeviceRequest::Recents(buffer) => self.press_device(buffer, Button::Recents),
                 DeviceRequest::Rotate(buffer) => self.turn_device(buffer),
                 DeviceRequest::HandOver(buffer) => self.hand_keys_over(buffer),
                 DeviceRequest::Hints(buffer) => self.start_device_hints(buffer),
@@ -218,9 +220,6 @@ impl App {
     /// What `request` asks for, if it asks it of an Android emulator that does not have it yet.
     fn not_for_an_emulator(&mut self, request: &DeviceRequest) -> Option<&'static str> {
         let (buffer, what) = match request {
-            DeviceRequest::Home(buffer) => (buffer, "Home"),
-            DeviceRequest::Lock(buffer) => (buffer, "Lock"),
-            DeviceRequest::Rotate(buffer) => (buffer, "Turning"),
             DeviceRequest::HandOver(buffer) => (buffer, "Keys"),
             DeviceRequest::Hints(buffer) => (buffer, "Hint letters"),
             DeviceRequest::Lend(buffer) => (buffer, "Lending"),

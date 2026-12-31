@@ -1050,8 +1050,9 @@ finger is. A click on the black frame only selects the window.
 `live · no touch` in the header means that the simulator does not take touches from oso.
 
 `device-open` lists your Android emulators too, if you have an SDK with the emulator. oso starts one that is off without
-a window of its own, and shows it live. For now you can only look at it, save a picture with `s` and shut it down with
-`k`. oso takes the SDK that `ANDROID_HOME` or `ANDROID_SDK_ROOT` names, or the one in `~/Library/Android/sdk`, or yours:
+a window of its own, and shows it live. The mouse touches it, and `h`, `l`, `o`, `b`, `t`, `s` and `k` work as below; your keys, `M-v`, `f`
+and `a` do not go there yet. Turned with `o`, an app lies on its side unless auto-rotate is on in the device: switch that on
+there, in its quick settings. oso takes the SDK that `ANDROID_HOME` or `ANDROID_SDK_ROOT` names, or the one in `~/Library/Android/sdk`, or yours:
 
 ```toml
 [device]
@@ -1064,6 +1065,8 @@ An emulator that was started elsewhere often cannot be shown: close it there and
 |---|---|---|
 | `g` | take a new picture now | `device-refresh` |
 | `h` | go to the home screen | `device-home` |
+| `b` | go back, on an Android emulator | `device-back` |
+| `t` | show the apps used last, on an Android emulator | `device-recents` |
 | `l` | press the lock button: the screen goes off, or dims, or comes on again | `device-lock` |
 | `o` | turn it on its side, or upright again | `device-rotate` |
 | `s` | save a picture as a new PNG file, without the frame | `device-save-picture` |

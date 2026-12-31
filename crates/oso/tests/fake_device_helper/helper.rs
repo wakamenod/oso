@@ -66,6 +66,10 @@ mod macos {
     pub(super) fn main() {
         let beside = std::env::current_exe().expect("its own path");
         let args: Vec<String> = std::env::args().skip(1).collect();
+        if args.is_empty() {
+            // A flow starts it once before oso does.
+            return;
+        }
         let log = std::fs::File::options()
             .create(true)
             .append(true)

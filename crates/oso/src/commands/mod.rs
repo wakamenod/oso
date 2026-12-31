@@ -724,6 +724,8 @@ mod tests {
         #[cfg(target_os = "macos")]
         "device-ask-answer",
         #[cfg(target_os = "macos")]
+        "device-back",
+        #[cfg(target_os = "macos")]
         "device-choose",
         #[cfg(target_os = "macos")]
         "device-exit-leave-on",
@@ -749,6 +751,8 @@ mod tests {
         "device-open",
         #[cfg(target_os = "macos")]
         "device-paste",
+        #[cfg(target_os = "macos")]
+        "device-recents",
         #[cfg(target_os = "macos")]
         "device-refresh",
         #[cfg(target_os = "macos")]

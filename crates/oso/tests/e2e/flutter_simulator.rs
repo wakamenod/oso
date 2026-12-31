@@ -19,6 +19,7 @@ use super::device::PATIENCE;
 use super::flutter::{Flow, devices, echo_is, label, listed, quit, windows};
 use super::harness::{App, bin};
 use super::images::bmp;
+use super::previews_compose::started_once;
 use super::typing;
 
 const PHONE: &str = "0A1B2C3D-0000-4000-8000-00000000000A";
@@ -27,6 +28,7 @@ const PAD: &str = "0A1B2C3D-0000-4000-8000-00000000000B";
 /// What `simctl` answers over the file `list`, one device a line. A boot ends once `boot-waits`
 /// is gone.
 const SIMCTL: &str = r#"#!/bin/sh
+[ $# -gt 0 ] || exit 0
 at=${0%/*}
 echo "$2 $3" >> "$at/calls"
 case $2 in
@@ -38,19 +40,21 @@ esac
 "#;
 
 /// The Android SDK's emulator, which has no device, and notes that it was asked.
-const ANDROID: &str = "#!/bin/sh\n: > \"${0%/sdk/*}/android-asked\"\n";
+const ANDROID: &str = "#!/bin/sh\n[ $# -gt 0 ] || exit 0\n: > \"${0%/sdk/*}/android-asked\"\n";
 
 /// Flutter's flow with an iPhone and an iPad that are both off.
 fn flow(name: &str) -> Flow {
     let mut flow = Flow::new(name);
     let simctl = flow.scratch.write("simctl", SIMCTL.as_bytes());
     set_mode(&simctl, 0o755);
+    started_once(&simctl);
     flow.scratch.write("still", &bmp((300, 650), [255, 255, 0]));
     // A live picture, so that no word of why there is none comes over what a flow waits for.
     let helper = flow.scratch.path().join("helper");
     let fake = bin(env!("CARGO_BIN_EXE_fake-device-helper"));
     fs::copy(fake, &helper).expect("the fake");
     set_mode(&helper, 0o755);
+    started_once(&helper);
     flow.scratch.write("device-does", b"red");
     let android = flow.scratch.path().join("sdk");
     fs::create_dir_all(android.join("emulator")).expect("a made-up SDK");
@@ -58,6 +62,7 @@ fn flow(name: &str) -> Flow {
         .scratch
         .write("sdk/emulator/emulator", ANDROID.as_bytes());
     set_mode(&emulator, 0o755);
+    started_once(&emulator);
     all_off(&flow);
     let list = flow.scratch.path().join("list");
     symlink(list, flow.sdk.join("bin/simulators")).expect("the list beside the fake");

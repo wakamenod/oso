@@ -19,6 +19,7 @@ use super::config::set_mode;
 use super::harness::{App, Scratch, bin, process_exists};
 use super::images::bmp;
 use super::png::{Png, near};
+use super::previews_compose::started_once;
 use super::typing;
 
 pub(super) const PATIENCE: Duration = Duration::from_secs(20);
@@ -37,6 +38,7 @@ const YELLOW: [u8; 3] = [255, 255, 0];
 /// What `simctl` answers: one iPhone that is on, yellow stills, and pastes, whose text goes into
 /// `pasted` (step 4).
 pub(super) const SIMCTL: &str = r#"#!/bin/sh
+[ $# -gt 0 ] || exit 0
 at=${0%/*}
 echo "$2" >> "$at/calls"
 [ "$1" = simctl ] || echo "$*" >> "$at/turns"
@@ -83,9 +85,11 @@ impl Flow {
         if let Some(does) = does {
             fs::copy(bin(env!("CARGO_BIN_EXE_fake-device-helper")), &helper).expect("the fake");
             set_mode(&helper, 0o755);
+            started_once(&helper);
             scratch.write("device-does", does.as_bytes());
         }
         set_mode(&simctl, 0o755);
+        started_once(&simctl);
         fs::create_dir(at.join("xcode")).expect("a made-up Xcode");
         let config = scratch.write("config.toml", b"");
         set_mode(&config, 0o644);

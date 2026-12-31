@@ -46,10 +46,13 @@ fn an_emulator_that_is_up_shows_its_live_picture_and_asks_for_no_still() {
     assert_eq!(shown.watch_due(true), Some(Due::Start));
     shown.watched(1, now);
     no_still(&shown, now);
-    shown.told_hands(1, Some(true));
-    assert_eq!(shown.touchable(), None, "not yet, though it would take it");
+    shown.told_hands(1, Some(false));
+    assert_eq!(shown.touchable(), None);
     shown.framed_by(1, (405, 900));
     assert_eq!(drawn(&shown, now).0, "live · no touch");
+    shown.told_hands(1, Some(true));
+    assert_eq!(shown.touchable(), Some(1));
+    assert_eq!(drawn(&shown, now).0, "live · keys: oso");
     // As after a hot reload, and as its helper ends and starts again.
     shown.wanted(now);
     no_still(&shown, now);

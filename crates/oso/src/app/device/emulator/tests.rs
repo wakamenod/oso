@@ -11,6 +11,7 @@ use std::sync::mpsc::{Receiver, channel};
 use std::time::Instant;
 
 use super::super::simctl::Simctl;
+use super::super::which::Way;
 use super::super::worker::{Asked, Job, Told, Worker};
 use super::*;
 
@@ -146,6 +147,15 @@ impl Fake {
         self.send(Job::ShutDown(pixel(), process));
         match self.told() {
             Told::Down(id, down) if id == pixel() => down,
+            other => panic!("{other:?}"),
+        }
+    }
+
+    fn turned(&mut self) -> Result<(), String> {
+        // Which way oso would turn a simulator says nothing here.
+        self.send(Job::Turn(pixel(), Way::Upright));
+        match self.told() {
+            Told::Turned(id, turned) if id == pixel() => turned,
             other => panic!("{other:?}"),
         }
     }
@@ -522,4 +532,21 @@ fn a_picture_is_saved_as_the_helper_gives_it() {
     fake.does("still", "printf half; exit 5");
     assert!(save(&mut fake).unwrap_err().contains("no picture"));
     assert!(!path.exists());
+}
+
+#[test]
+fn a_turn_is_the_helpers_and_says_why_not() {
+    let mut fake = Fake::new("turn");
+    for (does, said) in [
+        ("exit 0", Ok(())),
+        ("exit 3", Err("the emulator is not on")),
+        ("exit 4", Err("its sensor did not follow in time")),
+        ("exit 5", Err("the emulator refused")),
+        ("exit 6", Err("oso cannot reach it")),
+    ] {
+        fake.does("turn", does);
+        assert_eq!(fake.turned(), said.map_err(str::to_owned));
+    }
+    let calls = fs::read_to_string(fake.dir.join("helper-calls")).unwrap();
+    assert_eq!(calls.matches("emulator turn Pixel_9\n").count(), 5);
 }

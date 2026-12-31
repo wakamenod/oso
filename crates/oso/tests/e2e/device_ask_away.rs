@@ -15,6 +15,7 @@ use super::config::set_mode;
 use super::device_ask::{OFF, ask, borrowed, calls, echo_has, list, simulators};
 use super::harness::{App, bin};
 use super::no_space::spaces_go;
+use super::previews_compose::started_once;
 use super::session_tools::{Bridge, FAKE, answer, hosted_with, run_in};
 use super::space_tools::{buffer_name, tree_windows};
 use super::spaces::{PrivateRoot, answer as reply_with, answer_listed, show_readme};
@@ -40,6 +41,7 @@ fn with_helper(name: &str, root: &PrivateRoot) -> Flow {
     let helper = flow.scratch.path().join("helper");
     fs::copy(bin(env!("CARGO_BIN_EXE_fake-device-helper")), &helper).expect("the fake");
     set_mode(&helper, 0o755);
+    started_once(&helper);
     flow.scratch.write("device-does", b"red");
     flow
 }

@@ -181,7 +181,7 @@ impl Worker {
     }
 }
 
-/// What an emulator does not do before step 4 of ADR 0380.
+/// What an emulator does not do before the steps 5 to 8 of ADR 0380.
 pub(super) const NOT_YET: &str = "not for an Android emulator yet";
 
 /// What the thread works with.
@@ -297,7 +297,8 @@ impl Serving {
                     DeviceId::Simulator(udid) => {
                         (self.simctl.turn(udid, way, &handle)).map_err(|e| e.to_string())
                     }
-                    DeviceId::Emulator(_) => Err(NOT_YET.into()),
+                    // The helper asks the device how it lies.
+                    DeviceId::Emulator(avd) => self.emulators.calls.turn(avd, &handle),
                 };
                 Told::Turned(id, turned)
             }
