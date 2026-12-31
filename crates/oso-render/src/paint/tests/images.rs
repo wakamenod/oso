@@ -75,6 +75,7 @@ fn a_devices_picture_has_the_round_corners_of_its_screen() {
         rows: PaneRows::Grid,
         content: PaneContent::Device(DeviceView {
             frame,
+            near_square: false,
             image: Some(&Picture::Still(image)),
             finger: None,
             ring: false,
@@ -124,6 +125,7 @@ fn a_live_pictures_next_frame_is_written_over_the_last_in_one_texture() {
         };
         let view = DeviceView {
             frame,
+            near_square: false,
             image,
             finger: None,
             ring: false,

@@ -642,6 +642,7 @@ pub oso_render::DeviceView::finger: core::option::Option<[u32; 2]>
 pub oso_render::DeviceView::frame: oso_render::DeviceFrame
 pub oso_render::DeviceView::image: core::option::Option<&'a oso_render::Picture>
 pub oso_render::DeviceView::letters: &'a [([u32; 2], alloc::string::String)]
+pub oso_render::DeviceView::near_square: bool
 pub oso_render::DeviceView::ring: bool
 pub oso_render::DeviceView::words: &'a [&'a [oso_render::Span<'a>]]
 pub struct oso_render::Drawable
