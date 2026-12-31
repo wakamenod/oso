@@ -188,6 +188,41 @@ fn the_stops_not_yet_reached_have_cells_and_the_others_none() {
     assert!(framed(&editor).is_empty());
 }
 
+/// The line stays empty, but the frame is where the cursor will be.
+#[test]
+fn an_empty_stop_alone_on_a_line_has_its_frame_where_the_line_will_be_indented_to() {
+    let text = "int f() {\n  while (a) {\n\n  }\n}\n";
+    let mut editor = Editor::with_buffer(Buffer::from_text("a.c", text));
+    editor.set_frame_size(FrameSize {
+        rows: 24,
+        columns: 80,
+    });
+    editor.current_mut().0.selections = SelectionSet::new(27);
+    let id = editor.window().buffer();
+    editor.set_buffer_mode(id, crate::buffer::Mode::C);
+    // With no command after it, as where an answer puts one in.
+    start(&mut editor, 12..28, &[7..8, 12..12]);
+    let there = framed(&editor);
+    assert_eq!(there[0].column, 4);
+    assert_eq!((there[0].row, there[0].columns), (2, 0));
+    assert_eq!(
+        editor.current().1.text().to_string(),
+        text,
+        "nothing is put in"
+    );
+    // It follows what is typed above it, and is where the cursor then comes.
+    put(&mut editor, 19..20, "count");
+    editor.follow_snippet();
+    let there = framed(&editor);
+    editor.snippet_next();
+    let (window, buffer) = editor.current();
+    let at = buffer
+        .text()
+        .offset_to_point(window.selections.primary().cursor);
+    assert_eq!((at.row, at.column), (2, there[0].column));
+    assert!(there[0].column > 0);
+}
+
 #[test]
 fn only_the_snippet_s_own_window_frames_them() {
     let mut editor = filling();

@@ -163,6 +163,8 @@ Until 2b, only the stop the cursor was at showed.
 - **The frame** is one pixel at 1x, in the foreground of the face `Field`, over the text and under the cursors, in the snippet's own window. An empty
   stop is an upright box three pixels wide where its text would start. The stops come from `Editor::snippet_cells`, which
   looks at the rows in view, and a pane takes them in `Sprites::stops`.
+- **An empty stop alone on an empty line** has its box at the column the line gets once the cursor comes (2026-12-31). The line itself
+  stays empty until then.
 - **No frame** is around the empty end after all of the text, nor around a stop inside another that has a frame or the cursor. An agent's picture has
   no frames, as agents see no stops.
 - **`TAB` on a row that would change nothing** closes the popup and goes on to the next stop, in one press, while a call is

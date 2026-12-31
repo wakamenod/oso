@@ -280,6 +280,29 @@ impl Editor {
         (column.min(indent::MAX_COLUMN), settings, later)
     }
 
+    /// The columns [`Editor::indent_blank_lines`] would give the empty lines at `offsets`, ascending, of the
+    /// selected window's buffer, with their offsets: none where it gives none.
+    pub(in crate::editor) fn blank_line_columns(&self, offsets: &[usize]) -> Vec<(usize, usize)> {
+        let buffer = self.current().1;
+        let Some(rules) = reindenting(buffer).filter(|_| self.electric_indent) else {
+            return Vec::new();
+        };
+        if offsets.is_empty() {
+            return Vec::new();
+        }
+        let rope = buffer.text();
+        let lines: Vec<_> = (offsets.iter())
+            .map(|&at| Line::Row(rope.offset_to_point(at).row))
+            .collect();
+        let answers = rules(rope, buffer.indent_settings(), &lines, &mut Budget::new());
+        (offsets.iter().zip(answers))
+            .filter_map(|(&at, answer)| match answer {
+                Answer::Column(column) => Some((at, column)),
+                Answer::Keep => None,
+            })
+            .collect()
+    }
+
     /// Indents each blank line a cursor of the selected window is at the end of by its mode's
     /// rules, as a typed line break would, and leaves the cursor at its end; not in a mode
     /// [`reindenting`] leaves out, nor with `electric-indent-mode` off. A line that does not start in the

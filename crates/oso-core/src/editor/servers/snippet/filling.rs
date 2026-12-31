@@ -23,6 +23,9 @@ pub(in crate::editor) struct Filling {
     pub(super) untouched: bool,
     /// An edit elsewhere hid that selection.
     pub(super) hidden: bool,
+    /// The columns that the lines of empty stops alone on them get once the cursor comes there, by the
+    /// stops' offsets, ascending, and the buffer's revision they were worked out at.
+    pub(super) columns: (Option<u64>, Vec<(usize, usize)>),
 }
 
 impl fmt::Debug for Filling {
@@ -40,6 +43,7 @@ impl Filling {
             waiting: Vec::new(),
             untouched: false,
             hidden: false,
+            columns: (None, Vec::new()),
         }
     }
 
