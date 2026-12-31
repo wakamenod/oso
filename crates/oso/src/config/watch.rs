@@ -8,7 +8,9 @@
 //! It is not the loader's watcher: it reads and parses on its own thread, with the stack a
 //! crafted file needs (`config::STACK`), and keeps one file, read as a whole. It looks as that
 //! watcher does: by the same file stamp, once a second, and when asked, which also tries a file
-//! it refused again, as a directory's mode may have changed without the file's.
+//! it refused again, as a directory's mode may have changed without the file's. A second change within one
+//! step of the clock that gives the times, 16 ms on Windows and up to 2 s on some disks, leaves the same
+//! stamp, so a file changed just before a look is read at the next one too ([`Looked`]).
 
 use std::fs;
 use std::hash::{DefaultHasher, Hash, Hasher};
@@ -17,7 +19,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::Path;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use oso_core::buffer::FileStamp;
 
@@ -58,6 +60,37 @@ pub(super) enum Seen {
     Stamp(FileStamp),
     /// It could not be looked at, for this reason.
     Unknown(io::ErrorKind),
+}
+
+/// How long before a look a change is one that another may have followed with the same stamp: more than
+/// the longest step of a file system's clock.
+const SETTLES: Duration = Duration::from_secs(3);
+
+/// What a file or folder was at a look, and whether any later change gives it another stamp.
+pub(super) struct Looked {
+    pub(super) seen: Seen,
+    settled: bool,
+}
+
+impl Looked {
+    pub(super) fn at(path: &Path) -> Self {
+        // Before the look, so that what changes during it is after it.
+        let now = SystemTime::now();
+        let seen = look(path);
+        let settled = match &seen {
+            Seen::Stamp(stamp) => {
+                let apart = now.duration_since(stamp.modified);
+                apart.unwrap_or_else(|ahead| ahead.duration()) > SETTLES
+            }
+            Seen::Missing | Seen::Unknown(_) => true,
+        };
+        Self { seen, settled }
+    }
+
+    /// Whether `path` is surely as it was then.
+    pub(super) fn is_still(&self, path: &Path) -> bool {
+        self.settled && look(path) == self.seen
+    }
 }
 
 /// The configuration's thread, which stops when this is dropped.
@@ -243,7 +276,7 @@ fn watch(file: &Path, (mut rules, mut snippets): Beside, mut claude: ClaudeWatch
         .iter()
         .map(|theme| theme.name())
         .collect();
-    let mut seen: Option<Seen> = None;
+    let mut seen: Option<Looked> = None;
     let mut said: Option<Said> = None;
     let mut poked = false;
     loop {
@@ -251,10 +284,11 @@ fn watch(file: &Path, (mut rules, mut snippets): Beside, mut claude: ClaudeWatch
         // says both.
         let claude_new = look_at_claude(&mut claude, poked, shared);
         let mut woke = false;
-        let now = look(file);
+        let still = seen.as_ref().is_some_and(|seen| seen.is_still(file));
         let refused = matches!(said, Some(Said::Refused(..)));
-        if (poked && refused) || seen.as_ref() != Some(&now) {
-            let (report, saying) = match &now {
+        if (poked && refused) || !still {
+            let now = Looked::at(file);
+            let (report, saying) = match &now.seen {
                 Seen::Missing => (Report::Missing, Said::Missing),
                 Seen::Stamp(_) | Seen::Unknown(_) => {
                     let builtin = Builtin {
@@ -267,7 +301,7 @@ fn watch(file: &Path, (mut rules, mut snippets): Beside, mut claude: ClaudeWatch
                     match read_and_parse(file, builtin) {
                         (Report::Refused(why), _) => (
                             Report::Refused(why.clone()),
-                            Said::Refused(why, now.clone()),
+                            Said::Refused(why, now.seen.clone()),
                         ),
                         (Report::Missing, _) => (Report::Missing, Said::Missing),
                         (report, text) => (report, Said::Read(text)),

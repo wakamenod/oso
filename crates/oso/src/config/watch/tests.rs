@@ -112,6 +112,29 @@ fn reads_and_parses_the_file_and_reads_it_again_when_it_changes() {
     assert!(matches!(next(&watch, &wakes), Report::Missing));
 }
 
+/// The clock that gives a file's time moves in steps, so the second change may leave the same stamp.
+#[test]
+fn a_second_change_within_one_step_of_the_clock_is_read() {
+    let scratch = scratch("config-step");
+    let now = std::time::SystemTime::now();
+    let write = |command: &str| {
+        let text = format!("[keys.global]\n\"C-c a\" = \"{command}\"\n");
+        let file = file(&scratch, FILE_NAME, text.as_bytes());
+        let opened = fs::OpenOptions::new().write(true).open(&file).unwrap();
+        opened.set_modified(now).unwrap();
+        file
+    };
+    let (watch, wakes) = watch(&write("undo"));
+    let problems = || match next(&watch, &wakes) {
+        Report::Read { loaded, .. } => loaded.problems.len(),
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(problems(), 0);
+    write("nope");
+    watch.look_again();
+    assert_eq!(problems(), 1);
+}
+
 #[test]
 fn nothing_new_says_nothing() {
     let scratch = scratch("config-quiet");

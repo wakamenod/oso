@@ -16,13 +16,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::{Duration, SystemTime};
 
 use oso_core::buffer::Mode;
 use oso_platform::privacy::{self, Writers};
 
 use super::super::checked::{Unread, read_within};
-use super::super::watch::{Seen, look};
+use super::super::watch::Looked;
 use super::{OwnSnippet, OwnSnippets, SnippetsReport, WORD_MAX, Wrong, mode_named, snippet_of};
 
 /// The folder's name, beside `config.toml`.
@@ -35,37 +34,6 @@ const BYTES_MAX: usize = 4 << 20;
 
 /// Every how many looks each file is looked at though no folder changed.
 const EACH: u32 = 10;
-
-/// How long before a look a change is one that another may have followed with the same stamp: more than
-/// the longest step of a file system's clock.
-const SETTLES: Duration = Duration::from_secs(3);
-
-/// What a file or folder was at a look, and whether any later change gives it another stamp.
-struct Looked {
-    seen: Seen,
-    settled: bool,
-}
-
-impl Looked {
-    fn at(path: &Path) -> Self {
-        // Before the look, so that what changes during it is after it.
-        let now = SystemTime::now();
-        let seen = look(path);
-        let settled = match &seen {
-            Seen::Stamp(stamp) => {
-                let apart = now.duration_since(stamp.modified);
-                apart.unwrap_or_else(|ahead| ahead.duration()) > SETTLES
-            }
-            Seen::Missing | Seen::Unknown(_) => true,
-        };
-        Self { seen, settled }
-    }
-
-    /// Whether `path` is surely as it was then.
-    fn is_still(&self, path: &Path) -> bool {
-        self.settled && look(path) == self.seen
-    }
-}
 
 /// A file as it was last looked at: its stamp, what it gives, and its bytes.
 struct Kept {

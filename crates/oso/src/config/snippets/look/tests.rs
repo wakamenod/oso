@@ -3,6 +3,8 @@
 //!
 //! Must not depend on: the app; these look at a scratch folder.
 
+use std::time::{Duration, SystemTime};
+
 use super::*;
 
 /// A scratch configuration folder that only this user may change, removed with it.
