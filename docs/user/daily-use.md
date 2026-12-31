@@ -1108,10 +1108,12 @@ device are orange. oso cannot tell whether a field is for a password.
   nothing is asked. `oso-restart` keeps the buffer and asks nothing.
 - When the device is turned off elsewhere or removed, the picture goes and the window says so, within
   about ten seconds.
-- An agent of a session in oso can ask you for a simulator that is on, with its tool `device_ask`, to check an app it builds.
-  The question waits until you go to it with `C-c C-j`. `y` shows the simulator and lends it to look, `A` to act as well, `d`
-  chooses another one and asks again, `C-g` puts the question off. After `n` that session cannot ask again until you
-  lend it a device yourself or oso restarts. `device_ask` starts nothing: the agent installs its app from its own shell.
+- An agent of a session in oso can ask you for a simulator, with its tool `device_ask`, to check an app it builds.
+  The question waits until you go to it with `C-c C-j`. `y` shows the simulator and lends it to look, `A` to act as well, and
+  turns it on first if it is off; `C-g` then stops waiting and ends the loan. `d`
+  chooses another one and asks again, and `C-g` at the question puts it off. After `n` that session cannot ask again until you
+  lend it a device yourself or oso restarts. The agent installs its app from its
+  own shell. After the loan the simulator stays on: `k` in its window shuts it down.
 - Otherwise agents cannot see the device or run these commands through oso. `a` lends the device to one agent, and the header
   says `lent` until you press `a` again, the device goes off, its buffer is killed, the agent leaves or oso restarts.
   `*Device log*` lists the asks, the loans, each look and each act. An agent has one device at a time.

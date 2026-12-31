@@ -31,6 +31,8 @@ use crate::commands::device::{LEND_ANSWER, LEND_ANSWERS, LEND_PROMPT, LEND_YES};
 /// Said as the question has no room for all it says.
 const TOO_NARROW: &str =
     "The window is too narrow to ask the whole question: nothing was lent; widen it and lend again";
+/// What is said beside it of a device that oso turned on, which stays on (the author, 2026-12-31).
+const STILL_ON: &str = ". It is still on: k in its window shuts it down";
 /// Why a loan ended that the person ended.
 const BY_PERSON: &str = "you ended it";
 
@@ -346,7 +348,7 @@ impl App {
     }
 
     /// Ends the loan of the device `buffer` shows for `why`, said and logged: whether there was one.
-    fn end_device_loan(&mut self, buffer: BufferId, why: &str) -> bool {
+    pub(super) fn end_device_loan(&mut self, buffer: BufferId, why: &str) -> bool {
         if self.devices.lending.of_buffer(buffer).is_none() {
             return false;
         }
@@ -360,7 +362,10 @@ impl App {
         self.end_device_looks(buffer);
         self.editor.set_device_lent(buffer, None);
         self.device_logged(&loan, &format!("the loan ended: {why}"));
-        (self.editor).echo(format!("The loan of {} ended: {why}", loan.device));
+        let on = (self.devices.of_buffer(buffer))
+            .is_some_and(|shown| shown.turned_on && matches!(shown.state, State::On(_)));
+        let still = if on { STILL_ON } else { "" };
+        (self.editor).echo(format!("The loan of {} ended: {why}{still}", loan.device));
         self.request_redraw();
         true
     }

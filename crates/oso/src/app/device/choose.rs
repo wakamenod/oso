@@ -44,18 +44,20 @@ pub(super) fn rows(devices: &[Device]) -> Vec<String> {
         .collect()
 }
 
+/// What stands beside the row of `device`: its system, and whether it is on.
+pub(super) fn note(device: &Device) -> String {
+    match device.power {
+        Power::On => format!("{}, on", device.system),
+        Power::Booting => format!("{}, turning on", device.system),
+        Power::Off => device.system.clone(),
+    }
+}
+
 impl App {
     pub(super) fn simulator_candidates(&self) -> Arc<[Candidate]> {
         let known = &self.devices.known;
         (rows(known).iter().zip(known))
-            .map(|(row, device)| {
-                let note = match device.power {
-                    Power::On => format!("{}, on", device.system),
-                    Power::Booting => format!("{}, turning on", device.system),
-                    Power::Off => device.system.clone(),
-                };
-                Candidate::new(row.as_str(), "", note.as_str())
-            })
+            .map(|(row, device)| Candidate::new(row.as_str(), "", note(device).as_str()))
             .collect()
     }
 

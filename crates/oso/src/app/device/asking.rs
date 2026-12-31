@@ -9,17 +9,19 @@
 //!   agent, the device and its loan looked at again.
 //! - No agent is told which devices there are: the question's label is withheld, and `*Device log*` has
 //!   the names for the person alone.
-//! - Until step 4 a device that is off is not turned on, and until step 5 a session whose place is not in
-//!   front is refused.
+//! - The loan begins at the yes, and the agent is answered once the device is on. A boot that fails, takes too
+//!   long or is waited for no more ends the loan; the boot itself goes on, as any.
+//! - Until step 5 a session whose place is not in front is refused.
 
 use std::sync::Arc;
 use std::sync::mpsc::Sender;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
+use oso_core::buffer::BufferId;
 use oso_core::complete::Candidate;
 use oso_core::editor::{CompletionStyle, DeviceAnswer, DeviceLent};
 use oso_core::minibuffer::PromptId;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::App;
 use super::shown::State;
@@ -42,9 +44,15 @@ const TOO_NARROW: &str =
     "The person's window is too narrow to ask the whole question; try again later";
 const CLOSED: &str = "The question was closed before the person answered it";
 const AWAY: &str = "Your session is not in front of the person, and oso cannot show a device there yet: ask again once it is";
-const OFF: &str = "That simulator is off, and oso cannot turn it on for you yet: ask the person to open it with M-x device-open";
 const NO_ROOM: &str = "There is no room for the device's window: ask the person to make some";
 const WENT: &str = "The device went off or was lent before the person answered: ask again";
+const NOT_ON: &str = "It did not turn on";
+const LATE: &str =
+    "It was not on after 180 s, and the loan ended. It may still come on: ask again in a while";
+const STOPPED: &str = "The person stopped waiting for it, and the loan ended. It may still come on";
+const ENDED: &str = "The loan ended before the device was on";
+/// How long the simulator kept for a package is looked for.
+const KEPT_WITHIN: Duration = Duration::from_secs(5);
 /// What the agent is told of a loan.
 const LENT: &str = "The person can end the loan at any time. Look with device_look. Install and start your app from your own shell, by the udid.";
 
@@ -66,8 +74,12 @@ struct Ask {
 }
 
 enum Stage {
-    /// The simulators are listed, to find the one it names.
-    Listing(Option<String>),
+    /// The simulators are listed, to find the one it names, or the one to propose.
+    Listing {
+        wanted: Option<String>,
+        listed: bool,
+        kept: Kept,
+    },
     /// Its question is to be put once the person is free; `go` where they are at it already.
     Ready { device: Device, go: bool },
     /// The question waits for the person or is open.
@@ -80,6 +92,29 @@ enum Stage {
     },
     /// They said yes, and the simulators are listed again.
     Agreed { device: Device, lent: DeviceLent },
+    /// It is lent and shown in `buffer`, and its boot is waited for; `stopped` once the person does not.
+    Booting {
+        device: Device,
+        lent: DeviceLent,
+        buffer: BufferId,
+        stopped: bool,
+    },
+}
+
+/// The simulator kept for the Flutter package of the session's directory.
+enum Kept {
+    /// It is looked for since then.
+    Sought(Instant),
+    Known(Option<String>),
+}
+
+impl Asking {
+    /// `C-g`: no boot is waited for any more.
+    pub(super) fn stopped(&mut self) {
+        if let Some((_, Stage::Booting { stopped, .. })) = &mut self.ask {
+            *stopped = true;
+        }
+    }
 }
 
 impl Ask {
@@ -134,8 +169,64 @@ impl App {
             name,
             reply: reply.clone(),
         };
-        self.devices.asking.ask = Some((ask, Stage::Listing(wanted)));
+        let kept = match wanted {
+            Some(_) => Kept::Known(None),
+            None => self.seek_kept(connection),
+        };
+        let listing = Stage::Listing {
+            wanted,
+            listed: false,
+            kept,
+        };
+        self.devices.asking.ask = Some((ask, listing));
         Ok(())
+    }
+
+    /// Has the simulator looked for that is kept for the package of `connection`'s session.
+    fn seek_kept(&mut self, connection: Connection) -> Kept {
+        let place = self.trusted_place_of(connection);
+        if place.is_some_and(|(from, root)| self.find_asked_simulator(&from, root)) {
+            self.wake_after(KEPT_WITHIN);
+            Kept::Sought(Instant::now())
+        } else {
+            Kept::Known(None)
+        }
+    }
+
+    /// The simulator of this ID is kept for the package, or none.
+    pub(in crate::app) fn device_ask_kept(&mut self, id: Option<String>) {
+        if let Some((_, Stage::Listing { kept, .. })) = &mut self.devices.asking.ask {
+            *kept = Kept::Known(id);
+            self.find_asked_device();
+        }
+    }
+
+    /// Finds the device that was asked for, once all is known that it needs: its question comes next.
+    fn find_asked_device(&mut self) {
+        let found = match &self.devices.asking.ask {
+            Some((
+                _,
+                Stage::Listing {
+                    wanted,
+                    listed: true,
+                    kept: Kept::Known(kept),
+                },
+            )) => {
+                let shown = self.simulator_in_pane().map(|shown| shown.id);
+                let proposed: Vec<String> = shown.into_iter().chain(kept.clone()).collect();
+                pick(wanted.as_deref(), &self.free_simulators(), &proposed)
+            }
+            _ => return,
+        };
+        let Some((ask, _)) = self.devices.asking.ask.take() else {
+            return;
+        };
+        match found {
+            Ok(device) => {
+                self.devices.asking.ask = Some((ask, Stage::Ready { device, go: false }));
+            }
+            Err(why) => ask.answer(Err(why.into())),
+        }
     }
 
     /// Whether an agent's ask for a device is under way: another question of an agent's waits for it.
@@ -164,38 +255,51 @@ impl App {
             return;
         };
         let stage = match stage {
-            Stage::Listing(_) | Stage::Agreed { .. } if !came => {
+            Stage::Listing { .. } | Stage::Agreed { .. } if !came => {
                 return ask.answer(Err(NO_LIST.into()));
             }
-            Stage::Listing(wanted) => {
-                let shown = self.simulator_in_pane().map(|shown| shown.id);
-                match pick(wanted.as_deref(), &self.free_simulators(), shown.as_deref()) {
-                    Ok(device) if device.power != Power::On => {
-                        return ask.answer(Err(OFF.into()));
-                    }
-                    Ok(device) => Stage::Ready { device, go: false },
-                    Err(why) => return ask.answer(Err(why.into())),
+            Stage::Listing { wanted, kept, .. } => Stage::Listing {
+                wanted,
+                listed: true,
+                kept,
+            },
+            Stage::Agreed { device, lent } => match self.lend_asked(&ask, &device, lent) {
+                Ok((buffer, true)) => {
+                    let lent = self.asked_and_lent(&device, buffer, lent);
+                    return ask.answer(Ok(lent));
                 }
-            }
-            Stage::Agreed { device, lent } => {
-                let done = self.lend_asked(&ask, &device, lent);
-                if let Err(why) = &done {
+                Ok((buffer, false)) => Stage::Booting {
+                    device,
+                    lent,
+                    buffer,
+                    stopped: false,
+                },
+                Err(why) => {
                     self.device_ask_logged(&ask.name, &device, &format!("not lent: {why}"));
                     let said = format!("Nothing was lent to {}: {why}", one_line(&ask.name));
                     self.editor.echo(said);
+                    return ask.answer(Err(why));
                 }
-                return ask.answer(done);
-            }
+            },
             stage => stage,
         };
         self.devices.asking.ask = Some((ask, stage));
+        self.find_asked_device();
     }
 
-    /// Shows `device` and lends it for `lent`, if all is as it was asked: what the agent is told.
-    fn lend_asked(&mut self, ask: &Ask, device: &Device, lent: DeviceLent) -> Reply {
+    /// Shows `device`, turning it on if it is off, and lends it for `lent`, if all is as it was asked: its
+    /// buffer, and whether it is on already.
+    fn lend_asked(
+        &mut self,
+        ask: &Ask,
+        device: &Device,
+        lent: DeviceLent,
+    ) -> Result<(BufferId, bool), String> {
         let free = self.free_simulators();
+        // One the question said is on is not turned on by a yes to that.
+        let as_asked = |now: &Device| now.power == Power::On || device.power != Power::On;
         let Some(device) = (free.iter())
-            .find(|now| now.id == device.id && now.power == Power::On)
+            .find(|now| now.id == device.id && as_asked(now))
             .cloned()
         else {
             return Err(WENT.into());
@@ -210,25 +314,50 @@ impl App {
             return Err(AWAY.into());
         }
         self.open_device(&device).map_err(|_| NO_ROOM.to_owned())?;
-        let buffer = (self.devices.of_id(&device.id))
-            .filter(|shown| matches!(shown.state, State::On(_)))
-            .map(|shown| shown.buffer)
-            .ok_or(WENT)?;
+        let (buffer, on) = (self.devices.of_id(&device.id))
+            .and_then(|shown| match shown.state {
+                State::On(_) => Some((shown.buffer, true)),
+                _ => shown.boot.is_some().then_some((shown.buffer, false)),
+            })
+            .ok_or(NOT_ON)?;
         self.make_device_loan(
             buffer,
             &device,
             (question::session(&one_line(&ask.name)), ask.connection),
             lent,
         );
-        Ok(json!({
+        Ok((buffer, on))
+    }
+
+    /// What the agent is told of `device`, which is on, shown in `buffer` and lent for `lent`.
+    fn asked_and_lent(&mut self, device: &Device, buffer: BufferId, lent: DeviceLent) -> Value {
+        json!({
             "device": one_line(&device.name),
             "system": one_line(&device.system),
             "udid": device.id.text(),
             "lent": match lent { DeviceLent::Look => "look", DeviceLent::Act => "act" },
-            "turned_on": false,
+            "turned_on": (self.devices.of_buffer(buffer)).is_some_and(|shown| shown.turned_on),
             "shown": self.device_seen(buffer).0,
             "note": LENT,
-        }))
+        })
+    }
+
+    /// The device `buffer` shows is lent to `connection` and was turned on for it: whether it is on, or why
+    /// it is lent no more; `None` while its boot goes on.
+    fn asked_boot(
+        &mut self,
+        (connection, buffer): (Connection, BufferId),
+        stopped: bool,
+    ) -> Option<Result<(), &'static str>> {
+        if self.devices.lending.lent_to(connection) != Some(buffer) {
+            return Some(Err(ENDED));
+        }
+        let (ends, why) = match boot_ended(&self.devices.of_buffer(buffer)?.state, stopped)? {
+            Ok(()) => return Some(Ok(())),
+            Err(ended) => ended,
+        };
+        self.end_device_loan(buffer, ends);
+        Some(Err(why))
     }
 
     /// The person's key at the question.
@@ -259,15 +388,14 @@ impl App {
         self.devices.asking.ask = Some((ask, stage));
     }
 
-    /// Opens the list of the simulators that are free and on, in place of the question about `device`.
+    /// Opens the list of the simulators that are free, in place of the question about `device`.
     fn choose_another_device(&mut self, device: Device) -> Stage {
-        let mut free = self.free_simulators();
-        free.retain(|device| device.power == Power::On);
+        let free = self.free_simulators();
         let rows: Vec<(String, Device)> =
             super::choose::rows(&free).into_iter().zip(free).collect();
         let items: Arc<[Candidate]> = (rows.iter())
             .map(|(row, device)| {
-                Candidate::new(row.as_str(), "", format!("{}, on", device.system).as_str())
+                Candidate::new(row.as_str(), "", super::choose::note(device).as_str())
             })
             .collect();
         let style = CompletionStyle {
@@ -303,10 +431,28 @@ impl App {
     /// After each event: puts the question once the person is free, and sees one that closed with no answer
     /// or that no longer shows whole.
     pub(super) fn settle_device_ask(&mut self) {
-        let Some((_, stage)) = &mut self.devices.asking.ask else {
+        let Some((ask, stage)) = &mut self.devices.asking.ask else {
             return;
         };
         match stage {
+            Stage::Listing {
+                kept: Kept::Sought(since),
+                ..
+            } if since.elapsed() >= KEPT_WITHIN => self.device_ask_kept(None),
+            Stage::Booting {
+                buffer, stopped, ..
+            } => {
+                let (of, stopped) = ((ask.connection, *buffer), *stopped);
+                let Some(on) = self.asked_boot(of, stopped) else {
+                    return;
+                };
+                if let Some((ask, Stage::Booting { device, lent, .. })) =
+                    self.devices.asking.ask.take()
+                {
+                    let lent = on.map(|()| self.asked_and_lent(&device, of.1, lent));
+                    ask.answer(lent.map_err(str::to_owned));
+                }
+            }
             Stage::Choosing { device, prompt, .. }
                 if !self
                     .editor
@@ -355,12 +501,17 @@ impl App {
         let called = question::session(&name);
         let asks = pick::question(
             called.strip_prefix("session ").unwrap_or(&called),
-            &one_line(&device.name),
-            &one_line(&device.system),
+            (&one_line(&device.name), &one_line(&device.system)),
+            device.power,
         );
         // Cut, it could hide what a yes lets the agent see.
         if !self.editor.agent_keyed_question_fits(&asks, ANSWERS) {
             self.agent_log("device_ask: not asked, as its question would not show whole");
+            // Else only the agent would know, and the person could make room.
+            let said = format!(
+                "{called} asks for a device, but this window is too small for the whole question"
+            );
+            self.editor.echo(said);
             return ask.answer(Err(TOO_NARROW.into()));
         }
         let prompt = match self.editor.ask_for_agent_keyed(asks, ANSWER, ANSWERS) {
@@ -402,5 +553,41 @@ impl App {
         let (time, name) = (self.agent_log_time(), question::session(&one_line(name)));
         let row = format!("{time}  {name}  {}  {what}", one_line(&device.name));
         self.editor.device_log(&row);
+    }
+}
+
+/// How the boot of a device that is `state` ended, `stopped` if the person waits for it no more: it is on,
+/// or what the person and what the agent are told; `None` while it goes on.
+fn boot_ended(state: &State, stopped: bool) -> Option<Result<(), (&'static str, &'static str)>> {
+    match state {
+        State::On(_) => Some(Ok(())),
+        State::Failed(_) => Some(Err(("it did not turn on", NOT_ON))),
+        State::TurningOn if stopped => Some(Err(("you stopped waiting for it", STOPPED))),
+        State::TurningOn => Some(Err(("it was not on after 180 s", LATE))),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Instant;
+
+    use super::{LATE, NOT_ON, STOPPED, State, boot_ended};
+
+    #[test]
+    fn a_boot_goes_on_until_the_device_is_on_or_is_waited_for_no_more() {
+        for stopped in [false, true] {
+            assert_eq!(boot_ended(&State::Booting(Instant::now()), stopped), None);
+            assert_eq!(boot_ended(&State::On(None), stopped), Some(Ok(())));
+            let failed = boot_ended(&State::Failed("no such runtime".into()), stopped);
+            assert_eq!(failed, Some(Err(("it did not turn on", NOT_ON))));
+        }
+        let told = |stopped| {
+            boot_ended(&State::TurningOn, stopped)
+                .unwrap()
+                .unwrap_err()
+                .1
+        };
+        assert_eq!((told(false), told(true)), (LATE, STOPPED));
     }
 }
