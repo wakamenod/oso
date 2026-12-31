@@ -3,6 +3,7 @@
 //! Must not depend on: a debugger or an editor.
 
 use super::*;
+use crate::app::debug::behind::Local;
 
 fn of(name: &str) -> Of {
     Of {
@@ -68,6 +69,27 @@ fn at(values: &Values, name: &str) -> usize {
         Row::Value(at) | Row::MoreValues(at) => at,
         other => panic!("{other:?}"),
     }
+}
+
+#[test]
+fn the_variables_for_the_lines_are_those_known_now_and_a_call_without_any_has_none() {
+    let mut values = Values::default();
+    let names = |values: &Values| {
+        let locals = values.locals()?;
+        let of = |local: &Local<'_>| format!("{}={}", local.name, local.value);
+        Some(locals.iter().map(of).collect::<Vec<_>>())
+    };
+    assert_eq!(names(&values), None);
+    stop(&mut values, 1, &[("a", "1", 0), ("b", "2", 5)]);
+    assert_eq!(names(&values).unwrap(), ["a=1", "b=2"]);
+    // Those of the stop before are not told for the new one.
+    values.stopped();
+    values.look_at(of("other"), 2);
+    assert_eq!(names(&values), None);
+    values.scopes(2, Ok(Vec::new()));
+    assert_eq!(names(&values), Some(Vec::new()));
+    values.fade();
+    assert_eq!(names(&values), None);
 }
 
 #[test]

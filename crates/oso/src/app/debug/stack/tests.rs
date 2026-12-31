@@ -9,6 +9,7 @@ fn call(name: &str, file: &str, row: usize, inside: bool) -> Call {
         name: name.into(),
         frame: 1,
         place: (!file.is_empty()).then(|| (PathBuf::from(format!("/w/{file}")), row)),
+        source: None,
         inside,
     }
 }

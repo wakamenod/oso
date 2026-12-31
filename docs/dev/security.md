@@ -925,6 +925,8 @@ features beyond the browser (T11).
   - **A variable's value can be a secret,** and is as withheld as the calls it stands under: no message of oso's or log has one, and it goes
     to a session only by the person's `@variables` (below). The values are in memory alone, at most 2,000 of a call and 4 KiB each.
     Those of a stop stay to be compared with the next one's, and all go when the program ends. What has parts is asked for only once the person opens it, and what they opened again at the next stop.
+    Some of them stand behind the lines of the code while the program stands, never in a file that may hold secrets. A picture for an agent leaves them out.
+    For them LLDB is asked at each stop which lines declare the variables, which reads debug information and runs nothing of the program. The place it names is compared and never opened.
   - **macOS may ask for an administrator's password** the first time in a login session. oso neither sees nor answers that.
   - **A gate of the caller's is asked on the session's thread just before the start.** One that says no, or an end asked for
     by then, starts nothing. The adapter is never started again by itself. It gets the process module's environment and a
@@ -2816,7 +2818,7 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     agent does read and act on them, by the rules above. So does an agent from outside oso, and a session
     whose space is closed or not made yet, on whatever is in front.
   - **No breakpoint is told** ([ADR 0371](adr/0371-a-debugger.md)): their commands are `Person`, `state` and the screen as
-    text leave them out, a picture for an agent is drawn without the debugger's marks and the bands of the lines where
+    text leave them out, a picture for an agent is drawn without the debugger's marks, what stands behind lines and the bands of the lines where
     a program stands and of a caller looked at. Why one was not placed is withheld where it is said, and their list withholds its text. An agent
     can guess that a file has one, or that a program stands in it, not where: in a file with no language server the text
     is a cell narrower while either is so, and a list's buffer is named as any other.

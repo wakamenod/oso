@@ -143,6 +143,7 @@ mod tests {
             name: name.into(),
             frame: 1,
             place: Some((PathBuf::from("/work/src/a.c"), row)),
+            source: None,
             inside,
         }
     }

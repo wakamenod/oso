@@ -180,7 +180,7 @@ The author, 2026-12-31, chose from pictures which lines show values, that a cond
 - A condition stands first, then the values, each cut at the window's edge with `›`. A value has at most 24 cells. One that changed since the last stop has the window's yellow `*` before its name. One with no text of its own, as a struct has, is left out.
 - **They are the values that the window has.** No expression is sent for them, and nothing of the program runs. As the program goes on, they go.
 - **LLDB is asked for the line that declares a variable,** by `locations`, which reads debug information. It lists a variable that an inner one hides too, and the name on a line is the one declared last at or before it. A variable of a block that has ended is not listed, so a line between that names one could get another's value: a reason to leave those lines out.
-  By its source LLDB answers so; it has not been tried yet.
+  A trial of 2026-12-31 (below) showed each of this in C++ and in Rust.
 
 ### Agents
 
@@ -302,7 +302,7 @@ The text for `security.md`, each start of a process, and the file for breakpoint
 3. A test at the cursor, over ADR 0361's.
 4. Kept breakpoints and the settings. Done (2026-12-30).
 5. Expressions and conditions. Done (2026-12-31).
-6. Values at the lines' ends.
+6. Values at the lines' ends. Done (2026-12-31).
 7. Go, Python, a program in a terminal of oso's, JavaScript and TypeScript, Dart and Flutter, Swift's tests, Ruby,
    attaching to a process, Java and Kotlin.
 
@@ -331,8 +331,7 @@ The text for `security.md`, each start of a process, and the file for breakpoint
     `target.prefer-dynamic-value no-dynamic-values` set, it hung in 0 of 3, and the thread's variables showed as well.
   - The likely reason is that LLDB lets the program run for a moment to learn a value's real type. The number of signals that LLDB counted fits that, but
     it was not seen directly. Other programs were not tried.
-  - **What the setting costs in C++, Objective-C and Swift is not known yet.** A value there may show as its declared type where it showed
-    as its real one before. That needs a trial of its own.
+  - What the setting costs in C++, Objective-C and Swift, the trial of values behind lines says (2026-12-31, below).
 - **A trial of oso's formatter for enums, on 2026-12-29,** with a Rust program of 50 values, Rust 1.96.0 and Xcode's `lldb-dap`, on the same Mac: 49 were
   right, none was wrong, and one was "not known": a variant numbered -1 in an enum of `repr(i32)`, which LLDB names by another number than it holds. With the
   one for enums left out, every enum was "(an enum)". A `u8` in an enum shows as a character, `First('\x01')`. Other versions were not tried.
@@ -375,6 +374,16 @@ The text for `security.md`, each start of a process, and the file for breakpoint
     The first trial does not speak against it, as this text once said: its function of 1.5 s was one single sleep, and the starts that called it five times took only 0.6 s a call longer than those with a quick one. A sleep that LLDB cut short would do that; it was not looked at.
   - So an expression that runs longer than that was seen in no trial, and the row after 5 s and `C-c b k` meanwhile are still shown with a stand-in only.
   - Not tried: a condition in Rust by oso's own keys, one that takes long, and a long expression where the program stands after a step.
+- **A trial of values behind lines on 2026-12-31,** by oso's own keys with one program in C++ and one in Rust, both small and our own, and the same LLDB and Rust on the same Mac. The adapter was started twice.
+  - At all ten stops each variable that was set had its value and its declaring line. In C++ a `sum` in an inner block and the `sum` it hides, and in Rust two `let part` of one block, each stood at their own lines, and the line where the program stood had the inner one, or the later one.
+  - A `part` in a loop that had ended was not listed. One not set yet was, in C++, with a value by chance, and showed at no line.
+  - All of it was there 5 to 31 ms after a stop. Also in a file that was closed as the program stopped in it.
+- **What the setting costs was tried in the same run,** by a script that started the adapter once with it and once without it for each of three small programs of our own.
+  - **C++ and Objective-C:** a pointer to a base type shows that type's parts, not those of the type it really is, and an `id` none. A `std::vector`, an `NSArray` and an `NSDictionary` say how many items they have, and open to raw parts and not to the items.
+  - **Swift:** the same, and in a function for any type the values show as an address alone. An `Any` and a value known by a protocol show raw parts. A `String`, an `Array` and an optional show well in their row.
+  - Not tried: whether these programs, or others in these languages, would hang without the setting. They had no waiting threads.
+- **In that run LLDB stopped a Rust program at each of four panics** by a breakpoint on `rust_panic`: one that is caught, one of the library's own, one that is resumed, and the last. The first three calls or more were the library's, and the message was printed before, but for the resumed one, which has none.
+  It stopped in C++, Objective-C and Swift where an exception was thrown, by the filter it offers for each.
 
 ## Alternatives considered
 

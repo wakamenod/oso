@@ -58,7 +58,7 @@ impl Calls {
             .collect()
     }
 
-    fn stands(&self) -> bool {
+    pub(super) fn stands(&self) -> bool {
         matches!(self.stack.head, Head::Stands(_))
     }
 }
@@ -69,6 +69,7 @@ impl App {
         if let Some(calls) = self.calls_of(root) {
             calls.values.stopped();
             calls.wanted.stopped();
+            calls.behind.stopped();
             (calls.asked, calls.working) = (None, None);
         }
     }
@@ -79,7 +80,10 @@ impl App {
             return;
         };
         let Some(place) = calls.place() else {
-            return self.change_window(root, |calls| calls.values.none());
+            return self.change_window(root, |calls| {
+                calls.values.none();
+                calls.behind.show(None);
+            });
         };
         let frame = place.frame;
         calls.values.look_at(place.of.clone(), frame);
@@ -98,7 +102,9 @@ impl App {
             calls.stack.head = Head::Stands(why);
             whole = calls.values.stay() & calls.wanted.stay();
         });
-        if !whole {
+        if whole {
+            self.show_line_values(root);
+        } else {
             self.look_at_values(root);
         }
     }
@@ -122,6 +128,8 @@ impl App {
         }
         let (one, all): (Vec<Told>, Vec<Told>) =
             (all.into_iter()).partition(|told| matches!(told.order, Order::Evaluate { .. }));
+        let (places, all) = split_places(all);
+        self.places_told(root, places);
         let mut asks: Vec<Order> = Vec::new();
         for told in one {
             asks.extend(self.valued(root, told));
@@ -138,6 +146,7 @@ impl App {
             there
         });
         self.ask_for(root, asks);
+        self.show_line_values(root);
     }
 
     /// Has the windows show what came of the values that are asked for since longer than a step takes.
@@ -154,6 +163,7 @@ impl App {
             self.change_window(root, |calls| {
                 calls.values.late();
                 calls.wanted.late();
+                calls.behind.show(None);
             });
         }
         let slow = |calls: &mut Calls| {
@@ -289,6 +299,18 @@ impl App {
         self.hand_stop_over(root);
         self.ask_for(root, [Order::Frames { thread, from: 0 }]);
     }
+}
+
+/// Those of `all` that say where the variable of a number is declared, with it, and the others.
+fn split_places(all: Vec<Told>) -> (Vec<(i64, Told)>, Vec<Told>) {
+    let (mut places, mut others) = (Vec::new(), Vec::new());
+    for told in all {
+        match told.order {
+            Order::Place { of } => places.push((of, told)),
+            _ => others.push(told),
+        }
+    }
+    (places, others)
 }
 
 /// Why `answer` is none.

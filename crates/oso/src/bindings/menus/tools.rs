@@ -70,6 +70,7 @@ pub(super) const DEBUG: BuiltInMenu = BuiltInMenu {
             &[
                 exit("e", "debug-look", "look here"),
                 exit("x", "debug-work-out", "work out\u{2026}"),
+                exit("h", "debug-toggle-line-values", "at lines"),
             ],
         ),
         (

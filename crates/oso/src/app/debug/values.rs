@@ -20,6 +20,7 @@ use super::names::readable;
 use super::stack::{Row, Shown};
 
 mod listed;
+mod locals;
 mod route;
 mod wanted;
 
@@ -86,6 +87,8 @@ struct Node {
     /// Whether it had another value at the stop before.
     changed: bool,
     holds: Option<i64>,
+    /// What the debugger is asked with for the line that declares it.
+    declared: Option<i64>,
     parts: Parts,
     /// The numbers of its parts among the nodes.
     children: Vec<usize>,
@@ -183,7 +186,7 @@ impl Tree {
                 value,
                 kind,
                 holds,
-                ..
+                declared,
             } = variable;
             let next = self.nodes.len();
             self.nodes[at].children.push(next);
@@ -194,6 +197,7 @@ impl Tree {
                 kind,
                 changed: false,
                 holds,
+                declared,
                 parts: Parts::Closed,
                 children: Vec::new(),
                 more: false,
@@ -329,6 +333,7 @@ impl Values {
                         kind: None,
                         changed: false,
                         holds: scope.holds,
+                        declared: None,
                         parts: Parts::Closed,
                         children: Vec::new(),
                         more: false,

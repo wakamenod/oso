@@ -2617,6 +2617,7 @@ pub oso_core::editor::DebugRequest::Start::line: alloc::string::String
 pub oso_core::editor::DebugRequest::Test
 pub oso_core::editor::DebugRequest::Test::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::DebugRequest::Test::show: bool
+pub oso_core::editor::DebugRequest::TurnLineValues
 pub oso_core::editor::DebugRequest::TurnOutput
 pub oso_core::editor::DebugRequest::TurnOutput::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::DebugRequest::TurnThreads
