@@ -127,6 +127,26 @@ fn edits_resolved_after_the_insert_join_its_step_unless_the_text_changed() {
 }
 
 #[test]
+fn edits_resolved_after_an_item_typed_whole_are_a_step_of_their_own() {
+    let mut editor = editing("x\nfo", 4);
+    let id = editor.window().buffer();
+    editor.apply_edits(id, &[edit(4..4, "o")]).unwrap();
+    open(
+        &mut editor,
+        vec![item("foo", Vec::new()), item("foobar", Vec::new())],
+    );
+    assert!(editor.take_completion_resolve().is_some());
+    editor.completion_popup_insert().unwrap();
+    let revision = editor.current().1.revision();
+    assert!(editor.completion_resolved((9, 0), revision, use_line()));
+    assert_eq!(text(&editor), "use a::fo;\nx\nfoo");
+    editor.undo().unwrap();
+    assert_eq!(text(&editor), "x\nfoo", "only they are taken back");
+    editor.undo().unwrap();
+    assert_eq!(text(&editor), "x\nfo");
+}
+
+#[test]
 fn an_extra_edit_out_of_view_says_which_line_it_changed() {
     let text = format!("fn f() {{}}\n{}fo", "\n".repeat(60));
     let at = text.len();
