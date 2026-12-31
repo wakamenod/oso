@@ -45,8 +45,14 @@ The author chose, on 2026-12-30:
 The author chose, on 2026-12-31, from pictures of four frames: a phone's corners are almost square, and a tablet's are
 those of ADR 0357.
 
-**Still open:** what oso does when a copied secret is pasted (step 5, after a trial), and how a foldable's frame looks.
-The author sees pictures of that before the step that draws it.
+The author chose, on 2026-12-31, after the trials of keys and paste:
+
+- A copied secret is pasted as on a simulator: no question, and oso says that the secret stays on the device's clipboard.
+- From 5,000 characters on oso says that a field may take less. Nothing is refused for that.
+- On 2027-01-01, after another trial, for Android devices alone: a text of more than 100,000 bytes is refused, before anything is sent, and
+  oso says why. That changes the line before for such texts.
+
+**Still open:** how a foldable's frame looks. The author sees pictures of that before the step that draws it.
 
 ### The whole
 
@@ -121,12 +127,24 @@ This is the one exception to "No port" of ADR 0357. ADR 0010 stays as it is: oso
 - **Touch and the wheel** are ADR 0357's finger. It goes as far first as on a simulator, 0.036 of the short side: a list
   on a phone followed after 0.022, and Android sets that distance in lengths on the glass, so a tablet's is a smaller part. The interface's own wheel did nothing in a trial. A new helper first lifts a finger that was left down, at no place,
   as it cannot know where it was. If a helper is killed with the finger down and none follows, the emulator lifts it after 120 s.
+  Before it comes up after the wheel it rests for 0.1 s, still: it does not stir as on a simulator, which changed nothing here in a trial. The
+  smallest turn may move a list some pixels the wrong way. Why is not known.
 - **Back and Recents** are new: `device-back` (`b`) and `device-recents` (`t`), both `Person`. A device without them says so.
 - **`o` turns the device** through the interface, which sets the angle of the device's own sensor. The picture turns with it. An app
   turns only if auto-rotate is on in the device; otherwise it lies on its side, as on a real phone. Nothing tells oso which it is.
-- **Keys** are ADR 0357's whole presses of a US keyboard. **`M-v`** puts the text on the device's clipboard and presses
-  Control-V. oso never reads that clipboard. The text may show on the device for a moment, as newer Androids show what
-  was copied, and stays there afterwards.
+- **Keys** are ADR 0357's whole presses of a US keyboard, behind touches and buttons in the same call. The key with ` and ~ goes by
+  the names of its signs, as its code did not arrive in a trial. Nothing follows a key sooner than 20 ms: of 60 presses
+  sent at once 16 characters came, and with 1 ms between them all. The interface cannot be asked whether its queue is empty, and 20 ms
+  leave room for a device that pauses. Keys sent faster than 50 a second wait in the helper; a key typed after a pause waits for nothing.
+- **`M-v`** puts the text on the device's clipboard and presses Control-V, whoever has the keys. A short run of the helper reads the
+  text on its standard input and hands it to curl on that one's. oso never reads that clipboard. In a trial Android showed nothing of
+  a text that came so. It stays there until something else is copied, and by Android's own documentation the app in front can read it unasked.
+- **Android keeps no very big text.** In a trial 100,000 characters came, and of 300,000 and of 1,000,000 none: the emulator answered as
+  if all was well, and Control-V pasted what was on the device's clipboard before. That can be anything, a secret too. Where the
+  limit is between them, and whether it counts characters or bytes, is not known, so oso's is at what came, in bytes.
+- **If a paste fails half way,** the text is kept nowhere on the Mac: the run ends, and its memory with it. No file, argument or log
+  has any of it, and what oso says is one of its own sentences. Whether the device has the text then is not known. Control-V is not pressed.
+- **oso says** `Sent to Pixel 9`, as it cannot know whether a field took it.
 - **`device-fold`** opens and closes a foldable device (step 10).
 
 ### With `flutter run`

@@ -4,7 +4,16 @@
 
 use oso_core::key::KeySequence;
 
+use super::super::which::{AvdId, Udid};
 use super::*;
+
+fn phone() -> DeviceId {
+    DeviceId::Simulator(Udid::parse("0A1B2C3D-0000-4000-8000-00000000000A").unwrap())
+}
+
+fn pixel() -> DeviceId {
+    DeviceId::Emulator(AvdId::parse("Pixel_9").unwrap())
+}
 
 fn key(name: &str) -> KeyPress {
     name.parse::<KeySequence>().unwrap().0[0]
@@ -50,8 +59,10 @@ fn a_key_is_that_of_a_us_keyboard_with_what_is_held() {
         holds.sort_unstable();
         assert_eq!((is, holds), (code, held), "{name}");
     }
-    let v = paste_key().map(|typed| (typed.code(), typed.held().collect::<Vec<_>>()));
-    assert_eq!(v, Some((25, vec![COMMAND])));
+    for (id, held) in [(phone(), COMMAND), (pixel(), CONTROL)] {
+        let v = paste_key(&id).map(|typed| (typed.code(), typed.held().collect::<Vec<_>>()));
+        assert_eq!(v, Some((25, vec![held])));
+    }
 }
 
 /// Every sign a US keyboard types has a key of its own.
@@ -89,7 +100,7 @@ fn keys_dropped_are_waited_for_no_more_and_their_answers_count_for_none_after_th
     let mut keys = Keys::default();
     keys.number();
     keys.number();
-    keys.behind.push(paste_key().unwrap());
+    keys.behind.push(paste_key(&phone()).unwrap());
     assert_eq!(keys.wait(), 3, "one behind a paste too");
     keys.forget();
     assert_eq!(keys.wait(), 0);

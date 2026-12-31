@@ -550,3 +550,33 @@ fn a_turn_is_the_helpers_and_says_why_not() {
     let calls = fs::read_to_string(fake.dir.join("helper-calls")).unwrap();
     assert_eq!(calls.matches("emulator turn Pixel_9\n").count(), 5);
 }
+
+#[test]
+fn a_text_to_paste_is_on_the_helpers_input_alone() {
+    let mut fake = Fake::new("paste");
+    let text = "qwzxvjq 日本語\n";
+    let pastes = |fake: &mut Fake| {
+        fake.send(Job::Paste(pixel(), text.to_owned().into()));
+        match fake.told() {
+            Told::Pasted(id, pasted) if id == pixel() => pasted,
+            other => panic!("{other:?}"),
+        }
+    };
+    fake.does("paste", "cat > \"$at/pasted\"");
+    assert_eq!(pastes(&mut fake), Ok(()));
+    assert_eq!(fs::read_to_string(fake.dir.join("pasted")).unwrap(), text);
+    let calls = fs::read_to_string(fake.dir.join("helper-calls")).unwrap();
+    assert!(calls.contains("emulator paste Pixel_9\n"), "{calls}");
+    assert!(!calls.contains("qwzxvjq"), "{calls}");
+    // What a helper that fails says is not said on, though it is the text.
+    for (does, why) in [
+        ("cat; exit 3", "the emulator is not on"),
+        ("cat; exit 5", "the emulator refused"),
+        ("cat >&2; exit 6", "oso cannot reach it"),
+    ] {
+        fake.does("paste", does);
+        assert_eq!(pastes(&mut fake), Err(why));
+    }
+    let job = format!("{:?}", Job::Paste(pixel(), text.to_owned().into()));
+    assert!(!job.contains("qwzxvjq"), "{job}");
+}

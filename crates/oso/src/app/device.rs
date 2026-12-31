@@ -220,10 +220,8 @@ impl App {
     /// What `request` asks for, if it asks it of an Android emulator that does not have it yet.
     fn not_for_an_emulator(&mut self, request: &DeviceRequest) -> Option<&'static str> {
         let (buffer, what) = match request {
-            DeviceRequest::HandOver(buffer) => (buffer, "Keys"),
             DeviceRequest::Hints(buffer) => (buffer, "Hint letters"),
             DeviceRequest::Lend(buffer) => (buffer, "Lending"),
-            DeviceRequest::Paste { buffer, .. } => (buffer, "Pasting"),
             _ => return None,
         };
         let shown = self.devices.of_buffer(*buffer)?;

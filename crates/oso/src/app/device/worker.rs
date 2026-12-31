@@ -181,7 +181,7 @@ impl Worker {
     }
 }
 
-/// What an emulator does not do before the steps 5 to 8 of ADR 0380.
+/// What an emulator does not do before steps 7 and 8 of ADR 0380.
 pub(super) const NOT_YET: &str = "not for an Android emulator yet";
 
 /// What the thread works with.
@@ -305,7 +305,7 @@ impl Serving {
             Job::Paste(id, Pasted(text)) => {
                 let copied = match &id {
                     DeviceId::Simulator(udid) => self.simctl.copy(udid, text, &handle),
-                    DeviceId::Emulator(_) => Err(NOT_YET),
+                    DeviceId::Emulator(avd) => self.emulators.calls.copy(avd, text, &handle),
                 };
                 Told::Pasted(id, copied)
             }

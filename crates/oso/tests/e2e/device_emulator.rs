@@ -1,5 +1,5 @@
 //! An Android emulator in the running app (ADR 0380, step 3): `device-open` lists it beside the simulators and
-//! starts it without a window; its live picture is drawn and touched, and what it does not have yet says so; a shutdown says
+//! starts it without a window; its live picture is drawn and touched, it is typed at and pasted into, and what it does not have yet says so; a shutdown says
 //! whether it is off; one that ends early says what to do; and it outlives oso, whose restart still knows it.
 //! The SDK's emulator and the helper's short runs are scripts of the flow's, and its picture is the dev-only
 //! `fake-device-helper`'s: no SDK, no real emulator and no `adb` is reached.
@@ -44,6 +44,7 @@ case $2 in
   show) while [ -e "$at/holds" ]; do sleep 0.05; done; exec "$at/fake" "$@" ;;
   list) [ ! -e "$at/running" ] || cat "$at/running" ;;
   turn) echo "$3" >> "$at/turns" ;;
+  paste) echo "$*" >> "$at/pastes"; cat > "$at/pasted" ;;
   up) while [ ! -e "$at/is-up" ]; do sleep 0.05; done ;;
   off) [ ! -e "$at/stays" ] || exit 4
        : > "$at/over"; while [ -e "$at/running" ]; do sleep 0.05; done ;;
@@ -172,6 +173,37 @@ impl Flow {
         }
     }
 
+    /// The keys go there until `C-g`, and a paste by the helper's own run, with Control-V behind it.
+    fn is_typed_at_and_pasted_into(&mut self) {
+        self.app.send_keys("C-x o q w z C-SPC C-a M-w C-x o i");
+        self.has_the_keys(true);
+        self.app.send_keys("A `");
+        self.touched("key 4 0xe1\nkey 53\n");
+        self.app.send_keys("M-v b");
+        self.touched("key 25 0xe0\nkey 5\n");
+        self.app.send_keys("C-g");
+        self.has_the_keys(false);
+        // Whoever has the keys. What oso says is hidden from the flow while the device has them.
+        self.app.send_keys("M-v");
+        self.echoes("Sent to Pixel 9");
+        let at = self.scratch.path().to_owned();
+        let read = |file| fs::read_to_string(at.join(file)).unwrap_or_default();
+        assert_eq!(read("pasted"), "qwz");
+        let pastes = "emulator paste Pixel_9\n".repeat(2);
+        assert_eq!(read("pastes"), pastes, "no argument holds it");
+        // Android would keep none of it, and paste what it had before.
+        let long = json!({ "text": "a".repeat(100_001) });
+        self.app.call("clipboard", Some(long));
+        self.app.send_keys("M-v");
+        self.echoes("Not pasted: Pixel 9 may not take more than 100,000 bytes of text");
+        assert_eq!(read("pastes"), pastes, "nothing was sent");
+    }
+
+    fn has_the_keys(&mut self, has: bool) {
+        self.app
+            .wait_for("who has the keys", |state| state["keys"]["device"] == has);
+    }
+
     /// Waits until the device was touched so.
     fn touched(&self, what: &str) {
         let started = Instant::now();
@@ -234,19 +266,13 @@ fn an_emulator_is_started_shown_and_shut_down_from_the_pane() {
     // Its picture was asked for in the window's size, once.
     let sizes = fs::read_to_string(flow.scratch.path().join("device-touched")).unwrap_or_default();
     assert_eq!(sizes.matches("fit ").count(), 1, "{sizes}");
-    // A paste needs something to paste.
-    flow.app.send_keys("C-x o x C-SPC C-a M-w C-x o");
-    for (key, what) in [
-        ("i", "Keys"),
-        ("f", "Hint letters"),
-        ("a", "Lending"),
-        ("M-v", "Pasting"),
-    ] {
+    for (key, what) in [("f", "Hint letters"), ("a", "Lending")] {
         flow.app.send_keys(key);
         flow.echoes(&format!("{what}: not for an Android emulator yet"));
     }
 
     flow.is_pressed_and_turned();
+    flow.is_typed_at_and_pasted_into();
 
     flow.has("stays");
     flow.shuts_down("Shut down Pixel 9?");

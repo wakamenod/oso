@@ -13,7 +13,8 @@
 //!   most. A turn the other way ends what is left of them.
 //! - One that comes up before its first step makes that step first, or it would tap what is under it.
 //! - A finger that dragged and then rests moves to and fro by a hair for a while, as a real one does.
-//!   Without that a device keeps the speed it had, and throws what it scrolls once the finger comes up.
+//!   Without that an iPhone keeps the speed it had, and throws what it scrolls once the finger comes up. An
+//!   Android device forgets it by itself, and gets no such moves.
 //! - The wheel's finger begins and ends away from the screen's edges, where a drag goes home or opens a panel.
 
 use std::time::{Duration, Instant};
@@ -359,7 +360,7 @@ impl Down {
     fn goes_to(&mut self, at: Point, now: Instant, send: &mut dyn FnMut(Sent)) {
         if self.at != at {
             self.at = at;
-            self.rest = Some(Rest {
+            self.rest = (!self.target.id.is_emulator()).then(|| Rest {
                 until: now + REST,
                 next: now + STIRS,
                 off: false,

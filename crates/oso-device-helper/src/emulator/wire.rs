@@ -11,6 +11,7 @@ use std::io::{self, Read};
 use std::ops::Range;
 
 use oso_device::limits::{BYTES_PER_PIXEL, MAX_FRAME, MAX_SIDE};
+use oso_device::message::Typed;
 
 use crate::turn::Turn;
 
@@ -26,6 +27,12 @@ pub(super) const MAX_PNG: usize = 64 << 20;
 
 /// How hard the finger presses. Any number but 0 is a touch.
 const PRESSURE: u32 = 1024;
+
+/// What stands before a key's code: the page of keyboards in the tables that USB has.
+const KEYBOARDS: u32 = 0x7_0000;
+/// The code of the key with ` and ~, and of the left Shift.
+const GRAVE: u8 = 53;
+const LEFT_SHIFT: u8 = 0xe1;
 
 /// The most bytes of any other message.
 pub(super) const MAX_ANSWER: usize = 64 << 10;
@@ -93,6 +100,32 @@ pub(super) fn finger((x, y): (u32, u32), down: bool) -> Vec<u8> {
 /// The key of this name goes down and up again.
 pub(super) fn pressed(name: &str) -> Vec<u8> {
     bytes(1, &[number(2, 2), bytes(4, name.as_bytes())].concat())
+}
+
+/// A whole press of `key` as messages, in their order: what is held goes down, the key goes down and up, and
+/// what is held comes up.
+pub(super) fn typed(key: Typed) -> Vec<Vec<u8>> {
+    let event = |goes_up: u32, code: u8| {
+        let code = KEYBOARDS | u32::from(code);
+        bytes(1, &[number(2, goes_up), number(3, code)].concat())
+    };
+    if key.code() == GRAVE {
+        // Its code does not arrive, and its two signs do by their names. Whatever else is held stays held.
+        let shift = key.held().any(|code| code == LEFT_SHIFT);
+        let name = pressed(if shift { "~" } else { "`" });
+        let held: Vec<u8> = key.held().filter(|code| *code != LEFT_SHIFT).collect();
+        let down = held.iter().map(|code| event(0, *code));
+        let up = held.iter().rev().map(|code| event(1, *code));
+        return down.chain([name]).chain(up).collect();
+    }
+    let down = key.held().chain([key.code()]).map(|code| event(0, code));
+    let up = [key.code()].into_iter().chain(key.held().rev());
+    down.chain(up.map(|code| event(1, code))).collect()
+}
+
+/// Puts `text` on the device's clipboard.
+pub(super) fn clip(text: &str) -> Vec<u8> {
+    bytes(1, text.as_bytes())
 }
 
 /// The width and height of the screen as it is not turned, which `message` with a [`png`] says.

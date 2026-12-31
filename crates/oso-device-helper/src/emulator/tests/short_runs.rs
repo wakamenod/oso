@@ -265,7 +265,15 @@ fn a_still_is_a_png_or_nothing() {
 fn a_short_run_that_nobody_knows_does_nothing() {
     let curl = StandIn::new("asked", "exit 7");
     let home = std::env::temp_dir().join("oso-no-such-home");
-    let run = |args: &[&str]| short_run(args, &home, &curl.curls(), TIMES, std::io::sink());
+    let run = |args: &[&str]| {
+        short_run(
+            args,
+            &home,
+            &curl.curls(),
+            TIMES,
+            (std::io::empty(), std::io::sink()),
+        )
+    };
     for args in [
         &[][..],
         &["up"],
@@ -278,4 +286,50 @@ fn a_short_run_that_nobody_knows_does_nothing() {
     assert_eq!(run(&["list"]), DONE);
     assert_eq!(run(&["off", "Pixel_9"]), NOT_THERE);
     assert_eq!(curl.runs().0, 0);
+}
+
+/// A text that is in nothing else of the test's.
+const SECRET: &str = "hunter2 日本語 🔑";
+
+#[test]
+fn a_paste_puts_the_text_on_the_clipboard_and_it_is_nowhere_else() {
+    let curl = StandIn::new("paste", "printf '\\0\\0\\0\\0\\0'; printf 0 >&2");
+    let pastes = |text: &str| paste(&|| Some(found()), &curl.curls(), text.as_bytes());
+    assert_eq!(pastes(SECRET), DONE);
+    assert_eq!(curl.bytes("asked"), framed(&wire::clip(SECRET)));
+    assert!(curl.read("config").contains("/setClipboard\""));
+    for file in ["args", "variables", "config"] {
+        assert!(!curl.read(file).contains("hunter2"), "{file}");
+    }
+    let most = "a".repeat(100_000);
+    assert_eq!(pastes(&most), DONE);
+    assert_eq!(curl.bytes("asked").len(), 5 + 4 + most.len());
+}
+
+#[test]
+fn a_paste_that_fails_says_only_a_code() {
+    let curl = StandIn::new("paste-fails", "exit 56");
+    let find = || Some(found());
+    let pastes = |text: &[u8]| paste(&find, &curl.curls(), text);
+    // curl ends before it has read all, too.
+    let long = SECRET.repeat(4_000);
+    assert_eq!(pastes(long.as_bytes()), NOT_TAKEN);
+    curl.does("printf '%s' \"$(cat \"$at/asked\")\"; printf 16 >&2");
+    assert_eq!(pastes(SECRET.as_bytes()), NOT_TAKEN);
+    let failure = (curl.curls())
+        .call(&found(), "setClipboard", &wire::clip(SECRET))
+        .unwrap_err();
+    assert!(!format!("{failure:?} {}", failure.words()).contains("hunter2"));
+    curl.listens("[::1]:8554");
+    assert_eq!(pastes(SECRET.as_bytes()), NO_WAY);
+    assert_eq!(paste(&|| None, &curl.curls(), SECRET.as_bytes()), NOT_THERE);
+}
+
+#[test]
+fn what_is_no_text_or_too_long_is_not_sent() {
+    let curl = StandIn::new("paste-not", "exit 0");
+    let pastes = |text: &[u8]| paste(&|| Some(found()), &curl.curls(), text);
+    assert_eq!(pastes(&[b'a', 0xff]), NOT_ASKED);
+    assert_eq!(pastes(&vec![b'a'; 100_001]), NOT_ASKED);
+    assert!(!curl.has("config"), "curl was started");
 }

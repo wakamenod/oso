@@ -1,10 +1,14 @@
-//! A person's finger and presses on their way to an Android emulator (ADR 0380, step 4): one run of
+//! A person's finger, presses and keys on their way to an Android emulator (ADR 0380, step 4): one run of
 //! curl that stays open, and a thread that writes to it.
 //!
 //! Must not depend on: a picture, or oso's channel. It is told what the finger does.
 //!
-//! - All goes through one call, in its order: a press never overtakes a finger.
-//! - Who sends waits for nothing. While many wait, moves are left out, and never a down, an up or a press.
+//! - All goes through one call, in its order: a press or a key never overtakes a finger.
+//! - A key is a whole press in one write, so that a call that is lost leaves none down. No key is written
+//!   anywhere else.
+//! - Nothing goes right behind a key: a device that got 60 presses at once lost most of them. A key that comes
+//!   after a pause waits for nothing.
+//! - Who sends waits for nothing. While many wait, moves are left out, and never a down, an up, a press or a key.
 //! - **A finger that went down comes up.** The interface keeps one that nobody lifts for 120 s. So it is lifted
 //!   as this goes, and first of all in every new call: another helper may have been killed with it down.
 //! - A call that ends is followed by another after a while. Until then the device takes no touch, and a finger
@@ -18,7 +22,7 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use oso_device::message::{Button, Finger, Point};
+use oso_device::message::{Button, Finger, Point, Typed};
 
 use super::curl::{Curls, Failure, Running};
 use super::found::Found;
@@ -37,6 +41,9 @@ const GOOD: Duration = Duration::from_secs(10);
 /// How long the last words have to get out as this goes.
 const GOES: Duration = Duration::from_millis(500);
 
+/// How long after a key the next thing goes at the earliest. A held key repeats more slowly on a Mac, so none falls behind.
+const KEY_PAUSE: Duration = Duration::from_millis(20);
+
 /// The most that wait before moves are left out.
 const MOST_WAIT: usize = 256;
 
@@ -44,6 +51,7 @@ const MOST_WAIT: usize = 256;
 enum What {
     Finger(Finger, Point),
     Press(Button),
+    Key(Typed),
     /// The call of this number has ended.
     Ended(u64),
     /// Nobody touches it any more.
@@ -106,6 +114,10 @@ impl Hands {
 
     pub(super) fn press(&self, button: Button) {
         self.tell(What::Press(button));
+    }
+
+    pub(super) fn key(&self, key: Typed) {
+        self.tell(What::Key(key));
     }
 
     fn tell(&self, what: What) {
@@ -206,11 +218,11 @@ impl Hand {
     /// Passes on what comes, until the call ends or nobody is there. `running` goes after it.
     fn passes_on(&mut self, _running: &Running, mut asks: ChildStdin) -> Over {
         let left_down = self.finger.take().unwrap_or_default();
-        if write(&mut asks, &wire::finger(left_down, false)).is_err() {
+        if write(&mut asks, &[wire::finger(left_down, false)]).is_err() {
             return Over::Lost;
         }
         let taken = Instant::now() + TAKEN;
-        let mut open = false;
+        let (mut open, mut last_key) = (false, None);
         loop {
             let wait = taken.saturating_duration_since(Instant::now());
             let what = match self
@@ -225,8 +237,9 @@ impl Hand {
                 }
                 Err(RecvTimeoutError::Disconnected) => return Over::Left,
             };
-            let message = match self.hears(what) {
-                Heard::Says(message) => message,
+            let is_key = matches!(what, What::Key(_));
+            let messages = match self.hears(what) {
+                Heard::Says(messages) => messages,
                 Heard::Nothing => continue,
                 Heard::Over(Over::Lost) => return Over::Lost,
                 Heard::Over(Over::Left) => {
@@ -234,8 +247,12 @@ impl Hand {
                     return Over::Left;
                 }
             };
-            if write(&mut asks, &message).is_err() {
+            std::thread::sleep(still_to_wait(last_key, Instant::now()));
+            if write(&mut asks, &messages).is_err() {
                 return Over::Lost;
+            }
+            if is_key {
+                last_key = Some(Instant::now());
             }
         }
     }
@@ -245,7 +262,7 @@ impl Hand {
         match what {
             What::Ended(number) if number == self.calls => return Heard::Over(Over::Lost),
             What::Ended(_) => return Heard::Nothing,
-            What::Finger(..) | What::Press(_) | What::Leaves => {
+            What::Finger(..) | What::Press(_) | What::Key(_) | What::Leaves => {
                 self.waiting.fetch_sub(1, Ordering::Relaxed);
             }
         }
@@ -257,14 +274,15 @@ impl Hand {
                     (Finger::Up, Some(_)) => self.finger = None,
                     (Finger::Moves | Finger::Up, None) => return Heard::Nothing,
                 }
-                Heard::Says(wire::finger(at, finger != Finger::Up))
+                Heard::Says(vec![wire::finger(at, finger != Finger::Up)])
             }
-            What::Press(button) => Heard::Says(wire::pressed(match button {
+            What::Key(key) => Heard::Says(wire::typed(key)),
+            What::Press(button) => Heard::Says(vec![wire::pressed(match button {
                 Button::Home => "GoHome",
                 Button::Lock => "Power",
                 Button::Back => "GoBack",
                 Button::Recents => "AppSwitch",
-            })),
+            })]),
             What::Leaves => Heard::Over(Over::Left),
             What::Ended(_) => Heard::Nothing,
         }
@@ -273,7 +291,7 @@ impl Hand {
     /// The last words: the finger comes up, and curl has a moment to say it.
     fn leaves(&mut self, mut asks: ChildStdin) {
         if let Some(at) = self.finger.take() {
-            let _ = write(&mut asks, &wire::finger(at, false));
+            let _ = write(&mut asks, &[wire::finger(at, false)]);
         }
         // curl ends once all of its input is sent and answered.
         drop(asks);
@@ -294,7 +312,7 @@ impl Hand {
             match (self.from).recv_timeout(until.saturating_duration_since(Instant::now())) {
                 Ok(What::Leaves) | Err(RecvTimeoutError::Disconnected) => return Over::Left,
                 Ok(What::Ended(_)) => {}
-                Ok(What::Finger(..) | What::Press(_)) => {
+                Ok(What::Finger(..) | What::Press(_) | What::Key(_)) => {
                     self.waiting.fetch_sub(1, Ordering::Relaxed);
                 }
                 Err(RecvTimeoutError::Timeout) => return Over::Lost,
@@ -322,13 +340,22 @@ impl Hand {
 
 /// What comes of what the thread is told.
 enum Heard {
-    Says(Vec<u8>),
+    /// These messages, all at once.
+    Says(Vec<Vec<u8>>),
     Nothing,
     Over(Over),
 }
 
-fn write(asks: &mut ChildStdin, message: &[u8]) -> io::Result<()> {
-    asks.write_all(&framed(message))
+/// How long what is to go now still waits for the last key.
+fn still_to_wait(last_key: Option<Instant>, now: Instant) -> Duration {
+    last_key.map_or(Duration::ZERO, |last| {
+        KEY_PAUSE.saturating_sub(now.saturating_duration_since(last))
+    })
+}
+
+fn write(asks: &mut ChildStdin, messages: &[Vec<u8>]) -> io::Result<()> {
+    let framed: Vec<Vec<u8>> = messages.iter().map(|message| framed(message)).collect();
+    asks.write_all(&framed.concat())
 }
 
 #[cfg(test)]

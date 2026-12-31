@@ -1087,9 +1087,9 @@ finger is. A click on the black frame only selects the window.
 `live · no touch` in the header means that the simulator does not take touches from oso.
 
 `device-open` lists your Android emulators too, if you have an SDK with the emulator. oso starts one that is off without
-a window of its own, and shows it live. The mouse touches it, and `h`, `l`, `o`, `b`, `t`, `s` and `k` work as below; your keys, `M-v`, `f`
-and `a` do not go there yet. Turned with `o`, an app lies on its side unless auto-rotate is on in the device: switch that on
-there, in its quick settings. oso takes the SDK that `ANDROID_HOME` or `ANDROID_SDK_ROOT` names, or the one in `~/Library/Android/sdk`, or yours:
+a window of its own, and shows it live. The mouse touches it, and the keys below work; `f` and `a`
+do not go there yet. Turned with `o`, an app lies on its side unless auto-rotate is on in the device: switch that on
+there, in its quick settings, or click the small round button that Android shows in a corner after a turn, which turns the app. oso takes the SDK that `ANDROID_HOME` or `ANDROID_SDK_ROOT` names, or the one in `~/Library/Android/sdk`, or yours:
 
 ```toml
 [device]
@@ -1136,7 +1136,8 @@ device are orange. oso cannot tell whether a field is for a password.
   Copy it and use `M-v`.
 - `M-v` pastes the newest kill, or what another app copied later, at most 1 MiB of text. The device may ask
   first: click the button there that allows the paste. A copied secret goes there too, and stays on the device's
-  pasteboard.
+  pasteboard. On an Android emulator any app in front can read it there, unasked, and a field may take less of a
+  long text; oso pastes at most 100,000 bytes there, as Android may drop a longer text and paste an older one.
 - If the device's keyboard still underlines what you typed, a click on another field may not hold: look where
   the cursor is before you type a password.
 - What you type goes to no list of recent keys, keyboard macro or log.

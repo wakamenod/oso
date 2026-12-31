@@ -2,6 +2,7 @@
 //!
 //! Must not depend on: an emulator, or the real curl, which `tests/emulator.rs` has.
 
+use oso_device::message::{CONTROL, SHIFT};
 use oso_platform::process::{Carried, Signal, start_time};
 
 use super::super::tests::{StandIn, found, until};
@@ -73,6 +74,60 @@ fn each_button_has_its_name() {
     let names = ["GoHome", "Power", "GoBack", "AppSwitch"].map(wire::pressed);
     let wanted = [&[wire::finger((0, 0), false)][..], &names].concat();
     assert_eq!(curl.bytes("asked"), said(&wanted));
+}
+
+#[test]
+fn keys_go_behind_the_finger_in_their_order() {
+    let curl = takes("keys");
+    let hands = hands(&curl);
+    until("hands", || hands.takes() == Some(true));
+    let keys = [(4, 0), (25, CONTROL), (53, SHIFT)];
+    let keys = keys.map(|(code, held)| Typed::new(code, held).unwrap());
+    hands.touch(Finger::Down, MIDDLE);
+    hands.touch(Finger::Up, MIDDLE);
+    for key in keys {
+        hands.key(key);
+    }
+    drop(hands);
+    let finger = [(0, 0), (539, 1199), (539, 1199)]
+        .into_iter()
+        .zip([false, true, false])
+        .map(|(at, down)| wire::finger(at, down));
+    let wanted: Vec<Vec<u8>> = finger
+        .chain(keys.into_iter().flat_map(wire::typed))
+        .collect();
+    assert_eq!(curl.bytes("asked"), said(&wanted));
+}
+
+#[test]
+fn keys_that_come_at_once_go_one_by_one_and_none_is_lost() {
+    let curl = takes("burst");
+    let hands = hands(&curl);
+    until("hands", || hands.takes() == Some(true));
+    let keys: Vec<Typed> = (4..14).map(|code| Typed::new(code, 0).unwrap()).collect();
+    let began = Instant::now();
+    for key in &keys {
+        hands.key(*key);
+    }
+    drop(hands);
+    assert!(began.elapsed() >= KEY_PAUSE * 9, "{:?}", began.elapsed());
+    let lifted = [wire::finger((0, 0), false)];
+    let wanted: Vec<Vec<u8>> = lifted
+        .into_iter()
+        .chain(keys.into_iter().flat_map(wire::typed))
+        .collect();
+    assert_eq!(curl.bytes("asked"), said(&wanted));
+}
+
+#[test]
+fn a_key_that_comes_after_a_pause_goes_at_once() {
+    let now = Instant::now();
+    assert_eq!(still_to_wait(None, now), Duration::ZERO, "the first");
+    assert_eq!(still_to_wait(Some(now), now), KEY_PAUSE);
+    let later = |part: u32| still_to_wait(Some(now), now + KEY_PAUSE * part / 4);
+    assert_eq!(later(1), KEY_PAUSE * 3 / 4);
+    assert_eq!(later(4), Duration::ZERO);
+    assert_eq!(later(400), Duration::ZERO);
 }
 
 #[test]

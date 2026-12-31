@@ -1,5 +1,5 @@
 //! An Android emulator's screen, through the interface that the emulator has for programs (ADR 0380,
-//! step 3): its live picture as a [`Screen`], and five short runs of the helper that ask what oso
+//! step 3): its live picture as a [`Screen`], and six short runs of the helper that ask what oso
 //! may not ask itself, as only the helper sees the emulator's token.
 //!
 //! Must not depend on: a framework of Apple's, or `simulator`.
@@ -13,9 +13,9 @@
 //!   kept for all: three at most, of [`wire::MAX_PICTURE`] bytes each.
 //! - A thread is told to go by the end of its run, and never waited for: it may wait for the lock of
 //!   who ends the run.
-//! - What the person's finger and the buttons do goes through `hands`, whose one run of curl is the third.
+//! - What the person's finger, the buttons and the keys do goes through `hands`, whose one run of curl is the third.
 
-use std::io::{self, Write};
+use std::io::{self, Read, Write};
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
@@ -250,7 +250,9 @@ impl Screen for Emulator {
         self.hands.press(button);
     }
 
-    fn key(&mut self, _key: Typed) {}
+    fn key(&mut self, key: Typed) {
+        self.hands.key(key);
+    }
 
     fn elements(&mut self) -> Result<Box<dyn Service>, NoElements> {
         Err(NoElements::Missing)
@@ -399,14 +401,24 @@ impl Default for Times {
     }
 }
 
+/// The most bytes of a text to paste, as oso has it: of much more Android keeps none, and says nothing.
+const MAX_PASTE: u64 = 100_000;
+
 /// Does the short run that `args` name, and gives the code that the helper ends with. What it finds goes
-/// to `out`.
-pub fn short_run(args: &[&str], home: &Path, curls: &Curls, times: Times, out: impl Write) -> u8 {
+/// to `out`, and what it is to paste comes from `text`.
+pub fn short_run(
+    args: &[&str],
+    home: &Path,
+    curls: &Curls,
+    times: Times,
+    (text, out): (impl Read, impl Write),
+) -> u8 {
     match args {
         ["list"] => list(home, out),
         ["up", id] if found::is_id(id) => up(&|| found::one(home, id), curls, times),
         ["still", id] if found::is_id(id) => still(&|| found::one(home, id), curls, out),
         ["off", id] if found::is_id(id) => off(&|| found::one(home, id), curls, times),
+        ["paste", id] if found::is_id(id) => paste(&|| found::one(home, id), curls, text),
         ["turn", id] if found::is_id(id) => turn(&|| found::one(home, id), curls, times),
         _ => NOT_ASKED,
     }
@@ -432,6 +444,23 @@ fn still(find: Find<'_>, curls: &Curls, mut out: impl Write) -> u8 {
     match png.map(|png| out.write_all(png).and_then(|()| out.flush())) {
         Some(Ok(())) => DONE,
         _ => NOT_TAKEN,
+    }
+}
+
+/// Puts the text that comes from `text` on the device's clipboard, where it stays. It is written nowhere else.
+fn paste(find: Find<'_>, curls: &Curls, text: impl Read) -> u8 {
+    let mut whole = String::new();
+    match text.take(MAX_PASTE + 1).read_to_string(&mut whole) {
+        Ok(_) if whole.len() as u64 <= MAX_PASTE => {}
+        _ => return NOT_ASKED,
+    }
+    let Some(found) = find() else {
+        return NOT_THERE;
+    };
+    match curls.call(&found, "setClipboard", &wire::clip(&whole)) {
+        Ok(_) => DONE,
+        Err(failure) if failure.shuts() => NO_WAY,
+        Err(_) => NOT_TAKEN,
     }
 }
 

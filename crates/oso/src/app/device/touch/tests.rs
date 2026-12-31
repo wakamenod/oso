@@ -8,7 +8,7 @@ use oso_core::editor::Editor;
 use oso_device::message::{Finger, Point};
 use oso_render::DeviceFrame;
 
-use super::super::which::{DeviceId, Udid};
+use super::super::which::{AvdId, DeviceId, Udid};
 use super::{
     EDGE, HAIR, PHONE_STEP, REST, STIRS, Sent, TABLET_STEP, Target, Touch, on_screen, point,
 };
@@ -501,6 +501,24 @@ fn a_finger_that_dragged_stirs_while_it_rests_and_ends_in_its_place() {
         let at: Vec<Point> = test.sent.iter().map(|sent| sent.at).collect();
         assert_eq!(at, [corner, off, corner].map(|at| Point { x: at, y: at }));
     }
+}
+
+#[test]
+fn a_finger_that_rests_on_an_android_device_is_still() {
+    let (mut test, now) = (Test::default(), Instant::now());
+    let emulator = DeviceId::Emulator(AvdId::parse("Pixel_9").unwrap());
+    let on = Target {
+        id: emulator,
+        ..target(1)
+    };
+    let sent = &mut test.sent;
+    test.touch
+        .presses(on, point(FRAME, MIDDLE), &mut |one| sent.push(one));
+    test.drag((200.0, 330.0), now);
+    assert_eq!(test.sent.len(), 2);
+    assert!(test.touch.wakes().is_none());
+    assert!(test.rest(now + REST * 5).is_empty());
+    assert_eq!(test.sent.len(), 2, "it was moved by a hair");
 }
 
 #[test]

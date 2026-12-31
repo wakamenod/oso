@@ -201,7 +201,7 @@ pub(super) const COMMANDS: &[Command] = &[
     },
     Command {
         name: PASTE,
-        doc: "Paste the newest kill, or what another app put on the clipboard, into the device in this window.\n\nWith N, paste the Nth newest kill. It goes on the device's pasteboard, at most 1 MiB, and then the device gets Command-V. It stays on that pasteboard, where any app on the device can ask for it, also when it counts as secret. It runs `xcrun simctl pbcopy`.",
+        doc: "Paste the newest kill, or what another app put on the clipboard, into the device in this window.\n\nWith N, paste the Nth newest kill. It goes on the device's pasteboard, at most 1 MiB, and then the device gets Command-V. It stays on that pasteboard, where any app on the device can ask for it, also when it counts as secret. It runs `xcrun simctl pbcopy`. An Android emulator has a clipboard instead, which the device helper fills, and gets Control-V; any app in front can read it there, and a field may take less of a long text.",
         args: ArgSpec::CountAndClipboard,
         reach: Reach::Person,
         run: paste,
