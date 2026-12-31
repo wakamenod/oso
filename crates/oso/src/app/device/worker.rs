@@ -247,9 +247,9 @@ impl Serving {
     }
 
     /// Asks for `id` to turn on, and says so; how it is then. One that would not may be on by
-    /// now, or turning on: the list says.
+    /// now, or turning on: the list says. A stop ends the wait alone, as the buffer says then.
     fn boot(&self, id: &DeviceId, handle: &Handle) -> Result<Power, String> {
-        let Err(failed) = self.simctl.boot(simulator(id), handle) else {
+        let Err(failed) = self.simctl.boot_whole(simulator(id), handle) else {
             (self.tell)(Told::TurnedOn(id.clone()));
             return Ok(Power::Booting);
         };

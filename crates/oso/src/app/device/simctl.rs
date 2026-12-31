@@ -99,6 +99,8 @@ impl std::fmt::Display for Failed {
 #[derive(Default)]
 pub(in crate::app) struct Handle {
     stopped: AtomicBool,
+    /// oso's exit ended it.
+    ended: AtomicBool,
     ender: Mutex<Option<Ender>>,
 }
 
@@ -110,6 +112,7 @@ impl Handle {
 
     /// Ends its group at oso's exit, waiting for nothing.
     pub(in crate::app) fn end(&self) {
+        self.ended.store(true, Ordering::SeqCst);
         self.stop();
         let ender = self.ender.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(ender) = &*ender {
@@ -119,6 +122,15 @@ impl Handle {
 
     pub(in crate::app) fn stopped(&self) -> bool {
         self.stopped.load(Ordering::SeqCst)
+    }
+
+    /// Whether a call that `goes_on` though it is stopped, or another, is to end.
+    fn ends(&self, goes_on: bool) -> bool {
+        if goes_on {
+            self.ended.load(Ordering::SeqCst)
+        } else {
+            self.stopped()
+        }
     }
 
     fn runs(&self, ender: Option<Ender>) {
@@ -213,6 +225,17 @@ impl Simctl {
     /// Asks for `udid` to be turned on, which goes on after this returns.
     pub(super) fn boot(&self, udid: &Udid, handle: &Handle) -> Result<(), Failed> {
         self.act(&["boot", udid.as_str()], self.limit, handle)
+    }
+
+    /// [`Self::boot`], for a `handle` that stops the wait alone: only the limit and oso's exit end
+    /// this call.
+    pub(super) fn boot_whole(&self, udid: &Udid, handle: &Handle) -> Result<(), Failed> {
+        let call = Call {
+            goes_on: true,
+            ..Call::new(["boot", udid.as_str()].map(OsString::from).to_vec())
+        };
+        let bounds = (self.limit, Some(MAX_WORDS));
+        judge(self.run(call, bounds, (handle, &mut || {}))?)
     }
 
     /// Waits until `udid` is on, doing `meanwhile` again and again, which may call the others.
@@ -328,7 +351,8 @@ impl Simctl {
         (limit, most): (Duration, Option<usize>),
         (handle, meanwhile): (&Handle, &mut dyn FnMut()),
     ) -> Result<(bool, Vec<u8>), Failed> {
-        if handle.stopped() {
+        let goes_on = call.goes_on;
+        if handle.ends(goes_on) {
             return Err(Failed::Stopped);
         }
         let mut long = self.start(call)?;
@@ -336,7 +360,7 @@ impl Simctl {
         let begun = Instant::now();
         let (mut wrote, mut late, mut over) = (Vec::new(), false, false);
         let status = loop {
-            if handle.stopped() {
+            if handle.ends(goes_on) {
                 long.stop();
             } else if begun.elapsed() >= limit {
                 late = true;
@@ -415,6 +439,8 @@ struct Call {
     stderr: Sink,
     /// The text it reads on its standard input, if it reads any.
     input: Option<Vec<u8>>,
+    /// Whether it goes on once its handle is stopped, until oso's exit.
+    goes_on: bool,
 }
 
 impl Call {
@@ -424,6 +450,7 @@ impl Call {
             args,
             stderr: Sink::Stdout,
             input: None,
+            goes_on: false,
         }
     }
 }

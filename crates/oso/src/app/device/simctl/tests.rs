@@ -159,6 +159,9 @@ fn a_call_ends_at_its_limit_and_when_stopped() {
     stopper.join().unwrap();
     // Stopped before it starts, nothing runs.
     assert_eq!(simctl.boot(&phone(), &handle), Err(Failed::Stopped));
+    // A boot that goes on when it is stopped has its limit too.
+    let failed = scratch.simctl(limit).boot_whole(&phone(), &handle);
+    assert_eq!(failed, Err(Failed::TimedOut(limit)));
 }
 
 /// The text comes on standard input, whole, and in no argument.

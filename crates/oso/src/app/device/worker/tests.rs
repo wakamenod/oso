@@ -74,6 +74,15 @@ impl Fake {
         self.worker.as_mut().unwrap().send(job)
     }
 
+    /// Waits until a call has written `file`.
+    fn waits_for(&self, file: &str) {
+        let begun = std::time::Instant::now();
+        while !self.dir.join(file).exists() {
+            assert!(begun.elapsed() < LONG);
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+
     fn told(&self) -> Told {
         self.told.recv_timeout(LONG).unwrap()
     }
@@ -163,6 +172,44 @@ fn a_stopped_wait_leaves_the_boot_and_one_that_is_on_already_is_not_osos() {
 }
 
 #[test]
+fn a_wait_stopped_while_the_boot_is_asked_for_leaves_the_boot() {
+    let mut fake = Fake::new("asked");
+    fake.does("boot", r#"while [ ! -f "$at/asked" ]; do sleep 0.05; done"#);
+    let boot = fake.send(Job::Boot(phone()));
+    fake.waits_for("calls");
+    boot.stop();
+    boot.stop();
+    // As `k` asks for once it stopped the wait.
+    fake.send(Job::ShutDown(phone()));
+    fake.does("asked", "");
+    let told = fake.told();
+    assert!(matches!(told, Told::TurnedOn(_)), "{told:?}");
+    assert!(matches!(fake.told(), Told::Up(_, Ok(false))));
+    assert!(matches!(fake.told(), Told::Down(_, Ok(()))));
+    assert_eq!(
+        fake.calls(),
+        [format!("boot {PHONE}"), format!("shutdown {PHONE}")]
+    );
+}
+
+#[test]
+fn an_exit_ends_the_boot_asked_for_and_starts_none() {
+    let mut fake = Fake::new("exit");
+    fake.does("boot", r#"echo $$ > "$at/pid"; exec sleep 60"#);
+    fake.send(Job::Boot(phone()));
+    fake.waits_for("pid");
+    fake.send(Job::Boot(phone()));
+    let begun = std::time::Instant::now();
+    fake.worker.take().unwrap().leave();
+    for _ in 0..2 {
+        let told = fake.told();
+        assert!(matches!(told, Told::Up(_, Err(_))), "{told:?}");
+    }
+    assert!(begun.elapsed() < LONG / 2);
+    assert_eq!(fake.calls(), [format!("boot {PHONE}")]);
+}
+
+#[test]
 fn a_still_comes_open_and_its_file_is_gone() {
     let mut fake = Fake::new("still");
     fake.does("still", "picture");
@@ -238,11 +285,8 @@ fn an_exit_ends_a_wait_at_once() {
     fake.does("bootstatus", r#"echo $$ > "$at/pid"; exec sleep 60"#);
     fake.send(Job::Boot(phone()));
     assert!(matches!(fake.told(), Told::TurnedOn(_)));
+    fake.waits_for("pid");
     let begun = std::time::Instant::now();
-    while !fake.dir.join("pid").exists() {
-        assert!(begun.elapsed() < LONG);
-        std::thread::sleep(Duration::from_millis(10));
-    }
     fake.worker.take().unwrap().leave();
     assert!(begun.elapsed() < LONG / 2);
 }
