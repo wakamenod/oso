@@ -15,7 +15,9 @@
 (type_family name: (_) @name) @definition.type
 (data_family name: (_) @name) @definition.type
 (class name: (_) @name) @definition.interface
-(instance name: (_) @name patterns: (_)? @name) @definition.implementation
+; Of a class with parameters and of one with none: each part of the query is asked for itself.
+(instance name: (_) @name patterns: (_) @name) @definition.implementation
+(instance name: (_) @name !patterns) @definition.implementation
 
 (signature) @definition.function
 (function) @definition.function

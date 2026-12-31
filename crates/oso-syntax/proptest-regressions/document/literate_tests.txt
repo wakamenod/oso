@@ -5,3 +5,4 @@
 # It is recommended to check this file in to source control so that
 # everyone who runs the test benefits from these saved cases.
 cc 9a8db220380a4426198ecc1e99fbdae24f8c151ec7f52d6a322c68ffe2f9eae3 # shrinks to edits = [(147, 7, "\\end{code}\n"), (0, 6, "f"), (143, 0, "f")]
+cc 88f37d1053e484dea857454371152acac62dc44ee6fe90e703e19cc7035a7080 # shrinks to edits = [(19, 1, "\n"), (1, 1, "> "), (99, 0, "\n"), (47, 7, " ")]

@@ -101,6 +101,7 @@ impl Document {
         // The Haskell function found last: its other nodes give it again.
         let mut joined = 0..0;
         let beside = piece.clone();
+        let code_end = haskell::code_end(&self.text, tree);
         let outcome = run_by_match(
             &prepared.query,
             tree,
@@ -112,8 +113,8 @@ impl Document {
                     && let Some(node) = haskell::declaration(captures)
                 {
                     let again = joined.start <= node.start_byte()
-                        && haskell::end_of(&self.text, node) <= joined.end;
-                    if !again && let Some(defun) = haskell::function(&self.text, node) {
+                        && haskell::end_of(&self.text, code_end, node) <= joined.end;
+                    if !again && let Some(defun) = haskell::function(&self.text, code_end, node) {
                         joined = defun.range.clone();
                         found.push((defun, pattern));
                     }
@@ -129,7 +130,7 @@ impl Document {
                     let kind = (*prepared.kinds.get(capture.index as usize)?)?;
                     let node = capture.node;
                     let end = if language == Language::Haskell {
-                        haskell::end_of(&self.text, node)
+                        haskell::end_of(&self.text, code_end, node)
                     } else {
                         end_of(node)
                     };
@@ -155,7 +156,7 @@ impl Document {
             Some(_) => return Ok(Some(Vec::new())),
         }
         if language == Language::Haskell {
-            let beside = haskell::beside(&self.text, tree.root_node(), &beside);
+            let beside = haskell::beside(&self.text, code_end, tree.root_node(), &beside);
             found.extend(beside.into_iter().map(|defun| (defun, 0)));
         }
         found.sort_by(|(a, first), (b, second)| {

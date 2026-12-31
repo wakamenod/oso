@@ -7,13 +7,15 @@
 //! - Each node finds the whole function, so that a piece that starts in its middle gives it whole.
 //! - What stands between two nodes makes them one function or two, so a piece finds the functions just
 //!   before and after it too, and they take the place of what was where they are ([`reaching_out`]).
+//! - The grammar may read an equation as either of two kinds, `function` or a `bind` by a pattern: both are
+//!   the function's ([`called`]).
 //! - At most [`MOST_EQUATIONS`] of one name are joined, before a node and after it.
 
 use std::ops::Range;
 
 use oso_core::rope::Rope;
 use oso_core::syntax::{Defun, DefunKind};
-use tree_sitter::{Node, QueryCapture, TreeCursor};
+use tree_sitter::{Node, QueryCapture, Tree, TreeCursor};
 
 /// The most nodes passed on one side of a function's node.
 const MOST_EQUATIONS: usize = 1024;
@@ -24,9 +26,16 @@ pub(super) fn declaration<'tree>(captures: &[QueryCapture<'tree>]) -> Option<Nod
     matches!(node.kind(), "signature" | "function" | "bind").then_some(node)
 }
 
+/// Where the code that `tree` was read from ends: with `text`, or in a literate file before the prose after it.
+pub(super) fn code_end(text: &Rope, tree: &Tree) -> usize {
+    let last = tree.included_ranges().last().map(|range| range.end_byte);
+    last.map_or(text.len(), |end| end.min(text.len()))
+}
+
 /// The function that `node`, a signature or an equation, is of; none for one in a `let`, a `where`
 /// or a statement, and for one that names nothing, as `(a, b) = c`.
-pub(super) fn function(text: &Rope, node: Node) -> Option<Defun> {
+/// The code ends at `code_end`.
+pub(super) fn function(text: &Rope, code_end: usize, node: Node) -> Option<Defun> {
     let kind = match node.parent()?.kind() {
         "declarations" => DefunKind::Function,
         "class_declarations" | "instance_declarations" => DefunKind::Method,
@@ -48,17 +57,18 @@ pub(super) fn function(text: &Rope, node: Node) -> Option<Defun> {
     let first = furthest(cursor.clone(), true, same);
     let last = furthest(cursor, false, same);
     Some(Defun {
-        range: first.start_byte()..end_of(text, last),
+        range: first.start_byte()..end_of(text, code_end, last),
         name: self::name(first).unwrap_or(name),
         kind,
     })
 }
 
-/// Where `node`, a definition, ends. If the text ends with it and with a `{-` comment, it ends with the
-/// last thing before that which is no comment and not empty: the grammar takes such a comment for a part
-/// of the block before it or not, by whether a line break ends the text, and an edit can leave either.
-pub(super) fn end_of(text: &Rope, node: Node) -> usize {
-    if node.end_byte() < text.len() {
+/// Where `node`, a definition, ends. If the code, up to `code_end`, ends with it and with a `{-` comment, it
+/// ends with the last thing before that which is no comment and not empty: the grammar takes such a comment
+/// for a part of the block before it or not, by whether a line break ends the text, and an edit can leave
+/// either.
+pub(super) fn end_of(text: &Rope, code_end: usize, node: Node) -> usize {
+    if node.end_byte() < code_end {
         return node.end_byte();
     }
     let mut cursor = node.walk();
@@ -90,7 +100,7 @@ pub(super) fn end_of(text: &Rope, node: Node) -> usize {
 /// the ones next to it: an edit within it may have parted it from them, or them from each other.
 /// A piece may start past the end of all declarations, as the prose after a literate file's last code
 /// does: the last function may have reached into it before the edit.
-pub(super) fn beside(text: &Rope, root: Node, piece: &Range<usize>) -> Vec<Defun> {
+pub(super) fn beside(text: &Rope, code_end: usize, root: Node, piece: &Range<usize>) -> Vec<Defun> {
     let mut found = Vec::new();
     for (at, before) in [(piece.start, true), (piece.end, false)] {
         let mut within = root;
@@ -113,7 +123,7 @@ pub(super) fn beside(text: &Rope, root: Node, piece: &Range<usize>) -> Vec<Defun
                     std::iter::successors(beside, |node| sibling(*node, before))
                         .take(MOST_EQUATIONS)
                         .find(|node| node.is_named() && !node.is_extra())
-                        .and_then(|node| function(text, node)),
+                        .and_then(|node| function(text, code_end, node)),
                 );
             }
             let ended = || {
@@ -133,16 +143,24 @@ pub(super) fn beside(text: &Rope, root: Node, piece: &Range<usize>) -> Vec<Defun
 
 /// Where the functions of `found`, the defuns of `piece`, are that it does not hold whole: `found` takes
 /// the place of what was there too. What stands between one and the piece stays, as a class's other
-/// methods do before the function after it.
+/// methods do before the function after it. Of another definition that starts before the piece it is the
+/// first byte alone: it may have ended before the piece until now, and what is in it stays.
 pub(super) fn reaching_out(
     piece: &Range<usize>,
     found: &[Defun],
 ) -> impl Iterator<Item = Range<usize>> {
     found
         .iter()
-        .filter(|defun| matches!(defun.kind, DefunKind::Function | DefunKind::Method))
-        .map(|defun| defun.range.clone())
-        .filter(|range| range.start < piece.start || piece.end < range.end)
+        .filter(|defun| defun.range.start < piece.start || piece.end < defun.range.end)
+        .filter_map(|defun| match defun.kind {
+            DefunKind::Function | DefunKind::Method => Some(defun.range.clone()),
+            DefunKind::Interface | DefunKind::Implementation | DefunKind::Type
+                if defun.range.start < piece.start =>
+            {
+                Some(defun.range.start..defun.range.start + 1)
+            }
+            _ => None,
+        })
 }
 
 /// The node before `node`, or the one after it.
@@ -201,6 +219,7 @@ fn name(node: Node) -> Option<Range<usize>> {
     let named = match named {
         Some(named) if named.kind() == "binding_list" => named.named_child(0)?,
         Some(named) => named,
+        None if let Some(called) = called(node) => called,
         // `a <+> b = c`, and `(a <+> b) c = d`.
         None => {
             let mut head = node.named_child(0)?;
@@ -217,6 +236,22 @@ fn name(node: Node) -> Option<Range<usize>> {
         "prefix_id" | "infix_id" => named.named_child(0).map(|inner| inner.byte_range()),
         _ => Some(named.byte_range()),
     }
+}
+
+/// The function that `bind`, `f 0 = a` read as a value bound by the pattern `f 0`, is of: the grammar may read an
+/// equation so too. In a pattern that is one, a constructor stands first.
+fn called(bind: Node<'_>) -> Option<Node<'_>> {
+    let mut called = bind.child_by_field_name("pattern")?;
+    if called.kind() != "apply" {
+        return None;
+    }
+    for _ in 0..MOST_EQUATIONS {
+        if called.kind() != "apply" {
+            break;
+        }
+        called = called.child_by_field_name("function")?;
+    }
+    (called.kind() == "variable").then_some(called)
 }
 
 /// The text's bytes in `range`.

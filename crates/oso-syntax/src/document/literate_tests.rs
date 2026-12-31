@@ -142,10 +142,41 @@ fn a_function_whose_blocks_end_was_broken_and_mended_stays_in_the_outline() {
     edit(&mut document, 143, 1, "");
     assert_eq!(document.text.to_string(), before);
     assert_eq!(defuns(&document), defuns(&read(&before)));
-    assert_eq!(
-        defuns(&document)[1],
-        ("k".to_owned(), "k = do\n".to_owned())
-    );
+    assert_eq!(defuns(&document)[1], ("k".to_owned(), "k = do".to_owned()));
+}
+
+/// What a later run found: the grammar may read `f 0 = g` as either of two kinds, and after these edits, the last two of
+/// which take two others back, it is another than in a fresh read.
+#[test]
+fn an_equation_of_either_kind_stays_in_its_function() {
+    let mut document = read(LITERATE);
+    let edits = [
+        (19, 1, "\n"),
+        (1, 1, "> "),
+        (99, 0, "\n"),
+        (47, 7, " "),
+        (47, 1, "-> T\n\nw"),
+        (99, 1, ""),
+    ];
+    for (at, len, with) in edits {
+        edit(&mut document, at, len, with);
+    }
+    let found = defuns(&document);
+    assert_eq!(found, defuns(&read(&document.text.to_string())));
+    let (name, f) = &found[0];
+    assert!(name == "f" && f.ends_with("h = n"), "{found:?}");
+}
+
+/// The grammar takes a comment with no end for a part of the class before it or not, and an edit can leave either; the
+/// code ends before the text does.
+#[test]
+fn a_comment_with_no_end_is_no_part_of_the_class_before_it() {
+    let mut document = read(">class A where f::a\n\n\n>\n");
+    edit(&mut document, 19, 0, "{-");
+    edit(&mut document, 23, 5, "\\end{code}\n");
+    let found = defuns(&document);
+    assert_eq!(found, defuns(&read(&document.text.to_string())));
+    assert_eq!(found[0], ("A".to_owned(), "class A where f::a".to_owned()));
 }
 
 /// Edits give the colours and the outline that reading the text anew gives, where no tree holds an error: with one,
