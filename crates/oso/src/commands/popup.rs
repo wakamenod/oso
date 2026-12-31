@@ -38,7 +38,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "completion-popup-insert-or-next",
-        doc: "Insert the completion popup's selected item, as `completion-popup-insert` does.\n\nWhile you fill in what a completion put in, an item you typed whole only closes the popup, and the cursor goes on to the next place to fill in.",
+        doc: "Insert the completion popup's selected item, as `completion-popup-insert` does.\n\nWhile you fill in what a completion put in, it leaves what you typed, closes the popup and goes on to the next place to fill in, until you move in the list.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: insert_or_next,

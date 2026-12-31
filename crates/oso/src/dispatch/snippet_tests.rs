@@ -215,10 +215,29 @@ fn the_popup_s_keys_come_first_while_it_is_open() {
     send(&mut d, &mut editor, "C-g");
     assert!(editor.completion_popup().is_none() && editor.snippet_filling());
     offer(&mut editor, "twice", &["int x"]);
-    send(&mut d, &mut editor, "TAB TAB TAB");
+    // Moved in the list, here round to its one row, so that `TAB` puts it in.
+    send(&mut d, &mut editor, "C-n TAB TAB TAB");
     assert_eq!(text(&editor), "add(twice(int x), char *b);\n");
     let range = editor.window().selections.primary().range();
     assert_eq!(&text(&editor)[range], "char *b", "past the call, and on");
+}
+
+/// TAB leaves what is typed and goes on (the author, 2026-12-31).
+#[test]
+fn tab_with_the_list_open_goes_on_and_ret_puts_the_row_in() {
+    for (keys, after) in [
+        ("TAB", "add(in, char *b);\n"),
+        ("RET", "add(int, char *b);\n"),
+        ("C-n TAB", "add(int8_t, char *b);\n"),
+        ("C-n C-p TAB", "add(int, char *b);\n"),
+    ] {
+        let (mut d, mut editor) = called();
+        send(&mut d, &mut editor, "i n");
+        offer_names(&mut editor, &["int", "int8_t"]);
+        send(&mut d, &mut editor, keys);
+        assert_eq!(text(&editor), after, "{keys}");
+        assert!(editor.snippet_filling(), "{keys}");
+    }
 }
 
 /// TAB on a row typed whole goes on (the author, 2026-12-30); `RET` puts it in and stays.

@@ -282,3 +282,15 @@ yes to the settings this needs (2026-12-31): [ADR 0343](0343-dart-and-flutter.md
 
 ty 1.5.0 can send `len($0)`, with a setting. It does so for a function that takes nothing too, and where only the name is wanted, so the author chose the
 name alone, as before.
+
+### `TAB` with the list open over an argument (the author, 2026-12-31)
+
+Amends step 2b's "`TAB` on a row that would change nothing", under which any other row went in.
+
+- **What is typed stays, and `TAB` goes to the next argument,** unless the person moved in the list, with `C-n`, `C-p` or the wheel, back to
+  the first row too. Then `TAB` puts the row in. A word typed on since counts as not moved. `RET` always puts the row in.
+- **The price:** the first row takes `RET`, or `C-n` `C-p` `TAB`.
+- **The edits besides its own** of a first row typed whole, such as a `use` line, are still made as `TAB` goes on.
+- **The list's last row says what `TAB` does,** before `M-RET name only`: `TAB next`, and `TAB insert` once the person moved. It is there as long as an
+  argument is filled in, so that moving does not change the list's size. Where both do not fit, `TAB`'s alone is there.
+- **With nothing being filled in** `TAB` puts the row in, as before.

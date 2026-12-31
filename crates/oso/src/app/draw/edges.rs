@@ -72,6 +72,9 @@ pub(super) struct EdgeKeys {
     picture: Option<PictureSays>,
     /// The key that puts in the name alone of the completion popup's selected row, while it has one.
     name_alone: Option<String>,
+    /// The key that goes on to the next place to fill in or puts in the popup's row, and which of them it
+    /// does, while the popup is open over such a place.
+    tab: Option<(String, &'static str)>,
 }
 
 /// What a space's list of pull requests shows (ADR 0243), by which its edge's keys are dim and
@@ -130,6 +133,11 @@ impl EdgeKeys {
         self.name_alone = (editor.completion_popup_names())
             .then(|| dispatcher.edge_key(editor, "M-RET", "completion-popup-insert-name"))
             .flatten();
+        let on = editor.completion_popup_tab_goes_on();
+        self.tab = (editor.completion_popup().is_some() && editor.snippet_filling())
+            .then(|| dispatcher.edge_key(editor, "TAB", "completion-popup-insert-or-next"))
+            .flatten()
+            .map(|key| (key, if on { "next" } else { "insert" }));
         let typed_in = editor.current().0.buffer();
         if editor.review_of(typed_in).is_none() {
             self.review = None;
@@ -162,9 +170,14 @@ impl EdgeKeys {
         }
     }
 
-    /// The key the completion popup's edge names, for its selected row's name alone (ADR 0379).
-    pub(super) fn name_alone(&self) -> Option<&str> {
-        self.name_alone.as_deref()
+    /// The keys the completion popup's edge names, and what they do (ADR 0379): the one that goes on to the
+    /// next place to fill in or puts in the row, and the one for its selected row's name alone.
+    pub(super) fn popup(&self) -> [Option<(&str, &'static str)>; 2] {
+        let tab = self.tab.as_ref().map(|(key, does)| (key.as_str(), *does));
+        [
+            tab,
+            self.name_alone.as_deref().map(|key| (key, "name only")),
+        ]
     }
 
     /// The key the header of the review the person types in names for the list of its keys.
