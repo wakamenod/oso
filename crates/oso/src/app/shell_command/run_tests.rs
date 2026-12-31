@@ -17,6 +17,11 @@ use crate::app::shell_command::text::End;
 use crate::git::TrustedRoot;
 use crate::terminal::shell;
 
+#[path = "dune_tests.rs"]
+mod dune;
+#[path = "quit_tests.rs"]
+mod quit;
+
 fn step(program: &'static str, words: &[&str]) -> Box<Step> {
     let words = words.iter().map(|word| (*word).to_owned()).collect();
     Box::new(Step { program, words })
@@ -466,7 +471,8 @@ exec /bin/bash -c '
 
 #[test]
 fn only_swift_is_stopped_as_swift() {
-    use super::is_swift;
+    use super::is_called;
+    let is_swift = |program: &Program| is_called("swift", program);
     for name in ["swift", "/usr/bin/swift"] {
         assert!(is_swift(&Program::Own(name.into())), "{name}");
     }

@@ -744,7 +744,7 @@ features beyond the browser (T11).
   server does: by an action the person picked, or by formatting that the person asked for or turned on
   for saves.
 - ocamllsp ([ADR 0378](adr/0378-ocaml.md)), OCaml's server, starts for a trusted project alone, as every server does. **Trusting an OCaml project lets it choose programs:** its own
-  `_opam/bin/ocamllsp` runs before `PATH`'s, and with `_opam/bin` first in its `PATH`. This is the one exception to the rule that oso leaves the project out of a child's `PATH`. So whatever lies
+  `_opam/bin/ocamllsp` runs before `PATH`'s, and with `_opam/bin` first in its `PATH`. This and the `dune` of its builds and tests, below, are the only exceptions to the rule that oso leaves the project out of a child's `PATH`. So whatever lies
   there as `dune`, `ocamlformat` or `ocamlformat-rpc`, or by another name that the server or dune starts, runs with the person's rights, and oso does not check those files.
   - `_opam` and its `bin` must be directories in the root, this user's, that no one else can change, and `ocamllsp` must lead to a regular file inside the root. oso tells this by metadata alone, before each
     start. On Windows, which has no owners to check here, nothing in `_opam` is run. A worktree is not given its main repository's.
@@ -957,10 +957,14 @@ features beyond the browser (T11).
   runs by itself when a file or project opens. On a save nothing runs either, unless the person turned on `run-on-save-mode` for that project,
   below. The log has the number of arguments alone.
   **What a project's own files offer to run** (a justfile's recipes, a makefile's targets, `package.json`'s scripts, and the
-  build and tests of cargo, go, swift, cabal and stack) is listed in `compile`'s prompt only in a trusted project. In another, no file is
+  build and tests of cargo, go, swift, cabal, stack and dune) is listed in `compile`'s prompt only in a trusted project. In another, no file is
   read for it. Only regular files whose real path is under the root are read, off the UI thread, to 1 MiB each. A name is at
   most 100 letters, digits and `_ - . : / @` and never starts with `-`, so it is no option and no variable; others are left
-  out. A row shows just what runs: one of eleven programs, found on `PATH` and never in the project, and its words, with no shell.
+  out. A row shows just what runs: one of twelve programs, found on `PATH` and never in the project, and its words, with no shell.
+  **`dune` alone may be the project's own:** if anything is at `_opam` in the root, it is `_opam/bin/dune`, which runs with `_opam/bin` first in its `PATH`, so the compiler and all else
+  there runs with the person's rights. The row shows that path. It passes the checks of ocamllsp's switch right before each start, or nothing runs. dune is told its root, so that it builds no project around this one.
+  It may fetch packages where the project has a `dune.lock` or turns that on; that was read, not tried. As oso quits, dune is asked to end by `SIGTERM` alone, as it then ends its tests, which are in process groups of their own.
+  So a dune that takes no notice of that would stay, and a test may go on when dune is killed, as by a second stop.
   No row that came from a file is chosen until the person moves to it. The project's trust is looked at again just before the
   program starts, and taking it back stops the run. The same row picked again later, or run by `recompile`, is under the same
   rules; what the person types or edits is theirs, and goes to their shell in any project. `npm`, `pnpm`, `yarn` and `bun` put

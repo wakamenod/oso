@@ -8,7 +8,7 @@
 //!   tests the project's own `.venv` runs, or for a worktree with none its main repository's; and for
 //!   vitest and jest, which are the project's own in `node_modules/.bin`. A project's own `gradlew` or `mvnw` goes before the
 //!   `gradle` or `mvn` of `PATH`. Dart's and Flutter's are of the
-//!   SDK which Dart's server is of (`flutter/find.rs`).
+//!   SDK which Dart's server is of (`flutter/find.rs`). OCaml's `dune` is that of the project's own switch, if it has one.
 //! - The person's own command of `[run]` names its program, on `PATH` or by an absolute path, and never one in
 //!   the project.
 //! - Nothing is passed over in silence. A `.venv` that fails a check, or a main repository that is not
@@ -43,6 +43,9 @@ pub(in crate::app) enum Program {
     Package(Package),
     Wrapper(Wrapper),
     Dart(Dart),
+    /// The `dune` of the project's own switch, `_opam`, which gets that switch's programs first in its `PATH`
+    /// (ADR 0378).
+    Dune,
 }
 
 /// Which program of an SDK runs a package's tests.
@@ -288,7 +291,7 @@ impl Program {
     /// As a person would type it in a directory `depth` below the root.
     pub(super) fn typed(&self, depth: usize) -> String {
         match self {
-            Self::Python(Python::Own) => format!("{}{self}", "../".repeat(depth)),
+            Self::Python(Python::Own) | Self::Dune => format!("{}{self}", "../".repeat(depth)),
             Self::Package(Package { at, name }) => {
                 let up = depth.saturating_sub(at.components().count());
                 format!("{}{BIN}/{name}", "../".repeat(up))
@@ -317,6 +320,10 @@ impl Program {
             Self::Wrapper(Wrapper { name: "mvnw", .. }) | Self::Named("mvn") => {
                 ["JAVA_HOME", "MAVEN_USER_HOME"].map(str::to_owned).to_vec()
             }
+            // Where dune keeps what it built before, and the person's own settings of it.
+            Self::Dune | Self::Named("dune") => ["XDG_CACHE_HOME", "XDG_CONFIG_HOME"]
+                .map(str::to_owned)
+                .to_vec(),
             _ => Vec::new(),
         }
     }
@@ -335,6 +342,7 @@ impl fmt::Display for Program {
             Self::Package(package) => f.write_str(&package.path()),
             Self::Wrapper(wrapper) => f.write_str(&wrapper.path()),
             Self::Dart(dart) => write!(f, "{}", dart.path.display()),
+            Self::Dune => f.write_str("_opam/bin/dune"),
         }
     }
 }

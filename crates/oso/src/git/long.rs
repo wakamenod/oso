@@ -80,6 +80,8 @@ pub(crate) struct Long {
     /// What asks it to stop, and how long it then has before `SIGKILL`.
     ask: Signal,
     grace: Duration,
+    /// Whether quitting oso only asks it to end.
+    only_asked: bool,
     /// When it was asked to stop, and whether `SIGKILL` followed.
     stopping: Option<Instant>,
     killed: bool,
@@ -90,15 +92,20 @@ pub(crate) struct Long {
 
 /// What ends a long run's group from elsewhere, as quitting oso does.
 #[derive(Clone)]
-pub(crate) struct Ender(Arc<Mutex<Child>>);
+pub(crate) struct Ender {
+    child: Arc<Mutex<Child>>,
+    only_asks: bool,
+}
 
 impl Ender {
     /// Sends the run's group `SIGTERM`, then `SIGKILL` at once, so that a hook that ignores the
-    /// first goes too; waits for nothing.
+    /// first goes too; waits for nothing. A run of [`Long::only_asked_to_quit`] gets the first alone.
     pub(crate) fn end(&self) {
-        let mut child = locked(&self.0);
+        let mut child = locked(&self.child);
         let _ = child.signal_group(Signal::Terminate);
-        let _ = child.signal_group(Signal::Kill);
+        if !self.only_asks {
+            let _ = child.signal_group(Signal::Kill);
+        }
     }
 }
 
@@ -153,6 +160,7 @@ impl Long {
             open,
             ask: Signal::Terminate,
             grace: GRACE,
+            only_asked: false,
             stopping: None,
             killed: false,
             exited: None,
@@ -307,6 +315,12 @@ impl Long {
         (self.ask, self.grace) = (ask, grace);
     }
 
+    /// Has quitting oso send `SIGTERM` alone, for a program that then ends at once what it started in other groups,
+    /// which a `SIGKILL` right behind would leave (ADR 0361, step 10a).
+    pub(crate) fn only_asked_to_quit(&mut self) {
+        self.only_asked = true;
+    }
+
     /// Asks the run to stop: `SIGTERM` to its group now, or what [`Long::stops_by`] says, and `SIGKILL`
     /// once git has ended or [`GRACE`] has passed, as [`Long::next`] is called.
     pub(crate) fn stop(&mut self) {
@@ -341,7 +355,10 @@ impl Long {
 
     /// What ends the run's group from elsewhere.
     pub(crate) fn ender(&self) -> Ender {
-        Ender(Arc::clone(&self.child))
+        Ender {
+            child: Arc::clone(&self.child),
+            only_asks: self.only_asked,
+        }
     }
 }
 

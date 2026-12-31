@@ -685,6 +685,25 @@ Built on 2026-12-31. The design was shown to the author, who agreed to it that d
   a person who does not see it would not know that a save runs code.
 - **Trust taken back turns it off,** and trust given again does not turn it on. `oso-restart` does not hand it over.
 
+## Step 10a, as built: an OCaml project's builds
+
+Built on 2026-12-31 from trials of dune 3.25.0 and OCaml 5.5.2 on a Mac, in a sandbox with no network, and from dune's source.
+
+- **`compile`'s prompt lists `dune build --root .` and `dune test --root .`** in a trusted project, for the outermost directory above the file with a `dune-workspace`, else with a `dune-project`, but none above the project's root.
+- **`--root .` is always there.** dune itself takes the outermost directory up to `/`. In a worktree inside its main repository that is the main one, which it would build and test in the worktree's place.
+- **The `dune` is that of the project's own switch,** `_opam/bin/dune`, with `_opam/bin` first in its `PATH`, by ADR 0378's checks (the author, 2026-12-31). If something is at `_opam` and fails a check, nothing runs and oso
+  says why, as another compiler's tests can say what is not so. With nothing there it is `PATH`'s.
+- **`dune` gets `XDG_CACHE_HOME` and `XDG_CONFIG_HOME`** besides what any command gets, as its cache and the person's settings are there.
+- **The compiler's errors:** `File "a.ml", line 3, characters 8-13:`, or `lines 3-5`, whose first line counts. A line below the code it shows says `Error`, `Warning` or `Alert`; the last two are warnings. The places of `Expected declaration` and the like are
+  notes. Nothing in the code shown is a place.
+- **A place in a `dune` file with no such word** is a note. dune names there the rule of a test that failed, above what the test wrote.
+- **As oso quits, dune gets `SIGTERM` alone,** with no `SIGKILL` right behind it. It starts each test in a process group of its own, and on `SIGTERM` it ended them within 0.2 s, also one that ignored the signal. With `SIGKILL` at once such a
+  test went on (both tried). A stop by the person waits 5 s before `SIGKILL`, as for any command.
+- **What can stay:** a dune that takes no notice of `SIGTERM` as oso quits, with its tests; and a test that hangs, where a second stop kills dune before dune ended it.
+- **Not tried:** Linux and Windows, and a dune that fetches packages.
+- **A place whose word comes in a later piece of the output** stays an error's. The compiler writes both at once.
+- **dune's `Entering directory`** tells where its paths are from, as `make`'s does.
+
 ## Changes to accepted ADRs
 
 Each holds from the step that builds it.

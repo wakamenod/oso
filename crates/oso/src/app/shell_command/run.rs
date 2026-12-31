@@ -41,6 +41,7 @@ use crate::app::runs::program::{PYTHON, Program, outside};
 use crate::app::runs::read::{Reader, split_front};
 use crate::app::runs::results::{self, TestTool};
 use crate::app::runs::{Results, Step};
+use crate::app::servers::of_switch;
 use crate::app::{UserEvent, Waker};
 use crate::git::{Ender, Long, Next, TrustedRoot};
 use crate::terminal::hosted::find_shell;
@@ -170,7 +171,7 @@ pub(in crate::app) struct Shared {
 }
 
 impl Shared {
-    /// Ends the command's group, `SIGTERM` then `SIGKILL` at once, waiting for nothing; a
+    /// Ends the command's group, `SIGTERM` then `SIGKILL` at once, but dune's by the first alone, waiting for nothing; a
     /// command that has not started yet is ended as it starts.
     pub(in crate::app) fn end(&self) {
         let ender = self.ender.lock().unwrap_or_else(PoisonError::into_inner);
@@ -227,11 +228,11 @@ pub(in crate::app) fn run(
 
 /// Starts `what`, which oso ends from now on as it quits, or at once if it already does.
 fn begin(start: &Start, what: &What, shared: &Shared) -> Result<Long, String> {
-    let mut long = spawn(start, what)?;
+    let long = spawn(start, what)?;
     let mut ender = shared.ender.lock().unwrap_or_else(PoisonError::into_inner);
-    *ender = Some(long.ender());
+    let ends = ender.insert(long.ender());
     if shared.ending.load(Ordering::SeqCst) {
-        long.kill();
+        ends.end();
     }
     Ok(long)
 }
@@ -421,6 +422,7 @@ fn program(what: &What, shell: Executable) -> Result<(Executable, Vec<OsString>)
                 Program::Package(package) => package.executable(trust.path())?,
                 Program::Wrapper(wrapper) => wrapper.executable(trust.path())?,
                 Program::Dart(dart) => dart.executable(trust.path(), trusted)?,
+                Program::Dune => of_switch(trust.path(), "dune")?,
                 Program::Python(python) => match python.executable(trust.path(), trusted)? {
                     Some(program) => program,
                     None => trusted_program(PYTHON, trust)?,
@@ -515,20 +517,26 @@ fn spawn(start: &Start, what: &What) -> Result<Long, String> {
     })
     .map_err(|e| e.to_string())?;
     let mut long = Long::adopt(child, None).map_err(|e| e.to_string())?;
-    if let What::Named { program, .. } = what
-        && is_swift(program)
-    {
-        long.stops_by(Signal::Interrupt, SWIFT_GRACE);
+    if let What::Named { program, .. } = what {
+        // `swift test` runs the tests in a process group of their own, which a signal to the run's does not reach,
+        // and ends that one itself on `SIGINT` alone.
+        if is_called("swift", program) {
+            long.stops_by(Signal::Interrupt, SWIFT_GRACE);
+        }
+        // So does dune, but on `SIGTERM`, and within 0.2 s.
+        if is_called("dune", program) {
+            long.only_asked_to_quit();
+        }
     }
     Ok(long)
 }
 
-/// Whether `program` is `swift`, by its name. `swift test` runs the tests in a process group of their own,
-/// which a signal to the run's does not reach, and ends that one itself on `SIGINT` alone.
-fn is_swift(program: &Program) -> bool {
+/// Whether `program` is `tool`, by its name.
+fn is_called(tool: &str, program: &Program) -> bool {
     match program {
-        Program::Named(name) => *name == "swift",
-        Program::Own(own) => Path::new(own).file_name() == Some(OsStr::new("swift")),
+        Program::Named(name) => *name == tool,
+        Program::Own(own) => Path::new(own).file_name() == Some(OsStr::new(tool)),
+        Program::Dune => tool == "dune",
         Program::Python(_) | Program::Package(_) | Program::Wrapper(_) | Program::Dart(_) => false,
     }
 }

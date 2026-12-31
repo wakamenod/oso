@@ -1,8 +1,8 @@
 # 0047. Process spawning and the restart handoff
 
 - Status: Accepted, amended by 0090, 0120, 0122, 0206, 0261 (a child's standard error may
-  join its standard output's pipe, `Sink::Stdout`) and 0378 (one server's own directory in a
-  trusted project comes first in its `PATH`)
+  join its standard output's pipe, `Sink::Stdout`) and 0378 (the programs' directory of a trusted
+  project's own OCaml switch comes first in the `PATH` of its server, and of the `dune` of its builds and tests)
 - Date: 2026-11-04
 
 ## Context

@@ -13,8 +13,8 @@ use super::{Dart, Package, Program, Python, SdkTool, Wrapper};
 
 /// oso's own names of programs on `PATH`.
 const NAMES: &[&str] = &[
-    "bun", "bundle", "cabal", "cargo", "cmake", "go", "gradle", "just", "make", "mvn", "node",
-    "npm", "pnpm", "rake", "rspec", "ruby", "stack", "swift", "yarn",
+    "bun", "bundle", "cabal", "cargo", "cmake", "dune", "go", "gradle", "just", "make", "mvn",
+    "node", "npm", "pnpm", "rake", "rspec", "ruby", "stack", "swift", "yarn",
 ];
 /// The programs of packages in `node_modules/.bin`.
 const PACKAGES: &[&str] = &["jest", "vitest"];
@@ -41,7 +41,7 @@ impl Program {
             Self::Named(name) => known(NAMES, name).is_some(),
             Self::Package(package) => known(PACKAGES, package.name).is_some(),
             Self::Wrapper(wrapper) => known(WRAPPERS, wrapper.name).is_some(),
-            Self::Own(_) | Self::Python(_) | Self::Dart(_) => true,
+            Self::Own(_) | Self::Python(_) | Self::Dart(_) | Self::Dune => true,
         }
     }
 
@@ -61,6 +61,7 @@ impl Program {
                 let name = known(WRAPPERS, name)?.to_owned();
                 vec!["wrapper".to_owned(), said(at)?, name]
             }
+            Self::Dune => vec!["switch-dune".to_owned()],
             Self::Dart(dart) => {
                 let tool = match dart.tool {
                     SdkTool::Dart => "dart",
@@ -92,6 +93,7 @@ impl Program {
             ["venv"] => Self::Python(Python::Own),
             ["main-venv", main] => Self::Python(Python::Main(absolute(main)?)),
             ["python"] => Self::Python(Python::OnPath),
+            ["switch-dune"] => Self::Dune,
             ["package", at, name] => Self::Package(Package {
                 at: below(at)?,
                 name: known(PACKAGES, name)?,
@@ -148,6 +150,7 @@ mod tests {
             Program::Python(Python::Own),
             Program::Python(Python::Main("/w/main".into())),
             Program::Python(Python::OnPath),
+            Program::Dune,
             Program::Package(Package {
                 at: "web/a".into(),
                 name: "jest",
@@ -190,6 +193,7 @@ mod tests {
             &["dart", "/bin/dart", "/w", "sdk"],
             &["dart", "/bin/dart", "/w"],
             &["gradle", "x"],
+            &["switch-dune", "ocamlc"],
         ] {
             let words: Vec<String> = words.iter().map(|word| (*word).to_owned()).collect();
             assert_eq!(Program::carried(&words), None, "{words:?}");

@@ -9,7 +9,7 @@
 //!   backtrace's calls are notes, as the panic's own line has named its place.
 //! - Of one trace, the first [`MAX_CALLS`] calls count, but all of Python's, whose last counts
 //!   most.
-//! - **A directory** is what `make` or `ninja` said it enters, until it leaves it.
+//! - **A directory** is what `make`, `ninja` or dune said it enters, until it leaves it.
 
 use std::sync::Arc;
 
@@ -95,15 +95,23 @@ impl Told {
         })
     }
 
-    /// Notes a directory that `make` or `ninja` says it enters or leaves.
+    /// Notes a directory that `make`, `ninja` or dune says it enters or leaves.
     fn moves(&mut self, words: &str) {
+        // dune says no name of its own before it.
+        if words.starts_with("Entering directory '") || words.starts_with("Leaving directory '") {
+            self.moved(words);
+            return;
+        }
         let Some((tool, said)) = words.split_once(": ") else {
             return;
         };
         let tool = tool.split('[').next().unwrap_or(tool);
-        if !(tool.ends_with("make") || tool == "ninja") {
-            return;
+        if tool.ends_with("make") || tool == "ninja" {
+            self.moved(said);
         }
+    }
+
+    fn moved(&mut self, said: &str) {
         if let Some(named) = said.strip_prefix("Entering directory ") {
             let named = named.trim_matches(['`', '\'', '"', '‘', '’', '\r']);
             if self.directories.len() < MAX_DIRECTORIES {

@@ -210,3 +210,26 @@ fn a_directory_that_path_cannot_name_is_not_used() {
     );
     fs::remove_dir_all(root).unwrap();
 }
+
+/// The `dune` of builds and tests is judged as the server is, with no other in its place.
+#[test]
+fn the_switch_s_dune_starts_with_its_directory_first_or_not_at_all() {
+    let root = project("dune");
+    assert!(!has_switch(&root));
+    program_at(&root.join("_opam/bin/dune"));
+    assert!(has_switch(&root));
+    let found = of_switch(&root, "dune").unwrap();
+    let path = root.join("_opam/bin/dune");
+    assert_eq!(found.path(), path);
+    assert_ne!(found, Executable::absolute(&path).unwrap());
+
+    fs::rename(root.join("_opam"), root.join("kept")).unwrap();
+    symlink("/nowhere", root.join("_opam")).unwrap();
+    assert!(has_switch(&root), "a link that leads nowhere is one too");
+    let why = of_switch(&root, "dune").unwrap_err();
+    assert_eq!(
+        why,
+        "the project's _opam/bin/dune is not used: _opam is no directory"
+    );
+    fs::remove_dir_all(root).unwrap();
+}

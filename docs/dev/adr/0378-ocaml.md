@@ -144,6 +144,12 @@ By rules of oso's own, as other languages have them ([ADR 0115](0115-indentation
   - **A compile-time program that never ends** stops all answers, and they do not come back when the text is right again. `lsp-restart` then helps, but only once the text is right. This was tried in oso too, on 2026-12-31.
   - **Formatting a large file** gets no answer if the project's `.ocamlformat` asks for another version of `ocamlformat` than is installed. oso gives up after 30 s, and hover works meanwhile. In a small file the server says what is wrong.
 
+## Step 5a: builds (2026-12-31)
+
+- **The switch's `dune` runs a trusted project's builds and tests,** with `_opam/bin` first in its `PATH`, as the server has it (the author, 2026-12-31). It is checked as `ocamllsp` is, right before each start. Still no caller can name a directory, and only these
+  two programs are started so.
+- Unlike the server's, a switch that fails a check has no other in its place. ADR 0361, step 10a, has the rest.
+
 ## Step 6 as built: dune's files (2026-12-31)
 
 - **`Mode::Dune`** is for `dune`, `dune-project`, `dune-workspace`, that with an ending of the project's own (`dune-workspace.dev`), `dune.inc` and `*.dune`. `dune-mode` sets it by hand (reach `Look`).

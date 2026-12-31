@@ -66,6 +66,7 @@ mod maven;
 mod moved;
 mod named;
 mod node;
+mod ocaml;
 mod offered;
 mod on_save;
 mod own;
