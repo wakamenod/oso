@@ -1,6 +1,6 @@
 # 0138. Language servers
 
-- Status: Accepted, amended by 0147, 0157, 0164, 0190, 0192, 0233, 0236, 0238, 0260, 0269, 0295, 0299, 0316, 0326 (the error's red), 0335 (smerge-mode's keys above the `lsp` layer's; faded text on the headers' band), 0343 (Dart's server, from an SDK that a link in the project names), 0346 (Swift's server: its settings, files changed on disk, and binding an Xcode project), 0347 (Python's server, from the project's `.venv` first, and a second one beside it), 0348 (SQL's server, and no built-in entry that connects to a database), 0349 (servers for Justfiles and Dockerfiles, a command oso asks about and runs itself, and places where completion is not asked for), 0350 (one more tool for agents, `outline`, which needs no server), 0351 (how a description's Markdown looks), 0356 (Java's server: directories that oso makes and removes for it, and `jdt:` URIs), 0359 (Kotlin's server: one directory for a project, and an import that oso asks for), 0361 (`M-g n` and `M-g p` go by a failed run's errors), 0365 (`M-.` goes on from an interface's method to its implementation), 0366 (PHP's server, which runs the project's own tools), 0362 (XML's server, which fetches nothing), 0375 (Haskell's server, which runs the project's code), 0368 (`M-s o` in the list of places), 0379 (snippets in completion, which reverses question 22's answer) and 0383 (`C-M-i` in every buffer, and a list with no server); "A trigger character asks again, as amended" (2026-12-13); "A jump that wraps says the line, as amended" (2026-12-21); "A TypeScript before 7 never runs `tsc --lsp`, as amended" (2026-12-22); "An answer of `diagnostics` has at most 40 KiB of entries, as amended" (2026-12-24)
+- Status: Accepted, amended by 0147, 0157, 0164, 0190, 0192, 0233, 0236, 0238, 0260, 0269, 0295, 0299, 0316, 0326 (the error's red), 0335 (smerge-mode's keys above the `lsp` layer's; faded text on the headers' band), 0343 (Dart's server, from an SDK that a link in the project names), 0346 (Swift's server: its settings, files changed on disk, and binding an Xcode project), 0347 (Python's server, from the project's `.venv` first, and a second one beside it), 0348 (SQL's server, and no built-in entry that connects to a database), 0349 (servers for Justfiles and Dockerfiles, a command oso asks about and runs itself, and places where completion is not asked for), 0350 (one more tool for agents, `outline`, which needs no server), 0351 (how a description's Markdown looks), 0356 (Java's server: directories that oso makes and removes for it, and `jdt:` URIs), 0359 (Kotlin's server: one directory for a project, and an import that oso asks for), 0361 (`M-g n` and `M-g p` go by a failed run's errors), 0365 (`M-.` goes on from an interface's method to its implementation), 0366 (PHP's server, which runs the project's own tools), 0362 (XML's server, which fetches nothing), 0375 (Haskell's server, which runs the project's code), 0368 (`M-s o` in the list of places), 0379 (snippets in completion, which reverses question 22's answer) and 0383 (`C-M-i` in every buffer, and a list with no server); "A trigger character asks again, as amended" (2026-12-13); "`M-,` goes back in every buffer, as amended" (2026-12-31); "A jump that wraps says the line, as amended" (2026-12-21); "A TypeScript before 7 never runs `tsc --lsp`, as amended" (2026-12-22); "An answer of `diagnostics` has at most 40 KiB of entries, as amended" (2026-12-24)
 - Date: 2026-11-15
 
 ## Context
@@ -531,11 +531,12 @@ Every bound lives in `oso-lsp`'s `limits`:
   | `C-c C-d`, `C-h .` | `lsp-describe-at-point` |
   | `C-c C-r` | `lsp-code-actions` (step 13) |
 
-- **`M-,` is `lsp-go-back` only there.** In every other buffer it stays `previous-buffer`
-  ([ADR 0088](0088-switching-and-killing-buffers.md)), as the author's set-up binds it in buffers
-  with a server only. `M-/` stays `next-buffer` everywhere.
+- **`M-,` is `lsp-go-back` there always.** In every other buffer it is `lsp-go-back` while the window keeps a place back, and else `previous-buffer`
+  ([ADR 0088](0088-switching-and-killing-buffers.md)); `C-M-,` is `lsp-go-forward` there while it keeps one forward (the author, 2026-12-31). `M-/` stays
+  `next-buffer` everywhere. The person's own keys go first, and a terminal's keys are as they were. Places go as `M-,` uses them, with their buffer, with their
+  window, and as oso ends or restarts, however old they are (the author, 2027-01-01).
 - The layer goes when the server stops following the buffer, so a buffer whose server stopped
-  has `M-,` as `previous-buffer` again. A crashed server that starts again keeps it on.
+  has `M-,` as `previous-buffer` again if the window keeps no place. A crashed server that starts again keeps it on.
 - `C-c C-r` is left free for code actions (a later step); step 13 binds it.
 
 ### What agents may do (Q24)
@@ -895,7 +896,7 @@ gains `amended by 0138`.
   modes of step 5, at the same defaults.
 - [ADR 0088](0088-switching-and-killing-buffers.md), "`previous-buffer` on `M-,`": in a buffer a
   language server follows, `M-,` is `lsp-go-back`, through the `lsp` minor mode layer. Everywhere
-  else it is still `previous-buffer`.
+  else it is so while the window keeps a place back, and still `previous-buffer` with none.
 - [ADR 0053](0053-edit-core.md), "An edit with no group open is a step of its own": and the
   edits besides a completion's own that its resolve gives after the insert join the insert's
   step afterwards, as `C-x TAB`'s keys' edits join theirs (ADR 0115), if nothing changed since

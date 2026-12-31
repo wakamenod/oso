@@ -177,7 +177,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "lsp-go-back",
-        doc: "Go back to the place the last jump to a definition left, as Emacs's `xref-go-back`.\n\nEach window keeps its own history of 64 places; `lsp-go-forward` goes forward again.",
+        doc: "Go back to the place the last jump left, as Emacs's `xref-go-back`: one to a definition, to an error of a run or to another place that oso went to.\n\nEach window keeps its own history of 64 places, however old; `lsp-go-forward` goes forward again. It is on the key of `previous-buffer` while there is a place to go back to, and always in a buffer that a language server follows.",
         args: ArgSpec::None,
         reach: Reach::Look,
         run: go_back,

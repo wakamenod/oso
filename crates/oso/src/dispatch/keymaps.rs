@@ -24,9 +24,11 @@ use crate::bindings;
 
 use super::session_help::SessionHelp;
 
+mod jumps;
 mod modes;
 mod user;
 
+use jumps::JumpKeys;
 use modes::Modes;
 
 /// Every keymap a dispatcher holds.
@@ -122,6 +124,8 @@ pub(super) struct Keymaps {
     /// `M-.` and `M-?` in a version of a file shown read-only, as a review's side, which no
     /// server follows, so that they say why (ADR 0321).
     pub(super) version: Keymap,
+    /// The keys through the jumps that the selected window keeps (ADR 0088).
+    jumps: JumpKeys,
     /// Every major mode's keymap.
     modes: Modes,
     /// What `session-help` says: session mode's keys, from its keymap (ADR 0132).
@@ -185,6 +189,7 @@ impl Keymaps {
             lsp,
             smerge: bindings::smerge_keymaps(registry),
             version,
+            jumps: JumpKeys::new(registry),
         }
     }
 
@@ -215,7 +220,7 @@ impl Keymaps {
             pdf_searching: _,
             rigid,
             rigid_commands: _,
-            popup: [popup, snippet],
+            popup,
             popup_commands: _,
             self_insert: _,
             keyboard_quit: _,
@@ -229,8 +234,9 @@ impl Keymaps {
             user_session,
             copy_session,
             lsp,
-            smerge: [smerge, smerge_lsp],
+            smerge,
             version,
+            jumps,
             modes,
             session_help: _,
         } = self;
@@ -254,8 +260,6 @@ impl Keymaps {
             page_narrow,
             pdf_search,
             rigid,
-            popup,
-            snippet,
             hover,
             buffer_float,
             reading_float,
@@ -265,11 +269,12 @@ impl Keymaps {
             user_session,
             copy_session,
             lsp,
-            smerge,
-            smerge_lsp,
             version,
         ]
         .into_iter()
+        .chain(popup)
+        .chain(smerge)
+        .chain(jumps.all())
         .chain(modes.all())
     }
 
@@ -454,6 +459,7 @@ impl Keymaps {
             minor,
             major,
             user: self.user(),
+            window: self.jumps.of(editor),
             ..Layers::global(&self.global)
         }
     }

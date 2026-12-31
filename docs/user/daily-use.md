@@ -662,7 +662,8 @@ the project's name: dim while it starts,
 the servers did. `M-x lsp-restart` starts the buffer's server again, `M-x lsp-shutdown` stops it
 until `M-x lsp-start`, and untrusting the project stops it. In a buffer a server follows,
 `M-.` goes to the definition at point, `M-,` goes back, and `C-M-,` forward again; each window
-keeps its own history. Where the definition is an interface's method with no body, a Go interface's, a Rust
+keeps its own history. The two keys go back and forward in every other buffer too, after any jump such as one to an error of a run, but not in a terminal. Once
+there is no place to go back to, `M-,` shows the previous buffer there. To have it always do that, bind it to `previous-buffer` in `[keys.global]`. Where the definition is an interface's method with no body, a Go interface's, a Rust
 trait's, a Swift protocol's, or an abstract one, `M-.` goes on to its implementation. If there are several, a
 list opens with them first, then the method itself. Implementations in test files and in generated files do
 not count, and stand last in the list. `C-u M-.` goes to the method itself. So does `M-.` if only tests implement it, if the

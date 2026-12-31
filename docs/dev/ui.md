@@ -750,7 +750,7 @@ src/main.rs
   killing a modified one. `*Messages*`, `*Emergency Copies*` and `*Agent*` are kept. The window
   then shows the buffer it showed before, or the most recent other one.
 - `M-,` and `M-/` go to the previous and next buffer in the window's order, skipping internal ones,
-  and then through the others, the least recently used first for `M-,`.
+  and then through the others, the least recently used first for `M-,`. While the window keeps a place that a jump left, `M-,` goes back there first.
 - `C-.` lists the mark ring, and the window behind the float shows the selected mark as the
   selection moves, its line in hl-line's face, as `M-s l` shows a match
   ([ADR 0233](adr/0233-previews-in-the-window-behind-as-the-authors-consult.md)).
@@ -1970,7 +1970,7 @@ language it is in ([ADR 0356](adr/0356-java.md), [ADR 0359](adr/0359-kotlin.md))
 - A description, in a class or a file, names where a class is from by words, with no address.
 - The buffer is oso's own, as a review's side is: `C-x b` does not list it, and a restart does not bring it
   back. A class keeps one buffer, and the 64 gone to last stay.
-- Once its server ended, the text stays, `M-,` is `previous-buffer` as in any buffer with no server, and an
+- Once its server ended, the text stays, `M-,` is as in any buffer with no server, and an
   ask says that the server is gone. A new jump from a file makes it work again.
 - An agent reads none. Its `M-.` that leads to a class says so and shows nothing.
 

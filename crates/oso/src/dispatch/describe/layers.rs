@@ -145,6 +145,14 @@ impl Dispatcher {
                 kind: Kind::User,
             });
         }
+        if let Some(keymap) = active.window {
+            layers.push(Layer {
+                keymap,
+                title: "Jumps this window keeps".to_owned(),
+                name: "the jumps this window keeps".to_owned(),
+                kind: Kind::Global,
+            });
+        }
         let (title, name) = self.minor_names(active.global);
         layers.push(Layer {
             keymap: active.global,

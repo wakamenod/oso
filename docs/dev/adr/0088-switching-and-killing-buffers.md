@@ -1,6 +1,6 @@
 # 0088. Switching and killing buffers
 
-- Status: Accepted, amended by 0100, 0112, 0114, 0138, 0148, 0171, 0232, 0233, 0330 and 0076 (the float and its preview have 12 rows, 2026-12-25)
+- Status: Accepted, amended by 0100, 0112, 0114, 0138 (`M-,` goes back from a jump, 2026-12-31), 0148, 0171, 0232, 0233, 0330 and 0076 (the float and its preview have 12 rows, 2026-12-25)
 - Date: 2026-11-08
 
 ## Context
@@ -159,6 +159,8 @@ under [Questions](#questions), which the text below describes. The new public it
   repeating it goes further back, through every buffer: those the window never showed come last, in
   the order they opened. **`next-buffer` on `M-/`** goes the other way, so `M-/` after `M-,` comes
   back. Both land at the buffer's place, as `C-x b` does.
+- **While the window keeps a place that a jump left, `M-,` goes back to it** (`lsp-go-back`), in every buffer (the author, 2026-12-31); with none it is
+  `previous-buffer`. The history is [ADR 0138](0138-language-servers.md)'s.
 - **Internal buffers are skipped:** `C-h e` and `C-h r` reach them.
 - A count goes that many buffers, negative the other way. With one buffer, they say
   `No other buffer`. Inside a prompt they refuse, as `C-x b` does.

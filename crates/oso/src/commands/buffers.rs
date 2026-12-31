@@ -47,7 +47,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "previous-buffer",
-        doc: "Show the buffer this window showed before this one, where it was there.\n\nRepeated, go further back, through every buffer but internal ones such as `*Messages*`. With a count, go that many; negative goes the other way.",
+        doc: "Show the buffer this window showed before this one, where it was there.\n\nRepeated, go further back, through every buffer but internal ones such as `*Messages*`. With a count, go that many; negative goes the other way.\n\nWhile the window keeps a place that a jump left, its key goes back there first, by `lsp-go-back`.",
         args: ArgSpec::Count,
         reach: Reach::Look,
         run: previous_buffer,

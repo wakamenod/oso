@@ -694,6 +694,8 @@ mod indent_tests;
 #[cfg(test)]
 mod isearch_tests;
 #[cfg(test)]
+mod jump_history_tests;
+#[cfg(test)]
 mod jump_tests;
 #[cfg(test)]
 mod kill_tests;
