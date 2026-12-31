@@ -32,6 +32,7 @@ use oso_platform::process::Child;
 
 use super::find;
 use super::pipes::Pipes;
+use super::simulators::Simulator;
 use super::talk::{Heard, Question, Talk};
 use super::tool;
 use super::wire::{self, Lines};
@@ -143,15 +144,15 @@ struct Running {
 enum Awaited {
     /// The one of the emulator of this id.
     Emulator(String),
-    /// The one of this id, a simulator, and its name.
-    Simulator(String, String),
+    /// The one that this is.
+    Simulator(Simulator),
 }
 
 impl Awaited {
     fn is(&self, device: &wire::Device) -> bool {
         match self {
             Self::Emulator(id) => device.emulator.as_ref() == Some(id),
-            Self::Simulator(id, _) => device.id == *id,
+            Self::Simulator(simulator) => simulator.is(device),
         }
     }
 
@@ -159,7 +160,9 @@ impl Awaited {
     fn late(&self) -> String {
         match self {
             Self::Emulator(_) => "The emulator did not come up".into(),
-            Self::Simulator(_, name) => format!("{name} is on, but Flutter does not list it"),
+            Self::Simulator(Simulator { name, .. }) => {
+                format!("{name} is on, but Flutter does not list it")
+            }
         }
     }
 }
@@ -261,10 +264,9 @@ impl Keeper {
             Job::Await {
                 number,
                 trust,
-                device,
-                name,
+                simulator,
             } => {
-                let awaited = Awaited::Simulator(device, name);
+                let awaited = Awaited::Simulator(simulator);
                 let asked = (trust.check()).and_then(|()| {
                     self.launch(number, awaited, self.times.listed, Question::Devices)
                 });

@@ -608,6 +608,8 @@ choosing that opens Device Hub.
   Flutter does not list yet, each with its system and `on` or `off`. Two of one name show their systems, and their
   UDIDs where that is not enough. Flutter's row stays only when `simctl` gives no list, or no simulator is there. Android
   emulators, real devices, macOS and the web are as before.
+  An Android emulator that oso knows has such a row and is started in the pane too since ([ADR
+  0380](0380-an-android-emulator-in-the-device-pane.md), step 6).
 - **One that is off is turned on in the pane,** as by `device-open`: in the other window, with the same limit, and the
   same question before oso shuts it down. With no room for a window, nothing is turned on. It becomes the package's
   device once Flutter lists it.

@@ -993,16 +993,17 @@ it fails, and which agents cannot read. `C-u C-c f g` ends one that takes too lo
 devices, then the emulators that are not running, and says which device is kept now; an emulator you
 choose is started, and becomes the device once it is up. On macOS it lists your iOS simulators by name;
 one that is off is turned on beside the code, as by `device-open` below, with no window of Apple's.
+Your Android emulators too are listed by their names and start there, with no window of their own.
 oso asks the SDK's own `flutter daemon`,
-only in a project you trust, and stops it after 10 minutes with no question; an Android emulator it
-started stays open. The choice is kept over restarts, for the package in every worktree of the
+only in a project you trust, and stops it after 10 minutes with no question; an Android emulator that
+was started stays on. The choice is kept over restarts, for the package in every worktree of the
 repository, in `flutter/projects` in oso's state directory. `M-x flutter-forget` forgets it, and
 `C-u M-x flutter-forget` forgets every package's.
 
 `M-x flutter-run` runs the app of the file's package, the nearest directory with a `pubspec.yaml`, on
-the device kept for it, else on `[flutter] device`, else on the simulator that is on in oso, else on the
+the device kept for it, else on `[flutter] device`, else on the simulator or emulator that is on in oso, else on the
 only one there is. With several, or when that one is not there, it asks for the device and runs on what
-you choose. If your device is a simulator that is off, oso turns it on beside the code first; `C-g` ends
+you choose. If your device is a simulator or an emulator that is off, oso turns it on beside the code first; `C-g` ends
 the wait, and the app does not run. Only in a project you trust.
 
 - What the tool and the app write goes to `*flutter: PACKAGE*`, its last 8 MiB, never on disk. `M-x

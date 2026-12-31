@@ -1,13 +1,18 @@
-//! One choice of device for the device pane and a Flutter package (ADR 0357, step 6): the
-//! simulators `simctl` lists, which of them a package is to run on, and the wait until one is on
-//! and Flutter lists it.
+//! One choice of device for the device pane and a Flutter package (ADR 0357, step 6; ADR 0380, step 6):
+//! the iOS simulators and Android emulators that oso lists, which of them a package is to run on, and
+//! the wait until one is on and Flutter lists it. Both are called simulators here.
 //!
 //! Must not depend on: processes or how a device is shown. `device::asked` lists, opens and turns
-//! on; on another system than macOS there is no simulator.
+//! on; on another system than macOS oso knows none.
 //!
 //! - Flutter names a simulator by its UDID, as `simctl` does, and lists it only while it is on.
+//! - An Android emulator it names by the device's ID while that is off, which is what oso keeps. While
+//!   it is on, its id is the serial of the moment, and the ID stands beside it as `emulatorId`.
 //! - `simctl` is asked only once `flutter daemon` told of [`EMULATOR`], which it does for an Xcode
-//!   that is there, and so only for a trusted project.
+//!   that is there, and the Android SDK's emulator only once it told of one: so only for a trusted
+//!   project.
+//! - An Android emulator that Flutter lists and oso finds off is off if oso saw it on before. If not, it may
+//!   be one that oso cannot reach, and an app runs on it all the same.
 //! - What the author chose of step 6 is in the four functions under "The author's choices".
 
 use std::collections::HashSet;
@@ -28,15 +33,38 @@ use crate::git::TrustedRoot;
 /// Flutter's one emulator for every simulator. Its launch opens Apple's own program.
 pub(super) const EMULATOR: &str = "apple_ios_simulator";
 
-/// A simulator of an iPhone or an iPad.
+/// What Flutter's platform of an Android emulator begins with.
+const ANDROID: &str = "android";
+
+/// A simulator of an iPhone or an iPad, or an Android emulator.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(in crate::app) struct Simulator {
-    /// Its UDID, which is Flutter's id for it.
+    /// Its UDID, which is Flutter's id for it, or the ID of the emulator's device.
     pub(in crate::app) id: String,
     pub(in crate::app) name: String,
-    /// `iOS 26.5`.
+    /// `iOS 26.5` or `Android 16`.
     pub(in crate::app) system: String,
     pub(in crate::app) on: bool,
+    pub(in crate::app) android: bool,
+}
+
+impl Simulator {
+    /// Whether `device`, which Flutter lists, is this one.
+    pub(super) fn is(&self, device: &Device) -> bool {
+        if self.android {
+            device.emulator.as_ref() == Some(&self.id)
+        } else {
+            device.id == self.id
+        }
+    }
+
+    fn kind(&self) -> &'static str {
+        if self.android {
+            "emulator"
+        } else {
+            "simulator"
+        }
+    }
 }
 
 /// How far the look at the simulators is, for the last question.
@@ -53,6 +81,8 @@ enum Look {
 #[derive(Default)]
 pub(super) struct Simulators {
     list: Vec<Simulator>,
+    /// The Android emulators that oso has seen on, by their IDs.
+    were_on: HashSet<String>,
     look: Look,
     waking: Option<Waking>,
     /// `device-open` waits for the kept device of the package that this job finds, then of this.
@@ -82,15 +112,29 @@ impl Simulators {
         &self.list
     }
 
-    /// Whether `device` can be run on now. Flutter may list a simulator for some seconds after it
-    /// went off, so `simctl`'s last answer says of one, once it is there.
+    /// Whether `device` can be run on now. Flutter may list one for some seconds after it went off, so
+    /// oso's own last look says of one, once it is there.
     pub(super) fn is_on(&self, device: &Device) -> bool {
-        device.emulator.as_deref() != Some(EMULATOR)
-            || self.look == Look::Told && !self.is_off(&device.id)
+        let looked = device.emulator.as_deref() == Some(EMULATOR)
+            || (device.emulator.as_ref()).is_some_and(|id| self.were_on.contains(id));
+        !looked || self.look == Look::Told && !self.is_off(device)
     }
 
-    fn is_off(&self, id: &str) -> bool {
-        self.list.iter().any(|of| of.id == id && !of.on)
+    /// Whether oso found it off. An Android emulator that it never saw on may be one it cannot reach.
+    fn is_off(&self, device: &Device) -> bool {
+        (self.list.iter())
+            .any(|of| of.is(device) && !of.on && (!of.android || self.were_on.contains(&of.id)))
+    }
+
+    /// An Android emulator that oso can reach is on.
+    fn note_on(&mut self, simulator: &Simulator) {
+        if simulator.android && !self.were_on.contains(&simulator.id) {
+            self.were_on.insert(simulator.id.clone());
+        }
+    }
+
+    fn has_android(&self, id: &str) -> bool {
+        self.list.iter().any(|of| of.android && of.id == id)
     }
 
     /// Waits for none any more.
@@ -158,29 +202,46 @@ pub(super) fn rows(
     simulators: &Simulators,
 ) -> Vec<Row> {
     let devices: Vec<&Device> = (devices.iter())
-        .filter(|device| !simulators.is_off(&device.id))
+        .filter(|device| !simulators.is_off(device))
         .collect();
-    let known = |id: &str| simulators.list.iter().find(|of| of.id == id);
+    let known = |device: &Device| simulators.list.iter().find(|of| of.is(device));
     let up = |emulator: &&Emulator| {
         !(devices.iter()).any(|device| device.emulator.as_deref() == Some(&emulator.id))
-            && (emulator.id != EMULATOR || shows_flutters_row(simulators))
+            && match emulator.id.as_str() {
+                EMULATOR => shows_flutters_row(simulators),
+                // Flutter would open the emulator's own window.
+                id => !simulators.coming() && !simulators.has_android(id),
+            }
     };
-    let listed = devices.iter().map(|device| Row {
-        text: device.name.clone(),
-        note: device.platform.clone(),
-        system: known(&device.id).map(|simulator| simulator.system.clone()),
-        pick: Pick::Device(Chosen {
-            id: device.id.clone(),
-            name: device.name.clone(),
-        }),
+    let listed = devices.iter().map(|device| match known(device) {
+        // Flutter calls it `sdk gphone64 arm64`, and by an id that is another's the next time.
+        Some(simulator) if simulator.android => Row {
+            text: simulator.name.clone(),
+            note: format!("{} emulator, on", simulator.system),
+            system: Some(simulator.system.clone()),
+            pick: Pick::Device(Chosen {
+                id: simulator.id.clone(),
+                name: simulator.name.clone(),
+            }),
+        },
+        simulator => Row {
+            text: device.name.clone(),
+            note: device.platform.clone(),
+            system: simulator.map(|simulator| simulator.system.clone()),
+            pick: Pick::Device(Chosen {
+                id: device.id.clone(),
+                name: device.name.clone(),
+            }),
+        },
     });
     let others = (simulators.list.iter())
-        .filter(|simulator| !devices.iter().any(|device| device.id == simulator.id))
+        .filter(|simulator| !devices.iter().any(|device| simulator.is(device)))
         .map(|simulator| Row {
             text: simulator.name.clone(),
             note: format!(
-                "{} simulator, {}",
+                "{} {}, {}",
                 simulator.system,
+                simulator.kind(),
                 if simulator.on { "on" } else { "off" }
             ),
             system: Some(simulator.system.clone()),
@@ -242,8 +303,10 @@ impl App {
         if self.flutter.devices.simulators.look != Look::Unasked {
             return;
         }
-        let can_be = emulators.iter().any(|emulator| emulator.id == EMULATOR);
-        let asked = can_be && self.list_simulators();
+        let apple = emulators.iter().any(|emulator| emulator.id == EMULATOR);
+        let android = (emulators.iter())
+            .any(|emulator| emulator.id != EMULATOR && emulator.platform.starts_with(ANDROID));
+        let asked = (apple || android) && self.list_simulators(apple, android);
         let simulators = &mut self.flutter.devices.simulators;
         if asked {
             simulators.look = Look::Asked;
@@ -262,7 +325,7 @@ impl App {
         if waking.simulator.on {
             return self.await_listed(waking);
         }
-        match self.turn_simulator_on(&waking.simulator.id) {
+        match self.turn_simulator_on(&waking.simulator) {
             Ok(true) => self.await_listed(waking),
             Ok(false) => {
                 (self.editor).echo(format!("Turning on {}…", waking.simulator.name));
@@ -274,6 +337,7 @@ impl App {
 
     /// The simulator is on: waits until Flutter lists it.
     fn await_listed(&mut self, waking: Waking) {
+        (self.flutter.devices.simulators).note_on(&waking.simulator);
         let Waking {
             simulator,
             place,
@@ -282,12 +346,11 @@ impl App {
             keep,
         } = waking;
         let root = trust.path().to_owned();
-        let (device, name) = (simulator.id.clone(), simulator.name.clone());
+        let awaited = simulator.clone();
         let number = self.send_flutter(|number| Job::Await {
             number,
             trust,
-            device,
-            name,
+            simulator: awaited,
         });
         if let Some(number) = number {
             (self.editor).echo(format!("Waiting for Flutter to list {}…", simulator.name));
@@ -341,20 +404,25 @@ impl App {
 /// What the device pane asks and tells.
 #[cfg(target_os = "macos")]
 impl App {
-    /// The list came, or `None` if it did not.
-    pub(in crate::app) fn simulators_told(&mut self, list: Option<Vec<Simulator>>) {
+    /// The list came, without those of a kind that did not.
+    pub(in crate::app) fn simulators_told(&mut self, list: Vec<Simulator>) {
         let simulators = &mut self.flutter.devices.simulators;
-        simulators.list = list.unwrap_or_default();
+        for simulator in list.iter().filter(|simulator| simulator.on) {
+            simulators.note_on(simulator);
+        }
+        simulators.list = list;
         if simulators.coming() {
             simulators.look = Look::Told;
             self.devices_known();
         }
     }
 
-    /// The wait for the boot of the simulator `id` ended, and it is on or not.
-    pub(in crate::app) fn simulator_woke(&mut self, id: &str, on: bool) {
+    /// The wait for the boot of the simulator `id`, or the emulator if it is `android`, ended, and it is on
+    /// or not.
+    pub(in crate::app) fn simulator_woke(&mut self, id: &str, android: bool, on: bool) {
         let waking = &mut self.flutter.devices.simulators.waking;
-        if let Some(waking) = waking.take_if(|waking| waking.simulator.id == id) {
+        let its = |of: &Simulator| of.id == id && of.android == android;
+        if let Some(waking) = waking.take_if(|waking| its(&waking.simulator)) {
             if on {
                 self.await_listed(waking);
             } else {
@@ -364,12 +432,12 @@ impl App {
         }
     }
 
-    /// The buffer of the simulator `id` was killed.
-    pub(in crate::app) fn simulator_goes(&mut self, id: &str) {
+    /// The buffer of the simulator `id`, or the emulator if it is `android`, was killed.
+    pub(in crate::app) fn simulator_goes(&mut self, id: &str, android: bool) {
         let devices = &self.flutter.devices;
         let waking = (devices.simulators.waking.as_ref()).map(|waking| &waking.simulator);
         let launching = (devices.launching.as_ref()).and_then(|of| of.simulator.as_ref());
-        if waking.or(launching).is_some_and(|of| of.id == id) {
+        if (waking.or(launching)).is_some_and(|of| of.id == id && of.android == android) {
             self.give_simulator_up();
         }
     }
@@ -465,15 +533,15 @@ impl App {
 /// No system but macOS has simulators.
 #[cfg(not(target_os = "macos"))]
 impl App {
-    fn list_simulators(&mut self) -> bool {
+    fn list_simulators(&mut self, _: bool, _: bool) -> bool {
         false
     }
 
-    fn turn_simulator_on(&mut self, _: &str) -> Result<bool, String> {
+    fn turn_simulator_on(&mut self, _: &Simulator) -> Result<bool, String> {
         Err("There is no simulator on this system".into())
     }
 
-    pub(super) fn simulator_in_pane(&self) -> Option<Simulator> {
+    pub(super) fn device_in_pane(&self) -> Option<Simulator> {
         None
     }
 }
