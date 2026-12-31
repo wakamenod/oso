@@ -21,6 +21,7 @@ use super::typing;
 
 mod conditions;
 mod expressions;
+mod failures;
 mod kept;
 mod line_values;
 mod settings;
@@ -808,6 +809,7 @@ fn a_cargo_run_is_built_and_its_program_starts_where_a_shell_would_run_it() {
          : > '{at}/fresh'\ncase \"$*\" in *--bin=*) ;; *) echo '{two}' ;; esac\n"
     );
     let cargo = write_script(&flow.scratch, "bin/cargo", &lines);
+    failures::stops_at_a_panic(&flow);
     let mut app = flow.start_with(&[("OSO_DEV_CARGO", cargo.as_os_str())]);
 
     debug_line(&mut app, "cargo run --config x");
@@ -835,6 +837,8 @@ fn a_cargo_run_is_built_and_its_program_starts_where_a_shell_would_run_it() {
     assert_eq!(launch["args"], json!(["--port", "80"]));
     assert_eq!(launch["cwd"], json!(place));
     assert_eq!(flow.asked("setBreakpoints").len(), 1);
+    failures::panics_are_asked_for(&flow, 1);
+    failures::stands_at_a_panic(&mut app);
 
     // Cargo compiled nothing, and the program is known from the first start: no question but the one about
     // the session that goes on. The project's program is a row, taken to add an argument. With no toolchain it
@@ -854,6 +858,8 @@ fn a_cargo_run_is_built_and_its_program_starts_where_a_shell_would_run_it() {
     assert_eq!(launch["args"], json!(["81"]));
     assert_eq!(loaded(launch), [""; 0]);
     assert_eq!(launch["cwd"], json!(flow.root));
+    // It is Rust's without a toolchain too.
+    failures::panics_are_asked_for(&flow, 2);
     app.send_keys(&format!("M-x {} RET", typing("debug-quit")));
     is_gone(second);
 

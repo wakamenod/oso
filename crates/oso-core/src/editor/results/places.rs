@@ -20,7 +20,7 @@ use std::sync::Arc;
 
 use super::super::servers::ListedHit;
 use super::super::visits::column_offset;
-use super::super::{DiagnosticRows, Editor, VisitColumn, XrefKind};
+use super::super::{DebugStops, DiagnosticRows, Editor, VisitColumn, XrefKind};
 use super::{ListedMessage, ListedText};
 use crate::buffer::{Buffer, BufferId};
 use crate::project::MAX_ROWS;
@@ -32,8 +32,8 @@ pub enum PlacesKind {
     Xrefs(XrefKind),
     /// What the servers report of a project's files.
     Diagnostics,
-    /// The breakpoints of a project's files (ADR 0371), which no float shows first.
-    Breakpoints,
+    /// The breakpoints of a project's files, and what else stops a program (ADR 0371). No float shows them first.
+    Breakpoints(DebugStops),
 }
 
 /// A place a float's row leads to: its file, where in it, and what is said of it.
@@ -88,7 +88,7 @@ impl PlacesKind {
             Self::Xrefs(XrefKind::Implementations) => "implementations",
             Self::Xrefs(XrefKind::Run) => "errors",
             Self::Diagnostics => "diagnostics",
-            Self::Breakpoints => "breakpoints",
+            Self::Breakpoints(_) => "breakpoints",
         }
     }
 
@@ -101,7 +101,7 @@ impl PlacesKind {
                 "Ask the server again with M-x lsp-find-implementation at the name"
             }
             Self::Xrefs(XrefKind::Run) => "Run again for its errors",
-            Self::Diagnostics | Self::Breakpoints => return None,
+            Self::Diagnostics | Self::Breakpoints(_) => return None,
         })
     }
 }
@@ -156,7 +156,7 @@ impl Editor {
             match kind {
                 PlacesKind::Xrefs(_) => self.xref_hit(item, text),
                 PlacesKind::Diagnostics => self.diagnostic_hit(item, text),
-                PlacesKind::Breakpoints => None,
+                PlacesKind::Breakpoints(_) => None,
             }
         });
         let cut = self.xrefs_cut() || self.diagnostics_cut();

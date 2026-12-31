@@ -29,8 +29,10 @@ use crate::message::{self, Incoming, Outcome};
 
 use super::{Answer, News, Order, Over, Stand, State, Told, Waits};
 use conditions::Placing;
+use halts::Halts;
 
 mod conditions;
+mod halts;
 
 /// Said of what cannot be done while an expression is worked out.
 const WORKS: &str = "an expression is still worked out";
@@ -61,6 +63,9 @@ enum Asked {
     Launch,
     ConfigurationDone,
     Breakpoints(Placing),
+    /// The breakpoints for a panic, and the filters for exceptions.
+    Panics,
+    Throws,
     /// The person's, at the stop of this number.
     Order(u64, Order),
     /// The threads, right behind `configurationDone`. Nothing waits for the answer.
@@ -87,6 +92,7 @@ pub(super) struct Course {
     configured: bool,
     /// Each file's breakpoints, as last given.
     files: Vec<FileBreakpoints>,
+    halts: Halts,
     state: State,
     /// The number of the last stop.
     stops: u64,
@@ -114,6 +120,7 @@ impl Course {
             placed: false,
             configured: false,
             files: Vec::new(),
+            halts: Halts::default(),
             state: State::Starting,
             stops: 0,
             left: None,
@@ -405,7 +412,8 @@ impl Course {
                     .map_err(|_| "the adapter's answer has no breakpoints".to_owned());
                 self.tell(News::Placed(placing.file, placed));
             }
-            Asked::Launch | Asked::ConfigurationDone => {}
+            Asked::Panics => self.panics_placed(&body),
+            Asked::Launch | Asked::ConfigurationDone | Asked::Throws => {}
             Asked::Order(stop, order) => {
                 if let Some(answer) = order.answer(&body) {
                     self.told(stop, order, answer);
@@ -443,6 +451,10 @@ impl Course {
                 self.tell(News::Placed(placing.file, Err(why)));
                 self.go_on(now);
             }
+            Asked::Panics | Asked::Throws => {
+                self.tell(News::NoStop(why));
+                self.go_on(now);
+            }
             Asked::Order(stop, order) => {
                 // A step that was refused leaves the program where it stood.
                 if order.moves()
@@ -469,13 +481,16 @@ impl Course {
             for file in self.files.clone() {
                 self.place(file, now);
             }
+            self.ask_for_halts(now);
         }
         let waits = |course: &Self, of: fn(&Asked) -> bool| {
             course.waiting.values().any(|waiting| of(&waiting.asked))
         };
         if self.placed
             && !self.configured
-            && !waits(self, |asked| matches!(asked, Asked::Breakpoints(_)))
+            && !waits(self, |asked| {
+                matches!(asked, Asked::Breakpoints(_) | Asked::Panics | Asked::Throws)
+            })
         {
             self.configured = true;
             if self.able.configuration_done {
@@ -538,7 +553,7 @@ impl Course {
         }
     }
 
-    fn stopped(&mut self, stopped: Stopped) {
+    fn stopped(&mut self, mut stopped: Stopped) {
         // Another thread that stops while the program stands does not take the person elsewhere, and
         // before `initialize` is answered there is no program.
         if !self.met || matches!(self.state, State::Standing(_)) {
@@ -547,6 +562,7 @@ impl Course {
         self.stops += 1;
         self.left = None;
         self.thread = stopped.thread.or(self.thread);
+        stopped.why = self.halts.why(&stopped);
         self.state = State::Standing(Stand {
             number: self.stops,
             stopped,

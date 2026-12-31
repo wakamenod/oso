@@ -196,6 +196,7 @@ impl Running {
         match event {
             Event::Order(stop, order) => course.order(stop, order, now),
             Event::Breakpoints(file) => course.breakpoints(file, now),
+            Event::StopsAt(wanted) => course.stops_at(wanted, now),
             Event::End => course.end(Over::Asked, now),
             Event::Quit => course.quit(),
             Event::Frame(frame) => {

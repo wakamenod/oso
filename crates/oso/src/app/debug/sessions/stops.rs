@@ -275,6 +275,8 @@ pub(super) fn words(why: Why) -> &'static str {
         Why::Pause => "paused",
         Why::Entry => "start",
         Why::Exception => "it failed",
+        Why::Panic => "a panic",
+        Why::Thrown => "an exception is thrown",
         Why::Other => "the debugger does not say why",
     }
 }

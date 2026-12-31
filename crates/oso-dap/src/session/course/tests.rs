@@ -21,6 +21,7 @@ mod any;
 mod conditional;
 mod expressions;
 mod first_threads;
+mod halts;
 
 /// A course, the time, and what it said: the requests sent and not answered, with their numbers.
 struct Talk {

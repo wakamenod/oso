@@ -68,9 +68,19 @@ fn capabilities_are_taken_in_and_changed_by_name() {
             configuration_done: true,
             stack_in_parts: false,
             looks: false,
-            conditions: false
+            conditions: false,
+            functions: false,
+            throws: [false; 3]
         }
     );
+    able.take(
+        &json!({"supportsFunctionBreakpoints": true, "exceptionBreakpointFilters": [
+            {"filter": "cpp_catch"}, {"filter": "swift_throw"}, {"filter": 5}, "objc_throw"
+        ]}),
+    );
+    assert!(able.functions);
+    assert_eq!(able.throws, [false, false, true]);
+    able.take(&json!({"supportsFunctionBreakpoints": false, "exceptionBreakpointFilters": []}));
     able.take(&json!({"supportsRestartRequest": true}));
     assert!(able.configuration_done, "not named, so as before");
     able.take(&json!({"supportsConfigurationDoneRequest": false}));

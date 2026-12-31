@@ -31,8 +31,8 @@ use oso_platform::process::Executable;
 use serde_json::Value;
 
 use crate::answer::{
-    self, Frames, OutputKind, Place, Placed, Scope, Stopped, Thread, Variable, Variables, frames,
-    scopes, variables,
+    self, Frames, OutputKind, Place, Placed, Scope, Stopped, Thread, Throw, Variable, Variables,
+    frames, scopes, variables,
 };
 use crate::ask::{Ask, Expression, FileBreakpoints, How, Launch};
 use crate::limits::{ANSWER_WAIT, END_WAIT, INITIALIZE_WAIT};
@@ -250,6 +250,8 @@ pub struct Told {
 pub enum News {
     /// What became of a file's breakpoints, one each in the order asked, or why of none.
     Placed(FileBreakpoints, Result<Vec<Placed>, String>),
+    /// The program does not stop at a panic, or at an exception, as was asked for, and why.
+    NoStop(String),
     /// A breakpoint changed, known by its number.
     Moved(Placed),
     Told(Told),
@@ -271,10 +273,19 @@ pub struct Report {
     pub errors: Vec<String>,
 }
 
+/// What a program stops at besides its breakpoints.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct StopsAt {
+    /// At a panic of Rust's, one that the program would catch too.
+    pub rust_panics: bool,
+    pub throws: Vec<Throw>,
+}
+
 /// What reaches the session's thread: the UI's asks, and the pipes' news.
 enum Event {
     Order(u64, Order),
     Breakpoints(FileBreakpoints),
+    StopsAt(StopsAt),
     End,
     Quit,
     Frame(Frame),
@@ -330,6 +341,11 @@ impl Session {
     /// that is not through yet.
     pub fn breakpoints(&self, file: FileBreakpoints) {
         let _ = self.events.send(Event::Breakpoints(file));
+    }
+
+    /// Gives what the program is to stop at besides its breakpoints, in place of what was given before.
+    pub fn stops_at(&self, wanted: StopsAt) {
+        let _ = self.events.send(Event::StopsAt(wanted));
     }
 
     /// Asks `order` at the stop numbered `stop`. One that is about another stop than the last is let

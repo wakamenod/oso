@@ -2458,6 +2458,8 @@ real-types = true                     # LLDB looks for the real type of values
 - **oso keeps them when it ends,** but not those of a file whose name may hold secrets. They stop a program also in files that are not open.
 - If a file was changed while oso did not have it open, a breakpoint goes along with its line. If oso does not find the line nearby, the
   breakpoint stays at its line number as a ring, and no program stops there. `C-c b b` takes it away, and once more sets it on the line as it is now.
+- **A Rust program stops at a panic,** before anything is unwound, so you can look at the calls and the values that led to it. It stops at one that the program would catch too, as in a `#[should_panic]` test. The panic's message is in the program's output.
+  `C-c b p` asks for a kind and turns it on or off: Rust panics, C++ exceptions, Objective-C exceptions or Swift errors. The last three stop the program where they are thrown, and are off when oso starts, as many programs throw and catch as they work. The choice is for every project, counts at once in a program that runs, and is not kept when oso ends.
 - **`C-c b i` stops there only if a condition holds,** such as `i == 5`. The line gets a breakpoint if it has none, and shows `if i == 5`, dim, at its end. The same key changes the condition; an empty one
   takes it away and leaves the breakpoint. In a program that runs, the change counts at once.
   - The debugger works it out in the program each time it passes there. That can run the program's code, and it takes time: 4 to 8 ms a pass in our trials, so about a minute for 10,000 passes. One that calls a function that hangs, hangs the program: `C-c b k` ends it.

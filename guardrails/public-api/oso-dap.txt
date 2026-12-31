@@ -38,13 +38,32 @@ impl core::fmt::Debug for oso_dap::answer::OutputKind
 pub fn oso_dap::answer::OutputKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_dap::answer::OutputKind
 impl core::marker::StructuralPartialEq for oso_dap::answer::OutputKind
+pub enum oso_dap::answer::Throw
+pub oso_dap::answer::Throw::Cpp
+pub oso_dap::answer::Throw::ObjectiveC
+pub oso_dap::answer::Throw::Swift
+impl oso_dap::answer::Throw
+pub const oso_dap::answer::Throw::ALL: [Self; 3]
+pub const fn oso_dap::answer::Throw::filter(self) -> &'static str
+pub const fn oso_dap::answer::Throw::label(self) -> &'static str
+impl core::clone::Clone for oso_dap::answer::Throw
+pub fn oso_dap::answer::Throw::clone(&self) -> oso_dap::answer::Throw
+impl core::cmp::Eq for oso_dap::answer::Throw
+impl core::cmp::PartialEq for oso_dap::answer::Throw
+pub fn oso_dap::answer::Throw::eq(&self, &oso_dap::answer::Throw) -> bool
+impl core::fmt::Debug for oso_dap::answer::Throw
+pub fn oso_dap::answer::Throw::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_dap::answer::Throw
+impl core::marker::StructuralPartialEq for oso_dap::answer::Throw
 pub enum oso_dap::answer::Why
 pub oso_dap::answer::Why::Breakpoint
 pub oso_dap::answer::Why::Entry
 pub oso_dap::answer::Why::Exception
 pub oso_dap::answer::Why::Other
+pub oso_dap::answer::Why::Panic
 pub oso_dap::answer::Why::Pause
 pub oso_dap::answer::Why::Step
+pub oso_dap::answer::Why::Thrown
 impl core::clone::Clone for oso_dap::answer::Why
 pub fn oso_dap::answer::Why::clone(&self) -> oso_dap::answer::Why
 impl core::cmp::Eq for oso_dap::answer::Why
@@ -57,8 +76,10 @@ impl core::marker::StructuralPartialEq for oso_dap::answer::Why
 pub struct oso_dap::answer::Able
 pub oso_dap::answer::Able::conditions: bool
 pub oso_dap::answer::Able::configuration_done: bool
+pub oso_dap::answer::Able::functions: bool
 pub oso_dap::answer::Able::looks: bool
 pub oso_dap::answer::Able::stack_in_parts: bool
+pub oso_dap::answer::Able::throws: [bool; 3]
 impl oso_dap::answer::Able
 pub fn oso_dap::answer::Able::take(&mut self, &serde_json::value::Value)
 impl core::clone::Clone for oso_dap::answer::Able
@@ -225,6 +246,8 @@ pub oso_dap::ask::Ask::Pause::thread: i64
 pub oso_dap::ask::Ask::Scopes
 pub oso_dap::ask::Ask::Scopes::frame: i64
 pub oso_dap::ask::Ask::SetBreakpoints(oso_dap::ask::FileBreakpoints)
+pub oso_dap::ask::Ask::SetExceptions(alloc::vec::Vec<&'static str>)
+pub oso_dap::ask::Ask::SetFunctions(alloc::vec::Vec<&'static str>)
 pub oso_dap::ask::Ask::StepIn
 pub oso_dap::ask::Ask::StepIn::thread: i64
 pub oso_dap::ask::Ask::StepOut
@@ -325,6 +348,7 @@ pub const oso_dap::limits::ERRORS_BYTES_MAX: usize
 pub const oso_dap::limits::ERROR_LINES_MAX: usize
 pub const oso_dap::limits::EXPRESSION_BYTES_MAX: usize
 pub const oso_dap::limits::FILES_MAX: usize
+pub const oso_dap::limits::FILTERS_MAX: usize
 pub const oso_dap::limits::FLOOD_MESSAGES_MAX: usize
 pub const oso_dap::limits::FLOOD_WINDOW: core::time::Duration
 pub const oso_dap::limits::FRAMES_MAX: usize
@@ -404,6 +428,7 @@ pub fn oso_dap::session::Answer::fmt(&self, &mut core::fmt::Formatter<'_>) -> co
 impl core::marker::StructuralPartialEq for oso_dap::session::Answer
 pub enum oso_dap::session::News
 pub oso_dap::session::News::Moved(oso_dap::answer::Placed)
+pub oso_dap::session::News::NoStop(alloc::string::String)
 pub oso_dap::session::News::Output(oso_dap::answer::OutputKind, alloc::string::String)
 pub oso_dap::session::News::Placed(oso_dap::ask::FileBreakpoints, core::result::Result<alloc::vec::Vec<oso_dap::answer::Placed>, alloc::string::String>)
 pub oso_dap::session::News::Refused(alloc::string::String)
@@ -503,6 +528,7 @@ pub fn oso_dap::session::Session::end(&self)
 pub fn oso_dap::session::Session::order(&self, u64, oso_dap::session::Order)
 pub fn oso_dap::session::Session::quit(&[&Self], core::time::Duration)
 pub fn oso_dap::session::Session::start(usize, oso_dap::session::Gate, oso_dap::session::Wake, oso_dap::session::Waits) -> std::io::error::Result<Self>
+pub fn oso_dap::session::Session::stops_at(&self, oso_dap::session::StopsAt)
 pub fn oso_dap::session::Session::take_report(&self) -> core::option::Option<oso_dap::session::Report>
 impl core::ops::drop::Drop for oso_dap::session::Session
 pub fn oso_dap::session::Session::drop(&mut self)
@@ -517,6 +543,19 @@ pub fn oso_dap::session::Stand::eq(&self, &oso_dap::session::Stand) -> bool
 impl core::fmt::Debug for oso_dap::session::Stand
 pub fn oso_dap::session::Stand::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_dap::session::Stand
+pub struct oso_dap::session::StopsAt
+pub oso_dap::session::StopsAt::rust_panics: bool
+pub oso_dap::session::StopsAt::throws: alloc::vec::Vec<oso_dap::answer::Throw>
+impl core::clone::Clone for oso_dap::session::StopsAt
+pub fn oso_dap::session::StopsAt::clone(&self) -> oso_dap::session::StopsAt
+impl core::cmp::Eq for oso_dap::session::StopsAt
+impl core::cmp::PartialEq for oso_dap::session::StopsAt
+pub fn oso_dap::session::StopsAt::eq(&self, &oso_dap::session::StopsAt) -> bool
+impl core::default::Default for oso_dap::session::StopsAt
+pub fn oso_dap::session::StopsAt::default() -> oso_dap::session::StopsAt
+impl core::fmt::Debug for oso_dap::session::StopsAt
+pub fn oso_dap::session::StopsAt::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_dap::session::StopsAt
 pub struct oso_dap::session::Told
 pub oso_dap::session::Told::answer: oso_dap::session::Answer
 pub oso_dap::session::Told::order: oso_dap::session::Order

@@ -441,7 +441,7 @@ impl Editor {
             }
             let root = list.root.clone();
             self.stop_results_editing(buffer);
-            if kind == PlacesKind::Breakpoints {
+            if matches!(kind, PlacesKind::Breakpoints(_)) {
                 let places = self.breakpoint_places(&root);
                 self.search_for_list(buffer, Some(places));
                 return Ok(());
@@ -497,7 +497,7 @@ impl Editor {
     /// Why there is none, to say.
     pub(super) fn listed_breakpoint(&self) -> Result<(PathBuf, usize), &'static str> {
         let list = (self.results_list(self.window().buffer()))
-            .filter(|list| list.places == Some(PlacesKind::Breakpoints))
+            .filter(|list| matches!(list.places, Some(PlacesKind::Breakpoints(_))))
             .ok_or("Not in a list of breakpoints")?;
         let (window, buffer) = self.current();
         let cursor = window.selections.primary().cursor;

@@ -2665,6 +2665,23 @@ impl core::fmt::Debug for oso_core::editor::DebugStep
 pub fn oso_core::editor::DebugStep::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::DebugStep
 impl core::marker::StructuralPartialEq for oso_core::editor::DebugStep
+pub enum oso_core::editor::DebugStop
+pub oso_core::editor::DebugStop::CppExceptions
+pub oso_core::editor::DebugStop::ObjectiveCExceptions
+pub oso_core::editor::DebugStop::RustPanics
+pub oso_core::editor::DebugStop::SwiftErrors
+impl oso_core::editor::DebugStop
+pub const oso_core::editor::DebugStop::ALL: [Self; 4]
+pub const fn oso_core::editor::DebugStop::name(self) -> &'static str
+impl core::clone::Clone for oso_core::editor::DebugStop
+pub fn oso_core::editor::DebugStop::clone(&self) -> oso_core::editor::DebugStop
+impl core::cmp::Eq for oso_core::editor::DebugStop
+impl core::cmp::PartialEq for oso_core::editor::DebugStop
+pub fn oso_core::editor::DebugStop::eq(&self, &oso_core::editor::DebugStop) -> bool
+impl core::fmt::Debug for oso_core::editor::DebugStop
+pub fn oso_core::editor::DebugStop::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::editor::DebugStop
+impl core::marker::StructuralPartialEq for oso_core::editor::DebugStop
 pub enum oso_core::editor::DeviceAnswer
 pub oso_core::editor::DeviceAnswer::Another
 pub oso_core::editor::DeviceAnswer::Lend(oso_core::editor::DeviceLent)
@@ -3854,7 +3871,7 @@ pub fn oso_core::editor::Placed::fmt(&self, &mut core::fmt::Formatter<'_>) -> co
 impl core::marker::Copy for oso_core::editor::Placed
 impl core::marker::StructuralPartialEq for oso_core::editor::Placed
 pub enum oso_core::editor::PlacesKind
-pub oso_core::editor::PlacesKind::Breakpoints
+pub oso_core::editor::PlacesKind::Breakpoints(oso_core::editor::DebugStops)
 pub oso_core::editor::PlacesKind::Diagnostics
 pub oso_core::editor::PlacesKind::Xrefs(oso_core::editor::XrefKind)
 impl core::clone::Clone for oso_core::editor::PlacesKind
@@ -5382,6 +5399,20 @@ pub fn oso_core::editor::DebugRows::default() -> oso_core::editor::DebugRows
 impl core::fmt::Debug for oso_core::editor::DebugRows
 pub fn oso_core::editor::DebugRows::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_core::editor::DebugRows
+pub struct oso_core::editor::DebugStops(_)
+impl oso_core::editor::DebugStops
+pub fn oso_core::editor::DebugStops::has(self, oso_core::editor::DebugStop) -> bool
+impl core::clone::Clone for oso_core::editor::DebugStops
+pub fn oso_core::editor::DebugStops::clone(&self) -> oso_core::editor::DebugStops
+impl core::cmp::Eq for oso_core::editor::DebugStops
+impl core::cmp::PartialEq for oso_core::editor::DebugStops
+pub fn oso_core::editor::DebugStops::eq(&self, &oso_core::editor::DebugStops) -> bool
+impl core::default::Default for oso_core::editor::DebugStops
+pub fn oso_core::editor::DebugStops::default() -> Self
+impl core::fmt::Debug for oso_core::editor::DebugStops
+pub fn oso_core::editor::DebugStops::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::editor::DebugStops
+impl core::marker::StructuralPartialEq for oso_core::editor::DebugStops
 pub struct oso_core::editor::Debugged
 pub oso_core::editor::Debugged::root: std::path::PathBuf
 pub oso_core::editor::Debugged::state: oso_core::editor::DebugState
@@ -6161,6 +6192,9 @@ pub fn oso_core::editor::Editor::set_window_line(&mut self, oso_core::frame::Win
 pub fn oso_core::editor::Editor::tiled_regions(&self) -> oso_core::frame::WindowRegions
 pub fn oso_core::editor::Editor::top_row(&self) -> usize
 pub fn oso_core::editor::Editor::window_mut_of(&mut self, oso_core::window::WindowId) -> core::option::Option<(&mut oso_core::window::Window, &oso_core::buffer::Buffer)>
+impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::debug_stops(&self) -> oso_core::editor::DebugStops
+pub fn oso_core::editor::Editor::turn_debug_stop(&mut self, oso_core::editor::DebugStop) -> bool
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::default_directory(&self, oso_core::buffer::BufferId) -> std::path::PathBuf
 pub fn oso_core::editor::Editor::process_directory(&self, oso_core::buffer::BufferId) -> std::path::PathBuf

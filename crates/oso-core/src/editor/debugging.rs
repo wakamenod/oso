@@ -21,6 +21,7 @@ use crate::minibuffer::PromptId;
 mod handed;
 mod line_ends;
 mod marks;
+mod stops;
 mod window;
 
 use handed::Hands;
@@ -29,6 +30,7 @@ pub use line_ends::{LineEnd, LineEndCells};
 use marks::Shown;
 pub use marks::{DebugRows, DebugState, Debugged, LineMark, LineValue};
 pub(super) use marks::{Says, display_row};
+pub use stops::{DebugStop, DebugStops};
 
 /// What a command asks of the host for the debugger.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -105,8 +107,9 @@ pub(super) struct Debugging {
     requests: Vec<DebugRequest>,
     /// The outputs of the programs being debugged, in the order they began.
     going: Vec<BufferId>,
-    /// How often the person set or took away breakpoints.
+    /// How often the person set or took away breakpoints, or changed what else stops a program.
     changed: u64,
+    stops: DebugStops,
     shown: Shown,
     hands: Hands,
 }
