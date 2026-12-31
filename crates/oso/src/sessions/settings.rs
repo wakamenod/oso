@@ -27,9 +27,13 @@ const AT_STARTUP: &str = "remoteControlAtStartup";
 /// with no text. Its summary costs nothing more: the thinking is billed alike, shown or not.
 const THOUGHT_SUMMARIES: &str = "showThinkingSummaries";
 
-/// The one tool of oso's that a worker calls with no question, as Claude Code names it. In plan mode it asks all the
-/// same.
+/// The tool of oso's by which a worker files its report, as Claude Code names it, and which it calls with no
+/// question of Claude Code's. In plan mode it asks all the same.
 const REPORT: &str = "mcp__oso__session_report";
+
+/// The tools of oso's that each session calls so (ADR 0382): what checks the first is oso's own question, each
+/// time, and what checks the second is the loan that the person made. `device_act` is none of them.
+const DEVICES: [&str; 2] = ["mcp__oso__device_ask", "mcp__oso__device_look"];
 
 /// How long Claude Code gives a hook that tells of a command, in seconds; it gives up sooner itself.
 const TELLS_WITHIN: u32 = 10;
@@ -57,6 +61,8 @@ pub struct Parts {
     pub tells: Option<u32>,
     /// Another session started it: its tool that files a report runs unasked (ADR 0352, section 8).
     pub reports: bool,
+    /// This oso shows devices: its tools that ask for one and look at one lent run unasked (ADR 0382).
+    pub devices: bool,
     pub remote_control: RemoteControl,
     /// A native session's: its thoughts come with their summaries' text.
     pub thought_summaries: bool,
@@ -82,7 +88,8 @@ impl std::error::Error for SettingsError {}
 /// The `--settings` JSON for `parts`, `None` when no part is on. With `steer_worktrees`, a
 /// `PreToolUse` hook for `EnterWorktree` and `Bash` that runs `oso` (quoted for a POSIX shell)
 /// with [`HOOK`]. With `tells`, hooks in the background around `Bash`, and after an edit, that
-/// run `oso` with [`ran::HOOK`] and tell that oso. With `reports`, one rule that allows [`REPORT`]. With Remote Control off, `disableRemoteControl` is
+/// run `oso` with [`ran::HOOK`] and tell that oso. With `reports`, a rule that allows [`REPORT`], and with `devices` one for each of
+/// [`DEVICES`]. With Remote Control off, `disableRemoteControl` is
 /// true. With `thought_summaries`, `showThinkingSummaries` is true.
 ///
 /// # Errors
@@ -116,8 +123,11 @@ pub fn settings(oso: &Path, parts: &Parts) -> Result<Option<String>, SettingsErr
     if !hooks.is_empty() {
         settings.insert("hooks".to_owned(), Value::Object(hooks));
     }
-    if parts.reports {
-        settings.insert("permissions".to_owned(), json!({ "allow": [REPORT] }));
+    let unasked: Vec<&str> = (parts.reports.then_some(REPORT).into_iter())
+        .chain(DEVICES.into_iter().filter(|_| parts.devices))
+        .collect();
+    if !unasked.is_empty() {
+        settings.insert("permissions".to_owned(), json!({ "allow": unasked }));
     }
     match parts.remote_control {
         RemoteControl::Own => None,

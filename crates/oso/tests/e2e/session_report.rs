@@ -111,10 +111,12 @@ fn a_workers_report_is_checked_by_oso_and_outlives_a_restart() {
     let config = "agents_start_without_asking = true\n";
     let flow = Flow::with_fake("session-report", config, &fake());
     let (mut app, mut starter, run, mut worker) = started(&flow);
-    assert_eq!(
-        settings(&run)["permissions"],
-        json!({ "allow": ["mcp__oso__session_report"] })
-    );
+    // On a Mac every session has two tools for devices so too (ADR 0382).
+    let mut allowed = vec!["mcp__oso__session_report"];
+    if cfg!(target_os = "macos") {
+        allowed.extend(["mcp__oso__device_ask", "mcp__oso__device_look"]);
+    }
+    assert_eq!(settings(&run)["permissions"], json!({ "allow": allowed }));
     fs::write(run.cwd.join("work.txt"), "work\n").unwrap();
 
     // Before it filed one, what it ran can be read.
