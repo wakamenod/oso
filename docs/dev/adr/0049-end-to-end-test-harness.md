@@ -1,6 +1,6 @@
 # 0049. End-to-end test harness
 
-- Status: Accepted, amended by 0166, 0174, 0188 and 0381; "WindowServer's Mach ports, as amended" (2026-12-20); "How long starts take, as amended" (2026-12-23)
+- Status: Accepted, amended by 0166, 0174, 0188 and 0381; "WindowServer's Mach ports, as amended" (2026-12-20 and 2026-12-31); "How long starts take, as amended" (2026-12-23)
 - Date: 2026-11-04
 
 ## Context
@@ -135,7 +135,21 @@ and on the CI Mac today's runs left at most about 2,500 each.
   `just e2e N` checks again before each repeat.
 - `cargo test --test e2e -- --ignored` run by hand checks nothing. It is for a few flows.
 
-The limit does not cure the leak; what sets it off is in `open-questions.md`.
+The limit does not cure the leak.
+
+Amended on 2026-12-31, when the cause was measured on both Macs:
+
+- **The fault is macOS's.** WindowServer keeps about one port for each process that connected to
+  it, after that process has ended. A program that asks once for the list of windows and ends is
+  enough: it needs no window, no focus and no AppKit. On the CI Mac, 36 minutes after a restart,
+  100 such processes left 103 and 101 ports, and 100 that did not connect left 1 and 3.
+- **oso pays it once a start**, about one port for a hidden instance on the author's Mac, whether
+  it exits or is killed. That fits what a full run leaves on the CI Mac. The ports that
+  CursorUIViewService holds are another fault of macOS's, which needs a text input that takes
+  the keyboard.
+- **Nothing found in oso avoids it.** Closing the connection before the end gave no port back.
+- **So the guard stays as it is, and a new login or a restart is planned by the count.** Flows do
+  not share instances to save ports: a flow with an instance of its own is worth more.
 
 ## How long starts take, as amended
 
