@@ -345,6 +345,7 @@ fn listing(
         header: header.as_encoded_bytes(),
         notes,
         details: request.options.details,
+        icons: request.icons,
         marked: (remarked.as_ref()).map_or(&request.marked, |remarked| &remarked.marked),
         flagged: (remarked.as_ref()).map_or(&request.flagged, |remarked| &remarked.flagged),
     };
@@ -355,6 +356,7 @@ fn listing(
         rows: shown.rows,
         header_lines: shown.header_lines,
         name_column: shown.name_column,
+        icon_column: shown.icon_column,
         resolved: resolved.cloned(),
         done,
         marked: shown.marked,

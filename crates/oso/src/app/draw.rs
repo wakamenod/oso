@@ -79,6 +79,7 @@ pub(super) use tiled::composer::doing::has_row;
 pub(super) use tiled::composer::pill::hidden_draft;
 pub(super) use tiled::composer::pill::pill_at;
 pub(super) use tiled::composer::{covered_from, said::attached_room};
+pub(super) use tiled::listed::Listed;
 pub(super) use tiled::{UpdateShown, statuses_into};
 pub(in crate::app) use transcript::{BARE_ROOM, SAID_ROOM};
 
@@ -119,6 +120,8 @@ pub(super) struct Cells {
     /// The git statuses, whose icons and bars the windows that show them draw, which the host gives
     /// (ADR 0355).
     pub(super) statuses: tiled::changes::Statuses,
+    /// The directory listings whose rows have icons, which the host gives for one frame (ADR 0355).
+    pub(super) listed: Vec<Listed>,
     /// A transcript's thumbnails with pixels, by serial, which the host gives, and those the
     /// frame showed, for the host after it (ADR 0231, step 8).
     pub(super) thumbs: std::collections::HashMap<u64, ThumbDrawn>,
@@ -247,6 +250,7 @@ pub(super) fn with_frame<R>(
     let of = (&cells.statuses, cells.looks.for_agent);
     tiled::changes::fill(editor, of, &mut cells.windows);
     tiled::signs::fill(editor, natives, &mut cells.windows);
+    tiled::listed::fill(editor, &cells.listed, &mut cells.windows);
     let hosted = (bands, terminals);
     tiled::copy_float::fill(editor, hosted, &mut cells.beneath.copy_float);
     editor.prompt_screen(&mut cells.answer);
@@ -535,6 +539,7 @@ impl App {
         cells.looks.done_over = self.done_word.is_over(Instant::now());
         cells.take_prefix(&self.dispatcher, &self.editor);
         self.gits.drawn_into(&mut cells.statuses);
+        self.dired.drawn_into(&mut cells.listed);
         let moves = self.configuration.motion() && !view.still;
         cells.motion.begin_frame(rendering, moves);
         let result = match acquired {
@@ -564,6 +569,8 @@ impl App {
             Some(Err(e)) => Err(e),
             None => return,
         };
+        // Not kept past the frame, so that a listing's rows are never freed here.
+        view.cells.listed.clear();
         view.note_present(presented, rendering);
         // Panes stop at their regions, so the editor catches up now.
         let size = view.render_state.frame_size();

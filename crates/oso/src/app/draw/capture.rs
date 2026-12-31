@@ -107,6 +107,7 @@ impl App {
             cells.update = self.update_shown();
         }
         self.gits.drawn_into(&mut cells.statuses);
+        self.dired.drawn_into(&mut cells.listed);
         // What the windows that show pictures draw, as the window's frame has them (ADR 0231).
         if let Some(view) = &self.view {
             let grid = view.render_state.pixel_grid();

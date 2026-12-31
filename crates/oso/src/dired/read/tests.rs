@@ -34,6 +34,7 @@ fn request(directory: PathBuf, sort: Sort) -> Request {
             sort,
             ..Options::default()
         },
+        icons: true,
         home: None,
         partials: true,
         marked: std::sync::Arc::default(),

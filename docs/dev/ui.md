@@ -1001,6 +1001,11 @@ file, in a listing buffer named after the directory, `crates/`, as Emacs's dired
   `Dired by date`, or the switches.
 - Names are in faces by kind: directories, links, broken links, files someone may run, and pipes,
   sockets and devices; the details are dim. A line break in a name shows as `\n`.
+- Each row has an icon right before its name, as in the lists: a folder for a directory, a link to one, `.` and
+  `..`, else the file's by its own name, and a quiet document for a program or a file of no language told apart, a
+  pipe, a socket or a device. It is drawn over three blanks of the text, so copying gives blanks, and `w` the name
+  alone. It stays in a narrow window. With `[ui] marks = "text"` there is none and no blanks for one
+  ([ADR 0355](adr/0355-marks-and-icons.md)).
 - A large directory shows what it has read every 50 ms, under `reading… N entries so far`; one
   that cannot be read says why.
 - `n`/`p` (and `SPC`) go by rows to the name, `RET` (or `f`) opens a file or lists a directory in

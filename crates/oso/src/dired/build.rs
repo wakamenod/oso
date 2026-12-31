@@ -5,8 +5,9 @@
 //!
 //! Each row is the mark's column and a space, then with details the mode, the owner and group
 //! when someone else owns any row, the size and the time, each column as wide as its widest,
-//! then the name and a link's target. Every byte before the name is ASCII, so the name starts
-//! at the same column, in bytes and cells, on every row.
+//! then, if rows have icons, the blanks one is drawn over (ADR 0355), then the name and a link's
+//! target. Every byte before the name is ASCII, so the name starts at the same column, in bytes and
+//! cells, on every row.
 
 use std::collections::HashSet;
 use std::ffi::OsString;
@@ -20,6 +21,9 @@ use oso_platform::file_meta::EntryKind;
 
 use super::Row;
 use super::rows::{decoded_len, push_name, size_text, time_text};
+
+/// The blanks before a name that its icon is drawn over: the icon's two cells, and one past it.
+const ICON_ROOM: &[u8] = b"   ";
 
 /// The most bytes of a link's target a row shows.
 const MAX_TARGET: usize = 1024;
@@ -95,6 +99,8 @@ pub(super) struct Shown {
     pub(super) rows: Arc<[Row]>,
     pub(super) header_lines: usize,
     pub(super) name_column: usize,
+    /// The column each row's icon is drawn at, over blanks; `None` for rows without icons.
+    pub(super) icon_column: Option<usize>,
     /// How many rows are marked.
     pub(super) marked: usize,
     /// How many rows are flagged for deletion.
@@ -105,11 +111,13 @@ pub(super) struct Shown {
 pub(super) type Offsets<'a> = &'a mut dyn FnMut(SystemTime) -> i32;
 
 /// What a listing shows beside its entries: the directory as the header line writes it, the
-/// lines under it, whether rows show their details, and the names marked and flagged.
+/// lines under it, whether rows show their details and have room for an icon, and the names marked
+/// and flagged.
 pub(super) struct Shape<'a> {
     pub(super) header: &'a [u8],
     pub(super) notes: &'a [String],
     pub(super) details: bool,
+    pub(super) icons: bool,
     pub(super) marked: &'a HashSet<OsString>,
     pub(super) flagged: &'a HashSet<OsString>,
 }
@@ -127,6 +135,7 @@ pub(super) fn build(
         header,
         notes,
         details,
+        icons,
         marked,
         flagged,
     } = *shape;
@@ -144,7 +153,8 @@ pub(super) fn build(
     }
     let columns = details.then(|| Columns::of(entries, now, offsets));
     let mut rows = Vec::with_capacity(entries.len());
-    let mut name_column = 2;
+    let icon_room = if icons { ICON_ROOM } else { b"" };
+    let mut name_column = 2 + icon_room.len();
     let (mut count, mut flags) = (0, 0);
     for (index, entry) in entries.iter().enumerate() {
         let (mark, name_face) = row_mark(entry, marked, flagged);
@@ -159,9 +169,10 @@ pub(super) fn build(
         }
         if let Some(columns) = &columns {
             let detail = columns.row(index, entry);
-            name_column = 2 + detail.len();
+            name_column = 2 + detail.len() + icon_room.len();
             out.part(detail.as_bytes(), Some(Highlight::DiredDetails));
         }
+        out.part(icon_room, None);
         let mut name = Vec::new();
         push_name(&mut name, entry.name.as_encoded_bytes());
         out.part(&name, name_face);
@@ -194,6 +205,7 @@ pub(super) fn build(
         rows: rows.into(),
         header_lines: 1 + notes.len(),
         name_column,
+        icon_column: icons.then_some(name_column - icon_room.len()),
         marked: count,
         flagged: flags,
     }

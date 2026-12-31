@@ -157,7 +157,7 @@ fn a_file_made_outside_shows_on_its_own_and_s_and_paren_change_the_rows() {
         );
         std::thread::sleep(std::time::Duration::from_millis(20));
     }
-    assert!(rows(&mut app).iter().any(|row| row == "  notes.md"));
+    assert!(rows(&mut app).iter().any(|row| row == "     notes.md"));
 }
 
 /// Waits until the modeline says `note`.

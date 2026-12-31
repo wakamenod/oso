@@ -43,6 +43,7 @@ mod device_look;
 mod dictation;
 mod diff_mode;
 mod dired;
+mod dired_icons;
 mod dired_ops;
 mod dockerfile;
 mod editorconfig;

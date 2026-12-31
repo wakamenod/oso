@@ -45,6 +45,7 @@ mod header;
 mod ids;
 pub(super) mod in_use;
 mod labels;
+pub(super) mod listed;
 mod looks;
 pub(super) mod modeline;
 mod numbers;

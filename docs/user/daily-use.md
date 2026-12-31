@@ -3643,7 +3643,8 @@ A row of `C-x b` is the buffer's name, then where it is: `weather/src` in the op
 secure. What you type matches a recent file's whole path, and after `&` a buffer's mode and whole
 path: `&rust` leaves Rust's buffers. A small picture before the name says what the row is: a file's
 language, a directory, a web page, a terminal, a session, or a list or log of oso's. A file of
-another kind has a sheet of paper. `C-x C-f` has the same pictures. `[ui] marks = "text"` leaves
+another kind has a sheet of paper. `C-x C-f` has the same pictures, and so has each row of a directory
+listing, `C-x d`. They are only drawn: copying a row gives blanks there. `[ui] marks = "text"` leaves
 them out.
 
 The rows of `C-x C-r`, `C-x p f` and `C-c p p` read the same way, name first. `C-x C-f` says when

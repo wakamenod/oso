@@ -1,6 +1,6 @@
 # 0134. A directory editor
 
-- Status: Accepted, amended by 0141, 0171, 0245, 0252, 0284 and 0319
+- Status: Accepted, amended by 0141, 0171, 0245, 0252, 0284, 0319 and 0355
 - Date: 2026-11-15
 
 ## Context
@@ -824,3 +824,11 @@ over them?`, and `it` for one. Past three names it says how many more, `a, b, c 
 in …`. An operation's targets are always in one directory. The words that directories merge stay.
 Long names and a long directory are cut in their middle, as `C-x C-w`'s question cuts them
 ([ADR 0087](0087-finding-files-writing-under-a-new-name-and-large-files.md)).
+
+## Icons, as amended
+
+*Amended 2027-01-01, the author.* "No icons in step 1" ends, and no font setting is needed: oso draws its icons itself.
+Each row has the icon of its kind or its file's name right before the name, in the lists' colours, over three blanks of
+the text. `.` and `..` have a folder, a program of no known language has a document, and the icons stay in narrow
+windows. What each row has, and `[ui] marks = "text"`, are in
+[ADR 0355](0355-marks-and-icons.md), "Directory listings, as built".
