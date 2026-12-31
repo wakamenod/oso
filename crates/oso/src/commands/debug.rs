@@ -21,6 +21,8 @@ pub(crate) const BUILD: &str = "debug-build-first";
 pub(crate) const REPLACE: &str = "debug-end-running";
 /// The command that both keys of the question about the program's build run.
 pub(crate) const MADE: &str = "debug-answer-built";
+/// The command that reads a breakpoint's condition.
+pub(crate) const CONDITION: &str = "debug-set-condition";
 /// The answers of that question, in the order it shows them.
 pub(crate) const MADE_ANSWERS: &[KeyAnswer] = &[
     KeyAnswer {
@@ -236,6 +238,17 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
+        name: CONDITION,
+        doc: "Stop on this line only if a condition holds, such as `i == 5`, or change the one it has.\n\nThe line gets a breakpoint if it has none, and the condition shows dim at its end. With several cursors it is for the line of each. An empty answer takes the condition away and leaves the breakpoint.\n\nThe debugger works it out in the program each time it passes there, which can run the program's code, as `debug-work-out` can, and slows a line that is passed often. In a Rust program LLDB reads it as C++. One that cannot be worked out stops the program, and the debugger's window says so. The condition is kept with the breakpoint when oso ends, in a file of your own. Agents never see it.",
+        args: ArgSpec::Text {
+            prompt: "Stop here only if: ",
+            history: "debug-work-out",
+        },
+        reach: Reach::Person,
+        run: set_condition,
+        state: None,
+    },
+    Command {
         name: "debug-list-breakpoints",
         doc: "List the breakpoints of this buffer's project in a buffer, those of files not open too.\n\nThere `RET` goes to one, `C-o` shows it beside, `d` takes it away, and `g` makes the list again. Files that may hold secrets are counted and not shown.",
         args: ArgSpec::None,
@@ -269,6 +282,14 @@ pub(crate) fn prompt_opened(editor: &mut Editor, prompt: PromptId) {
     let root = editor.run_root(buffer);
     if !cfg!(windows) && !editor.shows_secret() && editor.is_trusted_root(&root) {
         editor.request_debug(DebugRequest::Offer { buffer, prompt });
+    }
+}
+
+/// Fills `prompt` in with the condition of the breakpoint at the cursor, if it has one.
+pub(crate) fn condition_prompt_opened(editor: &mut Editor, prompt: PromptId) {
+    let condition = editor.breakpoint_condition_at_point().cloned();
+    if let Some(condition) = condition {
+        editor.fill_prompt(prompt, condition.as_str());
     }
 }
 
@@ -366,6 +387,14 @@ fn on_row(
 
 fn toggle(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     ctx.editor.toggle_breakpoints().map_err(CommandError::new)?;
+    ctx.request_redraw();
+    Ok(())
+}
+
+fn set_condition(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    let text = answer(ctx)?;
+    super::not_in_prompt(ctx)?;
+    (ctx.editor.set_breakpoint_conditions(&text)).map_err(CommandError::new)?;
     ctx.request_redraw();
     Ok(())
 }

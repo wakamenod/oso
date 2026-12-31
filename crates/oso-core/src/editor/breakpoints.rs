@@ -14,15 +14,17 @@ pub use kept::ChangedBreakpoints;
 use super::Editor;
 use super::built::ClosedBuilts;
 use super::recent_files::recordable;
-use super::results::{ListedPlaces, PlacesKind};
+use super::results::{ListedMessage, ListedPlaces, PlacesKind};
 use super::runs::in_root;
 use super::servers::{ListedHit, VisitColumn};
-use crate::buffer::{Buffer, BufferId, KeptLine};
+use crate::buffer::{Buffer, BufferId, Condition, KeptLine};
+use crate::diagnostic::Severity;
 
 /// The most closed files whose breakpoints are kept. Past that, those of the file closed first go.
 const MAX_CLOSED: usize = 200;
 
 const LOADS: &str = "Wait until the file is loaded";
+const FULL: &str = "The file has 1,000 breakpoints, the most it may have";
 
 /// The breakpoints of closed files.
 #[derive(Default)]
@@ -106,6 +108,27 @@ impl Editor {
     ///
     /// Why the buffer takes none, to say.
     pub fn toggle_breakpoints(&mut self) -> Result<(), &'static str> {
+        let (id, rows) = self.rows_for_breakpoints()?;
+        let buffer = self.buffer_mut(id).ok_or("The buffer is gone")?;
+        let set = buffer.breakpoints();
+        let missing: Vec<usize> = (rows.iter().copied())
+            .filter(|row| set.binary_search(row).is_err())
+            .collect();
+        let rows = if missing.is_empty() { rows } else { missing };
+        let mut full = false;
+        for row in rows {
+            full |= buffer.toggle_breakpoint(row).is_none();
+        }
+        self.note_breakpoints_changed();
+        if full { Err(FULL) } else { Ok(()) }
+    }
+
+    /// The buffer of the selected window, and its rows that a cursor is on, in order.
+    ///
+    /// # Errors
+    ///
+    /// Why the buffer takes no breakpoint, to say.
+    fn rows_for_breakpoints(&self) -> Result<(BufferId, Vec<usize>), &'static str> {
         let (window, buffer) = self.current();
         if buffer.path().is_none() || buffer.is_internal() {
             return Err("Breakpoints are set in files");
@@ -119,22 +142,48 @@ impl Editor {
             .collect();
         rows.sort_unstable();
         rows.dedup();
-        let set = buffer.breakpoints();
-        let missing: Vec<usize> = (rows.iter().copied())
-            .filter(|row| set.binary_search(row).is_err())
-            .collect();
-        let rows = if missing.is_empty() { rows } else { missing };
-        let id = window.buffer();
+        Ok((window.buffer(), rows))
+    }
+
+    /// Has a program stop on each line of the selected window that a cursor is on only if `text` holds there: a
+    /// line with no breakpoint gets one. With a blank `text` the breakpoints there have no condition any more.
+    ///
+    /// # Errors
+    ///
+    /// Why nothing, or not all of it, was done, to say.
+    pub fn set_breakpoint_conditions(&mut self, text: &str) -> Result<(), &'static str> {
+        const BAD: &str = "A condition is one line of at most 1,024 bytes";
+        let condition = if text.trim().is_empty() {
+            None
+        } else {
+            Some(Condition::new(text).ok_or(BAD)?)
+        };
+        let (id, rows) = self.rows_for_breakpoints()?;
         let buffer = self.buffer_mut(id).ok_or("The buffer is gone")?;
+        let has = |buffer: &Buffer, row| buffer.breakpoints().binary_search(row).is_ok();
+        if condition.is_none() && !rows.iter().any(|row| has(buffer, row)) {
+            return Err("No breakpoint here, and no condition was typed");
+        }
         let mut full = false;
-        for row in rows {
-            full |= buffer.toggle_breakpoint(row).is_none();
+        for row in &rows {
+            if condition.is_some() && !has(buffer, row) {
+                full |= buffer.toggle_breakpoint(*row).is_none();
+            }
+            buffer.set_breakpoint_condition(*row, condition.clone());
         }
         self.note_breakpoints_changed();
-        if full {
-            return Err("The file has 1,000 breakpoints, the most it may have");
-        }
-        Ok(())
+        if full { Err(FULL) } else { Ok(()) }
+    }
+
+    /// The condition of the breakpoint on the line of the tiled selected window's cursor, if it has one and the
+    /// buffer holds no secrets.
+    pub fn breakpoint_condition_at_point(&self) -> Option<&Condition> {
+        let (window, buffer) = self.tiled();
+        let cursor = window.selections.primary().cursor;
+        let row = buffer.text().offset_to_point(cursor).row;
+        buffer
+            .breakpoint_condition(row)
+            .filter(|_| !buffer.is_secret())
     }
 
     /// Gives the buffer `id`, whose file has loaded, the breakpoints it had when it was last closed.
@@ -217,7 +266,8 @@ impl Editor {
         let open = open.into_iter().flat_map(|(path, id, buffer)| {
             (buffer.breakpoints().iter()).map(move |row| {
                 let offset = buffer.text().line_start(*row);
-                (path.to_path_buf(), ListedHit::Buffer { id, offset }, None)
+                let said = buffer.breakpoint_condition(*row).and_then(said);
+                (path.to_path_buf(), ListedHit::Buffer { id, offset }, said)
             })
         });
         let closed = &self.closed_breakpoints.files;
@@ -227,13 +277,19 @@ impl Editor {
         closed.sort_unstable_by_key(|closed| &closed.path);
         let closed = closed.into_iter().flat_map(|closed| {
             closed.lines.iter().map(|line| {
+                let said = line.condition.as_ref().and_then(said);
                 let (path, line) = (closed.path.clone(), line.row + 1);
                 let column = VisitColumn::Utf8(0);
-                (path.clone(), ListedHit::File { path, line, column }, None)
+                (path.clone(), ListedHit::File { path, line, column }, said)
             })
         });
         self.places_of(root, PlacesKind::Breakpoints, open.chain(closed), false)
     }
+}
+
+/// What the list says of a breakpoint with `condition`.
+fn said(condition: &Condition) -> Option<ListedMessage> {
+    ListedMessage::new(Severity::Information, &format!("if {}", condition.as_str()))
 }
 
 mod kept;

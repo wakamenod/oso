@@ -136,7 +136,8 @@ pub struct TextView<'a> {
     pub fills: &'a [(Face, &'a [CellRect])],
     /// Text drawn over the frame's cells after the text, as a jump's labels (ADR 0116): each
     /// its cells, one row and one cell a character, and its text and face, the face's
-    /// background filling the cells. The text's glyphs under them are not drawn. The caller sorts
+    /// background filling the cells, but for [`Face::InlayHint`], a breakpoint's condition (ADR 0371),
+    /// which leaves what is under it. The text's glyphs under them are not drawn. The caller sorts
     /// them by row, then column, which drawing relies on: a row finds its own with a search.
     pub labels: &'a [(CellRect, Span<'a>)],
     /// Whether whitespace is marked (ADR 0097). A change shapes the rows in view again.

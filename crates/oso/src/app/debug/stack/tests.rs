@@ -85,7 +85,7 @@ fn the_threads_have_a_row_each_once_they_are_asked_for_and_go_with_the_stop() {
         .into();
     stack.thread = Some(8);
     stack.listed = true;
-    stack.head = Head::Stands("");
+    stack.head = Head::Stands("".into());
     let shown = stack.shown();
     assert!(
         shown
@@ -181,4 +181,22 @@ fn a_program_that_runs_points_at_no_call_and_one_that_is_over_has_none() {
         ..Stack::default()
     };
     assert_eq!(stack.shown().text, "prog ended with code 3\n");
+}
+
+#[test]
+fn a_stop_at_a_condition_says_it_and_then_that_it_could_not_be_worked_out() {
+    let mut stack = stopped();
+    let first = |stack: &Stack| stack.shown().text.lines().next().unwrap().to_owned();
+    let condition = Expression::new("nosuch == 1").unwrap();
+    stack.head = Head::Stands(Reason::Condition(condition.clone()));
+    assert_eq!(first(&stack), "stopped  breakpoint  if nosuch == 1");
+    let said = Reason::Condition(condition).text();
+    assert_eq!(said, "breakpoint if nosuch == 1");
+    stack.head = Head::Stands(Reason::WrongCondition);
+    assert_eq!(
+        first(&stack),
+        "stopped  the condition could not be worked out"
+    );
+    let long = Expression::new(&"x".repeat(1000)).unwrap();
+    assert!(Reason::Condition(long).text().len() < 220);
 }

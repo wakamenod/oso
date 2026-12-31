@@ -14,7 +14,8 @@
 //! - A breakpoint takes the best guess, and [`LineAt::there`] says whether it is one.
 //! - Reading lines has a limit, shared by all the lines of one question. Past it a line that has to
 //!   be looked for is not known.
-//! - Two breakpoints that come to one line become one.
+//! - Two breakpoints that come to one line become one. It has the condition, or none, of the one whose line that
+//!   is, and of two such of the first.
 //! - One that came with a text whose edits are not known, and whose line is not found there, is lost: it stays
 //!   at its number with the mark of its line (`kept`), so that the line is found if it comes back.
 //! - Nothing here panics: a row past the text is taken to its last line.
@@ -26,12 +27,14 @@ use crate::rope::Rope;
 use crate::syntax::{Splice, compose};
 
 mod built;
+mod condition;
 mod kept;
 #[cfg(test)]
 mod tests;
 
 pub(crate) use built::Built;
 pub use built::Unplaced;
+pub use condition::Condition;
 pub use kept::KeptLine;
 pub(crate) use kept::find;
 
@@ -65,8 +68,20 @@ pub struct LineAt {
 pub(crate) struct Breakpoints {
     rows: Vec<usize>,
     /// Those of them whose line is not the one they were set on, each with that one's mark.
-    lost: Vec<KeptLine>,
+    lost: Vec<Lost>,
+    /// The conditions of those that have one, in the order of their rows.
+    conditions: Vec<(usize, Condition)>,
 }
+
+/// The row of a breakpoint that is on another line than the one it was set on, and that one's mark.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Lost {
+    row: usize,
+    mark: Option<u32>,
+}
+
+/// A breakpoint as it comes to a row: whether that is its line, and its condition.
+type Came = (usize, bool, Option<Condition>);
 
 impl Breakpoints {
     pub(crate) fn rows(&self) -> &[usize] {
@@ -84,6 +99,7 @@ impl Breakpoints {
             Ok(index) => {
                 self.rows.remove(index);
                 self.lost.retain(|lost| lost.row != row);
+                self.conditions.retain(|(of, _)| *of != row);
                 Some(false)
             }
             Err(index) if self.rows.len() < MAX_BREAKPOINTS => {
@@ -92,6 +108,28 @@ impl Breakpoints {
             }
             Err(_) => None,
         }
+    }
+
+    /// The conditions, each with the row of its breakpoint, in order.
+    pub(crate) fn conditions(&self) -> &[(usize, Condition)] {
+        &self.conditions
+    }
+
+    /// The condition of the one on `row`, if it has one.
+    pub(crate) fn condition(&self, row: usize) -> Option<&Condition> {
+        let at = self.conditions.binary_search_by_key(&row, |(of, _)| *of);
+        Some(&self.conditions.get(at.ok()?)?.1)
+    }
+
+    /// Gives the one on `row` `condition` in place of any it has, or none. Nothing happens if none is there.
+    pub(crate) fn set_condition(&mut self, row: usize, condition: Option<Condition>) {
+        if self.rows.binary_search(&row).is_err() {
+            return;
+        }
+        let at = self.conditions.partition_point(|(of, _)| *of < row);
+        let there = self.conditions.get(at).is_some_and(|(of, _)| *of == row);
+        let new = condition.map(|condition| (row, condition));
+        self.conditions.splice(at..at + usize::from(there), new);
     }
 
     /// Follows an edit that made `new` of `old`. O(breakpoints × log text), and at most
@@ -104,16 +142,26 @@ impl Breakpoints {
         let mut lost = std::mem::take(&mut self.lost).into_iter().peekable();
         let mut sure = Vec::new();
         let looks = lost.peek().is_some();
+        let conditioned = !self.conditions.is_empty();
+        let mut conditions = std::mem::take(&mut self.conditions).into_iter().peekable();
+        let mut came: Vec<Came> = Vec::new();
         for row in &mut self.rows {
-            let now = through.line(*row).row;
-            if let Some(one) = lost.next_if(|lost| lost.row == *row) {
-                self.lost.push(KeptLine { row: now, ..one });
+            let LineAt { row: now, there } = through.line(*row);
+            let is_lost = lost.next_if(|lost| lost.row == *row);
+            if let Some(one) = is_lost {
+                self.lost.push(Lost { row: now, ..one });
             } else if looks {
                 sure.push(now);
+            }
+            if conditioned {
+                let condition = conditions.next_if(|(of, _)| of == row);
+                let its = condition.map(|(_, condition)| condition);
+                came.push((now, there && is_lost.is_none(), its));
             }
             *row = now;
         }
         self.tidy(sure);
+        self.conditions = conditions_of(came);
     }
 
     /// Whether the one on `row` is on a line that is not the one it was set on.
@@ -129,7 +177,11 @@ impl Breakpoints {
         (self.rows.iter())
             .map(|row| {
                 let lost = lost.next_if(|lost| lost.row == *row);
-                lost.copied().unwrap_or_else(|| kept::kept(text, *row))
+                KeptLine {
+                    row: *row,
+                    mark: lost.map_or_else(|| kept::mark(text, *row), |lost| lost.mark),
+                    condition: self.condition(*row).cloned(),
+                }
             })
             .collect()
     }
@@ -141,12 +193,15 @@ impl Breakpoints {
         let sure = (found.iter().filter(|at| at.there).map(|at| at.row)).collect();
         self.lost = (found.iter().zip(lines))
             .filter(|(at, _)| !at.there)
-            .map(|(at, line)| KeptLine {
+            .map(|(at, line)| Lost {
                 row: at.row,
-                ..*line
+                mark: line.mark,
             })
             .collect();
         self.tidy(sure);
+        let came =
+            (found.iter().zip(lines)).map(|(at, line)| (at.row, at.there, line.condition.clone()));
+        self.conditions = conditions_of(came.collect());
     }
 
     /// Puts them in order, each row once. One that is among the rows `sure`, of those not lost, is not lost.
@@ -164,6 +219,15 @@ impl Breakpoints {
             self.lost.dedup_by_key(|lost| lost.row);
         }
     }
+}
+
+/// The conditions of the breakpoints that `came` to their rows, by the module's rule for two on one.
+fn conditions_of(mut came: Vec<Came>) -> Vec<(usize, Condition)> {
+    came.sort_by_key(|(row, sure, _)| (*row, !sure));
+    came.dedup_by_key(|(row, ..)| *row);
+    (came.into_iter())
+        .filter_map(|(row, _, condition)| Some((row, condition?)))
+        .collect()
 }
 
 /// What edits did to a text, as one batch, however many they were.

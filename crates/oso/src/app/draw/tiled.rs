@@ -17,7 +17,7 @@
 
 use oso_core::buffer::{BufferId, Mode};
 use oso_core::editor::{
-    DiagnosticCells, Editor, Gutter, JumpCells, MatchCells, ReviewCells, Status,
+    ConditionCells, DiagnosticCells, Editor, Gutter, JumpCells, MatchCells, ReviewCells, Status,
 };
 use oso_core::frame::{CellRect, WindowRegions};
 use oso_core::window::{Screen, WindowId};
@@ -101,6 +101,8 @@ pub(super) struct WindowCells {
     bands: Vec<Option<numbers::Band>>,
     diagnostics: DiagnosticCells,
     signs: column::SignColumn,
+    /// The conditions of breakpoints, behind their lines (ADR 0371).
+    conditions: ConditionCells,
     /// Where a composer's `!` is in its colour (ADR 0374).
     sign: Option<CellRect>,
     /// The bytes of `*Spaces*`' marks drawn as images, in a window that shows it (ADR 0231).
@@ -110,11 +112,6 @@ pub(super) struct WindowCells {
 }
 
 impl WindowCells {
-    /// Shows no breakpoint and no stopped line in a frame an agent sees (ADR 0371).
-    pub(super) fn hide_debugger(&mut self) {
-        self.signs.hide_debugger();
-    }
-
     /// Fills in what the window `id` draws now; `bands` are `*Spaces*`' (ADR 0140).
     fn fill(&mut self, editor: &Editor, (bands, terms): (&SpaceBands, &Terminals), id: WindowId) {
         // `C-x b` previews behind its float in this window (ADR 0232): its stand-in's rows and
@@ -161,6 +158,7 @@ impl WindowCells {
         self.copy.fill((editor, terms), (id, screen));
         let stopped = editor.stopped_line_cells(id, screen);
         (self.signs).fill(&self.gutter, stopped, editor.caller_line_cells(id, screen));
+        editor.condition_cells(id, screen, &mut self.conditions);
         self.band.clear();
         self.band.extend(editor.current_line_cells(id, screen));
         self.pane

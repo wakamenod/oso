@@ -2336,7 +2336,7 @@ nothing. It was tried with a real debugger on macOS only; on Linux its tests use
   If the debugger's window is not on the screen, it shows at the bottom. In that window `e` does the same for the variable of the line.
 - **`C-c b x` works out an expression that you type,** such as `total * 2`. This can run the program's code and change what it holds, so it happens
   only when you press the key. At the next stop its row is dim: `g` on it works it out again. Until the answer is there, the program takes no step;
-  `C-c b k` ends one that hangs. LLDB can also give up a long one by itself: the row then says `not known: Expression execution was interrupted`.
+  `C-c b k` ends one that hangs. In our trials LLDB gave up each one that took longer than about 0.7 s: the row then says `not known: Expression execution was interrupted`, and the program can go on.
 - `d` takes the row of either away. There are ten at most.
 - In a Rust program LLDB reads an expression as C++. In a trial sums, comparisons and plain functions worked, and methods such as `.len()` did not.
 - `t` in that window lists the program's threads. `RET` on one shows its calls and variables, and the steps are then for it, until the
@@ -2383,9 +2383,15 @@ real-types = true                     # LLDB looks for the real type of values
 - **oso keeps them when it ends,** but not those of a file whose name may hold secrets. They stop a program also in files that are not open.
 - If a file was changed while oso did not have it open, a breakpoint goes along with its line. If oso does not find the line nearby, the
   breakpoint stays at its line number as a ring, and no program stops there. `C-c b b` takes it away, and once more sets it on the line as it is now.
-- `C-c b l` lists the project's breakpoints. `RET` goes to one, `C-o` shows it beside, `d` takes it away, and `g` makes the list again.
+- **`C-c b i` stops there only if a condition holds,** such as `i == 5`. The line gets a breakpoint if it has none, and shows `if i == 5`, dim, at its end. The same key changes the condition; an empty one
+  takes it away and leaves the breakpoint. In a program that runs, the change counts at once.
+  - The debugger works it out in the program each time it passes there. That can run the program's code, and it takes time: 4 to 8 ms a pass in our trials, so about a minute for 10,000 passes. One that calls a function that hangs, hangs the program: `C-c b k` ends it.
+  - If it cannot be worked out, as with a name that is not there, the program stops, and the debugger's window says `the condition could not be worked out`.
+  - In a Rust program LLDB reads it as C++, as it does an expression.
+  - oso keeps it with the breakpoint when it ends, as you typed it, in a file that only you can read. An older oso leaves that file alone as long as a condition is in it.
+- `C-c b l` lists the project's breakpoints, with their conditions. `RET` goes to one, `C-o` shows it beside, `d` takes it away, and `g` makes the list again.
 - To forget them all, quit oso and delete `breakpoints` in the state directory (see `C-x C-r`'s files above).
-- Agents cannot set, take away or read breakpoints.
+- Agents cannot set, take away or read breakpoints or their conditions.
 
 ## Claude Code in a plain terminal
 

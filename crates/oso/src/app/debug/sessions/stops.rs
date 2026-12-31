@@ -18,7 +18,7 @@ use oso_dap::session::{Answer, Order, Stand, State, Told};
 
 use super::{Done, MAX_NAME, look, starts};
 use crate::app::App;
-use crate::app::debug::stack::Call;
+use crate::app::debug::stack::{Call, Reason};
 
 /// Whether it is said in the echo area that `order` was not done. Of the others the window says it, or does
 /// without them.
@@ -101,6 +101,8 @@ impl App {
             return;
         }
         live.chosen = None;
+        live.wrong.clear();
+        live.note_condition(stand, None);
         live.session.order(stand.number, Order::Threads);
         let root = live.root().to_owned();
         self.values_stopped(&root);
@@ -109,8 +111,8 @@ impl App {
         if let Some(thread) = stand.stopped.thread {
             return (live.session).order(stand.number, Order::Frames { thread, from: 0 });
         }
-        let why = words(stand.stopped.why);
-        let said = format!("{} stopped: {why}", live.name);
+        let why = live.reason(stand);
+        let said = format!("{} stopped: {}", live.name, why.text());
         self.change_calls(&root, |stack| stack.stopped(why, Vec::new(), false));
         self.calls_stopped(&root);
         self.editor.echo_withheld_text(said);
@@ -123,9 +125,9 @@ impl App {
         if live.known == Some(stand.number) {
             let stopped = thread == stand.stopped.thread;
             let why = if stopped {
-                words(stand.stopped.why)
+                live.reason(stand)
             } else {
-                ""
+                "".into()
             };
             self.calls_stay(&root, why);
             return self.show_debug_rows();
@@ -138,13 +140,20 @@ impl App {
 
     /// The calls of the thread that the person chose are known: shows them, and its line if it is in the
     /// project. The selection stays in the window.
-    fn thread_chosen(&mut self, root: &Path, why: Why, thread: i64, calls: Vec<Call>, more: bool) {
+    fn thread_chosen(
+        &mut self,
+        root: &Path,
+        why: Reason,
+        thread: i64,
+        calls: Vec<Call>,
+        more: bool,
+    ) {
         let stopped = (self.debugger.live.iter()).any(|live| {
             live.root() == root
                 && matches!(&live.state, State::Standing(at) if at.stopped.thread == Some(thread))
         });
         let inside = calls.iter().position(|call| call.inside);
-        let why = if stopped { words(why) } else { "" };
+        let why = if stopped { why } else { "".into() };
         self.change_calls(root, |stack| stack.stopped(why, calls, more));
         self.calls_stopped(root);
         match inside {
@@ -164,7 +173,9 @@ impl App {
         let Some(live) = live else {
             return;
         };
-        let why = words(place.why);
+        let why = live.reason_at(&place);
+        let wrong = why == Reason::WrongCondition;
+        let said_why = why.text();
         let (program, root) = (live.name.clone(), live.root().to_owned());
         let StopPlace { calls, more, .. } = place;
         if place.from > 0 {
@@ -176,7 +187,7 @@ impl App {
         live.stands = at.clone().map(|at| (place.stop, at));
         live.known = Some(place.stop);
         if live.chosen.is_some() {
-            return self.thread_chosen(&root, place.why, place.thread, calls, more);
+            return self.thread_chosen(&root, why, place.thread, calls, more);
         }
         self.change_calls(&root, |stack| {
             stack.stopped(why, calls, more);
@@ -193,7 +204,7 @@ impl App {
             self.offer_calls(&root);
         }
         let Some((path, row)) = &at else {
-            let said = format!("{program} stopped outside the project: {why}");
+            let said = format!("{program} stopped outside the project: {said_why}");
             return self.editor.echo_withheld_text(said);
         };
         let row = *row;
@@ -205,7 +216,11 @@ impl App {
         } else {
             ""
         };
-        let mut said = format!("{} stopped at {name}:{}{near}: {why}", program, now + 1);
+        let mut said = format!(
+            "{} stopped at {name}:{}{near}: {said_why}",
+            program,
+            now + 1
+        );
         if looks {
             let column = VisitColumn::Chars(0);
             (self.editor).request_visit_at_column(
@@ -221,10 +236,24 @@ impl App {
             said += " (C-c b has the debugger's keys)";
         }
         self.show_debug_rows();
-        if (looks || steps) && marks_tell(place.why, moved) {
+        let told = !wrong || self.calls_show(&root);
+        if (looks || steps) && told && marks_tell(place.why, moved) {
             return self.editor.clear_echo_saying(&starts(&program));
         }
         self.editor.echo_withheld_text(said);
+    }
+}
+
+impl super::Live {
+    /// Why the program stands at `place`, whose calls are known now.
+    fn reason_at(&mut self, place: &StopPlace) -> Reason {
+        let State::Standing(stand) = self.state.clone() else {
+            return words(place.why).into();
+        };
+        let first = place.calls.first().filter(|_| place.from == 0);
+        let at = first.and_then(|call| call.place.as_ref());
+        self.note_condition(&stand, at.map(|(path, row)| (&**path, *row)));
+        self.reason(&stand)
     }
 }
 
@@ -235,7 +264,7 @@ fn marks_tell(why: Why, moved: bool) -> bool {
 }
 
 /// Why a program stands, for a person.
-fn words(why: Why) -> &'static str {
+pub(super) fn words(why: Why) -> &'static str {
     match why {
         Why::Breakpoint => "breakpoint",
         Why::Step => "step",

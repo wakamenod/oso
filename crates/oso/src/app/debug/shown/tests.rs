@@ -2,6 +2,8 @@
 //!
 //! Must not depend on: an adapter.
 
+use oso_dap::ask::Breakpoint;
+
 use super::*;
 
 /// The file of the breakpoints, with a drive on Windows, where a path without one is not absolute.
@@ -19,8 +21,20 @@ fn placed(id: i64, verified: bool, row: Option<u32>, words: Option<&str>) -> ans
 }
 
 fn fates(rows: &[u32], told: Result<Vec<answer::Placed>, String>) -> Fates {
+    let points: Vec<_> = rows.iter().map(|row| (*row, "")).collect();
+    conditioned(&points, told)
+}
+
+/// What was told of the breakpoints `points`, each with the condition beside it if that is not empty.
+fn conditioned(points: &[(u32, &str)], told: Result<Vec<answer::Placed>, String>) -> Fates {
     let mut fates = Fates::default();
-    let file = FileBreakpoints::new(&file(), rows).unwrap();
+    let points: Vec<_> = (points.iter())
+        .map(|(row, condition)| Breakpoint {
+            row: *row,
+            condition: Expression::new(condition),
+        })
+        .collect();
+    let file = FileBreakpoints::new(&file(), &points).unwrap();
     fates.placed(&file, &told);
     fates
 }
@@ -71,4 +85,43 @@ fn a_later_word_on_a_breakpoint_takes_the_place_of_the_first() {
     let before = fates.changed;
     fates.moved(&placed(9, false, None, None));
     assert_eq!(fates.changed, before);
+}
+
+#[test]
+fn a_stop_is_at_a_condition_by_the_adapter_s_numbers_or_else_by_its_line() {
+    let told = vec![
+        placed(1, true, Some(3), None),
+        placed(2, true, Some(9), None),
+        placed(3, true, None, None),
+        placed(4, false, None, None),
+    ];
+    let points = [(3, "a"), (7, "b"), (11, ""), (12, "d")];
+    let fates = conditioned(&points, Ok(told));
+    let is = |hit: Option<Hit>, id: i64, text: &str| {
+        let condition = Expression::new(text).unwrap();
+        assert_eq!(
+            hit,
+            Some(Hit {
+                id: Some(id),
+                condition
+            })
+        );
+    };
+    let path = file();
+    let at = |row| Some((&*path, row));
+    is(fates.hit(&[1], at(9)), 1, "a");
+    is(fates.hit(&[2, 77], None), 2, "b");
+    for numbers in [&[3][..], &[1, 3], &[3, 1], &[77]] {
+        assert_eq!(fates.hit(numbers, at(3)), None, "{numbers:?}");
+    }
+    is(fates.hit(&[], at(3)), 1, "a");
+    is(fates.hit(&[], at(9)), 2, "b");
+    for (row, why) in [
+        (7, "it stops at another"),
+        (11, "no condition"),
+        (12, "not placed"),
+    ] {
+        assert_eq!(fates.hit(&[], at(row)), None, "{why}");
+    }
+    assert_eq!(fates.hit(&[], None), None);
 }

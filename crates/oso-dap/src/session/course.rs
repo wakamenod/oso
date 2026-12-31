@@ -10,6 +10,8 @@
 //!   the program ran on, so the session asks right behind `configurationDone`, and tells no one.
 //! - **Each stop has a number of oso's own.** Frames and variables belong to it, so a question about
 //!   another stop is not sent, and an answer that comes after the program went on is dropped.
+//! - **A breakpoint with a condition goes only to an adapter that can stop by one.** For another it is told as
+//!   not placed, and why.
 //! - **One step at a time:** a step or a continue goes only from a stop, and ends it at once.
 //! - **One expression is worked out at a time,** and until its answer no step goes: the program may run for it.
 //!   It has no limit, as an adapter still busy with it would do nothing else either; the person can end
@@ -26,6 +28,9 @@ use crate::limits::{ASKS_MAX, FILES_MAX, FLOOD_MESSAGES_MAX, FLOOD_WINDOW};
 use crate::message::{self, Incoming, Outcome};
 
 use super::{Answer, News, Order, Over, Stand, State, Told, Waits};
+use conditions::Placing;
+
+mod conditions;
 
 /// Said of what cannot be done while an expression is worked out.
 const WORKS: &str = "an expression is still worked out";
@@ -55,7 +60,7 @@ enum Asked {
     Initialize,
     Launch,
     ConfigurationDone,
-    Breakpoints(FileBreakpoints),
+    Breakpoints(Placing),
     /// The person's, at the stop of this number.
     Order(u64, Order),
     /// The threads, right behind `configurationDone`. Nothing waits for the answer.
@@ -168,9 +173,9 @@ impl Course {
         }
         let known = self.files.iter().position(|old| old.path() == file.path());
         match known {
-            Some(at) if file.rows().is_empty() => drop(self.files.swap_remove(at)),
+            Some(at) if file.points().is_empty() => drop(self.files.swap_remove(at)),
             Some(at) => self.files[at] = file.clone(),
-            None if file.rows().is_empty() => return,
+            None if file.points().is_empty() => return,
             None if self.files.len() == FILES_MAX => {
                 let why = format!("there are breakpoints in {FILES_MAX} files already");
                 self.tell(News::Placed(file, Err(why)));
@@ -184,8 +189,8 @@ impl Course {
     }
 
     fn place(&mut self, file: FileBreakpoints, now: Instant) {
-        let ask = Ask::SetBreakpoints(file.clone());
-        self.ask(&ask, Asked::Breakpoints(file), now);
+        let (placing, sent) = Placing::new(file, self.able);
+        self.ask(&Ask::SetBreakpoints(sent), Asked::Breakpoints(placing), now);
     }
 
     /// What the person asks at the stop numbered `stop`. One of another stop is let go, but a pause,
@@ -395,10 +400,10 @@ impl Course {
                     self.ask(&Ask::Launch(launch), Asked::Launch, now);
                 }
             }
-            Asked::Breakpoints(file) => {
-                let placed = answer::placed(&body, file.rows().len())
+            Asked::Breakpoints(placing) => {
+                let placed = (placing.placed(&body))
                     .map_err(|_| "the adapter's answer has no breakpoints".to_owned());
-                self.tell(News::Placed(file, placed));
+                self.tell(News::Placed(placing.file, placed));
             }
             Asked::Launch | Asked::ConfigurationDone => {}
             Asked::Order(stop, order) => {
@@ -434,8 +439,8 @@ impl Course {
             Asked::Initialize | Asked::Launch | Asked::ConfigurationDone => {
                 self.end(Over::Failed(why), now);
             }
-            Asked::Breakpoints(file) => {
-                self.tell(News::Placed(file, Err(why)));
+            Asked::Breakpoints(placing) => {
+                self.tell(News::Placed(placing.file, Err(why)));
                 self.go_on(now);
             }
             Asked::Order(stop, order) => {

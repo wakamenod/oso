@@ -15,13 +15,15 @@ use std::path::{Path, PathBuf};
 use super::Editor;
 use super::runs::in_root;
 use super::shell_command::MAX_ASYNC_OUTPUT;
-use crate::buffer::{Buffer, BufferId, Mode, Unplaced};
+use crate::buffer::{Buffer, BufferId, Condition, Mode, Unplaced};
 use crate::minibuffer::PromptId;
 
+mod conditions;
 mod handed;
 mod marks;
 mod window;
 
+pub use conditions::ConditionCells;
 use handed::Hands;
 pub use handed::{Handed, HandedStop, SendStopped};
 use marks::Shown;
@@ -85,8 +87,15 @@ pub enum DebugStep {
     Pause,
 }
 
-/// A breakpoint's row now, and the one in the text the program was built from, or why it has none.
-pub type BuiltRow = (usize, Result<usize, Unplaced>);
+/// A breakpoint for a program that was built.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BuiltRow {
+    /// Its row now.
+    pub row: usize,
+    /// Its row in the text the program was built from, or why it has none there.
+    pub built: Result<usize, Unplaced>,
+    pub condition: Option<Condition>,
+}
 
 /// The requests, and the sessions that go on.
 #[derive(Debug, Default)]
@@ -140,7 +149,12 @@ impl Editor {
                 let rows = buffer.breakpoints();
                 let built = buffer.lines_as_built(rows);
                 let location = buffer.baseline()?.location.clone();
-                Some((location, rows.iter().copied().zip(built).collect()))
+                let rows = (rows.iter().zip(built)).map(|(row, built)| BuiltRow {
+                    row: *row,
+                    built,
+                    condition: buffer.breakpoint_condition(*row).cloned(),
+                });
+                Some((location, rows.collect()))
             })
             .chain(self.closed_as_built(root))
             .collect()

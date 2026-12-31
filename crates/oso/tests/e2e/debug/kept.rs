@@ -8,7 +8,7 @@ use std::os::unix::fs::PermissionsExt as _;
 use super::*;
 
 /// Starts oso at another file of the project, with what it kept.
-fn start_beside(flow: &Flow) -> App {
+pub(super) fn start_beside(flow: &Flow) -> App {
     let other = flow.scratch.write("proj-debug/other.txt", b"other\n");
     let set = [("OSO_DEV_LLDB_DAP", flow.at("fake/lldb-dap"))];
     let set: Vec<_> = set
@@ -24,7 +24,7 @@ fn start_beside(flow: &Flow) -> App {
     app
 }
 
-fn quit(mut app: App) {
+pub(super) fn quit(mut app: App) {
     let _ = app.exchange("exit", None);
     assert_eq!(app.wait_for_exit().code(), Some(0));
 }

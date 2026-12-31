@@ -11,6 +11,8 @@ use oso_core::display_map::cell::is_invisible;
 pub const WORD_BYTES_MAX: usize = 64;
 /// The most breakpoints of one file, as `oso-core` keeps of a buffer.
 pub const BREAKPOINTS_MAX: usize = 1000;
+/// The most breakpoints read of a stop; the rest are dropped.
+pub const HIT_MAX: usize = 64;
 /// The most threads read of an answer; the rest are dropped.
 pub const THREADS_MAX: usize = 1000;
 /// The most frames asked for at once, and read of an answer.
@@ -27,7 +29,7 @@ pub const TYPE_BYTES_MAX: usize = 1 << 10;
 pub const VALUE_BYTES_MAX: usize = 4 << 10;
 /// The most bytes shown of what an adapter says for the person: why it failed or stopped.
 pub const WORDS_BYTES_MAX: usize = 4 << 10;
-/// The most bytes of an expression that the person asks the value of.
+/// The most bytes of an expression that the person typed.
 pub const EXPRESSION_BYTES_MAX: usize = 1 << 10;
 /// The longest path read of a source; a longer one is no path.
 pub const PATH_BYTES_MAX: usize = 4 << 10;

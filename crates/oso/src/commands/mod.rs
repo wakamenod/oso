@@ -389,8 +389,8 @@ pub(crate) fn prompt_rows(
 }
 
 /// The prompt of the command `name` opened, with a prefix argument if `prefix`: `compile`'s asks the
-/// host for the commands that the project's files offer (ADR 0361), and `debug`'s for its programs
-/// (ADR 0371).
+/// host for the commands that the project's files offer (ADR 0361), and `debug`'s for its programs, and
+/// the one for a breakpoint's condition has the one that is there (ADR 0371).
 pub(crate) fn prompt_opened(
     editor: &mut oso_core::editor::Editor,
     name: Option<&str>,
@@ -402,6 +402,9 @@ pub(crate) fn prompt_opened(
     }
     if name == Some(debug::DEBUG) {
         debug::prompt_opened(editor, prompt);
+    }
+    if name == Some(debug::CONDITION) {
+        debug::condition_prompt_opened(editor, prompt);
     }
 }
 
@@ -613,6 +616,7 @@ mod tests {
         "debug-step",
         "debug-test-at-point",
         "debug-toggle-breakpoint",
+        "debug-set-condition",
         "debug-list-breakpoints",
         "debug-delete-breakpoint",
         "debug-show-window",

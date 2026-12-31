@@ -313,3 +313,25 @@ fn a_label_draws_ascii_and_the_shade_and_nothing_else() {
         ]
     );
 }
+
+#[test]
+fn a_condition_draws_its_glyphs_and_leaves_the_band_under_it() {
+    let buffer = Buffer::from_text("t", "ab");
+    let band = Face::StoppedLine;
+    let fills = [(band, vec![rect(0, 0, 1, 8)])];
+    let labels = [label(rect(0, 4, 1, 4), "if i", Face::InlayHint)];
+    let mut content = view(&buffer, AWAY, &labels);
+    let PaneContent::Text(of) = &mut content else {
+        unreachable!()
+    };
+    let fills = fills.each_ref().map(|(face, cells)| (*face, &**cells));
+    of.fills = &fills;
+    let panes = [pane(0, rect(0, 0, 1, 8), 0, content)];
+    let (mut scene, mut atlas) = (Scene::new(LIMITS, theme()), FakeAtlas::default());
+    build(&mut scene, &panes, &mut atlas);
+    assert_eq!(looked_up(&atlas), "abifi");
+    let drawn = rects(&scene, &[band, Face::InlayHint]);
+    let faces: Vec<_> = drawn.iter().filter_map(|(.., face)| *face).collect();
+    assert!(faces.contains(&band), "{drawn:?}");
+    assert!(!faces.contains(&Face::InlayHint), "{drawn:?}");
+}

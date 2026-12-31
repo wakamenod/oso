@@ -24,9 +24,17 @@ fn value(how: How) -> Ask {
     }
 }
 
+fn plain(rows: &[u32]) -> Vec<Breakpoint> {
+    let point = |&row| Breakpoint {
+        row,
+        condition: None,
+    };
+    rows.iter().map(point).collect()
+}
+
 /// Every request there is.
 fn all() -> Vec<Ask> {
-    let file = FileBreakpoints::new(&absolute("a.rs").unwrap(), &[0, 9])
+    let file = FileBreakpoints::new(&absolute("a.rs").unwrap(), &plain(&[0, 9]))
         .unwrap_or_else(|_| panic!("a name"));
     vec![
         Ask::Initialize,
@@ -218,16 +226,30 @@ fn what_goes_on_is_told() {
 }
 
 #[test]
+fn a_condition_goes_as_typed_and_shows_in_no_debug_output() {
+    let point = Breakpoint {
+        row: 0,
+        condition: Expression::new("pin == 4711"),
+    };
+    let file = FileBreakpoints::new(&absolute("a.rs").unwrap(), &[point])
+        .unwrap_or_else(|_| panic!("a name"));
+    assert!(!format!("{file:?}").contains("4711"));
+    let said = said(&Ask::SetBreakpoints(file));
+    let wanted = json!([{"line": 1, "condition": "pin == 4711"}]);
+    assert_eq!(said["arguments"]["breakpoints"], wanted);
+}
+
+#[test]
 fn a_file_is_named_by_an_absolute_path_and_has_a_bound_of_breakpoints() {
     let near = Path::new("a.rs");
-    assert!(FileBreakpoints::new(near, &[0]).is_err());
+    assert!(FileBreakpoints::new(near, &plain(&[0])).is_err());
     assert!(Launch::lldb(near, &[], &absolute("d").unwrap()).is_err());
     assert!(Launch::lldb(&absolute("p").unwrap(), &[], near).is_err());
     let far = absolute("a.rs").unwrap();
     let rows: Vec<u32> = (0..=BREAKPOINTS_MAX as u32).collect();
-    let file = FileBreakpoints::new(&far, &rows).unwrap_or_else(|_| panic!("a name"));
-    assert_eq!(file.rows(), &rows[..BREAKPOINTS_MAX]);
-    let last = FileBreakpoints::new(&far, &[u32::MAX]).unwrap_or_else(|_| panic!("a name"));
+    let file = FileBreakpoints::new(&far, &plain(&rows)).unwrap_or_else(|_| panic!("a name"));
+    assert_eq!(file.points(), plain(&rows[..BREAKPOINTS_MAX]));
+    let last = FileBreakpoints::new(&far, &plain(&[u32::MAX])).unwrap_or_else(|_| panic!("a name"));
     let said = said(&Ask::SetBreakpoints(last));
     assert_eq!(said["arguments"]["breakpoints"][0]["line"], 1_u64 << 32);
 }
@@ -238,5 +260,5 @@ fn a_path_that_is_no_text_cannot_be_named() {
     use std::ffi::OsStr;
     use std::os::unix::ffi::OsStrExt as _;
     let path = Path::new(OsStr::from_bytes(b"/a\xff.rs"));
-    assert!(FileBreakpoints::new(path, &[0]).is_err());
+    assert!(FileBreakpoints::new(path, &plain(&[0])).is_err());
 }

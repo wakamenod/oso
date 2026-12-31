@@ -55,6 +55,7 @@ pub fn oso_dap::answer::Why::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::
 impl core::marker::Copy for oso_dap::answer::Why
 impl core::marker::StructuralPartialEq for oso_dap::answer::Why
 pub struct oso_dap::answer::Able
+pub oso_dap::answer::Able::conditions: bool
 pub oso_dap::answer::Able::configuration_done: bool
 pub oso_dap::answer::Able::looks: bool
 pub oso_dap::answer::Able::stack_in_parts: bool
@@ -133,6 +134,7 @@ impl core::fmt::Debug for oso_dap::answer::Scope
 pub fn oso_dap::answer::Scope::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_dap::answer::Scope
 pub struct oso_dap::answer::Stopped
+pub oso_dap::answer::Stopped::hit: alloc::vec::Vec<i64>
 pub oso_dap::answer::Stopped::thread: core::option::Option<i64>
 pub oso_dap::answer::Stopped::why: oso_dap::answer::Why
 pub oso_dap::answer::Stopped::words: core::option::Option<alloc::string::String>
@@ -239,6 +241,17 @@ impl core::hash::Hash for oso_dap::ask::How
 pub fn oso_dap::ask::How::hash<__H: core::hash::Hasher>(&self, &mut __H)
 impl core::marker::Copy for oso_dap::ask::How
 impl core::marker::StructuralPartialEq for oso_dap::ask::How
+pub struct oso_dap::ask::Breakpoint
+pub oso_dap::ask::Breakpoint::condition: core::option::Option<oso_dap::ask::Expression>
+pub oso_dap::ask::Breakpoint::row: u32
+impl core::clone::Clone for oso_dap::ask::Breakpoint
+pub fn oso_dap::ask::Breakpoint::clone(&self) -> oso_dap::ask::Breakpoint
+impl core::cmp::Eq for oso_dap::ask::Breakpoint
+impl core::cmp::PartialEq for oso_dap::ask::Breakpoint
+pub fn oso_dap::ask::Breakpoint::eq(&self, &oso_dap::ask::Breakpoint) -> bool
+impl core::fmt::Debug for oso_dap::ask::Breakpoint
+pub fn oso_dap::ask::Breakpoint::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_dap::ask::Breakpoint
 pub struct oso_dap::ask::Expression(_)
 impl oso_dap::ask::Expression
 pub fn oso_dap::ask::Expression::as_str(&self) -> &str
@@ -255,9 +268,9 @@ pub fn oso_dap::ask::Expression::hash<__H: core::hash::Hasher>(&self, &mut __H)
 impl core::marker::StructuralPartialEq for oso_dap::ask::Expression
 pub struct oso_dap::ask::FileBreakpoints
 impl oso_dap::ask::FileBreakpoints
-pub fn oso_dap::ask::FileBreakpoints::new(&std::path::Path, &[u32]) -> core::result::Result<Self, oso_dap::ask::NoSuchName>
+pub fn oso_dap::ask::FileBreakpoints::new(&std::path::Path, &[oso_dap::ask::Breakpoint]) -> core::result::Result<Self, oso_dap::ask::NoSuchName>
 pub fn oso_dap::ask::FileBreakpoints::path(&self) -> &std::path::Path
-pub fn oso_dap::ask::FileBreakpoints::rows(&self) -> &[u32]
+pub fn oso_dap::ask::FileBreakpoints::points(&self) -> &[oso_dap::ask::Breakpoint]
 impl core::clone::Clone for oso_dap::ask::FileBreakpoints
 pub fn oso_dap::ask::FileBreakpoints::clone(&self) -> oso_dap::ask::FileBreakpoints
 impl core::cmp::Eq for oso_dap::ask::FileBreakpoints
@@ -300,6 +313,7 @@ pub const oso_dap::limits::FILES_MAX: usize
 pub const oso_dap::limits::FLOOD_MESSAGES_MAX: usize
 pub const oso_dap::limits::FLOOD_WINDOW: core::time::Duration
 pub const oso_dap::limits::FRAMES_MAX: usize
+pub const oso_dap::limits::HIT_MAX: usize
 pub const oso_dap::limits::INITIALIZE_WAIT: core::time::Duration
 pub const oso_dap::limits::LOOK_INTERVAL: core::time::Duration
 pub const oso_dap::limits::MOVED_MAX: usize

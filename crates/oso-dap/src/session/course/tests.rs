@@ -8,7 +8,8 @@ use std::path::{PathBuf, absolute};
 use serde_json::json;
 
 use super::*;
-use crate::answer::Why;
+use crate::answer::{Placed, Why};
+use crate::ask::{Breakpoint, Expression};
 
 const WAITS: Waits = Waits {
     initialize: Duration::from_secs(60),
@@ -17,6 +18,7 @@ const WAITS: Waits = Waits {
 };
 
 mod any;
+mod conditional;
 mod expressions;
 mod first_threads;
 
@@ -113,7 +115,19 @@ impl Talk {
     }
 
     fn breakpoints(&mut self, path: &str, rows: &[u32]) {
-        let file = FileBreakpoints::new(&at(path), rows).unwrap();
+        let points: Vec<_> = rows.iter().map(|row| (*row, "")).collect();
+        self.conditions(path, &points);
+    }
+
+    /// Gives the breakpoints `points` of a file, each with the condition beside it if that is not empty.
+    fn conditions(&mut self, path: &str, points: &[(u32, &str)]) {
+        let points: Vec<_> = (points.iter())
+            .map(|(row, condition)| Breakpoint {
+                row: *row,
+                condition: Expression::new(condition),
+            })
+            .collect();
+        let file = FileBreakpoints::new(&at(path), &points).unwrap();
         self.course.breakpoints(file, self.now);
         self.hear();
     }
@@ -297,7 +311,7 @@ fn breakpoints_go_at_once_while_the_program_runs_and_each_file_s_last_are_kept()
     let [News::Placed(file, Ok(placed))] = &talk.news[..] else {
         panic!("{:?}", talk.news);
     };
-    assert_eq!((file.rows(), placed[0].row), (&[3][..], Some(4)));
+    assert_eq!((file.points()[0].row, placed[0].row), (3, Some(4)));
     // Taking the last away is told too.
     talk.breakpoints("/p/a.c", &[]);
     assert_eq!(talk.waits_for(), ["setBreakpoints"]);

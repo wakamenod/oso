@@ -1,4 +1,5 @@
-//! What a server or a run says of a line that a list shows (ADR 0368, step 7), and where a list
+//! What a server or a run says of a line that a list shows (ADR 0368, step 7), or the condition of a
+//! breakpoint there (ADR 0371), and where a list
 //! puts it: on rows of their own right under the line.
 //!
 //! Must not depend on: the editor's state, or the host's threads or I/O.

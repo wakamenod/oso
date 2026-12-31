@@ -119,12 +119,12 @@ fn nothing_is_written_for_a_change_that_changes_nothing() {
 #[test]
 fn a_newer_oso_s_file_is_told_of_and_left_as_it_is() {
     let scratch = Scratch::new();
-    scratch.put("{\"form\":2}\n");
+    scratch.put("{\"form\":3}\n");
     let (mut editor, id) = on_a();
     let runs = Runs::on(&scratch);
     assert_eq!(runs.read, None);
     editor.buffer_mut(id).unwrap().toggle_breakpoint(0);
     runs.changed(now(), &mut editor);
     runs.end();
-    assert_eq!(scratch.text(), "{\"form\":2}\n");
+    assert_eq!(scratch.text(), "{\"form\":3}\n");
 }

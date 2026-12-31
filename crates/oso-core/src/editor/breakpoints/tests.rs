@@ -6,9 +6,9 @@
 use super::*;
 use crate::buffer::{Baseline, DiskState, FileStamp};
 use crate::display_map::TabWidth;
-use crate::editor::LineMark;
 use crate::editor::edit_tests::edit;
 use crate::editor::gutter::Gutter;
+use crate::editor::{BuiltRow, LineMark};
 use crate::load::decode_all;
 use crate::selection::{Selection, SelectionSet};
 use crate::window::ViewSize;
@@ -242,7 +242,7 @@ fn an_adapter_is_asked_for_the_rows_built_and_a_stop_is_shown_on_the_row_now() {
     editor.toggle_breakpoints().unwrap();
     assert_eq!(editor.breakpoints_changed(), 1);
     let sent = editor.breakpoints_as_built(w);
-    assert!(sent[0].1[0].1.is_err(), "no text is kept: {sent:?}");
+    assert!(sent[0].1[0].built.is_err(), "no text is kept: {sent:?}");
     assert_eq!(editor.line_since_built(a, 2), (2, false));
 
     let seen: Vec<_> = (editor.keep_built_texts(w).into_iter())
@@ -255,13 +255,84 @@ fn an_adapter_is_asked_for_the_rows_built_and_a_stop_is_shown_on_the_row_now() {
     editor.built_files_seen(&seen);
     editor.apply_edits(id, &[edit(0..0, "new\n")]).unwrap();
     assert_eq!(rows(&editor, id), [3]);
-    assert_eq!(
-        editor.breakpoints_as_built(w),
-        [(a.to_owned(), vec![(3, Ok(2))])]
-    );
+    let (row, built, condition) = (3, Ok(2), None);
+    let one = BuiltRow {
+        row,
+        built,
+        condition,
+    };
+    assert_eq!(editor.breakpoints_as_built(w), [(a.to_owned(), vec![one])]);
     assert_eq!(editor.line_since_built(a, 2), (3, false));
     assert_eq!(editor.line_since_built(Path::new("/w/b.rs"), 2), (2, false));
     assert!(editor.breakpoints_as_built(Path::new("/v")).is_empty());
     // An edit moves a breakpoint and sets none.
     assert_eq!(editor.breakpoints_changed(), 1);
+}
+
+/// The rows with a condition, and it.
+fn conditions(editor: &Editor, id: BufferId) -> Vec<(usize, String)> {
+    let of = editor.buffer(id).unwrap().breakpoint_conditions().iter();
+    of.map(|(row, of)| (*row, of.as_str().to_owned())).collect()
+}
+
+fn on(row: usize, text: &str) -> (usize, String) {
+    (row, text.into())
+}
+
+#[test]
+fn a_condition_is_for_each_cursor_s_line_and_goes_alone_or_with_its_breakpoint() {
+    let (mut editor, id) = on_a();
+    assert!(
+        editor.set_breakpoint_conditions("  ").is_err(),
+        "no breakpoint"
+    );
+    assert!(rows(&editor, id).is_empty());
+    cursors(&mut editor, &[5]);
+    editor.toggle_breakpoints().unwrap();
+    cursors(&mut editor, &[5, 9]);
+    editor.set_breakpoint_conditions(" i == 5 ").unwrap();
+    assert_eq!(rows(&editor, id), [1, 2], "one is set where there is none");
+    assert_eq!(conditions(&editor, id), [on(1, "i == 5"), on(2, "i == 5")]);
+    assert_eq!(editor.breakpoints_changed(), 2);
+    assert!(editor.set_breakpoint_conditions("a\nb").is_err());
+    assert!(editor.set_breakpoint_conditions(&"x".repeat(1025)).is_err());
+    assert_eq!(
+        conditions(&editor, id).len(),
+        2,
+        "one refused changes nothing"
+    );
+
+    cursors(&mut editor, &[9]);
+    editor.set_breakpoint_conditions("j").unwrap();
+    let at = editor.breakpoint_condition_at_point().unwrap();
+    assert_eq!(at.as_str(), "j");
+    editor.set_breakpoint_conditions("").unwrap();
+    assert_eq!(rows(&editor, id), [1, 2], "the breakpoint stays");
+    assert_eq!(conditions(&editor, id), [on(1, "i == 5")]);
+    assert!(editor.breakpoint_condition_at_point().is_none());
+
+    cursors(&mut editor, &[5]);
+    editor.toggle_breakpoints().unwrap();
+    editor.toggle_breakpoints().unwrap();
+    assert_eq!(rows(&editor, id), [1, 2]);
+    assert!(conditions(&editor, id).is_empty(), "a new one has none");
+}
+
+#[test]
+fn a_condition_comes_back_with_a_closed_file_and_stands_in_the_list() {
+    let (mut editor, id) = on_a();
+    cursors(&mut editor, &[5]);
+    editor.set_breakpoint_conditions("i == 5").unwrap();
+    let said = |editor: &Editor| -> Vec<_> {
+        let places = editor.breakpoint_places(Path::new("/w"));
+        places.files[0].said.clone()
+    };
+    let wanted = ListedMessage::new(Severity::Information, "if i == 5").unwrap();
+    assert_eq!(said(&editor), [(2, wanted.clone())]);
+    editor.kill_buffer(id);
+    assert_eq!(said(&editor), [(2, wanted)]);
+    let id = editor.add_buffer(Buffer::visiting("/w/a.rs".into()));
+    load(editor.buffer_mut(id).unwrap(), "/w/a.rs", "new\none\ntwo\n");
+    editor.loaded(id);
+    assert_eq!(conditions(&editor, id), [on(2, "i == 5")]);
 }

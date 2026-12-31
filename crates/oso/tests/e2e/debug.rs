@@ -19,6 +19,7 @@ use super::harness::{App, Scratch, bin, output_of, process_exists};
 use super::starts::{project, record_line};
 use super::typing;
 
+mod conditions;
 mod expressions;
 mod kept;
 mod settings;

@@ -5,7 +5,8 @@
 //! - oso claims neither `runInTerminal` nor `startDebugging`, so an adapter may ask for neither.
 //! - **An expression goes in two ways alone** ([`How`]): to be looked at, which runs nothing of the program,
 //!   or to be worked out, which can. The protocol has others, in one of which LLDB takes the text as a
-//!   command of its own, and none of them can be said here.
+//!   command of its own, and none of them can be said here. A breakpoint's condition is one more expression
+//!   ([`Breakpoint`]), which the adapter works out as the program passes.
 //! - Nothing else here changes the program or is a command for the debugger, but for the settings that
 //!   [`Launch::lldb`] makes and the formatters that [`Launch::with_rust`] loads. A caller adds no other.
 
@@ -181,24 +182,34 @@ impl Launch {
     }
 }
 
+/// A breakpoint, at the line `row` from 0.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Breakpoint {
+    pub row: u32,
+    /// What must hold for the program to stop there. The adapter works it out in the program at each pass,
+    /// which can run the program's code. It never goes without its condition: an adapter that cannot stop by
+    /// one is not asked for the breakpoint.
+    pub condition: Option<Expression>,
+}
+
 /// The breakpoints of one file.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FileBreakpoints {
     path: String,
-    rows: Vec<u32>,
+    points: Vec<Breakpoint>,
 }
 
 impl FileBreakpoints {
-    /// On the lines `rows` of the file `path`, from 0, in order; those past [`BREAKPOINTS_MAX`] are
+    /// The breakpoints `points` of the file `path`, in order of their rows; those past [`BREAKPOINTS_MAX`] are
     /// left out.
     ///
     /// # Errors
     ///
     /// [`NoSuchName`] if the path is not absolute UTF-8.
-    pub fn new(path: &Path, rows: &[u32]) -> Result<Self, NoSuchName> {
+    pub fn new(path: &Path, points: &[Breakpoint]) -> Result<Self, NoSuchName> {
         Ok(Self {
             path: name(path)?.to_owned(),
-            rows: rows[..rows.len().min(BREAKPOINTS_MAX)].to_vec(),
+            points: points[..points.len().min(BREAKPOINTS_MAX)].to_vec(),
         })
     }
 
@@ -207,10 +218,24 @@ impl FileBreakpoints {
         Path::new(&self.path)
     }
 
-    /// The lines asked for, in the order in which an answer tells of them.
-    pub fn rows(&self) -> &[u32] {
-        &self.rows
+    /// The breakpoints, in the order in which an answer tells of them.
+    pub fn points(&self) -> &[Breakpoint] {
+        &self.points
     }
+
+    /// The same without those that have a condition.
+    pub(crate) fn unconditional(mut self) -> Self {
+        self.points.retain(|point| point.condition.is_none());
+        self
+    }
+}
+
+fn source_breakpoint(point: &Breakpoint) -> Value {
+    let mut said = json!({"line": u64::from(point.row) + 1});
+    if let Some(condition) = &point.condition {
+        said["condition"] = json!(condition.as_str());
+    }
+    said
 }
 
 fn name(path: &Path) -> Result<&str, NoSuchName> {
@@ -282,9 +307,7 @@ impl Ask {
             Self::Launch(launch) => launch.0.clone(),
             Self::SetBreakpoints(file) => json!({
                 "source": {"path": file.path},
-                "breakpoints": (file.rows.iter())
-                    .map(|row| json!({"line": u64::from(*row) + 1}))
-                    .collect::<Vec<_>>(),
+                "breakpoints": (file.points.iter()).map(source_breakpoint).collect::<Vec<_>>(),
             }),
             Self::ConfigurationDone | Self::Threads => return None,
             Self::Frames { thread, from } => {

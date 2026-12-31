@@ -1,6 +1,7 @@
 //! The breakpoints' file (ADR 0371), `oso/breakpoints` in the per-user state directory: a first line that says
 //! its form, then one JSON object a line: a path, when its breakpoints last changed in milliseconds since the
-//! epoch, and each as its line's number and a mark made from the line's text. No text of any file.
+//! epoch, and each as its line's number, a mark made from the line's text, and its condition if it has one. No text
+//! of any file; a condition is what the person typed.
 //!
 //! Must not depend on: the editor's state, the UI thread or a debugger.
 //!
@@ -9,6 +10,8 @@
 //!   Two instances that write at once wait for each other.
 //! - **A later form is neither read nor written,** so that nothing it holds is lost. The form goes up
 //!   whenever leaving a part out would change what a breakpoint does. Every form keeps the first line as it is.
+//! - **The second form has conditions,** and is written only if there is one: an oso that knows the first alone
+//!   would have a program stop there each time.
 //! - A write keeps what another instance wrote, the newest of each path. A file with no breakpoint left stays
 //!   as an empty entry for [`EMPTY_FOR`], so that another instance does not bring its old ones back.
 //! - Past the bounds the empty entries go first, then the file that changed longest ago.
@@ -20,7 +23,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use oso_core::buffer::KeptLine;
+use oso_core::buffer::{Condition, KeptLine};
 use oso_core::editor::MAX_RECENT_PATH;
 use oso_platform::privacy::PrivateDir;
 use serde_json::{Value, json};
@@ -34,8 +37,10 @@ const LOCK: &str = "breakpoints.lock";
 /// How long a write waits for another oso's: well within the second that a quit waits for the writes.
 const LOCK_WAIT: Duration = Duration::from_millis(500);
 const MAX_BYTES: u64 = 256 * 1024;
-/// The form written, and the latest one read.
-const FORM: u64 = 1;
+/// The form written with no condition.
+const PLAIN: u64 = 1;
+/// The one written with some, and the latest one read.
+const FORM: u64 = 2;
 const MAX_FILES: usize = 200;
 /// The most breakpoints of a file, as the editor has.
 const MAX_LINES: usize = 1000;
@@ -72,7 +77,7 @@ fn parse(bytes: &[u8]) -> Held {
         .and_then(|line| serde_json::from_slice::<Value>(line).ok())
         .and_then(|first| first.get("form")?.as_u64());
     match form {
-        Some(FORM) => {}
+        Some(PLAIN | FORM) => {}
         Some(form) if form > FORM => return Held::Later,
         _ => {
             log::warn!("the breakpoints' file does not say its form: read as empty");
@@ -104,8 +109,10 @@ fn entry_of(line: &[u8]) -> Option<Entry> {
     }
     let mut lines = (told.iter())
         .map(|line| {
-            let [number, mark] = line.as_array()?.as_slice() else {
-                return None;
+            let (number, mark, condition) = match line.as_array()?.as_slice() {
+                [number, mark] => (number, mark, None),
+                [number, mark, typed] => (number, mark, Some(Condition::new(typed.as_str()?)?)),
+                _ => return None,
             };
             let row = u32::try_from(number.as_u64()?).ok()?.checked_sub(1)?;
             let mark = match mark {
@@ -115,6 +122,7 @@ fn entry_of(line: &[u8]) -> Option<Entry> {
             Some(KeptLine {
                 row: row as usize,
                 mark,
+                condition,
             })
         })
         .collect::<Option<Vec<KeptLine>>>()?;
@@ -141,17 +149,24 @@ pub(super) fn write(directory: &Path, ours: Vec<Entry>, now: u64) -> io::Result<
     let Held::Entries(theirs) = read(directory)? else {
         return Ok(false);
     };
-    let mut text = json!({ "form": FORM }).to_string() + "\n";
+    let entries = to_keep(ours.into_iter().chain(theirs), now);
+    let conditional = |entry: &Entry| entry.lines.iter().any(|line| line.condition.is_some());
+    let form = if entries.iter().any(conditional) {
+        FORM
+    } else {
+        PLAIN
+    };
+    let mut text = json!({ "form": form }).to_string() + "\n";
     let most = usize::try_from(MAX_BYTES).unwrap_or(usize::MAX);
-    for entry in to_keep(ours.into_iter().chain(theirs), now) {
+    for entry in entries {
         let Some(line) = line_of(&entry) else {
             continue;
         };
-        if text.len() + line.len() + 1 > most {
-            break;
+        // One file with many long conditions takes no other's room.
+        if text.len() + line.len() < most {
+            text += &line;
+            text.push('\n');
         }
-        text += &line;
-        text.push('\n');
     }
     record::replace_file(&private, FILE, PART, &text)?;
     Ok(true)
@@ -187,7 +202,10 @@ pub(super) fn to_keep(all: impl Iterator<Item = Entry>, now: u64) -> Vec<Entry> 
 
 fn line_of(entry: &Entry) -> Option<String> {
     let lines: Vec<Value> = (entry.lines.iter())
-        .map(|line| json!([line.row + 1, line.mark]))
+        .map(|line| match &line.condition {
+            Some(condition) => json!([line.row + 1, line.mark, condition.as_str()]),
+            None => json!([line.row + 1, line.mark]),
+        })
         .collect();
     Some(json!({ "path": entry.path.to_str()?, "at": entry.at, "lines": lines }).to_string())
 }

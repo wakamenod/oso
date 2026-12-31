@@ -111,7 +111,7 @@ fn a_thousand_lines_at_worst() {
         let one = start.elapsed();
         let mut points = crate::breakpoint::Breakpoints {
             rows: rows.clone(),
-            lost: Vec::new(),
+            ..Default::default()
         };
         let start = Instant::now();
         points.follow(&built.trail, &now, &built.text);
