@@ -71,11 +71,11 @@ view_helper=Contents/MacOS/oso-view-helper
 session_host=Contents/MacOS/oso-session-host
 # The device helper (ADR 0357): the same.
 device_helper=Contents/MacOS/oso-device-helper
-# Whether a dist holds the device helper: `no` for the one dist that brings the updater which
-# takes it (ADR 0212, the bridge), `yes` from the next one. Only a bundle with the dist mark
+# Whether a dist holds the device helper: it was `no` for the one dist that brought the updater
+# which takes it (ADR 0212, the bridge). Only a bundle with the dist mark
 # asks: any other always holds it. `sign`, `check` and `smoke` hold a dist to exactly this, so a
 # dist is built and published from checkouts that say the same.
-dist_device_helper=no
+dist_device_helper=yes
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 root=$(cd "$here/../.." && pwd)
 
