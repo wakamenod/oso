@@ -3,12 +3,13 @@
 //!
 //! Must not depend on: `app`, winit or the GPU; the caller runs it off the UI thread.
 
-use std::fs::{self, File, OpenOptions};
+use std::fs::{self, OpenOptions};
+use std::io::Read;
 use std::path::Path;
 
 /// Writes `picture` to a new file at `path`, never over one there nor through a link; one not
 /// written whole goes.
-pub(crate) fn save_new(mut picture: File, path: &Path) -> std::io::Result<()> {
+pub(crate) fn save_new(mut picture: impl Read, path: &Path) -> std::io::Result<()> {
     let mut file = OpenOptions::new().write(true).create_new(true).open(path)?;
     let copied = std::io::copy(&mut picture, &mut file);
     if let Err(e) = copied {

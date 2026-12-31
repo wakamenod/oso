@@ -53,8 +53,8 @@ const MAX_SAID: u64 = 4096;
 /// How long a call may take.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Lasts {
-    /// [`LIMIT`].
-    Short,
+    /// [`LIMIT`], and at most so many bytes.
+    Short(usize),
     /// As long as somebody listens.
     On,
 }
@@ -174,11 +174,22 @@ impl Curls {
         method: &str,
         message: &[u8],
     ) -> Result<Vec<u8>, Failure> {
-        let (running, out) = self.start(found, method, message, Lasts::Short)?;
+        self.call_for(found, method, message, MAX_ANSWER)
+    }
+
+    /// The same of an answer of at most `most` bytes.
+    pub(super) fn call_for(
+        &self,
+        found: &Found,
+        method: &str,
+        message: &[u8],
+        most: usize,
+    ) -> Result<Vec<u8>, Failure> {
+        let (running, out) = self.start(found, method, message, Lasts::Short(most))?;
         let (give, given) = mpsc::channel();
         let reads = move || {
             let mut answer = Vec::new();
-            let read = wire::next(&mut { out.answer }, &mut answer, MAX_ANSWER);
+            let read = wire::next(&mut { out.answer }, &mut answer, most);
             let _ = give.send((read.map(|there| there.then_some(answer)), said(out.status)));
         };
         std::thread::Builder::new()
@@ -406,10 +417,7 @@ fn begin(program: &Executable, config: &str) -> io::Result<Child> {
 /// in `write-out` it writes as it stands, which is no status.
 fn config(reached: &Reached<'_>, method: &str, lasts: Lasts) -> String {
     let limits = match lasts {
-        Lasts::Short => format!(
-            "max-time = {}\nmax-filesize = {MAX_ANSWER}\n",
-            LIMIT.as_secs()
-        ),
+        Lasts::Short(most) => format!("max-time = {}\nmax-filesize = {}\n", LIMIT.as_secs(), most),
         Lasts::On => String::new(),
     };
     format!(

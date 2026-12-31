@@ -14,7 +14,7 @@ use oso_core::minibuffer::KeyAnswer;
 use super::device_keys::{MAX_PASTE, PASTE, TAKE_BACK};
 use super::session::{EXIT_LEAVE_ON, EXIT_SHUT_DOWN};
 
-/// The list [`CHOOSE_COMMAND`] completes over: the simulators.
+/// The list [`CHOOSE_COMMAND`] completes over: the simulators and the emulators.
 pub(crate) const DEVICES_LIST: &str = "simulators";
 /// The prompt the host opens for `device-open`, and fills once `simctl` gave its list.
 pub(crate) const CHOOSE_COMMAND: &str = "device-choose";
@@ -59,7 +59,7 @@ pub(super) fn listed_in_given_order(list: &str) -> bool {
 pub(super) const COMMANDS: &[Command] = &[
     Command {
         name: "device-open",
-        doc: "Show an iOS simulator beside the code: a still picture, about two seconds behind.\n\nIt asks which one, those that are on first, and turns one on that is off, which takes most of a minute the first time. No Apple window opens. The device shows in the other window, in the buffer `*device: NAME*`, and the selection stays where it is. With one window, that is split, to the right if it has 80 columns or more, else below.\n\nA new still comes 2 seconds after the last one, while a window shows the device and oso has the focus. There, `g` takes one now, `s` saves one, `k` shuts the device down and `q` closes the window. While its picture is live, the mouse touches it: a click is a tap, a drag a drag, and the wheel a drag under the pointer. `h` presses its home button and `l` its lock button. `o` turns it on its side and back. `f` puts letters on what can be pressed. `a` lends it to an agent. `i` or `RET` gives it your keys, `C-g` takes them back, and `M-v` pastes into it. oso asks before it shuts down what it turned on: when the buffer is killed and when you leave oso.\n\n`flutter-run` takes the simulator shown here when its package has no device of its own. It runs `xcrun simctl`, and `xcrun devicectl` to turn a device, which come with Xcode.",
+        doc: "Show an iOS simulator or an Android emulator beside the code.\n\nIt asks which one, those that are on first, and turns one on that is off, which takes most of a minute the first time. No window of its own opens. The device shows in the other window, in the buffer `*device: NAME*`, and the selection stays where it is. With one window, that is split, to the right if it has 80 columns or more, else below.\n\nAn emulator has a live picture alone, and takes no touch, keys or turn yet. oso finds the Android SDK by `[device] android-sdk`, `ANDROID_HOME`, `ANDROID_SDK_ROOT` or in `~/Library/Android/sdk`.\n\nA simulator without a live picture shows a still, about two seconds behind. A new still comes 2 seconds after the last one, while a window shows the device and oso has the focus. There, `g` takes one now, `s` saves one, `k` shuts the device down and `q` closes the window. While its picture is live, the mouse touches it: a click is a tap, a drag a drag, and the wheel a drag under the pointer. `h` presses its home button and `l` its lock button. `o` turns it on its side and back. `f` puts letters on what can be pressed. `a` lends it to an agent. `i` or `RET` gives it your keys, `C-g` takes them back, and `M-v` pastes into it. oso asks before it shuts down what it turned on: when the buffer is killed and when you leave oso.\n\n`flutter-run` takes the simulator shown here when its package has no device of its own. It runs `xcrun simctl`, and `xcrun devicectl` to turn a device, which come with Xcode.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: open,
@@ -67,7 +67,7 @@ pub(super) const COMMANDS: &[Command] = &[
     },
     Command {
         name: CHOOSE_COMMAND,
-        doc: "Show the simulator read in a prompt: what `device-open` asks.",
+        doc: "Show the device read in a prompt: what `device-open` asks.",
         args: ArgSpec::Listed {
             list: DEVICES_LIST,
             prompt: "Device: ",

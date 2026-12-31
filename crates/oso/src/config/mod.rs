@@ -25,6 +25,7 @@ mod checked;
 mod claude_settings;
 mod debug;
 mod defaults;
+mod device;
 mod dictation;
 mod editing;
 mod enghi;
@@ -83,6 +84,7 @@ pub use checked::read_checked;
 #[cfg(all(test, unix))]
 pub use debug::DebugProject;
 pub use debug::{DebugSettings, LldbDap};
+pub use device::Device;
 pub use dictation::Dictation;
 pub use enghi::Enghi;
 pub use flutter::Flutter;
@@ -288,6 +290,7 @@ fn apply(
             "dictation" => settings.dictation = dictation::dictation(value, found),
             "jejeje" => settings.jejeje = jejeje::jejeje(value, found),
             "enghi" => settings.enghi = enghi::enghi(value, found),
+            "device" => settings.device = device::device(value, found),
             "flutter" => settings.flutter = flutter::flutter(value, found),
             "sql" => settings.sql = sql::sql(value, found),
             "run" => settings.run = run::run(value, found),
@@ -402,6 +405,8 @@ where
 
 #[cfg(test)]
 mod debug_tests;
+#[cfg(test)]
+mod device_tests;
 #[cfg(test)]
 mod dictation_tests;
 #[cfg(test)]

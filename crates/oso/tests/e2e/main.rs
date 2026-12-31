@@ -27,6 +27,8 @@ mod device;
 #[cfg(target_os = "macos")]
 mod device_act;
 #[cfg(target_os = "macos")]
+mod device_emulator;
+#[cfg(target_os = "macos")]
 mod device_hints;
 #[cfg(target_os = "macos")]
 mod device_keys;

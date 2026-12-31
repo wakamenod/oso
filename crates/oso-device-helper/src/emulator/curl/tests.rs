@@ -16,7 +16,7 @@ fn config(method: &str, lasts: Lasts) -> String {
 
 #[test]
 fn a_call_goes_to_this_mac_alone_with_the_token() {
-    let config = config("getStatus", Lasts::Short);
+    let config = config("getStatus", Lasts::Short(MAX_ANSWER));
     let has = |line: &str| config.lines().any(|of| of == line);
     for line in [
         "url = \"http://127.0.0.1:8554/android.emulation.control.EmulatorController/getStatus\"",
@@ -48,7 +48,10 @@ fn the_token_is_in_the_pipe_alone() {
     let answer = curl.curls().call(&found(), "getStatus", &[1, 2, 3]);
     assert_eq!(answer, Ok(vec![8, 1]));
     assert_eq!(curl.read("args"), "-q\n--config\n/dev/fd/3\n");
-    assert_eq!(curl.read("config"), config("getStatus", Lasts::Short));
+    assert_eq!(
+        curl.read("config"),
+        config("getStatus", Lasts::Short(MAX_ANSWER))
+    );
     assert_eq!(curl.bytes("asked"), framed(&[1, 2, 3]));
     let variables = curl.read("variables");
     assert!(!variables.contains(TOKEN));

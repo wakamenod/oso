@@ -125,6 +125,8 @@ pub struct InForce {
     pub dictation: super::Dictation,
     /// `[jejeje]`, read when `je` is looked for and when a jejeje command runs (ADR 0191).
     pub jejeje: super::Jejeje,
+    /// `[device]`, read when the devices are listed (ADR 0380).
+    pub device: super::Device,
     /// `[flutter]`, read when a Flutter command runs (ADR 0343).
     pub flutter: super::Flutter,
     /// `[run]`, read when a run starts or is asked for (ADR 0361).
@@ -238,6 +240,7 @@ impl InForce {
             sessions: super::settings::Sessions::default(),
             dictation: super::Dictation::default(),
             jejeje: super::Jejeje::default(),
+            device: super::Device::default(),
             flutter: super::Flutter::default(),
             run: super::RunSettings::default(),
             debug: super::DebugSettings::default(),
@@ -290,9 +293,7 @@ impl InForce {
             motion: or(settings.ui.motion, compiled.motion),
             window_line: settings.ui.window_line.unwrap_or(compiled.window_line),
             toasts: or(settings.ui.toasts, compiled.toasts),
-            agent_channel_start: settings
-                .agent_channel_start
-                .unwrap_or(compiled.agent_channel_start),
+            agent_channel_start: or(settings.agent_channel_start, compiled.agent_channel_start),
             trim_whitespace: (settings.save.trim_whitespace).unwrap_or(compiled.trim_whitespace),
             indent_on_save: settings.save.indent.unwrap_or(compiled.indent_on_save),
             format_on_save: (settings.save.format.clone()).unwrap_or(compiled.format_on_save),
@@ -321,6 +322,7 @@ impl InForce {
             sessions: settings.sessions.clone(),
             dictation: settings.dictation.clone(),
             jejeje: settings.jejeje.clone(),
+            device: settings.device.clone(),
             flutter: settings.flutter.clone(),
             run: settings.run.clone(),
             debug: settings.debug.clone(),
@@ -598,6 +600,7 @@ mod tests {
                 sessions: crate::config::settings::Sessions::default(),
                 dictation: crate::config::Dictation::default(),
                 jejeje: crate::config::Jejeje::default(),
+                device: crate::config::Device::default(),
                 flutter: crate::config::Flutter::default(),
                 run: crate::config::RunSettings::default(),
                 debug: crate::config::DebugSettings::default(),
@@ -735,6 +738,7 @@ mod tests {
                 sessions: crate::config::settings::Sessions::default(),
                 dictation: crate::config::Dictation::default(),
                 jejeje: crate::config::Jejeje::default(),
+                device: crate::config::Device::default(),
                 flutter: crate::config::Flutter::default(),
                 run: crate::config::RunSettings::default(),
                 debug: crate::config::DebugSettings::default(),

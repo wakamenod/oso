@@ -199,7 +199,9 @@ fn every_selection() -> SelectionSet {
 fn add_device(state: &mut Value) {
     let device = DeviceEntry {
         title: "*device: iPhone 17*".to_owned(),
-        udid: "0A1B2C3D-0000-4000-8000-00000000000A".to_owned(),
+        id: "0A1B2C3D-0000-4000-8000-00000000000A".to_owned(),
+        emulator: false,
+        process: None,
         name: "iPhone 17".to_owned(),
         system: "iOS 26.5".to_owned(),
         turned_on: true,

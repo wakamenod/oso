@@ -93,7 +93,7 @@ impl App {
             .ok_or("There is no such device any more")?;
         let Some(run) = shown.touchable() else {
             return Err(if shown.refuses() {
-                takes_no_touch(&shown.name)
+                takes_no_touch(shown)
             } else {
                 format!("{} is not live, so it takes no keys", shown.name)
             });

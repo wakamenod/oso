@@ -15,13 +15,14 @@ use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use oso_platform::process::{self, Child, Executable, Sink, Source, Spawn};
 use serde_json::Value;
 
+use super::call::to_its_end;
 use super::which::{self, DeviceId, Way};
-use crate::git::{Ender, Long, Next, printable};
+use crate::git::{Ender, printable};
 
 pub(in crate::app) use super::which::{Power, Udid};
 
@@ -35,8 +36,6 @@ const VARIABLES: [&str; 1] = ["DEVELOPER_DIR"];
 const LIMIT: Duration = Duration::from_secs(10);
 /// How long a boot is waited for: a device's first takes most of a minute.
 const BOOT_LIMIT: Duration = Duration::from_secs(180);
-/// How often a call that says nothing is looked at.
-const POLL: Duration = Duration::from_millis(20);
 /// What a text for a pasteboard is read as.
 const UTF8: (&str, &str) = ("LC_ALL", "en_US.UTF-8");
 /// The most bytes read of a list.
@@ -68,6 +67,7 @@ impl From<Device> for which::Device {
             name: device.name,
             system: device.system,
             power: device.power,
+            size: None,
         }
     }
 }
@@ -125,7 +125,7 @@ impl Handle {
     }
 
     /// Whether a call that `goes_on` though it is stopped, or another, is to end.
-    fn ends(&self, goes_on: bool) -> bool {
+    pub(super) fn ends(&self, goes_on: bool) -> bool {
         if goes_on {
             self.ended.load(Ordering::SeqCst)
         } else {
@@ -133,7 +133,7 @@ impl Handle {
         }
     }
 
-    fn runs(&self, ender: Option<Ender>) {
+    pub(super) fn runs(&self, ender: Option<Ender>) {
         *(self.ender.lock()).unwrap_or_else(PoisonError::into_inner) = ender;
     }
 }
@@ -283,7 +283,7 @@ impl Simctl {
             stderr: Sink::Null,
             ..Call::new(args.to_vec())
         };
-        self.spawn(&call, Sink::Null).map(drop)
+        self.spawn(&call, Sink::Null, false).map(drop)
     }
 
     /// Writes what `udid` shows over the file at `into`.
@@ -347,7 +347,7 @@ impl Simctl {
     /// done while it says nothing.
     fn run(
         &self,
-        call: Call,
+        mut call: Call,
         (limit, most): (Duration, Option<usize>),
         (handle, meanwhile): (&Handle, &mut dyn FnMut()),
     ) -> Result<(bool, Vec<u8>), Failed> {
@@ -355,52 +355,19 @@ impl Simctl {
         if handle.ends(goes_on) {
             return Err(Failed::Stopped);
         }
-        let mut long = self.start(call)?;
-        handle.runs(Some(long.ender()));
-        let begun = Instant::now();
-        let (mut wrote, mut late, mut over) = (Vec::new(), false, false);
-        let status = loop {
-            if handle.ends(goes_on) {
-                long.stop();
-            } else if begun.elapsed() >= limit {
-                late = true;
-                long.stop();
-            }
-            match long.next(POLL) {
-                Ok(Next::Out(piece)) => {
-                    let Some(most) = most else {
-                        continue;
-                    };
-                    let room = most.saturating_sub(wrote.len());
-                    if piece.len() > room {
-                        over = true;
-                        long.stop();
-                    }
-                    wrote.extend_from_slice(&piece[..room.min(piece.len())]);
-                }
-                Ok(Next::Quiet) => meanwhile(),
-                Ok(Next::Ended(status)) => break Ok(status),
-                Err(e) => break Err(e.to_string()),
-            }
+        let input = call.input.take();
+        let child = ("xcrun", self.spawn(&call, Sink::Piped, input.is_some())?);
+        let mut on = || {
+            meanwhile();
+            true
         };
-        // Reaped: its number may be another's by now.
-        handle.runs(None);
-        match status {
-            _ if late => Err(Failed::TimedOut(limit)),
-            _ if over => Err(Failed::Said("xcrun wrote more than oso reads".into())),
-            _ if long.stopped() => Err(Failed::Stopped),
-            Err(why) => Err(Failed::Said(why)),
-            Ok(status) => Ok((status.success(), wrote)),
-        }
-    }
-
-    fn start(&self, mut call: Call) -> Result<Long, Failed> {
-        let child = self.spawn(&call, Sink::Piped)?;
-        Long::adopt(child, call.input.take()).map_err(|e| Failed::NotStarted(e.to_string()))
+        let (status, wrote) = to_its_end(child, input, (limit, most), (handle, goes_on, &mut on))?;
+        Ok((status.success(), wrote))
     }
 
     /// Starts the tool for `call`, with no shell, in a process group of its own and at the root.
-    fn spawn(&self, call: &Call, stdout: Sink) -> Result<Child, Failed> {
+    /// It `reads` a text or nothing.
+    fn spawn(&self, call: &Call, stdout: Sink, reads: bool) -> Result<Child, Failed> {
         let set = (self.set.iter()).flat_map(|set| ["--set".into(), set.clone().into_os_string()]);
         let args: Vec<OsString> = std::iter::once(self.first.clone())
             .chain(set)
@@ -413,18 +380,12 @@ impl Simctl {
             cwd: Some(Path::new("/")),
             project: None,
             inherit: &VARIABLES,
-            stdin: match call.input {
-                Some(_) => Source::Piped,
-                None => Source::Closed,
-            },
+            stdin: if reads { Source::Piped } else { Source::Closed },
             stdout,
             stderr: call.stderr,
             own_process_group: true,
             own_session: false,
-            set: match call.input {
-                Some(_) => &text,
-                None => &[],
-            },
+            set: if reads { &text } else { &[] },
             terminal: None,
             pass_fd: None,
             args_logged: false,

@@ -19,9 +19,10 @@ use oso_core::buffer::BufferId;
 use oso_core::editor::DeviceRequest;
 use oso_core::minibuffer::PromptId;
 use oso_device::message::Button;
+use oso_platform::process::Carried;
 
 use super::{App, UserEvent};
-use crate::commands::device::SHUT_DOWN_COMMAND;
+use emulator::{Emulators, sdk::Places};
 use shown::{Shown, State};
 use simctl::Simctl;
 use which::{Device, DeviceId};
@@ -29,8 +30,11 @@ use worker::{Job, Told, Worker};
 
 mod act;
 mod asked;
+mod call;
 mod carried;
 mod choose;
+mod emulator;
+mod fit;
 mod frames;
 mod hands;
 mod hints;
@@ -44,6 +48,7 @@ mod made_up;
 mod paste;
 mod picture;
 mod shown;
+mod shutdown;
 pub(in crate::app) mod simctl;
 mod stills;
 mod touch;
@@ -61,8 +66,10 @@ pub(in crate::app) struct Devices {
     worker: Option<Worker>,
     /// Those a buffer shows.
     shown: Vec<Shown>,
-    /// The list as `simctl` gave it last.
+    /// The lists as they came last.
     known: Vec<Device>,
+    /// What was wrong with one of them, as last said.
+    said: Option<String>,
     /// The prompt that chooses one.
     choosing: Option<PromptId>,
     /// The one last opened, and the ID that comes first in it.
@@ -89,6 +96,7 @@ pub(in crate::app) struct Devices {
 struct Left {
     id: DeviceId,
     name: String,
+    process: Option<Carried>,
     /// The person was asked about it.
     asked: bool,
 }
@@ -116,6 +124,15 @@ impl Devices {
         self.shown.iter_mut().find(|shown| shown.id == *id)
     }
 
+    /// The process of the emulator `id`, if an oso started it.
+    fn process_of(&self, id: &DeviceId) -> Option<Carried> {
+        let shown = self.shown.iter().find(|shown| shown.id == *id);
+        shown.and_then(|shown| shown.process).or_else(|| {
+            let left = self.left.iter().find(|left| left.id == *id);
+            left.and_then(|left| left.process)
+        })
+    }
+
     fn name_of(&self, id: &DeviceId) -> String {
         let shown = (self.shown.iter()).map(|shown| (&shown.id, &shown.name));
         (shown.chain(self.left.iter().map(|left| (&left.id, &left.name))))
@@ -133,6 +150,11 @@ impl App {
     /// buffers went.
     pub(super) fn sync_devices(&mut self) {
         for request in self.editor.take_device_requests() {
+            if let Some(what) = self.not_for_an_emulator(&request) {
+                self.editor.take_device_keys_back();
+                self.editor.echo(format!("{what}: {}", worker::NOT_YET));
+                continue;
+            }
             match request {
                 DeviceRequest::Open => self.open_device_prompt(),
                 DeviceRequest::Choose(row) => self.choose_device(&row),
@@ -183,6 +205,22 @@ impl App {
         (self.editor).set_device_waits(waits || self.waits_for_simulator());
     }
 
+    /// What `request` asks for, if it asks it of an Android emulator that does not have it yet.
+    fn not_for_an_emulator(&mut self, request: &DeviceRequest) -> Option<&'static str> {
+        let (buffer, what) = match request {
+            DeviceRequest::Home(buffer) => (buffer, "Home"),
+            DeviceRequest::Lock(buffer) => (buffer, "Lock"),
+            DeviceRequest::Rotate(buffer) => (buffer, "Turning"),
+            DeviceRequest::HandOver(buffer) => (buffer, "Keys"),
+            DeviceRequest::Hints(buffer) => (buffer, "Hint letters"),
+            DeviceRequest::Lend(buffer) => (buffer, "Lending"),
+            DeviceRequest::Paste { buffer, .. } => (buffer, "Pasting"),
+            _ => return None,
+        };
+        let shown = self.devices.of_buffer(*buffer)?;
+        shown.id.is_emulator().then_some(what)
+    }
+
     /// The buffers killed since: a device oso turned on is asked about.
     fn note_killed_devices(&mut self) {
         let (editor, devices) = (&self.editor, &mut self.devices);
@@ -204,7 +242,8 @@ impl App {
                 devices.left.push(Left {
                     id: shown.id,
                     name: shown.name,
-                    asked: false,
+                    process: shown.process,
+                    asked: shown.state == State::GoingOff,
                 });
             }
         }
@@ -223,7 +262,7 @@ impl App {
             let id = left.id.clone();
             self.ask_about_device(id);
         }
-        for id in gone {
+        for id in gone.iter().filter(|id| !id.is_emulator()) {
             self.simulator_goes(id.text());
         }
     }
@@ -279,7 +318,9 @@ impl App {
                 self.devices.shown[at].takes();
                 self.send_device(Job::Still(id));
             }
-            if (self.devices.shown[at].picture.refit).is_some_and(|refit| refit <= now) {
+            let shown = &self.devices.shown[at];
+            let refits = [shown.picture.refit, shown.fits_at()].into_iter().flatten();
+            if refits.min().is_some_and(|refit| refit <= now) {
                 self.request_redraw();
             }
         }
@@ -293,7 +334,8 @@ impl App {
             .flat_map(|shown| {
                 let seen = self.device_seen(shown.buffer);
                 let refit = shown.picture.refit.filter(|_| seen.0);
-                [shown.wakes(now, seen), refit]
+                let fit = shown.fits_at().filter(|_| seen.0);
+                [shown.wakes(now, seen), refit, fit]
             })
             .flatten()
             .chain(self.devices.touch.wakes())
@@ -328,7 +370,8 @@ impl App {
             let started = Simctl::find()
                 .map_err(|e| e.to_string())
                 .and_then(|simctl| {
-                    Worker::start(simctl, state_dir(), move |told| {
+                    let emulators = Emulators::new(live::helper(), Places::new());
+                    Worker::start((simctl, emulators), state_dir(), move |told| {
                         let _ = waker.send(UserEvent::Device(Done(told)));
                     })
                     .map_err(|e| format!("The devices' thread could not start: {e}"))
@@ -360,9 +403,9 @@ impl App {
                 }
             }
             Told::Answer(number, answer) => return self.device_look_answered(number, answer),
-            Told::Listed(list) => self.devices_listed(list),
-            Told::TurnedOn(id) => match self.devices.of_id(&id) {
-                Some(shown) => shown.turned_on = true,
+            Told::Listed(simulators, emulators) => self.devices_listed(simulators, emulators),
+            Told::TurnedOn(id, process) => match self.devices.of_id(&id) {
+                Some(shown) => (shown.turned_on, shown.process) = (true, process),
                 // Its buffer was killed meanwhile: it is asked about as any other.
                 None => {
                     let name = (self.devices.known.iter())
@@ -371,6 +414,7 @@ impl App {
                     self.devices.left.push(Left {
                         id,
                         name,
+                        process,
                         asked: false,
                     });
                 }
@@ -384,10 +428,16 @@ impl App {
                         self.boot_device(&id, buffer);
                     }
                     shown => {
+                        let lost = id.is_emulator() && up.is_err();
                         if let Some(shown) = shown {
                             shown.booted(up, now);
                         }
-                        self.simulator_woke(id.text(), on);
+                        if lost {
+                            self.devices.left.retain(|left| left.id != id);
+                        }
+                        if !id.is_emulator() {
+                            self.simulator_woke(id.text(), on);
+                        }
                     }
                 }
             }
@@ -395,6 +445,11 @@ impl App {
                 let time = self.editor.utc_offset().and_then(clock);
                 if let Some(shown) = self.devices.of_id(&id) {
                     shown.took(still, time, now);
+                }
+            }
+            Told::Runs(id, runs) => {
+                if let Some(shown) = self.devices.of_id(&id) {
+                    shown.runs(runs);
                 }
             }
             Told::Saved(path, saved) => {
@@ -410,20 +465,6 @@ impl App {
         }
         self.sync_devices();
         self.request_redraw();
-    }
-
-    fn device_down(&mut self, id: &DeviceId, down: Result<(), String>) {
-        let name = self.devices.name_of(id);
-        match down {
-            Ok(()) => {
-                self.devices.left.retain(|left| left.id != *id);
-                if let Some(shown) = self.devices.of_id(id) {
-                    shown.is_off();
-                }
-                self.editor.echo(format!("{name} is off"));
-            }
-            Err(why) => self.editor.echo(format!("{name} was not shut down: {why}")),
-        }
     }
 
     fn save_picture(&mut self, buffer: BufferId, path: String) {
@@ -442,46 +483,6 @@ impl App {
         self.send_device(Job::Save(id, path));
     }
 
-    /// `k`: asks about the device `buffer` shows, whoever turned it on.
-    fn ask_to_shut_down(&mut self, buffer: BufferId) {
-        let Some(shown) = self.devices.of_buffer(buffer) else {
-            return;
-        };
-        if matches!(shown.state, State::Off | State::Gone) {
-            let said = format!("{} is not on", shown.name);
-            return self.editor.echo(said);
-        }
-        let id = shown.id.clone();
-        self.ask_about_device(id);
-    }
-
-    fn ask_about_device(&mut self, id: DeviceId) {
-        let question = format!("Shut down {}?", self.devices.name_of(&id));
-        // Not asked with too many prompts open: the exit asks.
-        match self.editor.ask(question, SHUT_DOWN_COMMAND) {
-            Ok(prompt) => self.devices.question = Some(Question { prompt, id }),
-            Err(e) => self.editor.echo(e.to_string()),
-        }
-        self.request_redraw();
-    }
-
-    fn shut_device_down(&mut self) {
-        let Some(Question { id, .. }) = self.devices.question.take() else {
-            return self.editor.echo("Nothing asked to shut a device down");
-        };
-        let name = self.devices.name_of(&id);
-        if let Some(boot) = self
-            .devices
-            .of_id(&id)
-            .and_then(|shown| shown.boot.as_ref())
-        {
-            boot.stop();
-        }
-        if self.send_device(Job::ShutDown(id)).is_some() {
-            self.editor.echo(format!("Shutting {name} down…"));
-        }
-    }
-
     /// An app oso runs was reloaded or restarted: each device's next still comes now.
     pub(in crate::app) fn devices_changed(&mut self) {
         let now = Instant::now();
@@ -489,35 +490,6 @@ impl App {
             if matches!(shown.state, State::On(_)) {
                 shown.wanted(now);
             }
-        }
-    }
-
-    /// An exit was taken back: what the person said of the devices at it no longer counts.
-    pub(super) fn devices_stay(&mut self) {
-        self.sync_devices();
-        self.devices.shut_down_at_exit = false;
-    }
-
-    /// At oso's exit: ends what runs, and starts the shutdowns the person agreed to, waiting for
-    /// none of them.
-    pub(super) fn leave_devices(&mut self) {
-        let asked = self.editor.take_device_requests();
-        let mut devices = std::mem::take(&mut self.devices);
-        devices.lift();
-        devices.shut_down_at_exit |= asked.contains(&DeviceRequest::ShutDownAtExit);
-        if devices.shut_down_at_exit
-            && let Ok(simctl) = Simctl::find()
-        {
-            let shown = devices.shown.iter().filter(|shown| shown.turned_on);
-            let on = (shown.map(|shown| &shown.id)).chain(devices.left.iter().map(|left| &left.id));
-            for DeviceId::Simulator(udid) in on {
-                if let Err(e) = simctl.shut_down_alone(udid) {
-                    log::warn!("A device's shutdown did not start: {e}");
-                }
-            }
-        }
-        if let Some(worker) = devices.worker {
-            worker.leave();
         }
     }
 }

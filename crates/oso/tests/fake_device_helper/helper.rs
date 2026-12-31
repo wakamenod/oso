@@ -36,7 +36,7 @@
 //!
 //! `device-log` beside it gets a line at each start, `started` with its process ID and arguments.
 //! `device-touched` gets one for each touch, as `down 50 25`, its place in hundredths of the
-//! screen, for each button, and for each key, as `key 4 0xe1`: its code and what is held. Only made-up
+//! screen, for each button, for each size asked for, as `fit 300 650`, and for each key, as `key 4 0xe1`: its code and what is held. Only made-up
 //! keys come here. It lifts no finger of itself, as the real one does, so that a flow
 //! sees what oso sends.
 
@@ -97,6 +97,7 @@ mod macos {
             Asked::Key(key) => pressed(*key),
             Asked::Type { keys, .. } => keys.all().iter().copied().map(pressed).collect(),
             Asked::Forget => "forget\n".to_owned(),
+            Asked::Fit { width, height } => format!("fit {width} {height}\n"),
             _ => return Ok(()),
         };
         let log = std::fs::File::options()

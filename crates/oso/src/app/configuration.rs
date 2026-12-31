@@ -165,6 +165,12 @@ impl Configuration {
         &self.in_force.jejeje
     }
 
+    /// `[device]` in force, for the next list of devices (ADR 0380).
+    #[cfg(target_os = "macos")]
+    pub(super) fn device(&self) -> &crate::config::Device {
+        &self.in_force.device
+    }
+
     /// `[flutter]` in force, for the next question of Flutter's tool (ADR 0343).
     pub(super) fn flutter(&self) -> &crate::config::Flutter {
         &self.in_force.flutter

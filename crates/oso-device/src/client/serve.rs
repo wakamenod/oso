@@ -48,6 +48,8 @@ fn serving(shared: &Shared, stream: ControlStream, first: Instant) -> io::Result
         Told::Hello { .. } => return Ok(Turn::Over(End::Mismatch)),
         _ => return Ok(Turn::Again(Why::Wrong)),
     }
+    shared.change(|seen| seen.greeted = true);
+    shared.tells_size();
     let mut until = Some(first);
     let mut memory: Option<(Layout, SharedMap)> = None;
     let mut spare = Vec::new();

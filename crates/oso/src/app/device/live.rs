@@ -39,6 +39,7 @@ use elements::Search;
 pub(super) use elements::{Press, Seen};
 pub(super) use kept::{Ask as AskKept, Does, Text};
 pub(super) use looks::{Ask, Blind, Sight, Unseen};
+pub(super) use pictures::helper;
 use pictures::{Pictures, Start, helpers};
 
 mod elements;
@@ -95,8 +96,15 @@ pub(in crate::app) enum Ended {
 /// Why there is no live picture, for the echo area; none where the header says it, or where
 /// nothing is wrong.
 pub(super) fn why(ended: &Ended) -> Option<String> {
-    let why = match ended {
-        Ended::NoHelper | Ended::Helper(End::Off | End::Gone) => return None,
+    let why = reason(ended).filter(|_| *ended != Ended::NoHelper)?;
+    Some(format!("No live picture: {why}"))
+}
+
+/// The same without its beginning, also where only an emulator's pane says it.
+pub(super) fn reason(ended: &Ended) -> Option<String> {
+    Some(match ended {
+        Ended::Helper(End::Off | End::Gone) => return None,
+        Ended::NoHelper => "oso-device-helper is not beside oso".into(),
         Ended::NoXcode => "no Xcode is chosen (xcode-select)".into(),
         Ended::NoBuffer => "the graphics card has no room for its frames".into(),
         Ended::Helper(End::Missing(name)) => format!("this Xcode has no {}", name.as_str()),
@@ -109,8 +117,7 @@ pub(super) fn why(ended: &Ended) -> Option<String> {
             Why::Wrong => "its helper said what oso does not understand".into(),
             Why::NoMemory => "there is no memory for its frames".into(),
         },
-    };
-    Some(format!("No live picture: {why}"))
+    })
 }
 
 /// Writes a frame for the GPU: its size, the bytes of a row, and its rows.
@@ -123,6 +130,8 @@ enum Order<I> {
         write: Write<I>,
     },
     Hide(DeviceId),
+    /// The picture of this run shows within this size, in pixels.
+    Fit(DeviceId, u64, (u32, u32)),
     Touch(Sent),
     Press(DeviceId, u64, Button),
     Key {
@@ -218,6 +227,11 @@ impl Frames {
     /// Hides the device: its helper ends.
     pub(super) fn hide(&self, id: DeviceId) {
         let _ = self.0.send(Order::Hide(id));
+    }
+
+    /// The device's picture shows within `size` from now on.
+    pub(super) fn fit(&self, id: DeviceId, run: u64, size: (u32, u32)) {
+        let _ = self.0.send(Order::Fit(id, run, size));
     }
 
     pub(super) fn touch(&self, sent: Sent) {
@@ -395,15 +409,7 @@ impl<I> Serving<I> {
                         key,
                         number,
                         of,
-                    } => {
-                        let counts = self.forgets.load(Ordering::Acquire) == of;
-                        if let Some(feed) = self.feed_mut(&id, run) {
-                            feed.keys.0 = number;
-                            if counts {
-                                feed.pictures.key(key);
-                            }
-                        }
-                    }
+                    } => self.key((&id, run), (key, number), of),
                     Order::Forget(id, run) => {
                         if let Some(feed) = self.feed(&id, run) {
                             feed.pictures.forget_keys();
@@ -415,6 +421,11 @@ impl<I> Serving<I> {
                         }
                     }
                     Order::Show { id, run, write } => self.show(id, run, write),
+                    Order::Fit(id, run, size) => {
+                        if let Some(feed) = self.feed(&id, run) {
+                            feed.pictures.fit(size);
+                        }
+                    }
                     Order::Hide(id) => self.feeds.retain(|feed| feed.id != id),
                     Order::LookAt(ask) => self.looks_at(ask, Instant::now()),
                     Order::Kept(ask) => {
@@ -475,6 +486,17 @@ impl<I> Serving<I> {
 
     fn feed_mut(&mut self, id: &DeviceId, run: u64) -> Option<&mut Feed<I>> {
         (self.feeds.iter_mut()).find(|feed| feed.id == *id && feed.run == run)
+    }
+
+    /// `key`, the one of this number, unless keys were dropped since it was sent.
+    fn key(&mut self, (id, run): (&DeviceId, u64), (key, number): (Typed, u64), of: u64) {
+        let counts = self.forgets.load(Ordering::Acquire) == of;
+        if let Some(feed) = self.feed_mut(id, run) {
+            feed.keys.0 = number;
+            if counts {
+                feed.pictures.key(key);
+            }
+        }
     }
 
     fn touch(&self, sent: &Sent) {

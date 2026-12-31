@@ -5,18 +5,19 @@
 //! Must not depend on: a decoder, `simctl` or the devices' thread; it reads the open file a still
 //! came as, which has no name any more.
 
+use std::fs::File;
 use std::io::Seek;
 use std::time::Instant;
 
 use oso_core::buffer::BufferId;
 use oso_core::frame::PixelGrid;
 use oso_device::message::{Place, Point};
-use oso_render::{DeviceFrame, PaneImage, Picture as Drawn};
+use oso_render::{DeviceFrame, LiveImage, PaneImage, Picture as Drawn};
 use oso_view::client::{Answer, Ask};
 
 use super::Devices;
 use super::hints::Hints;
-use super::shown::{Picture, Shown, State};
+use super::shown::{Shown, State, Watch};
 use super::words::{Word, laid_out};
 use crate::app::App;
 use crate::app::draw::{DeviceDrawn, ImageDrawn, ImageShows};
@@ -34,6 +35,31 @@ const RUN_AT: u32 = 40;
 /// The id of the live picture `run` of `buffer`'s device.
 pub(super) fn live_id(run: u64, buffer: BufferId) -> u64 {
     DEVICE_IDS | (run << RUN_AT) | buffer.get()
+}
+
+/// A device's picture, and what was asked of the view helper for it.
+#[derive(Default)]
+pub(super) struct Picture {
+    /// The last still, open, whose name is gone.
+    pub(super) file: Option<File>,
+    /// Nothing was asked of it yet.
+    pub(super) fresh: bool,
+    /// Its size, as the view helper read it.
+    pub(super) coming: Option<(u32, u32)>,
+    /// The box its pixels were asked to fit.
+    pub(super) asked: Option<(u32, u32)>,
+    /// The box its window has now, and since when, if that is another.
+    pub(super) resized: Option<((u32, u32), Instant)>,
+    /// When its pixels are asked for again, to fit that.
+    pub(super) refit: Option<Instant>,
+    /// The request not answered yet.
+    pub(super) waits: Option<u64>,
+    pub(super) image: Option<PaneImage>,
+    /// The last frame of a live picture, shown in place of `image` until a newer still's pixels
+    /// come.
+    pub(super) live: Option<LiveImage>,
+    /// The size of the still `image` is of, or the last one there was.
+    pub(super) size: Option<(u32, u32)>,
 }
 
 impl Picture {
@@ -109,7 +135,7 @@ impl App {
             return;
         }
         let now = Instant::now();
-        let mut asks = Vec::new();
+        let (mut asks, mut sizes) = (Vec::new(), Vec::new());
         // The window whose device gets what is typed.
         let selected = self.editor.tiled().0;
         let hinted = self.editor.device_hinted().map(|_| selected.id());
@@ -157,13 +183,15 @@ impl App {
             let Some(area) = largest else {
                 continue;
             };
-            let fits = |size| {
-                let [_, _, width, height] = DeviceFrame::fitted(area, size)?.screen;
-                Some((width, height))
-            };
+            let fits = |size| screen_in(area, size);
+            let size = live_size(shown, area, now);
+            sizes.extend(size.map(|(run, size)| (shown.id.clone(), run, size)));
             if let Some(ask) = shown.picture.next_ask(now, fits) {
                 asks.push((shown.buffer, ask));
             }
+        }
+        for (id, run, size) in sizes {
+            self.devices.live.fit(id, run, size);
         }
         for (buffer, ask) in asks {
             let Some(shown) = self.devices.of_buffer(buffer) else {
@@ -223,6 +251,23 @@ impl App {
         }
         self.request_redraw();
     }
+}
+
+/// The screen's size in a window of `area` pixels, for a picture of this size.
+fn screen_in(area: (u32, u32), size: (u32, u32)) -> Option<(u32, u32)> {
+    let [_, _, width, height] = DeviceFrame::fitted(area, size)?.screen;
+    Some((width, height))
+}
+
+/// The run of `shown`'s live picture and the size to ask of it now, for a window of `area` pixels. Only an
+/// emulator's comes in another size than its own.
+fn live_size(shown: &mut Shown, area: (u32, u32), now: Instant) -> Option<(u64, (u32, u32))> {
+    let Watch::Runs(run) = shown.watch else {
+        return None;
+    };
+    let shape = shown.shape();
+    let size = screen_in(area, shape).filter(|_| shown.id.is_emulator())?;
+    shown.fit.due(area, shape, now).then_some((run, size))
 }
 
 /// `shown` in a window of `area` pixels and `cells`, its rows and columns, with the button's

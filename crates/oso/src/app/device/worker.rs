@@ -1,23 +1,27 @@
-//! The devices' thread, `oso-devices` (ADR 0357, step 1): it does one job at a time with `simctl`
-//! and tells the UI thread what came of it. While it waits for a boot, which can take minutes, it
+//! The devices' thread, `oso-devices` (ADR 0357, step 1; ADR 0380, step 3): it does one job at a time,
+//! with `simctl` for a simulator and `emulator` for an Android emulator, and tells the UI thread what came of it. While it waits for a boot, which can take minutes, it
 //! goes on with the other jobs.
 //!
 //! Must not depend on: the editor or what a window shows.
 //!
 //! - Every job has a [`Handle`], by which the UI thread stops it.
 //! - A still that fails says what became of its device: the list is read once.
+//! - An emulator has no still to show, only one to save: asked for one, the thread says whether it is on.
 
 use std::collections::VecDeque;
 use std::fs::File;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::Duration;
 
+use oso_platform::process::Carried;
+
+use super::emulator::{Began, Emulators};
 use super::live::{Blind, Came, Sight};
 use super::simctl::{Failed, Handle, Kind, Simctl};
 use super::stills::Stills;
-use super::which::{Device, DeviceId, Power, Udid, Way};
+use super::which::{AvdId, Device, DeviceId, Power, Udid, Way};
 use crate::channel::Reply;
 use crate::saver::save_new;
 
@@ -27,15 +31,16 @@ const LEAVE: Duration = Duration::from_millis(300);
 /// What the thread is asked to do.
 #[derive(Debug)]
 pub(super) enum Job {
-    /// Read the list of the simulators.
-    List,
+    /// Read these lists.
+    List(Asked),
     /// Turn it on, if it is off, and wait until it is on.
     Boot(DeviceId),
     /// Take a still to show.
     Still(DeviceId),
     /// Take a still, and write it to the new file at this path.
     Save(DeviceId, PathBuf),
-    ShutDown(DeviceId),
+    /// With the process of an emulator that oso, or one before it, started.
+    ShutDown(DeviceId, Option<Carried>),
     Turn(DeviceId, Way),
     /// Put the text on its pasteboard.
     Paste(DeviceId, Pasted),
@@ -67,16 +72,31 @@ pub(super) enum Lost {
     Failed(String),
 }
 
+/// Which devices a list is of.
+#[derive(Debug)]
+pub(super) enum Asked {
+    /// The simulators alone, as Flutter's choice needs them: no Android program is started.
+    Simulators,
+    /// The emulators too, with the setting that names the SDK.
+    All(Option<String>),
+}
+
 /// What the thread tells.
 #[derive(Debug)]
 pub(in crate::app) enum Told {
-    Listed(Result<Vec<Device>, String>),
-    /// oso asked for its boot, which goes on: it was off.
-    TurnedOn(DeviceId),
+    /// The simulators, and the emulators if they were asked for, or why each are not known.
+    Listed(
+        Result<Vec<Device>, String>,
+        Option<Result<Vec<Device>, String>>,
+    ),
+    /// oso asked for its boot, which goes on: it was off. An emulator's process.
+    TurnedOn(DeviceId, Option<Carried>),
     /// The wait for a boot ended: it is on, or the wait was stopped or took too long, or why it
     /// did not turn on.
     Up(DeviceId, Result<bool, String>),
     Still(DeviceId, Result<File, Lost>),
+    /// Whether an emulator is on, which has no still.
+    Runs(DeviceId, bool),
     /// The picture was saved here, or why not.
     Saved(PathBuf, Result<(), String>),
     Down(DeviceId, Result<(), String>),
@@ -107,7 +127,7 @@ impl Worker {
     ///
     /// If the thread could not start.
     pub(super) fn start(
-        simctl: Simctl,
+        (simctl, emulators): (Simctl, Emulators),
         state: Option<PathBuf>,
         tell: impl Fn(Told) + Send + 'static,
     ) -> std::io::Result<Self> {
@@ -118,6 +138,7 @@ impl Worker {
             .spawn(move || {
                 let mut serving = Serving {
                     simctl,
+                    emulators,
                     state,
                     stills: None,
                     tell: Box::new(tell),
@@ -160,16 +181,13 @@ impl Worker {
     }
 }
 
-/// The simulator `id` is: `simctl` does every job.
-fn simulator(id: &DeviceId) -> &Udid {
-    match id {
-        DeviceId::Simulator(udid) => udid,
-    }
-}
+/// What an emulator does not do before step 4 of ADR 0380.
+pub(super) const NOT_YET: &str = "not for an Android emulator yet";
 
 /// What the thread works with.
 struct Serving {
     simctl: Simctl,
+    emulators: Emulators,
     state: Option<PathBuf>,
     /// Made at the first still.
     stills: Option<Stills>,
@@ -190,26 +208,49 @@ impl Serving {
                 }
                 continue;
             };
-            let simctl = self.simctl.clone();
-            let up = simctl.wait_for_boot(simulator(&id), &handle, &mut || {
-                while let Ok((job, handle)) = queue.try_recv() {
-                    self.serve(job, handle, &mut waits);
+            let up = match &id {
+                DeviceId::Simulator(udid) => {
+                    let simctl = self.simctl.clone();
+                    let up = simctl.wait_for_boot(udid, &handle, &mut || {
+                        self.serve_queued(queue, &mut waits);
+                    });
+                    match up {
+                        Ok(()) => Ok(true),
+                        Err(Failed::Stopped | Failed::TimedOut(_)) => Ok(false),
+                        Err(failed) => Err(failed.to_string()),
+                    }
                 }
-            });
-            let up = match up {
-                Ok(()) => Ok(true),
-                Err(Failed::Stopped | Failed::TimedOut(_)) => Ok(false),
-                Err(failed) => Err(failed.to_string()),
+                DeviceId::Emulator(avd) => {
+                    let (calls, mut went) = (self.emulators.calls.clone(), false);
+                    let up = calls.up(avd, &handle, &mut || {
+                        self.serve_queued(queue, &mut waits);
+                        // Told once, and the run that is stopped by it may take a while to end.
+                        went |= self.emulators.went(avd);
+                        !went
+                    });
+                    self.emulators.came_up(avd, went, up)
+                }
             };
             (self.tell)(Told::Up(id, up));
         }
     }
 
+    fn serve_queued(&mut self, queue: &Receiver<(Job, Arc<Handle>)>, waits: &mut Waits) {
+        while let Ok((job, handle)) = queue.try_recv() {
+            self.serve(job, handle, waits);
+        }
+    }
+
     fn serve(&mut self, job: Job, handle: Arc<Handle>, waits: &mut Waits) {
         let told = match job {
-            Job::List => {
+            Job::List(asked) => {
                 let list = self.simctl.list(&handle).map_err(|e| e.to_string());
-                Told::Listed(list.map(|list| list.into_iter().map(Device::from).collect()))
+                let simulators = list.map(|list| list.into_iter().map(Device::from).collect());
+                let emulators = match asked {
+                    Asked::Simulators => None,
+                    Asked::All(sdk) => Some(self.emulators.list(sdk.as_deref(), &handle)),
+                };
+                Told::Listed(simulators, emulators)
             }
             Job::Boot(id) => match self.boot(&id, &handle) {
                 Ok(Power::On) => Told::Up(id, Ok(true)),
@@ -219,27 +260,44 @@ impl Serving {
                 }
                 Err(why) => Told::Up(id, Err(why)),
             },
-            Job::Still(id) => {
-                let still = self.still(simulator(&id), Kind::Jpeg, &handle);
-                let still = still.map_err(|failed| self.lost(simulator(&id), &failed, &handle));
-                Told::Still(id, still)
-            }
+            Job::Still(id) => match &id {
+                DeviceId::Simulator(udid) => {
+                    let still = self.still(udid, Kind::Jpeg, &handle);
+                    let still = still.map_err(|failed| self.lost(udid, &failed, &handle));
+                    Told::Still(id, still)
+                }
+                DeviceId::Emulator(avd) => {
+                    let runs = self.emulators.runs(avd, &handle);
+                    Told::Runs(id, runs)
+                }
+            },
             Job::Save(id, path) => {
-                let saved = (self.still(simulator(&id), Kind::Png, &handle))
-                    .map_err(|e| e.to_string())
-                    .and_then(|still| save_new(still, &path).map_err(|e| e.to_string()));
+                let saved = self.save(&id, &path, &handle);
                 Told::Saved(path, saved)
             }
-            Job::ShutDown(id) => {
-                let down = self.simctl.shut_down(simulator(&id), &handle);
-                Told::Down(id, down.map_err(|e| e.to_string()))
+            Job::ShutDown(id, process) => {
+                let down = match &id {
+                    DeviceId::Simulator(udid) => {
+                        (self.simctl.shut_down(udid, &handle)).map_err(|e| e.to_string())
+                    }
+                    DeviceId::Emulator(avd) => self.emulators.shut_down(avd, process, &handle),
+                };
+                Told::Down(id, down)
             }
             Job::Turn(id, way) => {
-                let turned = self.simctl.turn(simulator(&id), way, &handle);
-                Told::Turned(id, turned.map_err(|e| e.to_string()))
+                let turned = match &id {
+                    DeviceId::Simulator(udid) => {
+                        (self.simctl.turn(udid, way, &handle)).map_err(|e| e.to_string())
+                    }
+                    DeviceId::Emulator(_) => Err(NOT_YET.into()),
+                };
+                Told::Turned(id, turned)
             }
             Job::Paste(id, Pasted(text)) => {
-                let copied = self.simctl.copy(simulator(&id), text, &handle);
+                let copied = match &id {
+                    DeviceId::Simulator(udid) => self.simctl.copy(udid, text, &handle),
+                    DeviceId::Emulator(_) => Err(NOT_YET),
+                };
                 Told::Pasted(id, copied)
             }
         };
@@ -248,15 +306,41 @@ impl Serving {
 
     /// Asks for `id` to turn on, and says so; how it is then. One that would not may be on by
     /// now, or turning on: the list says. A stop ends the wait alone, as the buffer says then.
-    fn boot(&self, id: &DeviceId, handle: &Handle) -> Result<Power, String> {
-        let Err(failed) = self.simctl.boot_whole(simulator(id), handle) else {
-            (self.tell)(Told::TurnedOn(id.clone()));
+    fn boot(&mut self, id: &DeviceId, handle: &Handle) -> Result<Power, String> {
+        let udid = match id {
+            DeviceId::Simulator(udid) => udid,
+            DeviceId::Emulator(avd) => return self.start(id, avd, handle),
+        };
+        let Err(failed) = self.simctl.boot_whole(udid, handle) else {
+            (self.tell)(Told::TurnedOn(id.clone(), None));
             return Ok(Power::Booting);
         };
-        match self.look(simulator(id), handle) {
+        match self.look(udid, handle) {
             Ok(Some(power @ (Power::On | Power::Booting))) => Ok(power),
             _ => Err(failed.to_string()),
         }
+    }
+
+    /// The same of the emulator `avd`, which is waited for also if it runs: it may be starting.
+    fn start(&mut self, id: &DeviceId, avd: &AvdId, handle: &Handle) -> Result<Power, String> {
+        if let Began::Now(process) = self.emulators.start(avd, handle)? {
+            (self.tell)(Told::TurnedOn(id.clone(), process));
+        }
+        Ok(Power::Booting)
+    }
+
+    /// Writes a picture of `id` to the new file at `path`.
+    fn save(&mut self, id: &DeviceId, path: &Path, handle: &Handle) -> Result<(), String> {
+        match id {
+            DeviceId::Simulator(udid) => {
+                let still = self.still(udid, Kind::Png, handle);
+                save_new(still.map_err(|e| e.to_string())?, path)
+            }
+            DeviceId::Emulator(avd) => {
+                save_new(&self.emulators.calls.still(avd, handle)?[..], path)
+            }
+        }
+        .map_err(|e| e.to_string())
     }
 
     fn still(&mut self, udid: &Udid, kind: Kind, handle: &Handle) -> Result<File, Failed> {

@@ -63,6 +63,8 @@ pub struct Settings {
     pub jejeje: super::jejeje::Jejeje,
     /// `[enghi]` (ADR 0191).
     pub enghi: super::enghi::Enghi,
+    /// `[device]` (ADR 0380).
+    pub device: super::device::Device,
     /// `[flutter]` (ADR 0343).
     pub flutter: super::flutter::Flutter,
     /// `[sql]` (ADR 0348).

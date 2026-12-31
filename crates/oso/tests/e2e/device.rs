@@ -26,7 +26,7 @@ const UDID: &str = "0A1B2C3D-0000-4000-8000-00000000000A";
 
 pub(super) const RED: [u8; 3] = [255, 0, 0];
 const BLUE: [u8; 3] = [0, 0, 255];
-const GREEN: [u8; 3] = [0, 255, 0];
+pub(super) const GREEN: [u8; 3] = [0, 255, 0];
 /// How long a flow looks whether a device gets a touch it must not get.
 const QUIET: Duration = Duration::from_millis(400);
 /// How far a channel may be from the colour: a window that is not selected is dimmed a little.
@@ -249,7 +249,7 @@ pub(super) fn extent(shot: &Png, colour: [u8; 3]) -> (u32, u32) {
 }
 
 /// The first and the last pixel across and down of what is `colour`, each last one past it.
-fn edges(shot: &Png, colour: [u8; 3]) -> [u32; 4] {
+pub(super) fn edges(shot: &Png, colour: [u8; 3]) -> [u32; 4] {
     let (mut left, mut top, mut right, mut bottom) = (u32::MAX, u32::MAX, 0, 0);
     for (at, pixel) in (0_u32..).zip(shot.rgba.chunks_exact(4)) {
         if near(pixel, colour, LEVELS) {

@@ -17,6 +17,8 @@
 //!   is lost otherwise: none is kept for later, when the screen may show something else.
 //! - So does a key. How many the helper is not done with is counted, and starts at none with each
 //!   helper.
+//! - How large the picture shows is kept, and each helper is told it after its hello: the newest size
+//!   alone, and last ([`Live::fit`]).
 //! - When the last [`Live`] of a device goes, its helper is killed at once, without a wait: the
 //!   thread reaps it. Only one whose device takes touches has [`GRACE`] to end by itself, as a
 //!   finger may be down, or its end be on the way: such a helper lifts it first.
@@ -37,6 +39,7 @@ use crate::limits::{EARLY, EARLY_ENDS, FIRST_FRAME, Layout};
 use crate::message::{Asked, Button, Finger, Point, Typed, Words};
 
 mod elements;
+mod fit;
 mod handed;
 mod names;
 mod serve;
@@ -115,12 +118,13 @@ pub enum Why {
     NoMemory,
 }
 
-/// Called with a device's UDID when there is news of its live picture, on the picture's thread.
+/// Called with a device's UDID or ID when there is news of its live picture, on the picture's thread.
 type Tell = dyn Fn(&str) + Send + Sync;
 
-/// Starts a helper for the device of this UDID with this Xcode: its process, and oso's end of its
-/// channel. A test's helper is a thread, and has no process.
-type Launch = dyn Fn(&str, &OsStr) -> io::Result<(Option<Child>, ControlStream)> + Send + Sync;
+/// Starts a helper for the simulator of this UDID with this Xcode, or for the emulator of this ID with
+/// none: its process, and oso's end of its channel. A test's helper is a thread, and has no process.
+type Launch =
+    dyn Fn(&str, Option<&OsStr>) -> io::Result<(Option<Child>, ControlStream)> + Send + Sync;
 
 /// How long a helper that may hold a finger down has to lift it once oso closed its channel: long, as
 /// it may get no time on a busy Mac. It goes by itself a little before that.
@@ -144,12 +148,11 @@ pub struct Lives {
 }
 
 impl Lives {
-    /// Those `program`, the helper, gives. `tell` is called with a device's UDID when there is
+    /// Those `program`, the helper, gives. `tell` is called with a device's UDID or ID when there is
     /// news of it, on a thread of its own: it only wakes who looks.
     pub fn new(program: Executable, tell: impl Fn(&str) + Send + Sync + 'static) -> Self {
-        let launch = move |udid: &str, xcode: &OsStr| {
-            launch(&program, &[udid.into(), xcode.to_owned()])
-                .map(|(child, stream)| (Some(child), stream))
+        let launch = move |id: &str, xcode: Option<&OsStr>| {
+            launch(&program, &arguments(id, xcode)).map(|(child, stream)| (Some(child), stream))
         };
         Self {
             launch: Arc::new(launch),
@@ -162,16 +165,28 @@ impl Lives {
         }
     }
 
-    /// The live picture of the device `udid`: the one there is, also when it ended, or a new one,
+    /// The live picture of the simulator `udid`: the one there is, also when it ended, or a new one,
     /// whose helper starts now with the frameworks of the Xcode at `xcode`.
     pub fn live(&mut self, udid: &str, xcode: &OsStr) -> Live {
+        self.of(udid, Some(xcode))
+    }
+
+    /// The same of the Android emulator whose device's ID is `id`, which runs already (ADR 0380).
+    pub fn emulator(&mut self, id: &str) -> Live {
+        self.of(id, None)
+    }
+
+    fn of(&mut self, id: &str, xcode: Option<&OsStr>) -> Live {
         self.known.retain(|held| held.strong_count() > 0);
         let known = self.known.iter().filter_map(Weak::upgrade);
-        if let Some(held) = known.into_iter().find(|held| held.0.udid == udid) {
+        // An emulator's ID may read as a UDID.
+        let same = |held: &Arc<Held>| held.0.id == id && held.0.emulator == xcode.is_none();
+        if let Some(held) = known.into_iter().find(same) {
             return Live(held);
         }
         let shared = Arc::new(Shared {
-            udid: udid.to_owned(),
+            id: id.to_owned(),
+            emulator: xcode.is_none(),
             launch: Arc::clone(&self.launch),
             tell: Arc::clone(&self.tell),
             times: self.times,
@@ -190,9 +205,9 @@ impl Lives {
 pub struct Live(Arc<Held>);
 
 impl Live {
-    /// The device's UDID.
-    pub fn udid(&self) -> &str {
-        &self.0.0.udid
+    /// The simulator's UDID, or the ID of the emulator's device.
+    pub fn id(&self) -> &str {
+        &self.0.0.id
     }
 
     /// The newest whole frame; `None` before the first, and after an end.
@@ -246,8 +261,8 @@ impl Live {
         }
     }
 
-    /// Tries again after an end, with the frameworks of the Xcode at `xcode`. Nothing while it
-    /// has not ended.
+    /// Tries again after an end, a simulator's with the frameworks of the Xcode at `xcode`. Nothing
+    /// while it has not ended.
     pub fn again(&self, xcode: &OsStr) {
         let shared = &self.0.0;
         {
@@ -257,7 +272,7 @@ impl Live {
             }
             seen.state = State::Starting;
         }
-        start(shared, xcode);
+        start(shared, (!shared.emulator).then_some(xcode));
     }
 }
 
@@ -282,7 +297,9 @@ impl Drop for Held {
 
 /// What a [`Live`] and its thread share.
 struct Shared {
-    udid: String,
+    /// The simulator's UDID, or the ID of the emulator's device.
+    id: String,
+    emulator: bool,
     launch: Arc<Launch>,
     tell: Arc<Tell>,
     times: Times,
@@ -308,6 +325,10 @@ struct Seen {
     /// The last question whether a touch went on, and its answer.
     handed: Option<(u32, Handed)>,
     asks: u32,
+    /// How large the picture shows, as last asked for, and whether the helper that runs said its hello
+    /// and so may be told.
+    fits: Option<(u32, u32)>,
+    greeted: bool,
     /// The newest version given, also when its frame is gone.
     version: u64,
     /// News was told, and nobody has looked yet.
@@ -331,6 +352,8 @@ impl Default for Seen {
             looks: 0,
             handed: None,
             asks: 0,
+            fits: None,
+            greeted: false,
             version: 0,
             told: false,
             closed: false,
@@ -383,7 +406,7 @@ impl Shared {
             (changed, tell)
         };
         if tell {
-            (self.tell)(&self.udid);
+            (self.tell)(&self.id);
         }
         changed
     }
@@ -431,10 +454,10 @@ impl Shared {
 }
 
 /// Starts the thread of `shared`'s picture.
-fn start(shared: &Arc<Shared>, xcode: &OsStr) {
-    let (its, xcode) = (Arc::clone(shared), xcode.to_owned());
+fn start(shared: &Arc<Shared>, xcode: Option<&OsStr>) {
+    let (its, xcode) = (Arc::clone(shared), xcode.map(OsStr::to_owned));
     let thread = std::thread::Builder::new().name("oso-device-live".into());
-    if let Err(error) = thread.spawn(move || run(&its, &xcode)) {
+    if let Err(error) = thread.spawn(move || run(&its, xcode.as_deref())) {
         shared.ends(End::NotStarted(error.to_string()));
     }
 }
@@ -451,7 +474,7 @@ enum Turn {
 }
 
 /// Runs helpers one after another until the picture ends.
-fn run(shared: &Shared, xcode: &OsStr) {
+fn run(shared: &Shared, xcode: Option<&OsStr>) {
     let mut ends = 0;
     loop {
         let started = Instant::now();
@@ -473,8 +496,8 @@ fn run(shared: &Shared, xcode: &OsStr) {
 }
 
 /// One helper's turn, from its start until it is reaped.
-fn turn(shared: &Shared, xcode: &OsStr, started: Instant) -> Turn {
-    let launched = (shared.launch)(&shared.udid, xcode)
+fn turn(shared: &Shared, xcode: Option<&OsStr>, started: Instant) -> Turn {
+    let launched = (shared.launch)(&shared.id, xcode)
         .and_then(|(child, stream)| Ok((stream.try_clone()?, Running { child, stream })));
     let (stream, mut running) = match launched {
         Ok(launched) => launched,
@@ -492,6 +515,7 @@ fn turn(shared: &Shared, xcode: &OsStr, started: Instant) -> Turn {
         let mut seen = shared.seen();
         let touches = seen.hands.take() == Some(true);
         seen.keys = 0;
+        seen.greeted = false;
         (seen.search, seen.names, seen.handed) = (None, None, None);
         (seen.running.take(), seen.closed, touches)
     };
@@ -505,6 +529,14 @@ fn turn(shared: &Shared, xcode: &OsStr, started: Instant) -> Turn {
         }
     }
     if closed { Turn::Closed } else { turn }
+}
+
+/// What the helper is asked for: a simulator with this Xcode, or an emulator.
+fn arguments(id: &str, xcode: Option<&OsStr>) -> Vec<OsString> {
+    match xcode {
+        Some(xcode) => vec![id.into(), xcode.to_owned()],
+        None => vec!["emulator".into(), "show".into(), id.into()],
+    }
 }
 
 /// `program`'s process with `args`, and oso's end of its channel.
