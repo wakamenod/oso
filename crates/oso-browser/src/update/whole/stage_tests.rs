@@ -4,7 +4,9 @@
 //! Must not depend on: the network, the person's keychain or their `oso.app`.
 
 use std::fs;
+use std::path::{Path, PathBuf};
 
+use super::super::Verify;
 use super::super::stand_ins::{Passes, own, scratch, waiting_and_running};
 
 #[test]
@@ -82,6 +84,112 @@ fn a_dist_is_not_staged_unless_it_waits_checks_out_and_oso_app_new_is_oso_s() {
         stage(&Passes(true), 5, 8),
         Err("dist-8 was rolled back from, and is not installed again".to_owned())
     );
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+/// Signatures that pass while the dist waits, and once it is beside `oso.app` do as `beside`
+/// does.
+struct Beside<F: Fn() -> Result<(), String>> {
+    new: PathBuf,
+    beside: F,
+}
+
+impl<F: Fn() -> Result<(), String>> Verify for Beside<F> {
+    fn verify(&self, app: &Path, _: &str, _: &Path) -> Result<(), String> {
+        if app == self.new {
+            (self.beside)()
+        } else {
+            Ok(())
+        }
+    }
+
+    fn assess(&self, _: &Path, _: &Path) -> Result<(), String> {
+        Ok(())
+    }
+}
+
+/// oso ends while the dist is checked beside `oso.app`: the note names the copy already, and the
+/// next start removes it.
+#[test]
+fn a_dist_whose_staging_was_cut_short_is_removed_at_the_next_start() {
+    use crate::update::note::{self, State, identity, new_of};
+    let dir = scratch("cut-short");
+    let browser = dir.join("browser");
+    let (app, _) = waiting_and_running(&dir, &browser);
+    let new = new_of(&app);
+    let cut = Beside {
+        new: new.clone(),
+        beside: || panic!("oso ends here"),
+    };
+    let ended = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        super::stage_with(&cut, &browser, &app, &own(5), 8, &mut |_| {})
+    }));
+    assert!(ended.is_err());
+    let note = note::read(&browser).unwrap().unwrap();
+    assert_eq!(
+        (note.state, Some(note.at_new)),
+        (State::Discard, identity(&new))
+    );
+    let found = crate::update::startup(&browser, &app, identity(&app));
+    assert_eq!(found, crate::update::Startup::default());
+    assert!(!new.exists());
+    assert_eq!(note::read(&browser).unwrap(), None);
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+/// Another bundle takes the dist's place while it is checked there: refused, and left alone.
+#[test]
+fn a_copy_put_in_the_dists_place_while_it_is_checked_stays() {
+    use crate::update::note::{self, new_of};
+    let dir = scratch("put-there");
+    let browser = dir.join("browser");
+    let (app, _) = waiting_and_running(&dir, &browser);
+    let new = new_of(&app);
+    for passes in [true, false] {
+        let (app, new) = (&app, &new);
+        if !passes {
+            fs::remove_dir_all(new).unwrap();
+            let _ = waiting_and_running(&dir, &browser);
+        }
+        let put = Beside {
+            new: new.clone(),
+            beside: || {
+                fs::write(new.join("mine"), "mine").unwrap();
+                fs::write(new.join("Contents/MacOS/other"), "mine").unwrap();
+                fs::rename(
+                    new.join("Contents/MacOS/other"),
+                    new.join("Contents/MacOS/oso"),
+                )
+                .unwrap();
+                if passes {
+                    Ok(())
+                } else {
+                    Err("it is not notarized".to_owned())
+                }
+            },
+        };
+        assert!(super::stage_with(&put, &browser, app, &own(5), 8, &mut |_| {}).is_err());
+        assert_eq!(fs::read_to_string(new.join("mine")).unwrap(), "mine");
+        assert_eq!(note::read(&browser).unwrap(), None);
+    }
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_dist_refused_beside_oso_app_leaves_neither_a_copy_nor_a_note() {
+    use crate::update::note::{self, new_of};
+    let dir = scratch("refused-beside");
+    let browser = dir.join("browser");
+    let (app, _) = waiting_and_running(&dir, &browser);
+    let new = new_of(&app);
+    let refuses = Beside {
+        new: new.clone(),
+        beside: || Err("it is not notarized".to_owned()),
+    };
+    let staged = super::stage_with(&refuses, &browser, &app, &own(5), 8, &mut |_| {});
+    assert_eq!(staged, Err("it is not notarized".to_owned()));
+    assert!(!new.exists());
+    assert_eq!(note::read(&browser).unwrap(), None);
     fs::remove_dir_all(&dir).unwrap();
 }
 

@@ -8,10 +8,12 @@ use std::fs;
 use std::io::{self, BufRead as _, BufReader, Write as _};
 use std::os::unix::fs::{PermissionsExt as _, symlink};
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use oso_platform::process::{self, Child, Executable, Sink, Source, Spawn};
 
 use super::{Done, Swept, label, remove_or_keep, sweep};
+use crate::fetching::{Ended, run};
 use crate::update::tests::Scratch;
 
 /// A stand-in bundle at `path`, with a file inside.
@@ -118,6 +120,55 @@ fn a_bundle_no_process_runs_from_is_removed() {
     );
     assert!(!app.exists());
     assert!(kept(&scratch.0).is_empty());
+}
+
+/// A removal that does not get to its end, here for a file macOS lets no one remove, leaves
+/// nothing in the bundle's place, and a sweep removes the rest once it can.
+#[test]
+fn a_removal_cut_short_leaves_the_slot_free_and_a_sweep_ends_it() {
+    let scratch = Scratch::new("aside-short");
+    let app = scratch.0.join("oso.app.new");
+    bundle(&app);
+    fs::write(app.join("Contents/stays"), "").unwrap();
+    let flag = |flag: &str, file: &Path| {
+        let args = [flag.into(), file.into()];
+        let limit = Duration::from_secs(60);
+        let ended = run(
+            "/usr/bin/chflags",
+            &args,
+            &scratch.0,
+            &scratch.0,
+            1 << 30,
+            limit,
+        );
+        assert_eq!(ended.unwrap(), Ended::Exited(0));
+    };
+    flag("uchg", &app.join("Contents/stays"));
+    assert_eq!(
+        remove_or_keep(&scratch.0, &app, "dist-8", &never).unwrap(),
+        Done::Removed
+    );
+    assert!(!app.exists());
+    let names = kept(&scratch.0);
+    assert_eq!(names.len(), 1, "{names:?}");
+    let rest = scratch.0.join("kept").join(&names[0]).join("oso.app");
+    flag("nouchg", &rest.join("Contents/stays"));
+    assert_eq!(sweep(&scratch.0, &never).removed, names);
+    assert!(kept(&scratch.0).is_empty());
+}
+
+/// Where it cannot go aside first, as on another volume, it is removed in its place.
+#[test]
+fn a_bundle_that_cannot_go_aside_is_removed_in_its_place() {
+    let scratch = Scratch::new("aside-direct");
+    let app = scratch.0.join("oso.app.new");
+    bundle(&app);
+    fs::write(scratch.0.join("kept"), "").unwrap();
+    assert_eq!(
+        remove_or_keep(&scratch.0, &app, "dist-8", &never).unwrap(),
+        Done::Removed
+    );
+    assert!(!app.exists());
 }
 
 #[test]
