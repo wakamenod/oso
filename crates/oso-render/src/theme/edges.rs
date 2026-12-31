@@ -1,12 +1,13 @@
 //! The edges' colours that are derived from each theme's own: a card's edge (ADR 0298) is the
 //! text's background mixed toward the text's colour, and a float's (ADR 0299) a prompt's fill
 //! moved in lightness until it stands apart from every fill and the text. The edge of the card in
-//! use is the theme's accent (ADR 0326), checked here beside them.
+//! use is the theme's accent (ADR 0326), checked here beside them. The light that runs round a
+//! composer's edge (ADR 0299) has its colours here too.
 //!
 //! Must not depend on: the GPU or a font backend; colours alone.
 
 use super::palettes::Name;
-use super::{Source, contrast, decode, encode};
+use super::{Color, Kind, Source, Theme, contrast, decode, encode, rgb};
 use crate::pane::Face;
 
 /// How far another card's edge is from the text's background toward its colour, in sRGB.
@@ -20,6 +21,26 @@ pub(crate) const FLOAT_EDGE_ON_FILL: f32 = 1.6;
 
 /// The contrast a float's edge keeps on the text's background, beside the float (ADR 0299).
 pub(crate) const FLOAT_EDGE_ON_TEXT: f32 = 3.0;
+
+/// The front and the tail of a composer's light in every light theme (the author, 2027-01-01): bright
+/// cyans, as the text's colour and a light theme's own cyan are too dark there to look like light.
+const LIGHT_FRONT: Color = rgb(0x00e5ff);
+const LIGHT_TAIL: Color = rgb(0x00b4d8);
+
+impl Theme {
+    /// The front's colour and the tail's of the light that runs round a composer's edge as it is shown
+    /// (ADR 0299, "The composer's light"). In a dark theme the text's, and the cyan of a jump label,
+    /// which every theme has.
+    pub(crate) fn composer_light(&self) -> ([f32; 4], [f32; 4]) {
+        match self.kind {
+            Kind::Dark => (
+                self.foreground(Face::Text),
+                self.background(Face::JumpLabelNext),
+            ),
+            Kind::Light => (LIGHT_FRONT.linear(), LIGHT_TAIL.linear()),
+        }
+    }
+}
 
 /// Another card's edge: the text's background [`EDGE`] of the way toward its colour, in sRGB.
 pub(super) fn edge(source: &Source) -> [f32; 4] {
@@ -87,7 +108,7 @@ fn linear([lightness, a, b]: [f32; 3]) -> [f32; 4] {
 mod tests {
     use super::{FLOAT_EDGE_ON_FILL, FLOAT_EDGE_ON_TEXT, linear, oklab};
     use crate::pane::{Face, FloatFill};
-    use crate::theme::{contrast, themes};
+    use crate::theme::{Kind, contrast, themes};
 
     /// The hue of a linear colour, in OKLab's a-b plane, in radians.
     fn hue(colour: [f32; 4]) -> f32 {
@@ -147,6 +168,44 @@ mod tests {
                 let apart = (square(0) + square(1) + square(2)).sqrt();
                 assert!(apart >= 0.1, "{name}: {other:?} {apart}");
             }
+        }
+    }
+
+    /// The light that runs round a composer's edge (ADR 0299, "The composer's light"): its tail is a cyan
+    /// in every theme, told from the edge under it, in the accent or a shell command's pink, from the
+    /// paper beside it and from the text. In a light theme its front is a brighter cyan, told from them
+    /// all and from its tail; in a dark one it is in the text's colour.
+    #[test]
+    fn a_composer_s_light_is_told_from_the_edge_the_paper_and_the_text() {
+        let apart = |a: [f32; 4], b: [f32; 4]| {
+            let (a, b) = (oklab(a), oklab(b));
+            let square = |i: usize| (a[i] - b[i]).powi(2);
+            (square(0) + square(1) + square(2)).sqrt()
+        };
+        for theme in themes() {
+            let name = theme.name();
+            let (front, tail) = theme.composer_light();
+            let [red, green, blue, _] = tail;
+            assert!(green > 2.0 * red && blue > 2.0 * red, "{name}: {tail:?}");
+            let paper = theme.background(Face::Text);
+            let [text, accent, shell] = [Face::Text, Face::PaneEdgeFocused, Face::ComposerShell]
+                .map(|f| theme.foreground(f));
+            for other in [paper, text, accent, shell] {
+                let far = apart(tail, other);
+                assert!(far >= 0.1, "{name}: the tail, {other:?} {far}");
+            }
+            if theme.kind() == Kind::Dark {
+                assert_eq!(front, text, "{name}");
+                continue;
+            }
+            for other in [paper, text, accent, shell, tail] {
+                let far = apart(front, other);
+                assert!(far >= 0.1, "{name}: the front, {other:?} {far}");
+            }
+            assert!(
+                oklab(front)[0] > oklab(tail)[0],
+                "{name}: the front is the brighter"
+            );
         }
     }
 

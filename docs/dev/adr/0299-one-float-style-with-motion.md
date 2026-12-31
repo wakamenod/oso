@@ -1,6 +1,6 @@
 # 0299. One float style for every float, with a short motion on open
 
-- Status: Accepted (the author, 2026-12-13, through the orchestrator), amended by 0308 (the composer takes the float's frame), 0310 (the questions float) and 0326 (a float's edge while it has the keys). Amended 2026-12-24 (the author, from pictures): room around what a float shows, in ["The room inside a float, as amended"](#the-room-inside-a-float-as-amended). Amended 2026-12-25 by 0301 (a message's toast is placed in points, off the cells). Its motion was amended before it was built (the author, 2026-12-24: "Motion, as amended"), and the composer's part of it again on 2026-12-29 (the author: "The composer's light")
+- Status: Accepted (the author, 2026-12-13, through the orchestrator), amended by 0308 (the composer takes the float's frame), 0310 (the questions float) and 0326 (a float's edge while it has the keys). Amended 2026-12-24 (the author, from pictures): room around what a float shows, in ["The room inside a float, as amended"](#the-room-inside-a-float-as-amended). Amended 2026-12-25 by 0301 (a message's toast is placed in points, off the cells). Its motion was amended before it was built (the author, 2026-12-24: "Motion, as amended"), and the composer's part of it again on 2026-12-29 and 2027-01-01 (the author: "The composer's light")
 - Date: 2026-12-13
 
 ## Context
@@ -212,29 +212,51 @@ ADR 0323 (chips over a page), so the author decided it again.
   of that crate's features.
 - **Captures** show floats in their places, and no toast that is fading.
 
-### The composer's light (the author, 2026-12-29)
+### The composer's light (the author, 2026-12-29, amended 2027-01-01)
 
 This reverses "What never moves: the composer" for one case: the person shows it again after hiding it (ADR
 0308, "Called and put away, as amended"). The author chose it from six samples that could be played.
 
-- **A light runs once round its edge,** clockwise from the top left, in 180 ms, with a tail of 30% of the edge.
+On 2027-01-01 the author asked for a slower light with an electronic feel, and chose it from eight more such
+samples. This changes two things decided before: the 180 ms of 2026-12-29 are now 900 ms, and the light of
+2026-12-30, all in the text's colour, now has a tail in cyan. What starts it, ends it and turns it off is as it was.
+
+- **A light runs once round its edge,** clockwise from the top left, in 900 ms, with a tail of 27% of the edge.
   The box is whole and its text readable in the first frame, and nothing else moves or fades. So its first
   letter is never faint, as a float's is for some frames.
 - **Hiding is at once,** as every float's.
 - **When:** in the first frame that shows a composer which the frame before showed hidden, in a window on the
   same conversation. Not as a window opens, a session is switched to, oso restarts, or point comes to a
   composer in sight; nor for one hidden less than 200 ms ago.
+- **Hidden and shown again as it runs:** the light ends as the composer is hidden. Shown within 200 ms, the
+  composer has none, and not the rest of the first; shown later, it has a new one from the start.
+- **A composer that changes size as it runs,** by a line more in its draft or by its window: the light stays on the
+  edge as it is now, at the same part of its way. It neither starts again nor ends, and takes no longer.
 - **Keys** neither wait for it nor end it; hiding the composer does. `[ui] motion = false` and "Reduce motion"
   turn it off, as every motion.
-- **Its colour** is the theme's own: the text's, in every theme (the author, 2026-12-30, from pictures). It is a
-  pixel wider than the edge.
+- **Its colours:** its front, the first 5% of the edge's length, goes into its tail's colour, a cyan (the author,
+  2027-01-01). It is a pixel wider than the edge.
+  - **In a dark theme** the front is in the text's colour, and the tail in the fill of a jump label's second key
+    (`JumpLabelNext`), a bright cyan that every dark theme has, also those whose own colours have none. A borrowed
+    theme that has a cyan of its own keeps that for its text.
+  - **In a light theme** the front is `#00e5ff` and the tail `#00b4d8`, the same in each (the author, 2027-01-01,
+    from pictures of three choices in the built app). The text's colour and a light theme's own cyan are too dark
+    there to look like light: the first pictures showed a black front with a dark teal behind it. A white front,
+    one of the other choices, cannot be seen on white paper.
+  - A test holds them apart from the edge, in the accent or a shell command's pink, from the paper and from the text.
 - **How it is drawn:** one rounded box more in the composer's panel, an edge alone, whose shader lights the part
-  the light is on. No pass is added, and nothing is shaped or laid out for it.
-- **Frames:** at every second refresh, as above. By calculation 7, 10 and 12 at 60, 100 and 120 Hz, counting
+  the light is on. The tail's colour is where a box has its shadow's, as a light has none. No pass is added,
+  and nothing is shaped or laid out for it.
+- **Frames:** at every second refresh, as above. By calculation 28, 46 and 55 at 60, 100 and 120 Hz, counting
   the last, which has no light.
-- **60 Hz is neither measured nor seen.** There the light goes about a quarter of the edge a frame, and its tail
-  is longer than that, so by calculation each frame's light still touches the last one's. If it looks stepped, a
-  longer tail costs nothing; a frame at every refresh at 60 Hz alone would have to be measured first.
+- **60 Hz is neither measured nor seen.** There the light goes about 5% of the edge a frame, and its tail
+  is over five times as long, so by calculation each frame's light covers most of the last one's. If it looks
+  stepped, a longer tail costs nothing; a frame at every refresh at 60 Hz alone would have to be measured first.
+- **Measured** (2027-01-01, on the author's Mac, quiet): typing into a composer from its first frame through the whole
+  0.9 s, 420 keys with the light and 420 without. From a key to its frame shown, the median was 1.49 ms and p99
+  2.52 ms with it, 1.72 and 2.07 ms without it; the budget is 8 ms. The UI thread's work was 0.40 ms a frame with it
+  and 0.49 ms without it (medians). A showing drew about 39 frames more. Not measured: the GPU's own time, a 60 Hz
+  display, and a window with the focus, as this one was shown without it.
 
 It is built in these pull requests: the perf scenario; the renderer's opacity and offset for
 each pane, with this amendment; the floats; the toasts; the chips over a page.

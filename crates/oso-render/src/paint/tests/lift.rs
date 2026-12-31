@@ -104,6 +104,20 @@ fn a_light_goes_once_round_a_panels_edge() {
     assert!(left > 0 && right > 0, "{left} {right}");
     let [top, bottom, ..] = changed(0.6);
     assert!(bottom > top, "then the bottom: {top} {bottom}");
+    // On the top edge, the front is in the text's colour and the tail in the theme's cyan: more red
+    // than the edge in the accent, and less.
+    let pixels = lit(Some(0.15));
+    let differs = |x: u32, y: u32| red(&still, x, y) != red(&pixels, x, y);
+    let outside = (0..HEIGHT).find(|&y| (0..WIDTH).any(|x| differs(x, y)));
+    // The light is a pixel wider than the edge, which is under it from the next row on.
+    let row = outside.expect("a light") + 1;
+    let front = (0..WIDTH).rfind(|&x| differs(x, row)).expect("its front") - 1;
+    let tail = front - 24;
+    assert!(
+        red(&pixels, front, row) > red(&still, front, row),
+        "the front"
+    );
+    assert!(red(&pixels, tail, row) < red(&still, tail, row), "the tail");
 }
 
 #[test]

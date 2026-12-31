@@ -6,7 +6,10 @@
 //! - It begins in the first frame that shows a composer that the frame before showed hidden, in a
 //!   window on the same conversation. So a window that opens, a session switched to, a restart and point
 //!   that goes to a composer in sight begin none.
-//! - One hidden for less than [`REOPEN`] shows at once, as other floats do.
+//! - One hidden for less than [`REOPEN`] shows at once, as other floats do, also if its light ran as it
+//!   was hidden: that light is over. One hidden for longer has a new light, from the start.
+//! - How far round it is depends on the time alone, so a composer that grows or gets another width as it
+//!   runs changes nothing here.
 
 use std::time::{Duration, Instant};
 
@@ -14,8 +17,8 @@ use oso_core::window::WindowId;
 
 use super::{FIRST, REOPEN};
 
-/// How long the light takes round, its tail with it (the author, 2026-12-29, from the samples).
-pub(super) const ROUND: Duration = Duration::from_millis(180);
+/// How long the light takes round, its tail with it (the author, 2027-01-01, from samples).
+pub(super) const ROUND: Duration = Duration::from_millis(900);
 
 /// A composer whose conversation the last frame showed.
 #[derive(Clone, Copy, Debug)]
