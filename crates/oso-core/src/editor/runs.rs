@@ -194,6 +194,8 @@ struct Run {
     errors: usize,
     /// The place gone to last.
     at: Option<usize>,
+    /// The windows of its output that oso itself moved to a place, each with where it stood then.
+    put: Vec<view::Put>,
     /// Whether `M-g n` and `M-g p` go by its errors.
     leads: bool,
     /// How many of its places the host had read by each time.
@@ -326,6 +328,7 @@ impl Editor {
             places: Vec::new(),
             errors: 0,
             at: None,
+            put: Vec::new(),
             // While it runs the diagnostics lead: the errors of the run before are gone.
             leads: false,
             told: Vec::new(),
@@ -506,8 +509,11 @@ impl Editor {
         };
         for index in 0..self.windows.len() {
             if self.windows[index].buffer() == id {
+                let window = self.windows[index].id();
+                let left = self.leaves_output(window);
                 self.windows[index].selections = SelectionSet::new(start);
                 self.in_other_window(index, |editor| editor.follow_jump_at(index, false));
+                self.note_put(id, index, left);
             }
         }
     }

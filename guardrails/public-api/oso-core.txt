@@ -6434,8 +6434,10 @@ impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::global_marks(&self) -> &oso_core::editor::GlobalMarks
 pub fn oso_core::editor::Editor::pop_global_mark(&mut self) -> core::result::Result<(), &'static str>
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::go_to_failure_gone_to(&mut self, oso_core::buffer::BufferId)
 pub fn oso_core::editor::Editor::go_to_first_failure(&mut self, oso_core::buffer::BufferId)
 pub fn oso_core::editor::Editor::keep_followed_if_there(&mut self)
+pub fn oso_core::editor::Editor::leaves_output(&self, oso_core::window::WindowId) -> bool
 pub fn oso_core::editor::Editor::note_followed(&mut self, oso_core::window::WindowId)
 pub fn oso_core::editor::Editor::put_followed_back(&mut self, oso_core::window::WindowId)
 pub fn oso_core::editor::Editor::put_in_window(&mut self, oso_core::window::WindowId, usize)

@@ -326,7 +326,8 @@ Built on 2026-12-28, from pictures (the author, 2026-12-28).
 
 - **`*tests: NAME*` takes the output's place** in its window as a run of tests ends, with the command, how the tests did and how long
   they took, then each that failed: its name, its place and why, 8 lines at most (the author, 2026-12-28). It is a buffer beside
-  `*run: NAME*`, withheld from agents too. A window whose cursor the person moved in the output keeps it.
+  `*run: NAME*`, withheld from agents too. A window in which the person moved in the output keeps it. Where oso moved it, as it
+  went to an error while the tests ran, the list comes all the same, at that error's test (the author, 2026-12-31).
 - **A failure opens it** if neither is in view and the person is in the run's project; else the header says `✗ 2 failed`, until
   one of them is looked at. **Tests that all passed** open no window, and one that is open stays, and says so (the author,
   2026-12-28). Where no result was told, as when the tests did not build, the output stays.

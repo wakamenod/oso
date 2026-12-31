@@ -8,6 +8,8 @@
 //!   [`Mode::Tests`], withheld from agents as the output is.
 //! - One window shows the view or the output, and either in the other's place keeps the record by
 //!   which `q` puts the window back.
+//! - A window keeps the output if the person moved in it: not if it stands at the start, at the end, or
+//!   where oso put it as it went to an error (the author, 2026-12-31).
 //! - The code window that follows is noted as it was at the first move, for `q`. Once the person
 //!   goes to that window, what it shows is theirs and the note goes.
 
@@ -50,6 +52,24 @@ pub(super) struct Shown {
     buffer: BufferId,
     /// `None` while another run goes on.
     failures: Option<Vec<RunFailure>>,
+}
+
+/// A window of a run's output that oso moved, with where it stood after that: its cursor, and what it showed.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) struct Put {
+    window: WindowId,
+    cursor: usize,
+    top: (usize, u32),
+}
+
+impl Put {
+    fn of(window: &crate::window::Window) -> Self {
+        Self {
+            window: window.id(),
+            cursor: window.selections.primary().cursor,
+            top: (window.scroll().start, window.vscroll()),
+        }
+    }
 }
 
 /// The code window that follows a view, as it was before.
@@ -154,6 +174,38 @@ impl Editor {
         self.window_shows_unrecorded(index, to);
         self.windows[index].set_quit_restores(records);
         true
+    }
+
+    /// Whether the window `id`, which shows a run's output, may show the tests that failed in its place: the person did
+    /// not move in it.
+    pub fn leaves_output(&self, id: WindowId) -> bool {
+        let Some(window) = self.window_by_id(id) else {
+            return false;
+        };
+        let now = Put::of(window);
+        let end = self.buffer(window.buffer()).map_or(0, |of| of.text().len());
+        now.cursor == 0
+            || now.cursor == end
+            || (self.runs.kept.iter())
+                .any(|run| run.buffer == window.buffer() && run.put.contains(&now))
+    }
+
+    /// Notes where the window at `index` stands, which oso just moved in the output of `run`, if it was `left` to oso before.
+    pub(super) fn note_put(&mut self, run: BufferId, index: usize, left: bool) {
+        let put = Put::of(&self.windows[index]);
+        if let Some(run) = self.runs.kept.iter_mut().find(|of| of.buffer == run) {
+            run.put.retain(|of| of.window != put.window);
+            if left {
+                run.put.push(put);
+            }
+        }
+    }
+
+    /// Goes to the test of the error that was gone to last in `run`, in the windows that show its view, but not the selected one.
+    pub fn go_to_failure_gone_to(&mut self, run: BufferId) {
+        if let Some(place) = self.run_at(run) {
+            self.go_to_failure_of(run, place);
+        }
     }
 
     /// Goes to the first test in the windows that show `view` from its start, as one that never
