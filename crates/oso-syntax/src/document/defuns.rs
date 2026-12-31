@@ -89,7 +89,7 @@ impl Document {
         deadline: Instant,
     ) -> Result<Option<Vec<Defun>>, Piece> {
         if by_walk(language) {
-            let found = ocaml::find(tree, &piece, deadline).ok_or(Piece::Stopped)?;
+            let found = ocaml::find(tree, &self.text, &piece, deadline).ok_or(Piece::Stopped)?;
             return Ok(Some(found));
         }
         let Some(prepared) =

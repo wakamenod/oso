@@ -32,7 +32,7 @@ use regex::Regex;
 
 use trace::{Of, Told};
 
-mod ocaml;
+pub(super) mod ocaml;
 mod trace;
 
 /// The most bytes read of a line.

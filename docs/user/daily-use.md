@@ -2286,6 +2286,10 @@ session's worktree, so you can check what an agent wrote. `C-c c` opens a menu o
   one file; if the `.cabal` file does not tell which suite that is, oso says so, and `C-c c a` runs them all. With a `package.yaml` and no `.cabal` file yet, only
   `C-c c a` runs: Stack makes the file as it builds, and then the others run too. A test at the cursor
   runs by its name and those of the groups around it in the file, in a suite of hspec or tasty alone; HUnit cannot run one.
+- **A dune project's tests**, for OCaml, run by `dune test`, with the project's own `dune` if it has a switch in `_opam`. oso reads what alcotest, OUnit2 and inline
+  tests (`let%test`, `let%expect_test`) tell. `C-c c t` runs **the whole file, or the whole library of an inline test,** as `C-c c f` does: dune runs no single test. With a dune
+  older than 3.22 it is the file's directory. dune may get packages first, if the project uses it for that. It says nothing of tests that pass, so the end may say `The tests passed, and told no counts`. Where a test's expected output
+  changed, oso shows the difference; `dune promote`, which you type, writes the new one into your files.
 - **Your own commands** can take the place of these: see [Your own test commands](#your-own-test-commands).
 - **A test whose name is made as it runs,** such as `it "each #{n}"`, is not run at the cursor: oso says so, and `C-c c f` runs the file.
 - **When tests end,** `*tests: NAME*` takes the output's place: how many failed and passed, and of each test that failed its name,
@@ -2340,7 +2344,7 @@ all = ["just", "test"]
 - Name only what you want to change. The languages have the names of `[modes]`, such as `rust`, `go`, `typescript` or `java`.
 - `{file}` is the file's path from the project's root, where the command runs. `{test}` is the test's name with the modules or classes
   around it in the file, such as `Sums::test_adds`, in Java and Kotlin `SumsTest$Inner.adds` with no package. `at-point` needs a `{test}` and `file` a `{file}`.
-- `C-c c t` works in the languages whose tests oso finds: Rust, Go, Python, Ruby, JavaScript, TypeScript, Dart, Swift, Haskell, Java and Kotlin. In others `C-c c f` and
+- `C-c c t` works in the languages whose tests oso finds: Rust, Go, Python, Ruby, JavaScript, TypeScript, Dart, Swift, Haskell, OCaml, Java and Kotlin. In others `C-c c f` and
   `C-c c a` do.
 - The words go to the program as they are, with no shell. The program is a name on `PATH` or a whole path outside the project, not
   the project's own `./gradlew` or `./mvnw`, which oso takes by itself. It runs only in a project you trust, and oso shows it the first time.

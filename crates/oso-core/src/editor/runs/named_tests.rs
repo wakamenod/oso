@@ -189,6 +189,12 @@ fn said(text: &Rope, range: &Range<usize>, mode: Mode) -> Option<String> {
     if mode == Mode::Haskell {
         return haskell_literal(&name);
     }
+    // OCaml's `{|adds|}` and `{x|adds|x}`, with no escape in them.
+    if mode == Mode::Ocaml && name.starts_with('{') {
+        let (_, inner) = name.split_once('|')?;
+        let (inner, _) = inner.rsplit_once('|')?;
+        return Some(inner.to_owned()).filter(|said| !said.is_empty());
+    }
     if !name.strip_prefix('r').unwrap_or(&name).starts_with(QUOTES) {
         return Some(name);
     }

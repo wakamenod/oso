@@ -117,6 +117,7 @@ impl Row {
                 // Only the person's own command, which says its own, has its output read so.
                 TestTool::Xcodebuild => "xcodebuild",
                 TestTool::Ctest => "CMakeLists.txt, may get packages",
+                TestTool::Dune => "dune-project, may get packages",
                 TestTool::Haskell { stack: true, .. } => {
                     "stack.yaml, may get packages and a compiler"
                 }

@@ -17,6 +17,7 @@ mod cmake;
 mod gradle;
 mod haskell;
 mod maven;
+mod ocaml;
 mod on_save;
 mod own;
 mod restart;

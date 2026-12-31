@@ -722,6 +722,25 @@ Built on 2026-12-31 from trials of dune 3.25.0 and OCaml 5.5.2 on a Mac, in a sa
 - **A place whose word comes in a later piece of the output** stays an error's. The compiler writes both at once.
 - **dune's `Entering directory`** tells where its paths are from, as `make`'s does.
 
+## Step 10b, as built: an OCaml project's tests
+
+Built on 2026-12-31 from trials of dune 3.25.0, alcotest 1.10.2, OUnit2 2.2.7 and ppx_inline_test 0.17.1 on a Mac, in a sandbox with no network, and from their sources.
+
+- **All tests** are `dune test --root . --force`, by the `dune` and in the directory of step 10a. **`--force`** (the author, 2026-12-31): dune does not run a test that passed again where nothing changed, and then says nothing.
+- **A file's tests** have its path after that, `test/a.ml`: the program that the file is of, or all the inline tests of its library. dune takes a file since 3.22. Where neither the switch nor the `(lang dune …)` of `dune-project` tells that it is new enough, the file's
+  directory runs.
+- **At the cursor the file's tests run,** as dune takes no single one (the author, 2026-12-31). One of alcotest's alone comes later.
+- **A test is** `test_case "adds" …` of alcotest, `"adds" >:: …` of OUnit2 and `let%test`, `let%test_unit` and `let%expect_test`, with the groups around it. They are marks as Haskell's are. A test in a list that a function makes is not seen.
+- **dune says nothing of what passes.** The counts are those that a library tells: alcotest's and OUnit2's always, those of inline tests only where one failed. Where nothing told any and dune ended with 0, oso says `The tests passed, and told no counts`, also of a project
+  with no tests, and beside a `dune build --watch`, which runs the tests in this one's place.
+- **A program of no library** that failed is one failure, by the name that stands in the `dune` file.
+- **Ended early:** a run of alcotest's that told no last line, though dune ended with 0. One with alcotest's own `compact` output, which tells none where all pass, is taken for one too.
+- **A changed output** is one failure for a file, at the first line that changes. Its words name `dune promote`, which the person types, as it writes source files (the author, 2026-12-31).
+- **alcotest's place** is where its `check` is called, if that has no `~pos`: in a helper, the helper's line.
+- **By value, dune gets** `ALCOTEST_SHOW_ERRORS=true`, as alcotest else shows the first failure alone, and `ALCOTEST_COLUMNS=120`, as it cuts a long name at the 80 columns of no terminal.
+- **`run-on-save-mode`** (step 9c) runs these too, with the checks of the switch at each start.
+- **Not tried:** Linux and Windows, a dune older than 3.25, and the tests of a JavaScript build.
+
 ## Changes to accepted ADRs
 
 Each holds from the step that builds it.

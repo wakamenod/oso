@@ -964,6 +964,7 @@ features beyond the browser (T11).
   **`dune` alone may be the project's own:** if anything is at `_opam` in the root, it is `_opam/bin/dune`, which runs with `_opam/bin` first in its `PATH`, so the compiler and all else
   there runs with the person's rights. The row shows that path. It passes the checks of ocamllsp's switch right before each start, or nothing runs. dune is told its root, so that it builds no project around this one.
   It may fetch packages where the project has a `dune.lock` or turns that on; that was read, not tried. As oso quits, dune is asked to end by `SIGTERM` alone, as it then ends its tests, which are in process groups of their own.
+  With tests it also gets two variables of oso's own, which tell alcotest how much to show.
   So a dune that takes no notice of that would stay, and a test may go on when dune is killed, as by a second stop.
   No row that came from a file is chosen until the person moves to it. The project's trust is looked at again just before the
   program starts, and taking it back stops the run. The same row picked again later, or run by `recompile`, is under the same

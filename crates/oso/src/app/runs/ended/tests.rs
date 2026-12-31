@@ -20,6 +20,26 @@ fn results(passed: usize, failed: usize, ignored: usize) -> Results {
     }
 }
 
+/// dune says nothing of tests that pass, if their library does not.
+#[test]
+fn a_tool_that_tells_no_counts_is_said_to() {
+    let quiet = |ignored| Results {
+        quiet: true,
+        ..results(0, 0, ignored)
+    };
+    let passed = "The tests passed, and told no counts";
+    assert_eq!(said(&quiet(0), 0).as_deref(), Some(passed));
+    assert_eq!(
+        said(&quiet(0), 1),
+        None,
+        "it failed, and no failure was read"
+    );
+    assert_eq!(
+        said(&quiet(1), 0).as_deref(),
+        Some("No test ran: 1 ignored")
+    );
+}
+
 fn said(results: &Results, code: i32) -> Option<String> {
     tested(results, &End::Code(code))
 }

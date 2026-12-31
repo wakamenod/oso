@@ -9,6 +9,9 @@
 //!   line came stays an error's; the compiler writes both at once.
 //! - **A place in a file named `dune` with no such word** says which rule ran a program that failed, as a test: what the
 //!   program wrote follows. It is a note.
+//! - **Above a difference,** where a test's expected output changed, the place is the file's first line. The first line that
+//!   changes takes its stead ([`Changed`]).
+//! - The place of an `assert` that failed is one ([`asserted`]).
 //! - What follows a place on its own line belongs to another error, as `Expected declaration` does, or is an
 //!   error of its own, as a test's is.
 
@@ -106,24 +109,68 @@ enum Below {
     Other,
 }
 
+/// The place, from 1, in `Fatal error: exception Assert_failure("t/a.ml", 3, 2)`, and where it stands.
+pub(in crate::app::runs) fn asserted(line: &str) -> Option<(&str, [usize; 2], Range<usize>)> {
+    const HEAD: &str = "Assert_failure(\"";
+    let from = line.find(HEAD)? + HEAD.len();
+    let (path, rest) = line[from..].split_once("\", ")?;
+    let (numbers, _) = rest.split_once(')')?;
+    let (row, column) = numbers.split_once(", ")?;
+    let row = row.parse().ok().filter(|row: &usize| *row > 0)?;
+    let column = column.parse::<usize>().ok()?.saturating_add(1);
+    let end = from + path.len() + "\", ".len() + numbers.len();
+    Some((path, [row, column], from..end))
+}
+
+/// Reads a difference for the line of the file that changes first.
+#[derive(Debug, Default)]
+pub(in crate::app::runs) struct Changed(Option<usize>);
+
+impl Changed {
+    /// Whether `line` begins a difference, below its file's place.
+    pub(in crate::app::runs) fn begins(line: &str) -> bool {
+        line.starts_with("diff --git ") || line.starts_with("--- ")
+    }
+
+    /// Reads the next line: that line's number, once it is known.
+    pub(in crate::app::runs) fn line(&mut self, line: &str) -> Option<usize> {
+        if let Some(rest) = line.strip_prefix("@@ -") {
+            let end = rest.find(|c: char| !c.is_ascii_digit())?;
+            self.0 = rest[..end].parse().ok();
+            return None;
+        }
+        let row = self.0.as_mut()?;
+        if line.starts_with(['-', '+']) {
+            return self.0.take().map(|row| row.max(1));
+        }
+        *row += 1;
+        None
+    }
+}
+
 /// The last place that waits for its word.
 #[derive(Debug, Default)]
-pub(super) struct Open(Option<(usize, usize, usize)>);
+pub(super) struct Open {
+    at: Option<(usize, usize, usize)>,
+    /// A difference is below it.
+    changed: Option<Changed>,
+}
 
 impl Open {
     /// Waits for the word of the place that `out` had last.
     fn wait(&mut self, out: &RunText) {
         let last = out.places.len().checked_sub(1);
-        self.0 = last.and_then(|last| Some((last, out.places[last].range.as_ref()?.start, 0)));
+        self.changed = None;
+        self.at = last.and_then(|last| Some((last, out.places[last].range.as_ref()?.start, 0)));
     }
 
     fn done(&mut self) {
-        self.0 = None;
+        (self.at, self.changed) = (None, None);
     }
 
     /// Reads `line`, which follows the one read last.
     fn line(&mut self, line: &str) -> Below {
-        let Some((_, _, lines)) = &mut self.0 else {
+        let Some((_, _, lines)) = &mut self.at else {
             return Below::Other;
         };
         if let Some((word, severity)) = word(line) {
@@ -131,7 +178,7 @@ impl Open {
         }
         *lines += 1;
         if *lines > MAX_BETWEEN {
-            self.0 = None;
+            self.at = None;
         }
         if is_shown_code(line) {
             Below::Code
@@ -140,15 +187,38 @@ impl Open {
         }
     }
 
+    /// Reads `line` as one of a difference below the place that waits, whose line it then becomes; whether it is.
+    fn is_changed(&mut self, line: &str, out: &mut RunText) -> bool {
+        if self.at.is_some() && self.changed.is_none() && Changed::begins(line) {
+            self.changed = Some(Changed::default());
+        }
+        let Some(row) = self.changed.as_mut().map(|changed| changed.line(line)) else {
+            return false;
+        };
+        if let Some((row, (at, start, _))) = row.zip(self.at) {
+            let place = out.places.get_mut(at);
+            if let Some(place) = place.filter(|place| {
+                place
+                    .range
+                    .as_ref()
+                    .is_some_and(|range| range.start == start)
+            }) {
+                (place.line, place.column) = (row, None);
+            }
+            self.done();
+        }
+        true
+    }
+
     /// Whether the place that waits is in a `dune` file.
     fn is_a_rule_s(&self, out: &RunText) -> bool {
-        let place = self.0.and_then(|(at, _, _)| out.places.get(at));
+        let place = self.at.and_then(|(at, _, _)| out.places.get(at));
         place.is_some_and(|place| place.path.rsplit(['/', '\\']).next() == Some("dune"))
     }
 
     /// Makes the place in `out` as bad as `severity`, if it is still there and was an error's; whether it did.
     fn say(&mut self, severity: RunSeverity, out: &mut RunText) -> bool {
-        let Some((at, start, _)) = self.0.take() else {
+        let Some((at, start, _)) = self.at.take() else {
             return false;
         };
         let place = out.places.get_mut(at).filter(|place| {
@@ -169,6 +239,20 @@ impl Reader {
     /// Adds the place that `line` names if OCaml's compiler or dune wrote it, or says how bad the one before is; and
     /// whether nothing else is to be read in it.
     pub(super) fn ocaml_s(&mut self, line: &str, of: Of, start: usize, out: &mut RunText) -> bool {
+        if self.open.is_changed(line, out) {
+            return true;
+        }
+        if let Some((path, [row, column], at)) = asserted(line) {
+            let at = start + at.start..start + at.end;
+            self.put(
+                path.to_owned(),
+                at,
+                (row, Some(column)),
+                (RunSeverity::Error, of),
+                out,
+            );
+            return true;
+        }
         match self.open.line(line) {
             Below::Code => return true,
             Below::Word(length, bad) => {

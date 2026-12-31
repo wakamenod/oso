@@ -27,7 +27,7 @@ use super::program::Program;
 use super::results::TestTool;
 use super::test_command::{Not, TestCommand, Which, test_command};
 use super::{App, Asked, NOT_TRUSTED, UserEvent};
-use super::{cmake, dart, gradle, haskell, jvm, maven, node, own, python, ruby, swift};
+use super::{cmake, dart, gradle, haskell, jvm, maven, node, ocaml, own, python, ruby, swift};
 use crate::commands::runs::COMPILE;
 use crate::config::{Flutter, OwnCommand, RunSettings};
 
@@ -135,24 +135,30 @@ impl App {
                 .echo("This file's tests are not known yet; try again");
         }
         let mut tests = known.unwrap_or_default();
-        let wanted = match which {
-            TestsAsked::All => Wanted::All,
-            TestsAsked::File => Wanted::File(tests),
-            TestsAsked::AtPoint => {
-                let cursor = self.editor.window().selections.primary().cursor;
-                let Some(at_hand) = self.editor.buffer(buffer) else {
-                    return;
-                };
-                let (text, mode) = (at_hand.text(), at_hand.mode());
-                let Some(at) = at_point(&tests, past_indentation(text, mode, cursor)) else {
-                    return match debug {
-                        true => self.debug_last_test(buffer, &root),
-                        false => self.last_test_again(root),
+        let wanted = 'wanted: {
+            match which {
+                TestsAsked::All => Wanted::All,
+                TestsAsked::File => Wanted::File(tests),
+                TestsAsked::AtPoint => {
+                    let cursor = self.editor.window().selections.primary().cursor;
+                    let Some(at_hand) = self.editor.buffer(buffer) else {
+                        return;
                     };
-                };
-                let test = tests.swap_remove(at);
-                let line = text.offset_to_point(test.range.start).row + 1;
-                Wanted::One(test, line)
+                    let (text, mode) = (at_hand.text(), at_hand.mode());
+                    let Some(at) = at_point(&tests, past_indentation(text, mode, cursor)) else {
+                        // A file of OCaml's may be one test as a whole, with none that a library names.
+                        if !(path.as_deref()).is_some_and(ocaml::is_ocaml) {
+                            return match debug {
+                                true => self.debug_last_test(buffer, &root),
+                                false => self.last_test_again(root),
+                            };
+                        }
+                        break 'wanted Wanted::File(tests);
+                    };
+                    let test = tests.swap_remove(at);
+                    let line = text.offset_to_point(test.range.start).row + 1;
+                    Wanted::One(test, line)
+                }
             }
         };
         // All of them can be asked for where no file shows.
@@ -286,7 +292,7 @@ fn has_tests(path: &Path) -> bool {
     let end = path.extension().and_then(|end| end.to_str());
     matches!(
         end,
-        Some("rs" | "go" | "py" | "rb" | "dart" | "swift" | "hs" | "lhs")
+        Some("rs" | "go" | "py" | "rb" | "dart" | "swift" | "hs" | "lhs" | "ml")
     ) || node::is_script(path)
         || jvm::is_jvm(path)
 }
@@ -345,14 +351,16 @@ fn found(
     let there = |path: &Path| inside(path, &real).is_some_and(|path| path.is_file());
     let unnamed =
         |test: &NamedTest| test.name.is_empty() || test.modules.iter().any(String::is_empty);
-    if matches!(wanted, Wanted::One(test, _) if unnamed(test)) {
+    let no_name = matches!(wanted, Wanted::One(test, _) if unnamed(test));
+    // dune runs a test's whole file, whatever its name.
+    if no_name && !ocaml::is_ocaml(file) {
         return Err(if has_tests(file) {
             Not::Unnamed
         } else {
             Not::Language
         });
     }
-    if let Some(row) = own::row(run, (root, file, mode), which, trusted) {
+    if let Some(row) = own::row(run, (root, file, mode), which, trusted).filter(|_| !no_name) {
         let mut row = row?;
         row.one = one_of(wanted, row.tests.as_ref());
         return Ok(vec![row]);
@@ -374,6 +382,7 @@ fn found(
     };
     let is_cmake = || cmake::is_project(root, &real, file);
     let of_haskell = || haskell::command(root, &real, file, which);
+    let of_ocaml = || ocaml::command(root, &real, file, which);
     let (command, tests) = match test_command(root, file, which, &there) {
         _ if is_of("py") => of_python()?,
         _ if is_of("rb") => of_ruby()?,
@@ -383,6 +392,7 @@ fn found(
         _ if jvm::is_jvm(file) => of_java()?,
         _ if cmake::is_c(mode) && is_cmake() => return of_cmake(),
         _ if is_of("hs") || is_of("lhs") => of_haskell()?,
+        _ if ocaml::is_ocaml(file) => of_ocaml()?,
         // A file of no language's asks for all of the project's.
         Err(Not::Package) if python::is_project(root, &real, file) => of_python()?,
         Err(Not::Package) if ruby::project(root, &real, file).is_some() => of_ruby()?,
@@ -392,6 +402,7 @@ fn found(
         Err(Not::Package) if is_java() => of_java()?,
         Err(Not::Package) if is_cmake() => return of_cmake(),
         Err(Not::Package) if haskell::project(root, &real, file).is_some() => of_haskell()?,
+        Err(Not::Package) if ocaml::is_project(root, &real, file) => of_ocaml()?,
         Err(Not::Package) if swift::is_xcode(root, file) => return Err(swift::xcode()),
         command => {
             let command = command?;
@@ -426,7 +437,10 @@ fn java(
 /// The one test that `wanted` is, as `tool` says it.
 fn one_of(wanted: &Wanted, tool: Option<&TestTool>) -> Option<String> {
     match wanted {
-        Wanted::One(test, _) => tool.map(|tool| named(test, tool)),
+        Wanted::One(test, _) => {
+            let alone = tool.filter(|tool| **tool != TestTool::Dune);
+            alone.map(|tool| named(test, tool))
+        }
         Wanted::File(_) | Wanted::All => None,
     }
 }
@@ -471,10 +485,10 @@ fn tool_of(command: &TestCommand, real: &Path) -> Result<TestTool, Not> {
 fn why(not: Not) -> String {
     let why = match not {
         Not::Language => {
-            "oso runs the tests of Rust, Go, Python, Ruby, JavaScript, Dart, Swift, Haskell, Java and Kotlin files, and CMake's by C-c c a"
+            "oso runs the tests of Rust, Go, Python, Ruby, JavaScript, Dart, Swift, Haskell, OCaml, Java and Kotlin files, and CMake's by C-c c a"
         }
         Not::Package => {
-            "No Cargo.toml, go.mod, package.json, pubspec.yaml, Package.swift, build.gradle, pom.xml, CMakeLists.txt, stack.yaml, .cabal file, or file of a Python or Ruby project is above this file"
+            "No Cargo.toml, go.mod, package.json, pubspec.yaml, Package.swift, build.gradle, pom.xml, CMakeLists.txt, stack.yaml, .cabal file, dune-project, or file of a Python or Ruby project is above this file"
         }
         Not::Tests => "This file has no tests",
         Not::Unclear => {

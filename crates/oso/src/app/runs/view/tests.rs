@@ -115,6 +115,12 @@ fn tests_that_passed_are_counted_alone_and_none_is_no_pass() {
     };
     assert_eq!(of(16, 1).text, "t\n✓ 16 passed  1 ignored  0:02\n");
     assert_eq!(of(0, 1).text, "t\nNo test ran  1 ignored  0:02\n");
+    let quiet = Results {
+        quiet: true,
+        ..Results::default()
+    };
+    let text = view("t", &quiet, Duration::from_secs(2), &[]).text;
+    assert_eq!(text, "t\n\u{2713} passed, with no counts told  0:02\n");
     assert!(of(16, 1).failures.is_empty());
 }
 

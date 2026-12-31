@@ -462,3 +462,36 @@ fn many_haskell_tests_in_one_group_are_all_read() {
     assert_eq!(tests_in(&document, Mode::Haskell).len(), 3_000);
     assert!(started.elapsed().as_secs() < 20, "{:?}", started.elapsed());
 }
+
+/// Of alcotest, OUnit2 and the libraries of inline tests (ADR 0361, step 10b), each with the groups around it.
+#[test]
+fn an_ocaml_test_is_a_call_an_operator_or_a_let_with_a_name() {
+    let text = "let tests = [\n  (\"add\", [ test_case \"two\" `Quick f; Alcotest.test_case {|raw|} `Slow g ] @ more);\n  \
+                \"sub\", [ A.(test_case \"deep\" `Quick h); test_case (name 1) `Quick f ];\n  (\"no\", [ 1; 2 ]) ]\n\
+                let suite = \"all\" >::: [ \"one\" >:: f; \"in\" >::: [ \"two\" >:: g ]; label >:: h ]\n\
+                let%test \"adds\" = 1 = 1\nlet%test_unit _ = ()\nlet%expect_test \"says\" = p (); [%expect {| a |}]\n\
+                let%test_module \"group\" = (module struct\n  let%test \"inner\" = true\nend)\n\
+                let%bind x = y in\nx\nlet test_case = 1\n(* test_case \"no\" `Quick f *)\n";
+    let mut document = highlighted(Language::Ocaml, text);
+    let found = [
+        "add::two",
+        "add::raw",
+        "sub::deep",
+        "sub::",
+        "all::one",
+        "all::in::two",
+        "all::",
+        "adds",
+        "",
+        "says",
+        "group::inner",
+    ];
+    assert_eq!(tests_in(&document, Mode::Ocaml), found);
+    // The definitions are those of a file with no tests.
+    let names: Vec<_> = (document.defuns().iter())
+        .map(|defun| &text[defun.name.clone()])
+        .collect();
+    assert!(names.starts_with(&["tests", "suite"]) && names.ends_with(&["test_case"]));
+    after(&mut document, "\"all\"", "\"every\"");
+    assert_eq!(tests_in(&document, Mode::Ocaml)[4], "every::one");
+}
