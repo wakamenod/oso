@@ -56,6 +56,7 @@ fn all() -> Vec<Ask> {
         Ask::Disconnect,
         value(How::Look),
         value(How::WorkOut),
+        Ask::Locations { of: 8 },
     ]
 }
 
@@ -80,7 +81,8 @@ fn a_request_has_its_number_its_name_and_its_arguments() {
             "pause",
             "disconnect",
             "evaluate",
-            "evaluate"
+            "evaluate",
+            "locations"
         ]
     );
     for ask in all() {
@@ -108,6 +110,7 @@ fn a_request_has_its_number_its_name_and_its_arguments() {
         json!({"variablesReference": 3, "start": 100, "count": VARIABLES_MAX})
     );
     assert_eq!(of(8), json!({"threadId": 1}));
+    assert_eq!(of(16), json!({"locationReference": 8}));
     assert_eq!(of(13)["terminateDebuggee"], true);
 }
 

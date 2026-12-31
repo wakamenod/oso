@@ -368,6 +368,7 @@ fn an_answer_with_no_list_failed() {
         (Order::Frames { thread: 7, from: 0 }, "stackTrace"),
         (Order::Scopes { frame: 1 }, "scopes"),
         (Order::Variables { of: 1, from: 0 }, "variables"),
+        (Order::Place { of: 1 }, "locations"),
     ] {
         talk.order(1, order.clone());
         talk.answer(command, Value::Null);

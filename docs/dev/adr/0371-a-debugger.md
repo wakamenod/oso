@@ -171,11 +171,22 @@ The author, 2026-12-31, chose how a line shows its condition, the key, and that 
 - A condition goes along with its line as the breakpoint does. If two breakpoints come to be on one line, the condition of the one that was there stays.
 - No agent sees a condition: not in the list, the echo area, a picture or the log. `@stack` and `@variables` do not take it along.
 
+### Values at the lines' ends
+
+The author, 2026-12-31, chose from pictures which lines show values, that a condition stands before them, that they are on from the start, and the key.
+
+- **While the program stands, the variables of the call looked at stand dim behind lines,** `sum = 42`: each behind the line that declares it, and those that the line where the program stands names, behind that line. Lines further down show none, as in C and C++ a variable not set yet holds anything.
+- **`C-c b h` turns them off and on,** for as long as oso runs. They are on as it starts.
+- A condition stands first, then the values, each cut at the window's edge with `›`. A value has at most 24 cells. One that changed since the last stop has the window's yellow `*` before its name. One with no text of its own, as a struct has, is left out.
+- **They are the values that the window has.** No expression is sent for them, and nothing of the program runs. As the program goes on, they go.
+- **LLDB is asked for the line that declares a variable,** by `locations`, which reads debug information. It lists a variable that an inner one hides too, and the name on a line is the one declared last at or before it. A variable of a block that has ended is not listed, so a line between that names one could get another's value: a reason to leave those lines out.
+  By its source LLDB answers so; it has not been tried yet.
+
 ### Agents
 
 - Every command is `Person`. The debugger's buffers are withheld from agents as they are made.
-- `state` and `screen` tell no breakpoint, stop or value. A picture for an agent leaves out the marks, and paints over a
-  code window while values stand in it.
+- `state` and `screen` tell no breakpoint, stop or value. A picture for an agent leaves out the marks
+  and what stands behind lines, a condition and values alike.
 - An agent can still see which file is in view and where its cursor is.
 - **The person hands a stop to an agent** (the author, 2026-12-29), by the names `@stack` and `@variables` in the composer,
   in the way of [ADR 0373](0373-references-in-a-composers-message.md): what goes is told before the send, a value by its name.

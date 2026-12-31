@@ -19,10 +19,43 @@ fn a_value_has_its_text_and_what_it_holds_and_none_is_no_guess() {
         value: "a\\nb".into(),
         kind: Some("T".into()),
         holds: Some(4),
+        declared: None,
     };
     assert_eq!(evaluated("x * 2", &told), Ok(value));
     assert_eq!(evaluated("x", &json!({"result": 5})), Err(NoList));
     assert_eq!(evaluated("x", &json!({"result": ""})).unwrap().value, "");
+}
+
+#[test]
+fn a_variable_says_where_it_is_declared_and_no_line_of_a_file_is_no_place() {
+    let body = json!({"variables": [
+        {"name": "a", "value": "1", "variablesReference": 0, "declarationLocationReference": 8},
+        {"name": "b", "value": "1", "variablesReference": 0, "declarationLocationReference": 0},
+        {"name": "c", "value": "1", "variablesReference": 0, "declarationLocationReference": "8"},
+        {"name": "d", "value": "1", "variablesReference": 0}
+    ]});
+    let told = variables(&body).unwrap().variables;
+    let declared: Vec<_> = told.iter().map(|of| of.declared).collect();
+    assert_eq!(declared, [Some(8), None, None, None]);
+
+    let path = absolute("a.cpp").unwrap();
+    let at = |line: Value| place(&json!({"source": {"path": &path}, "line": line, "column": 7}));
+    let first = Place {
+        path: path.clone(),
+        row: 0,
+    };
+    assert_eq!(at(json!(1)), Ok(first));
+    for line in [json!(0), json!(-1), json!("1"), Value::Null] {
+        assert_eq!(at(line.clone()), Err(NoList), "{line}");
+    }
+    for source in [
+        json!({"path": "a.cpp"}),
+        json!({"path": &path, "sourceReference": 3}),
+        Value::Null,
+    ] {
+        let body = json!({"source": source, "line": 1});
+        assert_eq!(place(&body), Err(NoList), "{body}");
+    }
 }
 
 #[test]

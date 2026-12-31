@@ -71,6 +71,17 @@ pub struct DebugRows {
     pub caller: Option<usize>,
     /// The breakpoints not placed, in order, each with why.
     pub refused: Vec<(usize, String)>,
+    /// The values behind lines, by row, those of a row in the order that they show.
+    pub values: Vec<(usize, Vec<LineValue>)>,
+}
+
+/// A variable and its value, behind a line.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LineValue {
+    pub name: String,
+    pub value: String,
+    /// Whether it had another one when the program stood before.
+    pub changed: bool,
 }
 
 /// What is shown of the programs under the debugger.
@@ -151,6 +162,7 @@ impl Editor {
             stopped,
             caller: None,
             refused,
+            values: Vec::new(),
         }
     }
 

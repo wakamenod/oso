@@ -18,16 +18,16 @@ use super::shell_command::MAX_ASYNC_OUTPUT;
 use crate::buffer::{Buffer, BufferId, Condition, Mode, Unplaced};
 use crate::minibuffer::PromptId;
 
-mod conditions;
 mod handed;
+mod line_ends;
 mod marks;
 mod window;
 
-pub use conditions::ConditionCells;
 use handed::Hands;
 pub use handed::{Handed, HandedStop, SendStopped};
+pub use line_ends::{LineEnd, LineEndCells};
 use marks::Shown;
-pub use marks::{DebugRows, DebugState, Debugged, LineMark};
+pub use marks::{DebugRows, DebugState, Debugged, LineMark, LineValue};
 pub(super) use marks::{Says, display_row};
 
 /// What a command asks of the host for the debugger.

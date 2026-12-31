@@ -43,6 +43,12 @@ pub enum Ask {
         of: i64,
         from: u32,
     },
+    /// Where a variable is declared, by the number that came with it ([`Variable::declared`]).
+    ///
+    /// [`Variable::declared`]: crate::answer::Variable::declared
+    Locations {
+        of: i64,
+    },
     /// The value of `text` in the call `frame`.
     Evaluate {
         frame: i64,
@@ -263,6 +269,7 @@ impl Ask {
             Self::Frames { .. } => "stackTrace",
             Self::Scopes { .. } => "scopes",
             Self::Variables { .. } => "variables",
+            Self::Locations { .. } => "locations",
             Self::Evaluate { .. } => "evaluate",
             Self::Continue { .. } => "continue",
             Self::Next { .. } => "next",
@@ -317,6 +324,7 @@ impl Ask {
             Self::Variables { of, from } => {
                 json!({"variablesReference": of, "start": from, "count": VARIABLES_MAX})
             }
+            Self::Locations { of } => json!({"locationReference": of}),
             Self::Evaluate { frame, text, how } => {
                 let context = match how {
                     How::Look => "hover",

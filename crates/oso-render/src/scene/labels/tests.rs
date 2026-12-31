@@ -335,3 +335,25 @@ fn a_condition_draws_its_glyphs_and_leaves_the_band_under_it() {
     assert!(faces.contains(&band), "{drawn:?}");
     assert!(!faces.contains(&Face::InlayHint), "{drawn:?}");
 }
+
+#[test]
+fn a_value_draws_any_character_in_its_cells_and_its_mark_leaves_the_band() {
+    let buffer = Buffer::from_text("t", "ab");
+    let labels = [
+        label(rect(0, 3, 1, 1), "*", Face::SessionAlert),
+        // The last one has no room for both of its cells, and a character no eye sees draws nothing.
+        label(
+            rect(0, 4, 1, 6),
+            "\u{8336}\u{200b}\u{e9}\u{7897}",
+            Face::InlayHint,
+        ),
+    ];
+    let panes = [pane(0, rect(0, 0, 1, 12), 0, view(&buffer, AWAY, &labels))];
+    let (mut scene, mut atlas) = (Scene::new(LIMITS, theme()), FakeAtlas::default());
+    build(&mut scene, &panes, &mut atlas);
+    assert_eq!(looked_up(&atlas), "ab*\u{8336}\u{e9}\u{7897}");
+    let at: Vec<_> = quads(&scene).iter().map(|(at, _)| at.1).collect();
+    assert_eq!(at, [0, 1, 3, 4, 7, 8]);
+    let drawn = rects(&scene, &[Face::SessionAlert]);
+    assert!(drawn.iter().all(|(.., face)| face.is_none()), "{drawn:?}");
+}

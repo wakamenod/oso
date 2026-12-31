@@ -1725,7 +1725,7 @@ mod tests {
         let rows = DebugRows {
             stopped: Some(0),
             caller: Some(1),
-            refused: Vec::new(),
+            ..DebugRows::default()
         };
         editor.set_debug_rows(vec![(buffer, rows)]);
         editor.fit_gutter();
