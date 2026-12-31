@@ -98,6 +98,8 @@ pub(super) fn builtin() -> Vec<Entry> {
                 // Of its inlay hints, the types and the names of parameters (ADR 0369).
                 "inlayHints": {"chainingHints": {"enable": false}},
             })),
+            // Seen (ADR 0379, step 5a).
+            snippets: true,
             ..entry("rust-analyzer", &[Mode::Rust], &["rust-analyzer"])
         },
         gopls(),
@@ -192,6 +194,8 @@ fn gopls() -> Entry {
                 "parameterNames": true,
             },
         })),
+        // Seen (ADR 0379, step 5a).
+        snippets: true,
         ..entry("gopls", &[Mode::Go], &["gopls"])
     }
 }

@@ -32,15 +32,15 @@ impl Editor {
         let Some(popup) = self.completion_popup() else {
             return false;
         };
-        let insert = (popup.matched.selected_item()).and_then(|item| popup.inserts.get(item));
-        insert
-            .filter(|insert| insert.has_name())
-            .is_some_and(|insert| {
-                self.replaced(popup, insert).is_some_and(|ranges| {
-                    let whole = self.going_in(insert, Part::Whole, &ranges).0;
-                    whole != self.going_in(insert, Part::Name, &ranges).0
-                })
+        let selected = (popup.matched.selected_item())
+            .and_then(|item| Some((item, popup.inserts.get(item)?)))
+            .filter(|(_, insert)| insert.has_name());
+        selected.is_some_and(|(item, insert)| {
+            self.replaced(popup, item).is_some_and(|own| {
+                let whole = self.going_in(insert, Part::Whole, &own).0;
+                whole != self.going_in(insert, Part::Name, &own).0
             })
+        })
     }
 
     /// Whether a function named at `start` in the selected window's buffer has its address taken: in

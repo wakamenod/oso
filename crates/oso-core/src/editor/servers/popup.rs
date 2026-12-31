@@ -519,6 +519,7 @@ mod named;
 mod preview;
 mod text;
 mod typed;
+mod value;
 
 use insert::Insert;
 use text::{moved_to, others_with_word, shown_text, text_holds, text_of, word_start};
