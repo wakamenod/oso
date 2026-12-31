@@ -6,7 +6,7 @@
 //! - A choice or a transform with no end is read once to the end of the text. After one, the next
 //!   of its kind is taken as written with no look, so that many of them cost no more than one.
 
-use crate::limits::{SNIPPET_CHOICE_BYTES_MAX, SNIPPET_NUMBER_DIGITS_MAX};
+use crate::limits::{SNIPPET_CHOICE_BYTES_MAX, SNIPPET_CHOICES_MAX, SNIPPET_NUMBER_DIGITS_MAX};
 
 /// A piece of a snippet.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -19,6 +19,9 @@ pub(super) enum Token<'a> {
     Open(u16),
     Close,
 }
+
+/// What each choice offers, by the token that opens it, ascending.
+pub(super) type Choices = Vec<(usize, Vec<String>)>;
 
 /// The variables the protocol names, none of which oso gives a value.
 const VARIABLES: [&str; 9] = [
@@ -48,19 +51,21 @@ struct Scan<'a> {
     from: usize,
     tokens: Vec<Token<'a>>,
     braces: Vec<Brace<'a>>,
+    choices: Choices,
     /// A choice, or a transform, had no end.
     no_choice: bool,
     no_transform: bool,
 }
 
-/// Reads `source` into tokens. Every [`Token::Open`] has its [`Token::Close`].
-pub(super) fn scan(source: &str) -> Vec<Token<'_>> {
+/// Reads `source` into tokens, with what its choices offer. Every [`Token::Open`] has its [`Token::Close`].
+pub(super) fn scan(source: &str) -> (Vec<Token<'_>>, Choices) {
     let mut scan = Scan {
         source,
         at: 0,
         from: 0,
         tokens: Vec::new(),
         braces: Vec::new(),
+        choices: Vec::new(),
         no_choice: false,
         no_transform: false,
     };
@@ -95,7 +100,7 @@ pub(super) fn scan(source: &str) -> Vec<Token<'_>> {
             *token = Token::Text(brace.written);
         }
     }
-    scan.tokens
+    (scan.tokens, scan.choices)
 }
 
 impl<'a> Scan<'a> {
@@ -212,6 +217,10 @@ impl<'a> Scan<'a> {
         };
         let Some(number) = number else { return };
         self.take(Token::Open(number), start);
+        let offered = offered(self.source.get(start..end - 2).unwrap_or(""));
+        if offered.len() > 1 {
+            self.choices.push((self.tokens.len() - 1, offered));
+        }
         if first - start <= SNIPPET_CHOICE_BYTES_MAX {
             while self.at < first {
                 let escaped = self.byte(self.at) == Some(b'\\')
@@ -276,4 +285,33 @@ impl<'a> Scan<'a> {
         self.no_transform = true;
         None
     }
+}
+
+/// The texts between the commas of `written`, a choice's, each once: at most [`SNIPPET_CHOICES_MAX`], and
+/// none that is empty or longer than [`SNIPPET_CHOICE_BYTES_MAX`] as it is written.
+fn offered(written: &str) -> Vec<String> {
+    let mut offered: Vec<String> = Vec::new();
+    let (mut one, mut bytes) = (String::new(), 0);
+    let mut rest = written.chars().chain([',']).peekable();
+    while let Some(c) = rest.next() {
+        if offered.len() == SNIPPET_CHOICES_MAX {
+            break;
+        }
+        if c == ',' {
+            let one = std::mem::take(&mut one);
+            if !one.is_empty() && bytes <= SNIPPET_CHOICE_BYTES_MAX && !offered.contains(&one) {
+                offered.push(one);
+            }
+            bytes = 0;
+            continue;
+        }
+        let escaped = (c == '\\')
+            .then(|| rest.next_if(|next| matches!(next, '$' | '}' | '\\' | ',' | '|')))
+            .flatten();
+        bytes += c.len_utf8() + escaped.map_or(0, char::len_utf8);
+        if bytes <= SNIPPET_CHOICE_BYTES_MAX {
+            one.push(escaped.unwrap_or(c));
+        }
+    }
+    offered
 }

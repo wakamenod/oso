@@ -22,6 +22,7 @@
 //!   cursor whose word before it is the same, with the item's edits besides its own, in one
 //!   edit. With no word typed, only the primary's. That is `insert`'s, and those edits, from the
 //!   answer or the item's resolve (step 9b), are `extra`'s.
+//! - It offers the values of a snippet's stop that is a choice too (`choices`, ADR 0379).
 //! - What a closed popup or a dropped answer held is freed on the completion worker.
 //! - Nothing of an item reaches a log; `Debug` gives counts.
 
@@ -84,6 +85,8 @@ pub struct CompletionPopupItem {
     /// The stops of `text` if it is a snippet's, each the ranges of `text` it has, the last where it
     /// ends (ADR 0379); none for any other item.
     pub stops: Box<[Vec<Range<usize>>]>,
+    /// What those of its stops that are a choice offer, by their place in `stops`, ascending (ADR 0379).
+    pub choices: Box<[(usize, Vec<String>)]>,
     /// Whether it is a function's or a template's, which go in by rules of their own (ADR 0379).
     pub kind: CompletionPopupKind,
     /// Whether the lines of `text` go in as they are, not with the indentation of where it goes.
@@ -149,6 +152,8 @@ pub struct CompletionPopup {
     /// The buffer's revision when the person last moved in the list: a word typed on since counts
     /// as not moved.
     moved: Option<u64>,
+    /// It offers the values of the stop the cursors are at, and not a server's items ([`choices`]).
+    choice: bool,
 }
 
 impl fmt::Debug for CompletionPopup {
@@ -308,6 +313,10 @@ impl Editor {
         let Some(popup) = &self.servers.popup else {
             return;
         };
+        if popup.choice {
+            self.follow_choices();
+            return;
+        }
         let (window, buffer) = self.current();
         let cursor = window.selections.primary().cursor;
         let ident = popup.followed.get(popup.ident).copied();
@@ -517,6 +526,7 @@ fn popup_of(
         inserts.push(Insert {
             text: item.text,
             stops: item.stops,
+            choices: item.choices,
             kind: item.kind,
             as_is: item.as_is,
             own: item.own,
@@ -539,11 +549,13 @@ fn popup_of(
         serial: answer.serial,
         incomplete: answer.incomplete,
         moved: None,
+        choice: false,
         extras: extras_at,
         resolving: None,
     }
 }
 
+mod choices;
 mod expand;
 mod extra;
 mod history;

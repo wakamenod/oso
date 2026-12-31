@@ -112,6 +112,7 @@ fn a_range_is_kept_only_on_the_asked_line_and_around_the_asked_place() {
         range: Some((Position::new(start.0, start.1), Position::new(end.0, end.1))),
         text: "x".into(),
         stops: Vec::new(),
+        choices: Vec::new(),
         as_is: true,
         extra: Vec::new(),
     };

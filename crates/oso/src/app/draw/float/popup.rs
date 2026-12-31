@@ -219,6 +219,7 @@ mod tests {
             label: "add".into(),
             text: text.into(),
             stops: Box::new([std::iter::once(text.len()..text.len()).collect()]),
+            choices: Box::default(),
             ..Default::default()
         };
         let at = editor.ask_at();

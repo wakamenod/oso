@@ -37,6 +37,7 @@ fn popped(text: &str, (rows, columns): (usize, usize), at: usize, labels: &[&str
             filter: None,
             text: (*label).into(),
             stops: Box::default(),
+            choices: Box::default(),
             kind: Default::default(),
             as_is: true,
             own: false,

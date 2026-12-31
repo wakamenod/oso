@@ -47,6 +47,8 @@ pub struct Offered {
     pub text: String,
     /// The stops of `text`, if it is a snippet's ([`super::Snippet::stops`]), else none.
     pub stops: Vec<Vec<Range<usize>>>,
+    /// What those of them that are a choice offer ([`super::Snippet::choices`]).
+    pub choices: super::Choices,
     /// Whether the lines of `text` go in with the indentation they have, not that of where it goes.
     pub as_is: bool,
     /// Its `additionalTextEdits`, as the server counts their ranges (step 9b).
@@ -210,6 +212,7 @@ pub fn completed(result: &Value, snippets: bool) -> CompletionList {
         places += item.stops.iter().map(Vec::len).sum::<usize>();
         if places > SNIPPET_PLACES_KEPT_MAX {
             item.stops = Vec::new();
+            item.choices = Vec::new();
         }
     }
     let at = read.iter().map(|(_, _, at)| *at).collect();
@@ -270,11 +273,14 @@ fn one(value: &Value, snippets: bool) -> Option<(Option<String>, Offered)> {
             filter
         }
     });
-    let (text, stops) = if snippet {
+    let (text, stops, choices) = if snippet {
         let read = super::snippet::snippet(text);
-        (read.text, if snippets { read.stops } else { Vec::new() })
+        match snippets {
+            true => (read.text, read.stops, read.choices),
+            false => (read.text, Vec::new(), Vec::new()),
+        }
     } else {
-        (text.to_owned(), Vec::new())
+        (text.to_owned(), Vec::new(), Vec::new())
     };
     Some((
         sort,
@@ -286,6 +292,7 @@ fn one(value: &Value, snippets: bool) -> Option<(Option<String>, Offered)> {
             range,
             text,
             stops,
+            choices,
             as_is,
             extra: extra_edits(value.get("additionalTextEdits")),
         },

@@ -84,7 +84,10 @@ impl Editor {
 
     fn make_preview(&self) -> Option<Preview> {
         let popup = self.servers.popup.as_ref()?;
-        let place = popup.matched.selected().filter(|&place| place > 0)?;
+        // A choice's list may open at any row, the one that is there already.
+        let moved = !popup.choice || popup.moved == Some(self.current().1.revision());
+        let place =
+            (popup.matched.selected()).filter(|&place| moved && (place > 0 || popup.choice))?;
         let item = popup.matched.item_at(place)?;
         let insert = popup.inserts.get(item)?;
         let (range, own, fills) = (insert.range, insert.own, insert.fills());

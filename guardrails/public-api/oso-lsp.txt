@@ -143,6 +143,7 @@ pub const oso_lsp::limits::RESTART_DELAYS: [core::time::Duration; 3]
 pub const oso_lsp::limits::SHOWN_BYTES_MAX: usize
 pub const oso_lsp::limits::SHOW_MESSAGE_INTERVAL: core::time::Duration
 pub const oso_lsp::limits::SHUTDOWN_WAIT: core::time::Duration
+pub const oso_lsp::limits::SNIPPET_CHOICES_MAX: usize
 pub const oso_lsp::limits::SNIPPET_CHOICE_BYTES_MAX: usize
 pub const oso_lsp::limits::SNIPPET_NESTING_MAX: usize
 pub const oso_lsp::limits::SNIPPET_NUMBER_DIGITS_MAX: usize
@@ -440,6 +441,7 @@ impl core::marker::Copy for oso_lsp::protocol::NotRpc
 impl core::marker::StructuralPartialEq for oso_lsp::protocol::NotRpc
 pub struct oso_lsp::protocol::Offered
 pub oso_lsp::protocol::Offered::as_is: bool
+pub oso_lsp::protocol::Offered::choices: oso_lsp::protocol::Choices
 pub oso_lsp::protocol::Offered::detail: alloc::string::String
 pub oso_lsp::protocol::Offered::extra: alloc::vec::Vec<oso_lsp::protocol::Extra>
 pub oso_lsp::protocol::Offered::filter: core::option::Option<alloc::string::String>
@@ -532,6 +534,7 @@ impl core::fmt::Debug for oso_lsp::protocol::Reported
 pub fn oso_lsp::protocol::Reported::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_lsp::protocol::Reported
 pub struct oso_lsp::protocol::Snippet
+pub oso_lsp::protocol::Snippet::choices: oso_lsp::protocol::Choices
 pub oso_lsp::protocol::Snippet::stops: alloc::vec::Vec<alloc::vec::Vec<core::ops::range::Range<usize>>>
 pub oso_lsp::protocol::Snippet::text: alloc::string::String
 impl core::clone::Clone for oso_lsp::protocol::Snippet
@@ -618,6 +621,7 @@ pub fn oso_lsp::protocol::sync(&serde_json::value::Value) -> oso_lsp::protocol::
 pub fn oso_lsp::protocol::take_actions(serde_json::value::Value, &[usize]) -> alloc::vec::Vec<serde_json::value::Value>
 pub fn oso_lsp::protocol::take_items(serde_json::value::Value, &[usize]) -> alloc::vec::Vec<serde_json::value::Value>
 pub fn oso_lsp::protocol::workspace_edit(&serde_json::value::Value) -> core::result::Result<oso_lsp::protocol::WireEdit, &'static str>
+pub type oso_lsp::protocol::Choices = alloc::vec::Vec<(usize, alloc::vec::Vec<alloc::string::String>)>
 pub type oso_lsp::protocol::Extra = (oso_lsp::position::Position, oso_lsp::position::Position, alloc::string::String)
 pub mod oso_lsp::server
 #[non_exhaustive] pub enum oso_lsp::server::Answered
@@ -921,6 +925,7 @@ pub fn oso_lsp::server::CodeActions::fmt(&self, &mut core::fmt::Formatter<'_>) -
 impl core::marker::StructuralPartialEq for oso_lsp::server::CodeActions
 pub struct oso_lsp::server::Completion
 pub oso_lsp::server::Completion::as_is: bool
+pub oso_lsp::server::Completion::choices: oso_lsp::protocol::Choices
 pub oso_lsp::server::Completion::detail: alloc::string::String
 pub oso_lsp::server::Completion::extra: alloc::vec::Vec<(core::ops::range::Range<usize>, alloc::string::String)>
 pub oso_lsp::server::Completion::filter: core::option::Option<alloc::string::String>

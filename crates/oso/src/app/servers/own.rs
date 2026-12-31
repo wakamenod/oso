@@ -164,6 +164,7 @@ impl App {
                 },
                 text: own.text.clone(),
                 stops: own.stops.clone(),
+                choices: own.choices.clone(),
                 kind: CompletionPopupKind::Template,
                 own: true,
                 ..CompletionPopupItem::default()

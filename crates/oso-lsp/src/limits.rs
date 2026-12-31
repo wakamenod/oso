@@ -61,8 +61,10 @@ pub const SNIPPET_PLACES_MAX: usize = 256;
 pub const SNIPPET_NESTING_MAX: usize = 8;
 /// The most digits of a stop's number; one with more is text, as written (ADR 0379).
 pub const SNIPPET_NUMBER_DIGITS_MAX: usize = 4;
-/// The most bytes of the first of a stop's choices, as written; a longer one goes in as none
-/// (ADR 0379).
+/// The most values a stop's list offers (ADR 0379).
+pub const SNIPPET_CHOICES_MAX: usize = 64;
+/// The most bytes of one of a stop's choices, as written; a longer first one goes in as none, and any
+/// longer one is not offered (ADR 0379).
 pub const SNIPPET_CHOICE_BYTES_MAX: usize = 256;
 /// The most places of stops kept of all the snippets of an answer: the items after them go in with no
 /// stops.

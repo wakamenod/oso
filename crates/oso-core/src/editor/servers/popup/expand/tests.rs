@@ -31,6 +31,7 @@ fn item(label: &str, range: Option<Range<usize>>) -> CompletionPopupItem {
         filter: None,
         text: label.into(),
         stops: Box::default(),
+        choices: Box::default(),
         kind: Default::default(),
         as_is: true,
         own: false,

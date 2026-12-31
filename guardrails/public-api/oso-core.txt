@@ -5280,6 +5280,7 @@ pub fn oso_core::editor::CompletionPopupAnswer::fmt(&self, &mut core::fmt::Forma
 pub struct oso_core::editor::CompletionPopupItem
 pub oso_core::editor::CompletionPopupItem::annotation: alloc::boxed::Box<str>
 pub oso_core::editor::CompletionPopupItem::as_is: bool
+pub oso_core::editor::CompletionPopupItem::choices: alloc::boxed::Box<[(usize, alloc::vec::Vec<alloc::string::String>)]>
 pub oso_core::editor::CompletionPopupItem::extra: alloc::vec::Vec<(core::ops::range::Range<usize>, alloc::boxed::Box<str>)>
 pub oso_core::editor::CompletionPopupItem::filter: core::option::Option<alloc::boxed::Box<str>>
 pub oso_core::editor::CompletionPopupItem::kind: oso_core::editor::CompletionPopupKind
@@ -6672,6 +6673,8 @@ pub fn oso_core::editor::Editor::starts_on_open(&mut self, oso_core::buffer::Buf
 pub fn oso_core::editor::Editor::starts_on_open_in(&mut self, oso_core::buffer::BufferId, oso_core::buffer::Starts, oso_core::buffer::Acted, oso_core::project::ProjectId) -> oso_core::buffer::Starts
 pub fn oso_core::editor::Editor::starts_on_save(&mut self, oso_core::buffer::BufferId, oso_core::buffer::Starts, oso_core::buffer::Acted) -> oso_core::buffer::Starts
 pub fn oso_core::editor::Editor::take_released_starts(&mut self) -> alloc::vec::Vec<(oso_core::buffer::BufferId, oso_core::buffer::Starts)>
+impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::offer_choices(&mut self) -> bool
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::open_line_prompt(&mut self, &str, &'static str) -> core::result::Result<oso_core::minibuffer::PromptId, oso_core::minibuffer::PromptError>
 pub fn oso_core::editor::Editor::place_behind(&self) -> core::option::Option<(oso_core::window::WindowId, oso_core::buffer::BufferId, usize)>

@@ -293,6 +293,7 @@ pub struct Completion {
     pub filter: Option<String>,
     pub text: String,
     pub stops: Vec<Vec<Range<usize>>>,
+    pub choices: crate::protocol::Choices,
     /// Whether its lines go in with the indentation they have ([`crate::protocol::Offered::as_is`]).
     pub as_is: bool,
     pub range: Option<Range<usize>>,

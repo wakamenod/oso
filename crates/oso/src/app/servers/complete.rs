@@ -96,6 +96,7 @@ impl App {
                     filter: item.filter.map(Into::into),
                     text: item.text.into(),
                     stops: item.stops.into(),
+                    choices: item.choices.into(),
                     kind: match item.kind {
                         Some(FUNCTION) => CompletionPopupKind::Function,
                         Some(TEMPLATE) => CompletionPopupKind::Template,

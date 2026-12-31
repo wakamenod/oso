@@ -31,6 +31,7 @@ fn item(label: &str, extra: Vec<(Range<usize>, Box<str>)>) -> CompletionPopupIte
         filter: None,
         text: label.into(),
         stops: Box::default(),
+        choices: Box::default(),
         kind: Default::default(),
         as_is: true,
         own: false,
