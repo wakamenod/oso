@@ -322,6 +322,27 @@ The text for `security.md`, each start of a process, and the file for breakpoint
 7. Go, Python, a program in a terminal of oso's, JavaScript and TypeScript, Dart and Flutter, Swift's tests, Ruby,
    attaching to a process, Java and Kotlin.
 
+### An adapter that connects to oso
+
+Delve, Go's debugger, speaks over a socket alone. It can be told to connect to its client, so oso listens for it and it opens no port. The way in is built before Go, and no adapter of oso's uses it yet.
+
+- **The socket is `<pid>-debug-<n>.sock`,** mode `0600`, in the private directory of oso's other sockets (ADR 0032); `n` is the session's number. It is there from just before the adapter starts until the adapter has
+  connected, and for 60 s at most. `oso-dap`'s `session/calling.rs` is the one new place that may listen in that directory (`crates/oso/tests/architecture/listening.rs`).
+- **The check counts, not the path.** The adapter gets the path as an argument, which every program of the user can read in the system's list. So as soon as a connection is taken, oso asks the system who is at the other
+  end: it must run as the same user, and be the adapter that oso started or a process below it, as a wrapper script may stand between. One that is gone by then is refused. oso has not reaped the adapter at that time, so
+  its number is no other process's.
+- **A foreign connection is closed unread, and oso waits on.** It has to: an oso that removes old files knocks on every socket there. After each knock comes a pause of 10 ms, and the 60 s run on whatever comes.
+- **Once the adapter is in, nobody listens** and the file is gone. After a crash of oso in that moment the file stays until an oso next removes old files.
+- **What the adapter writes to its own streams** is shown as the program's output, as the program has the same streams, and the last lines of its error stream are kept as before.
+- **On Windows, and where the system does not name the process at the other end,** such an adapter does not start, and oso says so. No port is opened instead.
+- **A path too long for a socket,** some 104 bytes, is said with its length, and that a shorter `TMPDIR` helps.
+
+**The author's choices for what comes next,** 2026-12-31:
+
+- A Go program is named as in a shell, `go run ./cmd/shop --port 80`, as a Rust one is with `cargo run`.
+- A Go program stops at a panic from the start, as a Rust one does, and `C-c b p` turns that off.
+- After Go, a formatter of oso's own shows what an Objective-C list's items hold. It needs a trial of its own first.
+
 ## Consequences
 
 - A debugger runs a project's code with the person's rights, an agent's code too, as a run does. `security.md` says so.

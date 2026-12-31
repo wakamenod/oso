@@ -14,7 +14,7 @@ use std::{env, fs};
 use oso_dap::answer::OutputKind;
 use oso_dap::ask::{Breakpoint, FileBreakpoints, Launch};
 use oso_dap::session::{
-    Answer, Found, Gate, News, Order, Over, Report, Session, Stand, State, Waits,
+    Answer, Found, Gate, News, Order, Over, Report, Session, Speaks, Stand, State, Waits,
 };
 use oso_platform::process::Executable;
 use serde_json::{Value, json};
@@ -22,6 +22,7 @@ use serde_json::{Value, json};
 /// A shorter end than `limits`', for the tests that reach its waits. A start is never hurried but where
 /// it is what is tested: a busy machine takes seconds for one.
 const SHORT: Waits = Waits {
+    call: Duration::from_secs(60),
     initialize: Duration::from_secs(60),
     answer: Duration::from_secs(10),
     end: Duration::from_millis(500),
@@ -62,6 +63,7 @@ fn found(dir: &Path, program: &str, args: &[&str]) -> Found {
         root: dir.to_owned(),
         inherit: Vec::new(),
         set: Vec::new(),
+        speaks: Speaks::Streams,
         launch: Launch::lldb(&dir.join("prog"), &["a b".into()], dir).unwrap(),
     }
 }
@@ -588,5 +590,149 @@ mod left {
         let _ = other.signal_group(Signal::Kill);
         let _ = other.wait();
         assert!(still);
+    }
+}
+
+/// An adapter that connects to oso, as one that speaks over a socket alone does.
+#[cfg(unix)]
+mod calling {
+    use std::io::Read;
+
+    use oso_dap::session::Calls;
+    use oso_platform::control::{ControlDir, Socket};
+
+    use super::*;
+
+    /// The fake over a socket, started by a shell that runs `line`, in which `"$0" "$@"` is the fake.
+    fn calls(name: &str, line: &'static str, script: &Value, waits: Waits) -> Seen {
+        gated(name, script, waits, |dir| {
+            Box::new(move || {
+                let args = ["-c", line, fake(), "script.json"];
+                Ok(Found {
+                    speaks: Speaks::Calls(Calls {
+                        argument: "--client-addr=unix:",
+                        dir: Some(dir.join("s")),
+                    }),
+                    ..found(&dir, "/bin/sh", &args)
+                })
+            })
+        })
+    }
+
+    const AS_IT_IS: &str = "exec \"$0\" \"$@\"";
+
+    /// The socket's directory, once the session has made it.
+    fn sockets(seen: &Seen) -> ControlDir {
+        let path = seen.dir.join("s");
+        let deadline = Instant::now() + LIMIT;
+        while !path.exists() {
+            assert!(Instant::now() < deadline, "no directory");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        ControlDir::at(path).unwrap()
+    }
+
+    fn left(seen: &Seen) -> usize {
+        fs::read_dir(seen.dir.join("s")).unwrap().count()
+    }
+
+    fn printed(seen: &Seen, wanted: OutputKind) -> String {
+        (seen.news.iter())
+            .filter_map(|news| match news {
+                News::Output(kind, text) if *kind == wanted => Some(text.as_str()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn an_adapter_that_connects_is_driven_as_any_and_what_it_prints_is_the_program_s() {
+        let script = json!([
+            {"on": "launch", "do": [
+                {"reply": null}, {"event": "initialized"}, {"stdout": "one"}, {"stdout": "two é"}
+            ]},
+        ]);
+        // As it is, and below the process that oso started.
+        for (name, line) in [("calls", AS_IT_IS), ("low", "\"$0\" \"$@\"; exit 0")] {
+            let mut seen = calls(name, line, &script, Waits::default());
+            seen.runs();
+            assert_eq!(left(&seen), 0, "the socket is gone once it is in");
+            seen.session.order(0, Order::Pause);
+            seen.stands();
+            seen.session.end();
+            let (over, _) = seen.ended();
+            assert_eq!(over, Over::Asked);
+            assert_eq!(printed(&seen, OutputKind::Program), "one\ntwo é\n");
+            assert!(printed(&seen, OutputKind::ProgramErrors).contains("asked initialize"));
+        }
+    }
+
+    #[test]
+    fn a_foreign_knock_is_closed_and_the_adapter_that_comes_late_is_taken() {
+        let script = json!([{"on": "connect", "do": [{"sleep_ms": 400}]}]);
+        let mut seen = calls("knock", AS_IT_IS, &script, Waits::default());
+        let dir = sockets(&seen);
+        // This process started the adapter, so it is above it and not below.
+        let deadline = Instant::now() + LIMIT;
+        let (_, mut knock) = loop {
+            match dir.connect(Socket::Debug(1), Some(std::process::id())) {
+                Ok(line) => break line,
+                Err(error) => assert!(Instant::now() < deadline, "{error}"),
+            }
+        };
+        assert_eq!(knock.read(&mut [0; 8]).unwrap(), 0);
+        seen.runs();
+        assert!(
+            dir.connect(Socket::Debug(1), Some(std::process::id()))
+                .is_err()
+        );
+        seen.session.end();
+        assert_eq!(seen.ended().0, Over::Asked);
+    }
+
+    #[test]
+    fn an_adapter_that_does_not_connect_ends_the_session_and_says_why() {
+        let never = json!([{"on": "connect", "do": [{"stderr": "no way"}, {"sleep_ms": 60_000}]}]);
+        let short = Waits {
+            call: Duration::from_secs(1),
+            ..SHORT
+        };
+        let mut seen = calls("never", AS_IT_IS, &never, short);
+        let (over, _) = seen.ended();
+        let Over::Failed(why) = over else {
+            panic!("{over:?}")
+        };
+        assert!(
+            why.ends_with("did not connect to oso within 1 seconds"),
+            "{why}"
+        );
+        assert_eq!(left(&seen), 0);
+
+        let ends = json!([{"on": "connect", "do": [{"stderr": "no way"}, {"exit": 3}]}]);
+        let mut seen = calls("ends", AS_IT_IS, &ends, Waits::default());
+        let (over, _) = seen.ended();
+        let Over::Failed(why) = over else {
+            panic!("{over:?}")
+        };
+        assert!(why.ends_with("ended before it connected to oso"), "{why}");
+        assert_eq!(seen.errors, ["no way"]);
+        assert_eq!(left(&seen), 0);
+    }
+
+    #[test]
+    fn an_end_while_the_adapter_is_waited_for_ends_it_at_once() {
+        let never = json!([{"on": "connect", "do": [{"sleep_ms": 60_000}]}]);
+        // Long, so that a wait for the adapter to end by itself would show.
+        let waits = Waits {
+            end: Duration::from_secs(20),
+            ..SHORT
+        };
+        let mut seen = calls("asked", AS_IT_IS, &never, waits);
+        sockets(&seen);
+        let asked = Instant::now();
+        seen.session.end();
+        assert_eq!(seen.ended().0, Over::Asked);
+        assert!(asked.elapsed() < waits.end, "{:?}", asked.elapsed());
+        assert_eq!(left(&seen), 0);
     }
 }

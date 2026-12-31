@@ -7,7 +7,7 @@
 use std::convert::Infallible;
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use super::{Peer, Socket};
 
@@ -91,6 +91,16 @@ impl ControlListener {
 
     /// Unreachable: no `ControlListener` exists.
     pub fn accept(&self) -> io::Result<ControlStream> {
+        match self.never {}
+    }
+
+    /// Unreachable: no `ControlListener` exists.
+    pub fn accept_below(
+        self,
+        _process: u32,
+        _until: Instant,
+        _stop: impl FnMut() -> bool,
+    ) -> io::Result<Option<ControlStream>> {
         match self.never {}
     }
 

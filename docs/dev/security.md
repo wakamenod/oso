@@ -905,6 +905,10 @@ features beyond the browser (T11).
     is taken. **Who can write `config.toml` can name a program here,** as with the language servers. The adapter is found by metadata, and nothing is run to find it. It runs in an empty directory of oso's, made private and
     refused if it is a link, another's or holds anything; the program runs in the root, or in the directory under it that `cd` names before `cargo run`, and a program of tests in the directory of its package, which must be under the root too. The program is a regular file under the
     root, links followed, looked at just before the start. Its words are split with no shell.
+  - **An adapter that speaks over a socket alone connects to oso,** and oso opens no port. None does yet. The socket, `<pid>-debug-<n>.sock`, is there in the private directory only until the adapter is in, 60 s at most.
+    Its path is no secret: it is an argument of the adapter, which every program of the person can read in the process list. **What counts is the check:** as soon as a connection is taken, the system says which user and process
+    is at the other end, and only the adapter that oso started, or a process below it, is spoken to. One that is gone by then, or that the system does not name, is refused. A refused one is closed unread and learns nothing, but a
+    program of the person's can hold up such a start by knocking, or by removing the file, as with oso's other sockets. On Windows such an adapter does not start.
   - **Neither gets a variable of the person's shell, of oso or of an agent's session,** but those that `[debug.projects."ROOT"] env` names for the
     programs of that project and its trusted worktrees: **a secret too,** and what an agent wrote in the program can read it. `PATH` and the loader's variables cannot be named. The values are read just before the
     start and go to the adapter in the message that starts the program, not in the adapter's environment, a command line or the log. oso says the names alone. A program can print the values, and

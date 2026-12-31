@@ -12,7 +12,7 @@ use oso_core::editor::{BuiltFile, ClosedFile};
 use oso_dap::answer::{Frame, Frames};
 use oso_dap::ask::Launch;
 use oso_dap::limits::FRAMES_MAX;
-use oso_dap::session::{Found, Gate};
+use oso_dap::session::{Found, Gate, Speaks};
 use oso_platform::privacy::PrivateDir;
 use oso_platform::process::Executable;
 
@@ -211,6 +211,7 @@ pub(super) fn gate(
             root,
             inherit: VARIABLES.map(str::to_owned).into(),
             set,
+            speaks: Speaks::Streams,
             launch,
         })
     })

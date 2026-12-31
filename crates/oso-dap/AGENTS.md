@@ -13,7 +13,7 @@ thread, and over them a session's threads.
   needs the ADR's step for it.
 - `answer`: reads answers and events. A part that cannot be read is left out or said to be unknown,
   never guessed; an answer that is no list where a list is due is an error.
-- `session`: a session's thread, its three pipe threads and the end. `course` decides what is asked
+- `session`: a session's thread, its pipe threads and the end. `course` decides what is asked
   when and what each message means: it is told the time and has no thread, so a new rule is tested
   there, without a process. `running` does what it says.
 - **What is ended is proven to be the adapter's:** `ending` finds it from the adapter down through the
@@ -26,5 +26,7 @@ thread, and over them a session's threads.
   through `limits::shown`, which cuts it and writes out what no eye sees. A program's output is the
   one text left as it came: whoever keeps it cleans it.
 - Nothing here logs. `Debug` output of an answer holds the program's values: never log it either.
-- Uses `oso-core`, `oso-platform`'s `process`, and `oso-lsp`'s `framing` and `json` only. Only the tip crate is to use it. No
+- **An adapter that connects to oso** is waited for in `session/calling.rs`, the one place here that may listen. Who it is is
+  `oso-platform`'s to check, by the system's word on the connection; never take one that it did not pass.
+- Uses `oso-core`, `oso-platform`'s `process` and `control`, and `oso-lsp`'s `framing` and `json` only. Only the tip crate is to use it. No
   `unsafe`. Anything `pub` is in the API snapshot (`just public-api`).

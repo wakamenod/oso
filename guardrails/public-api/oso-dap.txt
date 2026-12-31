@@ -344,6 +344,7 @@ pub const oso_dap::limits::ALIVE_INTERVAL: core::time::Duration
 pub const oso_dap::limits::ANSWER_WAIT: core::time::Duration
 pub const oso_dap::limits::ASKS_MAX: usize
 pub const oso_dap::limits::BREAKPOINTS_MAX: usize
+pub const oso_dap::limits::CALL_WAIT: core::time::Duration
 pub const oso_dap::limits::END_WAIT: core::time::Duration
 pub const oso_dap::limits::ERRORS_BYTES_MAX: usize
 pub const oso_dap::limits::ERROR_LINES_MAX: usize
@@ -487,6 +488,17 @@ pub fn oso_dap::session::Over::eq(&self, &oso_dap::session::Over) -> bool
 impl core::fmt::Debug for oso_dap::session::Over
 pub fn oso_dap::session::Over::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_dap::session::Over
+pub enum oso_dap::session::Speaks
+pub oso_dap::session::Speaks::Calls(oso_dap::session::Calls)
+pub oso_dap::session::Speaks::Streams
+impl core::clone::Clone for oso_dap::session::Speaks
+pub fn oso_dap::session::Speaks::clone(&self) -> oso_dap::session::Speaks
+impl core::cmp::Eq for oso_dap::session::Speaks
+impl core::cmp::PartialEq for oso_dap::session::Speaks
+pub fn oso_dap::session::Speaks::eq(&self, &oso_dap::session::Speaks) -> bool
+impl core::fmt::Debug for oso_dap::session::Speaks
+pub fn oso_dap::session::Speaks::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_dap::session::Speaks
 pub enum oso_dap::session::State
 pub oso_dap::session::State::Ended(oso_dap::session::Over)
 pub oso_dap::session::State::Ending(oso_dap::session::Over)
@@ -501,6 +513,17 @@ pub fn oso_dap::session::State::eq(&self, &oso_dap::session::State) -> bool
 impl core::fmt::Debug for oso_dap::session::State
 pub fn oso_dap::session::State::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_dap::session::State
+pub struct oso_dap::session::Calls
+pub oso_dap::session::Calls::argument: &'static str
+pub oso_dap::session::Calls::dir: core::option::Option<std::path::PathBuf>
+impl core::clone::Clone for oso_dap::session::Calls
+pub fn oso_dap::session::Calls::clone(&self) -> oso_dap::session::Calls
+impl core::cmp::Eq for oso_dap::session::Calls
+impl core::cmp::PartialEq for oso_dap::session::Calls
+pub fn oso_dap::session::Calls::eq(&self, &oso_dap::session::Calls) -> bool
+impl core::fmt::Debug for oso_dap::session::Calls
+pub fn oso_dap::session::Calls::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_dap::session::Calls
 pub struct oso_dap::session::Found
 pub oso_dap::session::Found::adapter: oso_platform::process::executable::Executable
 pub oso_dap::session::Found::args: alloc::vec::Vec<std::ffi::os_str::OsString>
@@ -509,6 +532,7 @@ pub oso_dap::session::Found::inherit: alloc::vec::Vec<alloc::string::String>
 pub oso_dap::session::Found::launch: oso_dap::ask::Launch
 pub oso_dap::session::Found::root: std::path::PathBuf
 pub oso_dap::session::Found::set: alloc::vec::Vec<(&'static str, &'static str)>
+pub oso_dap::session::Found::speaks: oso_dap::session::Speaks
 pub struct oso_dap::session::Report
 pub oso_dap::session::Report::errors: alloc::vec::Vec<alloc::string::String>
 pub oso_dap::session::Report::lost: usize
@@ -571,6 +595,7 @@ pub fn oso_dap::session::Told::fmt(&self, &mut core::fmt::Formatter<'_>) -> core
 impl core::marker::StructuralPartialEq for oso_dap::session::Told
 pub struct oso_dap::session::Waits
 pub oso_dap::session::Waits::answer: core::time::Duration
+pub oso_dap::session::Waits::call: core::time::Duration
 pub oso_dap::session::Waits::end: core::time::Duration
 pub oso_dap::session::Waits::initialize: core::time::Duration
 impl core::clone::Clone for oso_dap::session::Waits

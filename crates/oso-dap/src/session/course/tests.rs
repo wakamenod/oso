@@ -11,11 +11,7 @@ use super::*;
 use crate::answer::{Placed, Why};
 use crate::ask::{Breakpoint, Expression};
 
-const WAITS: Waits = Waits {
-    initialize: Duration::from_secs(60),
-    answer: Duration::from_secs(10),
-    end: Duration::from_secs(5),
-};
+const WAITS: Waits = Waits::USUAL;
 
 mod any;
 mod conditional;

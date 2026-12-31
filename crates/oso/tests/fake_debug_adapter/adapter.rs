@@ -6,7 +6,8 @@
 //! Must not depend on: the client it tests; its messages are written by hand, so a test of the client can check
 //! the client.
 //!
-//! Run as `fake-debug-adapter <script.json>`. A script it cannot read ends it with 64, a broken stream
+//! Run as `fake-debug-adapter <script.json>`, it speaks over its standard streams, and with
+//! `--client-addr=unix:<path>` after the script over the connection that it makes there. A script it cannot read ends it with 64, a broken stream
 //! with 2, and the end of its input with 0. A script is a list of rules:
 //!
 //! ```json
@@ -16,17 +17,17 @@
 //!
 //! The first rule for a request's command is used; with `"nth"`, only for the nth of them, from 1. An
 //! empty `do` is no answer, ever. `"on": "start"` is done before the first request, and `"on": "end"`
-//! at the end of the input, in place of ending. The actions:
+//! at the end of the input, in place of ending. `"on": "connect"` is done before it connects. The actions:
 //!
 //! - `reply`: the answer's body; `fail`: no, with these words;
 //! - `event`: the name of one, with `body` beside it, `times` times;
 //! - `request`: asks the client for this command; `raw`: these characters as they are;
-//! - `stderr`: this line on the standard error; `sleep_ms`: a pause; `exit`: ends with this code.
+//! - `stderr` and `stdout`: this line there, the second only beside a connection; `sleep_ms`: a pause; `exit`: ends with this code.
 //!
 //! Each message it reads is a line on its standard error: `asked <command> <arguments>`, or `answered
 //! <command> <success>` for the answer to a request of its own.
 
-use std::io::{self, Write};
+use std::io::{self, Read, Write};
 use std::process::ExitCode;
 use std::thread;
 use std::time::Duration;
@@ -46,8 +47,18 @@ fn main() -> ExitCode {
         script,
         seen: Vec::new(),
         seq: 0,
+        out: Box::new(io::stdout()),
     };
-    match fake.serve() {
+    let socket = std::env::args().nth(2);
+    let path = socket
+        .as_deref()
+        .map(|argument| argument.strip_prefix("--client-addr=unix:"));
+    let served = match path {
+        None => fake.serve(io::stdin()),
+        Some(Some(path)) => fake.serve_at(path),
+        Some(None) => return ExitCode::from(64),
+    };
+    match served {
         Ok(code) => code,
         Err(_) => ExitCode::from(2),
     }
@@ -58,14 +69,35 @@ struct Fake {
     /// The commands read so far.
     seen: Vec<String>,
     seq: i64,
+    /// Where its messages go.
+    out: Box<dyn Write>,
 }
 
 impl Fake {
-    fn serve(&mut self) -> io::Result<ExitCode> {
+    #[cfg(unix)]
+    #[expect(
+        clippy::disallowed_types,
+        reason = "it plays the program at the other end"
+    )]
+    fn serve_at(&mut self, path: &str) -> io::Result<ExitCode> {
+        if let Some(code) = self.perform("connect", &Value::Null, &json!([]))? {
+            return Ok(code);
+        }
+        let line = std::os::unix::net::UnixStream::connect(path)?;
+        self.out = Box::new(line.try_clone()?);
+        self.serve(line)
+    }
+
+    #[cfg(not(unix))]
+    fn serve_at(&mut self, _path: &str) -> io::Result<ExitCode> {
+        Err(io::ErrorKind::Unsupported.into())
+    }
+
+    fn serve(&mut self, input: impl Read) -> io::Result<ExitCode> {
         if let Some(code) = self.perform("start", &Value::Null, &json!([]))? {
             return Ok(code);
         }
-        let mut reader = Reader::new(io::stdin().lock());
+        let mut reader = Reader::new(input);
         loop {
             let body = match reader.next_frame() {
                 Ok(Some(Frame::Message(body))) => body,
@@ -124,9 +156,10 @@ impl Fake {
         } else if let Some(line) = action["stderr"].as_str() {
             writeln!(io::stderr(), "{line}")?;
         } else if let Some(raw) = action["raw"].as_str() {
-            let mut out = io::stdout().lock();
-            out.write_all(raw.as_bytes())?;
-            out.flush()?;
+            self.out.write_all(raw.as_bytes())?;
+            self.out.flush()?;
+        } else if let Some(line) = action["stdout"].as_str() {
+            writeln!(io::stdout(), "{line}")?;
         } else if let Some(event) = action["event"].as_str() {
             for _ in 0..action["times"].as_u64().unwrap_or(1) {
                 self.send(json!({"type": "event", "event": event, "body": action["body"]}))?;
@@ -150,9 +183,9 @@ impl Fake {
     fn send(&mut self, mut message: Value) -> io::Result<()> {
         self.seq += 1;
         message["seq"] = json!(self.seq);
-        let mut out = io::stdout().lock();
-        out.write_all(&encode(message.to_string().as_bytes()))?;
-        out.flush()
+        self.out
+            .write_all(&encode(message.to_string().as_bytes()))?;
+        self.out.flush()
     }
 }
 

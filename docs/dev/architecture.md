@@ -127,7 +127,7 @@ dependencies are ([ADR 0157](adr/0157-highlighting-html-css-json-and-yaml.md),
 `engine/ghostty`'s `ffi` and `raw`. `oso-lsp` depends on `oso-core` and `oso-platform`, and only the
 tip crate and `oso-dap` use it ([ADR 0138](adr/0138-language-servers.md)): `app/servers.rs` starts one
 server per project root and entry, and the fake server the tests run against is a binary of
-dev builds only. `oso-dap` depends on `oso-core`, on `oso-platform` for the adapter's process, and on `oso-lsp` for its framing and its reading of
+dev builds only. `oso-dap` depends on `oso-core`, on `oso-platform` for the adapter's process and the socket of one that connects to oso, and on `oso-lsp` for its framing and its reading of
 JSON, and only the tip crate uses it ([ADR 0371](adr/0371-a-debugger.md)): `app/debug.rs` starts one session per project root, two in all. `oso-browser` depends on `oso-platform` only, and only the tip crate and
 `oso-browser-helper` use it, each with its `browser` feature, on macOS
 ([ADR 0206](adr/0206-a-browser-in-a-pane-through-cef.md)). `oso-browser-helper` is the

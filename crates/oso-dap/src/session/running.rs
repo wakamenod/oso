@@ -3,7 +3,7 @@
 //!
 //! Must not depend on: the UI thread or the tip crate; only the events and the outbox cross to the UI.
 
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
 use std::io;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
@@ -11,15 +11,16 @@ use std::time::Instant;
 
 use oso_lsp::framing::Frame;
 use oso_lsp::json;
-use oso_platform::process::{self, Sink, Source, Spawn};
+use oso_platform::process::{self, Child, Sink, Source, Spawn};
 
 use crate::limits::{ALIVE_INTERVAL, LOOK_INTERVAL};
 
+use super::calling::Call;
 use super::course::{Course, Do};
-use super::ending::{self, Processes};
+use super::ending::Processes;
 use super::outbox::Outbox;
-use super::pipes::{self, Pipes};
-use super::{Event, Found, Gate, Over, State, Waits};
+use super::pipes::{self, Aside, Pipes};
+use super::{Event, Found, Gate, Over, Speaks, State, Waits};
 
 pub(super) struct Running {
     pub(super) number: usize,
@@ -37,6 +38,42 @@ struct Looks {
     owed: bool,
 }
 
+/// Starts the adapter of `found`, with `argument` after its own, which names the socket if it has one.
+fn spawn(found: &Found, argument: Option<OsString>) -> io::Result<Child> {
+    let speaks = argument.is_none();
+    let args: Vec<OsString> = found.args.iter().cloned().chain(argument).collect();
+    let inherit: Vec<&str> = found.inherit.iter().map(String::as_str).collect();
+    let set: Vec<(&str, &OsStr)> = (found.set.iter())
+        .map(|(name, value)| (*name, OsStr::new(value)))
+        .collect();
+    process::spawn(&Spawn {
+        executable: &found.adapter,
+        args: &args,
+        cwd: Some(&found.cwd),
+        project: Some(&found.root),
+        inherit: &inherit,
+        stdin: if speaks {
+            Source::Piped
+        } else {
+            Source::Closed
+        },
+        stdout: Sink::Piped,
+        stderr: Sink::Piped,
+        own_process_group: cfg!(unix),
+        own_session: false,
+        set: &set,
+        terminal: None,
+        pass_fd: None,
+        // They name the person's program.
+        args_logged: false,
+    })
+}
+
+/// The last lines that the adapter wrote on its error stream; none if it did not start.
+fn last_lines(aside: Option<&Aside>) -> Vec<String> {
+    aside.map(Aside::last_lines).unwrap_or_default()
+}
+
 impl Running {
     /// The whole session, from the gate to the end.
     pub(super) fn run(self, gate: Gate) {
@@ -49,26 +86,37 @@ impl Running {
             }
             early.push(event);
         }
-        let started = found.and_then(|found| {
-            let pipes = self.spawn(&found).map_err(|error| {
-                format!("{} did not start: {error}", found.adapter.path().display())
-            })?;
-            Ok((pipes, found.launch))
-        });
-        let (pipes, launch) = match started {
-            Ok(started) => started,
+        let found = match found {
+            Ok(found) => found,
             Err(why) => return self.over(Over::Failed(why)),
         };
-        let mut course = Course::new(launch, self.waits, Instant::now());
-        for event in early {
-            Self::take(&mut course, &pipes, event);
-        }
-        self.follow(&mut course, &pipes);
-        let errors = pipes.errors.clone();
-        drop(pipes);
+        let mut aside = None;
+        let begun = self.begin(&found, &mut aside, &mut early);
+        let over = match begun {
+            Ok(Some(pipes)) => {
+                let mut course = Course::new(found.launch, self.waits, Instant::now());
+                for event in early {
+                    Self::take(&mut course, &pipes, event);
+                }
+                self.follow(&mut course, &pipes);
+                let line = pipes.close();
+                self.processes.end(self.waits.end);
+                if let Some(line) = line {
+                    line.shutdown();
+                }
+                course.gone();
+                return self
+                    .outbox
+                    .ended(course.state(), last_lines(aside.as_ref()));
+            }
+            Ok(None) => Over::Asked,
+            Err(why) => Over::Failed(why),
+        };
+        // No message reached it, so nothing else tells it to end.
+        self.processes.terminate();
         self.processes.end(self.waits.end);
-        course.gone();
-        self.outbox.ended(course.state(), errors.last_lines());
+        self.outbox
+            .ended(&State::Ended(over), last_lines(aside.as_ref()));
     }
 
     /// Ends before anything was started.
@@ -76,42 +124,66 @@ impl Running {
         self.outbox.ended(&State::Ended(over), Vec::new());
     }
 
-    fn spawn(&self, found: &Found) -> io::Result<Pipes> {
-        let inherit: Vec<&str> = found.inherit.iter().map(String::as_str).collect();
-        let set: Vec<(&str, &OsStr)> = (found.set.iter())
-            .map(|(name, value)| (*name, OsStr::new(value)))
-            .collect();
-        let mut child = process::spawn(&Spawn {
-            executable: &found.adapter,
-            args: &found.args,
-            cwd: Some(&found.cwd),
-            project: Some(&found.root),
-            inherit: &inherit,
-            stdin: Source::Piped,
-            stdout: Sink::Piped,
-            stderr: Sink::Piped,
-            own_process_group: cfg!(unix),
-            own_session: false,
-            set: &set,
-            terminal: None,
-            pass_fd: None,
-            // They name the person's program.
-            args_logged: false,
-        })?;
-        let streams = (child.stdin.take())
-            .zip(child.stdout.take())
-            .zip(child.stderr.take())
-            .map(|((stdin, stdout), stderr)| (stdin, stdout, stderr))
-            .ok_or_else(|| io::Error::other("it has no pipes"));
-        match streams.and_then(|streams| pipes::start(self.number, streams, &self.sender)) {
-            Ok(pipes) => {
-                self.processes.hold(child);
-                Ok(pipes)
+    /// Starts the adapter and what carries its messages. `None` if the end was asked for before it had
+    /// connected. What else was asked by then goes to `early`.
+    fn begin(
+        &self,
+        found: &Found,
+        aside: &mut Option<Aside>,
+        early: &mut Vec<Event>,
+    ) -> Result<Option<Pipes>, String> {
+        let name = found.adapter.path().display();
+        let failed = |error: io::Error| format!("{name} did not start: {error}");
+        let call = match &found.speaks {
+            Speaks::Streams => None,
+            Speaks::Calls(calls) => {
+                let call = Call::open(calls, self.number).map_err(|error| {
+                    format!("oso cannot take the connection of {name}: {error}")
+                })?;
+                let argument = call.argument(calls);
+                Some((call, argument))
             }
-            Err(error) => {
-                let _ = ending::reap(child);
-                Err(error)
+        };
+        let argument = call.as_ref().map(|(_, argument)| argument.clone());
+        let mut child = spawn(found, argument).map_err(failed)?;
+        let (stdin, stdout, stderr) =
+            (child.stdin.take(), child.stdout.take(), child.stderr.take());
+        let adapter = child.id();
+        self.processes.hold(child);
+        let without = || failed(io::Error::other("it has no pipes"));
+        let (stdout, stderr) = stdout.zip(stderr).ok_or_else(without)?;
+        let Some((call, _)) = call else {
+            *aside = Some(pipes::keep_errors(self.number, stderr).map_err(failed)?);
+            let streams = (stdin.ok_or_else(without)?, stdout);
+            return pipes::over_streams(self.number, streams, &self.sender)
+                .map(Some)
+                .map_err(failed);
+        };
+        *aside = Some(
+            pipes::report_prints(self.number, (stdout, stderr), &self.outbox).map_err(failed)?,
+        );
+        let (mut asked, mut gone) = (false, false);
+        let line = call.wait(adapter, Instant::now() + self.waits.call, || {
+            while let Ok(event) = self.events.try_recv() {
+                match event {
+                    Event::End | Event::Quit => asked = true,
+                    event => early.push(event),
+                }
             }
+            gone = !self.processes.runs();
+            asked || gone
+        });
+        match line {
+            Ok(Some(line)) => pipes::over_line(self.number, line, &self.sender)
+                .map(Some)
+                .map_err(failed),
+            Ok(None) if asked => Ok(None),
+            Ok(None) => Err(format!("{name} ended before it connected to oso")),
+            Err(error) if error.kind() == io::ErrorKind::TimedOut => Err(format!(
+                "{name} did not connect to oso within {} seconds",
+                self.waits.call.as_secs()
+            )),
+            Err(error) => Err(format!("oso cannot take the connection of {name}: {error}")),
         }
     }
 

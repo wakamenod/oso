@@ -66,6 +66,8 @@ pub const PROCESSES_MAX: usize = 256;
 
 /// How long `initialize` may take.
 pub const INITIALIZE_WAIT: Duration = Duration::from_secs(60);
+/// How long an adapter that connects to oso has to do so.
+pub const CALL_WAIT: Duration = Duration::from_secs(60);
 /// How long an answer about a stop may take, and a pause.
 pub const ANSWER_WAIT: Duration = Duration::from_secs(10);
 /// How long each step of the end may take: the adapter's answer to `disconnect`, its own end once its

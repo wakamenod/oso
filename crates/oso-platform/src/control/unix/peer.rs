@@ -131,6 +131,16 @@ pub fn grandparent(peer: &Peer) -> Option<PeerProcess> {
     (describe(process).1 == Some(parent)).then_some(PeerProcess { pid: above, name })
 }
 
+/// Whether the process at the other end of `stream`, asked of the system now, is `ancestor` or
+/// descends from it. False for one that is gone, whose number says nothing any more.
+pub fn runs_below(stream: &UnixStream, ancestor: u32) -> bool {
+    peer_pid(stream).is_some_and(|pid| is_below(pid, ancestor))
+}
+
+fn is_below(pid: u32, ancestor: u32) -> bool {
+    describe(pid).1.is_some() && descends(pid, ancestor)
+}
+
 /// The most parents [`descends`] walks: past it, a chain this deep is taken as not descending.
 const MOST_ANCESTORS: usize = 256;
 
@@ -301,7 +311,7 @@ fn describe(_pid: u32) -> (Option<String>, Option<u32>) {
 
 #[cfg(test)]
 mod tests {
-    use super::{is_this_program, of, parent_in_stat, runs_this_program};
+    use super::{is_below, is_this_program, of, parent_in_stat, runs_this_program};
     use std::os::unix::net::UnixStream;
 
     #[test]
@@ -310,6 +320,18 @@ mod tests {
         assert_eq!(parent_in_stat("9 (a) b) (c) R 77 9"), Some(77));
         assert_eq!(parent_in_stat("9 (a"), None);
         assert_eq!(parent_in_stat("9 (a) S"), None);
+    }
+
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    #[test]
+    fn a_process_that_is_gone_is_below_none() {
+        let own = std::process::id();
+        assert!(is_below(own, own));
+        // A number above any that a system gives.
+        let gone = 1 << 30;
+        assert!(super::descends(gone, gone), "its number alone would do");
+        assert!(!is_below(gone, gone));
+        assert!(!is_below(gone, own));
     }
 
     #[test]

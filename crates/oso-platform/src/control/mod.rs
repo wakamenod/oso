@@ -13,7 +13,8 @@
 //!   per user on macOS). It is created with mode `0700`, and refused if it is
 //!   a symlink, is owned by another user or has a looser mode.
 //! - Each instance listens on `<pid>.sock` (dev), `<pid>-agent.sock` (the
-//!   agent channel) or `<pid>-session.sock` (the sessions') in that directory. Files it writes there are named
+//!   agent channel) or `<pid>-session.sock` (the sessions') in that directory, and for a moment on
+//!   `<pid>-debug-<n>.sock` (a debug adapter's, ADR 0371). Files it writes there are named
 //!   `<pid>-<name>`, mode `0600`.
 //! - Both ends check that the peer runs as the same user.
 //! - Sockets that refuse connections are stale; binding removes them along
@@ -58,6 +59,9 @@ pub enum Socket {
     /// The hooks of the workers in Claude Code's own interface, `<pid>-ran.sock` (ADR 0352): there
     /// while such a worker runs or starts.
     Ran,
+    /// The debug adapter of the debugging session with this number, `<pid>-debug-<n>.sock` (ADR 0371):
+    /// there only until an adapter that connects to oso has done so.
+    Debug(u32),
 }
 
 impl Socket {
@@ -69,6 +73,7 @@ impl Socket {
             Self::Session => format!("{pid}-session.sock"),
             Self::Host => format!("{pid}-host.sock"),
             Self::Ran => format!("{pid}-ran.sock"),
+            Self::Debug(number) => format!("{pid}-debug-{number}.sock"),
         }
     }
 
@@ -80,6 +85,7 @@ impl Socket {
             Self::Session => "oso instance hosting a native session",
             Self::Host => "native session's host",
             Self::Ran => "oso instance that hears of a worker's commands",
+            Self::Debug(_) => "oso instance that waits for a debug adapter",
         }
     }
 }
@@ -187,6 +193,9 @@ pub(crate) fn socket_of(name: &str) -> Option<(u32, Socket)> {
     if let Some(pid) = stem.strip_suffix("-ran") {
         return Some((parse_pid(pid)?, Socket::Ran));
     }
+    if let Some((pid, number)) = stem.split_once("-debug-") {
+        return Some((parse_pid(pid)?, Socket::Debug(parse_pid(number)?)));
+    }
     Some((parse_pid(stem)?, Socket::Dev))
 }
 
@@ -230,6 +239,15 @@ mod tests {
         assert_eq!(socket_of("abc-agent.sock"), None);
         assert_eq!(socket_of("-agent.sock"), None);
         assert_eq!(socket_of("123-other.sock"), None);
+        for bad in [
+            "123-debug.sock",
+            "123-debug-.sock",
+            "123-debug-x.sock",
+            "123-debug-1-2.sock",
+            "x-debug-1.sock",
+        ] {
+            assert_eq!(socket_of(bad), None, "{bad}");
+        }
         assert_eq!(socket_of(".sock"), None);
         assert_eq!(socket_of("123"), None);
         assert_eq!(owner_pid("123.sock"), Some(123));
@@ -247,6 +265,8 @@ mod tests {
             Socket::Session,
             Socket::Host,
             Socket::Ran,
+            Socket::Debug(1),
+            Socket::Debug(u32::MAX),
         ] {
             assert_eq!(socket_of(&socket.file_name(42)), Some((42, socket)));
         }
