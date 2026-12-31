@@ -33,9 +33,11 @@
 //!   parts, and the helper begins with the last. It has the device's English keyboard for it, and puts
 //!   back the one before. It answers with one [`Told::TextOver`], also when [`Asked::StopTyping`] or
 //!   anything the person does on the device ended it.
+//! - [`Asked::Fit`] says how large oso shows the picture. A device whose picture can come in other sizes
+//!   then gives one that fits, with [`Told::Size`]; a simulator's stays as it is (ADR 0380).
 //! - Reading takes any bytes: what is not a whole, known message is an error, never a panic.
 
-use crate::limits::{Layout, MAX_WORDS};
+use crate::limits::{Layout, MAX_SIDE, MAX_WORDS};
 
 mod names;
 mod places;
@@ -51,7 +53,7 @@ pub const MAX_MESSAGE: usize = 256;
 /// The version of these messages, which [`Told::Hello`] carries. Raise it with any change to a
 /// message's bytes or meaning: an oso and a helper of different builds then part plainly, as
 /// after an install that replaced the helper beside a running oso.
-pub const PROTOCOL_VERSION: u32 = 7;
+pub const PROTOCOL_VERSION: u32 = 8;
 
 /// What the helper tells oso.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -214,6 +216,8 @@ pub enum Asked {
     StopTyping { look: u32, person: bool },
     /// Whether the last finger's up, or press, before this went on to the device.
     Handed { number: u32 },
+    /// oso shows the picture within this many pixels, each side from 1 to [`MAX_SIDE`].
+    Fit { width: u32, height: u32 },
 }
 
 /// Words of the helper's: at most [`MAX_WORDS`] bytes, with no control character.
@@ -373,6 +377,9 @@ impl Asked {
                 framed(14, &[&look.to_le_bytes()[..], &[u8::from(person)]].concat())
             }
             Self::Handed { number } => framed(15, &number.to_le_bytes()),
+            Self::Fit { width, height } => {
+                framed(16, &[width.to_le_bytes(), height.to_le_bytes()].concat())
+            }
         }
     }
 
@@ -380,7 +387,7 @@ impl Asked {
     ///
     /// # Errors
     ///
-    /// If it is no whole message, or its place, finger, button or key is none there is.
+    /// If it is no whole message, or its place, finger, button, key or side is none there is.
     pub fn decode(body: &[u8]) -> Result<Self, Error> {
         let (tag, mut read) = Reader::new(body)?;
         let asked = match tag {
@@ -429,6 +436,10 @@ impl Asked {
             },
             15 => Self::Handed {
                 number: read.u32()?,
+            },
+            16 => Self::Fit {
+                width: read.side()?,
+                height: read.side()?,
             },
             _ => return Err(Error::Unknown),
         };
@@ -492,6 +503,16 @@ impl<'a> Reader<'a> {
 
     fn u32(&mut self) -> Result<u32, Error> {
         self.take().map(u32::from_le_bytes)
+    }
+
+    /// A side of a picture.
+    fn side(&mut self) -> Result<u32, Error> {
+        let side = self.u32()?;
+        if (1..=MAX_SIDE).contains(&side) {
+            Ok(side)
+        } else {
+            Err(Error::Bounds)
+        }
     }
 
     fn place(&mut self) -> Result<u8, Error> {

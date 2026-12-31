@@ -78,7 +78,8 @@ crates/
 │                   frame (ADR 0357)
 ├── oso-device-helper/
 │                   bin, macOS only: the device helper, which gets a
-│                   simulator's picture through CoreSimulator, out of
+│                   simulator's picture through CoreSimulator, or an
+│                   Android emulator's through curl (ADR 0380), out of
 │                   oso's process; the only crate that loads a private
 │                   framework (ADR 0357)
 └── oso-platform/   OS abstractions: the text-system trait and its
@@ -142,7 +143,8 @@ feature, which only it turns on).
 use it ([ADR 0357](adr/0357-a-device-pane.md)). The helper's `simulator.rs` calls
 Objective-C itself, the one place outside `oso-platform` that does: it holds a private framework's
 calls, which no other program of oso's is to have. It is built only with the crate's `helper` feature,
-and `crates/oso/tests/architecture` lists the bindings it may declare. These rules, and the allowed layers of
+and `crates/oso/tests/architecture` lists the bindings it may declare. The helper's `emulator.rs` has no
+binding and is built on any Unix ([ADR 0380](adr/0380-an-android-emulator-in-the-device-pane.md)). These rules, and the allowed layers of
 modules inside each crate, are listed in
 [`guardrails/layers.txt`](../../guardrails/layers.txt) and enforced by
 `crates/oso/tests/architecture`

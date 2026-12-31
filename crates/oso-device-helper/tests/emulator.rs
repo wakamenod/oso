@@ -1,0 +1,468 @@
+//! The helper with macOS's own curl and `lsof` and a stand-in for an Android emulator (ADR 0380, step 3): that
+//! curl takes the configuration, that the token gets there and to nobody else, and that pictures come back.
+//!
+//! Must not depend on: a real emulator, an SDK, or the person's folders.
+//!
+//! The stand-in is a copy of this program, called as an emulator is, which cargo's harness starts for
+//! its one ignored test. It writes an emulator's file into a home directory of the test's own, listens on
+//! 127.0.0.1 alone on a port that the system picks, or where a test says, and speaks just enough of HTTP/2 to one
+//! connection at a time. It ends when it is asked to, with the test, or after [`LIFE`].
+#![cfg(target_os = "macos")]
+#![expect(
+    clippy::disallowed_types,
+    reason = "stands in for an emulator, which listens on the loopback; no program of oso's has it"
+)]
+
+use std::fs::{self, Permissions};
+use std::io::{Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::os::fd::AsFd;
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use oso_device::channel::Channel;
+use oso_device::message::{Asked, Told};
+use oso_device_helper::emulator::{Curls, Times, open, short_run};
+use oso_device_helper::serve::serve;
+use oso_platform::control::ControlStream;
+use oso_platform::process::{Child, Executable, Sink, Source, Spawn, spawn};
+use oso_platform::shared_map::SharedMap;
+
+/// The most that anything here takes.
+const LONG: Duration = Duration::from_secs(60);
+
+/// How long the stand-in lives at most, and how long `off` waits for its end: never so long that the
+/// one could pass for the other.
+const LIFE: Duration = Duration::from_secs(180);
+const GOES: Duration = Duration::from_secs(20);
+
+/// Names the home directory to the stand-in.
+const HOME: &str = "OSO_TEST_EMULATOR_HOME";
+/// Where it listens, and the port that its file says, if a test says so. It listens nowhere at `none`.
+const PLACE: &str = "OSO_TEST_EMULATOR_PLACE";
+/// Where it listens otherwise: on 127.0.0.1, in the form that an emulator uses.
+const LOOPBACK: &str = "[::ffff:127.0.0.1]:0";
+const PORT: &str = "OSO_TEST_EMULATOR_PORT";
+const RUNNING: &str = "Library/Caches/TemporaryItems/avd/running";
+
+/// A token that HTTP/2's shorter spelling makes longer, so that it comes as it is.
+const TOKEN: &str = "~+~+~+~+~+~+~+~+~+~+~+~+~+~+~+~+";
+
+/// The size of the pictures, larger than one of HTTP/2's frames.
+const WIDTH: u32 = 100;
+const HEIGHT: u32 = 130;
+
+// --- The stand-in
+
+#[test]
+#[ignore = "the stand-in for an emulator, which the other test starts"]
+fn stand_in() {
+    let Some(home) = std::env::var_os(HOME).map(PathBuf::from) else {
+        return;
+    };
+    std::thread::spawn(|| {
+        std::thread::sleep(LIFE);
+        std::process::exit(1);
+    });
+    let place = std::env::var(PLACE).unwrap_or_else(|_| LOOPBACK.into());
+    let listener = (place != "none").then(|| TcpListener::bind(place).unwrap());
+    let port = std::env::var(PORT).unwrap_or_else(|_| {
+        let bound = listener.as_ref().unwrap().local_addr().unwrap();
+        bound.port().to_string()
+    });
+    let text = format!("avd.id=Stand_in\ngrpc.port={port}\ngrpc.token={TOKEN}\n");
+    let folder = home.join(RUNNING);
+    let file = folder.join(format!("pid_{}.ini", std::process::id()));
+    fs::write(folder.join("new"), text).unwrap();
+    fs::set_permissions(folder.join("new"), Permissions::from_mode(0o600)).unwrap();
+    fs::rename(folder.join("new"), &file).unwrap();
+    let Some(listener) = listener else {
+        return std::thread::sleep(LIFE);
+    };
+    for stream in listener.incoming() {
+        std::thread::spawn(|| answer(stream.unwrap()));
+    }
+}
+
+const DATA: u8 = 0;
+const HEADERS: u8 = 1;
+const SETTINGS: u8 = 4;
+/// Of data and headers: nothing comes after. Of settings: they are taken.
+const LAST: u8 = 1;
+const WHOLE_HEADERS: u8 = 4;
+
+fn frame(kind: u8, flags: u8, stream: u32, body: &[u8]) -> Vec<u8> {
+    let len = u32::try_from(body.len()).unwrap().to_be_bytes();
+    [&len[1..], &[kind, flags], &stream.to_be_bytes(), body].concat()
+}
+
+/// A header that is spelled out.
+fn header(name: &str, value: &str) -> Vec<u8> {
+    let part = |text: &str| [&[u8::try_from(text.len()).unwrap()], text.as_bytes()].concat();
+    [vec![0], part(name), part(value)].concat()
+}
+
+/// Waits until curl closed the connection. One that is closed while something of curl's is on its way is
+/// reset, and curl may then end with an error before it has read the answer.
+fn until_curl_goes(mut stream: TcpStream) {
+    stream.set_read_timeout(Some(LONG)).unwrap();
+    let _ = std::io::copy(&mut stream, &mut std::io::sink());
+}
+
+/// Answers the one call of a connection.
+fn answer(mut stream: TcpStream) {
+    let mut preface = [0; 24];
+    stream.read_exact(&mut preface).unwrap();
+    assert_eq!(&preface, b"PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n");
+    stream.write_all(&frame(SETTINGS, 0, 0, &[])).unwrap();
+    let (mut headers, mut asked) = (Vec::new(), Vec::new());
+    let call = loop {
+        let mut head = [0; 9];
+        stream.read_exact(&mut head).unwrap();
+        let [a, b, c, kind, flags, d, e, f, g] = head;
+        let mut body = vec![0; u32::from_be_bytes([0, a, b, c]) as usize];
+        stream.read_exact(&mut body).unwrap();
+        match kind {
+            SETTINGS if flags & LAST == 0 => {
+                stream.write_all(&frame(SETTINGS, LAST, 0, &[])).unwrap();
+            }
+            HEADERS => headers.extend(body),
+            DATA => asked.extend(body),
+            _ => {}
+        }
+        if matches!(kind, HEADERS | DATA) && flags & LAST != 0 {
+            break u32::from_be_bytes([d, e, f, g]);
+        }
+    };
+    // `:status: 200` is the number 8 of the names that everybody knows.
+    let begins = [vec![0x88], header("content-type", "application/grpc")].concat();
+    let named = format!("Bearer {TOKEN}");
+    if !headers
+        .windows(named.len())
+        .any(|at| at == named.as_bytes())
+    {
+        let refuses = [begins, header("grpc-status", "16")].concat();
+        let flags = LAST | WHOLE_HEADERS;
+        stream
+            .write_all(&frame(HEADERS, flags, call, &refuses))
+            .unwrap();
+        return until_curl_goes(stream);
+    }
+    stream
+        .write_all(&frame(HEADERS, WHOLE_HEADERS, call, &begins))
+        .unwrap();
+    let mut says = |message: &[u8]| {
+        let len = u32::try_from(message.len()).unwrap().to_be_bytes();
+        let framed = [&[0][..], &len, message].concat();
+        for part in framed.chunks(16_384) {
+            stream.write_all(&frame(DATA, 0, call, part)).unwrap();
+        }
+    };
+    match &asked[5..] {
+        // Its status: it has started.
+        [] => says(&[24, 1]),
+        // It is to shut down.
+        [8, 5] => says(&[]),
+        // Pictures, of which there are two.
+        _ => {
+            for shade in [1, 2] {
+                says(&picture(shade));
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            std::thread::sleep(LONG);
+        }
+    }
+    let ends = header("grpc-status", "0");
+    let flags = LAST | WHOLE_HEADERS;
+    stream
+        .write_all(&frame(HEADERS, flags, call, &ends))
+        .unwrap();
+    until_curl_goes(stream);
+    if asked[5..] == [8, 5] {
+        std::process::exit(0);
+    }
+}
+
+/// A picture that is all of one shade.
+fn picture(shade: u8) -> Vec<u8> {
+    let number = |field: u8, value: u32| {
+        // Two bytes hold every number here.
+        let [low, high] = [value & 0x7f | 0x80, value >> 7].map(|part| u8::try_from(part).unwrap());
+        [field, low, high]
+    };
+    let format = [number(3 << 3, WIDTH), number(4 << 3, HEIGHT)].concat();
+    let pixels = vec![shade; (WIDTH * HEIGHT * 3) as usize];
+    let len = u32::try_from(pixels.len()).unwrap();
+    let len = [len & 0x7f | 0x80, len >> 7 & 0x7f | 0x80, len >> 14]
+        .map(|part| u8::try_from(part).unwrap());
+    let begins = [&[1 << 3 | 2, 6][..], &format, &[4 << 3 | 2], &len].concat();
+    [begins, pixels].concat()
+}
+
+// --- The test
+
+/// The stand-in, and its home. Both go with it.
+struct Emulator {
+    home: PathBuf,
+    child: Child,
+}
+
+impl Emulator {
+    fn new(name: &str) -> Self {
+        Self::at(name, &[])
+    }
+
+    /// With more variables: where it listens, and what its file says.
+    fn at(name: &str, more: &[(&str, &str)]) -> Self {
+        let home = std::env::temp_dir().join(format!("oso-emulator-{}-{name}", std::process::id()));
+        let _ = fs::remove_dir_all(&home);
+        fs::create_dir_all(home.join(RUNNING)).unwrap();
+        fs::set_permissions(home.join(RUNNING), Permissions::from_mode(0o700)).unwrap();
+        let program = home.join("qemu-system-stand-in");
+        fs::copy(std::env::current_exe().unwrap(), &program).unwrap();
+        let args = ["--ignored", "--exact", "stand_in"].map(Into::into);
+        let more = more.iter().map(|(name, value)| (*name, value.as_ref()));
+        let set: Vec<_> = more.chain([(HOME, home.as_os_str())]).collect();
+        let child = spawn(&Spawn {
+            executable: &Executable::absolute(program).unwrap(),
+            args: &args,
+            cwd: None,
+            project: None,
+            inherit: &[],
+            stdin: Source::Closed,
+            stdout: Sink::Null,
+            stderr: Sink::Inherit,
+            own_process_group: false,
+            own_session: false,
+            set: &set,
+            terminal: None,
+            pass_fd: None,
+            args_logged: true,
+        })
+        .unwrap();
+        Self { home, child }
+    }
+
+    /// Until its file is there. macOS may take seconds to start a program that it sees for the first time.
+    fn wait_for_its_file(&self) {
+        let file = self.home.join(RUNNING);
+        let file = file.join(format!("pid_{}.ini", self.child.id()));
+        let until = Instant::now() + LONG;
+        while !file.exists() {
+            assert!(Instant::now() < until, "the stand-in did not start");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+}
+
+impl Drop for Emulator {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+        let _ = fs::remove_dir_all(&self.home);
+    }
+}
+
+/// macOS's own.
+fn macos_curls() -> Curls {
+    let program = |path: &str| Executable::absolute(path).unwrap();
+    Curls::new(program("/usr/bin/curl"), program("/usr/sbin/lsof"))
+}
+
+fn run(args: &[&str], home: &Path, curls: &Curls) -> (u8, String) {
+    run_within(LONG, args, home, curls)
+}
+
+fn run_within(appears: Duration, args: &[&str], home: &Path, curls: &Curls) -> (u8, String) {
+    let mut out = Vec::new();
+    let times = Times {
+        appears,
+        starts: LONG,
+        goes: GOES,
+        pace: Duration::from_millis(20),
+    };
+    let code = short_run(args, home, curls, times, &mut out);
+    (code, String::from_utf8(out).unwrap())
+}
+
+#[test]
+fn macos_own_curl_gets_an_emulators_pictures_and_ends_it() {
+    let mut emulator = Emulator::new("pictures");
+    let home = emulator.home.clone();
+    let curls = macos_curls();
+    assert_eq!(run(&["up", "Stand_in"], &home, &curls).0, 0);
+    let listed = run(&["list"], &home, &curls);
+    assert_eq!(listed, (0, "Stand_in\n".into()));
+
+    let (ours, theirs) = ControlStream::pair().unwrap();
+    let (its_home, its) = (home.clone(), curls.clone());
+    let helper = std::thread::spawn(move || {
+        let channel = Channel::new(theirs).unwrap();
+        serve(channel, move |news| open("Stand_in", &its_home, &its, news))
+    });
+    let oso = Channel::new(ours).unwrap();
+    let until = Instant::now() + LONG;
+    let told = || loop {
+        match oso.told(Some(until)).unwrap() {
+            Told::Hello { .. } | Told::Hands(false) => {}
+            told => return told,
+        }
+    };
+    let Told::Size(layout) = told() else {
+        panic!("no size")
+    };
+    assert_eq!((layout.width(), layout.height()), (WIDTH, HEIGHT));
+    let map = SharedMap::create(layout.memory_len()).unwrap();
+    let len = u32::try_from(map.len()).unwrap();
+    oso.give_memory(len, map.as_fd()).unwrap();
+    let mut frame = Vec::new();
+    loop {
+        let Told::Frame { place } = told() else {
+            panic!("no frame")
+        };
+        let start = layout.start_of(place).unwrap();
+        map.copy_out(start, layout.frame_len(), &mut frame).unwrap();
+        oso.ask(Asked::Free { place }).unwrap();
+        // The first may have been passed over.
+        assert!(matches!(frame[..4], [1, 1, 1, 255] | [2, 2, 2, 255]));
+        if frame[0] == 2 {
+            break;
+        }
+    }
+    let last = layout.stride() as usize * (HEIGHT as usize - 1) + WIDTH as usize * 4 - 4;
+    assert_eq!(frame[last..last + 4], [2, 2, 2, 255]);
+    drop(oso);
+    helper.join().unwrap().unwrap();
+
+    assert_eq!(run(&["off", "Stand_in"], &home, &curls).0, 0);
+    assert!(emulator.child.wait().unwrap().success());
+    assert_eq!(run(&["off", "Stand_in"], &home, &curls).0, 3);
+}
+
+#[test]
+fn a_wrong_token_is_refused_by_the_stand_in() {
+    let mut emulator = Emulator::new("refuses");
+    let home = &emulator.home;
+    let curls = macos_curls();
+    assert_eq!(run(&["up", "Stand_in"], home, &curls).0, 0);
+    let file = home
+        .join(RUNNING)
+        .join(format!("pid_{}.ini", emulator.child.id()));
+    let text = fs::read_to_string(&file).unwrap();
+    fs::write(&file, text.replace(TOKEN, "another")).unwrap();
+    let refused = run(&["off", "Stand_in"], home, &curls).0;
+    assert_eq!(refused, 5, "the refusal did not arrive as one");
+    assert!(emulator.child.try_wait().unwrap().is_none(), "it runs on");
+}
+
+/// What another program keeps of each call, before what the caller says.
+const CALLED: &[u8] = b"called;";
+
+/// Another program at a port of 127.0.0.1, which keeps what comes to it.
+struct Stranger {
+    port: u16,
+    heard: Arc<Mutex<Vec<u8>>>,
+}
+
+impl Stranger {
+    fn new() -> Self {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let heard = Arc::<Mutex<Vec<u8>>>::default();
+        let keeps = heard.clone();
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let (mut stream, mut some) = (stream.unwrap(), [0; 4096]);
+                keeps.lock().unwrap().extend(CALLED);
+                while let Ok(len @ 1..) = stream.read(&mut some) {
+                    keeps.lock().unwrap().extend(&some[..len]);
+                }
+            }
+        });
+        Self { port, heard }
+    }
+
+    /// It heard nothing of `what` since the last time. A call of the test's own shows that it listens.
+    fn heard_nothing_of(&self, what: &str) {
+        let own = "the test's own";
+        let mut calls = TcpStream::connect(("127.0.0.1", self.port)).unwrap();
+        calls.write_all(own.as_bytes()).unwrap();
+        drop(calls);
+        let until = Instant::now() + LONG;
+        loop {
+            let mut heard = self.heard.lock().unwrap();
+            if heard.ends_with(own.as_bytes()) {
+                let before = heard.len() - own.len() - CALLED.len();
+                assert_eq!(before, 0, "another program heard so many bytes of {what}");
+                return heard.clear();
+            }
+            drop(heard);
+            assert!(Instant::now() < until, "it does not listen");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+}
+
+/// What oso is told first of the pictures.
+fn shows(home: &Path, curls: &Curls) -> Told {
+    let (ours, theirs) = ControlStream::pair().unwrap();
+    // As the program does: no curl is left that would hold the other end.
+    let ends = curls.at_the_end();
+    let (home, curls) = (home.to_owned(), curls.clone());
+    let helper = std::thread::spawn(move || {
+        let channel = Channel::new(theirs).unwrap();
+        serve(channel, move |news| open("Stand_in", &home, &curls, news))
+    });
+    let oso = Channel::new(ours).unwrap();
+    let until = Instant::now() + LONG;
+    let told = loop {
+        match oso.told(Some(until)).unwrap() {
+            Told::Hello { .. } | Told::Hands(false) => {}
+            told => break told,
+        }
+    };
+    drop(oso);
+    let _ = helper.join().unwrap();
+    drop(ends);
+    told
+}
+
+/// `up`, `off` and the pictures find no way in to `emulator`, and `stranger` hears nothing of it.
+fn hears_nothing(stranger: &Stranger, emulator: &mut Emulator) {
+    let (home, curls) = (emulator.home.clone(), macos_curls());
+    emulator.wait_for_its_file();
+    let up = run_within(Duration::from_secs(5), &["up", "Stand_in"], &home, &curls);
+    stranger.heard_nothing_of("`up`");
+    let off = run(&["off", "Stand_in"], &home, &curls);
+    stranger.heard_nothing_of("`off`");
+    let shows = shows(&home, &curls);
+    stranger.heard_nothing_of("the pictures");
+    assert_eq!((up.0, off.0), (6, 6));
+    let Told::Failed(why) = shows else {
+        panic!("{shows:?}")
+    };
+    assert!(
+        why.as_str().contains("the emulator's port"),
+        "{}",
+        why.as_str()
+    );
+    assert!(emulator.child.try_wait().unwrap().is_none(), "it runs on");
+}
+
+#[test]
+fn a_program_that_has_the_port_first_hears_nothing() {
+    let stranger = Stranger::new();
+    let place = format!("[::1]:{}", stranger.port);
+    let mut emulator = Emulator::at("elsewhere", &[(PLACE, &place)]);
+    hears_nothing(&stranger, &mut emulator);
+}
+
+#[test]
+fn a_program_at_the_port_of_an_emulator_that_does_not_listen_hears_nothing() {
+    let stranger = Stranger::new();
+    let port = stranger.port.to_string();
+    let mut emulator = Emulator::at("nowhere", &[(PLACE, "none"), (PORT, &port)]);
+    hears_nothing(&stranger, &mut emulator);
+}

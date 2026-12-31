@@ -1211,6 +1211,25 @@ features beyond the browser (T11).
   The last frame stays in oso's memory until the device's buffer is gone or a newer picture comes. It is
   never written to disk, and the device's window is painted over in the picture agents may get, as with a
   still. What the helper gives as a reason is cleaned and cut before the echo area shows it.
+- **An Android emulator's interface** ([ADR 0380](adr/0380-an-android-emulator-in-the-device-pane.md), step 3): the device
+  helper, and never oso itself, speaks to an emulator that runs, by runs of `/usr/bin/curl`. No oso starts the
+  helper for one yet. It finds an emulator by the file that the emulator writes into
+  `~/Library/Caches/TemporaryItems/avd/running`, opened with no link followed. The folder and the file must
+  belong to the owner of the home directory and be writable by nobody else. The process named must run, must
+  have begun before the file was written, and its program must be called `qemu-system-…`: a program that
+  the person runs could take that name, and would then get only the token it wrote itself. The address is
+  `127.0.0.1` with the file's port, with no proxy, no redirect and no other protocol. The token goes to curl in
+  its configuration, through a pipe, so it is in no argument, variable, file, log or message. **Before each curl,
+  `/usr/sbin/lsof` must say that the emulator's own process listens on `127.0.0.1` at that port** (`found/reached.rs`):
+  an emulator whose port is taken there opens it on `[::1]` alone. It is asked of that one process and port, with
+  the base variables, 5 s and 4 KiB. No line for that address, an error or a late answer means no call, and only that look
+  gives the token to the configuration. What is left is the moment between the look and curl's connection: if the emulator
+  ends in it and another program takes the port, that program gets the token of an emulator that has ended. curl reads no
+  `.curlrc` and gets the base variables. What it sends back is taken as anybody's: a picture has at most 4,096
+  pixels a side and as many bytes as its size says, any other answer 64 KiB, and lengths are checked before
+  there is room for them. Of curl's words only the interface's status is read. At most two curls run at a time, and
+  the helper ends them and `lsof` at each end of its own. If the helper is killed, a curl goes on until it next writes or the emulator ends.
+  The helper asks for three things: the state, the pictures and, for `off`, a shutdown. It never signals an emulator.
 - **Touching a device** (ADR 0357, step 3): the person's mouse, wheel and two commands (`Reach::Person`) reach
   a live device through the helper's channel, as a point of its screen or one of two buttons. Only a device
   whose window shows it live is touched, and nothing is touched while oso has not the focus or a prompt is
