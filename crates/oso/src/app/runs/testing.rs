@@ -102,8 +102,8 @@ type Known<'a> = (
 
 /// The tests asked for, as their thread takes them.
 enum Wanted {
-    /// This one, with the line that it starts on, from 1.
-    One(NamedTest, usize),
+    /// This one, with the line that it starts on, from 1, and its number in its group where alcotest could run it alone.
+    One(NamedTest, usize, Option<usize>),
     File(Vec<NamedTest>),
     All,
 }
@@ -155,9 +155,11 @@ impl App {
                         }
                         break 'wanted Wanted::File(tests);
                     };
+                    let number = (path.as_deref().filter(|path| ocaml::is_ocaml(path)))
+                        .and_then(|_| ocaml::alone::number(&tests, at, text));
                     let test = tests.swap_remove(at);
                     let line = text.offset_to_point(test.range.start).row + 1;
-                    Wanted::One(test, line)
+                    Wanted::One(test, line, number)
                 }
             }
         };
@@ -344,14 +346,14 @@ fn found(
 ) -> Result<Vec<Row>, Not> {
     let real = root.canonicalize().map_err(|_| Not::Package)?;
     let which = match wanted {
-        Wanted::One(test, _) => Which::One(test),
+        Wanted::One(test, ..) => Which::One(test),
         Wanted::File(tests) => Which::File(tests),
         Wanted::All => Which::All,
     };
     let there = |path: &Path| inside(path, &real).is_some_and(|path| path.is_file());
     let unnamed =
         |test: &NamedTest| test.name.is_empty() || test.modules.iter().any(String::is_empty);
-    let no_name = matches!(wanted, Wanted::One(test, _) if unnamed(test));
+    let no_name = matches!(wanted, Wanted::One(test, ..) if unnamed(test));
     // dune runs a test's whole file, whatever its name.
     if no_name && !ocaml::is_ocaml(file) {
         return Err(if has_tests(file) {
@@ -366,9 +368,9 @@ fn found(
         return Ok(vec![row]);
     }
     let is_of = |end: &str| file.extension().is_some_and(|of| of == end);
-    let line = match wanted {
-        Wanted::One(_, line) => *line,
-        Wanted::File(_) | Wanted::All => 0,
+    let (line, number) = match wanted {
+        Wanted::One(_, line, number) => (*line, *number),
+        Wanted::File(_) | Wanted::All => (0, None),
     };
     let of_python = || python::command(root, &real, file, which, trusted);
     let of_node = || node::command(root, &real, file, which);
@@ -382,7 +384,7 @@ fn found(
     };
     let is_cmake = || cmake::is_project(root, &real, file);
     let of_haskell = || haskell::command(root, &real, file, which);
-    let of_ocaml = || ocaml::command(root, &real, file, which);
+    let of_ocaml = || ocaml::command(root, &real, file, (which, number));
     let (command, tests) = match test_command(root, file, which, &there) {
         _ if is_of("py") => of_python()?,
         _ if is_of("rb") => of_ruby()?,
@@ -437,7 +439,7 @@ fn java(
 /// The one test that `wanted` is, as `tool` says it.
 fn one_of(wanted: &Wanted, tool: Option<&TestTool>) -> Option<String> {
     match wanted {
-        Wanted::One(test, _) => {
+        Wanted::One(test, ..) => {
             let alone = tool.filter(|tool| **tool != TestTool::Dune);
             alone.map(|tool| named(test, tool))
         }

@@ -66,7 +66,7 @@ mod maven;
 mod moved;
 mod named;
 mod node;
-pub(super) mod ocaml;
+mod ocaml;
 mod offered;
 mod on_save;
 mod own;

@@ -153,3 +153,49 @@ File "inline_bad/inline_bad.ml", line 4, characters 0-55:
 4 | module%test Group = struct let%test "inner" = false end
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: value expected
+### one fails
+Testing `lib'.
+This run has ID `FH1ND6ZL'.
+
+  [SKIP]        add              0   passes.
+  [FAIL]        add              1   no place.
+  [SKIP]        add              2   with a place.
+  [SKIP]        a.b (c)          0   raises.
+  [SKIP]        a.b (c)          1   skips.
+  [SKIP]        a.b (c)          2   says much.
+
+┌───┐
+│ [FAIL]        add              1   no place. │
+└───┘
+File "alco_bad/alco_bad.ml", line 1, character 18:
+FAIL sum
+
+   Expected: `5'
+   Received: `4'
+
+Raised at Alcotest_engine__Test.check in file "src/alcotest-engine/test.ml", lines 197-207, characters 4-19
+Called from Alcotest_engine__Core.Make.protect_test.(fun) in file "src/alcotest-engine/core.ml", line 414, characters 17-23
+Called from Alcotest_engine__Monad.Identity.catch in file "src/alcotest-engine/monad.ml", line 24, characters 31-35
+
+Logs saved to `/w/_build/_tests/run/lib/20261231-FH1ND6ZL/add.001.output'.
+ ───
+
+Full test results in `/w/_build/_tests/run/lib/20261231-FH1ND6ZL'.
+1 failure! in 0.000s. 1 test run.
+### one passes
+Testing `lib'.
+This run has ID `S5FJJDQ4'.
+
+  [OK]          add              0   passes.
+  [SKIP]        add              1   no place.
+  [SKIP]        add              2   with a place.
+  [SKIP]        a.b (c)          0   raises.
+  [SKIP]        a.b (c)          1   skips.
+  [SKIP]        a.b (c)          2   says much.
+
+Full test results in `/w/_build/_tests/run/lib/20261231-S5FJJDQ4'.
+Test Successful in 0.000s. 1 test run.
+### no such one
+Invalid request (no tests to run, filter skipped everything)!
+Testing `lib'.
+This run has ID `58DMJU6Q'.
