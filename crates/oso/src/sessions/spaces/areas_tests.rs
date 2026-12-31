@@ -7,7 +7,7 @@ use oso_core::buffer::{Buffer, BufferId};
 use oso_core::editor::{Editor, SCRATCH};
 
 use super::super::tests::{add, editor};
-use super::super::{AreaSide, Spaces};
+use super::super::{AreaSide, Own, Spaces};
 
 fn page(editor: &mut Editor, name: &str) -> BufferId {
     let buffer = editor.add_page_buffer(name);
@@ -285,6 +285,28 @@ fn a_space_is_away_while_open_and_not_in_front_spaces_off_too() {
     assert_eq!(spaces.away_side(one), Some(side(&spaces, one)));
     assert_eq!(spaces.away_side(two), Some(side(&spaces, two)));
     assert_eq!(spaces.away_side(three), None, "closed");
+}
+
+/// A session in no space has the windows and the area of spaces off (ADR 0194).
+#[test]
+fn the_plain_side_is_away_while_a_space_is_in_front_and_keeps_a_page_shown_there() {
+    let mut editor = editor();
+    let scratch = editor.add_buffer(Buffer::new(SCRATCH));
+    let mut spaces = Spaces::default();
+    let one = add(&mut spaces, "/src/one");
+    spaces.adopt(one);
+    let side = spaces.away_side(Own::Plain).unwrap();
+    assert_eq!(side, AreaSide::Plain);
+    let buffer = editor.add_page_buffer("*web: a*");
+    assert!(spaces.place_page_away(&mut editor, side, buffer).is_some());
+    assert!(!editor.area_shown(), "the space's area stays empty");
+    spaces.turn_off(&mut editor, scratch).unwrap();
+    assert_eq!(area(&editor), ["*web: a*"]);
+    assert_eq!(spaces.away_side(Own::Plain), None, "at home, spaces off");
+    spaces.turn_on(&mut editor, scratch).unwrap();
+    spaces.enter_none(&mut editor, scratch).unwrap();
+    assert_eq!(spaces.away_side(Own::Plain), None, "at home, none in front");
+    assert!(spaces.away_side(one).is_some(), "and the space is away");
 }
 
 #[test]

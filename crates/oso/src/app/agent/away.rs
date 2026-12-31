@@ -1,6 +1,7 @@
-//! What the agent channel does for a hosted session whose space is open and not in front
-//! (ADR 0292): its `open` and the commands it runs act on that space's tree, put in the frame
-//! for a visit within the event ([`crate::sessions::spaces::visit`]); its `state` and `screen`
+//! What the agent channel does for a hosted session whose own windows are not in front (ADR 0292):
+//! an open space's, or those of spaces off for a session in no space (ADR 0194). Its `open` and
+//! the commands it runs act on that tree, put in the frame for a visit within the event
+//! ([`crate::sessions::spaces::visit`]); its `state` and `screen`
 //! read that tree, `screen` by `sight`'s rule as in front, and so do `text` of the region and
 //! `diagnostics` with no buffer named; its `screenshot` is refused; and the front, as the person
 //! sees it, stays as it was.
@@ -28,6 +29,8 @@ use super::super::shell::Loop;
 use crate::channel::protocol::Arg;
 use crate::channel::{Connection, Reply};
 use crate::dispatch::Given;
+use crate::sessions::list::NO_SPACE;
+use crate::sessions::spaces::Own;
 use crate::sessions::spaces::beside::show_beside_session;
 
 /// The commands a session whose space is away may run there, sorted: each acts on the space's
@@ -163,11 +166,33 @@ const OPENED_AWAY: &str = "your session's space is not in front: the file is sho
                            space, its window selected there, and what you run next acts on it; \
                            the person sees it on going to that space";
 
+/// The same where its session is in no space: its own windows are those of spaces off.
+const OPENED_IN_NONE: &str = "your session is in no space, and its windows are not in front: the \
+                              file is shown there, its window selected, and what you run next \
+                              acts on it; the person sees it on showing your session";
+
+/// Why an agent whose session is in no space gets no picture while a space is in front.
+const PICTURE_IN_NONE: &str = "your session is in no space, and its windows are not in front: a \
+                               picture shows only what is in front; read them with state or text";
+
 /// What the agent hears of a visit that could not be made.
 const NO_VISIT: &str = "your session's space cannot be reached now; try again in a moment";
 
-/// What the agent hears of a command it may not run while its space is away, spaces `off` or on.
-fn refused(name: &str, space: &str, off: bool) -> String {
+/// What a session's own windows are called: those of its space, or of none.
+fn called(space: Option<&str>) -> String {
+    space.map_or_else(|| NO_SPACE.to_owned(), |space| format!("space {space}"))
+}
+
+/// What the agent hears of a command it may not run while its space is away, spaces `off` or on;
+/// `space` is none for a session in no space.
+fn refused(name: &str, space: Option<&str>, off: bool) -> String {
+    let Some(space) = space else {
+        return format!(
+            "your session is in no space, and {name} runs only while its windows are in front: it \
+             may ask the person, start work that shows later, or act on the frame or the browser \
+             area; use `open` for files, or ask the person to show your session"
+        );
+    };
     let on = if off { " and turn spaces on" } else { "" };
     format!(
         "{name} runs only while space {space} is in front: it may ask the person, start work \
@@ -177,12 +202,12 @@ fn refused(name: &str, space: &str, off: bool) -> String {
 }
 
 impl App {
-    /// The space `connection`'s session is in, while it is away (ADR 0253, ADR 0292).
-    pub(super) fn away_space(&self, connection: Connection) -> Option<usize> {
-        self.session_space_away(connection).map(|(_, at)| at)
+    /// Whose windows `connection`'s session has, while they are away (ADR 0253, ADR 0292).
+    pub(super) fn away_space(&self, connection: Connection) -> Option<Own> {
+        self.session_space_away(connection).map(|(_, own)| own)
     }
 
-    /// The space `connection`'s session is in, while it is away, if the command `name` may run
+    /// Whose windows `connection`'s session has, while they are away, if the command `name` may run
     /// there (ADR 0292).
     ///
     /// # Errors
@@ -192,35 +217,41 @@ impl App {
         &mut self,
         connection: Connection,
         name: &str,
-    ) -> Result<Option<usize>, String> {
-        let Some(at) = self.away_space(connection) else {
+    ) -> Result<Option<Own>, String> {
+        let Some(own) = self.away_space(connection) else {
             return Ok(None);
         };
         if AWAY.binary_search(&name).is_ok() {
-            return Ok(Some(at));
+            return Ok(Some(own));
         }
         self.agent_log(&format!("run: refused: {name} away"));
         Err(refused(
             name,
-            &self.away_label(at),
+            self.away_label(own).as_deref(),
             self.watch.spaces().is_off(),
         ))
     }
 
-    /// Space `at`'s name, as the echo area and a reply say it.
-    fn away_label(&self, at: usize) -> String {
-        crate::git::printable(&self.space_label(at), MOST_NAMED)
+    /// The name of `own`'s space, as the echo area and a reply say it; none for no space.
+    fn away_label(&self, own: Own) -> Option<String> {
+        match own {
+            Own::Space(at) => Some(crate::git::printable(&self.space_label(at), MOST_NAMED)),
+            Own::Plain => None,
+        }
     }
 
-    /// Runs `work` with space `at`'s tree in the frame, then puts the front back: what `work`
+    /// Runs `work` with `own`'s tree in the frame, then puts the front back: what `work`
     /// gives, and what was said in the echo area meanwhile, which the person does not see.
     fn in_space_away<R>(
         &mut self,
-        at: usize,
+        own: Own,
         work: impl FnOnce(&mut Self) -> R,
     ) -> Result<(R, Option<String>), &'static str> {
+        if own == Own::Plain {
+            self.ready_plain_windows();
+        }
         let kept = self.editor.keep_echo();
-        let visit = match (self.watch.spaces_mut()).visit(&mut self.editor, at) {
+        let visit = match (self.watch.spaces_mut()).visit(&mut self.editor, own) {
             Ok(visit) => visit,
             Err(_) => {
                 let _ = self.editor.put_back_echo(kept);
@@ -245,27 +276,28 @@ impl App {
         &mut self,
         event_loop: &Loop<'_>,
         connection: Connection,
-        away: Option<usize>,
+        away: Option<Own>,
         (name, arg, reach): (&str, Option<&Arg>, Reach),
     ) -> (Reply, Vec<BufferId>) {
         match away {
-            Some(at) => self.agent_run_away(event_loop, connection, at, (name, arg, reach)),
+            Some(own) => self.agent_run_away(event_loop, connection, own, (name, arg, reach)),
             None => self.agent_run_now(event_loop, connection, name, arg, reach),
         }
     }
 
-    /// Runs the command `name` for `connection` in its space `at`, away, as
+    /// Runs the command `name` for `connection` in `own`'s windows, away, as
     /// [`App::agent_run_now`] runs one in front. Returns the reply, and the buffers whose saves
     /// it started.
     fn agent_run_away(
         &mut self,
         event_loop: &Loop<'_>,
         connection: Connection,
-        at: usize,
+        own: Own,
         (name, arg, reach): (&str, Option<&Arg>, Reach),
     ) -> (Reply, Vec<BufferId>) {
-        let space = self.away_label(at);
-        let ran = self.in_space_away(at, |app| {
+        let space = self.away_label(own);
+        let place = called(space.as_deref());
+        let ran = self.in_space_away(own, |app| {
             if app.editor.shows_secret() {
                 let why = "a buffer that may hold secrets is shown in your space; ask the person";
                 return (Err(why.to_owned()), Vec::new());
@@ -281,7 +313,7 @@ impl App {
                 app.editor.withdraw_agent_question(id);
             }
             if app.editor.prompts().len() > asked || !parked.is_empty() {
-                let why = format!("{name} asks the person, which needs space {space} in front");
+                let why = format!("{name} asks the person, which needs {place} in front");
                 return (Err(why), Vec::new());
             }
             ran
@@ -290,7 +322,7 @@ impl App {
             Ok(ran) => ran,
             Err(why) => return (Err(why.to_owned()), Vec::new()),
         };
-        self.agent_log(&format!("run {name} in space {space}: done away"));
+        self.agent_log(&format!("run {name} in {place}: done away"));
         let reply = reply.map(|mut answer| {
             answer["space"] = json!(space);
             answer["in_front"] = json!(false);
@@ -311,11 +343,11 @@ impl App {
         connection: Connection,
         read: impl FnOnce(&mut Self) -> Reply,
     ) -> Reply {
-        let Some(at) = self.away_space(connection) else {
+        let Some(own) = self.away_space(connection) else {
             return read(self);
         };
-        let space = self.away_label(at);
-        let (read, _) = self.in_space_away(at, read)?;
+        let space = self.away_label(own);
+        let (read, _) = self.in_space_away(own, read)?;
         read.map(|mut value| {
             value["space"] = json!(space);
             value["in_front"] = json!(false);
@@ -332,7 +364,7 @@ impl App {
         read: impl FnOnce(&mut Self) -> Result<R, String>,
     ) -> Result<R, String> {
         match self.away_space(connection).filter(|_| selected) {
-            Some(at) => self.in_space_away(at, read)?.0,
+            Some(own) => self.in_space_away(own, read)?.0,
             None => read(self),
         }
     }
@@ -347,8 +379,11 @@ impl App {
     /// text alone.
     pub(super) fn agent_screen_for(&mut self, connection: Connection) -> Reply {
         let mut screen = self.agent_read_for(connection, Self::agent_screen)?;
-        if let (Some(space), Some(text)) = (screen["space"].as_str(), screen["text"].as_str()) {
-            let text = format!("space {space}, not in front: its own windows\n{text}");
+        if screen["in_front"] == false
+            && let Some(text) = screen["text"].as_str()
+        {
+            let place = called(screen["space"].as_str());
+            let text = format!("{place}, not in front: its own windows\n{text}");
             screen["text"] = json!(text);
         }
         Ok(screen)
@@ -356,24 +391,33 @@ impl App {
 
     /// Why `connection` may not have a picture of the window, if it may not: its space is away.
     pub(super) fn picture_away(&self, connection: Connection) -> Option<String> {
-        let at = self.away_space(connection)?;
-        let space = self.away_label(at);
+        let own = self.away_space(connection)?;
+        let Some(space) = self.away_label(own) else {
+            return Some(PICTURE_IN_NONE.to_owned());
+        };
         Some(format!(
             "your session's space {space} is not in front: a picture shows only the space in \
              front; read it with state or text"
         ))
     }
 
-    /// Shows `buffer`, a file the channel opened and judged, in space `at`, which is away,
-    /// beside its session and at `line`, and replies (ADR 0292).
+    /// Shows `buffer`, a file the channel opened and judged for `connection`, in the windows of
+    /// `own`, which are away, beside its session and at `line`, and replies (ADR 0292).
     pub(super) fn open_in_space(
         &mut self,
-        at: usize,
+        connection: Connection,
+        own: Own,
         buffer: BufferId,
         line: Option<usize>,
     ) -> Reply {
-        let lead = self.switch_session_buffer(at);
-        let shown = self.in_space_away(at, |app| {
+        let lead = match own {
+            Own::Space(at) => self.switch_session_buffer(at),
+            // What shows it is its own row, not a space's.
+            Own::Plain => (self.hosting.table().by_connection(connection))
+                .and_then(|session| session.buffer)
+                .filter(|&id| self.editor.buffer(id).is_some()),
+        };
+        let shown = self.in_space_away(own, |app| {
             let table = app.hosting.table();
             let is_session = |id: BufferId| table.by_buffer(id).is_some();
             show_beside_session(&mut app.editor, buffer, lead, is_session);
@@ -393,11 +437,12 @@ impl App {
         }
         let name = (self.editor.buffer(buffer)).map(|b| b.name().to_owned());
         let shown_name = crate::git::printable(name.as_deref().unwrap_or(""), MOST_NAMED);
-        let space = self.away_label(at);
+        let space = self.away_label(own);
+        let place = called(space.as_deref());
         let way = self.way_to_spaces();
         self.editor
-            .message(format!("Opened {shown_name} in space {space}{way}"));
-        self.agent_log(&format!("open {shown_name}: ok, in space {space}"));
+            .message(format!("Opened {shown_name} in {place}{way}"));
+        self.agent_log(&format!("open {shown_name}: ok, in {place}"));
         // What opening it would have started waits for the person, as for a file shown in
         // front (ADR 0118, Q6).
         self.starting.ask();
@@ -407,7 +452,7 @@ impl App {
             "name": name,
             "space": space,
             "shown": false,
-            "note": OPENED_AWAY,
+            "note": if space.is_some() { OPENED_AWAY } else { OPENED_IN_NONE },
         });
         if let Some(note) = self.waits_note(buffer, false) {
             reply["waits"] = json!(note);

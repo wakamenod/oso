@@ -46,6 +46,7 @@ fn at(directory: &str, base: Base, session: Option<u64>) -> Option<RowPlace> {
         base,
         session,
         space: None,
+        no_space: false,
     })
 }
 
@@ -123,4 +124,17 @@ fn a_group_s_row_has_no_place() {
     for group in [Group::Other, Group::Archived, Group::State(0)] {
         assert_eq!(place(&Line::Header(group.clone())), None, "{group:?}");
     }
+}
+
+/// `c` there starts in the folder, and `w` a worktree of its repository where a space shows it.
+#[test]
+fn a_folder_of_sessions_in_no_space_is_itself_and_in_none() {
+    let notes = place(&Line::Folder("/u/ann/notes".into())).unwrap();
+    assert_eq!(notes.directory, Path::new("/u/ann/notes"));
+    assert!(notes.no_space && notes.space.is_none() && notes.repo().is_err());
+    let inside = place(&Line::Folder("/p/oso/crates".into())).unwrap();
+    assert_eq!(inside.directory, Path::new("/p/oso/crates"));
+    assert_eq!(inside.repo(), Ok(Path::new("/p/oso")));
+    assert!(inside.no_space && inside.space.is_none());
+    assert_eq!(place(&Line::NoSpace), None);
 }

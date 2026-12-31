@@ -23,21 +23,17 @@ use super::Echo;
 use super::pages::Page;
 use super::pixels::points;
 use super::sites::Label;
-use crate::sessions::spaces::AreaSide;
+use crate::sessions::list::NO_SPACE;
+use crate::sessions::spaces::{AreaSide, Own};
 
 /// The most pages a session opened away kept open past `[browser] hidden_pages` until seen.
 pub(super) const MOST_UNSEEN: usize = 8;
 
 impl App {
-    /// Opens `address` in a new page buffer of `side`'s, the space at `at`, placed in its area
+    /// Opens `address` in a new page buffer of `side`'s, a space or no space, placed in its area
     /// away, unseen, if it is an `http:` or `https:` address of at most 2 KiB that a page may
     /// open; the echo area says its host and the space. Whether a page buffer opened.
-    pub(super) fn open_page_in_space(
-        &mut self,
-        address: String,
-        side: AreaSide,
-        at: usize,
-    ) -> bool {
+    pub(super) fn open_page_in_space(&mut self, address: String, side: AreaSide, own: Own) -> bool {
         let mut echo = Echo::Shown;
         if !self.left_for_a_page(&address, echo) {
             return false;
@@ -63,14 +59,22 @@ impl App {
             }
             Some(oso_core::editor::Placed::New(_)) | None => Label::default(),
         };
-        let space = super::names::one_line(&self.space_label(at));
+        let place = self.place_called(own);
         let said = (Label::default().say("Opened ").site(&host))
-            .say(&format!(" in space {space}"))
+            .say(&format!(" in {place}"))
             .then(&note)
             .say(&self.way_to_spaces());
         self.echo_as(echo, self.noticed(&said));
         self.request_redraw();
         true
+    }
+
+    /// Where a page shown away went, in words: its space, or no space.
+    pub(super) fn place_called(&self, own: Own) -> String {
+        match own {
+            Own::Space(at) => format!("space {}", super::names::one_line(&self.space_label(at))),
+            Own::Plain => NO_SPACE.to_owned(),
+        }
     }
 
     /// After the pages are placed: a page opened away and shown since is seen; one not shown

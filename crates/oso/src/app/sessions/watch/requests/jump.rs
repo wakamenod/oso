@@ -2,7 +2,7 @@
 //! orchestrator shown, else the first session its section of `*Spaces*` lists that has a
 //! terminal; with neither, its windows as it left them. A session another space holds, as an
 //! orchestrator whose record names no space may, is not shown: that would leave the space asked
-//! for.
+//! for. And the switch itself, which keeps what the space left showed.
 //!
 //! Must not depend on: how a frame is drawn, or key presses.
 
@@ -10,8 +10,10 @@ use std::time::Instant;
 
 use oso_core::buffer::BufferId;
 
+use super::{PROMPT_OPEN, tree_buffer};
 use crate::app::App;
 use crate::sessions::list::Key;
+use crate::sessions::spaces::Refused;
 use crate::sessions::worker::SessionKey;
 
 impl App {
@@ -27,6 +29,39 @@ impl App {
         }
         if let Some(key) = self.switch_session(at) {
             self.show_session(key);
+        }
+    }
+
+    /// Switches to space `at`, keeping the file buffer shown last in the space left. Nothing
+    /// while spaces are off (ADR 0194): what asked shows its buffer in the frame's tree.
+    pub(in crate::app) fn enter_space(&mut self, at: usize) {
+        if self.watch.spaces.is_off() {
+            return;
+        }
+        // The review layout leaving the frame keeps its state (ADR 0184).
+        self.keep_review_layout_state();
+        self.note_space_left();
+        self.fill_first_entry(at);
+        if self.watch.spaces.enter(&mut self.editor, at) == Err(Refused) {
+            self.editor.message(PROMPT_OPEN);
+        }
+        // The modeline names the space in front (ADR 0159), and the space prompts' lists are its
+        // or begin with it.
+        self.sessions_touched();
+    }
+
+    /// The space in front, as the frame's tree leaves it, keeps the session or the file buffer
+    /// the tree's window shows, for its next first entry.
+    pub(in crate::app) fn note_space_left(&mut self) {
+        let shown = tree_buffer(&mut self.editor);
+        let is_session = self.hosting.table().by_buffer(shown).is_some();
+        if let Some(from) = self.watch.spaces.current() {
+            let (session, file) = if is_session {
+                (Some(shown), None)
+            } else {
+                (None, Some(shown))
+            };
+            self.watch.spaces.showed(from, session, file);
         }
     }
 

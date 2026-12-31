@@ -141,6 +141,7 @@ impl App {
         self.hosting.parents.remove(&token);
         self.hosting.origins.remove(&token);
         self.hosting.models.remove(&token);
+        self.hosting.spaces.belongs.remove(&token);
         if let Some(begin) = begin {
             self.ask_shared(begin, kept);
         }

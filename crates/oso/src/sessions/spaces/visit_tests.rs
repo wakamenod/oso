@@ -4,11 +4,12 @@
 //! Must not depend on: `app` or `dispatch`; these drive an editor alone, with no window.
 
 use oso_core::buffer::Buffer;
+use oso_core::editor::SCRATCH;
 use oso_core::frame::Way;
 
-use super::super::Spaces;
 use super::super::beside::tests::{layout, two_spaces};
 use super::super::tests::{add, editor, shown};
+use super::super::{Own, Spaces};
 
 #[test]
 fn a_visit_keeps_what_it_did_in_the_space_and_gives_the_front_back_as_it_was() {
@@ -76,4 +77,31 @@ fn a_prompt_the_visit_opened_is_closed_before_the_front_comes_back() {
     spaces.end_visit(&mut editor, visit);
     assert!(editor.prompt().is_none());
     assert_eq!(layout(&editor), before);
+}
+
+/// The agent of a session in no space, with a space in front (ADR 0194, ADR 0292).
+#[test]
+fn the_windows_of_spaces_off_are_visited_while_a_space_is_in_front() {
+    let mut editor = editor();
+    let (mut spaces, one, _, _) = two_spaces(&mut editor);
+    let scratch = editor.add_buffer(Buffer::new(SCRATCH));
+    let notes = editor.add_buffer(Buffer::from_text("notes.md", "n"));
+    let before = (layout(&editor), editor.buffers_by_recency());
+    assert!(spaces.visit(&mut editor, Own::Plain).is_err(), "none yet");
+    spaces.ready_plain(&mut editor, scratch);
+    let visit = spaces.visit(&mut editor, Own::Plain).unwrap();
+    assert_eq!(shown(&editor), [SCRATCH], "nothing of the front");
+    editor.split_window(Way::Across, true).unwrap();
+    editor.show(notes);
+    spaces.end_visit(&mut editor, visit);
+    assert_eq!((layout(&editor), editor.buffers_by_recency()), before);
+    assert_eq!(spaces.current(), Some(one), "still in front");
+    // What it did is there again, and once the person goes there.
+    spaces.ready_plain(&mut editor, scratch);
+    let visit = spaces.visit(&mut editor, Own::Plain).unwrap();
+    assert_eq!(shown(&editor), [SCRATCH, "notes.md"]);
+    spaces.end_visit(&mut editor, visit);
+    spaces.enter_none(&mut editor, scratch).unwrap();
+    assert_eq!(shown(&editor), [SCRATCH, "notes.md"]);
+    assert!(spaces.visit(&mut editor, Own::Plain).is_err(), "at home");
 }

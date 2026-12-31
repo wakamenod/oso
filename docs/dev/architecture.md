@@ -2105,7 +2105,8 @@ Full details are in [`security.md`](security.md).
     (`dispatch::unshowable`, which `switch-to-buffer` asks too), and that buffer keeps its
     mark (ADR 0094). A hosted session's file, while its space is away, as every space is with
     spaces off, is not shown in the frame: it is shown beside the session in that space's tree,
-    put in the frame for a visit
+    put in the frame for a visit (for a session in no space, the tree of spaces off, while a space
+    is in front)
     within the event (`sessions/spaces/visit.rs`, `sessions/spaces/beside.rs`), and the echo
     area says so. Such a session's `run` runs there too, for the commands
     `app/agent/away.rs` lists; its `state` and `screen` read that tree, `screen` by the same

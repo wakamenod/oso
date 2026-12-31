@@ -86,6 +86,7 @@ impl App {
         let front = (self.watch.spaces.current())
             .and_then(|at| self.watch.spaces.get(at))
             .map(|space| space.id().clone());
+        let none = self.watch.spaces.none_in_front();
         let names = self.watch.list.tree_names(entries);
         let listed: Vec<_> = (entries.iter().zip(&names))
             .filter(|(entry, _)| !entry.archived)
@@ -129,7 +130,7 @@ impl App {
                 None => format!("{state} · {}{tail}", entry.space),
             };
             rows.push(Row {
-                here: front.is_some() && entry.space_id == front,
+                here: (front.is_some() && entry.space_id == front) || (none && entry.no_space),
                 selected: Some(*buffer) == selected,
                 rank: rank.get(buffer).copied().unwrap_or(usize::MAX),
                 // Its buffer's name, typed or from the prompt's history, still picks it.

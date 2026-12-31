@@ -12,6 +12,7 @@ use crate::app::App;
 use crate::git::TrustedRoot;
 use crate::sessions::identity::SessionId;
 use crate::sessions::spaces::Member;
+use crate::sessions::spaces::belongs::Belongs;
 use crate::sessions::spaces::stored::now_ms;
 use crate::sessions::start::SpaceStart;
 use crate::sessions::tools::repo;
@@ -166,6 +167,7 @@ impl App {
     /// Hosted session `key`, just started: when its parent is a space's orchestrator, it is a
     /// worker of that space; the directories it also reads go in its record.
     pub(super) fn worker_joined(&mut self, key: SessionKey) {
+        self.takes_its_place(key);
         if let Some(reads) = self.hosting.spaces.reads.remove(&key)
             && let Some(session) = self.hosting.table.get_mut(key)
         {
@@ -183,7 +185,7 @@ impl App {
             return;
         };
         if let Some(session) = self.hosting.table.get_mut(key) {
-            session.space = Some(id);
+            session.space = Belongs::In(id);
             self.hosting.unsaved = true;
             self.sessions_touched();
         }

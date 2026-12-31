@@ -2,7 +2,8 @@
 
 - Status: Accepted (the author, 2026-12-08, through the orchestrator); amended by 0297; amended
   2026-12-28 (`C-x b` in the area, see "Amendment (2026-12-28)"; the list of every page, see "The
-  list of pages"); "A session's page while spaces are off, as amended" (2026-12-29)
+  list of pages"); "A session's page while spaces are off, as amended" (2026-12-29);
+  by 0292's "A session in no space, as amended" (2026-12-31)
 - Date: 2026-12-08
 
 ## Context

@@ -66,8 +66,8 @@ use super::session_tools::{
 };
 use super::sessions::live_elsewhere;
 use super::spaces::{
-    PrivateRoot, answer as reply_with, answer_listed, echo, show_readme, space, space_menu,
-    trust_restricted,
+    PrivateRoot, answer as reply_with, answer_listed, echo, remember_one_session, show_readme,
+    space, space_menu, trust_restricted,
 };
 use super::worktrees::{DEADLINE, Flow, asks, keys, session_archived, terminal};
 
@@ -429,11 +429,15 @@ fn an_orchestrators_open_goes_to_its_own_space_while_spaces_are_off() {
 #[ignore = "opens windows; run with `just e2e`"]
 fn a_file_opened_after_a_start_with_spaces_off_shows_as_they_come_on() {
     let flow = Flow::with_fake("space-start-off", "\n[spaces]\nenabled = false\n", FAKE);
+    // A session of the space from before: one started while spaces are off is in none.
+    let repo = fs::canonicalize(&flow.repo).unwrap();
+    remember_one_session(&flow, &repo);
     let mut app = flow.start_again();
     app.wait_for("spaces off from the start", |state| {
-        state["sessions"]["spaces_on"] == false
+        state["sessions"]["spaces_on"] == false && terminal(state, "*claude: repo*").is_some()
     });
-    app.run_command("claude", None).unwrap();
+    show(&mut app, "*claude: repo*");
+    app.run_command("session-resume", None).unwrap();
     let mut bridge = Bridge::start(&flow, &run_in(&flow, &flow.repo));
     app.wait_for("its space, which is not in front", |state| {
         space(state, "repo").is_some() && state["sessions"]["space"].is_null()
@@ -1224,7 +1228,11 @@ fn archive_and_stop(app: &mut crate::harness::App, name: &str) {
 }
 
 /// The person's `C-c a w` on `branch`, in the space in front: the worktree's place.
-fn persons_worktree(app: &mut crate::harness::App, flow: &Flow, branch: &str) -> PathBuf {
+pub(super) fn persons_worktree(
+    app: &mut crate::harness::App,
+    flow: &Flow,
+    branch: &str,
+) -> PathBuf {
     app.send_keys("C-c a w");
     app.wait_for("the branch prompt", |state| {
         asks(state).is_some_and(|prompt| prompt.starts_with("Worktree branch"))

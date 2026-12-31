@@ -17,6 +17,7 @@ pub(super) fn entry(key: u64, state: State, archived: bool) -> Entry {
         name: format!("s{key}"),
         space: String::new(),
         space_id: None,
+        no_space: false,
         branch: None,
         state,
         since: Instant::now(),

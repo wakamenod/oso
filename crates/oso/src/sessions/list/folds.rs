@@ -21,6 +21,15 @@ pub(super) enum Fold {
     Nested(Key),
     Repository(SpaceId, PathBuf),
     Worktree(SpaceId, PathBuf),
+    /// A folder of the sessions in no space.
+    Folder(PathBuf),
+}
+
+/// A part of the tree that opens by itself: a space, or the sessions in no space.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub(super) enum Part {
+    Space(SpaceId),
+    NoSpace,
 }
 
 impl Fold {
@@ -72,13 +81,13 @@ enum All {
 #[derive(Debug, Default)]
 pub(super) struct Folds {
     /// What the person chose since `S-TAB`, which wins over the rest.
-    spaces: HashMap<SpaceId, Choice>,
+    spaces: HashMap<Part, Choice>,
     /// The other folds the person turned over since `S-TAB`: folded or open.
     by_hand: HashMap<Fold, bool>,
     all: All,
     /// What the session the tree's window shows is in: open while it is shown, unless the
     /// person folds it.
-    revealed: (Option<SpaceId>, Vec<Fold>),
+    revealed: (Option<Part>, Vec<Fold>),
     /// That session is shown no more, and no other is: what it opened folds again once the pane
     /// has not the person's keys.
     left: bool,
@@ -92,7 +101,7 @@ pub(super) struct Folds {
 #[derive(Debug, Default)]
 struct Drawn {
     /// Each space as the list would have it by itself, and as it showed.
-    spaces: HashMap<SpaceId, (Extent, Extent)>,
+    spaces: HashMap<Part, (Extent, Extent)>,
     /// Whether the list would fold each repository and worktree by itself.
     folds: HashMap<Fold, bool>,
     /// The sessions shown in spaces that show those that ask.
@@ -117,8 +126,8 @@ impl Folds {
         *self.drawn.get_mut() = Drawn::default();
     }
 
-    /// How much of space `id` shows, when the list by itself would show `auto`.
-    pub(super) fn space(&self, id: &SpaceId, auto: Extent) -> Extent {
+    /// How much of `id` shows, when the list by itself would show `auto`.
+    pub(super) fn space(&self, id: &Part, auto: Extent) -> Extent {
         let mut drawn = self.drawn.borrow_mut();
         let auto = (drawn.spaces.get(id))
             .filter(|_| self.held)
@@ -135,8 +144,8 @@ impl Folds {
         shown
     }
 
-    /// Whether the space of the session the tree's window shows is `id`.
-    pub(super) fn reveals(&self, id: &SpaceId) -> bool {
+    /// Whether the session the tree's window shows is in `id`.
+    pub(super) fn reveals(&self, id: &Part) -> bool {
         self.revealed.0.as_ref() == Some(id)
     }
 
@@ -183,9 +192,9 @@ impl Folds {
         self.by_hand.insert(fold, !folded);
     }
 
-    /// `TAB` on the row of space `id`: what it shows goes to everything, then folds, then goes
+    /// `TAB` on the row of `id`: what it shows goes to everything, then folds, then goes
     /// back to what the list shows by itself, or to everything where that is nothing.
-    pub(super) fn turn_space(&mut self, id: &SpaceId) {
+    pub(super) fn turn_space(&mut self, id: &Part) {
         let drawn = self.drawn.get_mut().spaces.entry(id.clone()).or_default();
         let (choice, shows) = match *drawn {
             (_, Extent::Whole) => (Choice::Folded, Extent::Folded),
@@ -214,7 +223,7 @@ impl Folds {
 
     /// The session the tree's window shows changed, and is now in `space` and `folds`: they
     /// open, though folded by hand, as the person went there. What they had opened stays theirs.
-    pub(super) fn reveal(&mut self, space: Option<SpaceId>, folds: Vec<Fold>) {
+    pub(super) fn reveal(&mut self, space: Option<Part>, folds: Vec<Fold>) {
         let drawn = self.drawn.get_mut();
         if let Some(id) = &space {
             drawn.spaces.remove(id);

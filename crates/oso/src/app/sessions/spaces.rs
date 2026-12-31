@@ -21,6 +21,7 @@ mod naming;
 mod native;
 mod new_repository;
 mod new_space;
+mod no_space;
 mod offers;
 mod orchestrator;
 
@@ -120,6 +121,9 @@ pub(in crate::app) struct SpaceWork {
     /// The directories each session being started also reads, until it is in the table.
     pub(in crate::app) reads:
         HashMap<crate::sessions::worker::SessionKey, Vec<crate::sessions::spaces::Member>>,
+    /// Where each session being started belongs, as its start said (ADR 0194).
+    pub(in crate::app) belongs:
+        HashMap<crate::sessions::worker::SessionKey, crate::sessions::spaces::belongs::Belongs>,
     /// The gates of native starts under way in spaces' directories (ADR 0176).
     gates: native::SpaceGates,
     /// A space's finish, its plan read, shown or carried out (ADR 0275).
@@ -509,12 +513,7 @@ impl App {
         if let Some(repo) = self.listed_repository_of(&root) {
             return Some(repo);
         }
-        let spaces = self.watch.spaces();
-        let above = (spaces.members().into_iter())
-            .filter(|member| root.starts_with(member) && *member != root)
-            .filter(|member| !spaces.home().is_held_by(member))
-            .max_by_key(|member| member.components().count());
-        Some(above.unwrap_or(root))
+        Some(self.watch.spaces().member_above(&root).unwrap_or(root))
     }
 
     /// The id of the space in front.

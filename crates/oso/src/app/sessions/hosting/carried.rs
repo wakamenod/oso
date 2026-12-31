@@ -80,7 +80,7 @@ impl App {
                     conversation: None,
                     changed: session.changed,
                     baseline: session.baseline.clone(),
-                    space: None,
+                    space: Default::default(),
                     reads: Vec::new(),
                     // The record's, once it is read (`Table::recall`).
                     model: None,

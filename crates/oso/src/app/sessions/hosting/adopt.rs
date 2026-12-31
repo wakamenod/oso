@@ -22,6 +22,7 @@ use crate::sessions::adopt::{self, Found, Offered, Order as ListOrder, RegistryN
 use crate::sessions::identity::{Origin, cleaned};
 use crate::sessions::registry::{is_plain_directory, shown_directory};
 use crate::sessions::spaces::SpaceId;
+use crate::sessions::spaces::belongs::Belongs;
 use crate::sessions::start::{Kind, Order, Runs};
 use crate::sessions::transcripts::Cache;
 use crate::sessions::worker::SessionKey;
@@ -211,7 +212,9 @@ impl App {
     /// directory it ran in, through the start thread, which refuses a live one and offers a
     /// fork. `session-adopt`'s answer and `session-search`'s `RET` (ADR 0145) come here.
     pub(in crate::app) fn adopt_conversation(&mut self, pick: adopt::Pick) {
-        self.adopt_into(pick, None);
+        let directory = pick.directory.clone().unwrap_or_default();
+        let belongs = self.start_belongs(Origin::Person, None, &directory);
+        self.adopt_into(pick, None, belongs);
     }
 
     /// Whether conversation `id` is oso's already, which is shown unless not `shown`, or being
@@ -236,7 +239,12 @@ impl App {
 
     /// Adopts `pick` as [`App::adopt_conversation`] does, or, for a session that asked to
     /// move, into `landing`'s space, as started on the person's `y` (ADR 0151).
-    pub(super) fn adopt_into(&mut self, mut pick: adopt::Pick, landing: Option<Landing>) {
+    pub(super) fn adopt_into(
+        &mut self,
+        mut pick: adopt::Pick,
+        landing: Option<Landing>,
+        belongs: Belongs,
+    ) {
         if let Some((_, busy)) = self.hosting.adopting.names.get(&pick.id) {
             pick.busy |= busy;
         }
@@ -255,17 +263,16 @@ impl App {
         // The open project that holds the directory: the session is placed in its space, and
         // `claude` is never looked for on `PATH` inside it.
         let project = self.project_holding(&directory);
-        let root = project
-            .and_then(|id| self.editor.project(id))
-            .map(|project| project.root().to_path_buf())
-            .unwrap_or_else(|| directory.clone());
+        let root = (project.and_then(|id| self.editor.project(id)))
+            .map_or_else(|| directory.clone(), |at| at.root().to_path_buf());
         // Native or in a terminal, as `[sessions] mode` and the project's trust choose: whole,
         // once both are read, as a fork waits (ADR 0173; ADR 0165, part 4e).
         if self.starts_wait() || self.native_waits_for_trust(&directory, Some(&root)) {
-            return self.hold_start(move |app| app.adopt_into(pick, landing));
+            return self.hold_start(move |app| app.adopt_into(pick, landing, belongs));
         }
         let base = base_of(pick.name.as_deref(), &directory);
         let (key, name) = self.hosting.table.reserve(&directory, &base);
+        self.hosting.spaces.belongs.insert(key, belongs);
         // Its own baseline, for ready for review, only at a trusted project's root: what it
         // changed before oso hosted it stays in the project's review.
         let trusted = project

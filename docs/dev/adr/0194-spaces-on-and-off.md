@@ -2,7 +2,8 @@
 
 - Status: Accepted, amended by 0234 and 0253; by 0140's "`C-c a s` shows and hides, `C-u` enters,
   as amended" (2026-12-21); by 0253's "A session's page while spaces are off, as amended" and
-  0292's "While spaces are off, as amended" (2026-12-29)
+  0292's "While spaces are off, as amended" (2026-12-29); "Sessions started while spaces are off,
+  as amended" (2026-12-31)
 - Date: 2026-11-29
 
 ## Context
@@ -158,3 +159,52 @@ off, as amended"). The session tools stay as they were. So do a file the person 
 from outside oso and a session in no open space, which act on the frame. Where the spaces side has
 no space to go back to, the space adopted shows its own tree, if it has one, in place of
 `*scratch*` alone.
+
+## Sessions started while spaces are off, as amended
+
+Amended on 2026-12-31, the author's choice of that day. It reverses their choice of 2026-11-29
+(Q7 (a)), by which a session the person starts while spaces are off joins a space by ADR 0136's
+rule. What is started without spaces in mind belongs to none.
+
+- **A session the person starts while spaces are off is in no space,** and so is its worktree: no
+  space holds it. Where it starts makes no difference, a repository that an open space has
+  included. One exception: in a space's own directory it is that space's, as nothing else may run
+  there with what the space's sessions may reach.
+- **It is decided as the start is asked for,** a brief as it is sent. A switch of spaces while the
+  worktree is made changes nothing.
+- **What an agent of such a session starts is in no space too,** whether spaces are on or off, and
+  so is a copy of its conversation. What the agent of a space's session starts stays in that
+  space, as before.
+- **With spaces on, all is as before:** a session the person starts in a plain folder gets a space
+  of that folder.
+- **The record says it:** a session in no space has `"no_space": true`. A space the record names
+  goes before it, and an oso from before ignores it, so it puts such a session in a space by the
+  usual rule. Sessions remembered from before have no such mark and stay where they are.
+- **`*Spaces*` lists them** in a part of their own, `No space`
+  ([ADR 0140](0140-a-spaces-pane-with-sections-and-guides.md), "Sessions in no space, as amended").
+  Lists that name a session's space say `no space`; an agent's tools give `null`.
+- **Shown while spaces are on, such a session comes up in the windows of spaces off.** They come
+  into the frame and no space is in front, while `*Spaces*` stays; the space left keeps its
+  windows. A space's row, or `space-switch`, goes back to a space. What the person starts from
+  there is in no space too. A restart that shows such a session keeps no space in front.
+- **A space's finish names them.** A worktree a space holds may have a session in no space, or of
+  another space, in it, which the finish stops and archives as it removes the worktree. The plan
+  now names each under that worktree's row ([ADR 0275](0275-finishing-a-space-landed-work-leftovers-and-one-question.md), step 5).
+- **So "exactly as it was" holds less strictly.** The plain side's windows change while spaces are
+  on when the person shows a session in no space there, and spaces off then shows them as they were
+  left last. The spaces' own windows are untouched, as before.
+- **Its agent acts on those windows alone,** in the frame or out of it, and never on a space's
+  ([ADR 0292](0292-an-agents-open-and-run-go-to-its-sessions-space.md), "A session in no space, as
+  amended").
+
+### Changes to accepted ADRs
+
+Each passage stays as written; what holds now follows it.
+
+- This ADR, "While spaces are off", "It joins a space by ADR 0136's rule with no space in front, and
+  is listed there once spaces are on (Q7 (a))": it is in no space, as above. "Two sides", "Exactly
+  as left": but for a session in no space shown while spaces are on, and what its agent does in
+  the plain side's windows then.
+- [ADR 0136](0136-issue-spaces.md), the join of step 1a: only a session that is not marked joins.
+- [ADR 0121](0121-agent-sessions-and-spaces.md), "Showing a session of another space switches to that
+  space first": one in no space brings the windows of spaces off, as above.

@@ -247,6 +247,8 @@ impl App {
                 space_name: moving.space_name,
                 shown,
             }),
+            // Its landing names its space.
+            Default::default(),
         );
     }
 
@@ -260,7 +262,7 @@ impl App {
                 quoted(&moving.name)
             ));
         };
-        session.space = Some(moving.space.clone());
+        session.space = crate::sessions::spaces::belongs::Belongs::In(moving.space.clone());
         session.origin = Origin::Answered;
         let buffer = session.buffer;
         self.hosting.unsaved = true;

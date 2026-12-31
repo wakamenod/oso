@@ -442,6 +442,7 @@ impl App {
                     held,
                     sessions,
                     others,
+                    in_none: listing.own_space.is_none(),
                     drafted,
                     saves,
                 });

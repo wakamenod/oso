@@ -15,8 +15,10 @@ use crate::app::App;
 use crate::git::TrustedRoot;
 use crate::sessions::driver::features::Feature;
 use crate::sessions::hosted::Hosted;
+use crate::sessions::identity::Origin;
 use crate::sessions::identity::SessionId;
 use crate::sessions::registry::shown_directory;
+use crate::sessions::spaces::belongs::Belongs;
 use crate::sessions::start::{Kind, NativeOrder, Order, Runs};
 use crate::sessions::worker::SessionKey;
 
@@ -71,7 +73,8 @@ impl App {
                  the conversation before, so start a new session",
             );
         }
-        self.fork_from(from);
+        let belongs = self.start_belongs(Origin::Person, Some(&from.id), &from.directory);
+        self.fork_from(from, belongs);
     }
 
     /// Forks the conversation of `id` that `session-search` found (ADR 0145, step 2): a hosted
@@ -113,16 +116,17 @@ impl App {
                  the conversation before, so start a new session",
             );
         }
-        self.fork_from(from);
+        let belongs = self.start_belongs(Origin::Person, Some(&from.id), &from.directory);
+        self.fork_from(from, belongs);
     }
 
     /// Starts a new hosted session that resumes `from`'s conversation under a new id: native
     /// as a new start would be (ADR 0165, step 2), else in a terminal. Whole, once the
     /// configuration's first look is done, as `[sessions] mode` chooses which (ADR 0173).
-    fn fork_from(&mut self, from: ForkFrom) {
+    fn fork_from(&mut self, from: ForkFrom, belongs: Belongs) {
         if self.starts_wait() || self.native_waits_for_trust(&from.directory, from.root.as_deref())
         {
-            return self.hold_start(move |app| app.fork_from(from));
+            return self.hold_start(move |app| app.fork_from(from, belongs));
         }
         let ForkFrom {
             id: from,
@@ -136,6 +140,7 @@ impl App {
             self.remote_off_for_fork(&from);
         }
         let (key, name) = self.hosting.table.reserve(&directory, &base);
+        self.hosting.spaces.belongs.insert(key, belongs);
         // A fork of a conversation the person turned off stays off (ADR 0189).
         self.remote_off_for_a_fork_of(&from, key);
         // A fork in a space's directory passes its checks (ADR 0136).

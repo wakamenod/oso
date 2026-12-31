@@ -36,28 +36,28 @@ impl App {
         popup_owners_of(owners, front)
     }
 
-    /// The space whose list shows agent page `page`: its session's, while that session is
-    /// hosted here and its space open.
-    pub(super) fn agent_page_space(&self, page: &Page) -> Option<SpaceId> {
+    /// The side whose list shows agent page `page`: its session's space, while that session is
+    /// hosted here and its space open; spaces off for one in no space.
+    pub(super) fn agent_page_side(&self, page: &Page) -> Option<AreaSide> {
         let connection = page.agent?;
         let session = self.hosting.table().by_connection(connection)?;
+        if session.space.is_none() {
+            return Some(AreaSide::Plain);
+        }
         let at = self.space_of_session(session)?;
         let space = self
             .watch
             .spaces()
             .get(at)
             .filter(|space| space.is_open())?;
-        Some(space.id().clone())
+        Some(AreaSide::Space(space.id().clone()))
     }
 
     /// Whether `side`'s list shows `page`: a person's page `side` owns, or an agent's of the
-    /// space `side` is.
+    /// side.
     pub(super) fn side_lists(&self, page: &Page, side: &AreaSide) -> bool {
         if page.agent.is_some() {
-            let AreaSide::Space(id) = side else {
-                return false;
-            };
-            return self.agent_page_space(page).as_ref() == Some(id);
+            return self.agent_page_side(page).as_ref() == Some(side);
         }
         page.owners.contains(side)
     }
@@ -68,10 +68,10 @@ impl App {
         page: &'a Page,
         sides: &'a [AreaSide],
     ) -> impl Iterator<Item = usize> + use<'a> {
-        let space = self.agent_page_space(page).map(AreaSide::Space);
+        let own = self.agent_page_side(page);
         (sides.iter().enumerate())
             .filter(move |(_, side)| match page.agent {
-                Some(_) => space.as_ref() == Some(*side),
+                Some(_) => own.as_ref() == Some(*side),
                 None => page.owners.contains(side),
             })
             .map(|(at, _)| at)

@@ -241,8 +241,8 @@ impl App {
         line: Option<usize>,
         jump: bool,
     ) -> Reply {
-        if let Some((_, at)) = self.session_space_away(connection) {
-            return self.open_in_space(at, buffer, line);
+        if let Some((_, own)) = self.session_space_away(connection) {
+            return self.open_in_space(connection, own, buffer, line);
         }
         let before = self.editor.view_sample();
         if jump {

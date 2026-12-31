@@ -15,6 +15,7 @@ use crate::app::sessions::withheld_draft;
 use crate::commands::worktrees::SECRET_BRIEF;
 use crate::git::{TrustedRoot, printable};
 use crate::sessions::driver::Driver;
+use crate::sessions::identity::Origin;
 use crate::sessions::worktree::brief::Back;
 use crate::sessions::worktree::brief::MAX_BRIEF;
 use crate::sessions::worktree::create::{Created, Handover, Order, Step};
@@ -103,6 +104,7 @@ impl App {
                 from,
                 parent,
                 driver: None,
+                belongs: Default::default(),
                 place,
                 buffer: id,
             },
@@ -153,6 +155,8 @@ impl App {
             Err(why) => return self.editor.message(why),
         };
         brief.driver = Some(driver);
+        // The person sends it, whatever session it was opened from.
+        brief.belongs = self.start_belongs(Origin::Person, brief.parent.as_ref(), &brief.place);
         let token = self.worktree_token();
         let order = Order {
             branch: brief.branch.clone(),
@@ -247,11 +251,14 @@ impl App {
         // The worktree is held by the space of the session that asked for it, when its
         // repository is one of that space's, else by the space it joins (ADR 0136): its
         // session then joins the same.
-        self.hold_made_worktree(brief.parent.as_ref(), &created.path, &created.main);
+        // One whose session is in no space is held by none.
+        if !brief.belongs.is_none() {
+            self.hold_made_worktree(brief.parent.as_ref(), &created.path, &created.main);
+        }
         let begin = Begin {
             driver: brief.driver,
             made_for: Some(created.driver),
-            origin: crate::sessions::identity::Origin::Person,
+            origin: Origin::Person,
             name: None,
             directory: Some(created.path),
             brief: Some(created.prompt),
@@ -264,6 +271,7 @@ impl App {
             behind: false,
             model: None,
             mode: None,
+            belongs: Some(brief.belongs),
         };
         self.begin_session(begin, Then::Brief(written));
     }

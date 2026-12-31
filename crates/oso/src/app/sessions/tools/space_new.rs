@@ -347,7 +347,7 @@ impl App {
             return;
         };
         let spaces = self.watch.spaces();
-        let at = (session.space.as_ref()).and_then(|space| spaces.find(space));
+        let at = (session.space.space()).and_then(|space| spaces.find(space));
         let Some(stored) = at.and_then(|at| spaces.stored(at)) else {
             return;
         };

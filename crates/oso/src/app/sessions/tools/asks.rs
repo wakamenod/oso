@@ -247,6 +247,7 @@ impl App {
             behind: false,
             model: runs.model,
             mode: runs.mode,
+            belongs: None,
         };
         // Without asking only in a project an open buffer has trusted now: the trust the session
         // began with may have been taken back since (ADR 0135, Q4).

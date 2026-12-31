@@ -37,6 +37,10 @@ pub enum Line {
     /// A worktree of the tree, by its space and directory: a main checkout two spaces show
     /// is a row of each.
     Worktree(SpaceId, PathBuf),
+    /// The sessions in no space (ADR 0194).
+    NoSpace,
+    /// A folder of theirs.
+    Folder(PathBuf),
     /// A closed space, in `Archived spaces`.
     ClosedSpace(SpaceId),
 }

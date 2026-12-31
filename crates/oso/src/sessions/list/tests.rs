@@ -19,6 +19,7 @@ pub(super) fn entry(key: u64, name: &str, state: State, since: Instant) -> Entry
         name: name.to_owned(),
         space: "oso".to_owned(),
         space_id: None,
+        no_space: false,
         branch: Some("main".to_owned()),
         state,
         since,

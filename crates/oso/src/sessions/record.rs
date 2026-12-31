@@ -37,6 +37,7 @@ use super::driver::Driver;
 use super::driver::opencode::lines::is_conversation;
 use super::identity::{Origin, SessionId, clean_name};
 use super::spaces::SpaceId;
+use super::spaces::belongs::Belongs;
 use crate::channel::protocol::sessions::is_model;
 
 pub mod foreign;
@@ -85,8 +86,8 @@ pub struct Remembered {
     pub changed: u64,
     /// Its baseline for a review (ADR 0122): a git tree's id, 40 or 64 lower-case hex digits.
     pub baseline: Option<String>,
-    /// The issue space it belongs to (ADR 0136).
-    pub space: Option<SpaceId>,
+    /// The issue space it belongs to (ADR 0136), `space`, or none, `"no_space": true` (ADR 0194).
+    pub space: Belongs,
     /// The directories it also reads, with the identities they were checked with, each
     /// checked again before a resume passes it (ADR 0136, step 4b).
     pub reads: Vec<super::spaces::Member>,
@@ -298,7 +299,7 @@ fn session(object: &Map<String, Value>) -> Option<Remembered> {
         conversation,
         changed: object.get("changed")?.as_u64()?,
         baseline,
-        space,
+        space: Belongs::read(space, flag("no_space")?),
         reads,
         model,
         wake: super::wake::Own { rule, off: !wakes },
@@ -342,8 +343,10 @@ fn line(session: &Remembered) -> Option<String> {
     if let Some(baseline) = &session.baseline {
         object.insert("baseline".into(), json!(baseline));
     }
-    if let Some(space) = &session.space {
-        object.insert("space".into(), json!(space.as_str()));
+    match &session.space {
+        Belongs::In(space) => drop(object.insert("space".into(), json!(space.as_str()))),
+        Belongs::NoSpace => drop(object.insert("no_space".into(), json!(true))),
+        Belongs::NotPlaced => {}
     }
     if !session.reads.is_empty() {
         let reads = (session.reads.iter())
@@ -553,6 +556,8 @@ mod tests {
     use crate::sessions::driver::Driver;
     use crate::sessions::identity::Origin;
     use crate::sessions::identity::SessionId;
+    use crate::sessions::spaces::SpaceId;
+    use crate::sessions::spaces::belongs::Belongs;
 
     /// The sessions read; the lines of drivers not known have tests of their own (`foreign`).
     fn read(state_dir: &std::path::Path) -> Vec<Remembered> {
@@ -610,7 +615,7 @@ mod tests {
             archived: false,
             changed: 1_794_512_815_000,
             baseline: None,
-            space: None,
+            space: Default::default(),
             reads: Vec::new(),
             model: None,
             wake: Default::default(),
@@ -748,7 +753,7 @@ mod tests {
             rule: Some(crate::sessions::wake::Rule::Failure),
             off: true,
         };
-        full.space = Some(crate::sessions::spaces::SpaceId::from_random([7; 16]));
+        full.space = Belongs::In(SpaceId::from_random([7; 16]));
         full.reads = vec![
             crate::sessions::spaces::Member {
                 root: PathBuf::from("/work/web"),
@@ -777,6 +782,30 @@ mod tests {
             let meta = std::fs::metadata(scratch.oso().join(FILE)).unwrap();
             assert_eq!(meta.permissions().mode() & 0o777, 0o600);
         }
+    }
+
+    /// ADR 0194: written only when set, and a space named wins over it.
+    #[test]
+    fn a_line_says_a_session_is_in_no_space_and_an_old_one_says_nothing() {
+        let line = |space: Belongs| {
+            super::line(&Remembered {
+                space,
+                ..session(1)
+            })
+            .unwrap()
+        };
+        let ours = SpaceId::from_random([7; 16]);
+        let marked = line(Belongs::NoSpace);
+        assert!(marked.contains(r#""no_space":true"#), "{marked}");
+        assert!(!line(Belongs::NotPlaced).contains("no_space"));
+        assert!(!line(Belongs::In(ours.clone())).contains("no_space"));
+        let read = |line: &str| parse_line(line.as_bytes()).map(|session| session.space);
+        assert_eq!(read(&marked), Some(Belongs::NoSpace));
+        assert_eq!(read(&line(Belongs::NotPlaced)), Some(Belongs::NotPlaced));
+        let named = format!(r#""space":"{}","no_space":true"#, ours.as_str());
+        let both = marked.replace(r#""no_space":true"#, &named);
+        assert_eq!(read(&both), Some(Belongs::In(ours)));
+        assert_eq!(read(&marked.replace("true", "1")), None, "not a flag");
     }
 
     #[test]

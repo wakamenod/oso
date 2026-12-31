@@ -6,7 +6,7 @@
 //! Must not depend on: `app`, `dispatch` or `config`; plain data in, text out, as the list.
 
 use super::super::page::{Edge, Heading, Page, Tag, asks, busy, under};
-use super::super::{Entry, Extent, Fold, Group, Line};
+use super::super::{Entry, Extent, Fold, Group, Line, Part};
 use super::{Project, SpaceRows, Worktree};
 use crate::sessions::recap::clean;
 use crate::sessions::spaces::issue::Issue;
@@ -64,14 +64,17 @@ impl Page<'_> {
         let mut all: Vec<&Entry> = placed.iter().flatten().flatten().copied().collect();
         all.extend(orchestrators);
         let front = list.tree.front_space.as_ref();
-        let auto = if front.is_none_or(|id| *id == space.id) || list.folds.reveals(&space.id) {
+        // With the sessions in no space in front, no space is, on purpose.
+        let in_front = front.map_or(!list.tree.no_space_front, |id| *id == space.id);
+        let part = Part::Space(space.id.clone());
+        let auto = if in_front || list.folds.reveals(&part) {
             Extent::Whole
         } else if all.iter().any(|e| asks(e)) {
             Extent::Asking
         } else {
             Extent::Folded
         };
-        let extent = list.folds.space(&space.id, auto);
+        let extent = list.folds.space(&part, auto);
         let shows = |e: &&Entry| extent == Extent::Whole || list.folds.shows(e.key, asks(e));
         let edge = match extent {
             Extent::Folded => self.roll(&all),

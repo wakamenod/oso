@@ -21,6 +21,8 @@ pub(super) struct ListedRow {
     /// For a hosted session's listing, how many sessions outside its own space are in it: its
     /// `worktree_remove` asks the person (ADR 0221).
     pub(super) others: usize,
+    /// The caller is in no space: every other session is one of those (ADR 0221).
+    pub(super) in_none: bool,
     /// For a hosted session's listing, how many of its sessions hold text in their input box:
     /// its `worktree_remove` asks the person too (ADR 0248).
     pub(super) drafted: usize,
@@ -35,6 +37,8 @@ pub(super) struct ListedRow {
 fn others_in_it(row: &ListedRow) -> Option<String> {
     let others = match row.others {
         0 => None,
+        1 if row.in_none => Some("1 other session is in it".to_owned()),
+        n if row.in_none => Some(format!("{n} other sessions are in it")),
         1 => Some("1 session of another space is in it".to_owned()),
         n => Some(format!("{n} sessions of other spaces are in it")),
     };
@@ -183,9 +187,29 @@ mod tests {
             held: Held::default(),
             sessions: Vec::new(),
             others: 0,
+            in_none: false,
             drafted: 0,
             saves: false,
         }
+    }
+
+    #[test]
+    fn a_caller_in_no_space_hears_of_other_sessions_not_of_other_spaces() {
+        let says = |others, in_none| {
+            let row = ListedRow {
+                others,
+                in_none,
+                ..row(None, Vec::new())
+            };
+            super::others_in_it(&row)
+        };
+        assert_eq!(says(0, true), None);
+        assert_eq!(says(1, true).unwrap(), "1 other session is in it");
+        assert_eq!(says(2, true).unwrap(), "2 other sessions are in it");
+        assert_eq!(
+            says(1, false).unwrap(),
+            "1 session of another space is in it"
+        );
     }
 
     #[test]

@@ -26,9 +26,9 @@ enum Side {
 
 /// A side's tree out of the frame, with the trees kept behind it.
 #[derive(Debug)]
-struct Away {
-    tree: WindowTree,
-    kept: Vec<Kept>,
+pub(super) struct Away {
+    pub(super) tree: WindowTree,
+    pub(super) kept: Vec<Kept>,
 }
 
 /// What the switch keeps of the side out of the frame.
@@ -36,14 +36,17 @@ struct Away {
 pub(super) struct Switch {
     side: Side,
     /// While spaces are on: the plain side's tree, once it has been in the frame.
-    plain: Option<Away>,
+    pub(super) plain: Option<Away>,
     /// While spaces are off: the space that was in front as they went off, which keeps the
     /// frame's tree from then as its own.
-    back: Option<SpaceId>,
+    pub(super) back: Option<SpaceId>,
     /// While spaces are off: the frame's tree and kept trees from then, if no space was in
     /// front. Neither, after a start with spaces off: the spaces side gets a tree when it
     /// comes on.
     unspaced: Option<Away>,
+    /// The person went to the plain side's windows with spaces on: no space is in front on
+    /// purpose (`none`). Kept while spaces are off, for when they come on.
+    pub(super) none: bool,
 }
 
 impl Spaces {
@@ -60,6 +63,15 @@ impl Spaces {
         if self.is_off() {
             return;
         }
+        if !self.switch.none {
+            self.leave_frame_to_plain();
+        }
+        self.switch.side = Side::Plain;
+    }
+
+    /// The frame's tree, as it is, is the plain side's; the space it was given to is entered as
+    /// for the first time.
+    pub(super) fn leave_frame_to_plain(&mut self) {
         if let Some(at) = self.current.take()
             && let Some(space) = self.spaces.get_mut(at)
         {
@@ -69,7 +81,6 @@ impl Spaces {
             }
             self.switch.back = Some(space.stored.id.clone());
         }
-        self.switch.side = Side::Plain;
     }
 
     /// Spaces on after all at the start: a restart's state says they were on, where the
@@ -93,6 +104,21 @@ impl Spaces {
         if self.is_off() {
             return Ok(());
         }
+        // No space in front on purpose: its windows are the plain side's, and stay.
+        if !self.switch.none {
+            self.plain_comes_in(editor, scratch)?;
+        }
+        self.switch.side = Side::Plain;
+        Ok(())
+    }
+
+    /// The plain side's tree comes in the frame, the first time one window that shows `scratch`,
+    /// and what was in front keeps the frame's.
+    pub(super) fn plain_comes_in(
+        &mut self,
+        editor: &mut Editor,
+        scratch: BufferId,
+    ) -> Result<(), Refused> {
         if editor.prompt().is_some() {
             return Err(Refused);
         }
@@ -120,7 +146,6 @@ impl Spaces {
             }
         }
         self.kept = kept;
-        self.switch.side = Side::Plain;
         // Each side keeps its own browser area (ADR 0253).
         self.swap_areas(editor, left, AreaSide::Plain);
         Ok(())
@@ -138,6 +163,20 @@ impl Spaces {
         if !self.is_off() {
             return Ok(());
         }
+        if self.switch.none {
+            self.switch.side = Side::Spaces;
+            return Ok(());
+        }
+        self.plain_goes(editor, |editor| editor.window_tree_showing(&[scratch]))
+    }
+
+    /// The plain side keeps the frame's tree, and the tree of the space it was left from, or of
+    /// none, comes in; one that has none gets `fresh`'s.
+    pub(super) fn plain_goes(
+        &mut self,
+        editor: &mut Editor,
+        fresh: impl FnOnce(&mut Editor) -> WindowTree,
+    ) -> Result<(), Refused> {
         if editor.prompt().is_some() {
             return Err(Refused);
         }
@@ -157,7 +196,7 @@ impl Spaces {
                 None => (None, None),
             },
         };
-        let tree = tree.unwrap_or_else(|| editor.window_tree_showing(&[scratch]));
+        let tree = tree.unwrap_or_else(|| fresh(editor));
         let plain = match editor.swap_window_tree(tree) {
             Ok(plain) => plain,
             Err(tree) => {
@@ -176,6 +215,7 @@ impl Spaces {
             kept: plain_kept,
         });
         self.switch.back = None;
+        self.switch.none = false;
         self.switch.side = Side::Spaces;
         if let Some(at) = back {
             self.entries += 1;

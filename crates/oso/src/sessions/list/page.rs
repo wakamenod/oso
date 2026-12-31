@@ -279,6 +279,7 @@ impl<'l> Page<'l> {
             Line::Space(id) if self.list.tree.front_space.as_ref() == Some(id) => {
                 Some(Highlight::SessionFront)
             }
+            Line::NoSpace if self.list.tree.no_space_front => Some(Highlight::SessionFront),
             _ if heading.quiet => Some(QUIET),
             Line::Header(Group::State(_)) => Some(Highlight::SessionHeading),
             _ => None,

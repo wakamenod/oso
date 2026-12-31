@@ -16,6 +16,7 @@ use crate::sessions::driver::Driver;
 use crate::sessions::hosted::New;
 use crate::sessions::identity::{Origin, SessionId};
 use crate::sessions::spaces::SpaceId;
+use crate::sessions::spaces::belongs::Belongs;
 use crate::sessions::start::{NativeOrder, Ready, Started};
 use crate::sessions::tools::drivers as rules;
 use crate::sessions::worker::SessionKey;
@@ -73,6 +74,9 @@ pub(in crate::app) struct Begin {
     /// What its brief was made for, where that is so before it starts: a worktree's, whose words and
     /// escapes are its driver's. It starts on no other.
     pub made_for: Option<Driver>,
+    /// Where it belongs, as it was when it was asked for (ADR 0194); `None` until
+    /// `begin_session` says.
+    pub belongs: Option<Belongs>,
 }
 
 impl Default for Begin {
@@ -93,6 +97,7 @@ impl Default for Begin {
             mode: None,
             driver: None,
             made_for: None,
+            belongs: None,
         }
     }
 }
@@ -180,6 +185,10 @@ impl App {
                 Err(why) => return self.began(Err(NotBegun::Refused(why)), then),
             },
         };
+        if begin.belongs.is_none() {
+            let belongs = self.start_belongs(begin.origin, begin.parent.as_ref(), &directory);
+            begin.belongs = Some(belongs);
+        }
         if self.starts_wait() {
             begin.directory = Some(directory);
             // One the person started shows where they are when it goes, unless they moved

@@ -40,6 +40,9 @@ pub struct Row {
     pub ignored: Vec<PathBuf>,
     /// What it holds on this machine only, in `*Worktrees*`' words.
     pub left: Option<String>,
+    /// The sessions there that are not of the space, with where they are: the removal stops and
+    /// archives them too.
+    pub others: Vec<String>,
     /// The person's `m`: `Some(true)` removes a markable kept row, `Some(false)` keeps a row
     /// marked `x` (the author's answer to Q-c of step 5).
     pub marked: Option<bool>,
@@ -85,6 +88,7 @@ pub fn unread(path: PathBuf, why: &str) -> Row {
         },
         ignored: Vec::new(),
         left: None,
+        others: Vec::new(),
         marked: None,
     }
 }
@@ -101,6 +105,7 @@ pub fn row(looked: &Looked, held: &Held, drafts: &[String], stopping: &[String])
         verdict: judge(looked, held, drafts, stopping),
         ignored: looked.ignored.clone(),
         left,
+        others: Vec::new(),
         marked: None,
     }
 }
@@ -346,6 +351,15 @@ fn row_text(row: &Row) -> String {
         };
         text.push_str(&format!(
             "       deletes what git ignores: {}{more}\n",
+            names.join(", ")
+        ));
+    }
+    if row.removes() && !row.others.is_empty() {
+        let names: Vec<String> = (row.others.iter())
+            .map(|name| printable(name, 120))
+            .collect();
+        text.push_str(&format!(
+            "       stops and archives, not of this space: {}\n",
             names.join(", ")
         ));
     }

@@ -18,7 +18,7 @@ use super::driver::Driver;
 use super::identity::Origin;
 use super::identity::{SessionId, unique_name};
 use super::record::Remembered;
-use super::spaces::SpaceId;
+use super::spaces::belongs::Belongs;
 use super::state::Exit;
 use super::worker::SessionKey;
 use crate::channel::Connection;
@@ -70,8 +70,8 @@ pub struct Hosted {
     pub run: Run,
     /// Its baseline's tree id (ADR 0122), once taken.
     pub baseline: Option<String>,
-    /// The issue space it belongs to, once it joined one (ADR 0136).
-    pub space: Option<SpaceId>,
+    /// The issue space it belongs to, once it joined one (ADR 0136), or none (ADR 0194).
+    pub space: Belongs,
     /// The directories it also reads, as they were checked (ADR 0136, step 4b).
     pub reads: Vec<crate::sessions::spaces::Member>,
     /// The model a tool started it with, its own `--model` on each of its lines (ADR 0121, "A
@@ -249,7 +249,7 @@ impl Table {
             buffer: None,
             run: Run::Starting,
             baseline: None,
-            space: None,
+            space: Belongs::NotPlaced,
             reads: Vec::new(),
             model: new.model,
             wake: crate::sessions::wake::Own::default(),
@@ -282,7 +282,7 @@ impl Table {
                 // record's.
                 let held = self.sessions.iter_mut().find(|held| held.id == session.id);
                 if let Some(held) = held {
-                    if held.space.is_none() {
+                    if !held.space.is_placed() {
                         held.space = session.space;
                     }
                     if held.reads.is_empty() {
@@ -613,10 +613,26 @@ mod tests {
             archived,
             changed: 5,
             baseline: None,
-            space: None,
+            space: Default::default(),
             reads: Vec::new(),
             model: None,
             wake: Default::default(),
+        }
+    }
+
+    /// One in no space stays there over a start and a restart, which carries no space.
+    #[test]
+    fn the_mark_for_no_space_comes_back_with_the_record() {
+        use crate::sessions::spaces::belongs::Belongs;
+        let mut table = Table::default();
+        let carried = add(&mut table, 1, "/p", "a");
+        let marked = |n| Remembered {
+            space: Belongs::NoSpace,
+            ..remembered(n, false)
+        };
+        let back = table.recall(vec![marked(1), marked(2)]);
+        for key in [carried, back[0]] {
+            assert_eq!(table.get(key).unwrap().space, Belongs::NoSpace);
         }
     }
 

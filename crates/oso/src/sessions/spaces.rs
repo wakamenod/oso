@@ -14,6 +14,7 @@
 //! repository. One that is or holds the home directory takes only what is at its root ([`home`]).
 
 mod areas;
+pub mod belongs;
 pub mod beside;
 mod candidates;
 pub mod delete;
@@ -30,6 +31,7 @@ pub mod issue;
 pub mod kept;
 mod left_out;
 pub mod migrate;
+mod none;
 pub mod orchestrator;
 pub mod plain;
 pub mod probe;
@@ -47,7 +49,7 @@ use std::path::{Path, PathBuf};
 use oso_core::buffer::BufferId;
 use oso_core::editor::{Editor, WindowTree};
 
-pub use areas::AreaSide;
+pub use areas::{AreaSide, Own};
 pub use candidates::candidate;
 use kept::Kept;
 pub use stored::{Member, SpaceId, Stored};
@@ -488,7 +490,7 @@ impl Spaces {
     /// first session's space once none is in front, which a close of the last one leaves.
     pub fn adopt(&mut self, at: usize) {
         // While spaces are off the frame's tree is no space's (ADR 0194).
-        if self.is_off() {
+        if self.plain_in_front() {
             return;
         }
         // A closed space is never in front: the last one closed leaves none (ADR 0136, P4).
@@ -517,6 +519,9 @@ impl Spaces {
         // While spaces are off no space is entered (ADR 0194).
         if self.is_off() {
             return Ok(());
+        }
+        if self.none_in_front() {
+            return self.enter_from_none(editor, at);
         }
         let Some(from) = self.current else {
             return self.adopt_own(editor, at);

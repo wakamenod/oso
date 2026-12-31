@@ -28,7 +28,7 @@ use oso_core::editor::{SendPart, SendTo};
 use crate::app::App;
 use crate::commands::agent_sessions::{MENTION_LIST, SEND_LIST, too_large};
 use crate::sessions::driver::Driver;
-use crate::sessions::list::{Entry, Key};
+use crate::sessions::list::{Entry, Key, NO_SPACE};
 use crate::sessions::send::{self, Standing, TooLarge};
 use crate::sessions::state::{Reason, STARTUP_QUESTION, State};
 use crate::sessions::worker::SessionKey;
@@ -412,8 +412,12 @@ impl App {
             .filter_map(|session| {
                 let buffer = session.buffer?;
                 let name = self.editor.buffer(buffer)?.name().to_owned();
-                let space = self.watch.placed.get(&session.key).cloned();
-                Some((Some(buffer) != last, name, space.unwrap_or_default()))
+                let space = match self.watch.placed.get(&session.key) {
+                    Some(space) => space.clone(),
+                    None if session.space.is_none() => NO_SPACE.to_owned(),
+                    None => String::new(),
+                };
+                Some((Some(buffer) != last, name, space))
             })
             .collect();
         sessions.sort();
