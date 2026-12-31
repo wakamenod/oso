@@ -18,6 +18,7 @@
 //!   Kotlin's compiler begins an error with `e: ` ([`KOTLIN`]). Maven's has `[4,31]` after the file ([`MAVEN`]). What
 //!   Gradle and Maven say again of errors that were named before, as they end, is a note.
 //! - What C's `assert` says on macOS is one too ([`ASSERTION`]).
+//! - OCaml's compiler names a place and says below it how bad it is (`read/ocaml.rs`).
 //! - Python's `File "PATH", line LINE` is a place too. The calls that led to one failure are told
 //!   as one's (`read/trace.rs`), and with each place goes the directory its tool said it is in.
 //! - Of a line, only its first [`MAX_LINE`] bytes are read. At most [`MAX_FOUND`] of each kind are
@@ -31,6 +32,7 @@ use regex::Regex;
 
 use trace::{Of, Told};
 
+mod ocaml;
 mod trace;
 
 /// The most bytes read of a line.
@@ -165,6 +167,7 @@ struct Patterns {
     python: Option<Regex>,
     /// One as C's `assert` names it.
     assertion: Option<Regex>,
+    ocaml: Option<Regex>,
     /// One as Node names a call, and where a test of its runner is made.
     call: Option<Regex>,
     made: Option<Regex>,
@@ -190,6 +193,7 @@ impl Patterns {
             absolute: pattern(r"^(/[^:]*):([0-9]{1,7})(?::([0-9]{1,7}))?:"),
             python: pattern(r#"^\s*File "([^"<]+)", line ([0-9]{1,7})\b"#),
             assertion: pattern(ASSERTION),
+            ocaml: ocaml::pattern(),
             call: pattern(NODE_CALL),
             made: pattern(r"^test at ([^:]+):([0-9]{1,7}):([0-9]{1,7})$"),
             jest: pattern(JEST_CALL),
@@ -211,6 +215,8 @@ pub(in crate::app) struct Reader {
     /// How bad what the last line that said so is.
     last: RunSeverity,
     told: Told,
+    /// The place of OCaml's whose word is still to come.
+    open: ocaml::Open,
     /// The directory that the lines are from, where the tool's machine form tells it.
     at: Option<Arc<str>>,
     /// Whether Gradle or Maven says again what went wrong.
@@ -228,6 +234,7 @@ impl Default for Reader {
             patterns: Arc::new(Patterns::new()),
             last: RunSeverity::Error,
             told: Told::default(),
+            open: ocaml::Open::default(),
             at: None,
             again: false,
             file: String::new(),
@@ -259,6 +266,9 @@ impl Reader {
 
     fn line(&mut self, line: &str, start: usize, out: &mut RunText) {
         let of = self.told.line(line);
+        if self.ocaml_s(line, of, start, out) {
+            return;
+        }
         if let Some(head) = self
             .patterns
             .head

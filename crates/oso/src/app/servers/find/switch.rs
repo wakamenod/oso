@@ -1,5 +1,6 @@
-//! The server of a project's own OCaml switch, `_opam` in its root, which starts with its own
-//! directory first in its `PATH`: it finds `dune` and `ocamlformat` there by name (ADR 0378).
+//! The server of a project's own OCaml switch, `_opam` in its root, and the `dune` of its builds and
+//! tests. Each starts with its own directory first in its `PATH`: it finds `dune`, `ocamlformat` and the
+//! compiler there by name (ADR 0378).
 //!
 //! Must not depend on: the UI thread or the editor; this looks at metadata alone, and reads and
 //! runs nothing in a switch.
@@ -10,8 +11,29 @@ use std::path::Path;
 
 use oso_platform::process::Executable;
 
-use super::{Kind, judge};
+use super::{Kind, in_project, judge};
 use crate::config::InProject;
+
+/// The directory of a switch's programs, from the root.
+const BIN: &str = "_opam/bin";
+
+/// Whether something is at `_opam` in `root`, or may be: one that cannot be looked at counts.
+pub(in crate::app) fn has_switch(root: &Path) -> bool {
+    let switch = fs::symlink_metadata(root.join("_opam"));
+    !switch.is_err_and(|why| why.kind() == std::io::ErrorKind::NotFound)
+}
+
+/// The program `name` of the switch in the project at `root`, checked now and with its directory first
+/// in its `PATH`; or why it may not run, for a person.
+pub(in crate::app) fn of_switch(root: &Path, name: &'static str) -> Result<Executable, String> {
+    let choice = InProject {
+        dir: BIN,
+        program: name,
+        args: &[],
+        dir_first: true,
+    };
+    in_project(&choice, root)
+}
 
 /// The program `choice` names in the switch under the canonical `root`, with its directory first in
 /// its `PATH`; or why it may not run, for a person.

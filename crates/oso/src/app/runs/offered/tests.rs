@@ -168,3 +168,36 @@ fn a_command_comes_back_as_what_it_was_when_it_ran_last() {
     ran.note(root, "make", None, &kept[1..]);
     assert!(ran.0.is_empty());
 }
+
+/// dune would go on up to the project around it, so its root is told.
+#[test]
+fn a_dune_project_offers_its_build_and_tests_at_its_outermost_root() {
+    let project = Project::new("dune");
+    project.write("dune-project", "(lang dune 3.0)");
+    project.write("vendor/x/dune-project", "");
+    project.write("vendor/x/x.ml", "");
+    let all = ["dune build --root .", "dune test --root ."];
+    assert_eq!(project.texts("vendor/x"), all);
+    assert_eq!(project.rows("")[0].file, "dune-project");
+
+    // One deeper than the project's root, and a workspace, which goes before a project.
+    let project = Project::new("dune-below");
+    project.write("app/dune-project", "");
+    project.write("app/lib/dune-workspace", "");
+    project.write("app/lib/deep/dune-project", "");
+    let below = |at: &str| all.map(|row| format!("cd {at} && {row}"));
+    assert_eq!(project.texts("app/bin"), below("app"));
+    assert_eq!(project.texts("app/lib/deep"), below("app/lib"));
+    assert!(project.texts("").is_empty());
+}
+
+/// Whatever is at `_opam`, no other dune runs in its place.
+#[test]
+fn a_project_with_a_switch_runs_the_dune_in_it() {
+    let project = Project::new("dune-switch");
+    project.write("app/dune-project", "");
+    project.write("_opam/bin/dune", "");
+    let rows = project.rows("app");
+    assert_eq!(rows[0].text, "cd app && ../_opam/bin/dune build --root .");
+    assert!(rows.iter().all(|row| row.program == Program::Dune));
+}

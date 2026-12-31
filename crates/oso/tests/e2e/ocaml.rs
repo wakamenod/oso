@@ -281,3 +281,58 @@ fn the_switch_s_server_finds_what_stands_beside_it() {
     let told = format!("dune's root: {}.", hidden.display());
     lsp_log_with(&mut app, "tide.ml", &told, 1);
 }
+
+/// ADR 0361, step 10a: the build of a dune project, by the `dune` of its own switch, with that switch
+/// first in its `PATH`, and the place of the compiler's error.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_build_by_the_switch_s_dune_leads_to_its_error() {
+    let scratch = Scratch::new("ocaml-build");
+    set_mode(scratch.path(), 0o700);
+    let file = scratch.write("proj-ml/bin/tide.ml", b"let a = 1\nlet up : int = a ^ 1\n");
+    scratch.write("proj-ml/dune-project", b"(lang dune 3.0)\n");
+    // Says the error only if it was started as it should be.
+    let script = "#!/bin/sh\n[ \"$*\" = 'build --root .' ] || exit 7\n\
+        [ \"${PATH%%:*}\" = \"$(pwd -P)/_opam/bin\" ] || exit 8\n\
+        cat <<'END'\nFile \"bin/tide.ml\", line 1, characters 4-5:\n1 | let a = 1\n        ^\n\
+        Warning 32 [unused-value-declaration]: unused value a.\n\
+        File \"bin/tide.ml\", line 2, characters 15-16:\n2 | let up : int = a ^ 1\n                   ^\n\
+        Error: The value a has type int but an expression was expected of type string\nEND\nexit 1\n";
+    let dune = scratch.write("proj-ml/_opam/bin/dune", script.as_bytes());
+    for directory in ["proj-ml", "proj-ml/_opam", "proj-ml/_opam/bin"] {
+        set_mode(&scratch.path().join(directory), 0o755);
+    }
+    set_mode(&dune, 0o755);
+    let root = project(&scratch, "proj-ml", &[]);
+    let record = scratch.write("conf/trusted-projects", record_line(&root).as_bytes());
+    let config = scratch.write(
+        "conf/config.toml",
+        b"[lsp.servers.ocamllsp]\ncommand = [\"/made/up/ocamllsp\"]\n",
+    );
+    set_mode(&scratch.path().join("conf"), 0o700);
+    set_mode(&config, 0o644);
+    set_mode(&record, 0o600);
+    let mut app = App::start_with_file_config_and_env(&file, scratch.path(), &config, &[]);
+    app.wait_until_ready();
+    app.wait_for("the file's project", |state| {
+        let known = (state["modeline"].as_str()).is_some_and(|line| line.contains("proj-ml"));
+        known && state["buffer"]["secret"] == false
+    });
+
+    app.send_keys("C-x p c");
+    app.wait_for("the two rows", |state| {
+        state["prompts"][0]["completion"]["rows"]
+            == json!([
+                "_opam/bin/dune build --root .",
+                "_opam/bin/dune test --root ."
+            ])
+    });
+    app.send_keys("C-n RET");
+    // The line that tells the end is withheld, and the state has no modeline beside it until a key.
+    app.wait_for("the build's end", |state| state["modeline"].is_null());
+    app.send_keys("C-x `");
+    let state = app.wait_for("the error, past the warning", |state| {
+        state["buffer"]["name"] == "tide.ml" && state["cursor"]["row"] == 1
+    });
+    assert_eq!(state["cursor"]["column"], 15);
+}

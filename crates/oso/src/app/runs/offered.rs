@@ -31,7 +31,7 @@ use super::named::{MAX_BYTES, Reads, is_name, names};
 use super::program::Program;
 use super::results::TestTool;
 use super::test_command::TestCommand;
-use super::{App, UserEvent, haskell, own};
+use super::{App, UserEvent, haskell, ocaml, own};
 use crate::config::OwnCommand;
 use crate::git::TrustedRoot;
 
@@ -129,6 +129,27 @@ impl Row {
             then: None,
             below: below.to_owned(),
         })
+    }
+
+    /// The row of a command that `file` offers, which reads `shown` and runs `below` the root.
+    fn plain(
+        file: &'static str,
+        (program, words): (Program, Vec<String>),
+        shown: &str,
+        below: &str,
+    ) -> Self {
+        Self {
+            text: in_directory(below, shown),
+            file: file.into(),
+            program,
+            words,
+            tests: None,
+            one: None,
+            own: None,
+            builds: None,
+            then: None,
+            below: below.to_owned(),
+        }
     }
 
     /// This row with `step` after it, which runs only if the first program ended well.
@@ -348,8 +369,29 @@ fn read(root: &Path, from: &Path, system: &str) -> Vec<Row> {
         });
     let mut rows = nearer.unwrap_or_default();
     rows.extend(read_in(root, &real, "", system));
+    rows.extend(of_dune(root, &real, from));
     rows.truncate(MAX_ROWS);
     rows
+}
+
+/// The build and the tests of the dune project that a file in `from` is of, if it is of one.
+fn of_dune(root: &Path, real: &Path, from: &Path) -> Vec<Row> {
+    let Some((directory, file)) = ocaml::dune_root(root, real, from) else {
+        return Vec::new();
+    };
+    let below = directory.strip_prefix(root).ok().and_then(Path::to_str);
+    let Some(below) = below.filter(|below| below.is_empty() || is_name(below)) else {
+        return Vec::new();
+    };
+    let program = ocaml::dune(root);
+    let typed = program.typed(Path::new(below).components().count());
+    (ocaml::ALL.into_iter())
+        .map(|words| {
+            let words: Vec<String> = words.iter().map(|word| (*word).to_owned()).collect();
+            let shown = shown(&typed, &words);
+            Row::plain(file, (program.clone(), words), &shown, below)
+        })
+        .collect()
 }
 
 /// `program` and `words` as a person would type them: those with `^`, `$` or `|` are quoted there.
@@ -386,18 +428,7 @@ fn read_in(directory: &Path, real: &Path, below: &str, system: &str) -> Vec<Row>
             program.is_listed(),
             "{program} is not in program/carried.rs"
         );
-        rows.push(Row {
-            text: in_directory(below, &shown),
-            file: file.into(),
-            program,
-            words,
-            tests: None,
-            one: None,
-            own: None,
-            builds: None,
-            then: None,
-            below: below.to_owned(),
-        });
+        rows.push(Row::plain(file, (program, words), &shown, below));
     };
     let read = |file: &OsStr, reads: Reads| {
         let bytes = bytes_of(&directory.join(file), real).unwrap_or_default();
