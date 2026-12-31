@@ -1,6 +1,7 @@
 # 0357. A device pane: the iOS Simulator in a window
 
-- Status: Accepted (the author, 2026-12-25), steps 1 to 8 built; amended by 0380 (an Android emulator, 2026-12-30)
+- Status: Accepted (the author, 2026-12-25), steps 1 to 8 built; amended by 0380 (an Android emulator, 2026-12-30) and
+  0382 (an agent asks for a device, 2026-12-31)
 - Date: 2026-12-25
 
 ## Context
