@@ -1,6 +1,8 @@
 //! An agent of a session of oso's asks for a device in the running app (ADR 0382): one question, whose keys
-//! show the device and lend it, ask about another, or refuse for that session from then on. An agent from
-//! outside oso cannot ask. `simctl` is the stand-in of `device`, and the session that of `session_tools`.
+//! show the device and lend it, ask about another, or refuse for that session from then on. One that is off
+//! is turned on after the yes, and each end of that boot ends the loan. With no name, the simulator kept for
+//! the session's Flutter package is asked about. An agent from outside oso cannot ask. `simctl` is a script
+//! of the flow's, and the session that of `session_tools`.
 //!
 //! Must not depend on: the app's internals, or what the tests of the limits and of the names check.
 
@@ -11,19 +13,40 @@ use serde_json::{Value, json};
 
 use super::agent::let_in;
 use super::config::set_mode;
-use super::device::SIMCTL;
 use super::harness::App;
 use super::images::bmp;
 use super::session_tools::{Bridge, FAKE, answer, hosted_with};
 use super::worktrees::Flow;
 
 const PHONE: &str = "0A1B2C3D-0000-4000-8000-00000000000A";
+const OFF: &str = "0A1B2C3D-0000-4000-8000-00000000000B";
 const TABLET: &str = "0A1B2C3D-0000-4000-8000-00000000000C";
+
+/// What `simctl` answers over the file `list`, one device a line. A boot fails while `boot-fails` is there,
+/// and ends once `boot-waits` is gone.
+const SIMCTL: &str = r#"#!/bin/sh
+at=${0%/*}
+echo "$2 $3" >> "$at/calls"
+case $2 in
+  list) cat "$at/list" ;;
+  boot)
+    if [ -e "$at/boot-fails" ]; then echo "no such runtime" >&2; exit 1; fi
+    sed "/$3/s/Shutdown/Booted/" "$at/list" > "$at/list-new" && mv "$at/list-new" "$at/list" ;;
+  bootstatus) while [ -e "$at/boot-waits" ]; do sleep 0.05; done ;;
+  io) for into; do :; done; cat "$at/still" > "$into" ;;
+esac
+"#;
 
 /// A session of oso's with its bridge, and simulators: a phone and a tablet that are on, and a phone that is
 /// off.
 fn asks(name: &str) -> (Flow, App, Bridge) {
+    asks_with(name, |_| ())
+}
+
+/// [`asks`], once `before` has made what the instance is to find.
+fn asks_with(name: &str, before: impl FnOnce(&Flow)) -> (Flow, App, Bridge) {
     let flow = Flow::with_fake(name, "", FAKE);
+    before(&flow);
     let at = flow.scratch.path().to_owned();
     let simctl = flow.scratch.write("simctl", SIMCTL.as_bytes());
     set_mode(&simctl, 0o755);
@@ -43,18 +66,30 @@ fn asks(name: &str) -> (Flow, App, Bridge) {
 
 /// What `simctl` lists, with the tablet in `state`.
 fn list(state: &str) -> String {
-    let device =
-        |udid: &str, name: &str, state: &str| json!({ "udid": udid, "name": name, "state": state });
     let all = [
-        device(PHONE, "iPhone 17", "Booted"),
-        device(TABLET, "iPad mini", state),
-        device(
-            "0A1B2C3D-0000-4000-8000-00000000000B",
-            "iPhone 16",
-            "Shutdown",
-        ),
+        (PHONE, "iPhone 17", "Booted"),
+        (TABLET, "iPad mini", state),
+        (OFF, "iPhone 16", "Shutdown"),
     ];
-    json!({ "devices": { "com.apple.CoreSimulator.SimRuntime.iOS-26-5": all } }).to_string()
+    let lines = all.map(|(udid, name, state)| {
+        json!({ "udid": udid, "name": name, "state": state }).to_string()
+    });
+    format!(
+        "{{\"devices\":{{\"com.apple.CoreSimulator.SimRuntime.iOS-26-5\":[\n{}\n]}}}}",
+        lines.join(",\n")
+    )
+}
+
+/// How often `simctl` was called so.
+fn calls(flow: &Flow, call: &str) -> usize {
+    let calls = fs::read_to_string(flow.scratch.path().join("calls")).unwrap_or_default();
+    calls.lines().filter(|line| *line == call).count()
+}
+
+fn echo_has(app: &mut App, wanted: &str) {
+    app.wait_for(wanted, |state| {
+        (state["echo"].as_str()).is_some_and(|echo| echo.contains(wanted))
+    });
 }
 
 fn ask(bridge: &mut Bridge, device: Option<&str>) -> u64 {
@@ -149,9 +184,9 @@ fn another_device_is_asked_about_anew_and_lent_to_act() {
     let state = app.wait_for("the list", |state| {
         state["prompts"][0]["completion"]["rows"].is_array()
     });
-    // By name, as `simctl` lists them to oso. The one that is off is not there.
+    // Those that are on first, each part by name.
     let rows = &state["prompts"][0]["completion"]["rows"];
-    assert_eq!(rows, &json!(["iPad mini", "iPhone 17"]));
+    assert_eq!(rows, &json!(["iPad mini", "iPhone 17", "iPhone 16"]));
     // `C-g` there comes back to the same question, which takes no key typed on.
     a_quick_key_is_held(&mut app, &bridge);
     let asked = answer(&mut app, &bridge, "d");
@@ -181,8 +216,6 @@ fn a_no_holds_and_what_cannot_be_asked_for_asks_nothing() {
         unknown.contains("No free simulator has that name"),
         "{unknown}"
     );
-    let off = refused(&mut bridge, Some("iPhone 16"));
-    assert!(off.contains("That simulator is off"), "{off}");
     assert_eq!(app.state()["prompts"], json!([]));
 
     let before = windows(&app.state());
@@ -224,5 +257,122 @@ fn no_agent_reads_which_device_is_asked_about() {
         assert!(!said.contains("iPad"), "{what}: {said}");
     }
     answer(&mut app, &bridge, "n");
+    assert!(bridge.result(id).1);
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn one_that_is_off_is_turned_on_after_the_yes_and_stays_on_after_the_loan() {
+    let (flow, mut app, mut bridge) = asks("device-ask-off");
+    flow.scratch.write("boot-waits", b"");
+    let id = ask(&mut bridge, Some("iPhone 16"));
+    let asked = answer(&mut app, &bridge, "C-g");
+    assert!(
+        asked.contains("which is off. Turn it on, show it and lend it?"),
+        "{asked}"
+    );
+    assert_eq!(
+        calls(&flow, &format!("boot {OFF}")),
+        0,
+        "not before the yes"
+    );
+    answer(&mut app, &bridge, "y");
+    // The loan begins with the boot, and the agent hears of it once that is over.
+    echo_has(&mut app, "iPhone 16 is lent to session repo");
+    app.wait_for("the boot", |_| {
+        calls(&flow, &format!("bootstatus {OFF}")) == 1
+    });
+    assert!(!bridge.said().contains(OFF), "{}", bridge.said());
+    fs::remove_file(flow.scratch.path().join("boot-waits")).expect("it waits");
+    let (said, error) = bridge.result(id);
+    assert!(!error, "{said}");
+    assert_eq!(
+        (&said["udid"], &said["turned_on"]),
+        (&json!(OFF), &json!(true))
+    );
+
+    app.send_keys("C-x o");
+    app.run_command("device-lend-end", None).unwrap();
+    echo_has(
+        &mut app,
+        "The loan of iPhone 16 ended: you ended it. It is still on: k in its window shuts it down",
+    );
+    assert_eq!(calls(&flow, &format!("shutdown {OFF}")), 0);
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_boot_that_fails_or_is_waited_for_no_more_ends_the_loan() {
+    let (flow, mut app, mut bridge) = asks("device-ask-boot-ends");
+    flow.scratch.write("boot-fails", b"");
+    let id = ask(&mut bridge, Some("iPhone 16"));
+    answer(&mut app, &bridge, "y");
+    let (said, error) = bridge.result(id);
+    assert!(
+        error && said.to_string().contains("It did not turn on"),
+        "{said}"
+    );
+    assert!(
+        !said.to_string().contains("runtime"),
+        "not what simctl said: {said}"
+    );
+    echo_has(&mut app, "The loan of iPhone 16 ended: it did not turn on");
+    fs::remove_file(flow.scratch.path().join("boot-fails")).expect("it was there");
+
+    // The question takes at most half of the session's window, which the device's took a part of.
+    app.run_command("delete-other-windows", None).unwrap();
+    // The person waits no more. The boot goes on.
+    flow.scratch.write("boot-waits", b"");
+    let id = ask(&mut bridge, Some("iPhone 16"));
+    answer(&mut app, &bridge, "A");
+    app.wait_for("the boot", |_| {
+        calls(&flow, &format!("bootstatus {OFF}")) == 1
+    });
+    app.run_command("keyboard-quit", None).unwrap();
+    let (said, error) = bridge.result(id);
+    assert!(
+        error
+            && said
+                .to_string()
+                .contains("The person stopped waiting for it"),
+        "{said}"
+    );
+    echo_has(
+        &mut app,
+        "The loan of iPhone 16 ended: you stopped waiting for it",
+    );
+    fs::remove_file(flow.scratch.path().join("boot-waits")).expect("it waits");
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn with_no_name_it_is_the_simulator_kept_for_the_sessions_package() {
+    let (_flow, mut app, mut bridge) = asks_with("device-ask-kept", |flow| {
+        let pubspec = "name: app\ndependencies:\n  flutter:\n    sdk: flutter\n";
+        fs::write(flow.repo.join("pubspec.yaml"), pubspec).unwrap();
+        let state = flow.repo.join("state");
+        let root = fs::canonicalize(&flow.repo).unwrap();
+        fs::create_dir_all(state.join("flutter")).unwrap();
+        let kept = json!({
+            "root": root,
+            "package": "",
+            "used": 1,
+            "cleared": 0,
+            "device": { "id": OFF, "name": "iPhone 16", "at": 1 },
+        });
+        let file = state.join("flutter/projects");
+        let head = json!({ "version": 1, "cleared": 0 });
+        fs::write(&file, format!("{head}\n{kept}\n")).unwrap();
+        for private in [&state, &state.join("flutter")] {
+            set_mode(private, 0o700);
+        }
+        set_mode(&file, 0o600);
+    });
+    let id = ask(&mut bridge, None);
+    let asked = answer(&mut app, &bridge, "n");
+    assert!(
+        asked.contains("asks for iPhone 16 (iOS 26.5), which is off"),
+        "{asked}"
+    );
     assert!(bridge.result(id).1);
 }

@@ -1199,7 +1199,7 @@ features beyond the browser (T11).
   log or `*Messages*`. It gets the base variables, the Flutter, Android, Java, Ruby and Xcode ones ADR
   0343 names, `SSH_AUTH_SOCK`, and those the person names in `[flutter] env`. An answer that may be
   secret is not given to it.
-- `xcrun simctl` ([ADR 0357](adr/0357-a-device-pane.md)), on macOS only, starts only for the list of an agent's `device_ask` (ADR 0382), for the person's
+- `xcrun simctl` ([ADR 0357](adr/0357-a-device-pane.md)), on macOS only, starts only for the list of an agent's `device_ask` and, after the person's yes to it, a boot (ADR 0382), for the person's
   device commands (`Reach::Person`), for their `flutter-select-device` and `flutter-run`, and for the stills of a device they opened, while a window shows it
   and oso has the focus, also after a restart. It runs as `/usr/bin/xcrun`, with no shell, at the root
   directory, with the base variables and `DEVELOPER_DIR`. No project or file starts it, and an agent only by that ask.
@@ -1318,21 +1318,22 @@ features beyond the browser (T11).
   stops, and at a restart. Each loan and its end is a row in `*Device log*`, withheld from agents, with the agent's
   name, the device's, and nothing of what it shows. An agent can ask for a loan, as under "An agent asks for a device",
   and only the person's answer makes one.
-- **An agent asks for a device** ([ADR 0382](adr/0382-an-agent-asks-for-a-device.md)). Built for a simulator that is on
-  and a session whose space is in front. **Not built yet:** the boot, a session elsewhere, and the rule that lets two tools run
-  unasked. Until they are, an ask for a device that is off, and one from a session elsewhere, is refused with no question.
+- **An agent asks for a device** ([ADR 0382](adr/0382-an-agent-asks-for-a-device.md)). Built for a
+  session whose space is in front. **Not built yet:** a session elsewhere, which is refused with no question, and the rule that
+  lets two tools run unasked.
   - `device_ask` is for a session that oso hosts, its connection proven, and for no agent from outside oso. The person gets one
     question. It names the session and the device, cleaned, with no word of the agent's, and says what a loan lets the agent
     see and do, accounts signed in there and what is typed there included. `y` lends the device to look, `A` to act as well,
     `d` chooses another device and asks again, `n` refuses, and `C-g` puts the question off. Only then does oso turn the device
-    on if it is off, show it and lend it. Before the yes it only reads the list of devices.
+    on if it is off, show it and lend it. Before the yes it only reads the list of devices
+    and, if none was named, which simulator it keeps for the Flutter package of the session's trusted project.
   - The question waits until the person goes to it, takes its answer from their keys in the window alone, and is not asked if the
     window would cut it. At the yes oso looks again whether the agent is connected and the device is there and not lent. No
     setting skips the question, no yes is remembered, and an orchestrator can neither answer it nor ask for a worker.
   - `simctl` then starts for an agent too: for the list as it asks, and for a boot only after the yes. The live picture's helper
     starts also for a device whose buffer an agent's ask opened, once the person agreed. No project or file starts either.
   - The loan begins at the yes, before the device is on, and ends as any other. It also ends if the boot fails, takes longer than
-    180 s, or the person stops waiting for it. The device stays on after the loan. oso shuts down one that it turned on only
+    180 s, or the person stops waiting for it. A yes to a device that the question called on turns none on. The device stays on after the loan. oso shuts down one that it turned on only
     after a question, and an agent shuts none down.
   - **After `n` that session gets no question again,** for no device, until the person lends it one by hand. A session has at
     most 5 such questions an hour, and one waits at a time. Both are kept by session and not by connection, in memory only.

@@ -12,6 +12,8 @@
 
 use std::collections::HashSet;
 use std::path::Path;
+#[cfg(target_os = "macos")]
+use std::path::PathBuf;
 
 use oso_core::buffer::BufferId;
 
@@ -58,6 +60,11 @@ pub(super) struct Simulators {
     first: Option<u64>,
     #[cfg(target_os = "macos")]
     first_of: Option<Place>,
+    /// An agent's ask for a device waits for the same of its session's package (ADR 0382).
+    #[cfg(target_os = "macos")]
+    asked: Option<u64>,
+    #[cfg(target_os = "macos")]
+    asked_of: Option<Place>,
 }
 
 impl Simulators {
@@ -398,12 +405,35 @@ impl App {
         simulators.first_of = None;
     }
 
+    /// Finds the simulator kept for the package at `from`, in the trusted project at `root`, for an agent's
+    /// ask: [`App::device_ask_kept`] is told. Whether it will be.
+    pub(in crate::app) fn find_asked_simulator(&mut self, from: &Path, root: PathBuf) -> bool {
+        self.read_flutter_projects();
+        let trusted: Vec<PathBuf> = (self.editor.trust_list().into_iter())
+            .flat_map(|list| list.roots().iter().map(|root| root.path.clone()))
+            .collect();
+        let near = super::near::Near::at(from, &trusted);
+        let number = self.send_flutter(|number| Job::Place { number, root, near });
+        let simulators = &mut self.flutter.devices.simulators;
+        simulators.asked = number;
+        simulators.asked_of = None;
+        number.is_some()
+    }
+
     /// The package of the job `number` is found, or not.
     pub(super) fn kept_simulator_placed(&mut self, number: u64, place: Result<&Place, &String>) {
         let simulators = &mut self.flutter.devices.simulators;
         if simulators.first.take_if(|job| *job == number).is_some() {
             simulators.first_of = place.ok().cloned();
             self.put_kept_simulator_first();
+        }
+        let simulators = &mut self.flutter.devices.simulators;
+        if simulators.asked.take_if(|job| *job == number).is_some() {
+            simulators.asked_of = place.ok().cloned();
+            match place {
+                Ok(_) => self.tell_asked_simulator(),
+                Err(_) => self.device_ask_kept(None),
+            }
         }
     }
 
@@ -417,6 +447,17 @@ impl App {
         {
             let id = kept.id.clone();
             self.put_simulator_first(&id);
+        }
+        self.tell_asked_simulator();
+    }
+
+    /// Tells an agent's ask which simulator is kept for its package, once that is known.
+    fn tell_asked_simulator(&mut self) {
+        if self.kept_is_known()
+            && let Some(place) = self.flutter.devices.simulators.asked_of.take()
+        {
+            let kept = self.kept_device(&place.package).map(|kept| kept.id.clone());
+            self.device_ask_kept(kept);
         }
     }
 }

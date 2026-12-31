@@ -45,7 +45,7 @@ pub(super) fn acting() -> Vec<Value> {
 fn asking() -> Value {
     tool(
         ASK,
-        "Asks the person to show you an iOS simulator in oso and to lend it to you, to look at with device_look, or to act on as well with device_act. Use it to check an app you build. The person gets one question and may take long to answer; the call waits for them. Give `device` as Xcode lists it, or its UDID; without it oso proposes the one on in the person's device pane. The simulator must be on. The answer has its `udid` and `lent`, `look` or `act`: install and start your app from your own shell. A no is the person's decision: do not ask again, and do not open a simulator another way.",
+        "Asks the person to show you an iOS simulator in oso and to lend it to you, to look at with device_look, or to act on as well with device_act. Use it to check an app you build. The person gets one question and may take long to answer; the call waits for them. Give `device` as Xcode lists it, or its UDID; without it oso proposes the one on in the person's device pane, or the one kept for your Flutter package. One that is off is turned on after the yes, which can take minutes. The answer has its `udid` and `lent`, `look` or `act`: install and start your app from your own shell. A no is the person's decision: do not ask again, and do not open a simulator another way.",
         json!({ "device": { "type": "string", "maxLength": MAX_NAME, "description": "iPhone 17, iPhone 17 [iOS 26.5], or a UDID." } }),
         &[],
         false,

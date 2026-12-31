@@ -1,6 +1,6 @@
 # 0382. An agent asks for a device
 
-- Status: Accepted (the author, 2026-12-31). Steps 1 to 3 are built
+- Status: Accepted (the author, 2026-12-31). Steps 1 to 4 are built
 - Date: 2026-12-31
 
 ## Context
@@ -154,6 +154,24 @@ with the author's leave.
 - **Until step 5** a session whose space is not in front is refused before any question.
 - An ask that is not answered yet, or that waits for a list, counts as an agent's question: another tool that asks is told to
   try again.
+
+### Step 4, as built
+
+- **`d` lists the simulators that are off too,** and the question says of each that it `is on`, `is turning on` or `is off. Turn it on,
+  show it and lend it?`.
+- **A yes to a device that the question called on does not turn it on.** If it went off meanwhile, nothing is lent and the agent
+  asks again.
+- **The agent is answered once the device is on.** `turned_on` is true only if oso turned it on.
+- **The ends of a boot:** `It did not turn on`, with nothing of what `simctl` said; `It was not on after 180 s`; `The person stopped
+  waiting for it`. The person reads the same in the echo area. If the loan ends otherwise meanwhile, as when its buffer is
+  killed, the agent hears `The loan ended before the device was on`.
+- **The kept simulator** is the one kept for the package of the directory the session runs in, by the rule of ADR 0343, so that
+  worktrees share it. It is looked for only if the person trusts the session's project, for at most 5 s. A device kept that is
+  no simulator, is gone or is lent is not proposed.
+- **A question that would be cut** is told to the person too, in the echo area, as they can make room and the agent cannot. It takes
+  at most half of the window it is about ([ADR 0075](0075-a-float-as-a-panel-attached-to-the-top-edge.md)), so a small window that the device's was split off may be too low for it.
+- **At the loan's end** the echo area adds, of a device that oso turned on and that is on: `It is still on: k in its window
+  shuts it down`. That holds for a loan by hand too.
 
 ## Changes to accepted ADRs
 

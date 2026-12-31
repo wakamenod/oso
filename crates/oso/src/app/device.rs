@@ -183,6 +183,7 @@ impl App {
                 DeviceRequest::ConfirmShutDown => self.shut_device_down(),
                 DeviceRequest::ShutDownAtExit => self.devices.shut_down_at_exit = true,
                 DeviceRequest::StopWaiting => {
+                    self.devices.asking.stopped();
                     for boot in self
                         .devices
                         .shown
