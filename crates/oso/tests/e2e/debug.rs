@@ -22,6 +22,7 @@ use super::typing;
 mod conditions;
 mod expressions;
 mod kept;
+mod line_values;
 mod settings;
 
 const SOURCE: &[u8] = b"int main(void) {\n  int a = 1;\n  a += 1;\n  a += 2;\n  return a;\n}\n";

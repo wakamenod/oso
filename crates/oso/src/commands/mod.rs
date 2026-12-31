@@ -630,6 +630,7 @@ mod tests {
         "debug-down",
         "debug-toggle-output",
         "debug-toggle-threads",
+        "debug-toggle-line-values",
         "debug-look",
         "debug-work-out",
         "debug-ask-again",

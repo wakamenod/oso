@@ -2383,6 +2383,9 @@ nothing. It was tried with a real debugger on macOS only; on Linux its tests use
 - Calls outside your project share one row there. `RET` on it shows them, and hides them again.
 - **Below the calls are the variables** of the call you look at. `RET` or `TAB` on one with `▸` opens it, and on `more…` shows the next 100.
   What you opened stays open as you step. A yellow `*` marks a value that changed since the last stop.
+- **Values stand behind the lines too,** dim, as `sum = 42`: each behind the line that declares the variable, and those that the line where the program stands names, behind that line. A yellow `*` marks one that changed since the last stop.
+  They are those of the call you look at, and nothing of the program runs for them. A value that has no text of its own, as a struct has, shows in the debugger's window alone, and lines further down show none, as a variable not set yet can hold anything.
+  `C-c b h` turns them off, and on again.
 - **`C-c b e` shows the value of the name under the cursor,** or of what you selected: with the cursor on `price` in `cart.price`, that of
   `cart.price`. It only looks and runs nothing of the program. The value gets a row below the variables and is looked at again at each stop.
   If the debugger's window is not on the screen, it shows at the bottom. In that window `e` does the same for the variable of the line.
@@ -2393,8 +2396,8 @@ nothing. It was tried with a real debugger on macOS only; on Linux its tests use
 - In a Rust program LLDB reads an expression as C++. In a trial sums, comparisons and plain functions worked, and methods such as `.len()` did not.
 - `t` in that window lists the program's threads. `RET` on one shows its calls and variables, and the steps are then for it, until the
   program stops again.
-- A value shows as the type that the code declares. In C++, Objective-C and Swift, a value of a type made from that one may show without the parts it adds; how much
-  is missing there was not tried yet. oso has LLDB not look for the real type: in a test with a C program, that look left the program hanging in 3 of
+- A value shows as the type that the code declares. In C++, Objective-C and Swift a pointer to a base type shows without the parts that the real type adds. A list, such as a `std::vector` or
+  a Swift array, says how many items it has, and opens to raw parts and not to the items. In a Swift function for any type a value shows as an address alone. `real-types` below shows all of these. oso has LLDB not look for the real type: in a test with a C program, that look left the program hanging in 3 of
   3 starts once another thread's variables were opened, and without it in 0 of 3. The likely reason, not seen directly, is that LLDB lets the program run for a moment.
 - `q` closes that window, and it stays closed until the next start. `C-c b v` shows it again. If your other windows all show a
   session, a terminal or a page, it opens only with `C-c b v`, below the code. `o` in it shows what the program printed, and `o` there

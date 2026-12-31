@@ -221,7 +221,9 @@ pub(super) fn call(root: &Path, frame: Frame) -> Call {
     let place = frame.path.zip(frame.row);
     let inside = (place.as_ref()).and_then(|(path, row)| Some((within(root, path)?, *row)));
     let is_inside = inside.is_some();
+    let source = place.as_ref().map(|(path, _)| path.clone());
     Call {
+        source,
         name: frame.name,
         frame: frame.id,
         place: inside.or(place).map(|(path, row)| (path, row as usize)),

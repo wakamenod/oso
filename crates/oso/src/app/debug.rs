@@ -26,6 +26,7 @@ use start::Starting;
 use window::Calls;
 
 mod at_point;
+mod behind;
 mod cargo;
 mod chosen;
 mod find;
@@ -70,6 +71,8 @@ pub(super) struct Debugger {
     last_tests: HashMap<PathBuf, TestLine>,
     /// How often breakpoints had changed when they were sent last.
     breakpoints: u64,
+    /// Whether the person turned the values behind lines off.
+    no_line_values: bool,
     /// What the marks shown were worked out from.
     seen: shown::Seen,
 }
@@ -116,6 +119,7 @@ impl App {
                 DebugRequest::Climb { buffer, up } => self.climb(buffer, up),
                 DebugRequest::TurnOutput { buffer } => self.turn_calls(buffer),
                 DebugRequest::TurnThreads { buffer } => self.turn_threads(buffer),
+                DebugRequest::TurnLineValues => self.turn_line_values(),
                 DebugRequest::Look { buffer } => self.look_at_name(buffer),
                 DebugRequest::WorkOut { buffer, text } => self.work_out(buffer, &text),
                 DebugRequest::AskAgain { buffer, row } => self.ask_again(buffer, row),
@@ -127,6 +131,7 @@ impl App {
         self.give_up_start();
         self.end_sessions_not_wanted();
         self.send_breakpoints();
+        self.line_values_of_opened();
         self.show_debug_rows();
     }
 

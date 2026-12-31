@@ -25,7 +25,11 @@ use crate::app::debug::stack::{Call, Reason};
 pub(super) fn is_said(order: &Order) -> bool {
     !matches!(
         order,
-        Order::Threads | Order::Scopes { .. } | Order::Variables { .. } | Order::Evaluate { .. }
+        Order::Threads
+            | Order::Scopes { .. }
+            | Order::Variables { .. }
+            | Order::Place { .. }
+            | Order::Evaluate { .. }
     )
 }
 

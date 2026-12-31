@@ -195,6 +195,18 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
+        name: "debug-toggle-line-values",
+        doc: "Hide the values behind the lines of the code while a program stands under the debugger, or show them again.\n\nThe variables of the call you look at show dim behind the lines that declare them, `sum = 42`, and those that the line where the program stands names, behind that line too. A yellow `*` marks a value that changed since the last stop. Nothing of the program runs for them. They are on when oso starts. Agents never see them.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: |ctx, _| {
+            super::not_in_prompt(ctx)?;
+            ctx.editor.request_debug(DebugRequest::TurnLineValues);
+            Ok(())
+        },
+        state: None,
+    },
+    Command {
         name: "debug-look",
         doc: "Show the value of the name under the cursor, in the program that stands under the debugger.\n\nWith the cursor on `price` in `cart.price` it is that of `cart.price`; with text selected, that of the text. It only looks, and runs nothing of the program: what needs a call or a sum is for `debug-work-out`. The value gets a row below the variables in the debugger's window, and is looked at again at each stop. There `RET` opens it, and `d` takes it away. With no such window on the screen the value shows in the echo area. In a Rust program a way through a reference, such as `item.price`, is followed as LLDB writes it, `item->price`. Agents never see it.",
         args: ArgSpec::None,

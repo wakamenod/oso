@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use oso_core::buffer::BufferId;
-use oso_core::editor::{DebugRows, DebugState, Debugged, Editor};
+use oso_core::editor::{DebugRows, DebugState, Debugged, Editor, LineValue};
 use oso_dap::answer;
 use oso_dap::ask::{Expression, FileBreakpoints};
 use oso_dap::session::State;
@@ -178,6 +178,8 @@ struct OfSession {
     stands: Option<(PathBuf, usize)>,
     /// The place of the caller that the person went up to.
     caller: Option<(PathBuf, usize)>,
+    /// How often the values behind lines changed.
+    values: u64,
     /// The files shown, with their revisions.
     files: Vec<(BufferId, u64)>,
 }
@@ -199,6 +201,9 @@ impl App {
                 let (stands, called) = (path(live.stands()), path(caller));
                 let mut files = self.editor.debugged_files(live.root(), stands.as_deref());
                 files.extend(self.editor.debugged_files(live.root(), called.as_deref()));
+                let (behind, values) = calls.map(Calls::behind).unwrap_or_default();
+                let behind = behind.map(|rows| rows.path.as_path());
+                files.extend(self.editor.debugged_files(live.root(), behind));
                 files.sort_unstable();
                 files.dedup();
                 OfSession {
@@ -206,6 +211,7 @@ impl App {
                     fates: live.fates.changed,
                     stands: live.stands().cloned(),
                     caller: caller.cloned(),
+                    values,
                     files,
                 }
             })
@@ -240,7 +246,13 @@ impl App {
                 let caller = (of.caller.as_ref()).map(|(path, row)| (path.as_path(), *row));
                 let caller = self.editor.debug_rows(*id, caller, |_, _| None).stopped;
                 let shown = self.editor.debug_rows(*id, stands, refused);
-                rows.push((*id, DebugRows { caller, ..shown }));
+                let values = self.values_now(live.root(), *id);
+                let rows_of = DebugRows {
+                    caller,
+                    values,
+                    ..shown
+                };
+                rows.push((*id, rows_of));
             }
         }
         for (buffer, row) in &seen.chosen {
@@ -254,6 +266,26 @@ impl App {
         if self.editor.set_debug_rows(rows) {
             self.request_redraw();
         }
+    }
+
+    /// The values behind the lines of the file `id`, by their rows now, for a program of `root`. A line that is
+    /// another by now has none.
+    fn values_now(&self, root: &Path, id: BufferId) -> Vec<(usize, Vec<LineValue>)> {
+        let calls = (self.debugger.windows.iter()).find(|of| of.root == root);
+        let Some(shown) = calls.and_then(|calls| calls.behind().0) else {
+            return Vec::new();
+        };
+        let baseline = self.editor.buffer(id).and_then(|buffer| buffer.baseline());
+        if baseline.is_none_or(|at| at.location != shown.path) {
+            return Vec::new();
+        }
+        let now = |(row, values): &(usize, Vec<LineValue>)| {
+            let (now, guessed) = self.editor.line_since_built(&shown.path, *row);
+            (!guessed).then(|| (now, values.clone()))
+        };
+        let mut rows: Vec<_> = shown.rows.iter().filter_map(now).collect();
+        rows.sort_by_key(|(row, _)| *row);
+        rows
     }
 
     /// Before the loop waits, and before it looks whether a header changed, which asks for the frame: tells

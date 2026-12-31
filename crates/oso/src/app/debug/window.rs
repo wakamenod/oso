@@ -17,6 +17,7 @@ use oso_core::frame::Way;
 use oso_core::window::{Window, WindowId};
 use oso_dap::session::{Order, State};
 
+use super::behind::Behind;
 use super::sessions::Live;
 use super::stack::{Head, Row, Stack};
 use super::values::{Values, Wanted};
@@ -24,6 +25,7 @@ use crate::app::App;
 use crate::app::other_window::{ACROSS, other_or_split};
 use crate::app::shell_command::shows_output;
 
+mod line_values;
 mod variables;
 mod wanted;
 
@@ -38,6 +40,7 @@ pub(super) struct Calls {
     buffer: BufferId,
     stack: Stack,
     values: Values,
+    behind: Behind,
     /// What a key asked for.
     wanted: Wanted,
     /// The one of them that the last key asked for, until it is known.
@@ -102,6 +105,7 @@ impl App {
                 buffer,
                 stack: Stack::default(),
                 values: Values::default(),
+                behind: Behind::default(),
                 wanted: Wanted::default(),
                 unseen: None,
                 working: None,
@@ -125,6 +129,8 @@ impl App {
                 ..Stack::default()
             };
             (calls.values, calls.wanted) = (Values::default(), Wanted::default());
+            calls.behind.stopped();
+            calls.behind.show(None);
             (calls.asked, calls.working, calls.unseen) = (None, None, None);
         });
     }
@@ -189,6 +195,7 @@ impl App {
                 calls.stack.head = Head::Runs;
                 calls.values.fade();
                 calls.wanted.fade();
+                calls.behind.show(None);
             });
         }
         let waited = self.values_say_late(now);

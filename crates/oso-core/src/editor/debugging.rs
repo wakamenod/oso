@@ -62,6 +62,8 @@ pub enum DebugRequest {
     TurnOutput { buffer: BufferId },
     /// Show or hide the program's threads in that window.
     TurnThreads { buffer: BufferId },
+    /// Turn the values behind the lines of the code off or on.
+    TurnLineValues,
     /// Look at the value of what is selected, or named under the cursor, in `buffer`.
     Look { buffer: BufferId },
     /// Work out the value of `text`, which can run code of the program.

@@ -32,6 +32,8 @@ pub(super) struct Call {
     /// Its file and the row in it, in the text built from: links followed if it is of the project, else as
     /// the adapter names it.
     pub place: Option<(PathBuf, usize)>,
+    /// That file as the adapter names it, which is how it names a variable's too.
+    pub source: Option<PathBuf>,
     /// Whether its file is one of the project's.
     pub inside: bool,
 }
