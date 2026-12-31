@@ -10,7 +10,7 @@ use super::tests::{misindented, new_lines, reindented};
 use super::{Answer, Budget, Line, Settings, groovy};
 use crate::display_map::TabWidth;
 use crate::rope::Rope;
-use crate::test_time::within;
+use crate::test_time::costs_its_length;
 
 #[track_caller]
 fn fixed(text: &str) {
@@ -369,11 +369,13 @@ fn crafted_lines_cost_their_length() {
         "a?.",
         "a:",
     ] {
-        let text = format!("val x = 1\n{}\n", piece.repeat(60_000 / piece.len()));
-        let rope = Rope::from(text.as_str());
-        let line = [Line::New(rope.len())];
-        let answers = within(Duration::from_millis(250), piece, || {
-            groovy(&rope, Settings::default(), &line, &mut Budget::new())
+        let text = |part| {
+            let line = piece.repeat(60_000 / piece.len() / part);
+            Rope::from(format!("val x = 1\n{line}\n").as_str())
+        };
+        let answers = costs_its_length(Duration::from_millis(250), piece, text, |rope| {
+            let asked = [Line::New(rope.len())];
+            groovy(rope, Settings::default(), &asked, &mut Budget::new())
         });
         assert_eq!(answers.len(), 1);
     }

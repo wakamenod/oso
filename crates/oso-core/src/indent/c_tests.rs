@@ -9,7 +9,7 @@ use super::tests::Rules;
 use super::{Answer, Budget, LINE_COST, LINE_LOOKBACK, Line, MAX_COLUMN, Settings, Style, c, cpp};
 use crate::display_map::TabWidth;
 use crate::rope::Rope;
-use crate::test_time::within;
+use crate::test_time::costs_its_length;
 use std::time::Duration;
 
 fn two() -> Settings {
@@ -230,26 +230,29 @@ fn past_the_reach_a_new_line_follows_its_blocks() {
 /// and `do`s with no body.
 #[test]
 fn crafted_lines_cost_their_length() {
-    let cases = [
-        format!("int x;\n{}\n", "(".repeat(60_000)),
-        format!("int x;\n{}\n", "{".repeat(60_000)),
-        format!("int x;\n{}\n", "}".repeat(60_000)),
-        format!("int x;\n{}\n", "template <".repeat(6_000)),
-        format!("int x;\n{}\n", "/* a */".repeat(9_000)),
-        format!("int x;\n{}\n", "R\"a(".repeat(15_000)),
-        format!("int x;\n{}\n", "\"\\".repeat(30_000)),
-        format!("int x;\n{}\n", "if (a) ".repeat(9_000)),
-        format!("int x;\n{}\n", "else ".repeat(12_000)),
-        format!("int x;\n{}\n", "do ".repeat(20_000)),
-        format!("int x;\n{}\n", "if (a) b; else ".repeat(4_000)),
-        format!("int x;\n{}\n", "case 1: ".repeat(8_000)),
-        format!("int x;\n{}\n", "a ? b : ".repeat(8_000)),
+    let cases: [(&str, usize); 13] = [
+        ("(", 60_000),
+        ("{", 60_000),
+        ("}", 60_000),
+        ("template <", 6_000),
+        ("/* a */", 9_000),
+        ("R\"a(", 15_000),
+        ("\"\\", 30_000),
+        ("if (a) ", 9_000),
+        ("else ", 12_000),
+        ("do ", 20_000),
+        ("if (a) b; else ", 4_000),
+        ("case 1: ", 8_000),
+        ("a ? b : ", 8_000),
     ];
-    for text in cases {
-        let rope = Rope::from(text.as_str());
+    for (piece, count) in cases {
+        let text = |part| {
+            let line = piece.repeat(count / part);
+            Rope::from(format!("int x;\n{line}\n").as_str())
+        };
         for rules in [c, cpp] {
-            let answers = within(Duration::from_millis(250), &text[..24], || {
-                rules(&rope, two(), &[Line::New(rope.len())], &mut Budget::new())
+            let answers = costs_its_length(Duration::from_millis(250), piece, text, |rope| {
+                rules(rope, two(), &[Line::New(rope.len())], &mut Budget::new())
             });
             assert_eq!(answers.len(), 1);
         }

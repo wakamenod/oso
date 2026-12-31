@@ -7,7 +7,7 @@ use std::time::Duration;
 use proptest::prelude::*;
 
 use super::*;
-use crate::test_time::within;
+use crate::test_time::costs_its_length;
 
 /// The pieces of `text`, each as its kind's letter and what it holds.
 fn read(text: &str) -> Vec<String> {
@@ -194,10 +194,10 @@ fn what_never_ends_is_read_once() {
     ];
     for part in parts {
         for end in ["", "@endif", "}}", "\n"] {
-            let text = part.repeat((512 << 10) / part.len()) + end;
+            let text = |by: usize| part.repeat((512 << 10) / part.len() / by) + end;
             let case = (&part[..part.len().min(12)], end);
-            within(Duration::from_millis(500), case, || {
-                named(&text, &pieces(&text))
+            costs_its_length(Duration::from_millis(500), case, text, |text| {
+                named(text, &pieces(text)).len()
             });
         }
     }

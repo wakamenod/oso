@@ -13,7 +13,7 @@ use super::{Answer, Budget, Line, Settings, c, cpp, objc};
 use crate::display_map::TabWidth;
 use crate::rope::Rope;
 use crate::sum_tree::Bias;
-use crate::test_time::within;
+use crate::test_time::costs_its_length;
 
 /// `text` with each line where the rules put it.
 fn put(rules: Rules, text: &str) -> String {
@@ -347,14 +347,21 @@ fn crafted_lines_cost_their_length() {
         "};",
         "[;",
         "NS_ENUM(a) {",
+        // Over lines, those above that start a pass anew: these are read whole.
+        " @end ",
+        " @interface A ",
+        " - (",
+        " };",
     ] {
         for end in ["", "\n"] {
             let one = format!("{piece}{end}");
-            let text = format!("- (void)a {{\n{}\n", one.repeat(60_000 / one.len()));
-            let rope = Rope::from(text.as_str());
-            let asked = [Line::New(rope.len())];
-            let answers = within(Duration::from_millis(250), &one, || {
-                objc(&rope, Settings::default(), &asked, &mut Budget::new())
+            let text = |part| {
+                let lines = one.repeat(60_000 / one.len() / part);
+                Rope::from(format!("- (void)a {{\n{lines}\n").as_str())
+            };
+            let answers = costs_its_length(Duration::from_millis(250), &one, text, |rope| {
+                let asked = [Line::New(rope.len())];
+                objc(rope, Settings::default(), &asked, &mut Budget::new())
             });
             assert_eq!(answers.len(), 1);
         }

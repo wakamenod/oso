@@ -10,7 +10,7 @@ use super::{Answer, Budget, LINE_COST, LINE_LOOKBACK, Line, Settings, Style, oca
 use crate::display_map::TabWidth;
 use crate::indent::ocaml::Ocaml;
 use crate::rope::Rope;
-use crate::test_time::within;
+use crate::test_time::costs_its_length;
 
 fn two() -> Settings {
     Settings::new(2, Style::Spaces, 8).unwrap()
@@ -411,19 +411,22 @@ fn more_open_than_is_kept_ends_with_the_next_item() {
 /// Comments nested as deep as a line's reach allows, and a region of a mebibyte, stay in time.
 #[test]
 fn long_and_deep_text_is_read_in_time() {
-    let deep = "(*".repeat(LINE_LOOKBACK / 2 - 8) + "\n x";
-    let end = deep.len();
-    let rope = Rope::from(deep.as_str());
-    let open = within(Duration::from_millis(200), "deep", || {
-        ocaml(&rope, two(), &[Line::New(end)], &mut Budget::new())
+    let deep = |part| {
+        let comments = "(*".repeat((LINE_LOOKBACK / 2 - 8) / part);
+        Rope::from((comments + "\n x").as_str())
+    };
+    let open = costs_its_length(Duration::from_millis(200), "deep", deep, |rope| {
+        ocaml(rope, two(), &[Line::New(rope.len())], &mut Budget::new())
     });
     assert_eq!(open.len(), 1);
     let nested = "let f x =\n  match x with\n  | 0 -> (fun y -> begin y end)\n";
-    let text = nested.repeat((1 << 20) / nested.len());
-    let rope = Rope::from(text.as_str());
-    let rows: Vec<_> = (0..rope.line_count()).map(Line::Row).collect();
-    let all = within(Duration::from_secs(3), "long", || {
-        ocaml(&rope, two(), &rows, &mut Budget::with_limit(usize::MAX))
+    let long = |part| {
+        let rope = Rope::from(nested.repeat((1 << 20) / nested.len() / part).as_str());
+        let rows: Vec<_> = (0..rope.line_count()).map(Line::Row).collect();
+        (rope, rows)
+    };
+    let all = costs_its_length(Duration::from_secs(3), "long", long, |(rope, rows)| {
+        ocaml(rope, two(), rows, &mut Budget::with_limit(usize::MAX))
     });
-    assert_eq!(all.len(), rows.len());
+    assert_eq!(all.len(), long(1).1.len());
 }

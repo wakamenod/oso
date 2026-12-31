@@ -14,7 +14,7 @@ use super::{
 };
 use crate::display_map::TabWidth;
 use crate::rope::Rope;
-use crate::test_time::within;
+use crate::test_time::costs_its_length;
 
 /// Two spaces a level, as Prettier writes.
 pub(super) fn two() -> Settings {
@@ -312,20 +312,21 @@ fn past_the_reach_html_follows_its_tags() {
 /// closes is looked for once a line, and an end tag of no open element searches nothing.
 #[test]
 fn crafted_lines_cost_their_length() {
-    let regexes = format!("x = 1;\n{}\n", "/\\".repeat(30_000));
-    let classes = format!("x = 1;\n{}\n", "/[".repeat(30_000));
-    let tags = format!("{}{}\n", "<a>\n".repeat(256), "</>".repeat(20_000));
-    let cases: [(Rules, &str); 3] = [
-        (javascript, &regexes),
-        (javascript, &classes),
-        (html, &tags),
+    let elements = "<a>\n".repeat(256);
+    let cases: [(Rules, &str, &str, usize); 3] = [
+        (javascript, "x = 1;\n", "/\\", 30_000),
+        (javascript, "x = 1;\n", "/[", 30_000),
+        (html, &elements, "</>", 20_000),
     ];
-    for (rules, text) in cases {
-        let rope = Rope::from(text);
+    for (rules, open, piece, count) in cases {
+        let text = |part| {
+            let line = piece.repeat(count / part);
+            Rope::from(format!("{open}{line}\n").as_str())
+        };
         // Linear, this takes well under a millisecond even in a debug build; the square of
         // 60 KB took seconds.
-        let answers = within(Duration::from_millis(250), &text[text.len() - 24..], || {
-            rules(&rope, two(), &[Line::New(rope.len())], &mut Budget::new())
+        let answers = costs_its_length(Duration::from_millis(250), piece, text, |rope| {
+            rules(rope, two(), &[Line::New(rope.len())], &mut Budget::new())
         });
         assert_eq!(answers.len(), 1);
     }

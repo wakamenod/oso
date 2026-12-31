@@ -10,7 +10,7 @@ use proptest::prelude::*;
 use super::nesting_tests::{fixed, new_line, row};
 use super::{Answer, Budget, Line, Settings, php};
 use crate::rope::Rope;
-use crate::test_time::within;
+use crate::test_time::costs_its_length;
 
 fn four() -> Settings {
     Settings::default()
@@ -306,7 +306,6 @@ fn a_function_far_from_the_tag_is_code() {
 #[test]
 fn crafted_lines_stay_cheap() {
     let (deep, parens) = ("{".repeat(300), "(".repeat(250));
-    let blanks = " ".repeat(30_000);
     for piece in [
         "<?php ?>",
         "<?php { ?>",
@@ -325,19 +324,14 @@ fn crafted_lines_stay_cheap() {
         "( ",
         "}",
     ] {
-        for (open, end) in [
-            (&deep, ""),
-            (&parens, ""),
-            (&String::new(), blanks.as_str()),
-        ] {
-            let text = format!(
-                "<?php {open}\n{}{end}\n",
-                piece.repeat(30_000 / piece.len())
-            );
-            let rope = Rope::from(text.as_str());
+        for (open, blanks) in [(deep.as_str(), 0), (&parens, 0), ("", 30_000)] {
+            let text = |part| {
+                let line = piece.repeat(30_000 / piece.len() / part) + &" ".repeat(blanks / part);
+                Rope::from(format!("<?php {open}\n{line}\n").as_str())
+            };
             // Linear, a few milliseconds in a debug build.
-            let answers = within(Duration::from_millis(250), piece, || {
-                php(&rope, four(), &[Line::New(text.len())], &mut Budget::new())
+            let answers = costs_its_length(Duration::from_millis(250), piece, text, |rope| {
+                php(rope, four(), &[Line::New(rope.len())], &mut Budget::new())
             });
             assert_eq!(answers.len(), 1);
         }
