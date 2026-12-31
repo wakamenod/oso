@@ -318,7 +318,7 @@ fn the_failures_take_the_output_s_place_and_the_code_follows_them() {
     flow.at("the code as it was", "lib.rs", 1);
     flow.app.wait_for("one window", |state| windows(state) == 1);
 
-    // `RET` goes there, and `lsp-go-back` to the code as it was before it followed.
+    // `RET` goes there, and `M-,` back to the code as it was before it followed.
     flow.app.send_keys("C-c c v");
     flow.app
         .wait_for("the failures again", |state| windows(state) == 2);
@@ -329,8 +329,8 @@ fn the_failures_take_the_output_s_place_and_the_code_follows_them() {
     follows(&mut flow, 9);
     flow.app.send_keys("RET");
     flow.at("the failure's line", "lib.rs", 9);
-    // By its name: `M-,` runs it only where a language server follows the file.
-    flow.app.run_command("lsp-go-back", None).unwrap();
+    // No language server follows the file, and the window keeps the place.
+    flow.app.send_keys("M-,");
     flow.at("the code as it was", "lib.rs", 1);
 
     std::fs::remove_file(flow.scratch.path().join("fail")).unwrap();

@@ -437,6 +437,17 @@ pub fn lsp_keymaps(registry: &Registry) -> [Keymap; 2] {
     [lsp::LSP, lsp::VERSION].map(|table| Keymap::from_table(registry, table).unwrap_or_default())
 }
 
+/// The keymaps of what a window keeps of its jumps: a place back, one forward, and both.
+/// Empty for a registry without the commands, as in tests that bring their own.
+pub fn jump_history_keymaps(registry: &Registry) -> [Keymap; 3] {
+    [
+        lsp::BACK.to_vec(),
+        lsp::FORWARD.to_vec(),
+        [lsp::BACK, lsp::FORWARD].concat(),
+    ]
+    .map(|table| Keymap::from_table(registry, &table).unwrap_or_default())
+}
+
 /// The keymap of a terminal's copy (ADR 0203), with a key that types a character leaving it.
 /// Empty for a registry without its commands, as in tests that bring their own.
 pub fn terminal_copy_keymap(registry: &Registry) -> Keymap {

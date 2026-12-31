@@ -61,6 +61,11 @@ impl Editor {
         self.request_visit_at_column(path, limit, line, column);
     }
 
+    /// Whether the selected window's history keeps a place `forward`, or back.
+    pub fn xref_keeps(&self, forward: bool) -> bool {
+        (self.windows[self.selected].jumps().nearest(forward)).is_some()
+    }
+
     /// `M-,`: back to the nearest place in the selected window's history. `Err` says why not.
     pub fn xref_back(&mut self) -> Result<(), &'static str> {
         self.walk_jumps(false)

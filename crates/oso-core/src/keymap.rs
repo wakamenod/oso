@@ -7,7 +7,7 @@
 //! - A [`Keymap`] maps a [`KeyPress`] to a command or to a nested prefix
 //!   keymap: `C-x` is a prefix, `C-x C-c` a command under it.
 //! - [`Layers`] are the keymaps active at a moment, highest priority first:
-//!   keymap at point, minor modes, major mode, global (architecture.md).
+//!   keymap at point, minor modes, major mode, the user's, the window's, global (architecture.md).
 //! - A [`KeyResolver`] keeps the keys of a pending prefix between presses.
 //!   `C-x` waits, `C-x C-c` resolves to a command, an unbound sequence is
 //!   reported and clears the prefix, and `C-g` cancels a pending prefix.
@@ -369,6 +369,9 @@ pub struct Layers<'a> {
     /// The user's keys from the configuration, just above the global keymap, as Emacs's
     /// `global-set-key` writes into `global-map` (ADR 0108).
     pub user: Option<&'a Keymap>,
+    /// Keys that take the place of the global ones for what the selected window keeps, as the way back from
+    /// a jump: below the user's, which go first (ADR 0088, ADR 0138).
+    pub window: Option<&'a Keymap>,
     /// The global keymap.
     pub global: &'a Keymap,
 }
@@ -381,6 +384,7 @@ impl<'a> Layers<'a> {
             minor: &[],
             major: None,
             user: None,
+            window: None,
             global,
         }
     }
@@ -392,6 +396,7 @@ impl<'a> Layers<'a> {
             .chain(self.minor.iter().copied())
             .chain(self.major)
             .chain(self.user)
+            .chain(self.window)
             .chain(std::iter::once(self.global))
     }
 
@@ -1102,6 +1107,7 @@ mod tests {
             minor: &[],
             major: Some(&major),
             user: None,
+            window: None,
             global: &global,
         };
         let mut resolver = KeyResolver::new();
@@ -1450,6 +1456,7 @@ mod tests {
             minor: &minors,
             major: Some(&major),
             user: None,
+            window: None,
             global: &global,
         };
         assert_eq!(layers.text_command(), Some(id(&registry, "find-file")));
@@ -1624,7 +1631,7 @@ mod tests {
             }
             let (global, higher) = keymaps.split_last().unwrap();
             let minor: Vec<&Keymap> = higher.iter().collect();
-            let layers = Layers { at_point: None, minor: &minor, major: None, user: None, global };
+            let layers = Layers { at_point: None, minor: &minor, major: None, user: None, window: None, global };
 
             let longest = models.iter().flat_map(|m| m.keys()).map(Vec::len).max().unwrap_or(0);
             let mut resolver = KeyResolver::new();
