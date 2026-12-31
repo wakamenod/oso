@@ -207,10 +207,10 @@ fn a_row_with_an_icon_leaves_its_cells_blank_for_it() {
 
 #[test]
 fn every_page_s_list_has_a_page_under_each_of_its_sides() {
-    let (login, off) = ((0, "fix login"), (1, "spaces off"));
+    let (login, off) = ((0, "fix login"), (1, "no space"));
     let rows = [
         grouped(1, "A", login, &[]),
-        grouped(2, "B", login, &["spaces off"]),
+        grouped(2, "B", login, &["no space"]),
         grouped(2, "B", off, &["fix login"]),
         grouped(3, "C", off, &[]),
     ];
@@ -227,9 +227,9 @@ fn every_page_s_list_has_a_page_under_each_of_its_sides() {
     assert_eq!(screen.lines(0), whole);
     let drawn = draw(&rows, 3, 0, (60, 8));
     let written = lines(&drawn.text);
-    assert_eq!((written[0], written[3]), ("fix login", "spaces off"));
+    assert_eq!((written[0], written[3]), ("fix login", "no space"));
     assert!(written[1].starts_with("1  A"), "{}", written[1]);
-    assert!(written[2].ends_with("also spaces off"), "{}", written[2]);
+    assert!(written[2].ends_with("also no space"), "{}", written[2]);
     assert!(written[4].ends_with("also fix login"), "{}", written[4]);
     assert_eq!(drawn.cursor, drawn.text.find("1  C").unwrap());
     // Scrolled past a group's first row, its name is written again below the count.

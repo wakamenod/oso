@@ -3,7 +3,8 @@
 - Status: Accepted (the author, 2026-12-06), amended by 0253; amended 2026-12-07 (splits in the
   area, see "Amendment (2026-12-07)"); amended 2026-12-13 (`C-x 0` keeps the selection in the
   area, see "Amendment (2026-12-13)"); amended 2026-12-28 (`C-x b` in the area lists web pages
-  only, and a page the person kills leaves its windows there, see "Amendment (2026-12-28)")
+  only, and a page the person kills leaves its windows there, see "Amendment (2026-12-28)"); the
+  names of the sides with no space amended by 0253 (2026-12-31)
 - Date: 2026-12-06
 
 ## Context

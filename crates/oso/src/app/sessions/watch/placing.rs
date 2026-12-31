@@ -206,6 +206,9 @@ impl App {
     /// The space hosted session `session` is in: the one its record names, else the one it
     /// joined in this instance only.
     pub(in crate::app) fn space_of_session(&self, session: &Hosted) -> Option<usize> {
+        if session.space.is_none() {
+            return None;
+        }
         let spaces = &self.watch.spaces;
         (session.space.space())
             .and_then(|id| spaces.find(id))

@@ -31,6 +31,7 @@ pub mod issue;
 pub mod kept;
 mod left_out;
 pub mod migrate;
+pub mod move_in;
 mod none;
 pub mod orchestrator;
 pub mod plain;

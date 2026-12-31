@@ -540,7 +540,7 @@ impl App {
 }
 
 /// Where session `session` runs, for its space: its project root, else its directory.
-fn place(session: &Hosted) -> &std::path::Path {
+pub(in crate::app::sessions) fn place(session: &Hosted) -> &std::path::Path {
     session.root.as_deref().unwrap_or(&session.directory)
 }
 
