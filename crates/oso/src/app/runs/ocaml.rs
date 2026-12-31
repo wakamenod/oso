@@ -13,6 +13,7 @@
 //! - **A file's tests** are asked for by its path, which dune takes since 3.22: the program that the file is of, or all
 //!   the inline tests of its library. An older one would say that the path is no test, so where neither the switch
 //!   nor `dune-project` tells that it is new enough, the file's directory runs.
+//! - **One of alcotest's tests alone** is started by `dune exec`, where that is sure to be the one asked for (`alone`).
 //! - **`--force`:** a test that passed does not run again by itself where nothing changed, and dune then says nothing.
 
 use std::path::Path;
@@ -23,6 +24,8 @@ use super::program::Program;
 use super::results::TestTool;
 use super::test_command::{Not, TestCommand, Which, below};
 use crate::app::servers::has_switch;
+
+pub(super) mod alone;
 
 /// The most directories looked in above a file.
 const MAX_ABOVE: usize = 64;
@@ -76,13 +79,13 @@ pub(super) fn is_project(root: &Path, real: &Path, file: &Path) -> bool {
     (file.parent()).is_some_and(|from| dune_root(root, real, from).is_some())
 }
 
-/// The command for `which` tests of `file`, in the project at `root`, whose real path is `real`. One test alone is not
-/// asked for: its file runs.
+/// The command for `which` tests of `file`, in the project at `root`, whose real path is `real`. One test runs alone if
+/// `number` says which one of its group it is and its program can be started so; else its file runs.
 pub(super) fn command(
     root: &Path,
     real: &Path,
     file: &Path,
-    which: Which<'_>,
+    (which, number): (Which<'_>, Option<usize>),
 ) -> Result<(TestCommand, TestTool), Not> {
     let from = file.parent().ok_or(Not::Package)?;
     let Some((directory, _)) = dune_root(root, real, from) else {
@@ -90,6 +93,17 @@ pub(super) fn command(
             "no dune-project or dune-workspace is above this file in its project".to_owned(),
         ));
     };
+    if let (Which::One(test), Some(number)) = (which, number)
+        && let Some(words) = one(real, directory, file, (&test.modules[0], number))
+    {
+        let command = TestCommand {
+            program: dune(root),
+            words,
+            directory: directory.to_path_buf(),
+        };
+        let name = format!("{} {}", test.modules[0], test.name);
+        return Ok((command, TestTool::Alcotest(name)));
+    }
     let mut words = ["test", "--root", ".", "--force"]
         .map(str::to_owned)
         .to_vec();
@@ -143,12 +157,29 @@ fn version(text: &str) -> Option<(u32, u32)> {
     Some((numbers.next()?.parse().ok()?, numbers.next()?.parse().ok()?))
 }
 
-/// What alcotest is told by variables, as `dune test` gives a test program no words: to show each failure's own, not the
-/// first's alone, and to cut no name at the 80 columns of no terminal.
-pub(in crate::app) const FOR_TESTS: [(&str, &str); 2] = [
-    ("ALCOTEST_SHOW_ERRORS", "true"),
-    ("ALCOTEST_COLUMNS", "120"),
-];
+/// The words that start the program of `file` alone, for the test `number` of `group`, in dune's root `directory`.
+fn one(
+    real: &Path,
+    directory: &Path,
+    file: &Path,
+    (group, number): (&str, usize),
+) -> Option<Vec<String>> {
+    let stem = file.file_stem()?.to_str()?;
+    let stanzas = bytes_of(&file.with_file_name("dune"), real)?;
+    if !alone::is_plain_test(&String::from_utf8_lossy(&stanzas), stem) {
+        return None;
+    }
+    let below = below(file.parent()?, directory)?.join("/");
+    let program = if below.is_empty() {
+        format!("./{stem}.exe")
+    } else {
+        format!("./{below}/{stem}.exe")
+    };
+    let pattern = alone::pattern(group).filter(|_| is_name(&program))?;
+    let words = ["exec", "--root", ".", &program, "--", "test", &pattern];
+    let words = words.into_iter().map(str::to_owned);
+    Some(words.chain([number.to_string()]).collect())
+}
 
 #[cfg(all(test, unix))]
 mod tests;

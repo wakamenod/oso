@@ -40,6 +40,23 @@ fn a_tool_that_tells_no_counts_is_said_to() {
     );
 }
 
+/// Whatever the program ended with: it says nothing of the test that was asked for.
+#[test]
+fn another_test_than_the_one_asked_for_is_said() {
+    let other = Results {
+        instead: Some("add two".to_owned()),
+        no_good: true,
+        ..results(0, 1, 0)
+    };
+    for code in [0, 1] {
+        assert_eq!(
+            said(&other, code).as_deref(),
+            Some("Not the test asked for: add two ran in its place")
+        );
+    }
+    assert!(is_no_good(&other, &End::Code(0)));
+}
+
 fn said(results: &Results, code: i32) -> Option<String> {
     tested(results, &End::Code(code))
 }

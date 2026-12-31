@@ -731,7 +731,7 @@ Built on 2026-12-31 from trials of dune 3.25.0, alcotest 1.10.2, OUnit2 2.2.7 an
 - **All tests** are `dune test --root . --force`, by the `dune` and in the directory of step 10a. **`--force`** (the author, 2026-12-31): dune does not run a test that passed again where nothing changed, and then says nothing.
 - **A file's tests** have its path after that, `test/a.ml`: the program that the file is of, or all the inline tests of its library. dune takes a file since 3.22. Where neither the switch nor the `(lang dune …)` of `dune-project` tells that it is new enough, the file's
   directory runs.
-- **At the cursor the file's tests run,** as dune takes no single one (the author, 2026-12-31). One of alcotest's alone comes later.
+- **At the cursor the file's tests run,** as dune takes no single one (the author, 2026-12-31), but for alcotest's (step 10c).
 - **A test is** `test_case "adds" …` of alcotest, `"adds" >:: …` of OUnit2 and `let%test`, `let%test_unit` and `let%expect_test`, with the groups around it. They are marks as Haskell's are. A test in a list that a function makes is not seen.
 - **dune says nothing of what passes.** The counts are those that a library tells: alcotest's and OUnit2's always, those of inline tests only where one failed. Where nothing told any and dune ended with 0, oso says `The tests passed, and told no counts`, also of a project
   with no tests, and beside a `dune build --watch`, which runs the tests in this one's place.
@@ -742,6 +742,19 @@ Built on 2026-12-31 from trials of dune 3.25.0, alcotest 1.10.2, OUnit2 2.2.7 an
 - **By value, dune gets** `ALCOTEST_SHOW_ERRORS=true`, as alcotest else shows the first failure alone, and `ALCOTEST_COLUMNS=120`, as it cuts a long name at the 80 columns of no terminal.
 - **`run-on-save-mode`** (step 9c) runs these too, with the checks of the switch at each start.
 - **Not tried:** Linux and Windows, a dune older than 3.25, and the tests of a JavaScript build.
+
+## Step 10c, as built: one of alcotest's tests
+
+Built on 2026-12-31 from the trials of step 10b, and from alcotest's and dune's sources.
+
+- **At the cursor one test of alcotest's runs alone** (the author, 2026-12-31), by `dune exec --root . ./test/a.exe -- test '^add$' 1`: the group by a pattern of its very name, and the test by its number there, as alcotest takes no name.
+- **Only where the number is sure:** the group is a list that is written out, each element up to the test a call of `test_case`, with one `;` between two of them and nothing else but blanks, comments, brackets and an opened module.
+- **Only where the program is sure:** the `dune` file beside it names it in one `test` or `tests`, with no other field than those that tell how it is built. With `deps`, `action` or `enabled_if`, `dune test` would do more than `dune exec`: a test that reads a file
+  beside it failed so (tried).
+- **Else the whole file runs,** as in step 10b.
+- **The name that alcotest tells is held against the one asked for.** If another test ran, or none, oso says `Not the test asked for` and never that it passed.
+- **It starts in dune's root,** not in the test's directory in `_build` as `dune test` does. A test that opens a file by a path of its own, with no `deps`, can so end in another way.
+- **As oso quits it gets `SIGTERM` and `SIGKILL`** as any command, as `dune exec` starts it in dune's own process group. With the first alone, a program that ignores it stayed (tried).
 
 ## Changes to accepted ADRs
 

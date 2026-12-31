@@ -21,6 +21,12 @@ pub(super) fn tested(results: &Results, end: &End) -> Option<String> {
     let only = results.only.as_deref().map(cut);
     let failed = results.failed > 0 || results.early > 0;
     let bad_end = matches!(end, End::Code(code) if *code != 0) || matches!(end, End::Signal(_));
+    if let (Some(other), End::Code(_)) = (&results.instead, end) {
+        return Some(format!(
+            "Not the test asked for: {} ran in its place",
+            cut(other)
+        ));
+    }
     match end {
         End::Code(code) if results.none == Some(*code) && results.none_ran() => {
             Some("No test ran".to_owned())

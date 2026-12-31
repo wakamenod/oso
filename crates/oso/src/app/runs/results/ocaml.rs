@@ -44,6 +44,10 @@ pub(in crate::app) struct Reader {
     parted: bool,
     /// How many tests OUnit2 ran.
     ran: Option<usize>,
+    /// The one test that was asked for, if one was, whether alcotest began, and what it ran.
+    one: Option<String>,
+    began: bool,
+    ran_alone: Option<String>,
     results: Results,
 }
 
@@ -95,6 +99,9 @@ impl Default for Reader {
             block: None,
             parted: false,
             ran: None,
+            one: None,
+            began: false,
+            ran_alone: None,
             results: Results {
                 quiet: true,
                 ..Results::default()
@@ -104,10 +111,24 @@ impl Default for Reader {
 }
 
 impl Reader {
+    /// Reads a run of the test `name` alone, with its group's name before it.
+    pub(super) fn of_one(name: &str) -> Self {
+        Self {
+            one: Some(name.to_owned()),
+            ..Self::default()
+        }
+    }
+
     pub(super) fn finish(mut self) -> Results {
         self.end_block();
         self.end_suite(false);
         self.end_program();
+        if let Some(one) = self.one.take().filter(|_| self.began) {
+            let told = self.ran_alone.take();
+            if !told.as_deref().is_some_and(|told| is_same(told, &one)) {
+                return not_that_one(one, told);
+            }
+        }
         self.results
     }
 
@@ -145,6 +166,7 @@ impl Reader {
                 self.end_program();
             }
             let name = name.trim_end_matches(['.', '\'']);
+            self.began = true;
             self.suite = Some(Suite {
                 name: cut(name).to_owned(),
                 ..Suite::default()
@@ -291,6 +313,13 @@ impl Reader {
             suite.failed.retain(|(of, _)| *of != name);
             self.block = Some((Form::Alcotest, failure));
             return true;
+        }
+        if self.one.is_some() {
+            // alcotest tells of each other test that it was skipped.
+            if &found[1] == "SKIP" {
+                return true;
+            }
+            self.ran_alone = Some(name.clone());
         }
         match &found[1] {
             "OK" => self.count([0, 0, 1]),
@@ -483,6 +512,33 @@ impl Reader {
             add_line(&mut failure.message, line);
         }
         true
+    }
+}
+
+/// Whether alcotest's `told` is the test `asked`: it cuts a long name, and ends each with a dot.
+fn is_same(told: &str, asked: &str) -> bool {
+    let asked = asked.trim_end_matches('.');
+    // One of its lines has 120 columns: a shorter name is whole.
+    told == asked || (told.len() >= 60 && asked.starts_with(told))
+}
+
+/// What is told where alcotest ran `told`, or nothing, and not the test `asked`: it is no result of that one's.
+fn not_that_one(asked: String, told: Option<String>) -> Results {
+    let ran = told.as_deref().unwrap_or("none");
+    let message = format!(
+        "alcotest ran {ran} in its place: the program's list of tests is not as this file reads\nC-c c f runs the whole file\n"
+    );
+    Results {
+        failed: 1,
+        no_good: true,
+        instead: Some(told.unwrap_or_else(|| "none".to_owned())),
+        failures: vec![Failure {
+            name: cut(&asked).to_owned(),
+            message,
+            line: "Testing `".to_owned(),
+            ..Failure::default()
+        }],
+        ..Results::default()
     }
 }
 

@@ -207,7 +207,32 @@ fn each_failures_place_is_one_of_the_outputs() {
         assert!(out.places.iter().any(found), "{path}:{line}");
         seen += 1;
     }
-    assert_eq!(seen, 10);
+    assert_eq!(seen, 11);
+}
+
+/// alcotest tells of each other test that it was skipped, and that is no count of this run's.
+#[test]
+fn one_test_alone_is_told_by_its_name_or_is_no_result() {
+    let of = |name: &str, one: &str| {
+        let mut reader = TestTool::Alcotest(one.to_owned()).reader();
+        reader.read(wrote(name), &mut |_, _| {});
+        reader.finish().0
+    };
+    let results = of("one fails", "add no place");
+    assert_eq!(counts(&results), [0, 1, 0, 0]);
+    assert_eq!(results.failures[0].name, "add no place");
+    assert_eq!(counts(&of("one passes", "add passes")), [1, 0, 0, 0]);
+    // A name that ends with a dot of its own.
+    assert_eq!(of("one passes", "add passes.").instead, None);
+
+    let other = of("one passes", "add another");
+    assert_eq!(other.instead.as_deref(), Some("add passes"));
+    assert!(other.no_good && other.passed == 0 && other.failures[0].name == "add another");
+    let none = of("no such one", "add another");
+    assert_eq!(none.instead.as_deref(), Some("none"));
+    // What did not build says so itself.
+    let unbuilt = of("not built", "add another");
+    assert_eq!((unbuilt.instead, unbuilt.unbuilt), (None, 1));
 }
 
 /// A dune on Windows may end its lines with `\r\n`. A run's decoder takes the `\r` out before anything reads the

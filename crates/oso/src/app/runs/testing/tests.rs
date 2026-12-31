@@ -130,7 +130,7 @@ fn the_row_says_what_runs_where_and_its_words_are_not_quoted() {
             ("b c/src/lib.rs", ""),
         ],
     );
-    let one = Wanted::One(test("adds", 0..1), 1);
+    let one = Wanted::One(test("adds", 0..1), 1, None);
     let row = project.row("a/src/x.rs", &one).unwrap();
     assert_eq!(row.text, "cd a && cargo test --lib -- x::adds --exact");
     assert_eq!(row.words, ["test", "--lib", "--", "x::adds", "--exact"]);
@@ -162,7 +162,7 @@ fn a_package_outside_the_root_is_not_taken() {
     let other = Project::new("other", &[("Cargo.toml", ""), ("src/lib.rs", "")]);
     let project = Project::new("linked", &[("src/lib.rs", "")]);
     std::os::unix::fs::symlink(other.0.join("Cargo.toml"), project.0.join("Cargo.toml")).unwrap();
-    let one = Wanted::One(test("adds", 0..1), 1);
+    let one = Wanted::One(test("adds", 0..1), 1, None);
     assert_eq!(project.row("src/lib.rs", &one), Err(Not::Package));
 }
 
@@ -229,7 +229,7 @@ fn a_test_with_no_known_name_runs_nothing_in_any_language() {
         for unnamed in [test("", 0..1), around.clone()] {
             let runs = !file.ends_with(".md");
             let not = if runs { Not::Unnamed } else { Not::Language };
-            let row = project.row(file, &Wanted::One(unnamed, 1));
+            let row = project.row(file, &Wanted::One(unnamed, 1, None));
             assert_eq!(row, Err(not), "{file}");
         }
     }
@@ -261,7 +261,9 @@ fn a_python_row_says_the_path_of_its_program() {
     }
     let mut one = test("test_in", 0..1);
     one.modules = vec!["Adds".into()];
-    let row = project.row("a/t/test_a.py", &Wanted::One(one, 1)).unwrap();
+    let row = project
+        .row("a/t/test_a.py", &Wanted::One(one, 1, None))
+        .unwrap();
     let words = "-m unittest -v t.test_a.Adds.test_in";
     assert_eq!(row.text, format!("cd a && ../.venv/bin/python {words}"));
     assert_eq!(
@@ -279,7 +281,7 @@ fn a_swift_row_says_its_pattern_quoted_and_its_test_as_a_person_would() {
     let mut one = test("adds", 0..1);
     one.modules = vec!["A".into()];
     let row = project
-        .row("a/Tests/T/a.swift", &Wanted::One(one, 1))
+        .row("a/Tests/T/a.swift", &Wanted::One(one, 1, None))
         .unwrap();
     let shown = r"cd a && swift test --filter '^T\.A/adds(\(|$)'";
     assert_eq!(
@@ -304,7 +306,7 @@ fn a_gradle_row_says_all_that_runs_and_what_it_may_get() {
     let mut one = test("adds", 0..1);
     one.modules = vec!["OneTest".into(), "Inner".into()];
     let asked = |project: &Project| {
-        let one = Wanted::One(one.clone(), 1);
+        let one = Wanted::One(one.clone(), 1, None);
         project.row("a/src/test/java/p/OneTest.java", &one).unwrap()
     };
     let own = "'-Dorg.gradle.daemon.idletimeout=600000' --init-script /oso-state/runs/oso.gradle";
@@ -338,7 +340,7 @@ fn a_maven_row_says_its_part_and_the_nearest_build_counts() {
     let project = Project::new("maven", &files);
     let mut one = test("adds", 0..1);
     one.modules = vec!["OneTest".into()];
-    let one = Wanted::One(one, 1);
+    let one = Wanted::One(one, 1, None);
     let row = project.row("a/src/test/java/OneTest.java", &one).unwrap();
     let rest = "-pl a -am '-Dsurefire.failIfNoSpecifiedTests=false'";
     assert_eq!(
@@ -451,7 +453,9 @@ fn a_haskell_row_says_its_suite_and_its_test_as_a_person_would() {
     let project = Project::new("haskell", &[("a/app.cabal", package)]);
     let mut one = test("adds two", 0..1);
     (one.modules, one.call) = (vec!["add".into()], true);
-    let row = project.row("a/ASpec.hs", &Wanted::One(one, 1)).unwrap();
+    let row = project
+        .row("a/ASpec.hs", &Wanted::One(one, 1, None))
+        .unwrap();
     let shown = "cd a && cabal test '--test-show-details=direct' app:test:spec '--test-option=--match' \
                  '--test-option=/add/adds two/'";
     assert_eq!(
@@ -536,7 +540,7 @@ fn the_first_prompt_draws_the_whole_command_and_what_is_said_of_it() {
     let project = Project::new("drawn-maven", &files);
     let mut one = test("adds", 0..1);
     one.modules = vec!["OneTest".into()];
-    for wanted in [Wanted::All, Wanted::One(one, 1)] {
+    for wanted in [Wanted::All, Wanted::One(one, 1, None)] {
         let row = project.row("a/src/test/java/OneTest.java", &wanted);
         let row = row.unwrap();
         assert!(row.file.contains("may download Maven"), "{}", row.file);

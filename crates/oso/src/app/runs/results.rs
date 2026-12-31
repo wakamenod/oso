@@ -78,6 +78,8 @@ pub(in crate::app) enum TestTool {
     Maven,
     /// dune's, with what alcotest, OUnit2 or a library of inline tests writes.
     Dune,
+    /// The one test of alcotest's that has this name, its group's before it.
+    Alcotest(String),
 }
 
 impl TestTool {
@@ -96,6 +98,7 @@ impl TestTool {
             Self::Gradle => Reader::Gradle(Box::default()),
             Self::Maven => Reader::Maven(Box::default()),
             Self::Dune => Reader::Dune(Box::default()),
+            Self::Alcotest(name) => Reader::Dune(Box::new(ocaml::Reader::of_one(name))),
             Self::Dart { at } => Reader::Dart(Box::new(dart::Reader::new(at))),
             Self::Swift { at } => Reader::Swift(Box::new(swift::Reader::new(Some(at)))),
             Self::Xcodebuild => Reader::Swift(Box::new(swift::Reader::new(None))),
@@ -105,7 +108,22 @@ impl TestTool {
             Self::Go { at, module } => Reader::Go(Box::new(go::Reader::new(at, module))),
         }
     }
+
+    /// The variables that a run of it gets with a value.
+    pub(in crate::app) fn variables(&self) -> &'static [(&'static str, &'static str)] {
+        match self {
+            Self::Dune | Self::Alcotest(_) => &TO_ALCOTEST,
+            _ => &[],
+        }
+    }
 }
+
+/// What alcotest is told by variables, as `dune test` gives a test program no words: to show each failure's own, not the
+/// first's alone, and to cut no name at the 80 columns of no terminal.
+const TO_ALCOTEST: [(&str, &str); 2] = [
+    ("ALCOTEST_SHOW_ERRORS", "true"),
+    ("ALCOTEST_COLUMNS", "120"),
+];
 
 /// The most failures kept.
 const MAX_FAILURES: usize = 1000;
@@ -158,6 +176,8 @@ pub(crate) struct Results {
     pub(super) no_good: bool,
     /// Whether the tool may say nothing of tests that passed.
     pub(super) quiet: bool,
+    /// The test that ran in place of the one asked for, if it is another.
+    pub(super) instead: Option<String>,
 }
 
 impl Results {

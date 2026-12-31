@@ -2316,7 +2316,8 @@ session's worktree, so you can check what an agent wrote. `C-c c` opens a menu o
   `C-c c a` runs: Stack makes the file as it builds, and then the others run too. A test at the cursor
   runs by its name and those of the groups around it in the file, in a suite of hspec or tasty alone; HUnit cannot run one.
 - **A dune project's tests**, for OCaml, run by `dune test`, with the project's own `dune` if it has a switch in `_opam`. oso reads what alcotest, OUnit2 and inline
-  tests (`let%test`, `let%expect_test`) tell. `C-c c t` runs **the whole file, or the whole library of an inline test,** as `C-c c f` does: dune runs no single test. With a dune
+  tests (`let%test`, `let%expect_test`) tell. `C-c c t` runs one test of alcotest's alone, if its group is a list that is written out and the `dune` file
+  gives the test no `deps` or `action`. For all others it runs **the whole file, or the whole library of an inline test,** as `C-c c f` does: dune runs no single test. With a dune
   older than 3.22 it is the file's directory. dune may get packages first, if the project uses it for that. It says nothing of tests that pass, so the end may say `The tests passed, and told no counts`. Where a test's expected output
   changed, oso shows the difference; `dune promote`, which you type, writes the new one into your files.
 - **Your own commands** can take the place of these: see [Your own test commands](#your-own-test-commands).
