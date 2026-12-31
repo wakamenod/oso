@@ -128,6 +128,32 @@ fn the_largest_answer_fits_a_line_of_the_channels() {
     );
 }
 
+/// A device that was only just turned on may answer with nothing, which is no empty screen.
+#[test]
+fn an_empty_list_of_elements_is_said_in_words_and_one_thing_is_a_list() {
+    let answers = |all: Vec<Named>, size: u32| {
+        let sight = Sight {
+            size: (size, size),
+            rgb: Some(vec![7; (size * size * 3) as usize]),
+            things: seen(all),
+            kept: None,
+        };
+        answer(&of(), (What::Both, None), &sight, "w0rd").unwrap()
+    };
+    // Also where the picture is made smaller, which writes the places anew.
+    for size in [4, 1400] {
+        let empty = answers(Vec::new(), size);
+        assert_eq!(empty["no_elements"], NAMED_NOTHING);
+        assert!(empty["image"].is_string());
+        for none in ["elements", "whole_screen", "moved"] {
+            assert_eq!(empty.get(none), None, "{none}");
+        }
+        let one = answers(vec![named(Kind::Text, "a")], size);
+        assert_eq!(one.get("no_elements"), None);
+        assert_eq!(one["elements"].as_str().unwrap().lines().count(), 3);
+    }
+}
+
 #[test]
 fn an_answer_without_elements_says_why_and_one_without_a_picture_is_refused() {
     for (why, says) in [

@@ -1,8 +1,8 @@
 //! An agent whose session is not in front asks for a device in the running app (ADR 0382, step 5): it shows
 //! beside the session in its own place, a space or the windows of no space, and the front stays as it was.
-//! There the agent looks, and acts once the person went there. `C-g` ends the wait for a boot in front
-//! alone, and a loan that ends elsewhere names the place. `simctl` and the session are those of
-//! `device_ask`.
+//! There the agent looks, and acts once the person went there and the device is ready, which it hears in
+//! words of its own. `C-g` ends the wait for a boot in front alone, and a loan that ends elsewhere names
+//! the place. `simctl` and the session are those of `device_ask`.
 //!
 //! Must not depend on: the app's internals, or what the tests of a visit to another place check.
 
@@ -117,6 +117,11 @@ fn a_device_shows_beside_its_session_in_another_space_and_the_front_stays() {
 
     let (looked, error) = bridge.tool("device_look", json!({ "what": "elements" }));
     assert!(!error, "{looked}");
+    // The stand-in has nothing on its screen, which is said in words.
+    let nothing = "the device named nothing; if it only just turned on, look again in a moment";
+    assert_eq!(looked["no_elements"], nothing, "{looked}");
+    // Its next helper, which starts as the person goes there, says late whether it takes touches.
+    does(&flow, "touch-late");
     let (acted, error) = bridge.tool("device_act", json!({ "act": "home" }));
     assert!(
         error
@@ -128,18 +133,43 @@ fn a_device_shows_beside_its_session_in_another_space_and_the_front_stays() {
 
     goes_to(&mut app, "repo");
     beside_its_session(&mut app, DEVICE);
-    // Its window gives a live picture soon.
+    acts_once_it_is_ready(&mut app, &flow, &mut bridge);
+    flow.exit_with(0);
+}
+
+fn does(flow: &Flow, word: &str) {
+    // Whole at once: the helper may read it at any time.
+    let new = flow.scratch.write("does-next", word.as_bytes());
+    fs::rename(new, flow.scratch.path().join("device-does")).expect("the word");
+}
+
+/// An act on the device that a window just began to show hears that it is not ready, and nothing else, until
+/// the device has said that it takes touches. Then it goes.
+fn acts_once_it_is_ready(app: &mut App, flow: &Flow, bridge: &mut Bridge) {
+    const NOT_READY: &str = "The device is not ready yet; try again in a moment";
+    let mut act = || bridge.tool("device_act", json!({ "act": "home" }));
+    assert_eq!(act(), (json!(NOT_READY), true), "as it begins to show");
+    app.send_keys("C-x o");
+    app.wait_for("its live picture", |state| {
+        state["text"].to_string().contains("iPhone 16 is live.")
+    });
+    app.send_keys("C-x o");
+    assert_eq!(
+        act(),
+        (json!(NOT_READY), true),
+        "live, and no word on touches"
+    );
+    does(flow, "red");
     let started = Instant::now();
     loop {
-        let (acted, error) = bridge.tool("device_act", json!({ "act": "home" }));
+        let (acted, error) = act();
         if !error {
             break;
         }
+        assert_eq!(acted, NOT_READY);
         assert!(started.elapsed() < Duration::from_secs(30), "{acted}");
-        // At most two a second.
-        std::thread::sleep(Duration::from_millis(600));
+        std::thread::sleep(Duration::from_millis(100));
     }
-    flow.exit_with(0);
 }
 
 #[test]

@@ -1,6 +1,6 @@
 # 0382. An agent asks for a device
 
-- Status: Accepted (the author, 2026-12-31). All its steps are built. Not tried yet: a real simulator
+- Status: Accepted (the author, 2026-12-31). All its steps are built, and it was tried once on a real simulator
 - Date: 2026-12-31
 
 ## Context
@@ -210,6 +210,23 @@ with the author's leave.
   theirs always wins over oso's.** Not measured again: a session in a terminal and opencode, where `session_report` went by the same two
   ways (ADR 0352).
 
+### Tried once on a real simulator
+
+On 2026-12-31, with the author's leave: one new iPhone 17 (iOS 26.5), made for it and deleted, oso hidden, and a script in the place of the
+agent, whose session was in a space that was not in front.
+
+- **As it should:** the question, with no boot before the yes. The device was on 19.9 s after the yes, though `C-g` was pressed in front
+  meanwhile. What was in front stayed. An act was refused while the space was away. An app started by the UDID was seen. Once its
+  space was in front the device was beside the session, live after 0.2 s. The words at the loan's end were right, and `k` shut it down.
+- **The first look after the boot had a picture and an empty list of elements,** and the next one had 16. A look was usable 7.6 s after the
+  device was on. An empty list now goes out as `no_elements`: `the device named nothing; if it only just turned on, look again in a
+  moment`.
+- **An act right after going to the space was refused with `Ask the person to show the device`,** though it was shown and live. By the code
+  these words were also given while the device had not said yet whether it takes touches. An act now hears `The device is not ready yet; try
+  again in a moment` for as long as a window shows the device, it is on, and its first frame or that word is still to come.
+- **Not seen yet:** an act on a real device that an agent got by `device_ask`. The trials of ADR 0357, step 8, showed acts on one that was
+  lent by hand.
+
 ## Changes to accepted ADRs
 
 Each passage stays as written. What holds now follows it, each from the step that builds it.
@@ -223,6 +240,8 @@ Each passage stays as written. What holds now follows it, each from the step tha
 - ADR 0357, step 7, "**`a` in a device's buffer** (`device-lend`) asks, for a device that is live": a loan that an agent asked for
   begins at the yes, before the device is live.
 - ADR 0357, step 7, "No agent can ask for a loan": an agent can, with `device_ask`. Only the person's answer makes one.
+- ADR 0357, step 8, "The device's window must be shown, by the rule of the live picture", "else it is refused: `Ask the person to show the
+  device`": one that a window shows and that is not ready yet has words of its own, as above.
 - ADR 0357, step 7, "**What an agent cannot do:** touch, type, press, turn, boot, shut down, erase, install": it cannot boot
   without the person's yes. The rest holds.
 - ADR 0357, step 7, "**One not lent gets one answer,**": the answer also names `device_ask`.

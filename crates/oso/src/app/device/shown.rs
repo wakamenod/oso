@@ -375,6 +375,13 @@ impl Shown {
         self.moving && self.hands == Some(false)
     }
 
+    /// It is on and its live picture runs or is about to, but no frame came or it is not known yet whether it
+    /// takes touches.
+    pub(super) fn gets_ready(&self) -> bool {
+        let on = matches!(self.state, State::On(_)) && self.watch != Watch::Ended;
+        on && self.touchable().is_none() && !self.refuses()
+    }
+
     /// `run` ended by itself: whether it was still wanted.
     pub(super) fn live_ended(
         &mut self,
