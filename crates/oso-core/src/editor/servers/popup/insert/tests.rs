@@ -55,6 +55,7 @@ pub(in super::super) fn item(name: &str, marked: &str) -> CompletionPopupItem {
         filter: None,
         text: text.into(),
         stops: stops.into(),
+        choices: Box::default(),
         kind: Default::default(),
         as_is: true,
         own: false,
@@ -97,6 +98,7 @@ fn insert_of(marked: &str) -> Insert {
     Insert {
         text: item.text,
         stops: item.stops,
+        choices: Box::default(),
         kind: Default::default(),
         as_is: true,
         own: false,
@@ -124,6 +126,7 @@ fn a_name_is_what_comes_before_the_opener() {
     // Of an item that is no snippet, all.
     let plain = Insert {
         stops: Box::default(),
+        choices: Box::default(),
         kind: Default::default(),
         as_is: true,
         own: false,
@@ -305,6 +308,7 @@ pub(super) fn typed_in_a_stop(word: &str, items: Vec<CompletionPopupItem>) -> Ed
 pub(super) fn plain(name: &str) -> CompletionPopupItem {
     CompletionPopupItem {
         stops: Box::default(),
+        choices: Box::default(),
         kind: Default::default(),
         as_is: true,
         own: false,

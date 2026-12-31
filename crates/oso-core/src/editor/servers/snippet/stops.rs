@@ -134,6 +134,11 @@ impl Stops {
         self.of(self.at).map(|place| place.range.clone())
     }
 
+    /// The stop the cursor is at.
+    pub(super) fn at(&self) -> usize {
+        self.at
+    }
+
     /// The snippet's text.
     pub(super) fn whole(&self) -> Range<usize> {
         self.whole.clone()

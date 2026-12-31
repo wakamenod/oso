@@ -34,6 +34,8 @@ use crate::selection::{OffsetEdit, SelectionSet, follow_ranges};
 pub(super) struct Insert {
     pub(super) text: Box<str>,
     pub(super) stops: Box<[Vec<Range<usize>>]>,
+    /// What those of its stops that are a choice offer.
+    pub(super) choices: Box<[(usize, Vec<String>)]>,
     pub(super) kind: CompletionPopupKind,
     /// Its lines go in as they are.
     pub(super) as_is: bool,
@@ -52,6 +54,9 @@ pub(super) enum Part {
     /// Its name alone, if it has one ([`Insert::has_name`]).
     Name,
 }
+
+/// The stops of a snippet at each place it went in, and what those that are a choice offer.
+type Filled<'a> = (&'a [&'a [Vec<Range<usize>>]], &'a [(usize, Vec<String>)]);
 
 impl Insert {
     /// Whether it is a snippet with a stop to fill in, or an end before its text's.
@@ -139,8 +144,19 @@ impl Editor {
     /// Those of [`Editor::completion_popup_insert`].
     pub fn completion_popup_insert_or_next(&mut self) -> Result<(), Option<EditError>> {
         self.follow_completion_popup();
+        let choice = (self.completion_popup()).is_some_and(|popup| popup.choice);
         if !self.completion_popup_tab_goes_on() {
-            return self.completion_popup_insert();
+            self.completion_popup_insert()?;
+            if choice {
+                self.snippet_next();
+            }
+            return Ok(());
+        }
+        if choice {
+            // What is typed or there stays, as another value would be a surprise.
+            self.close_completion_popup();
+            self.snippet_next();
+            return Ok(());
         }
         let typed = (self.servers.popup.as_ref()).and_then(|popup| self.typed_already(popup));
         match typed {
@@ -190,6 +206,9 @@ impl Editor {
     /// cursor that has the same one before it, but at none for an item that takes in a value.
     pub(super) fn replaced(&self, popup: &CompletionPopup, item: usize) -> Option<Own> {
         let insert = popup.inserts.get(item)?;
+        if popup.choice {
+            return self.at_the_choice();
+        }
         let (window, buffer) = self.current();
         let cursor = window.selections.primary().cursor;
         let at = |place: usize| popup.followed.get(place).copied();
@@ -326,7 +345,7 @@ impl Editor {
                 (popup, item),
                 (began, before),
                 (&edits, ranges.len()),
-                fills.then_some(&stops[..]),
+                fills.then_some((&stops[..], &insert.choices[..])),
             );
         }
         if apart {
@@ -342,18 +361,21 @@ impl Editor {
         (popup, item): (&CompletionPopup, usize),
         from: (Option<(ContentId, u64)>, SelectionSet),
         (edits, own): (&[Replacement<'_>], usize),
-        filled: Option<&[&[Vec<Range<usize>>]]>,
+        filled: Option<Filled<'_>>,
     ) {
         let id = self.window().buffer();
-        self.record_chosen(id, popup, item);
+        // A choice's value is the snippet's own, and no completion chosen.
+        if !popup.choice {
+            self.record_chosen(id, popup, item);
+        }
         self.say_extra_changed(id, edits, own);
         let mut covered = covered_after(edits);
-        if let Some(stops) = filled {
+        if let Some((stops, choices)) = filled {
             let copies: Vec<Copy<'_>> = (covered.iter().cloned())
                 .zip(stops.iter().copied())
                 .collect();
             // The first stop's lines may get their indentation.
-            let blanks = self.fill_in(&copies, edits);
+            let blanks = self.fill_in((&copies, choices), edits);
             covered.sort_by_key(|range| (range.start, range.end));
             follow_ranges(&mut covered, &blanks);
         }
@@ -363,7 +385,11 @@ impl Editor {
     /// Starts filling in the snippet that went in as `copies` by the first of `edits`. The closer right
     /// after the last place of its stops but the end becomes one to step over. Returns the indentation
     /// it put in at blank lines.
-    fn fill_in(&mut self, copies: &[Copy<'_>], edits: &[Replacement<'_>]) -> Vec<OffsetEdit> {
+    fn fill_in(
+        &mut self,
+        (copies, choices): (&[Copy<'_>], &[(usize, Vec<String>)]),
+        edits: &[Replacement<'_>],
+    ) -> Vec<OffsetEdit> {
         let closer = |((whole, stops), edit): (&Copy<'_>, &Replacement<'_>)| {
             let closes =
                 |&end: &usize| matches!(edit.text.as_bytes().get(end), Some(b')' | b']' | b'}'));
@@ -374,7 +400,7 @@ impl Editor {
         closers.sort_unstable();
         // First, as they follow the indentation.
         self.brought_closers.add(self.window().buffer(), &closers);
-        self.start_snippet(copies)
+        self.start_snippet_with(copies, choices)
     }
 
     /// Records that the person chose `popup`'s item `item`, which went into the buffer `id`,

@@ -27,6 +27,7 @@ fn popup(text: &str, at: usize, labels: &[String]) -> Editor {
             filter: None,
             text: label.as_str().into(),
             stops: Box::default(),
+            choices: Box::default(),
             kind: Default::default(),
             as_is: true,
             own: false,

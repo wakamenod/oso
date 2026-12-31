@@ -37,6 +37,8 @@ pub struct OwnSnippet {
     pub text: Box<str>,
     /// The places to fill in, as a server's snippet has them, the last where it ends.
     pub stops: Box<[Vec<Range<usize>>]>,
+    /// What those of them that are a choice offer, by their place among them.
+    pub choices: Box<[(usize, Vec<String>)]>,
     /// The languages it is for: none named is every one.
     modes: Box<[Mode]>,
 }
@@ -101,6 +103,7 @@ fn snippet_of(name: &str, text: &str, mode: Option<Mode>) -> Result<OwnSnippet, 
         description: own.description,
         text: read.text.into(),
         stops: read.stops.into(),
+        choices: read.choices.into(),
         modes: modes.into(),
     })
 }

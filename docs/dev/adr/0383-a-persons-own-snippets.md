@@ -1,6 +1,6 @@
 # 0383. A person's own snippets
 
-- Status: Accepted (the author, 2026-12-31). Steps 1 and 2 are built.
+- Status: Accepted (the author, 2026-12-31). All three steps are built.
 - Date: 2026-12-31
 
 ## Context

@@ -11,6 +11,7 @@
 //!   regions; the stop's is then shown again.
 //! - The stops not yet reached are framed in its window ([`Editor::snippet_cells`]). One alone on an empty
 //!   line has its frame at the column the line gets once the cursor comes, worked out once an edit.
+//! - Coming to a stop that is a choice opens the list of its values (`popup::choices`).
 //! - A snippet that goes in at the stop of another is filled in first, and then the other goes on:
 //!   they are a stack, the innermost last, at most [`MAX_NESTED`] deep and all in one window. Any
 //!   other takes the place of them all. While another window or buffer is in front, or
@@ -57,11 +58,22 @@ pub(super) fn fills_at(stops: &[Vec<Range<usize>>], cursors: usize) -> bool {
 }
 
 impl Editor {
+    /// [`Editor::start_snippet_with`] and no choices.
+    #[cfg(test)]
+    pub(super) fn start_snippet(&mut self, copies: &[Copy<'_>]) -> Vec<OffsetEdit> {
+        self.start_snippet_with(copies, &[])
+    }
+
     /// Starts filling in the snippet that went in as `copies`, one or more and apart, of the selected
     /// window's buffer. The cursors go to the first stop. With only an empty end, they go there and
     /// nothing is left to fill in. At the stop of the one being filled in, that one goes on after it;
     /// elsewhere it takes its place. Returns the indentation it put in at blank lines.
-    pub(super) fn start_snippet(&mut self, copies: &[Copy<'_>]) -> Vec<OffsetEdit> {
+    /// The stops that are a choice offer `choices`, by the stop, ascending.
+    pub(super) fn start_snippet_with(
+        &mut self,
+        copies: &[Copy<'_>],
+        choices: &[(usize, Vec<String>)],
+    ) -> Vec<OffsetEdit> {
         let window = self.window();
         let (window, buffer) = (window.id(), window.buffer());
         let stops = (copies.iter()).map(|(whole, stops)| Stops::new(whole.clone(), stops));
@@ -69,6 +81,7 @@ impl Editor {
         stops.sort_by_key(|stops| stops.whole().start);
         let inside = !copies.is_empty() && copies.iter().all(|(whole, _)| self.at_the_stop(whole));
         let mut filling = Filling::new(window, buffer, stops);
+        filling.choices = choices.into();
         if !inside {
             for before in std::mem::take(&mut self.servers.filling) {
                 if before.buffer == buffer && before.window == window {
@@ -125,6 +138,9 @@ impl Editor {
         self.show_places(places, wholes);
         if !places.iter().all(Range::is_empty) {
             self.note_columns();
+            if current {
+                self.offer_choices();
+            }
             return Vec::new();
         }
         let blanks = self.indent_blank_lines(wholes);
@@ -137,6 +153,9 @@ impl Editor {
         }
         // An answer puts a snippet in with no command after it.
         self.note_columns();
+        if current {
+            self.offer_choices();
+        }
         blanks
     }
 

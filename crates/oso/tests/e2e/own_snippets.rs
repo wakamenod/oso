@@ -274,3 +274,28 @@ fn a_new_snippet_is_not_saved_through_a_link_to_nowhere_and_is_once_it_is_mended
     save_unseen(&mut app, "one", &file);
     assert_eq!(std::fs::read_to_string(&file).unwrap(), "echo\n");
 }
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_choice_opens_the_list_of_its_values() {
+    let scratch = Scratch::new("own-snippets-choice");
+    scratch.write(
+        "conf/snippets/bash/opt",
+        b"set ${1|-e,-u,-o pipefail|} # ${2:why} $1\n",
+    );
+    let mut app = with_a_script(&scratch, b"");
+    app.send_keys("o p t");
+    app.wait_for("the list", |state| rows(state) == ["opt"]);
+    app.send_keys("RET");
+    let values = ["-e", "-u", "-o pipefail"];
+    app.wait_for("the values", |state| rows(state) == values);
+    // Kept, and back to it.
+    app.send_keys("TAB");
+    app.wait_for("the next place", |state| rows(state).is_empty());
+    app.send_keys("S-TAB");
+    app.wait_for("the values again", |state| rows(state) == values);
+    app.send_keys("C-n C-n TAB n o w");
+    app.wait_for("the value at both places", |state| {
+        line(state, 0) == "set -o pipefail # now -o pipefail" && rows(state).is_empty()
+    });
+}

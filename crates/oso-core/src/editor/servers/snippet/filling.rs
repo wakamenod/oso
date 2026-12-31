@@ -23,6 +23,8 @@ pub(in crate::editor) struct Filling {
     pub(super) untouched: bool,
     /// An edit elsewhere hid that selection.
     pub(super) hidden: bool,
+    /// What the stops that are a choice offer, by the stop, ascending.
+    pub(super) choices: Box<[(usize, Vec<String>)]>,
     /// The columns that the lines of empty stops alone on them get once the cursor comes there, by the
     /// stops' offsets, ascending, and the buffer's revision they were worked out at.
     pub(super) columns: (Option<u64>, Vec<(usize, usize)>),
@@ -43,6 +45,7 @@ impl Filling {
             waiting: Vec::new(),
             untouched: false,
             hidden: false,
+            choices: Box::default(),
             columns: (None, Vec::new()),
         }
     }
@@ -109,6 +112,17 @@ impl Filling {
     pub(super) fn is_at(&self, range: &Range<usize>) -> bool {
         self.copy_at(range.start)
             .is_some_and(|copy| self.copies[copy].current().any(|place| place == *range))
+    }
+
+    /// What the stop that the copy holding `offset` is at offers, if it is a choice.
+    pub(in crate::editor::servers) fn offers(&self, offset: usize) -> &[String] {
+        let stop = self.copy_at(offset).map(|copy| self.copies[copy].at());
+        let found = stop.and_then(|stop| {
+            (self.choices)
+                .binary_search_by_key(&stop, |(at, _)| *at)
+                .ok()
+        });
+        found.map_or(&[], |found| &self.choices[found].1)
     }
 
     pub(super) fn leave_blanks(&mut self) {

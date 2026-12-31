@@ -1,6 +1,6 @@
 # 0379. Snippets in completion
 
-- Status: Accepted (the author, 2026-12-30), amended by 0383. Steps 1 to 5 are built.
+- Status: Accepted (the author, 2026-12-30), amended by 0383. All six steps are built.
 - Date: 2026-12-30
 
 ## Context
@@ -50,7 +50,7 @@ oso reads the protocol's grammar on the session thread, and **evaluates nothing 
 - **A stop's number again,** bare or with the same text, is another place of that stop, and takes the text of the first one that has any.
   With another text it is a stop of its own.
 - **`$0` is the last stop.** With none, the end of the text is.
-- **A choice** goes in as its first one, until step 6.
+- **A choice** goes in as its first one, and its values are offered when the cursor comes to it.
 - **A variable gives nothing,** whatever it names: no file's name or path, no selection, no clock, no clipboard. One with a text of its
   own gives that text. **A name the protocol does not know stays as written,** `$name`. The protocol would put in the name without
   the `$`, which spoils a shell's or PHP's variable that a server forgot to escape.
@@ -58,8 +58,18 @@ oso reads the protocol's grammar on the session thread, and **evaluates nothing 
 - **What does not read** stays as written: an opener with no end, or a backslash before a character it does not escape.
 
 **Bounds,** on top of ADR 0138's 16 KiB for an item's text: 64 stops, 256 places, 8 placeholders inside one another, 4 digits in a number and
-256 bytes in a choice. The text's bound holds after mirrors are filled in, as they can make a short snippet long. A snippet past the first
+256 bytes in a choice, of which 64 are offered. The text's bound holds after mirrors are filled in, as they can make a short snippet long. A snippet past the first
 three or the text's, or with a stop inside itself, keeps its text and loses its stops.
+
+### Picking among a stop's values
+
+- **Coming to a stop that is a choice opens the list of its values,** in the completion list's place, with the one that is there selected. No server
+  is asked. A choice of one value, and one where the snippet ends, open none.
+- **`TAB` keeps what is there and goes on.** After a move in the list it takes that value and goes on at once (the author, 2026-12-31). `RET` takes the value
+  and stays. `C-g` closes the list, and `C-M-i` opens it again.
+- **Typing narrows the list** by all that is typed in the stop. A text that no value matches closes it and stays, as in any other stop.
+- **The value goes in at each place of the stop,** and with several cursors in each copy.
+- A value taken is not kept in the history of completions, which is of a server's items.
 
 ### Which servers are told
 

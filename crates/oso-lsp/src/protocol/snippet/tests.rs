@@ -6,7 +6,7 @@
 use proptest::prelude::*;
 
 use super::*;
-use crate::limits::{SNIPPET_CHOICE_BYTES_MAX, SNIPPET_NUMBER_DIGITS_MAX};
+use crate::limits::{SNIPPET_CHOICE_BYTES_MAX, SNIPPET_CHOICES_MAX, SNIPPET_NUMBER_DIGITS_MAX};
 
 /// What `source` puts in, and each stop's places as the text they cover and where they start.
 fn read(source: &str) -> (String, Vec<Vec<(usize, String)>>) {
@@ -112,6 +112,29 @@ fn a_number_with_another_text_is_a_stop_of_its_own() {
         "a = 1\nb = a",
         &[&[(0, "a"), (10, "a")], &[(6, "b")], &[(11, "")]],
     );
+}
+
+#[test]
+fn a_choice_offers_its_texts_with_what_is_escaped_read() {
+    let offered = |source: &str| snippet(source).choices;
+    let two = |at, one: &str, other: &str| vec![(at, vec![one.to_owned(), other.to_owned()])];
+    // `$2` comes after `$1`, wherever it is written.
+    assert_eq!(offered("${2|a,b|} $1"), two(1, "a", "b"));
+    assert_eq!(offered(r"${1|a\,b,c\|\}\$\\|} $1"), two(0, "a,b", r"c|}$\"));
+    // One text, the same one twice or an empty one is none to choose, and nor is where it ends.
+    for source in ["${1|a|}", "${1|a,a|}", "${1|a,,|}", "${0|a,b|}", "${1|a,b"] {
+        assert_eq!(offered(source), [], "{source}");
+    }
+    let many = (0..100)
+        .map(|n| n.to_string())
+        .collect::<Vec<_>>()
+        .join(",");
+    assert_eq!(
+        offered(&format!("${{1|{many}|}}"))[0].1.len(),
+        SNIPPET_CHOICES_MAX
+    );
+    let long = "c".repeat(SNIPPET_CHOICE_BYTES_MAX + 1);
+    assert_eq!(offered(&format!("${{1|a,{long},b|}}")), two(0, "a", "b"));
 }
 
 #[test]

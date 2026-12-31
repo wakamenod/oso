@@ -35,7 +35,13 @@ pub struct Snippet {
     /// the text's order and apart. There is always one, and the last is where the snippet ends:
     /// `$0`, or the end of the text.
     pub stops: Vec<Vec<Range<usize>>>,
+    /// What the stops that are a choice offer, by their place in `stops`, ascending: two texts or more, the
+    /// first the one the stop has.
+    pub choices: Choices,
 }
+
+/// The texts that stops offer, by the stop's place among them.
+pub type Choices = Vec<(usize, Vec<String>)>;
 
 impl std::fmt::Debug for Snippet {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -48,8 +54,8 @@ impl std::fmt::Debug for Snippet {
 
 /// Reads `source`, the text of an item whose `insertTextFormat` is a snippet's.
 pub fn snippet(source: &str) -> Snippet {
-    let tokens = scan(source);
-    Filling::of(&tokens)
+    let (tokens, offered) = scan(source);
+    Filling::of(&tokens, offered)
         .and_then(Filling::fill)
         .unwrap_or_else(|| {
             let text = plain(&tokens);
@@ -57,6 +63,7 @@ pub fn snippet(source: &str) -> Snippet {
             Snippet {
                 text,
                 stops: vec![single(end)],
+                choices: Vec::new(),
             }
         })
 }
@@ -90,11 +97,14 @@ struct Stop {
     number: u16,
     text: String,
     places: Vec<Range<usize>>,
+    offers: Vec<String>,
 }
 
 /// The snippet as it is put together. Each step gives `None` once it is past a bound.
 struct Filling<'a> {
     tokens: &'a [Token<'a>],
+    /// What the choices offer, by the token that opens each.
+    offered: scan::Choices,
     /// The numbers used, `$0` as 0.
     numbers: BTreeMap<u16, Texts>,
     text: String,
@@ -104,7 +114,7 @@ struct Filling<'a> {
 impl<'a> Filling<'a> {
     /// Finds which placeholder gives each number its text, within the bounds on stops, places and
     /// nesting.
-    fn of(tokens: &'a [Token<'a>]) -> Option<Self> {
+    fn of(tokens: &'a [Token<'a>], offered: scan::Choices) -> Option<Self> {
         let mut numbers: BTreeMap<u16, Texts> = BTreeMap::new();
         let mut open: Vec<(u16, usize)> = Vec::new();
         let mut places = 0usize;
@@ -140,6 +150,7 @@ impl<'a> Filling<'a> {
         }
         Some(Self {
             tokens,
+            offered,
             numbers,
             text: String::new(),
             stops: Vec::new(),
@@ -147,25 +158,26 @@ impl<'a> Filling<'a> {
     }
 
     fn fill(mut self) -> Option<Snippet> {
-        let mut open: Vec<(u16, usize)> = Vec::new();
-        for token in self.tokens {
+        let mut open: Vec<(u16, usize, usize)> = Vec::new();
+        for (at, token) in self.tokens.iter().enumerate() {
             match token {
                 Token::Text(text) => push(&mut self.text, text)?,
-                Token::Open(number) => open.push((*number, self.text.len())),
+                Token::Open(number) => open.push((*number, self.text.len(), at)),
                 Token::Bare(number) => {
                     let text = self.text_of(*number)?;
                     let start = self.text.len();
                     push(&mut self.text, &text)?;
-                    self.place(*number, start)?;
+                    self.place(*number, start, Vec::new())?;
                 }
                 Token::Close => {
-                    let (number, start) = open.pop()?;
+                    let (number, start, at) = open.pop()?;
                     // `${1:}` is `$1`.
                     if start == self.text.len() {
                         let text = self.text_of(number)?;
                         push(&mut self.text, &text)?;
                     }
-                    self.place(number, start)?;
+                    let offers = self.offers_of(at);
+                    self.place(number, start, offers)?;
                 }
             }
         }
@@ -205,14 +217,26 @@ impl<'a> Filling<'a> {
         Some(text)
     }
 
-    /// Notes a place of `number` from `start` to the end of the text so far: one more of the stop
-    /// with that number and that text, or else a stop's first.
-    fn place(&mut self, number: u16, start: usize) -> Option<()> {
+    /// What the choice that the token at `at` opens offers.
+    fn offers_of(&mut self, at: usize) -> Vec<String> {
+        let found = self.offered.binary_search_by_key(&at, |(at, _)| *at);
+        found.map_or_else(
+            |_| Vec::new(),
+            |found| std::mem::take(&mut self.offered[found].1),
+        )
+    }
+
+    /// Notes a place of `number` from `start` to the end of the text so far, which `offers` these: one
+    /// more of the stop with that number and that text, or else a stop's first.
+    fn place(&mut self, number: u16, start: usize, offers: Vec<String>) -> Option<()> {
         let place = start..self.text.len();
         let text = self.text.get(place.clone())?;
         let same = (self.stops.iter_mut()).find(|stop| stop.number == number && stop.text == text);
         if let Some(stop) = same {
             stop.places.push(place);
+            if stop.offers.is_empty() {
+                stop.offers = offers;
+            }
             return Some(());
         }
         if self.stops.len() >= SNIPPET_STOPS_MAX {
@@ -222,6 +246,7 @@ impl<'a> Filling<'a> {
             number,
             text: text.to_owned(),
             places: vec![place],
+            offers,
         });
         Some(())
     }
@@ -236,6 +261,11 @@ impl<'a> Filling<'a> {
             (stop.number == 0, stop.number, written)
         });
         let ends = self.stops.last().is_some_and(|stop| stop.number == 0);
+        // Where it ends there is nothing to go on to.
+        let choices = (self.stops.iter_mut().enumerate())
+            .filter(|(_, stop)| stop.number != 0 && !stop.offers.is_empty())
+            .map(|(at, stop)| (at, std::mem::take(&mut stop.offers)))
+            .collect();
         let mut stops: Vec<_> = self.stops.into_iter().map(|stop| stop.places).collect();
         if !ends {
             stops.push(single(self.text.len()));
@@ -243,6 +273,7 @@ impl<'a> Filling<'a> {
         Snippet {
             text: self.text,
             stops,
+            choices,
         }
     }
 }

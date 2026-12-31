@@ -392,6 +392,7 @@ impl Session {
                 filter: offered.filter,
                 text: offered.text,
                 stops: offered.stops,
+                choices: offered.choices,
                 as_is: offered.as_is,
             })
             .collect();

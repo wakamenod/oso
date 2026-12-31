@@ -311,6 +311,11 @@ fn complete_at_point(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     if ctx.editor.preedit().is_some() {
         return Err(CommandError::new("Not while an input method composes"));
     }
+    // The values of the place of a snippet the cursor is at, which no server is asked for (ADR 0379).
+    if ctx.editor.completion_popup().is_none() && ctx.editor.offer_choices() {
+        ctx.request_redraw();
+        return Ok(());
+    }
     let at = ctx.editor.ask_at();
     ctx.editor.request_server(ServerRequest::Complete(at));
     Ok(())

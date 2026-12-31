@@ -46,7 +46,7 @@ pub use recipe::{RUN_RECIPE, Recipe};
 pub(crate) use rename::new_name_fits;
 pub use rename::{Renaming, prepare_rename_params, prepared, rename_params, renaming};
 use serde_json::{Map, Value, json};
-pub use snippet::{Snippet, snippet};
+pub use snippet::{Choices, Snippet, snippet};
 pub use workspace_edit::{WireEdit, WireFile, workspace_edit};
 
 use crate::json::{integer_in, string, uinteger};

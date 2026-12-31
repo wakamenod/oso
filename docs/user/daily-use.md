@@ -712,7 +712,8 @@ fn ${1:name}() {
 ```
 
 - **The folder names the language,** as `config.toml` does. A file in `snippets/` itself is for every language. The file's name is the word: letters, digits, `_` and `-`.
-- **The places to fill in** are `${1:name}`, `${2:other}` and so on, and `$0` is where you end up. The same number again takes the same text. A `$` of the text itself is written `\$`.
+- **The places to fill in** are `${1:name}`, `${2:other}` and so on, and `$0` is where you end up. The same number again takes the same text. `${1|public,private|}` offers a list: `TAB` keeps the first one,
+  `C-n` and `TAB` takes the next and goes on. A `$` of the text itself is written `\$`.
 - **They come first in the list,** marked `snippet mine`. `TAB`, `S-TAB` and several cursors work as in a completed call.
 - **With no language server** the list opens with them alone after three letters, but in Markdown, Org and plain text only when you press `C-M-i`.
 - **A head** says more, above a line `---`: `description = "A test"` stands in the row, `modes = ["go", "c"]` adds languages, and `word = "->"` is what you type where the
