@@ -19,6 +19,7 @@ fn test(modules: &[&str], name: &str, call: bool) -> NamedTest {
         modules: modules.iter().map(|&name| name.into()).collect(),
         range: 0..1,
         call,
+        arguments: None,
     }
 }
 
@@ -197,4 +198,48 @@ fn a_project_s_command_goes_first_and_its_worktrees_have_it_too() {
     std::fs::write(shop.join(".git/worktrees/fix/gitdir"), "/w/x/.git\n").unwrap();
     assert_eq!(project(&run, &fix, &trusted), None);
     assert_eq!(project(&run, &trees.at("none"), &trusted), None);
+}
+
+/// `-only-testing` runs none of the newer library's by a name with no brackets, and `xcodebuild` then ends with 0.
+#[test]
+fn xcodebuild_gets_the_newer_library_s_names_with_their_brackets() {
+    let tests = OwnTests {
+        at_point: command(
+            "xcodebuild",
+            &[&[text("test")], &[text("-only-testing:T/"), Part::Test]],
+        ),
+        reads: Some(Reads::Xcodebuild),
+        ..OwnTests::default()
+    };
+    let run = RunSettings {
+        tests: vec![(Mode::Swift, tests)],
+        ..RunSettings::default()
+    };
+    let named = |name: &str, arguments| {
+        let one = NamedTest {
+            arguments,
+            ..test(&["Sums", "Inner"], name, false)
+        };
+        let row = asked(&run, "T/a.swift", Mode::Swift, Which::One(&one)).unwrap();
+        row.map(|row| (row.words[1].clone(), row.tests))
+    };
+    let words = |arguments| named("testAdds", arguments);
+    let raw = named("`adds two`", Some(false)).unwrap_err();
+    assert!(
+        matches!(&raw, Not::Said(why) if why.contains("in backquotes")),
+        "{raw:?}"
+    );
+    let of = |name: &str| {
+        Ok((
+            format!("-only-testing:T/Sums/Inner/{name}"),
+            Some(TestTool::Xcodebuild),
+        ))
+    };
+    assert_eq!(words(None), of("testAdds"));
+    assert_eq!(words(Some(false)), of("testAdds()"));
+    let why = words(Some(true)).unwrap_err();
+    assert!(
+        matches!(&why, Not::Said(why) if why.contains("a test with arguments")),
+        "{why:?}"
+    );
 }

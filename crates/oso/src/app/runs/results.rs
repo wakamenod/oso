@@ -62,6 +62,8 @@ pub(in crate::app) enum TestTool {
     Swift {
         at: String,
     },
+    /// `xcodebuild test`'s, of an Xcode project.
+    Xcodebuild,
     /// CMake's `ctest`, after the build.
     Ctest,
     /// hspec's, tasty's or HUnit's, run by Stack or by Cabal, with the project's packages by their names,
@@ -91,7 +93,8 @@ impl TestTool {
             Self::Gradle => Reader::Gradle(Box::default()),
             Self::Maven => Reader::Maven(Box::default()),
             Self::Dart { at } => Reader::Dart(Box::new(dart::Reader::new(at))),
-            Self::Swift { at } => Reader::Swift(Box::new(swift::Reader::new(at))),
+            Self::Swift { at } => Reader::Swift(Box::new(swift::Reader::new(Some(at)))),
+            Self::Xcodebuild => Reader::Swift(Box::new(swift::Reader::new(None))),
             Self::Haskell { stack, packages } => {
                 Reader::Haskell(Box::new(haskell::Reader::new(*stack, packages)))
             }
@@ -372,3 +375,5 @@ mod ruby_tests;
 mod script_tests;
 #[cfg(test)]
 mod swift_tests;
+#[cfg(test)]
+mod xcode_tests;

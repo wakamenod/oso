@@ -18,7 +18,7 @@ use oso_core::editor::NamedTest;
 
 use super::offered::Row;
 use super::results::TestTool;
-use super::test_command::{Not, Which, below};
+use super::test_command::{Not, Which, below, is_identifier};
 use crate::config::{OwnCommand, OwnProject, OwnTests, Part, Reads, RunSettings, expand};
 use crate::project::detect_root;
 
@@ -87,8 +87,13 @@ pub(super) fn row(
         Reads::Pytest => TestTool::Pytest,
         Reads::Rspec => TestTool::Rspec,
         Reads::Minitest => TestTool::Minitest,
+        Reads::Xcodebuild => TestTool::Xcodebuild,
     });
     let test = match which {
+        Which::One(test) if reads == Some(Reads::Xcodebuild) => match xcode_name(test) {
+            Ok(name) => Some(name),
+            Err(why) => return Some(Err(why)),
+        },
         Which::One(test) => Some(whole_name(test, mode)),
         Which::File(_) | Which::All => None,
     };
@@ -112,6 +117,28 @@ fn whole_name(test: &NamedTest, mode: Mode) -> String {
         .map(String::as_str)
         .collect();
     names.join(between)
+}
+
+/// The name of `test`, of Swift, as `-only-testing` takes it after the target. One of the newer library's goes with its
+/// brackets: without them none runs, and `xcodebuild` ends with 0. What it is with arguments or in backquotes is not known, so it runs nothing.
+fn xcode_name(test: &NamedTest) -> Result<String, Not> {
+    let name = whole_name(test, Mode::Swift);
+    if !test
+        .modules
+        .iter()
+        .chain([&test.name])
+        .all(|name| is_identifier(name))
+    {
+        let why = "oso does not know how Xcode names one in backquotes; C-c c a runs them all";
+        return Err(Not::Said(why.into()));
+    }
+    match test.arguments {
+        None => Ok(name),
+        Some(false) => Ok(name + "()"),
+        Some(true) => Err(Not::Said(
+            "oso does not know how Xcode names a test with arguments; C-c c a runs them all".into(),
+        )),
+    }
 }
 
 /// The words of `command` for `file` under `root`, and for the test `test`.

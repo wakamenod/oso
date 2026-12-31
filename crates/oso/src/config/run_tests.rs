@@ -122,7 +122,7 @@ fn a_command_that_would_run_something_else_is_told_and_left_out() {
         ),
         (
             r#"reads = "go""#,
-            "reads takes one of cargo, unittest, pytest, rspec, minitest, not \"go\"",
+            "reads takes one of cargo, unittest, pytest, rspec, minitest, xcodebuild, not \"go\"",
         ),
         ("reads = 1", "not a number"),
         (

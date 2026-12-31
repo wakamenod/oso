@@ -164,6 +164,7 @@ fn a_file_s_tests_and_one_are_not_known() {
         modules: Vec::new(),
         range: 0..1,
         call: false,
+        arguments: None,
     };
     for which in [Which::File(&[]), Which::One(&test)] {
         let found = rows(

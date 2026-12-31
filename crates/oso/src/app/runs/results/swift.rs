@@ -1,4 +1,5 @@
-//! What `swift test` wrote (ADR 0361, step 7): XCTest's lines, and those of Swift Testing after them.
+//! What `swift test` wrote (ADR 0361, step 7), or `xcodebuild test` (step 9): XCTest's lines, and those of Swift Testing
+//! after them.
 //!
 //! Must not depend on: the editor, the file system, threads or processes.
 //!
@@ -8,6 +9,8 @@
 //!   module's name before it; that is looked for in `Tests/` or `Sources/`, by its module's name.
 //! - A test of XCTest that began and never ended, or a run of Swift Testing with no count at its end, is a
 //!   program that ended early, also with 0.
+//! - `xcodebuild` starts the tests again without one that crashed, and then counts those alone: the one that never ended is
+//!   told all the same. It ends with 65 for whatever is wrong, and with 0 where no test has the name.
 //! - A test may write any of these lines itself, so all of it is a hint and no proof.
 
 use std::sync::Arc;
@@ -19,8 +22,8 @@ const ISSUE: &str = " recorded an issue";
 
 #[derive(Debug)]
 pub(in crate::app) struct Reader {
-    /// The package's directory.
-    at: String,
+    /// The package's directory; `None` for an Xcode project, whose files lie where it says.
+    at: Option<String>,
     /// The test of XCTest that began last, until it ends.
     begun: Option<String>,
     /// How many of XCTest's failed since its last counts.
@@ -39,9 +42,9 @@ pub(in crate::app) struct Reader {
 }
 
 impl Reader {
-    pub(super) fn new(at: &str) -> Self {
+    pub(super) fn new(at: Option<&str>) -> Self {
         Self {
-            at: at.to_owned(),
+            at: at.map(str::to_owned),
             begun: None,
             cases_failed: 0,
             outermost: false,
@@ -79,6 +82,8 @@ impl Reader {
             if std::mem::take(&mut self.outermost) {
                 self.count(counts);
             }
+        } else if line.starts_with("Restarting after unexpected exit") {
+            self.ended_early();
         } else if let Some(failure) = of_case(line) {
             self.results.fail(failure);
         } else {
@@ -166,6 +171,14 @@ impl Reader {
         if !(running && fatal.iter().any(|of| words.starts_with(of))) {
             return None;
         }
+        // Told twice, the second time with the clock before it.
+        if self
+            .crash
+            .as_ref()
+            .is_some_and(|crash| crash.place.is_some())
+        {
+            return None;
+        }
         let place = place_at(at).filter(|(path, ..)| path.ends_with(".swift"));
         let (module, _) = at.split_once('/')?;
         let mut crash = Failure {
@@ -180,7 +193,7 @@ impl Reader {
         } else {
             "Sources"
         };
-        let from = place.is_some().then(|| format!("{}/{tests}", self.at));
+        let from = (self.at.as_ref().filter(|_| place.is_some())).map(|at| format!("{at}/{tests}"));
         crash.written =
             (place.as_ref().zip(from.as_ref())).map(|((path, ..), from)| format!("{from}/{path}"));
         crash.place = place;
@@ -197,13 +210,21 @@ impl Reader {
 
     pub(super) fn finish(mut self) -> Results {
         self.end_issue();
+        self.ended_early();
+        self.results
+    }
+
+    /// The program ended: notes the test that began last, if it never did.
+    fn ended_early(&mut self) {
         if !self.testing && self.begun.is_none() {
-            return self.results;
+            return;
         }
         // The tests that ended before it, whose counts never came.
-        self.results.failed += self.cases_failed + self.failed;
-        self.results.early = 1;
-        let mut crash = self.crash.unwrap_or_default();
+        let failed = std::mem::take(&mut self.cases_failed) + std::mem::take(&mut self.failed);
+        self.results.failed += failed;
+        self.results.early += 1;
+        (self.testing, self.skipped) = (false, 0);
+        let mut crash = self.crash.take().unwrap_or_default();
         let begun = self.begun.as_deref().unwrap_or("Test run started.");
         if crash.message.is_empty() {
             crash.message = "it began the tests, and told no result".to_owned();
@@ -211,16 +232,16 @@ impl Reader {
         if crash.line.is_empty() {
             crash.line = begun.rsplit('/').next().unwrap_or(begun).to_owned();
         }
-        crash.name = self.begun.unwrap_or_else(|| "the test program".to_owned());
+        crash.name = (self.begun.take()).unwrap_or_else(|| "the test program".to_owned());
         crash.early = true;
         self.results.fail(crash);
-        self.results
     }
 }
 
 /// The sign that a line of Swift Testing's begins with, and what follows it.
 fn marked(line: &str) -> Option<(char, &str)> {
-    let mut chars = line.chars();
+    // `xcodebuild` has a sign of no width before some.
+    let mut chars = line.trim_start_matches('\u{200b}').chars();
     let sign = chars
         .next()
         .filter(|c| !c.is_ascii() && !c.is_alphanumeric())?;

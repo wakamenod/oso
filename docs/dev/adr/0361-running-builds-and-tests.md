@@ -666,6 +666,24 @@ that does not say where it was set up is refused.
   drops the command and never tests `build/` in its place.
 - **Not tried:** which tree's code a copied build compiles; Ninja; Linux; and a build that fetches what it needs.
 
+## Step 9b, as built: the tests of an Xcode project
+
+Built on 2026-12-31 from two trials of Xcode 27.3 on a Mac, with a small project of bundles of tests and no app, in a sandbox with no network.
+
+- **The person writes the whole command** in `[run.projects."ROOT"]` or `[run.tests.swift]`, with the scheme and the device, and
+  `reads = "xcodebuild"` says whose output it is (the author, 2026-12-31). oso reads neither the project nor its schemes. It starts no `xcodebuild` by itself.
+- **With no command nothing runs,** and the echo area says where it goes. That holds where the nearest `.xcodeproj` or `.xcworkspace` is, up to the root, and no
+  package of Swift's or of another tool's comes first.
+- **`{test}` is `Sums/testAdds`,** and for the newer library `Sums/adds()`: without the brackets `xcodebuild` runs no test, and ends with 0 (tried). oso knows that library
+  by `@Test`, which is now a part of its test: with the cursor on it the test above ran.
+- **A test with arguments runs nothing by itself,** and oso says why. How Xcode names one, such as `each(_:)`, was not tried, and a name that is wrong would run no
+  test and end well. The same holds for a name in backquotes.
+- **The lines are those of `swift test`** (step 7), so the same reader has them. **`xcodebuild` ends with 65** for a failed test, a crash, code that does not compile and a scheme
+  that is not there, so the lines say which it was.
+- **A crash is a failure,** though `xcodebuild` then starts the other tests again and its last counts have none.
+- **`No test ran`** is said where it ends with 0 and ran none, as with a name that no test has, though it writes `TEST SUCCEEDED`. Where the tests could not begin, no count is said.
+- **Not tried:** an app's own tests, a simulator, a phone, and a test plan.
+
 ## Step 9c, as built: the tests again on save
 
 Built on 2026-12-31. The design was shown to the author, who agreed to it that day.

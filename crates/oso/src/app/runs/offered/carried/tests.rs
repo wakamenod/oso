@@ -154,6 +154,7 @@ fn every_tool_comes_back() {
         TestTool::Jest,
         TestTool::Dart { at: at.clone() },
         TestTool::Swift { at },
+        TestTool::Xcodebuild,
         TestTool::Ctest,
         TestTool::Haskell {
             stack: true,

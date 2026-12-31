@@ -89,14 +89,16 @@ pub enum Reads {
     Pytest,
     Rspec,
     Minitest,
+    Xcodebuild,
 }
 
-const READS: [(&str, Reads); 5] = [
+const READS: [(&str, Reads); 6] = [
     ("cargo", Reads::Cargo),
     ("unittest", Reads::Unittest),
     ("pytest", Reads::Pytest),
     ("rspec", Reads::Rspec),
     ("minitest", Reads::Minitest),
+    ("xcodebuild", Reads::Xcodebuild),
 ];
 
 /// `[run]`.

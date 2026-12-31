@@ -56,6 +56,7 @@ fn test(modules: &[&str], name: &str) -> NamedTest {
         modules: modules.iter().map(|of| (*of).to_owned()).collect(),
         range: 0..1,
         call: false,
+        arguments: None,
     }
 }
 
@@ -181,4 +182,23 @@ fn all_of_them_need_no_name_and_what_tells_no_target_runs_nothing() {
         project.words("c/Tests/T/a.swift", Which::All),
         Err(Not::Package)
     );
+}
+
+/// Its scheme and its device are nowhere that oso reads, so the person's own command is what runs.
+#[test]
+fn an_xcode_project_with_no_command_says_where_it_goes() {
+    let project = Project::new("xcode");
+    let file = project.write("p/app/Tests/ATests.swift");
+    let root = project.0.join("p");
+    let asked = || command(&root, &root, &file, Which::All);
+    assert!(matches!(asked(), Err(Not::Package)));
+    project.write("p/app/Shop.xcodeproj/project.pbxproj");
+    let why = asked().unwrap_err();
+    assert!(
+        matches!(&why, Not::Said(why) if why.contains("[run.projects]")),
+        "{why:?}"
+    );
+    // A package in the same place has its own.
+    project.write("p/app/Package.swift");
+    assert!(asked().is_ok());
 }

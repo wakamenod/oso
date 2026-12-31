@@ -114,6 +114,8 @@ impl Row {
                 // The tool gets the package's dependencies first if they are not up to date.
                 TestTool::Dart { .. } => "pubspec.yaml, may get packages",
                 TestTool::Swift { .. } => "Package.swift, may get packages",
+                // Only the person's own command, which says its own, has its output read so.
+                TestTool::Xcodebuild => "xcodebuild",
                 TestTool::Ctest => "CMakeLists.txt, may get packages",
                 TestTool::Haskell { stack: true, .. } => {
                     "stack.yaml, may get packages and a compiler"
