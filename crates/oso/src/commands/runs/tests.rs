@@ -292,3 +292,21 @@ fn in_the_failed_tests_the_keys_go_by_them_and_ask_for_their_place_or_the_output
     assert!(matches!(asked[..], [RunRequest::Turn { .. }]));
     go("compilation-previous-error", Ok(()), 10);
 }
+
+/// As Emacs's minor modes: with no argument it toggles, and one that is not positive turns it off.
+#[test]
+fn the_tests_at_each_save_are_asked_for_on_or_off() {
+    let mut editor = editor("text");
+    let buffer = editor.window().buffer();
+    let root = editor.run_root(buffer);
+    let mut asks = |was, args| {
+        editor.set_tests_on_save(&root, was);
+        run(&mut editor, "run-on-save-mode", args).0.unwrap();
+        editor.take_run_requests()
+    };
+    let to = |on| [RunRequest::OnSave { buffer, on }];
+    assert_eq!(asks(false, Args::NONE), to(true));
+    assert_eq!(asks(true, Args::NONE), to(false));
+    assert_eq!(asks(true, Args::numeric(1)), to(true));
+    assert_eq!(asks(false, Args::numeric(0)), to(false));
+}

@@ -95,7 +95,8 @@ pub(super) fn modeline_spans<'a>(
         span(information.0, information.1),
         // How the project's Flutter app does (ADR 0343).
         span(&status.flutter[..], flutter_face(status)),
-        // How the run of its build or tests does (ADR 0361).
+        // That a save runs its tests, and how the run of its build or tests does (ADR 0361).
+        span(status.on_save, Face::Prompt),
         span(&status.run[..], run_in_modeline(status)),
         // And the program under the debugger (ADR 0371).
         span(&status.debug[..], debug_in_modeline(status)),
@@ -167,7 +168,7 @@ fn run_in_modeline(status: &Status) -> Face {
 }
 
 /// How many spans a modeline is drawn in.
-pub(super) const MODELINE_SPANS: usize = 30;
+pub(super) const MODELINE_SPANS: usize = 31;
 
 /// The spans of [`modeline_spans`] that begin with a sessions' mark, `⚠` or `●`, or a blank
 /// while the marks blink off, then an update's mark: each its row and its index.

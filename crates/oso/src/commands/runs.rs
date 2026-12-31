@@ -20,6 +20,8 @@ use oso_core::selection::SelectionSet;
 
 use super::shell_command::{PLACE_CELLS, read};
 
+/// The command that runs the tests at each save.
+const ON_SAVE: &str = "run-on-save-mode";
 /// The command that reads what to run, whose prompt the host opens for `C-u recompile`.
 pub(crate) const COMPILE: &str = "compile";
 /// What `y` to another command's question runs.
@@ -111,6 +113,14 @@ pub const COMMANDS: &[Command] = &[
         reach: Reach::Person,
         run: test_all,
         state: None,
+    },
+    Command {
+        name: ON_SAVE,
+        doc: "Run this project's last tests again at each save, or no more.\n\nWhile it is on, each file of the project that you save runs the test command that ran last there, as `run-test-at-point` and the others made it: nothing new is chosen, and a command you typed is never run. The header says `tests on save`. Files saved together run it once, and a save during such a run starts it anew. While another file of the project has unsaved edits, or another command runs there, nothing runs, and the echo area says why. An agent's save runs nothing.\n\nIt needs a project you trust, where a test command ran since oso started. It is off again when oso ends or restarts, and when you take the trust back. What runs is the project as it is on disk, with what an agent wrote there. With a prefix argument, turn it on if it is positive, and else off.",
+        args: ArgSpec::Count,
+        reach: Reach::Person,
+        run: on_save,
+        state: Some(tests_on_save),
     },
     Command {
         name: "kill-compilation",
@@ -316,6 +326,16 @@ fn pick(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 fn recompile(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
     let edit = args.raw().is_some();
     ask(ctx, |buffer| RunRequest::Again { buffer, edit })
+}
+
+fn on_save(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
+    let on = super::minor_mode_on(args, tests_on_save(ctx.editor));
+    ask(ctx, |buffer| RunRequest::OnSave { buffer, on })
+}
+
+/// Whether a save runs the tests of the project here, for the menu's `[x]`.
+fn tests_on_save(editor: &Editor) -> bool {
+    editor.tests_on_save_for(editor.window().buffer())
 }
 
 fn test(ctx: &mut Ctx<'_>, args: Args, which: TestsAsked) -> Result<(), CommandError> {

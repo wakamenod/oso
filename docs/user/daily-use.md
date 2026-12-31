@@ -2221,6 +2221,7 @@ session's worktree, so you can check what an agent wrote. `C-c c` opens a menu o
 | `C-c c c`, `C-x p c` | Run a command, typed or picked among those that ran here before; an empty answer runs the last one, `C-u` runs it in the buffer's own directory |
 | `C-c c t` | Run the test at the cursor, or the one above it |
 | `C-c c f`, `C-c c a` | Run the tests of the file, or all of them |
+| `C-c c s` | Run the last tests again at each save, or no more |
 | `C-c c r` | Run the last command again; with `C-u`, edit it first |
 | `C-c c k` | Stop the run; asked twice, kill it at once |
 | `C-c c v` | Show what the run wrote, or the tests that failed in it |
@@ -2239,6 +2240,10 @@ session's worktree, so you can check what an agent wrote. `C-c c` opens a menu o
   long one on several lines with what it may download below, and `RET` runs it; `C-u C-c c t` always shows it. With no test at the cursor or above it, the test command that ran last runs
   again, so you can mend the code and press `C-c c t` there. The end says what ran: `a::tests::adds passed`, `2 failed, 14 passed`
   or `No test ran: 1 ignored`. In Rust a file's tests are those whose path has the file's module, so those of `ba::x` run with `a`'s.
+- **Tests at each save:** after a test ran, `C-c c s` turns it on for the project, and the header says `tests on save`. Each save of yours there
+  then runs the last test command again. Files saved together run it once, and a save during the run starts it anew. While another file has unsaved
+  edits, nothing runs and oso names the file. `C-c c s` again turns it off, and so does the end or a restart of oso. An agent's save runs nothing, but your
+  next save runs what an agent wrote in the project, perhaps before you looked at it: leave it off while one works there.
 - **Python's tests** run by `pytest` if the project's `.venv` has it, else by `unittest`. The Python is `.venv/bin/python` in the
   project's root, or `python3` from `PATH` where there is no `.venv`. If others can change it, oso says so and runs nothing.
   A worktree with no `.venv` uses its main repository's, which you must trust too: **the packages there may be another branch's.**

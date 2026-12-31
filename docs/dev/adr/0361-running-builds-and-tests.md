@@ -47,7 +47,9 @@ The author chose the recommended answer to each of the eight questions on 2026-1
 - **What a person typed runs in any project,** as `M-&` does. **What oso found in files runs only in a trusted one,**
   looked at again just before the start.
 - **The first time in each project, for each tool, the command is shown** and `RET` runs it (A).
-- **Nothing runs by itself.**
+- **Nothing runs by itself, but for one thing that the person turns on:** `run-on-save-mode` runs a project's last test command again at each
+  save of the person's there, until they turn it off or oso ends (the author, 2026-12-29). It is off in every project, and nothing in a
+  project or in `config.toml` turns it on.
 - **With unsaved files** oso asks once whether to save them (A): one question for all of them, at each run that finds some (the
   author, 2026-12-27).
 - The process, its environment, its end and the cleaning of its output are `M-&`'s. The output keeps its last 8 MiB. At most
@@ -664,12 +666,32 @@ that does not say where it was set up is refused.
   drops the command and never tests `build/` in its place.
 - **Not tried:** which tree's code a copied build compiles; Ninja; Linux; and a build that fetches what it needs.
 
+## Step 9c, as built: the tests again on save
+
+Built on 2026-12-31. The design was shown to the author, who agreed to it that day.
+
+- **`run-on-save-mode`** (`C-c c s`) turns it on for the project of the buffer, and off again. That needs a trusted project where a test command
+  ran since oso started; one that `oso-restart` handed over is not enough.
+- **What runs** is the project's last test command, as it ran before. A command that was typed, a recipe or a debugger's build never is.
+- **A save that counts** is one that the person started and that wrote the file. The saves on the way out of oso do not, nor those to another
+  file, nor a file that a tool changed on disk. So tests that write files make no loop.
+- **Several saves are one run,** which waits until no save of the project goes on. During a run of tests a save stops it, and one more starts.
+- **Another command that goes on is left alone:** the save runs nothing, and the echo area says so.
+- **With another file unsaved nothing runs,** and the echo area names the file: the tests would mix new and old code (the author, 2026-12-31).
+  It is no question, which would take the keys that the person is typing.
+- **An agent's save waits in its buffer** as the kind `test-run` of [ADR 0118](0118-what-an-agents-open-or-save-starts.md), and the person's next
+  save there runs the tests.
+- **The header says `tests on save`** while it is on, also when nothing runs (the author, 2026-12-31). The word never drops from a narrow header:
+  a person who does not see it would not know that a save runs code.
+- **Trust taken back turns it off,** and trust given again does not turn it on. `oso-restart` does not hand it over.
+
 ## Changes to accepted ADRs
 
 Each holds from the step that builds it.
 
 - **ADR 0076** (step 4d): in the first prompt for a project's tests, and in that for debugging one (ADR 0371), the selected row may
   take several lines, not one alone (the author, 2026-12-31).
+- **ADR 0118** (step 9c): one more kind of what a save starts, the tests, which run a program.
 - **ADR 0138** (step 2): `M-g n` and `M-g p` go by a failed run's errors until it passes or `M-g d` is used (A).
 - **ADR 0343, step 9** (step 6): Flutter's tests are run and shown by this feature, and its Q9 no longer lets agents read
   their results (A). The test at the cursor runs by its whole name, not by its line, and files in `integration_test/` run nothing, not

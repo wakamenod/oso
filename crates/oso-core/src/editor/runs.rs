@@ -32,6 +32,7 @@ use crate::window::WindowId;
 
 mod earlier;
 mod named_tests;
+mod on_save;
 mod texts;
 mod unsaved;
 mod view;
@@ -80,6 +81,8 @@ pub enum RunRequest {
     /// The person's answer about the unsaved files of the run that waits: save them first, or run
     /// with the files as they are on disk.
     Unsaved { save: bool },
+    /// `run-on-save-mode`: run the last tests of the root of `buffer` again at each save there, or no more.
+    OnSave { buffer: BufferId, on: bool },
     /// `kill-compilation`: stop the run of the root of `buffer`, and at a second, kill it.
     Kill { buffer: BufferId },
     /// `run-show`: show the last run of the root of `buffer`.
@@ -217,6 +220,8 @@ pub(super) struct Runs {
     /// Whether the last answer to a prompt was a row of its list, or its default.
     from_row: bool,
     followed: Option<view::Followed>,
+    /// The projects whose tests run again at each save of the person's.
+    on_save: Vec<PathBuf>,
 }
 
 impl Editor {

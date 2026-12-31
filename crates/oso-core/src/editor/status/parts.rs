@@ -6,8 +6,9 @@
 
 use std::ops::Range;
 
-use super::Status;
+use super::cut::text_cells;
 use super::state::StateAt;
+use super::{GAP, Status};
 use crate::diagnostic::Severity;
 
 /// [`Status::state`] in the parts a header draws apart (ADR 0300). They make up the state, in
@@ -32,7 +33,7 @@ impl Status {
     /// The modeline as one string.
     pub fn modeline(&self) -> String {
         format!(
-            "{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}",
+            "{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}",
             self.sign.mark(),
             self.sign.text(),
             self.agent,
@@ -46,6 +47,7 @@ impl Status {
             self.lsp,
             self.lsp_counts,
             self.flutter,
+            self.on_save,
             self.run,
             self.debug,
             self.waits,
@@ -53,6 +55,32 @@ impl Status {
             self.region,
             self.page
         )
+    }
+
+    /// The cells of all but the name, whose `marker` counts too.
+    pub(super) fn cells_beside_name(&self, marker: &str) -> usize {
+        // These parts are ASCII, so their bytes are their cells.
+        text_cells(self.sign.mark())
+            + text_cells(self.sign.text())
+            + self.agent.len()
+            + text_cells(self.dictation)
+            + text_cells(&self.sessions)
+            + self.warnings.len()
+            + marker.len()
+            + 1
+            + GAP.len()
+            + text_cells(&self.project)
+            + self.restricted.len()
+            + text_cells(&self.space)
+            + self.lsp.len()
+            + self.lsp_counts.len()
+            + text_cells(&self.flutter)
+            + self.on_save.len()
+            + text_cells(&self.run)
+            + text_cells(&self.debug)
+            + self.waits.len()
+            + self.region.len()
+            + text_cells(&self.state)
     }
 
     /// [`Self::lsp_counts`] in three, each for its severity's face: ` E2`, ` W5`, then ` I1` with

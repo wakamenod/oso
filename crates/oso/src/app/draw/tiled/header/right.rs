@@ -92,6 +92,8 @@ pub(super) fn right_group<'a>(
         trimmed([a, toned, c, none()], NOTE),
         one(&status.waits, Face::Prompt, WAITS),
         one(&status.flutter, flutter_face(status), SERVER),
+        // It never drops: a person who does not see it would not know that a save runs code (ADR 0361).
+        one(status.on_save, Face::Prompt, 0),
         one(&status.run, run_face(status), run),
         one(&status.debug, debug_face(status), debug),
         update::segment(update, Face::Prompt),

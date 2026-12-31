@@ -601,6 +601,7 @@ mod tests {
         "next-error",
         "previous-error",
         "recompile",
+        "run-on-save-mode",
         "run-show",
         "run-test-all",
         "run-test-at-point",

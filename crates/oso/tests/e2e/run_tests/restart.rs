@@ -38,6 +38,13 @@ fn after_a_restart_the_tests_run_at_once_and_so_does_the_last_command() {
     flow.app
         .wait_for("the end", |state| state["modeline"].is_null());
 
+    // The tests at each save, which no restart hands over.
+    let on_save = |state: &serde_json::Value| {
+        (state["modeline"].as_str()).is_some_and(|line| line.contains("tests on save"))
+    };
+    flow.app.send_keys("C-c c s");
+    flow.app.wait_for("the tests at each save", on_save);
+
     // A row of the project's file is the last command.
     flow.app.send_keys("C-c c c");
     let build = |state: &serde_json::Value| {
@@ -54,6 +61,9 @@ fn after_a_restart_the_tests_run_at_once_and_so_does_the_last_command() {
         .wait_for("the end", |state| state["modeline"].is_null());
 
     let (_old, mut flow) = restarted(flow, "lib.rs");
+    // The tests ran in the old oso alone, so the new one does not turn it on either.
+    flow.says_to("C-c c s", "No tests ran in this project yet");
+    assert!(!on_save(&flow.app.state()));
     // The last command is a program and its words still: as text, a shell would find another cargo.
     flow.app.send_keys("C-c c r");
     flow.ran(&[file, "build", "build"]);

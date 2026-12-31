@@ -25,6 +25,7 @@ pub(super) const RUN: BuiltInMenu = BuiltInMenu {
                 exit("t", "run-test-at-point", "at point"),
                 exit("f", "run-test-file", "file"),
                 exit("a", "run-test-all", "all"),
+                exit("s", "run-on-save-mode", "on save"),
             ],
         ),
         (

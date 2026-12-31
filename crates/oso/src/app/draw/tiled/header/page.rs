@@ -59,10 +59,10 @@ const LOADING: usize = 0;
 const KEYS: usize = 1;
 const DOWNLOADS: usize = 2;
 /// That a run failed (ADR 0361), or where a program under the debugger stands (ADR 0371).
-const FAILURE: usize = 5;
-const ZOOM: usize = 8;
-const SPACE: usize = 12;
-const AFTER: usize = 14;
+const FAILURE: usize = 6;
+const ZOOM: usize = 9;
+const SPACE: usize = 13;
+const AFTER: usize = 15;
 
 /// What gives way, the first to go first (ADR 0328).
 #[derive(Clone, Copy, Debug)]

@@ -952,7 +952,8 @@ features beyond the browser (T11).
 - **A run of a project's build or tests** ([ADR 0361](adr/0361-running-builds-and-tests.md)) is a command the person typed,
   so it runs in any project, trusted or not, as `M-!`, `M-&` and a terminal do: by the person's shell, with an `M-&`'s
   environment and the variables that `[run] env` names, no input and no terminal. `compile`, `recompile` and every other command of it are `Person`, and nothing
-  runs by itself: not when a file or project opens, nor on a save. The log has the number of arguments alone.
+  runs by itself when a file or project opens. On a save nothing runs either, unless the person turned on `run-on-save-mode` for that project,
+  below. The log has the number of arguments alone.
   **What a project's own files offer to run** (a justfile's recipes, a makefile's targets, `package.json`'s scripts, and the
   build and tests of cargo, go, swift, cabal and stack) is listed in `compile`'s prompt only in a trusted project. In another, no file is
   read for it. Only regular files whose real path is under the root are read, off the UI thread, to 1 MiB each. A name is at
@@ -973,6 +974,15 @@ features beyond the browser (T11).
   modules, and the version of themselves that `rust-toolchain.toml` or `go.mod` names: that was not tried. What a test wrote is
   read for the counts, the names and the places that the echo area and `*tests: NAME*` say. A test can fake them, so a run whose
   program failed is never said to have passed. `*tests: NAME*` is withheld from agents, as the output is.
+
+  **Tests again on save** (`run-on-save-mode`) is off in every project. Only the person turns it on, for one trusted project where a test command
+  ran since oso started; no setting, no file of the project and no agent does. Each save that the person starts there then runs that project's
+  last test command again: the same program and words, with no shell, never a command that was typed. It ends when the person turns it off, takes
+  the trust back, or ends oso; `oso-restart` does not hand it over. The trust is looked at again before each start. An agent's save starts no
+  run, also one that the person's `y` let go: it waits in that buffer, and the modeline says so
+  ([ADR 0118](adr/0118-what-an-agents-open-or-save-starts.md)). A file that changed on disk starts none. **What this changes:** the run takes the
+  project as it is on disk. So what an agent wrote there, or edited in a buffer that the person then saves, runs at the person's next save, without
+  a key for the run and perhaps before they looked at it. While an agent works in the project, the mode is best left off.
 
   **Python's tests** run by the project's own environment, `.venv/bin/python` in the root, with `-m pytest` or `-m unittest`:
   a second program that **trusting a Python project lets it choose.** The prompt of the first time shows that path, and not
@@ -2757,8 +2767,8 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     copies, passphrases, and later trusting a project, spawning processes, secret buffers and
     secure input. A channel action never starts a process by itself (M4 onward, as nothing that opening or
     saving starts in M3 runs one): what an agent's open would start waits for the person's
-    first command in that buffer, and what its save would start, such as a format on save or a
-    language server's check, for the person's next save of it. oso's own work, such as the
+    first command in that buffer, and what its save would start, such as a format on save, a
+    language server's check or the tests again, for the person's next save of it. oso's own work, such as the
     whitespace cleanup, runs at once. Each kind of thing opening or saving starts declares
     whether it runs a program, with no default, and the modeline and the agent's reply say what
     waits ([ADR 0118](adr/0118-what-an-agents-open-or-save-starts.md)).

@@ -102,7 +102,7 @@ impl App {
         let plainly = report.went_plainly();
         let elsewhere = report.elsewhere();
         // What the save starts is settled first, so that the agent's reply says what waits.
-        let by = self.save_starts(buffer, failed, elsewhere);
+        let by = self.save_starts(buffer, (failed, wrote), elsewhere);
         self.agent_save_ended(&report);
         self.apply_save_ended(buffer, report.why());
         saver::apply(&mut self.editor, report);

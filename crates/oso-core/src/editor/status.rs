@@ -24,7 +24,7 @@ use self::debugged::push_debugged;
 use self::flutter::push_flutter;
 use self::name::{marker, push_name};
 pub use self::parts::StateSplit;
-use self::run::push_run;
+use self::run::{ON_SAVE, push_run};
 use self::server::push_server;
 use self::state::{StateAt, push_copy_state, push_state};
 use super::{Editor, WaitSign};
@@ -134,6 +134,8 @@ pub struct Status {
     pub flutter: String,
     /// The app's last reload failed, so the host draws [`Self::flutter`] as a warning.
     pub flutter_failed: bool,
+    /// [`ON_SAVE`] while a save runs the project's tests again, or nothing (ADR 0361). The agent channel is not told.
+    pub on_save: &'static str,
     /// How the run of the project's build or tests does, `run 0:42` or `✗ 3 errors`, or nothing
     /// (ADR 0361). The agent channel is not told.
     pub run: String,
@@ -347,6 +349,7 @@ impl Editor {
             for part in [&mut status.region, &mut status.page, &mut status.flutter] {
                 part.clear();
             }
+            status.on_save = "";
             status.run.clear();
             status.debug.clear();
             // Read-only, as nothing of it can be changed here, its name cut to leave the state.
@@ -477,27 +480,7 @@ impl Editor {
             state::push_region(&mut status.region, window, buffer);
         }
         let marker = marker(buffer);
-        // These parts are ASCII, so their bytes are their cells.
-        let others = text_cells(status.sign.mark())
-            + text_cells(status.sign.text())
-            + status.agent.len()
-            + text_cells(status.dictation)
-            + text_cells(&status.sessions)
-            + status.warnings.len()
-            + marker.len()
-            + 1
-            + GAP.len()
-            + text_cells(&status.project)
-            + status.restricted.len()
-            + text_cells(&status.space)
-            + status.lsp.len()
-            + status.lsp_counts.len()
-            + text_cells(&status.flutter)
-            + text_cells(&status.run)
-            + text_cells(&status.debug)
-            + status.waits.len()
-            + status.region.len()
-            + text_cells(&status.state);
+        let others = status.cells_beside_name(marker);
         let columns = self.columns_to_fit(named, &regions);
         let cells = name_cells(status, named, note, others, columns);
         let label = self.header_label(window.buffer());
@@ -514,6 +497,11 @@ impl Editor {
     fn push_work(&self, status: &mut Status, (id, buffer): (BufferId, &Buffer)) {
         push_server(status, buffer);
         push_flutter(status, self.flutter_state_for(buffer), buffer);
+        status.on_save = if self.tests_on_save_for(id) {
+            ON_SAVE
+        } else {
+            ""
+        };
         push_run(status, self.run_state_for(id));
         push_debugged(
             status,
