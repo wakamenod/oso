@@ -88,6 +88,8 @@ pub(super) fn end_of(text: &Rope, node: Node) -> usize {
 /// The functions next to `piece` in the tree of `root`, before it and after it, in each list of
 /// declarations that holds the piece's end on that side. Where a declaration holds that end, they are
 /// the ones next to it: an edit within it may have parted it from them, or them from each other.
+/// A piece may start past the end of all declarations, as the prose after a literate file's last code
+/// does: the last function may have reached into it before the edit.
 pub(super) fn beside(text: &Rope, root: Node, piece: &Range<usize>) -> Vec<Defun> {
     let mut found = Vec::new();
     for (at, before) in [(piece.start, true), (piece.end, false)] {
@@ -95,13 +97,13 @@ pub(super) fn beside(text: &Rope, root: Node, piece: &Range<usize>) -> Vec<Defun
         loop {
             let next = within.first_child_for_byte(at);
             let holds = next.filter(|next| next.start_byte() < at);
+            let previous = || match next {
+                Some(next) => next.prev_sibling(),
+                None => within.child(within.child_count().saturating_sub(1)),
+            };
             if is_list(within) {
                 let beside = if before {
-                    let last = within.child_count();
-                    next.map_or_else(
-                        || within.child(last.saturating_sub(1)),
-                        |next| next.prev_sibling(),
-                    )
+                    previous()
                 } else if let Some(holds) = holds {
                     holds.next_sibling()
                 } else {
@@ -114,10 +116,16 @@ pub(super) fn beside(text: &Rope, root: Node, piece: &Range<usize>) -> Vec<Defun
                         .and_then(|node| function(text, node)),
                 );
             }
-            let Some(holds) = holds else {
+            let ended = || {
+                std::iter::successors(previous(), |node| sibling(*node, true))
+                    .take(MOST_EQUATIONS)
+                    .find(|node| !node.is_extra())
+                    .filter(|node| is_list(*node))
+            };
+            let Some(inner) = holds.or_else(|| before.then(ended).flatten()) else {
                 break;
             };
-            within = holds;
+            within = inner;
         }
     }
     found
