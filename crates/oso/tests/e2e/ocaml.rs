@@ -1,13 +1,18 @@
 //! OCaml's keys in the running app (ADR 0378): `C-c C-a` goes from an implementation to its interface and
 //! back, and makes no file; `*` makes a comment of an empty pair. The moves by defun, `imenu` and the
 //! agent's `outline` have the grammar's items. `RET` and `TAB` go by the mode's rules. A `dune` file has a mode of its own, and so has opam's.
+//! The server of a trusted project's own switch finds `dune` beside itself.
 //!
-//! Must not depend on: OCaml or its server installed.
+//! Must not depend on: OCaml or its server installed; the fake server stands in for it. What each check
+//! of a switch refuses is `servers/find/switch.rs`'s own tests'.
 
 use serde_json::json;
 
 use super::agent::let_in;
+use super::config::set_mode;
 use super::harness::{App, Scratch};
+use super::lsp::{lsp_log_with, modeline_has};
+use super::starts::{project, record_line};
 
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
@@ -206,4 +211,57 @@ fn an_opam_file_has_its_indentation_fields_and_comments() {
             file.display()
         )
     );
+}
+
+/// ADR 0378, step 4: the project's own server starts with its directory first in its `PATH`, and again
+/// so at a restart. It asks by name for a `dune` that stands beside it and nowhere else.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn the_switch_s_server_finds_what_stands_beside_it() {
+    let scratch = Scratch::new("ocaml-switch");
+    set_mode(scratch.path(), 0o700);
+    let script = scratch.write(
+        "conf/fake-lsp.json",
+        json!({"rules": [
+            {"method": "initialize", "do": [{"reply": {"capabilities": {}, "serverInfo": {"name": "fake"}}}]},
+            {"method": "shutdown", "do": [{"reply": null}]},
+        ]})
+        .to_string()
+        .as_bytes(),
+    );
+    let config = scratch.write("conf/config.toml", b"");
+    let fake = super::harness::bin(env!("CARGO_BIN_EXE_fake-lsp-server"));
+    let server = format!(
+        "#!/bin/sh\noso-made-up-dune >&2\nexec {fake:?} {:?}\n",
+        script.to_str().unwrap()
+    );
+    for (name, body) in [
+        ("ocamllsp", server.as_str()),
+        (
+            "oso-made-up-dune",
+            "#!/bin/sh\necho \"the switch's own dune\"\n",
+        ),
+    ] {
+        let path = scratch.write(&format!("proj-ml/_opam/bin/{name}"), body.as_bytes());
+        set_mode(&path, 0o755);
+    }
+    for directory in ["proj-ml", "proj-ml/_opam", "proj-ml/_opam/bin"] {
+        set_mode(&scratch.path().join(directory), 0o755);
+    }
+    let file = scratch.write("proj-ml/tide.ml", b"let up x = x + 1\n");
+    let root = project(&scratch, "proj-ml", &[]);
+    let record = scratch.write("conf/trusted-projects", record_line(&root).as_bytes());
+    set_mode(&scratch.path().join("conf"), 0o700);
+    set_mode(&config, 0o644);
+    set_mode(&record, 0o600);
+
+    let mut app = App::start_with_file_config_and_env(&file, scratch.path(), &config, &[]);
+    app.wait_until_ready();
+    modeline_has(&mut app, "OCaml's server", "proj-ml  lsp  ");
+    let log = lsp_log_with(&mut app, "tide.ml", "the switch's own dune", 1);
+    let own = root.join("_opam/bin/ocamllsp");
+    assert!(log.contains(&format!("started {}", own.display())), "{log}");
+
+    app.send_keys("M-x l s p - r e s t a r t RET");
+    lsp_log_with(&mut app, "tide.ml", "the switch's own dune", 2);
 }

@@ -578,11 +578,12 @@ pub fn oso_platform::process::Child::wait(&mut self) -> std::io::error::Result<s
 pub fn oso_platform::process::Child::wait_with_output(self) -> std::io::error::Result<std::process::Output>
 impl core::fmt::Debug for oso_platform::process::Child
 pub fn oso_platform::process::Child::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub struct oso_platform::process::Executable(_)
+pub struct oso_platform::process::Executable
 impl oso_platform::process::Executable
 pub fn oso_platform::process::Executable::absolute(impl core::convert::Into<std::path::PathBuf>) -> std::io::error::Result<Self>
 pub fn oso_platform::process::Executable::from_path(&str, core::option::Option<&std::path::Path>) -> std::io::error::Result<Self>
 pub fn oso_platform::process::Executable::path(&self) -> &std::path::Path
+pub fn oso_platform::process::Executable::with_its_directory_first(self) -> Self
 impl core::clone::Clone for oso_platform::process::Executable
 pub fn oso_platform::process::Executable::clone(&self) -> oso_platform::process::Executable
 impl core::cmp::Eq for oso_platform::process::Executable

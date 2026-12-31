@@ -642,7 +642,7 @@ features beyond the browser (T11).
   the current directory and the project directory removed. Language servers also come from
   oso's built-in table: on `PATH`, in a directory for programs under the home (`~/.cargo/bin`,
   `~/go/bin`, `~/.local/bin`), or, in a trusted project only, from fixed names under its root, such as
-  `node_modules/.bin` and `.venv/bin`, whose link must lead to a regular file of this user's inside the root
+  `node_modules/.bin`, `.venv/bin` and `_opam/bin`, whose link must lead to a regular file of this user's inside the root
   ([ADR 0138](adr/0138-language-servers.md)). Only an `.exe` starts one on Windows.
 - Dart's server comes from a Flutter SDK or a Dart SDK
   ([ADR 0343](adr/0343-dart-and-flutter.md)), looked for on the server's thread after the trust
@@ -743,6 +743,17 @@ features beyond the browser (T11).
   when tried, it was not seen to start another program or open a socket. It edits a buffer as any
   server does: by an action the person picked, or by formatting that the person asked for or turned on
   for saves.
+- ocamllsp ([ADR 0378](adr/0378-ocaml.md)), OCaml's server, starts for a trusted project alone, as every server does. **Trusting an OCaml project lets it choose programs:** its own
+  `_opam/bin/ocamllsp` runs before `PATH`'s, and with `_opam/bin` first in its `PATH`. This is the one exception to the rule that oso leaves the project out of a child's `PATH`. So whatever lies
+  there as `dune`, `ocamlformat` or `ocamlformat-rpc`, or by another name that the server or dune starts, runs with the person's rights, and oso does not check those files.
+  - `_opam` and its `bin` must be directories in the root, this user's, that no one else can change, and `ocamllsp` must lead to a regular file inside the root. oso tells this by metadata alone, before each
+    start. On Windows, which has no owners to check here, nothing in `_opam` is run. A worktree is not given its main repository's.
+  - **Opening an OCaml file also runs the project's compile-time programs** (ppx), by command lines that stand in `_build`. A `_build` that came with a project, as in an archive, is trusted with it.
+    When tried, the server built nothing and tried no network.
+  - An agent that can write in a trusted project can write all of these, as it can a build script.
+  - It gets the base variables, and none that names the libraries of another switch.
+  - **What oso ends:** stopping the server, untrusting the project and leaving oso end the server's group, with dune and a compile-time program that hangs. When oso crashes or is killed it can end nothing: the system
+    closes the server's input, and the server ends with what it started. If a compile-time program hangs then, the server, dune and that program go on until it ends.
 - jdtls ([ADR 0356](adr/0356-java.md)), Java's server, starts for a trusted project alone, as every server
   does, from `PATH`, never from the project. **Trusting a Java project runs its code:** visiting its first
   Java file starts the import, which runs its Gradle build scripts, with the Gradle its wrapper names, and

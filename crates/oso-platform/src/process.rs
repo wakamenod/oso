@@ -5,7 +5,8 @@
 //!
 //! - An executable comes from an absolute path, or from `PATH` without the
 //!   current directory, the project and any relative or missing entry, so a
-//!   repository cannot put a program of its own on the search path.
+//!   repository cannot put a program of its own on the search path. One child has its own
+//!   directory in a trusted project first there ([`Executable::with_its_directory_first`], ADR 0378).
 //! - A child gets an environment built from an allowlist, plus variables the
 //!   caller sets by value. Anything else, such as `LD_PRELOAD`, `DYLD_*` or an
 //!   API token, stays behind.
@@ -54,6 +55,7 @@ mod child;
 mod children;
 #[cfg(unix)]
 mod end;
+mod executable;
 mod opener;
 #[cfg(unix)]
 mod parent;
@@ -85,6 +87,7 @@ pub use carried::Carried;
 pub use child::Child;
 #[cfg(unix)]
 pub use end::end_now;
+pub use executable::Executable;
 pub use opener::{
     External, judge_external, open_external, open_file_in_viewer, open_in_brave, open_link,
     open_link_unlogged, open_loopback_link,
@@ -135,60 +138,6 @@ pub enum Signal {
     Terminate,
     /// Ends it at once (`SIGKILL`).
     Kill,
-}
-
-/// An executable found by the rules above.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Executable(PathBuf);
-
-impl Executable {
-    /// The executable at `path`, which must be absolute.
-    pub fn absolute(path: impl Into<PathBuf>) -> io::Result<Self> {
-        let path = path.into();
-        if !path.is_absolute() {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                format!("{} is not an absolute path", path.display()),
-            ));
-        }
-        if !is_executable(&path) {
-            return Err(io::Error::new(
-                io::ErrorKind::NotFound,
-                format!("{} is not an executable file", path.display()),
-            ));
-        }
-        Ok(Self(path))
-    }
-
-    /// The executable called `name` on `PATH`, leaving out the current
-    /// directory, `project` and everything under it, and entries that are
-    /// relative or do not exist.
-    pub fn from_path(name: &str, project: Option<&Path>) -> io::Result<Self> {
-        let not_found = || {
-            io::Error::new(
-                io::ErrorKind::NotFound,
-                format!("{name} is not on PATH, leaving out the current directory and the project"),
-            )
-        };
-        if Path::new(name).file_name() != Some(OsStr::new(name)) {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                format!("{name} is not a plain program name"),
-            ));
-        }
-        let path = env::var_os("PATH").ok_or_else(not_found)?;
-        let current = env::current_dir().ok();
-        search_dirs(&path, current.as_deref(), project)
-            .iter()
-            .find_map(|dir| find_in(dir, name))
-            .map(Self)
-            .ok_or_else(not_found)
-    }
-
-    /// Where the executable is.
-    pub fn path(&self) -> &Path {
-        &self.0
-    }
 }
 
 /// Where a child's output stream goes.
@@ -263,7 +212,7 @@ pub struct Spawn<'a> {
     /// The directory to run in, this process's if `None`.
     pub cwd: Option<&'a Path>,
     /// The project the child works on. It and everything under it are left out
-    /// of the child's `PATH`.
+    /// of the child's `PATH`, but for [`Executable::with_its_directory_first`].
     pub project: Option<&'a Path>,
     /// Variables this program needs on top of the base set, by name. Refused
     /// as `set`'s names are.
@@ -351,11 +300,15 @@ pub fn spawn(request: &Spawn<'_>) -> io::Result<Child> {
     check(request)?;
     let current = env::current_dir().ok();
     let path = env::var_os("PATH").unwrap_or_default();
-    let dirs = search_dirs(&path, current.as_deref(), request.project);
+    let mut dirs = search_dirs(&path, current.as_deref(), request.project);
+    let first = request.executable.first_directory();
+    if let Some(first) = first {
+        dirs.insert(0, first.to_owned());
+    }
     let path = env::join_paths(dirs).map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))?;
     let variables = allowed_env(env::vars_os(), request.inherit);
     log::info!(
-        "{SPAWN_MARKER}: {} {:?} in {:?}{}{}{} with PATH and {:?}",
+        "{SPAWN_MARKER}: {} {:?} in {:?}{}{}{} with PATH{} and {:?}",
         request.executable.path().display(),
         LoggedArgs(request),
         request.cwd,
@@ -371,6 +324,11 @@ pub fn spawn(request: &Spawn<'_>) -> io::Result<Child> {
         },
         if request.pass_fd.is_some() {
             " with a descriptor passed"
+        } else {
+            ""
+        },
+        if first.is_some() {
+            ", its own directory first,"
         } else {
             ""
         },
@@ -1031,6 +989,55 @@ mod tests {
             );
         }
         fs::remove_dir_all(cwd).unwrap();
+    }
+
+    /// The `PATH` that `program`, which prints it, is started with for `project`.
+    #[cfg(unix)]
+    fn path_given_to(program: &Executable, project: &Path) -> Vec<PathBuf> {
+        use super::{Sink, Source, Spawn, spawn};
+        let child = spawn(&Spawn {
+            executable: program,
+            args: &[],
+            cwd: Some(project),
+            project: Some(project),
+            inherit: &[],
+            stdin: Source::Closed,
+            stdout: Sink::Piped,
+            stderr: Sink::Null,
+            own_process_group: false,
+            own_session: false,
+            set: &[],
+            terminal: None,
+            pass_fd: None,
+            args_logged: true,
+        })
+        .unwrap();
+        let out = child.wait_with_output().unwrap();
+        env::split_paths(String::from_utf8(out.stdout).unwrap().trim()).collect()
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn only_a_program_that_asks_has_its_own_directory_first_in_its_path() {
+        use std::os::unix::fs::PermissionsExt;
+        let project = scratch_dir("first");
+        let bin = project.join("_opam").join("bin");
+        fs::create_dir_all(&bin).unwrap();
+        let file = bin.join("server");
+        fs::write(&file, "#!/bin/sh\necho \"$PATH\"\n").unwrap();
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o755)).unwrap();
+        let program = Executable::absolute(&file).unwrap();
+        let plain = path_given_to(&program, &project);
+        assert!(!plain.is_empty(), "the rest of PATH");
+        assert!(
+            !plain.iter().any(|dir| dir.starts_with(&project)),
+            "{plain:?}"
+        );
+
+        let first = path_given_to(&program.with_its_directory_first(), &project);
+        assert_eq!(first[0], bin);
+        assert_eq!(first[1..], plain, "all else as before");
+        fs::remove_dir_all(project).unwrap();
     }
 
     #[cfg(unix)]

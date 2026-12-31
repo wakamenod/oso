@@ -24,6 +24,7 @@ use serde_json::{Map, Value};
 
 use crate::config::{AlsoIn, Helper, InProject, WhenThere};
 
+mod switch;
 mod venv;
 mod xcode;
 
@@ -143,6 +144,7 @@ fn picked(
         dir: "node_modules/.bin",
         program: there.program,
         args: there.args,
+        dir_first: false,
     };
     match in_project(&choice, root) {
         Ok(executable) => return Ok((executable, args())),
@@ -192,6 +194,9 @@ fn in_project(choice: &InProject, root: &Path) -> Result<Executable, String> {
         ));
     }
     let root = fs::canonicalize(root).map_err(|_| not("the root cannot be read"))?;
+    if choice.dir_first {
+        return switch::server(choice, &root).map_err(|why| not(&why));
+    }
     let target = judge(&root, &named, Kind::File).map_err(|why| not(&why))?;
     let found = Executable::absolute(&target).map_err(|error| not(&error.to_string()))?;
     only_exe(&found).map_err(|why| not(&why))?;

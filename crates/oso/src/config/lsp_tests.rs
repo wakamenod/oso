@@ -13,6 +13,7 @@ mod hints;
 mod java;
 mod just;
 mod kotlin;
+mod ocaml;
 mod php;
 mod snippets;
 mod sql;
@@ -268,7 +269,8 @@ fn bad_values_are_reported_and_left_out() {
             "docker-langserver",
             "jdtls",
             "kotlin-lsp",
-            "haskell-language-server"
+            "haskell-language-server",
+            "ocamllsp"
         ],
         "only the built-in table: none of the bad ones"
     );

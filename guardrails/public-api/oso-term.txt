@@ -475,7 +475,7 @@ pub struct oso_term::Start
 pub oso_term::Start::args: alloc::vec::Vec<std::ffi::os_str::OsString>
 pub oso_term::Start::args_logged: bool
 pub oso_term::Start::cwd: core::option::Option<std::path::PathBuf>
-pub oso_term::Start::executable: oso_platform::process::Executable
+pub oso_term::Start::executable: oso_platform::process::executable::Executable
 pub oso_term::Start::inherit: alloc::vec::Vec<alloc::string::String>
 pub oso_term::Start::palette: oso_term::Palette
 pub oso_term::Start::project: core::option::Option<std::path::PathBuf>

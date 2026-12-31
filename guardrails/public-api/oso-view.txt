@@ -103,7 +103,7 @@ pub fn oso_view::client::Job::fmt(&self, &mut core::fmt::Formatter<'_>) -> core:
 pub struct oso_view::client::Viewer
 impl oso_view::client::Viewer
 pub fn oso_view::client::Viewer::ask(&self, oso_view::client::Job)
-pub fn oso_view::client::Viewer::start(oso_platform::process::Executable, alloc::vec::Vec<std::ffi::os_str::OsString>, oso_view::client::Bounds, oso_view::client::Wake) -> std::io::error::Result<Self>
+pub fn oso_view::client::Viewer::start(oso_platform::process::executable::Executable, alloc::vec::Vec<std::ffi::os_str::OsString>, oso_view::client::Bounds, oso_view::client::Wake) -> std::io::error::Result<Self>
 pub fn oso_view::client::Viewer::take(&self) -> alloc::vec::Vec<(u64, oso_view::client::Answer)>
 impl core::fmt::Debug for oso_view::client::Viewer
 pub fn oso_view::client::Viewer::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
