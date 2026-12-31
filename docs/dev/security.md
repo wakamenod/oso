@@ -878,7 +878,8 @@ features beyond the browser (T11).
   starts the person's program. **The program runs with the person's rights,** what an agent wrote in it too, as in a run.
   - **It starts only at the person's command, and only in a trusted project,** which is looked at again just before the start.
     Nothing starts by itself, and nothing in a repository says what to debug: no `launch.json` is read. The build before it is a
-    run (below), with the command that the person sees in the prompt. Where oso did not see the program built, it sends
+    run (below). For a program that the person named it is the command that they take in the prompt. For a line of `cargo run` or `cargo test` it is oso's own
+    `cargo build` or `cargo test --no-run` of the same targets, which the first line of the run's output shows. Where oso did not see the program built, it sends
     breakpoints only once the person says that it was built from the files as they are.
   - **Files with breakpoints that are not open** are read just before the build, on a thread: only in a trusted project, only regular
     files under its root, links followed, 8 MiB a file and 64 MiB in all, and none whose name may hold secrets. They are not shown to an

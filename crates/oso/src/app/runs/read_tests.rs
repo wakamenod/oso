@@ -41,6 +41,7 @@ fn each_pattern_is_one_the_crate_takes() {
         python,
         assertion,
         ocaml,
+        typescript,
         call,
         made,
         jest,
@@ -51,8 +52,8 @@ fn each_pattern_is_one_the_crate_takes() {
         after,
     } = Patterns::new();
     for pattern in [
-        place, arrow, absolute, python, assertion, ocaml, call, made, jest, java, kotlin, maven,
-        dart, frame, head, after,
+        place, arrow, absolute, python, assertion, ocaml, typescript, call, made, jest, java,
+        kotlin, maven, dart, frame, head, after,
     ] {
         assert!(pattern.is_some());
     }

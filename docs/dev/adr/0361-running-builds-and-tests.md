@@ -108,6 +108,8 @@ Apple's make 3.81 and cc wrote on small projects.
 
 - **A rule goes by the line,** not by the command: `just ci` runs many tools. Node's, Ruby's, Go's and Java's places are of
   the general rule already. Python's `File "PATH", line LINE` is new.
+- **TypeScript's compiler** writes `src/a.ts(3,5): error TS2322: …` where its output is no terminal, as here. That is a rule of its own, added on 2026-12-31. The
+  form was read in the source of 5.9.3 and of TypeScript 7; the compiler was not run.
 - **The calls that led to one failure are one error.** `next-error` goes to the call nearest the failure whose file is in the
   project, so past a library's. **Python tells the failing call last,** the others first, so there the last such call is
   taken. In the run's buffer each call opens. At most 100 calls of a failure count, but all of Python's.
