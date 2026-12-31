@@ -206,6 +206,12 @@ impl Window {
         self.state.requests.borrow_mut().push(Request::Attention);
     }
 
+    /// Whether this dev instance shows no window, and a frame built whole counts as shown (ADR 0381).
+    #[cfg(feature = "dev")]
+    pub fn shows_nothing(&self) -> bool {
+        self.state.no_window
+    }
+
     /// The steps of the last live resize and the frames drawn for them, for the dev socket's
     /// check.
     #[cfg(feature = "dev")]

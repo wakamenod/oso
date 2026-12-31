@@ -95,6 +95,8 @@ fn main() {
     // buffer (ADR 0028).
     let core_dumps = oso_platform::privacy::disable_core_dumps();
     exit_unless_the_editor(core_dumps.as_ref().err().map(ToString::to_string));
+    #[cfg(all(feature = "dev", target_os = "macos"))]
+    dev::check_state_of_no_window();
     // While this process has one thread, as it sets variables (ADR 0187).
     let launched_as_app = launch::take_login_environment_if_app();
     let Options {
@@ -149,6 +151,8 @@ fn main() {
             let waker = waker.clone();
             dev::start(move |request| waker.send(UserEvent::Control(request)))
         };
+        #[cfg(all(feature = "dev", target_os = "macos"))]
+        dev::check_socket_of_no_window(dev.as_ref());
         let mut app = App::new(
             waker,
             started,

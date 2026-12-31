@@ -36,6 +36,7 @@ mod quit;
 mod refresh;
 mod runloop;
 mod secure;
+mod showing;
 mod size;
 mod title_bar;
 mod view;
@@ -50,7 +51,7 @@ use std::time::Instant;
 use objc2::exception;
 use objc2::rc::{Retained, autoreleasepool};
 use objc2::runtime::{AnyObject, ProtocolObject};
-use objc2_app_kit::{NSApplication, NSRequestUserAttentionType, NSWindow};
+use objc2_app_kit::{NSApplication, NSWindow};
 use objc2_foundation::{
     MainThreadMarker, NSDictionary, NSNumber, NSPoint, NSSize, NSString, NSUserDefaults,
 };
@@ -65,6 +66,8 @@ pub use overlay::OverlayChip;
 #[cfg(feature = "browser")]
 pub use pump::Pump;
 use runloop::Hooks;
+#[cfg(feature = "dev")]
+pub use showing::no_window_asked;
 use size::primary_screen_height;
 use view::OsoView;
 
@@ -273,6 +276,9 @@ struct State {
     quit_answer: Cell<Option<QuitAnswer>>,
     /// AppKit holds an end for the app's answer (`NSTerminateLater`).
     quit_held: Cell<bool>,
+    /// Nothing of oso shows (ADR 0381).
+    #[cfg(feature = "dev")]
+    no_window: bool,
     /// Child views, the pump and the keys oso takes first (ADR 0206).
     #[cfg(feature = "browser")]
     embed: embed::Embed,
@@ -307,6 +313,8 @@ impl State {
             notice_refused: Cell::new(false),
             quit_answer: Cell::new(None),
             quit_held: Cell::new(false),
+            #[cfg(feature = "dev")]
+            no_window: no_window_asked(),
             #[cfg(feature = "browser")]
             embed: embed::Embed::default(),
         }
@@ -459,15 +467,8 @@ impl State {
             return;
         };
         match request {
-            // A dev instance asked not to take the keyboard shows its window without making it key.
-            Request::Visible(true) if !takes_focus() => window.orderFront(None),
-            Request::Visible(true) => window.makeKeyAndOrderFront(None),
-            Request::Attention => {
-                // The request's number cancels it, which nothing does: it ends by itself once
-                // the app is in front.
-                let _ = NSApplication::sharedApplication(self.mtm)
-                    .requestUserAttention(NSRequestUserAttentionType::InformationalRequest);
-            }
+            Request::Visible(true) => self.show_window(window),
+            Request::Attention => self.ask_for_attention(),
             Request::Visible(false) => window.orderOut(None),
             Request::OuterPosition(x, y) => {
                 let scale = window.backingScaleFactor();
@@ -584,15 +585,4 @@ impl State {
             .min();
         hooks.wake_at(wake);
     }
-}
-
-/// Whether oso takes the keyboard as it starts and shows its window: always, but in a dev build
-/// started with `OSO_DEV_NO_ACTIVATE` set, which neither activates nor makes its window key, and
-/// so leaves the keyboard to the app in front, for checks that run beside the person's own apps.
-fn takes_focus() -> bool {
-    #[cfg(feature = "dev")]
-    if std::env::var_os("OSO_DEV_NO_ACTIVATE").is_some() {
-        return false;
-    }
-    true
 }

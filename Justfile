@@ -905,6 +905,9 @@ release-safety:
     # person's own apps. The SwiftUI previews' stand-in `xcrun` too, as only macOS draws them (ADR 0360).
     if [ "$(uname -s)" = Darwin ]; then
         markers="$markers IsSecureEventInputEnabled OSO_DEV_NO_ACTIVATE OSO_DEV_XCRUN"
+        # A dev instance that shows no window, and its branch that counts a frame nobody saw as shown,
+        # by its log: in a release, a question could take an answer unread (ADR 0381).
+        markers="$markers OSO_DEV_NO_WINDOW oso-dev-frame-not-shown"
         # And the stand-ins of a device's flows for `simctl` and the device helper (ADR 0357).
         markers="$markers OSO_DEV_SIMCTL OSO_DEV_DEVICE_HELPER"
     fi
@@ -1075,6 +1078,96 @@ e2e runs="1":
         cargo test --locked -p oso --features dev --test e2e -- --ignored --test-threads=1 \
             || { echo "e2e: run $run of {{runs}} failed"; exit 1; }
     done
+
+# Run the e2e flows on macOS in two programs at once: those `crates/oso/tests/e2e/hidden_flows.txt` names with no window, and beside them the others with real windows (ADR 0381)
+[macos]
+e2e-two:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export RUST_LOG=oso=debug,wgpu=warn
+    # Before the build too, so that a refused run ends at once.
+    sh {{window_server_ports}} check
+    root="$PWD" own="" hidden="" real=""
+    # Prints the processes under those given, and them; and those whose arguments or environment
+    # name this run's own folder or a folder of its flows with real windows, as a session's host
+    # whose oso is gone is under nothing.
+    under() {
+        [ -z "$own" ] || ps -axEww -o pid=,command= | O="$own/" R="/oso-rt-${real:-none}-" E="/oso-e2e-${real:-none}-" \
+            awk '(index($0, ENVIRON["O"]) || index($0, ENVIRON["R"]) || index($0, ENVIRON["E"])) && !/awk/ { print $1 }'
+        ps -axo pid=,ppid= | awk -v of="$*" '
+            BEGIN { n = split(of, first, " "); for (i = 1; i <= n; i++) in_it[first[i]] = 1 }
+            { parent[$1] = $2 }
+            END { do { more = 0; for (p in parent) if (!(p in in_it) && (parent[p] in in_it)) { in_it[p] = 1; more = 1 } } while (more)
+                  for (p in in_it) print p }'
+    }
+    # Every process's number, and when it started.
+    started() { ps -axo pid=,lstart= | awk '{ $1 = $1; print }'; }
+    # Stopped early, the two programs end with this one, and with them every oso, stand-in and
+    # terminal they started, which would else stay behind while their folder goes.
+    end() {
+        status=$?
+        trap - EXIT
+        trap '' INT TERM
+        if [ -n "$hidden$real" ]; then
+            theirs=$(under $hidden $real)
+            known=$(started | awk -v of="$(echo $theirs)" 'BEGIN { n = split(of, a, " "); for (i = 1; i <= n; i++) in_it[a[i]] = 1 } $1 in in_it')
+            kill $theirs 2>/dev/null || true
+            # Not for long: a cancelled job ends this recipe with a KILL 2.5 s after its TERM.
+            for _ in $(seq 10); do kill -0 $theirs 2>/dev/null || break; sleep 0.1; done
+            # Looked for anew, as some may have started others by now, and a number may be another
+            # process's: of those known, only the ones that started when they did.
+            left=$(under $(started | grep -xF "$known" | cut -d' ' -f1))
+            kill -KILL $left 2>/dev/null || true
+        fi
+        wait || true
+        [ -z "$own" ] || rm -rf "$own"
+        cd "$root" && sh {{window_server_ports}} show
+        exit "$status"
+    }
+    trap end EXIT
+    trap 'exit 130' INT TERM
+    {{view_helper_build}}
+    {{session_host_build}}
+    exe=$(cargo test --locked --no-run -p oso --features dev --test e2e --message-format=json-render-diagnostics \
+        | jq -r 'select(.reason == "compiler-artifact" and .target.name == "e2e" and .profile.test) | .executable // empty' \
+        | tail -n 1)
+    [ -n "$exe" ] || { echo "error: cargo named no e2e test binary"; exit 1; }
+    names=() skips=()
+    while IFS= read -r name; do
+        names+=("$name") skips+=(--skip "$name")
+    done < <(grep -v '^#' crates/oso/tests/e2e/hidden_flows.txt)
+    # A name that no flow has would run nothing, and the run would be green.
+    found=$("$exe" --ignored --list --format terse --exact "${names[@]}" | grep -c ': test$' || true)
+    [ "$found" = "${#names[@]}" ] \
+        || { echo "error: hidden_flows.txt names ${#names[@]} flows, and $found are there"; exit 1; }
+    # The flows with real windows keep the temporary folder they have in `just e2e`, as some read
+    # paths that oso cuts when they are longer. The others get one in it, with a short name.
+    tmp="${TMPDIR:-/tmp}"
+    own=$(mktemp -d "${tmp%/}/XXXX")
+    mkdir -m 700 "$own/r" "$own/w"
+    # macOS takes a socket's path of up to 103 bytes, and the longest is a session's in a flow's own
+    # folder. Over that, the flows with sessions would fail one by one, each after a long wait.
+    longest="$(cd "$own" && pwd -P)/oso-rt-99999-9/oso/99999-session.sock"
+    [ "${#longest}" -le 103 ] \
+        || { echo "error: TMPDIR is too long by $((${#longest} - 103)) bytes for the flows' sockets"; exit 1; }
+    # As cargo starts it: in the crate's folder, which the flows also ask for by this name.
+    export CARGO_MANIFEST_DIR="$root/crates/oso"
+    cd "$CARGO_MANIFEST_DIR"
+    # What bash starts with `&` ignores SIGINT, and so would the stand-ins that a flow interrupts.
+    int=(perl -e '$SIG{INT} = "DEFAULT"; exec { $ARGV[0] } @ARGV or die "$ARGV[0]: $!\n"')
+    OSO_DEV_NO_WINDOW=1 TMPDIR="$own" XDG_RUNTIME_DIR="$own/r" \
+        "${int[@]}" "$exe" --ignored --test-threads=1 --exact "${names[@]}" > >(sed -l 's/^/[no window] /') 2>&1 &
+    hidden=$!
+    env -u OSO_DEV_NO_WINDOW XDG_RUNTIME_DIR="$own/w" \
+        "${int[@]}" "$exe" --ignored --test-threads=1 --exact "${skips[@]}" > >(sed -l 's/^/[window] /') 2>&1 &
+    real=$!
+    # Both to their end, so that every failure is named.
+    failed=""
+    wait "$hidden" || failed="$failed [no window]"
+    hidden=""
+    wait "$real" || failed="$failed [window]"
+    real=""
+    [ -z "$failed" ] || { echo "e2e-two: failed:$failed"; exit 1; }
 
 # Run the e2e flows TESTS (names, space-separated, as cargo test's filters) on the ssh host OSO_PERF_HOST, from the working tree or REF. It builds here and only runs there, once no e2e job of that Mac's CI runner, perf run or other e2e-remote is running
 [positional-arguments]
