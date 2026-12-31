@@ -7,10 +7,12 @@
 //! the completion list.
 //!
 //! - Never read from a project. Nothing in a snippet runs or is looked up (ADR 0379).
-//! - `look` finds and reads the files, on the configuration's thread; this reads one's text.
+//! - `look` finds and reads the files, on the configuration's thread; this reads one's text, and `new`
+//!   says where a new one goes and what is in it.
 //! - A problem says its file and line, and none of the text.
 
 mod look;
+pub mod new;
 
 use std::ops::Range;
 use std::sync::Arc;

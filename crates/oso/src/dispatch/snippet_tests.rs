@@ -264,7 +264,12 @@ fn tab_on_an_item_typed_whole_goes_on_in_one_press_and_ret_stays() {
 #[test]
 fn the_agent_goes_to_no_stop() {
     let (mut d, mut editor) = called();
-    for name in ["snippet-next", "snippet-previous", "snippet-quit"] {
+    for name in [
+        "snippet-next",
+        "snippet-previous",
+        "snippet-quit",
+        "new-snippet",
+    ] {
         let ran = d.run_for_agent(&mut editor, name, Given::Nothing, Reach::Look);
         assert!(ran.is_err(), "{name} is the person's");
     }

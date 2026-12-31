@@ -102,7 +102,7 @@ fn job_of(editor: &mut Editor, text: &str) -> SaveJob {
 }
 
 /// A job writing `text` over the file at `path`, read just now.
-fn job(path: &Path, text: &str) -> SaveJob {
+pub(super) fn job(path: &Path, text: &str) -> SaveJob {
     job_of(&mut visit(path), text)
 }
 
@@ -499,7 +499,8 @@ fn a_thread_reports_as_the_seam_does() {
     let scratch = Scratch::new("thread");
     let path = scratch.file("notes.txt", b"old\n");
     let (tx, rx) = mpsc::channel();
-    spawn(job(&path, "new\n"), move |report| tx.send(report).unwrap()).unwrap();
+    let report = move |report| tx.send(report).unwrap();
+    spawn(job(&path, "new\n"), Vec::new(), report).unwrap();
     let report = rx.recv_timeout(Duration::from_secs(10)).unwrap();
     assert_written(&report);
     assert_eq!(fs::read(&path).unwrap(), b"new\n");

@@ -344,6 +344,28 @@ impl Editor {
         Ok(())
     }
 
+    /// Puts `text`, taken from another buffer, at the start of the buffer `id`, as a yank puts a kill in
+    /// one: if `secret`, as text from a buffer that may hold secrets is, the buffer counts as secret from
+    /// then on (ADR 0074).
+    ///
+    /// # Errors
+    ///
+    /// The buffer's refusal.
+    pub fn put_taken_text(
+        &mut self,
+        id: BufferId,
+        text: &str,
+        secret: bool,
+    ) -> Result<(), EditError> {
+        // Before the text is there, so that nothing sees it unmarked.
+        if secret && (self.buffer_mut(id)).is_some_and(|buffer| buffer.treat_as_secret()) {
+            self.check_run_text(id);
+            self.note_secret_shown();
+        }
+        self.apply_edits(id, &[Replacement { range: 0..0, text }])
+            .map(|_| ())
+    }
+
     /// Inserts `texts` at the selected window's cursors, one each, or the one text at every
     /// cursor, replacing their regions if they show, with each mark at the start of what it
     /// put and its cursor after it, or the other way round if `cursor_at_start`, in one edit
@@ -478,6 +500,20 @@ mod tests {
         assert_eq!(newest.joined(), "text");
         assert!(newest.is_secret(), "the agent's");
         assert!(!editor.current().1.is_secret(), "the buffer is no secret");
+    }
+
+    /// What `new-snippet` takes along (ADR 0383).
+    #[test]
+    fn a_secret_text_taken_to_another_buffer_makes_it_one() {
+        use crate::buffer::Buffer;
+        for secret in [false, true] {
+            let mut editor = Editor::with_buffer(Buffer::from_text("b", ""));
+            let id = editor.window().buffer();
+            editor.put_taken_text(id, "text", secret).unwrap();
+            let buffer = editor.buffer(id).unwrap();
+            assert_eq!(buffer.text().to_string(), "text");
+            assert_eq!(buffer.is_secret(), secret);
+        }
     }
 
     #[test]

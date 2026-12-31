@@ -66,7 +66,9 @@ impl App {
             let spawned = if for_agent {
                 saver::spawn_for_agent(job, configuration.clone(), kept.clone(), report)
             } else {
-                saver::spawn(job, report)
+                // The folder of a snippet of the person's own (ADR 0383).
+                let folders = self.folders_of_a_snippet(&job.path);
+                saver::spawn(job, folders, report)
             };
             log::trace!("save started in {:?}", started.elapsed());
             match spawned {

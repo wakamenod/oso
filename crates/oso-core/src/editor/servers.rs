@@ -149,6 +149,9 @@ pub enum ServerRequest {
     /// `java-reload-project` and `kotlin-reload-project`: the server of this buffer's project for
     /// this mode imports the build again (ADR 0356, ADR 0359).
     ImportAgain(BufferId, Mode),
+    /// `new-snippet`: open a file for a snippet of the person's own that is typed as this, with the
+    /// selected text (ADR 0383).
+    NewSnippet(Box<str>),
 }
 
 /// What binding an Xcode project asks of the host (ADR 0346, step 6).

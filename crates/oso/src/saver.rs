@@ -53,6 +53,7 @@ use crate::loader::{location, parent, stamp_of};
 mod attributes;
 mod configuration;
 mod elsewhere;
+mod folders;
 mod kept;
 mod leaving;
 mod picture;
@@ -201,22 +202,31 @@ impl SaveReport {
     }
 }
 
-/// Runs `job` on a background thread, and gives its report to `report` there.
+/// Runs `job` on a background thread, once each of `folders`, the outer one first, is made if it is not
+/// there (ADR 0383), and gives its report to `report` there.
 ///
 /// # Errors
 ///
 /// If the thread cannot start. The job is gone, and nothing was written.
-pub fn spawn<R>(job: SaveJob, report: R) -> io::Result<()>
+pub fn spawn<R>(job: SaveJob, folders: Vec<PathBuf>, report: R) -> io::Result<()>
 where
     R: FnOnce(SaveReport) + Send + 'static,
 {
     thread::Builder::new()
         .name("oso-save".into())
-        .spawn(move || report(run(job)))
+        .spawn(move || report(run_making(job, &folders)))
         .map(drop)
 }
 
+fn run_making(job: SaveJob, folders: &[PathBuf]) -> SaveReport {
+    run_with(job, |job| {
+        folders::make_all(folders)?;
+        write(job)
+    })
+}
+
 /// Runs `job` here and now.
+#[cfg(test)]
 pub fn run(job: SaveJob) -> SaveReport {
     run_with(job, write)
 }
