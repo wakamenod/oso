@@ -149,6 +149,53 @@ fn a_haskell_definition_ends_as_its_node_with_other_comments() {
     }
 }
 
+/// The document of `text`, painted, after each of `edits`: a place, how many bytes go there, and what comes.
+fn edited(text: &str, edits: &[(usize, usize, &str)]) -> Document {
+    let mut queries = Queries::new();
+    let mut document = highlighted_with(&mut queries, Language::Haskell, text);
+    let mut text = text.to_owned();
+    for &(start, old_len, new) in edits {
+        text.replace_range(start..start + old_len, new);
+        let splice = Splice {
+            start,
+            old_len,
+            new_len: new.len(),
+        };
+        document.edit(&[splice], &Rope::from(text.as_str()));
+        document.highlight(&mut queries, &[], LONG, wall);
+    }
+    document
+}
+
+/// A line break typed in the line after it and taken back: the grammar may read the equation as either of
+/// two kinds, and the outline has it with both.
+#[test]
+fn a_haskell_equation_of_either_kind_is_its_functions() {
+    let text = "f 0 (A n) = g n\nx <+> y = z\ndata T = A\n";
+    let after = edited(text, &[(18, 0, "\n"), (18, 1, "")]);
+    assert_eq!(after.text.to_string(), text);
+    assert_eq!(
+        texts(&after),
+        ["f 0 (A n) = g n", "x <+> y = z", "data T = A"]
+    );
+}
+
+/// The edited line alone is painted again.
+#[test]
+fn an_edited_haskell_instance_of_a_class_with_no_parameters_stays() {
+    let after = edited("instance A B where\n\nk = l\n", &[(10, 5, "")]);
+    assert_eq!(after.text.to_string(), "instance Aere\n\nk = l\n");
+    assert_eq!(texts(&after), ["instance Aere", "k = l"]);
+}
+
+/// A class that ended before the lines painted again, and then reaches into them, is there once.
+#[test]
+fn a_haskell_class_that_grows_into_the_painted_lines_is_there_once() {
+    let edits = [(21, 0, "f"), (15, 5, "{-"), (16, 1, "    g\n")];
+    let after = edited("class D where\n    n =", &edits);
+    assert_eq!(texts(&after), ["class D where\n {    g\n=f", "g\n=f"]);
+}
+
 /// Every text of four lines, each an equation of one of two functions, another declaration or a
 /// comment, and every change of one of its lines: the outline is as read anew, at the file's top and
 /// in a class between two functions.
