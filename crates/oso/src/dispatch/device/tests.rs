@@ -8,7 +8,7 @@
 use std::time::{Duration, Instant};
 
 use oso_core::buffer::{Buffer, BufferId, Mode};
-use oso_core::editor::{DeviceLent, DeviceRequest, Editor, OSO_KEYS};
+use oso_core::editor::{DeviceAnswer, DeviceLent, DeviceRequest, Editor, OSO_KEYS};
 use oso_core::frame::FrameSize;
 use oso_core::kill::{Fingerprint, FromClipboard};
 use oso_core::minibuffer::Kind;
@@ -18,6 +18,7 @@ use super::super::paste_guard::PasteGuard;
 use super::super::terminal_tests::{echo, keys, send};
 use super::*;
 use crate::commands::device::{LEND_ANSWERS, LEND_YES};
+use crate::commands::device_ask;
 
 /// A live device in the one window, with `a.txt` behind it; it has the keys if `has`.
 fn device(has: bool) -> (Dispatcher, Editor, BufferId) {
@@ -426,4 +427,34 @@ fn an_agents_question_to_lend_takes_a_key_only_once_the_person_went_to_it() {
     send(&mut d, &mut editor, "n");
     assert!(editor.prompt().is_none() && editor.waiting_prompts().is_empty());
     assert_eq!(editor.take_device_requests(), [], "n lends nothing");
+}
+
+/// Each key that an agent's question for a device shows is taken, and tells the host which it was.
+#[test]
+fn each_key_of_an_agents_ask_for_a_device_answers_it() {
+    let answers = [
+        ("y", DeviceAnswer::Lend(DeviceLent::Look)),
+        ("A", DeviceAnswer::Lend(DeviceLent::Act)),
+        ("d", DeviceAnswer::Another),
+        ("n", DeviceAnswer::Refuse),
+    ];
+    assert_eq!(answers.len(), device_ask::ANSWERS.len());
+    for (key, answer) in answers {
+        let (mut d, mut editor, _) = device(false);
+        let kind = Kind::Keyed {
+            command: device_ask::ANSWER,
+            answers: device_ask::ANSWERS,
+        };
+        let asked = editor.for_agent(|editor| editor.open_prompt("Lend it?", kind));
+        asked.unwrap();
+        editor.open_waiting_prompt().unwrap();
+        for other in ["a", "Y", "D", "RET", "!"] {
+            send(&mut d, &mut editor, other);
+        }
+        assert_eq!(editor.take_device_requests(), [], "none is its key");
+        send(&mut d, &mut editor, key);
+        assert!(editor.prompt().is_none(), "{key}");
+        let asked = editor.take_device_requests();
+        assert_eq!(asked, [DeviceRequest::AnswerAsk(answer)], "{key}");
+    }
 }

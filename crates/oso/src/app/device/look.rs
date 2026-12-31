@@ -37,8 +37,7 @@ use crate::channel::wire::MAX_LINE;
 use crate::channel::{Connection, Reply};
 
 /// The one answer to a connection without a loan.
-pub(super) const NOT_LENT: &str =
-    "No device is lent to you. The person lends one with M-x device-lend";
+pub(super) const NOT_LENT: &str = "No device is lent to you. The person lends one with M-x device-lend, or ask for one with device_ask";
 /// The answer to a look whose loan ended before it was there.
 const ENDED: &str = "The loan ended before the look was over: nothing is told";
 const NO_THREAD: &str = "oso could not look at the device; try again";
@@ -121,6 +120,7 @@ impl App {
         match op {
             Op::DeviceLook(what) => self.device_look(connection, what, reply),
             Op::DeviceAct(act) => self.device_act(connection, act, reply),
+            Op::DeviceAsk(device) => self.device_ask(connection, device, reply),
             _ => {
                 let _ = reply.send(Err("not of a device".into()));
             }

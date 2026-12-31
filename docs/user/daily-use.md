@@ -1108,9 +1108,13 @@ device are orange. oso cannot tell whether a field is for a password.
   nothing is asked. `oso-restart` keeps the buffer and asks nothing.
 - When the device is turned off elsewhere or removed, the picture goes and the window says so, within
   about ten seconds.
-- Agents cannot see the device or run these commands through oso. `a` lends the device to one agent, and the header
+- An agent of a session in oso can ask you for a simulator that is on, with its tool `device_ask`, to check an app it builds.
+  The question waits until you go to it with `C-c C-j`. `y` shows the simulator and lends it to look, `A` to act as well, `d`
+  chooses another one and asks again, `C-g` puts the question off. After `n` that session cannot ask again until you
+  lend it a device yourself or oso restarts. `device_ask` starts nothing: the agent installs its app from its own shell.
+- Otherwise agents cannot see the device or run these commands through oso. `a` lends the device to one agent, and the header
   says `lent` until you press `a` again, the device goes off, its buffer is killed, the agent leaves or oso restarts.
-  `*Device log*` lists the loans, each look and each act. An agent has one device at a time.
+  `*Device log*` lists the asks, the loans, each look and each act. An agent has one device at a time.
 - An agent looks at the device you lent it with its tool `device_look`: at the picture, and at the names of what is on
   the screen, never the value of a field as text. It may look while you type there too, and can then see a password's
   last character, which iOS shows for a moment. Lend an agent a simulator of its own, where you are signed in to

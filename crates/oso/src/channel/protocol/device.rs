@@ -1,4 +1,5 @@
-//! The device methods, `device_look` (ADR 0357, step 7) and `device_act` (step 8): what each asks for.
+//! The device methods, `device_look` (ADR 0357, step 7), `device_act` (step 8) and `device_ask` (ADR 0382):
+//! what each asks for.
 //!
 //! Must not depend on: sockets, a device or who has one lent; it only parses.
 //!
@@ -6,6 +7,7 @@
 //! - `device_act`: `{"act": "tap", "look": "…", "element": 3}`, `{"act": "scroll", "direction": "down"}`,
 //!   which may name an element too, `{"act": "type", "look": "…", "element": 4, "text": "…", "enter": true}`,
 //!   or `{"act": "home"}`. No act takes a parameter it does not use.
+//! - `device_ask`: `{"device": "iPhone 17"}`, or nothing.
 //! - A text may be a password: no error here repeats it, nor does printing it for debugging.
 
 use std::time::Duration;
@@ -26,6 +28,12 @@ pub const ACT: &str = "device_act";
 /// How long the server holds an act: its wait for the person, the look before a tap, and the act, of
 /// which a text takes up to 50 s.
 pub const ACT_WITHIN: Duration = Duration::from_secs(70);
+
+/// The method that asks the person for a device, and its tool's name.
+pub const ASK: &str = "device_ask";
+
+/// The longest name of a device taken, in bytes.
+pub const MAX_NAME: usize = 200;
 
 /// The most characters of a text.
 pub const MAX_TEXT: usize = 500;
@@ -242,11 +250,41 @@ pub fn parse(params: &Map<String, Value>) -> Result<What, String> {
     }
 }
 
+/// The parameters of `device_ask`: the name or the ID of the device, if it gives one.
+pub fn parse_ask(params: &Map<String, Value>) -> Result<Option<String>, String> {
+    if let Some(other) = params.keys().find(|name| name.as_str() != "device") {
+        return Err(format!("{ASK} takes no parameter {:?}", short(other)));
+    }
+    match params.get("device") {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(name)) if name.len() <= MAX_NAME => Ok(Some(name.clone())),
+        Some(_) => Err(format!(
+            "{ASK}'s \"device\" is a name or a UDID, of at most {MAX_NAME} bytes"
+        )),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
 
-    use super::{Act, MAX_TEXT, On, Text, Way, What, parse, parse_act};
+    use super::{Act, MAX_NAME, MAX_TEXT, On, Text, Way, What, parse, parse_act, parse_ask};
+
+    #[test]
+    fn an_ask_names_a_device_or_none() {
+        let ask = |params: serde_json::Value| parse_ask(params.as_object().unwrap());
+        assert_eq!(ask(json!({})), Ok(None));
+        assert_eq!(ask(json!({ "device": null })), Ok(None));
+        let named = ask(json!({ "device": "iPhone 17" }));
+        assert_eq!(named, Ok(Some("iPhone 17".into())));
+        for wrong in [
+            json!({ "device": 17 }),
+            json!({ "device": "a".repeat(MAX_NAME + 1) }),
+            json!({ "device": "iPhone 17", "why": "to look" }),
+        ] {
+            assert!(ask(wrong.clone()).is_err(), "{wrong}");
+        }
+    }
 
     #[test]
     fn a_look_is_of_both_unless_it_says_which() {

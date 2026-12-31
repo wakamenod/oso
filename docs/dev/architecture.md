@@ -412,7 +412,8 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   with no editor or thread in it, when a still is due, when the live picture runs, and what the header and the text say.
   `choose.rs` is the prompt, `asked.rs` lists and turns on simulators for the Flutter commands, `picture.rs` draws, and
   `carried.rs` takes the buffers over a restart. `lending.rs` holds the loans to agents: whom, by `agent/borrowers.rs`
-  as for a page, the question, and each end. `look.rs` answers an agent's `device_look` (`channel/protocol/device.rs`):
+  as for a page, the question, and each end. `asking.rs` is an agent's `device_ask`
+  (ADR 0382), from the list to the loan, with its limits and the choice of a device below it. `look.rs` answers an agent's `device_look` (`channel/protocol/device.rs`):
   it finds the loan, and makes the answer on a thread, with the elements fenced by `app/fence.rs`, as a page's text is.
   `act.rs` does an agent's `device_act`: it waits for the person, has the helper look again (`live/kept.rs`), and taps,
   scrolls (`act/scroll.rs`) or presses Home. The helper itself types a text (`act/typing.rs`), as each key needs a look

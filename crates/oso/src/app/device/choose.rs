@@ -24,7 +24,7 @@ const NO_ROOM: &str = "There is no room for another window, so nothing was turne
 
 /// What each of `devices` reads as in the prompt, which is its answer: its name, with its system
 /// where two have one name, and its ID where that does not tell them apart either.
-fn rows(devices: &[Device]) -> Vec<String> {
+pub(super) fn rows(devices: &[Device]) -> Vec<String> {
     let alone = |text: &str, of: &dyn Fn(&Device) -> String| {
         devices.iter().filter(|device| of(device) == text).count() < 2
     };

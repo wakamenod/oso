@@ -9,8 +9,8 @@
 //! before a run (ADR 0361), whether a program to be debugged was built from the files as they are,
 //! whose `n` starts it with no breakpoint (ADR 0371), and whether to lend a device to an agent, whose
 //! `y` lends it to look, `A` to look and act, and `n` lends nothing (ADR 0357, step 8). The agent
-//! channel's question of that kind, `ask_for_agent_keyed`, is guarded the same: nothing asks with it
-//! yet, and the first is to be `device_ask`'s (ADR 0382).
+//! channel's question of that kind, `ask_for_agent_keyed`, is guarded the same: `device_ask`'s alone
+//! asks with it, whose `n` refuses the session (ADR 0382).
 //!
 //! Must not depend on: the file system or the other checks; it sees only tokens.
 //!
@@ -60,9 +60,12 @@ pub const KEYED_ASKER: &str = "ask_keyed";
 /// The tests of questions with keys of their own, which may name either asker anywhere.
 pub const KEYED_TESTS: &str = "crates/oso-core/src/editor/prompts/keyed/tests.rs";
 
-/// Where [`AGENTS_KEYED_ASKER`] is defined, and its callers, of which there are none yet. One needs the
-/// author's word and an ADR.
-pub const AGENTS_KEYED: [&str; 1] = ["crates/oso-core/src/editor/prompts/keyed.rs"];
+/// Where [`AGENTS_KEYED_ASKER`] is defined, and its caller. Another needs the author's word and an
+/// ADR.
+pub const AGENTS_KEYED: [&str; 2] = [
+    "crates/oso-core/src/editor/prompts/keyed.rs",
+    "crates/oso/src/app/device/asking.rs",
+];
 
 /// The way of asking a question of the agent channel's with keys of its own.
 pub const AGENTS_KEYED_ASKER: &str = "ask_for_agent_keyed";
@@ -88,11 +91,8 @@ pub fn keyed_problems(files: &[(String, String)]) -> Vec<String> {
             }
             for line in lines.iter().filter(|_| at != KEYED_TESTS) {
                 problems.push(format!(
-                    "{at}:{line}: {} may call {asker}, whose every key runs a command (ADR 0072)",
-                    match &allowed[1..] {
-                        [] => "nothing".to_owned(),
-                        callers => format!("only {}", callers.join(" and ")),
-                    }
+                    "{at}:{line}: only {} may call {asker}, whose every key runs a command (ADR 0072)",
+                    allowed[1..].join(" and ")
                 ));
             }
         }
@@ -221,6 +221,10 @@ mod tests {
             ("crates/oso/src/commands/save_some.rs", ask),
             ("crates/oso/src/app/runs/unsaved.rs", ask),
             ("crates/oso/src/app/debug/start.rs", ask),
+            (
+                "crates/oso/src/app/device/asking.rs",
+                "fn ask() { editor.ask_for_agent_keyed(q, NAME, ANSWERS).ok(); }",
+            ),
             ("crates/oso/src/app/device/lending.rs", ask),
         ];
         assert_eq!(keyed_problems(&files(&list)), Vec::<String>::new());
@@ -231,25 +235,25 @@ mod tests {
             found[0].starts_with("crates/oso/src/commands/restart.rs:1:"),
             "{found:?}"
         );
-        assert_eq!(keyed_problems(&files(&list[..5])).len(), 1);
+        assert_eq!(keyed_problems(&files(&list[..6])).len(), 1);
     }
 
     #[test]
-    fn nothing_asks_for_the_agent_with_keys_of_its_own_yet() {
+    fn a_device_s_ask_alone_asks_for_the_agent_with_keys_of_its_own() {
         let ask = "fn ask() { editor.ask_keyed(q, NAME, ANSWERS).ok(); }";
-        let defined = "pub fn ask_keyed() {} pub fn ask_for_agent_keyed() {}";
         let agents = "fn ask() { editor.ask_for_agent_keyed(q, NAME, ANSWERS).ok(); }";
         let mut list: Vec<(&str, &str)> = super::KEYED.iter().map(|file| (*file, ask)).collect();
-        list[0].1 = defined;
+        list[0].1 = "pub fn ask_keyed() {} pub fn ask_for_agent_keyed() {}";
+        list.push((super::AGENTS_KEYED[1], agents));
         assert_eq!(keyed_problems(&files(&list)), Vec::<String>::new());
-        list.push(("crates/oso/src/app/device/asking.rs", agents));
+        list.push(("crates/oso/src/app/browser/agent/start.rs", agents));
         let found = keyed_problems(&files(&list));
         assert_eq!(found.len(), 1, "{found:?}");
         assert!(
-            found[0].contains(": nothing may call ask_for_agent_keyed"),
+            found[0].starts_with("crates/oso/src/app/browser/agent/start.rs:1: only crates/oso/src/app/device/asking.rs may"),
             "{found:?}"
         );
-        // Gone from where it is defined, the guard would watch for nothing.
+        // Gone from where it is defined, or asked with twice, the guard says so.
         list.pop();
         list[0].1 = "pub fn ask_keyed() {}";
         assert_eq!(keyed_problems(&files(&list)).len(), 1);

@@ -154,9 +154,7 @@ pub use copies::RecoveryAction;
 pub use crossing::Crossing;
 pub use cursors::{CursorError, Toward};
 pub use debugging::*;
-pub use devices::{
-    DEVICE_KEYS, DEVICE_LOOKING, DEVICE_STILL, DeviceLent, DeviceRequest, OSO_KEYS, Paste, TypedKey,
-};
+pub use devices::*;
 pub use diagnostics::DiagnosticCells;
 pub use dictation::*;
 pub use enghi::{EnghiRequest, TaskListAct};

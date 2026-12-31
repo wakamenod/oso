@@ -19,6 +19,7 @@ use oso_core::minibuffer::PromptId;
 
 use super::act::Kept;
 use super::shown::State;
+use super::which::Device;
 use super::{App, Devices};
 use crate::app::agent::borrowers::{Borrower, not_connected};
 use crate::app::input;
@@ -75,6 +76,20 @@ enum Asked {
 }
 
 impl Loan {
+    /// One to look, of the device `buffer` shows, called `device`, to the agent `name` of `connection`.
+    fn new(buffer: BufferId, device: String, (agent, connection): (String, Connection)) -> Self {
+        Self {
+            buffer,
+            device,
+            agent,
+            connection,
+            looks: Pace::default(),
+            lent: DeviceLent::Look,
+            acts: Pace::default(),
+            kept: None,
+        }
+    }
+
     fn row(&self, time: &str, what: &str) -> String {
         format!("{time}  {}  {}  {what}", self.agent, self.device)
     }
@@ -87,6 +102,14 @@ impl Lending {
 
     fn of_agent(&self, connection: Connection) -> Option<&Loan> {
         (self.loans.iter()).find(|loan| loan.connection == connection)
+    }
+
+    /// What `connection` is told if it has a device already.
+    pub(super) fn has_one(&self, connection: Connection) -> Option<String> {
+        let device = &self.of_agent(connection)?.device;
+        Some(format!(
+            "You have {device} already, and one device at a time"
+        ))
     }
 
     /// The buffer of the device `connection` has.
@@ -263,17 +286,9 @@ impl App {
         }
         match self.editor.ask_keyed(question, LEND_YES, LEND_ANSWERS) {
             Ok(prompt) => {
+                let loan = Loan::new(buffer, device, (name.clone(), connection));
                 self.devices.lending.asked = Some(Asked::Whether {
-                    loan: Box::new(Loan {
-                        buffer,
-                        device,
-                        agent: name.clone(),
-                        connection,
-                        looks: Pace::default(),
-                        lent: DeviceLent::Look,
-                        acts: Pace::default(),
-                        kept: None,
-                    }),
+                    loan: Box::new(loan),
                     prompt,
                     at: Instant::now(),
                 });
@@ -285,7 +300,7 @@ impl App {
     /// The person said yes: the device is lent for what they chose, if it is still live and its agent
     /// connected.
     pub(super) fn device_lend_confirmed(&mut self, lent: DeviceLent) {
-        let Some(Asked::Whether { mut loan, .. }) = self.devices.lending.asked.take() else {
+        let Some(Asked::Whether { loan, .. }) = self.devices.lending.asked.take() else {
             return self.editor.echo("Nothing was asked: device-lend asks");
         };
         if !self.agent_connected(loan.connection) {
@@ -298,6 +313,25 @@ impl App {
         if has_loan || self.has_device(loan.connection, &loan.agent).is_some() {
             return self.editor.echo("Nothing was lent: it is lent already");
         }
+        let connection = loan.connection;
+        self.lend_now(*loan, lent);
+        self.device_lent_by_hand(connection);
+    }
+
+    /// Lends the device `buffer` shows, which is `device`, to the agent `to` for `lent`, as the person
+    /// answered its ask (ADR 0382). The caller looked whether it is free, and the agent without one.
+    pub(super) fn make_device_loan(
+        &mut self,
+        buffer: BufferId,
+        device: &Device,
+        to: (String, Connection),
+        lent: DeviceLent,
+    ) {
+        self.lend_now(Loan::new(buffer, one_line(&device.name), to), lent);
+    }
+
+    /// Makes `loan`, for `lent`, and says so.
+    fn lend_now(&mut self, mut loan: Loan, lent: DeviceLent) {
         loan.lent = lent;
         let (row, act) = match lent {
             DeviceLent::Look => ("lent", ""),
@@ -308,7 +342,7 @@ impl App {
         let (device, agent) = (&loan.device, &loan.agent);
         let said = format!("{device} is lent to {agent}{act}: a ends the loan");
         self.editor.echo(said);
-        self.devices.lending.loans.push(*loan);
+        self.devices.lending.loans.push(loan);
     }
 
     /// Ends the loan of the device `buffer` shows for `why`, said and logged: whether there was one.
@@ -333,6 +367,7 @@ impl App {
 
     /// `connection` left, or every one with `None`: its loan ends.
     pub(in crate::app) fn device_borrower_gone(&mut self, connection: Option<Connection>) {
+        self.device_asker_gone(connection);
         let lent: Vec<BufferId> = (self.devices.lending.loans.iter())
             .filter(|loan| connection.is_none_or(|gone| gone == loan.connection))
             .map(|loan| loan.buffer)

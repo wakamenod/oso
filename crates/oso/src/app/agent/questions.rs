@@ -243,8 +243,8 @@ impl App {
     }
 
     /// The question `id`, which `connection`'s request opened outside a command, as a browser's
-    /// start (ADR 0206, B6a): that connection's, closed when it goes.
-    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    /// start (ADR 0206, B6a) or an ask for a device (ADR 0382): that connection's, closed when it goes.
+    #[cfg(target_os = "macos")]
     pub(in crate::app) fn note_agent_question(&mut self, id: PromptId, connection: Connection) {
         self.agent.caused.push((id, connection));
     }

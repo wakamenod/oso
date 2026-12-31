@@ -1,6 +1,6 @@
 # 0382. An agent asks for a device
 
-- Status: Accepted (the author, 2026-12-31). Nothing of it is built yet
+- Status: Accepted (the author, 2026-12-31). Steps 1 to 3 are built
 - Date: 2026-12-31
 
 ## Context
@@ -136,6 +136,24 @@ One pull request each:
 
 Tests use the fake `simctl`, the fake helper and hidden flows. After step 5 it is tried once on a real simulator made for it,
 with the author's leave.
+
+### Step 3, as built
+
+- **Simulators alone,** also in the list that `d` opens. Since ADR 0380's step 3 oso's list has Android's emulators too, and
+  they stay out as said above.
+- **The question's label is withheld from agents,** as a draft's is ([ADR
+  0248](0248-a-draft-in-a-terminal-sessions-input-box-asks-on-removal.md)). After `d` it names a device that the person chose, and
+  every agent can read oso's `state` and `screen`. They say that an agent's question waits, and not what it asks.
+- **The devices are listed again after the yes,** as the question may have waited for hours. One that went off or was lent
+  meanwhile is not lent: `The device went off or was lent before the person answered: ask again`.
+- **`C-g` in the list of `d`** brings the question back at once, about the same device. There `C-g` puts it off.
+  A question that comes back so, or with the device chosen, takes no key for 500 ms and none before a frame showed it, so a key
+  typed on does not answer it.
+- **Until step 4** a simulator that is off is not asked about, and `d` lists only those that are on: `That simulator is off, and oso
+  cannot turn it on for you yet`. The device kept for the Flutter package comes with that step too, as it is mostly one that is off.
+- **Until step 5** a session whose space is not in front is refused before any question.
+- An ask that is not answered yet, or that waits for a list, counts as an agent's question: another tool that asks is told to
+  try again.
 
 ## Changes to accepted ADRs
 

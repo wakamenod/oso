@@ -48,6 +48,17 @@ pub enum DeviceLent {
     /// It acts on the device too.
     Act,
 }
+
+/// The person's answer to an agent that asks for a device (ADR 0382).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DeviceAnswer {
+    /// Show the device and lend it, for this.
+    Lend(DeviceLent),
+    /// Ask about another device.
+    Another,
+    Refuse,
+}
+
 /// The loans of devices, and what ended them.
 const DEVICE_LOG: &str = "*Device log*";
 
@@ -93,6 +104,10 @@ pub enum DeviceRequest {
     LendTo(String),
     /// The answer to the host's question: lend the device it named to the agent it named, for this.
     ConfirmLend(DeviceLent),
+    /// The answer to an agent's question for a device.
+    AnswerAsk(DeviceAnswer),
+    /// Ask about the device whose row the list gave that this question's `d` opened.
+    AskAbout(String),
 }
 
 /// A key for a device. Printed for debugging it says not which.
