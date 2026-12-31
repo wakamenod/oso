@@ -629,7 +629,24 @@ choosing that opens Device Hub.
 - **Agents:** nothing changes. `flutter-select-device` and `flutter-run` are `Person`.
 
 **Tried once with a real simulator and SDK** (2026-12-29): `flutter daemon` told of a new simulator by its UDID, as one
-of `apple_ios_simulator`, while it was still turning on. Running an app this way was not tried yet.
+of `apple_ios_simulator`, while it was still turning on.
+
+**An app was run this way once** (2026-12-31), with Flutter 3.47.2, a small app of the trial's own, a new iPhone 17 of
+iOS 26.5, and oso's window hidden:
+
+- The simulator, while off, was listed by its name. Chosen, it was turned on once and was the package's device after
+  19 s. `flutter-run` had the app running after 24 s, and it was live in the pane.
+- Two clicks were two taps, and five keys reached a text field.
+- `flutter-quit` ended the app and left the simulator on. A second run, on the simulator that was on, took 9 s.
+- Shut down from the pane while the app ran, the run ended by itself within 1 s, and oso said `ended`, not `failed`.
+  `flutter-run` right after that turned the simulator on again, once and without a question, and the app ran after 17 s.
+- `C-x C-c` asked about the app and about the simulator, and left neither running.
+- **The hot reload is still untried.** Flutter writes its files into the simulator's own folder under `~/Library`, which the
+  trial's sandbox had shut. oso said that the reload failed, and the app went on as it was.
+- **`xcodebuild` changes another simulator.** While Flutter's calls of it ran, Apple's service wrote a new `lastUsedAt` into a
+  simulator that had no part in the trial, also when they named the trial's own. Nothing else of it changed.
+
+Not tried: an iPad, a real device, an app with plugins or Swift packages, and arguments for the run.
 
 ### Step 5: hint letters on the device's elements
 
