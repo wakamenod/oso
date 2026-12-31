@@ -135,6 +135,7 @@ pub type oso_platform::clipboard::MakeText = alloc::boxed::Box<(dyn core::ops::f
 pub mod oso_platform::control
 pub enum oso_platform::control::Socket
 pub oso_platform::control::Socket::Agent
+pub oso_platform::control::Socket::Debug(u32)
 pub oso_platform::control::Socket::Dev
 pub oso_platform::control::Socket::Host
 pub oso_platform::control::Socket::Ran
@@ -177,6 +178,8 @@ impl oso_platform::control::ControlListener
 pub fn oso_platform::control::ControlListener::accept(&self) -> std::io::error::Result<oso_platform::control::ControlStream>
 pub fn oso_platform::control::ControlListener::cleanup_guard(&self) -> oso_platform::control::CleanupGuard
 pub fn oso_platform::control::ControlListener::socket_path(&self) -> std::path::PathBuf
+impl oso_platform::control::ControlListener
+pub fn oso_platform::control::ControlListener::accept_below(self, u32, std::time::Instant, impl core::ops::function::FnMut() -> bool) -> std::io::error::Result<core::option::Option<oso_platform::control::ControlStream>>
 impl core::fmt::Debug for oso_platform::control::ControlListener
 pub fn oso_platform::control::ControlListener::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct oso_platform::control::ControlStream(_)

@@ -12,6 +12,7 @@
 //! - Unlike a language server's messages, a program's output never ends the session: the reader waits,
 //!   and what the UI does not take in time is dropped from the oldest on.
 
+mod calling;
 mod course;
 mod ending;
 mod outbox;
@@ -35,7 +36,7 @@ use crate::answer::{
     frames, scopes, variables,
 };
 use crate::ask::{Ask, Expression, FileBreakpoints, How, Launch};
-use crate::limits::{ANSWER_WAIT, END_WAIT, INITIALIZE_WAIT};
+use crate::limits::{ANSWER_WAIT, CALL_WAIT, END_WAIT, INITIALIZE_WAIT};
 
 use ending::Processes;
 use outbox::Outbox;
@@ -59,12 +60,34 @@ pub struct Found {
     pub inherit: Vec<String>,
     /// Variables it gets with these values.
     pub set: Vec<(&'static str, &'static str)>,
+    pub speaks: Speaks,
     pub launch: Launch,
+}
+
+/// What an adapter's messages go over.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Speaks {
+    /// Its standard input and output.
+    Streams,
+    /// A connection that it makes to oso. What it writes to its own streams then counts as printed by the
+    /// program, which has the same ones.
+    Calls(Calls),
+}
+
+/// How an adapter that connects to oso is told where.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Calls {
+    /// The argument that the socket's path is put behind, after the others.
+    pub argument: &'static str,
+    /// The private directory for the socket, oso's own if `None`. Tests name one.
+    pub dir: Option<PathBuf>,
 }
 
 /// How long the session waits, `limits`' waits by [`Default`]. Tests pass shorter ones.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Waits {
+    /// For the connection of an adapter that makes one.
+    pub call: Duration,
     /// For `initialize`.
     pub initialize: Duration,
     /// For an answer about a stop.
@@ -73,13 +96,19 @@ pub struct Waits {
     pub end: Duration,
 }
 
+impl Waits {
+    /// `limits`' waits.
+    const USUAL: Self = Self {
+        call: CALL_WAIT,
+        initialize: INITIALIZE_WAIT,
+        answer: ANSWER_WAIT,
+        end: END_WAIT,
+    };
+}
+
 impl Default for Waits {
     fn default() -> Self {
-        Self {
-            initialize: INITIALIZE_WAIT,
-            answer: ANSWER_WAIT,
-            end: END_WAIT,
-        }
+        Self::USUAL
     }
 }
 

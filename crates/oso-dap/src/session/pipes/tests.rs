@@ -73,3 +73,30 @@ fn the_reader_hands_over_no_more_than_it_may() {
     assert!(matches!(next(5000), Ok(Event::ReadEnd(None))));
     reader.join().unwrap();
 }
+
+#[test]
+fn a_character_cut_by_the_end_of_a_piece_goes_with_the_next() {
+    let bytes = "aé日🙂z".as_bytes();
+    for cut in 0..=bytes.len() {
+        let mut text = Text::default();
+        let (first, second) = (text.take(&bytes[..cut]), text.take(&bytes[cut..]));
+        assert!(
+            !(first.clone() + &second).contains('\u{fffd}'),
+            "{cut}: {first} {second}"
+        );
+        assert_eq!(first + &second + &text.rest(), "aé日🙂z", "{cut}");
+    }
+}
+
+#[test]
+fn what_is_no_text_is_shown_as_such_and_holds_nothing_up() {
+    let mut text = Text::default();
+    assert_eq!(text.take(b"a\xffb"), "a\u{fffd}b");
+    assert_eq!(text.take(b"\xff"), "\u{fffd}");
+    // The start of a character, whose rest never comes.
+    assert_eq!(text.take(b"\xe6\x97"), "");
+    assert_eq!(text.take(b"x"), "\u{fffd}x");
+    assert_eq!(text.take(b"\xe6"), "");
+    assert_eq!(text.rest(), "\u{fffd}");
+    assert_eq!(text.rest(), "");
+}

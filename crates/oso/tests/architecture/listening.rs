@@ -6,7 +6,7 @@
 //!
 //! - Only the allowed places name `ControlDir` at all, so no alias, type alias or qualified
 //!   path reaches its constructors from elsewhere, and none imports `control` by glob.
-//! - Of those, only the dev tooling, the agent channel and a native session's host use
+//! - Of those, only the dev tooling, the agent channel, a native session's host and a debugging session use
 //!   `listen`, `remove_stale` or `write_private_file`, in a call, a path or a function pointer.
 //!   The test harnesses only connect.
 //! - The transport defines them, and only its tests use them.
@@ -25,12 +25,13 @@ use crate::parallel;
 /// (ADR 0085), and on the sessions' socket only while a native session runs or starts, for its
 /// bridge's permission questions (ADR 0165, step 2), and on the hooks' socket only while a worker
 /// in Claude Code's own interface does (ADR 0352, section 5); and a native session's host, which
-/// listens on its own socket while its `claude` runs, for oso alone (ADR 0312). Adding one
-/// needs an ADR.
-pub const ALLOWED: [&str; 3] = [
+/// listens on its own socket while its `claude` runs, for oso alone (ADR 0312); and a debugging
+/// session, for the one adapter it started (ADR 0371). Adding one needs an ADR.
+pub const ALLOWED: [&str; 4] = [
     "crates/oso/src/dev/",
     "crates/oso/src/channel/",
     "crates/oso-session-host/src/",
+    "crates/oso-dap/src/session/calling.rs",
 ];
 
 /// The places that may also name `ControlDir`, to connect: the end-to-end harness and the
@@ -308,7 +309,7 @@ mod tests {
         assert_eq!(
             found[0],
             "the walk saw no use in crates/oso/src/dev/, crates/oso/src/channel/, \
-             crates/oso-session-host/src/"
+             crates/oso-session-host/src/, crates/oso-dap/src/session/calling.rs"
         );
     }
 }

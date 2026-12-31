@@ -10,7 +10,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use crate::limits::{MOVED_MAX, OUTPUT_BYTES_MAX, REFUSED_MAX};
 
-use super::{News, Report, State, Wake};
+use super::{News, OutputKind, Report, State, Wake};
 
 /// The box that the session's thread fills and the UI empties.
 pub(super) struct Outbox {
@@ -67,6 +67,17 @@ impl Outbox {
         for one in news {
             kept.add(one);
         }
+        self.wake(kept);
+    }
+
+    /// Reports what came over a stream of the adapter's that has no messages. Nothing once the session
+    /// ended: a process that was left may write on.
+    pub(super) fn printed(&self, kind: OutputKind, text: String) {
+        let mut kept = self.kept();
+        if matches!(kept.state, State::Ended(_)) {
+            return;
+        }
+        kept.add(News::Output(kind, text));
         self.wake(kept);
     }
 

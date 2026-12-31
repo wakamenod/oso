@@ -8,8 +8,12 @@
     reason = "the control sockets are the one user of Unix domain sockets"
 )]
 
+mod below;
+mod cleanup;
 mod gone;
 mod peer;
+pub use cleanup::CleanupGuard;
+use cleanup::{Only, identity};
 pub use peer::descends;
 pub(super) use peer::grandparent;
 // Passing descriptors, for the restart of terminals: `oso dev`'s (ADR 0120, step 11) and
@@ -127,6 +131,7 @@ impl ControlDir {
     fn listen_as(&self, socket: Socket, pid: u32) -> io::Result<ControlListener> {
         let name = socket.file_name(pid);
         let path = self.path.join(&name);
+        fits(&path)?;
         match socket {
             Socket::Dev => drop(CleanupGuard {
                 dir: self.path.clone(),
@@ -134,7 +139,7 @@ impl ControlDir {
                 only: None,
             }),
             // This process's own listener may be there: it is never unlinked.
-            Socket::Agent | Socket::Session | Socket::Host | Socket::Ran
+            Socket::Agent | Socket::Session | Socket::Host | Socket::Ran | Socket::Debug(_)
                 if UnixStream::connect(&path).is_ok() =>
             {
                 return Err(io::Error::new(
@@ -142,7 +147,7 @@ impl ControlDir {
                     format!("{} is listening already", path.display()),
                 ));
             }
-            Socket::Agent | Socket::Session | Socket::Host | Socket::Ran => {
+            Socket::Agent | Socket::Session | Socket::Host | Socket::Ran | Socket::Debug(_) => {
                 let _ = fs::remove_file(&path);
             }
         }
@@ -152,7 +157,7 @@ impl ControlDir {
         // Only this listener's guard removes this socket: by the file it bound, not its name.
         let only = match socket {
             Socket::Dev => None,
-            Socket::Agent | Socket::Session | Socket::Host | Socket::Ran => {
+            Socket::Agent | Socket::Session | Socket::Host | Socket::Ran | Socket::Debug(_) => {
                 let meta = fs::symlink_metadata(&path)?;
                 Some(Only {
                     name,
@@ -332,6 +337,24 @@ fn refused(path: &Path, why: &str) -> io::Error {
     )
 }
 
+/// Refuses a `path` that the system has no room for in a socket's address, some 104 bytes, in words
+/// that say what to change.
+fn fits(path: &Path) -> io::Result<()> {
+    std::os::unix::net::SocketAddr::from_pathname(path)
+        .map(drop)
+        .map_err(|e| {
+            io::Error::new(
+                e.kind(),
+                format!(
+                    "no socket fits at {}: with {} bytes the path is too long. A shorter TMPDIR, or \
+                     XDG_RUNTIME_DIR, helps",
+                    path.display(),
+                    path.as_os_str().len()
+                ),
+            )
+        })
+}
+
 fn with_path(e: io::Error, what: &str, path: &Path) -> io::Error {
     io::Error::new(e.kind(), format!("{what} {}: {e}", path.display()))
 }
@@ -365,57 +388,6 @@ impl ControlListener {
     /// clean up.
     pub fn cleanup_guard(&self) -> CleanupGuard {
         self.cleanup.clone()
-    }
-}
-
-/// Removes this process's socket and files from the control directory when
-/// dropped: all of them but its agent socket, which has its own guard, or only
-/// the one file it names.
-#[derive(Debug, Clone)]
-pub struct CleanupGuard {
-    dir: PathBuf,
-    pid: u32,
-    only: Option<Only>,
-}
-
-/// What tells one socket file from another made in its place.
-fn identity(meta: &fs::Metadata) -> (u64, u64, i64, i64) {
-    (meta.dev(), meta.ino(), meta.ctime(), meta.ctime_nsec())
-}
-
-/// The one socket a guard removes: by name, and only while that name is still the file its
-/// listener bound, so that an old guard never removes a newer listener's socket.
-#[derive(Debug, Clone)]
-struct Only {
-    name: String,
-    /// Device, inode and when the inode last changed: an inode number freed by one socket
-    /// can be given at once to the next (Linux does), so the number alone tells nothing.
-    file: (u64, u64, i64, i64),
-}
-
-impl Drop for CleanupGuard {
-    fn drop(&mut self) {
-        if let Some(only) = &self.only {
-            let path = self.dir.join(&only.name);
-            if fs::symlink_metadata(&path).is_ok_and(|meta| identity(&meta) == only.file) {
-                let _ = fs::remove_file(path);
-            }
-            return;
-        }
-        let Ok(entries) = fs::read_dir(&self.dir) else {
-            return;
-        };
-        // The agent channel's socket and the sessions' have guards of their own.
-        let kept = [Socket::Agent, Socket::Session, Socket::Host, Socket::Ran]
-            .map(|socket| socket.file_name(self.pid));
-        for entry in entries.flatten() {
-            if let Some(name) = entry.file_name().to_str()
-                && owner_pid(name) == Some(self.pid)
-                && !kept.iter().any(|kept| kept == name)
-            {
-                let _ = fs::remove_file(entry.path());
-            }
-        }
     }
 }
 

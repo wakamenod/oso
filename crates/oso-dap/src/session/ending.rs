@@ -11,7 +11,6 @@
 //!   its group, then `SIGKILL`. What it started, and is still there, gets the same after it.
 //! - A debugger puts the program in a group of its own, so the adapter's group does not hold it.
 
-use std::io;
 use std::process::ExitStatus;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
@@ -175,10 +174,4 @@ pub(super) fn until(wait: Duration, mut done: impl FnMut() -> bool) -> bool {
         }
         thread::sleep(POLL);
     }
-}
-
-/// Ends a child whose start went no further, and waits for it.
-pub(super) fn reap(mut child: Child) -> io::Result<ExitStatus> {
-    let _ = child.signal_group(Signal::Kill);
-    child.wait()
 }
