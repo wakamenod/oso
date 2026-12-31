@@ -26,6 +26,9 @@ const MAX_TESTS: usize = 10_000;
 /// The most modules around a test.
 const MAX_MODULES: usize = 32;
 
+/// How far before a function its `@Test` is looked for, in bytes.
+const MAX_ATTRIBUTE: usize = 1000;
+
 /// The longest name, of a test or of a module, in bytes.
 const MAX_NAME: usize = 255;
 
@@ -41,6 +44,8 @@ pub struct NamedTest {
     pub range: Range<usize>,
     /// Whether it is a call, not a function.
     pub call: bool,
+    /// Of Swift's newer library, one with `@Test`: whether it takes arguments. `None` for any other test.
+    pub arguments: Option<bool>,
 }
 
 impl Editor {
@@ -81,6 +86,7 @@ fn tests_of(text: &Rope, defuns: &Defuns, mode: Mode) -> Vec<NamedTest> {
                         modules: suites.iter().map(|outer| said(outer)).collect(),
                         range: mark.range.clone(),
                         call: true,
+                        arguments: None,
                     });
                 }
             }
@@ -150,13 +156,27 @@ impl<'a, I: Iterator<Item = &'a Defun>> Functions<'a, I> {
                 .collect(),
             false => names,
         });
+        let attribute = (extensions.then(|| attribute(self.text, at))).flatten();
         Some(NamedTest {
             name: name(&own.name)?,
             modules: modules?,
-            range: at..own.range.end,
+            range: attribute.unwrap_or(at)..own.range.end,
             call: false,
+            // XCTest's have no attribute.
+            arguments: attribute.map(|_| {
+                let after = own.name.end..own.name.end + 2;
+                self.text.slice(after).to_string() != "()"
+            }),
         })
     }
+}
+
+/// Where the `@Test` is that the function of Swift's which starts at `at`, after its attributes, has, if it has one.
+fn attribute(text: &Rope, at: usize) -> Option<usize> {
+    let before = text.slice(at.saturating_sub(MAX_ATTRIBUTE)..at).to_string();
+    let found = before.rfind("@Test")?;
+    // One of the function before this has that one's `func` after it.
+    (!before[found..].contains("func ")).then(|| at - (before.len() - found))
 }
 
 /// What the name at `range` says as the code runs: a literal's text, or that of several side by side,

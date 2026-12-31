@@ -2341,8 +2341,18 @@ all = ["just", "test"]
   `C-c c a` do.
 - The words go to the program as they are, with no shell. The program is a name on `PATH` or a whole path outside the project, not
   the project's own `./gradlew` or `./mvnw`, which oso takes by itself. It runs only in a project you trust, and oso shows it the first time.
-- **`reads`** is `cargo`, `unittest`, `pytest`, `rspec` or `minitest`, with its usual output, for `unittest` with `-v`. Without it `` C-x ` `` still
+- **`reads`** is `cargo`, `unittest`, `pytest`, `rspec`, `minitest` or `xcodebuild`, with its usual output, for `unittest` with `-v`. Without it `` C-x ` `` still
   goes to the errors and oso says how the run ended, but it does not count the tests or list those that failed.
+- **An Xcode project's tests** run only by such a command, as oso does not choose a scheme or a device. For an app `Shop` with the test target `ShopTests`:
+
+  ```toml
+  [run.projects."~/src/shop"]
+  all = ["xcodebuild", "test", "-scheme", "Shop", "-destination", "platform=macOS"]
+  at-point = ["xcodebuild", "test", "-scheme", "Shop", "-destination", "platform=macOS", "-only-testing:ShopTests/{test}"]
+  reads = "xcodebuild"
+  ```
+
+  It runs at the project's root; if the `.xcodeproj` is further down, add `-project` and its path. A test with arguments cannot be run alone. A device other than the Mac may start a simulator.
 - **A variable in `env` goes to the tests of every project you trust,** and to what you type at `C-c c c`. Name no secret there that
   they should not see.
 

@@ -128,6 +128,7 @@ fn tool_words(tool: &TestTool) -> Vec<String> {
         TestTool::Jest => vec!["jest"],
         TestTool::Dart { at } => vec!["dart", at],
         TestTool::Swift { at } => vec!["swift", at],
+        TestTool::Xcodebuild => vec!["xcodebuild"],
         TestTool::Ctest => vec!["ctest"],
         // Each package's name, then its directory.
         TestTool::Haskell { stack, packages } => {
@@ -166,6 +167,7 @@ fn tool(words: &[String]) -> Option<TestTool> {
         ["jest"] => TestTool::Jest,
         ["dart", at] => TestTool::Dart { at: own(at) },
         ["swift", at] => TestTool::Swift { at: own(at) },
+        ["xcodebuild"] => TestTool::Xcodebuild,
         ["ctest"] => TestTool::Ctest,
         [tool @ ("cabal" | "stack"), packages @ ..] if packages.len().is_multiple_of(2) => {
             TestTool::Haskell {

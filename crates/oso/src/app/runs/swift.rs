@@ -9,6 +9,8 @@
 //!   matches nothing, and the end says that no test ran.
 //! - One pattern is for both libraries: an XCTest's name ends after the function's, and that of one of Swift
 //!   Testing goes on with `(`.
+//! - An Xcode project's tests run by the person's own command alone, which has the scheme and the device (the author,
+//!   2026-12-31); without one oso says where it goes.
 //! - A name in backquotes is asked for by no pattern: how the library writes it there is not known.
 
 use std::collections::BTreeSet;
@@ -19,6 +21,8 @@ use oso_core::editor::NamedTest;
 use super::program::Program;
 use super::python::{above, is_file};
 use super::results::TestTool;
+use crate::app::xcode::look::look;
+
 use super::test_command::{Not, TestCommand, Which, below, is_identifier};
 
 /// The most names in one pattern; a file with more runs its whole target.
@@ -44,7 +48,10 @@ pub(super) fn command(
     if matches!(which, Which::File([])) {
         return Err(Not::Tests);
     }
-    let directory = project(root, real, file).ok_or(Not::Package)?;
+    let directory = project(root, real, file).ok_or_else(|| match is_xcode(root, file) {
+        true => xcode(),
+        false => Not::Package,
+    })?;
     let filter = match which {
         Which::All => None,
         Which::One(test) => {
@@ -67,6 +74,16 @@ pub(super) fn command(
     };
     let at = directory.display().to_string();
     Ok((command, TestTool::Swift { at }))
+}
+
+/// Whether an Xcode project or workspace is above `file`, no higher than `root`.
+pub(super) fn is_xcode(root: &Path, file: &Path) -> bool {
+    file.parent().is_some_and(|from| look(from, root).is_ok())
+}
+
+/// Why nothing runs for an Xcode project with no command of the person's.
+pub(super) fn xcode() -> Not {
+    Not::Said("Xcode's tests need a command of yours, [run.projects] in config.toml".into())
 }
 
 /// The types around `test`, and its name.

@@ -287,3 +287,32 @@ fn a_haskell_name_is_what_its_literal_says() {
         assert_eq!(name(literal), "", "{literal}");
     }
 }
+
+/// `@Test` is of the function right after it, by whatever name; XCTest's have none, and their names start with `test`.
+#[test]
+fn a_test_of_swift_s_newer_library_says_whether_it_takes_arguments() {
+    let text = "class A: B { func testOld() {} }
+@Test func adds() {}
+struct S { @Test(\"a (1)\", arguments: [1, 2]) func testEach(_ n: Int) {} @Test
+  func testNew() {} }
+class C: B { func testAfter() {} }";
+    let tests = [
+        ("func testOld() {}", "testOld", None),
+        ("func adds() {}", "adds", Some(false)),
+        ("func testEach(_ n: Int) {}", "testEach", Some(true)),
+        ("func testNew() {}", "testNew", Some(false)),
+        ("func testAfter() {}", "testAfter", None),
+    ];
+    let found = (tests.iter())
+        .flat_map(|(function, name, _)| [Method, Test].map(|kind| part(text, function, name, kind)))
+        .collect();
+    let told = tests_of(&Rope::from(text), &defuns(text, found), Mode::Swift);
+    let told_at: [usize; 5] = std::array::from_fn(|n| told[n].range.start);
+    let told: Vec<_> = (told.iter())
+        .map(|of| (of.name.as_str(), of.arguments))
+        .collect();
+    assert_eq!(told, tests.map(|(_, name, arguments)| (name, arguments)));
+    // The attribute is a part of the test, so that the cursor on it is in the test.
+    let starts = told_at.map(|at| &text[at..at + 5]);
+    assert_eq!(starts, ["func ", "@Test", "@Test", "@Test", "func "]);
+}

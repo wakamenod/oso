@@ -7302,6 +7302,7 @@ impl core::fmt::Debug for oso_core::editor::NamedPreview
 pub fn oso_core::editor::NamedPreview::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_core::editor::NamedPreview
 pub struct oso_core::editor::NamedTest
+pub oso_core::editor::NamedTest::arguments: core::option::Option<bool>
 pub oso_core::editor::NamedTest::call: bool
 pub oso_core::editor::NamedTest::modules: alloc::vec::Vec<alloc::string::String>
 pub oso_core::editor::NamedTest::name: alloc::string::String

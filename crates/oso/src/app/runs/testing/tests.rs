@@ -24,6 +24,7 @@ fn test(name: &str, range: std::ops::Range<usize>) -> NamedTest {
         modules: Vec::new(),
         range,
         call: false,
+        arguments: None,
     }
 }
 

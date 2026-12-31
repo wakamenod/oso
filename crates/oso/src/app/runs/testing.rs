@@ -392,6 +392,7 @@ fn found(
         Err(Not::Package) if is_java() => of_java()?,
         Err(Not::Package) if is_cmake() => return of_cmake(),
         Err(Not::Package) if haskell::project(root, &real, file).is_some() => of_haskell()?,
+        Err(Not::Package) if swift::is_xcode(root, file) => return Err(swift::xcode()),
         command => {
             let command = command?;
             let tests = tool_of(&command, &real)?;
@@ -435,7 +436,7 @@ fn named(test: &NamedTest, tool: &TestTool) -> String {
     let between = match tool {
         TestTool::Pytest => "::",
         TestTool::Minitest if !test.call => "#",
-        TestTool::Swift { .. } => "/",
+        TestTool::Swift { .. } | TestTool::Xcodebuild => "/",
         TestTool::Gradle | TestTool::Maven => ".",
         _ => " ",
     };
