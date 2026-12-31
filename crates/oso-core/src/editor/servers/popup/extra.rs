@@ -154,6 +154,7 @@ impl Editor {
                 buffer.join_undo_since(inserted.began, Some(inserted.before.clone()));
             }
             self.say_extra_changed(inserted.buffer, &edits, 0);
+            self.note_columns();
         }
         applied
     }

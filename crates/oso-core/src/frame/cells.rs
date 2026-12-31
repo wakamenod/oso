@@ -166,17 +166,20 @@ pub fn match_cells(
 }
 
 /// The cells of `stops`, a snippet's (ADR 0379), in order and apart, as [`match_cells`] gives
-/// them, and of each empty one a cell where its text would start, with no columns.
+/// them, and of each empty one a cell where its text would start, with no columns, as many further on
+/// as `indented` says for one on a line that gets its indentation once the cursor comes.
 pub(crate) fn stop_cells(
     text: CellRect,
     screen: &Screen,
     display: &DisplaySnapshot,
     stops: &[Range<usize>],
+    indented: impl Fn(usize) -> usize,
     out: &mut Vec<CellRect>,
 ) {
     match_cells(text, screen, display, stops, out);
     for stop in stops.iter().filter(|stop| stop.is_empty()) {
-        let point = pushed(screen, display.offset_to_display_point(stop.start), true);
+        let mut point = pushed(screen, display.offset_to_display_point(stop.start), true);
+        point.column += indented(stop.start);
         let cell = cursor_rect(text, screen, point, 1);
         out.extend(cell.map(|cell| CellRect { columns: 0, ..cell }));
     }

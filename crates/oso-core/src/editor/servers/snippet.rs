@@ -9,7 +9,8 @@
 //!   Shift motion's, so a plain motion hides it.
 //! - The stops follow every edit of the buffer ([`stops`]). An edit elsewhere hides a window's
 //!   regions; the stop's is then shown again.
-//! - The stops not yet reached are framed in its window ([`Editor::snippet_cells`]).
+//! - The stops not yet reached are framed in its window ([`Editor::snippet_cells`]). One alone on an empty
+//!   line has its frame at the column the line gets once the cursor comes, worked out once an edit.
 //! - A snippet that goes in at the stop of another is filled in first, and then the other goes on:
 //!   they are a stack, the innermost last, at most [`MAX_NESTED`] deep and all in one window. Any
 //!   other takes the place of them all. While another window or buffer is in front, or
@@ -37,6 +38,9 @@ use stops::Stops;
 
 /// The most snippets being filled in inside one another.
 const MAX_NESTED: usize = 4;
+
+/// The most empty stops in view whose lines' columns are worked out after an edit.
+const MAX_COLUMNS: usize = 64;
 
 /// The most places of stops in all copies of a snippet. Each costs a search at every edit.
 const MAX_PLACES: usize = 16_000;
@@ -120,6 +124,7 @@ impl Editor {
     ) -> Vec<OffsetEdit> {
         self.show_places(places, wholes);
         if !places.iter().all(Range::is_empty) {
+            self.note_columns();
             return Vec::new();
         }
         let blanks = self.indent_blank_lines(wholes);
@@ -130,6 +135,8 @@ impl Editor {
         {
             filling.leave_blanks();
         }
+        // An answer puts a snippet in with no command after it.
+        self.note_columns();
         blanks
     }
 
@@ -169,7 +176,13 @@ impl Editor {
                 .flat_map(|filling| filling.ahead(&shown))
                 .collect();
             ahead.sort_by_key(|stop| (stop.start, stop.end));
-            stop_cells(regions.text, screen, &display, &ahead, out);
+            let (at, columns) = &filling.columns;
+            let known = *at == Some(buffer.revision());
+            let indented = |stop: usize| {
+                let found = columns.binary_search_by_key(&stop, |&(at, _)| at).ok();
+                found.filter(|_| known).map_or(0, |found| columns[found].1)
+            };
+            stop_cells(regions.text, screen, &display, &ahead, indented, out);
         }
     }
 
@@ -292,6 +305,38 @@ impl Editor {
             filling.hidden = false;
         }
         self.servers.filling = fillings;
+        self.note_columns();
+    }
+
+    /// Works out the columns of the lines that the empty stops in view are alone on, if the buffer changed
+    /// since the last time.
+    pub(super) fn note_columns(&mut self) {
+        let (window, buffer) = self.current();
+        let Some(filling) = (self.servers.filling.last()).filter(|one| one.window == window.id())
+        else {
+            return;
+        };
+        let revision = buffer.revision();
+        if filling.columns.0 == Some(revision) || window.buffer() != filling.buffer {
+            return;
+        }
+        let rope = buffer.text();
+        let alone = |at: usize| {
+            (at == 0 || rope.byte_at(at - 1) == Some(b'\n'))
+                && (at == rope.len() || rope.byte_at(at) == Some(b'\n'))
+        };
+        let shown = window.shown_bytes(&buffer.drawn());
+        let mut stops: Vec<usize> = (self.servers.filling.iter())
+            .flat_map(|filling| filling.ahead(&shown))
+            .filter(|stop| stop.is_empty() && alone(stop.start))
+            .map(|stop| stop.start)
+            .take(MAX_COLUMNS)
+            .collect();
+        stops.sort_unstable();
+        let columns = self.blank_line_columns(&stops);
+        if let Some(filling) = self.servers.filling.last_mut() {
+            filling.columns = (Some(revision), columns);
+        }
     }
 
     /// Whether `selection`, of the selected window, is a stop's text as the cursor came to it, which
