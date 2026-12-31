@@ -460,6 +460,8 @@ dist:
     # Only a dist holds this: oso's CEF updater then reads the list only, as a Mac running a
     # dist holds no key to sign a new framework with (ADR 0205).
     printf '1\n' > "$app/Contents/Resources/distribution"
+    # The one place a dist's programs differ from an install's: app-bundle.sh says how.
+    packaging/macos/app-bundle.sh dist-parts "$app"
     # CFBundleVersion is the build number; CFBundleShortVersionString stays oso's version.
     plutil -replace CFBundleVersion -string "$number" "$app/Contents/Info.plist"
     # Extended attributes, such as Finder information, make codesign refuse the bundle.

@@ -202,6 +202,50 @@ ditto -c -k --sequesterRsrc --keepParent "$app" "$tmp/zip/sequestered.zip"
 refuse "check-zip: a __MACOSX folder" "AppleDouble or __MACOSX entries" \
     "$here/app-bundle.sh" check-zip "$tmp/zip/sequestered.zip"
 
+# The scripts as they are once a dist holds the device helper, and as they are while it does not:
+# `dist_device_helper` alone differs, and both stay tested whichever this checkout has.
+for has in yes no; do
+    mkdir "$tmp/kit-$has"
+    cp "$here"/*.sh "$here"/*.plist "$here"/*.png "$tmp/kit-$has/"
+    sed -i '' "s/^dist_device_helper=.*/dist_device_helper=$has/" "$tmp/kit-$has/app-bundle.sh"
+    pass "the scripts with dist_device_helper=$has" \
+        grep -qx "dist_device_helper=$has" "$tmp/kit-$has/app-bundle.sh"
+done
+
+# A bundle with the dist mark, whole, then as `dist-parts` leaves it, from kit $1.
+marked() {
+    local app
+    app=$(bundle "$2")
+    printf '1\n' > "$app/Contents/Resources/distribution"
+    "$here/browser-bundle.sh" assemble "$app" "$stand_in" 1.2.3
+    [ "${3:-}" = whole ] || "$tmp/kit-$1/app-bundle.sh" dist-parts "$app"
+    echo "$app"
+}
+device=Contents/MacOS/oso-device-helper
+app=$(marked yes dist-with)
+pass "a dist with the helper holds it" test -f "$app/$device"
+pass "a dist with the helper is signed" "$tmp/kit-yes/browser-bundle.sh" sign "$app" - none
+pass "a dist with the helper passes" "$tmp/kit-yes/browser-bundle.sh" check "$app"
+refuse "a dist with the helper fails where it must hold none" "must not hold yet" \
+    "$tmp/kit-no/browser-bundle.sh" check "$app"
+app=$(marked no dist-without)
+pass "a dist without the helper holds none" test ! -e "$app/$device"
+pass "a dist without the helper is signed" "$tmp/kit-no/browser-bundle.sh" sign "$app" - none
+pass "a dist without the helper passes" "$tmp/kit-no/browser-bundle.sh" check "$app"
+refuse "a dist without the helper fails where it must hold it" "has no device helper" \
+    "$tmp/kit-yes/browser-bundle.sh" check "$app"
+app=$(marked no dist-half whole)
+refuse "a dist that must hold no helper is not signed with one" "must not hold yet" \
+    "$tmp/kit-no/browser-bundle.sh" sign "$app" - none
+app=$(bundle install)
+refuse "only a dist leaves the helper out" "is not marked as a dist" \
+    "$tmp/kit-no/app-bundle.sh" dist-parts "$app"
+"$here/browser-bundle.sh" assemble "$app" "$stand_in" 1.2.3
+"$tmp/kit-no/browser-bundle.sh" sign "$app" - none >/dev/null
+pass "an install holds the helper while a dist does not" \
+    "$tmp/kit-no/browser-bundle.sh" check "$app"
+kit=$tmp/kit-yes
+
 # The smoke run of a dist's zip (ADR 0205): stand-ins that act, by the name they are run as, as
 # oso, the two helpers and the session host do from no window, compiled here in variants.
 smoke=$tmp/smoke
@@ -281,9 +325,9 @@ smoke_app() {
     local dir=$smoke/$1 app framework
     mkdir -p "$dir/work"
     app=$dir/oso.app
-    "$here/app-bundle.sh" assemble "$app" "$smoke/bin/$2" 1.2.3 "$dir/work" \
+    "$kit/app-bundle.sh" assemble "$app" "$smoke/bin/$2" 1.2.3 "$dir/work" \
         "$smoke/bin/${3:-plain}" "$smoke/bin/${4:-plain}" "$smoke/bin/${5:-plain}"
-    "$here/browser-bundle.sh" assemble "$app" "$smoke/bin/plain" 1.2.3
+    "$kit/browser-bundle.sh" assemble "$app" "$smoke/bin/plain" 1.2.3
     framework="$app/Contents/Frameworks/Chromium Embedded Framework.framework"
     mkdir -p "$framework/Libraries" "$framework/Resources"
     cp "$smoke/bin/framework" "$framework/Chromium Embedded Framework"
@@ -296,7 +340,7 @@ smoke_app() {
 
 # Zips the app made by smoke_app for $1, as `just dist` does, and prints the zip's path.
 smoke_zip() {
-    "$here/app-bundle.sh" zip "$smoke/$1/oso.app" "$smoke/$1/oso.zip"
+    "$kit/app-bundle.sh" zip "$smoke/$1/oso.app" "$smoke/$1/oso.zip"
     echo "$smoke/$1/oso.zip"
 }
 
@@ -305,7 +349,7 @@ smoke_zip() {
 # for one that hangs, whose own case has 1.
 patience=60
 smoke_run() {
-    OSO_SMOKE_TEST_LEAK=1 TMPDIR=$smoke/tmp "$here/app-bundle.sh" smoke-with "$@"
+    OSO_SMOKE_TEST_LEAK=1 TMPDIR=$smoke/tmp "$kit/app-bundle.sh" smoke-with "$@"
 }
 
 smoke_app whole plain >/dev/null
@@ -314,7 +358,7 @@ pass "smoke: a whole app starts, with descriptor 3 open in the caller" smoke_run
 pass "smoke: the scratch directory is gone after a pass" \
     bash -c "[ -z \"\$(ls -A '$smoke/tmp')\" ]"
 pass "smoke: a whole app passes under the system's bash" \
-    env OSO_SMOKE_TEST_LEAK=1 TMPDIR="$smoke/tmp" /bin/bash "$here/app-bundle.sh" smoke-with "$zip" "$patience"
+    env OSO_SMOKE_TEST_LEAK=1 TMPDIR="$smoke/tmp" /bin/bash "$kit/app-bundle.sh" smoke-with "$zip" "$patience"
 refuse "smoke: the limit is a number" "the limit is a number" smoke_run "$zip" 0
 
 for need in Contents/Resources/cef-version \
@@ -383,5 +427,16 @@ printf 'x\n' > "$smoke/two/in/extra"
 ditto -c -k --norsrc --noextattr --noqtn --noacl "$smoke/two/in" "$smoke/two/two.zip"
 refuse "smoke: a zip with more than oso.app" "holds more than oso.app" \
     smoke_run "$smoke/two/two.zip" "$patience"
+
+# The same while a dist holds no device helper: whole without it, refused with it.
+smoke_app bridge plain >/dev/null
+rm "$smoke/bridge/oso.app/Contents/MacOS/oso-device-helper"
+zip=$(smoke_zip bridge)
+refuse "smoke: a dist that must hold the device helper and has none" \
+    "oso.app has no Contents/MacOS/oso-device-helper" smoke_run "$zip" "$patience"
+kit=$tmp/kit-no
+pass "smoke: a dist that must hold no device helper" smoke_run "$zip" "$patience"
+refuse "smoke: a dist that must hold no device helper and has one" "must not hold yet" \
+    smoke_run "$smoke/whole/oso.zip" "$patience"
 
 exit "$failed"

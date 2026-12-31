@@ -65,8 +65,28 @@ fn packaging(script: &str, args: &[&OsStr]) {
     assert!(output.status.success(), "{args:?}: {output:?}");
 }
 
-/// An `oso.app` in `dir` as `just dist` puts one together, signed ad hoc by the scripts.
+/// An `oso.app` in `dir` as an install puts one together, signed ad hoc by the scripts.
 fn packaged(dir: &Path) -> PathBuf {
+    let app = assembled(dir);
+    signed(&app);
+    app
+}
+
+/// Signs `app` ad hoc with the scripts.
+fn signed(app: &Path) {
+    packaging(
+        "browser-bundle.sh",
+        &[
+            "sign".as_ref(),
+            app.as_os_str(),
+            "-".as_ref(),
+            "none".as_ref(),
+        ],
+    );
+}
+
+/// An `oso.app` in `dir` as the scripts assemble it, not signed yet.
+fn assembled(dir: &Path) -> PathBuf {
     let app = dir.join("packaged/oso.app");
     let work = dir.join("packaging");
     fs::create_dir_all(&work).unwrap();
@@ -93,10 +113,6 @@ fn packaged(dir: &Path) -> PathBuf {
     packaging(
         "browser-bundle.sh",
         &["assemble".as_ref(), at, program, version, cef.as_os_str()],
-    );
-    packaging(
-        "browser-bundle.sh",
-        &["sign".as_ref(), at, "-".as_ref(), "none".as_ref()],
     );
     app
 }
@@ -174,6 +190,22 @@ fn a_bundle_the_packaging_makes_passes_the_updater_s_check() {
     // Signed again by the updater, it passes the packaging's own check.
     sign(&app, Signer::AdHoc, &work(&scratch, "sign")).unwrap();
     packaging("browser-bundle.sh", &["check".as_ref(), app.as_os_str()]);
+}
+
+/// Whether a dist holds the device helper is `app-bundle.sh`'s to say (`dist_device_helper`): the
+/// check takes the bundle `just dist` makes either way.
+#[test]
+fn a_dist_the_packaging_makes_passes_the_updater_s_check() {
+    let scratch = Scratch::new("packaged-dist");
+    let app = assembled(&scratch.0);
+    fs::write(app.join("Contents/Resources/distribution"), "1\n").unwrap();
+    packaging("app-bundle.sh", &["dist-parts".as_ref(), app.as_os_str()]);
+    signed(&app);
+    let has = APP_BUNDLE.contains("\ndist_device_helper=yes\n");
+    assert_ne!(has, APP_BUNDLE.contains("\ndist_device_helper=no\n"));
+    assert_eq!(app.join(DEVICE_HELPER).exists(), has);
+    packaging("browser-bundle.sh", &["check".as_ref(), app.as_os_str()]);
+    check(&app, Signer::AdHoc, &work(&scratch, "check")).unwrap();
 }
 
 #[test]
