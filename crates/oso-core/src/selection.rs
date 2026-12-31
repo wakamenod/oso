@@ -341,6 +341,17 @@ impl SelectionSet {
         self.primary = 0;
     }
 
+    /// Puts `selections` in place of its own, sorted and merged as [`SelectionSet::update`] merges them,
+    /// with the one at position `primary` primary, and keeps the ring. With no such position nothing
+    /// changes.
+    pub(crate) fn put(&mut self, selections: Vec<Selection>, primary: usize) {
+        if primary < selections.len() {
+            self.selections = selections;
+            self.primary = primary;
+            self.normalize();
+        }
+    }
+
     /// Keeps only the primary selection, with its cursor at its mark, and the mark
     /// going back through the ring, as Emacs's `pop-to-mark-command` does. The
     /// region hides. `false`, and nothing changes, if the primary has no mark.

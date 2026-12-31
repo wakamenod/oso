@@ -15,14 +15,34 @@ fn edit(start: usize, old_len: usize, new_len: usize) -> OffsetEdit {
     }
 }
 
+/// Stops with a place each.
+fn new(whole: Range<usize>, stops: &[Range<usize>]) -> Option<Stops> {
+    let stops: Vec<_> = (stops.iter()).map(|stop| vec![stop.clone()]).collect();
+    Stops::new(whole, &stops)
+}
+
+impl Stops {
+    fn edited(&mut self, edits: &[OffsetEdit]) -> Option<bool> {
+        self.follow(&Moves::new(edits))
+    }
+
+    /// The current stop's one place.
+    fn one(&self) -> Range<usize> {
+        let mut places = self.current();
+        let place = places.next().unwrap();
+        assert_eq!(places.next(), None);
+        place
+    }
+}
+
 /// `add(aa, bb)` from 10 on, its stops at its arguments and its end.
 fn call() -> Stops {
-    Stops::new(10..21, &[4..6, 8..10, 11..11]).unwrap()
+    new(10..21, &[4..6, 8..10, 11..11]).unwrap()
 }
 
 /// Where each stop that is left is.
 fn left(stops: &Stops) -> Vec<Range<usize>> {
-    (stops.stops.iter())
+    (stops.places.iter())
         .filter(|stop| !stop.gone)
         .map(|stop| stop.range.clone())
         .collect()
@@ -31,51 +51,52 @@ fn left(stops: &Stops) -> Vec<Range<usize>> {
 #[test]
 fn the_cursor_goes_from_stop_to_stop_and_to_the_end() {
     let mut stops = call();
-    assert_eq!(stops.current(), 14..16);
-    assert_eq!(stops.previous(), None, "none before the first");
-    assert_eq!(stops.next(), Next::Stop(18..20));
-    assert_eq!(stops.previous(), Some(14..16));
+    assert_eq!(stops.one(), 14..16);
+    assert!(!stops.previous(), "none before the first");
+    assert_eq!((stops.next(), stops.one()), (Next::Stop, 18..20));
+    assert!(stops.previous());
+    assert_eq!(stops.one(), 14..16);
     stops.next();
     assert_eq!(stops.next(), Next::End(21));
     // An end with a text is gone to first.
-    let mut stops = Stops::new(0..9, &[0..2, 4..8]).unwrap();
-    assert_eq!(stops.next(), Next::Stop(4..8));
+    let mut stops = new(0..9, &[0..2, 4..8]).unwrap();
+    assert_eq!((stops.next(), stops.one()), (Next::Stop, 4..8));
     assert_eq!(stops.next(), Next::End(8));
 }
 
 #[test]
 fn only_stops_inside_the_text_and_no_more_than_the_bound_are_kept() {
-    assert!(Stops::new(0..4, &[]).is_none());
-    assert!(Stops::new(0..4, &[2..5, 4..4]).is_none());
-    assert!(Stops::new(0..4, &vec![0..0; MAX_STOPS]).is_some());
-    assert!(Stops::new(0..4, &vec![0..0; MAX_STOPS + 1]).is_none());
+    assert!(new(0..4, &[]).is_none());
+    assert!(new(0..4, &[2..5, 4..4]).is_none());
+    assert!(new(0..4, &vec![0..0; MAX_PLACES]).is_some());
+    assert!(new(0..4, &vec![0..0; MAX_PLACES + 1]).is_none());
 }
 
 #[test]
 fn what_is_typed_over_a_stop_is_in_it_and_the_rest_moves() {
     let mut stops = call();
     // `aa` replaced by one character, then one more after it, and one before both.
-    assert_eq!(stops.follow(&[edit(14, 2, 1)]), Some(true));
+    assert_eq!(stops.edited(&[edit(14, 2, 1)]), Some(true));
     assert_eq!(left(&stops), [14..15, 17..19, 20..20]);
-    assert_eq!(stops.follow(&[edit(15, 0, 1)]), Some(true));
-    assert_eq!(stops.follow(&[edit(14, 0, 1)]), Some(true));
+    assert_eq!(stops.edited(&[edit(15, 0, 1)]), Some(true));
+    assert_eq!(stops.edited(&[edit(14, 0, 1)]), Some(true));
     assert_eq!(left(&stops), [14..17, 19..21, 22..22]);
     // All of it deleted, then typed again.
-    assert_eq!(stops.follow(&[edit(14, 3, 0)]), Some(true));
-    assert_eq!(stops.current(), 14..14);
-    assert_eq!(stops.follow(&[edit(14, 0, 3)]), Some(true));
+    assert_eq!(stops.edited(&[edit(14, 3, 0)]), Some(true));
+    assert_eq!(stops.one(), 14..14);
+    assert_eq!(stops.edited(&[edit(14, 0, 3)]), Some(true));
     assert_eq!(left(&stops), [14..17, 19..21, 22..22]);
 }
 
 #[test]
 fn text_at_the_edge_of_another_stop_stays_outside_it() {
     let mut stops = call();
-    assert_eq!(stops.follow(&[edit(18, 0, 3)]), Some(false));
+    assert_eq!(stops.edited(&[edit(18, 0, 3)]), Some(false));
     assert_eq!(left(&stops), [14..16, 21..23, 24..24]);
-    assert_eq!(stops.follow(&[edit(23, 0, 3)]), Some(false));
+    assert_eq!(stops.edited(&[edit(23, 0, 3)]), Some(false));
     assert_eq!(left(&stops), [14..16, 21..23, 27..27]);
     // Before the snippet and right after it.
-    assert_eq!(stops.follow(&[edit(10, 0, 5), edit(27, 0, 9)]), Some(false));
+    assert_eq!(stops.edited(&[edit(10, 0, 5), edit(27, 0, 9)]), Some(false));
     assert_eq!(stops.whole, 15..32);
     assert_eq!(left(&stops), [19..21, 26..28, 32..32]);
 }
@@ -83,11 +104,11 @@ fn text_at_the_edge_of_another_stop_stays_outside_it() {
 #[test]
 fn empty_stops_side_by_side_keep_their_order() {
     // `$1$2$0`, with nothing between them.
-    let mut stops = Stops::new(5..5, &[0..0, 0..0, 0..0]).unwrap();
-    stops.follow(&[edit(5, 0, 2)]).unwrap();
+    let mut stops = new(5..5, &[0..0, 0..0, 0..0]).unwrap();
+    stops.edited(&[edit(5, 0, 2)]).unwrap();
     assert_eq!(left(&stops), [5..7, 7..7, 7..7]);
-    assert_eq!(stops.next(), Next::Stop(7..7));
-    stops.follow(&[edit(7, 0, 1)]).unwrap();
+    assert_eq!((stops.next(), stops.one()), (Next::Stop, 7..7));
+    stops.edited(&[edit(7, 0, 1)]).unwrap();
     assert_eq!(left(&stops), [5..7, 7..8, 8..8]);
     assert_eq!(stops.whole, 5..8);
 }
@@ -95,42 +116,42 @@ fn empty_stops_side_by_side_keep_their_order() {
 #[test]
 fn a_stop_grows_with_the_one_inside_it_and_loses_it_when_replaced() {
     // `${1:a ${2:b}}`.
-    let mut stops = Stops::new(0..3, &[0..3, 2..3, 3..3]).unwrap();
+    let mut stops = new(0..3, &[0..3, 2..3, 3..3]).unwrap();
     stops.next();
-    stops.follow(&[edit(2, 1, 4)]).unwrap();
+    stops.edited(&[edit(2, 1, 4)]).unwrap();
     assert_eq!(left(&stops), [0..6, 2..6, 6..6]);
     stops.previous();
-    stops.follow(&[edit(0, 6, 1)]).unwrap();
+    stops.edited(&[edit(0, 6, 1)]).unwrap();
     assert_eq!(left(&stops), [0..1, 1..1]);
     assert_eq!(stops.next(), Next::End(1), "past the one that went");
 }
 
 #[test]
 fn the_stops_not_yet_reached_are_those_after_the_current_one() {
-    let mut stops = Stops::new(10..25, &[4..6, 8..10, 12..12, 15..15]).unwrap();
+    let mut stops = new(10..25, &[4..6, 8..10, 12..12, 15..15]).unwrap();
     // The empty end after all of the text is none, an empty one inside it is.
     assert_eq!(stops.ahead(), [18..20, 22..22]);
-    stops.follow(&[edit(14, 2, 1)]).unwrap();
+    stops.edited(&[edit(14, 2, 1)]).unwrap();
     assert_eq!(stops.ahead(), [17..19, 21..21]);
     stops.next();
     assert_eq!(stops.ahead(), std::slice::from_ref(&(21..21)));
     stops.previous();
     assert_eq!(stops.ahead(), [17..19, 21..21], "once more");
-    stops.follow(&[edit(16, 4, 0)]).unwrap();
+    stops.edited(&[edit(16, 4, 0)]).unwrap();
     assert_eq!(
         stops.ahead(),
         std::slice::from_ref(&(17..17)),
         "one that went is none"
     );
     // An end inside the text is one.
-    let stops = Stops::new(0..9, &[0..2, 7..7]).unwrap();
+    let stops = new(0..9, &[0..2, 7..7]).unwrap();
     assert_eq!(stops.ahead(), std::slice::from_ref(&(7..7)));
 }
 
 #[test]
 fn of_stops_inside_one_another_only_the_outer_is_given() {
     // `${1:x} ${2:a ${3:b}}`, then the cursor in the outer one.
-    let mut stops = Stops::new(0..6, &[0..1, 2..5, 4..5, 6..6]).unwrap();
+    let mut stops = new(0..6, &[0..1, 2..5, 4..5, 6..6]).unwrap();
     assert_eq!(stops.ahead(), std::slice::from_ref(&(2..5)));
     stops.next();
     assert!(stops.ahead().is_empty(), "in the current one's text");
@@ -147,11 +168,11 @@ fn an_edit_that_takes_a_stop_s_edge_ends_the_snippet() {
         ("its end", edit(20, 2, 0)),
         ("all of it", edit(0, 40, 40)),
     ] {
-        assert_eq!(call().follow(&[cut]), None, "{what}");
+        assert_eq!(call().edited(&[cut]), None, "{what}");
     }
     // One that takes another stop whole only drops it.
     let mut stops = call();
-    assert_eq!(stops.follow(&[edit(16, 4, 0)]), Some(true));
+    assert_eq!(stops.edited(&[edit(16, 4, 0)]), Some(true));
     assert_eq!(left(&stops), [14..16, 17..17]);
     assert_eq!(stops.next(), Next::End(17));
 }
@@ -162,11 +183,11 @@ fn the_cursor_is_in_the_snippet_up_to_its_last_character() {
     assert!(stops.holds(10) && stops.holds(20));
     assert!(!stops.holds(9) && !stops.holds(21), "past the closer");
     // A last stop at the end of the text goes on there.
-    let mut open = Stops::new(0..5, &[4..5, 5..5]).unwrap();
+    let mut open = new(0..5, &[4..5, 5..5]).unwrap();
     assert!(open.holds(5));
-    open.follow(&[edit(5, 0, 2)]).unwrap();
+    open.edited(&[edit(5, 0, 2)]).unwrap();
     assert!(open.holds(7) && !open.holds(8));
-    stops.follow(&[edit(14, 2, 0)]).unwrap();
+    stops.edited(&[edit(14, 2, 0)]).unwrap();
     assert!(stops.holds(14));
 }
 
@@ -182,22 +203,22 @@ proptest! {
             .map(|pair| pair[0].min(pair[pair.len() - 1])..pair[0].max(pair[pair.len() - 1]))
             .collect();
         ranges.push(20..20);
-        let mut stops = Stops::new(3..23, &ranges).unwrap();
+        let mut stops = new(3..23, &ranges).unwrap();
         for (start, old_len, new_len, goes) in steps {
             if goes {
                 stops.next();
             }
-            if stops.follow(&[edit(start, old_len, new_len)]).is_none() {
+            if stops.edited(&[edit(start, old_len, new_len)]).is_none() {
                 return Ok(());
             }
             let whole = stops.whole.clone();
-            for one in stops.stops.iter().filter(|stop| !stop.gone) {
+            for one in stops.places.iter().filter(|stop| !stop.gone) {
                 prop_assert!(one.range.start <= one.range.end);
                 prop_assert!(whole.start <= one.range.start && one.range.end <= whole.end,
                     "{one:?} in {whole:?}");
             }
-            for (at, one) in stops.stops.iter().enumerate().filter(|(_, stop)| !stop.gone) {
-                for (to, other) in stops.stops.iter().enumerate().filter(|(_, stop)| !stop.gone) {
+            for (at, one) in stops.places.iter().enumerate().filter(|(_, stop)| !stop.gone) {
+                for (to, other) in stops.places.iter().enumerate().filter(|(_, stop)| !stop.gone) {
                     if one.rank < other.rank && ranges[at].end <= ranges[to].start {
                         prop_assert!(one.range.end <= other.range.start, "{one:?} {other:?}");
                     }
@@ -219,10 +240,10 @@ proptest! {
             }
         }
         let (mut at_once, mut each) = (call(), call());
-        let once = at_once.follow(&edits);
+        let once = at_once.edited(&edits);
         let mut ended = false;
         for one in edits.iter().rev() {
-            ended = ended || each.follow(std::slice::from_ref(one)).is_none();
+            ended = ended || each.edited(std::slice::from_ref(one)).is_none();
         }
         prop_assert_eq!(once.is_none(), ended);
         if !ended {

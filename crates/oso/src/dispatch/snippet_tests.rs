@@ -325,3 +325,48 @@ fn past_a_call_in_a_call_one_can_type_on_before_the_next_argument() {
     let (_, editor) = inside("5 C-g");
     assert!(!editor.snippet_filling(), "both");
 }
+
+/// `line` twice with a cursor at the end of each, and a call of `add` put in at both.
+fn called_at_two() -> (Dispatcher, Editor) {
+    let mut editor = Editor::with_buffer(Buffer::from_text("a.c", "ad;\nad;\n"));
+    let id = editor.window().buffer();
+    editor.set_buffer_mode(id, oso_core::buffer::Mode::C);
+    let mut dispatcher = Dispatcher::new();
+    send(&mut dispatcher, &mut editor, "C-f C-f C->");
+    assert_eq!(editor.window().selections.len(), 2);
+    offer(&mut editor, "add", &["int a", "int b"]);
+    send(&mut dispatcher, &mut editor, "RET");
+    (dispatcher, editor)
+}
+
+#[test]
+fn at_several_cursors_the_keys_fill_in_every_copy() {
+    for (keys, line, cursors) in [
+        ("5 TAB 6 TAB", "add(5, 6);", 2),
+        ("5 TAB 6 ) .", "add(5, 6).;", 2),
+        ("( x ) TAB \"", "add((x), \"\");", 2),
+        ("5 TAB S-TAB 7", "add(7, int b);", 2),
+        ("5 DEL TAB DEL", "add(, );", 2),
+        ("5 C-g 1", "add(51, int b);", 2),
+        ("5 C-g C-g 1", "", 1),
+    ] {
+        let (mut dispatcher, mut editor) = called_at_two();
+        send(&mut dispatcher, &mut editor, keys);
+        if !line.is_empty() {
+            assert_eq!(text(&editor), format!("{line}\n{line}\n"), "{keys}");
+        }
+        assert_eq!(editor.window().selections.len(), cursors, "{keys}");
+    }
+}
+
+#[test]
+fn undo_goes_back_in_every_copy_at_once() {
+    let (mut dispatcher, mut editor) = called_at_two();
+    send(&mut dispatcher, &mut editor, "5 TAB 6");
+    send(&mut dispatcher, &mut editor, "C-z");
+    assert_eq!(text(&editor), "add(5, int b);\nadd(5, int b);\n");
+    send(&mut dispatcher, &mut editor, "C-z C-z");
+    assert_eq!(text(&editor), "ad;\nad;\n");
+    assert_eq!(editor.window().selections.len(), 2);
+    assert!(!editor.snippet_filling());
+}

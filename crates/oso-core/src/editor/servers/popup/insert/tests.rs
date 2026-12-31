@@ -184,11 +184,10 @@ fn a_line_that_comes_after_the_call_leaves_its_argument_selected() {
 }
 
 #[test]
-fn the_name_alone_goes_in_before_an_opener_and_at_several_cursors() {
+fn the_name_alone_goes_in_before_an_opener() {
     for (marked, after) in [
         ("ad|(1, 2);", "add(1, 2);"),
         ("ad| (1);", "add(int a) (1);"),
-        ("ad| ad|", "add add"),
     ] {
         let mut editor = at(marked);
         open(&mut editor, false, vec![item("add", "add(«int a»)")]).unwrap();
@@ -435,7 +434,7 @@ fn off_the_first_row_the_name_shows_and_goes_in_by_another_key() {
 }
 
 /// A `while` as a server gives it, its lines with no indentation.
-fn template(marked: &str) -> CompletionPopupItem {
+pub(in super::super) fn template(marked: &str) -> CompletionPopupItem {
     CompletionPopupItem {
         kind: CompletionPopupKind::Template,
         as_is: false,

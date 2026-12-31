@@ -1,4 +1,4 @@
-//! A snippet being filled in (ADR 0379): the stops of a text that went in, the cursor going from
+//! A snippet being filled in (ADR 0379): the stops of a text that went in, the cursors going from
 //! one to the next, and when that ends.
 //!
 //! Must not depend on: `command` or `keymap`, or servers; it takes a text already read, with its
@@ -14,77 +14,94 @@
 //!   they are a stack, the innermost last, at most [`MAX_NESTED`] deep and all in one window. Any
 //!   other takes the place of them all. While another window or buffer is in front, or
 //!   a prompt is open, it waits.
-//! - It ends once the cursor is out of its text, at its last stop, when an edit takes the edge of
+//! - With several cursors each has a copy, and a stop has a cursor at each of its places in all of
+//!   them. The cursors that got no copy wait, and come back where the snippet ends and with `C-g`.
+//! - It ends once no cursor is in its text, at its last stop, when an edit takes the edge of
 //!   a stop, and when the buffer is read again; those inside it end with it, and the ones around it
-//!   go on.
+//!   go on. A copy with no cursor in it ends alone.
 
+mod filling;
 mod stops;
 
-use std::fmt;
 use std::ops::Range;
 
 use super::super::Editor;
 use super::super::follow::clip_selections;
 use crate::buffer::BufferId;
 use crate::frame::{CellRect, stop_cells};
-use crate::selection::{MarkActive, OffsetEdit, Selection};
+use crate::selection::{MAX_CURSORS, MarkActive, OffsetEdit, Selection};
 use crate::window::{Screen, WindowId};
 
-use stops::{Next, Stops};
+pub(in crate::editor) use filling::Filling;
+use stops::Stops;
 
 /// The most snippets being filled in inside one another.
 const MAX_NESTED: usize = 4;
 
-/// A snippet being filled in. `Debug` says nothing of its text.
-pub(in crate::editor) struct Filling {
-    window: WindowId,
-    buffer: BufferId,
-    stops: Stops,
-    /// The current stop's text is selected as when the cursor came to it.
-    untouched: bool,
-    /// An edit elsewhere hid that selection.
-    hidden: bool,
-}
+/// The most places of stops in all copies of a snippet. Each costs a search at every edit.
+const MAX_PLACES: usize = 16_000;
 
-impl fmt::Debug for Filling {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Filling").finish_non_exhaustive()
-    }
+/// One copy of a snippet that went in: the range it covers, and its stops, each its places in the
+/// copy's text, in the order to go to them, the last where it ends.
+pub(super) type Copy<'a> = (Range<usize>, &'a [Vec<Range<usize>>]);
+
+/// Whether a snippet with `stops` can be filled in at `cursors` cursors at once: within
+/// [`MAX_PLACES`], and with no more cursors at a stop than a window has.
+pub(super) fn fills_at(stops: &[Vec<Range<usize>>], cursors: usize) -> bool {
+    let (all, most) = stops::places(stops);
+    all.saturating_mul(cursors) <= MAX_PLACES && most.saturating_mul(cursors) <= MAX_CURSORS
 }
 
 impl Editor {
-    /// Starts filling in the snippet that went in over `whole` of the selected window's buffer, its
-    /// `stops` ranges of its text in the order to go to them, the last where it ends. The cursor
-    /// goes to the first. With only an empty end, it goes there and nothing is left to fill in. At the
-    /// stop of the one being filled in, that one goes on after it; elsewhere it takes its place.
-    pub(super) fn start_snippet(&mut self, whole: Range<usize>, stops: &[Range<usize>]) {
-        if !self.at_the_stop(&whole) {
-            self.servers.filling.clear();
-        }
+    /// Starts filling in the snippet that went in as `copies`, one or more and apart, of the selected
+    /// window's buffer. The cursors go to the first stop. With only an empty end, they go there and
+    /// nothing is left to fill in. At the stop of the one being filled in, that one goes on after it;
+    /// elsewhere it takes its place. Returns the indentation it put in at blank lines.
+    pub(super) fn start_snippet(&mut self, copies: &[Copy<'_>]) -> Vec<OffsetEdit> {
         let window = self.window();
         let (window, buffer) = (window.id(), window.buffer());
-        let Some(stops) = Stops::new(whole, stops) else {
-            return;
-        };
-        let (first, from) = (stops.current(), stops.start());
-        if !(stops.at_last() && first.is_empty()) {
-            self.servers.filling.push(Filling {
-                window,
-                buffer,
-                stops,
-                untouched: false,
-                hidden: false,
-            });
+        let stops = (copies.iter()).map(|(whole, stops)| Stops::new(whole.clone(), stops));
+        let mut stops: Vec<Stops> = stops.collect::<Option<_>>().unwrap_or_default();
+        stops.sort_by_key(|stops| stops.whole().start);
+        let inside = !copies.is_empty() && copies.iter().all(|(whole, _)| self.at_the_stop(whole));
+        let mut filling = Filling::new(window, buffer, stops);
+        if !inside {
+            for before in std::mem::take(&mut self.servers.filling) {
+                if before.buffer == buffer && before.window == window {
+                    filling.wait(before.waiting);
+                }
+            }
         }
-        self.come_to(first, from);
+        if filling.copies.is_empty() {
+            return Vec::new();
+        }
+        // Each cursor that got a copy is at the end of it.
+        let cursors = self.window().selections.iter().map(|one| one.cursor);
+        filling.wait(cursors.filter(|&cursor| !filling.covers(cursor)).collect());
+        let (wholes, over) = (filling.wholes(), filling.is_over());
+        let to = if over {
+            filling.ends()
+        } else {
+            filling.current()
+        };
+        if !over {
+            self.servers.filling.push(filling);
+        }
+        self.come_to(&to, &wholes, !over)
     }
 
-    /// Whether `range` of the selected window's buffer is in the stop the cursor is at.
+    /// The selected window's cursors that are in no copy of `filling`.
+    fn strays(&self, filling: &Filling) -> Vec<usize> {
+        (self.window().selections.iter())
+            .map(|selection| selection.cursor)
+            .filter(|&cursor| filling.copy_at(cursor).is_none())
+            .collect()
+    }
+
+    /// Whether `range` of the selected window's buffer is in the stop the cursors are at.
     fn at_the_stop(&self, range: &Range<usize>) -> bool {
-        (self.servers.filling.last()).is_some_and(|filling| {
-            let stop = filling.stops.current();
-            self.snippet_in_front(filling) && stop.start <= range.start && range.end <= stop.end
-        })
+        (self.servers.filling.last())
+            .is_some_and(|filling| self.snippet_in_front(filling) && filling.stop_holds(range))
     }
 
     /// Whether a snippet that goes in over `range` would be one too deep in others.
@@ -92,31 +109,36 @@ impl Editor {
         self.servers.filling.len() >= MAX_NESTED && self.at_the_stop(range)
     }
 
-    /// Goes to `stop` of the snippet that starts at `from`. An empty one alone on a blank line gets
-    /// its mode's indentation (ADR 0379).
-    fn come_to(&mut self, stop: Range<usize>, from: usize) {
-        let empty = stop.is_empty();
-        // Not where a snippet inside this one ended.
-        let current =
-            (self.servers.filling.last()).is_some_and(|filling| filling.stops.current() == stop);
-        self.show_stop(stop);
-        if empty
-            && self.indent_blank_line(from)
-            && current
+    /// Goes to `places` of the copies that cover `wholes`, the `current` stop of the one being filled
+    /// in, or else where one ended. An empty one alone on a blank line gets its mode's indentation
+    /// (ADR 0379), which is returned.
+    fn come_to(
+        &mut self,
+        places: &[Range<usize>],
+        wholes: &[Range<usize>],
+        current: bool,
+    ) -> Vec<OffsetEdit> {
+        self.show_places(places, wholes);
+        if !places.iter().all(Range::is_empty) {
+            return Vec::new();
+        }
+        let blanks = self.indent_blank_lines(wholes);
+        // Not of the snippet around one that ended.
+        if current
+            && !blanks.is_empty()
             && let Some(filling) = self.servers.filling.last_mut()
         {
-            filling.stops.leave_blanks();
+            filling.leave_blanks();
         }
+        blanks
     }
 
     /// Whether the keys that go between a snippet's stops act now: the selected window shows the
     /// one being filled in with its cursor in it, and no prompt is open.
     pub fn snippet_filling(&self) -> bool {
         (self.servers.filling.last()).is_some_and(|filling| {
-            self.snippet_in_front(filling)
-                && filling
-                    .stops
-                    .holds(self.window().selections.primary().cursor)
+            let cursor = self.window().selections.primary().cursor;
+            self.snippet_in_front(filling) && filling.copy_at(cursor).is_some()
         })
     }
 
@@ -140,12 +162,14 @@ impl Editor {
             return;
         };
         if window.buffer() == filling.buffer {
-            // Each is in the current stop of the one around it, so none crosses another's.
+            let display = buffer.drawn();
+            let shown = window.shown_bytes(&display);
+            // Each is in a current stop of the one around it, so none crosses another's.
             let mut ahead: Vec<_> = (fillings.iter())
-                .flat_map(|filling| filling.stops.ahead())
+                .flat_map(|filling| filling.ahead(&shown))
                 .collect();
             ahead.sort_by_key(|stop| (stop.start, stop.end));
-            stop_cells(regions.text, screen, &buffer.drawn(), &ahead, out);
+            stop_cells(regions.text, screen, &display, &ahead, out);
         }
     }
 
@@ -155,18 +179,18 @@ impl Editor {
         if !self.snippet_filling() {
             return false;
         }
-        let Some(filling) = self.servers.filling.last_mut() else {
+        let Some(mut filling) = self.servers.filling.pop() else {
             return false;
         };
-        let from = filling.stops.start();
-        let stop = match filling.stops.next() {
-            Next::Stop(stop) => stop,
-            Next::End(at) => {
-                self.servers.filling.pop();
-                at..at
-            }
-        };
-        self.come_to(stop, from);
+        filling.wait(self.strays(&filling));
+        let wholes = filling.wholes();
+        if let Some(ends) = filling.next() {
+            self.come_to(&ends, &wholes, false);
+        } else {
+            let places = filling.current();
+            self.servers.filling.push(filling);
+            self.come_to(&places, &wholes, true);
+        }
         true
     }
 
@@ -177,84 +201,132 @@ impl Editor {
         if !self.snippet_filling() {
             return false;
         }
-        let Some(filling) = self.servers.filling.last_mut() else {
+        let Some(mut filling) = self.servers.filling.pop() else {
             return false;
         };
-        let (from, before) = (filling.stops.start(), filling.stops.previous());
-        let first = filling.stops.current();
-        let stop = match before {
-            None if self.servers.filling.len() > 1 => {
-                self.servers.filling.pop();
-                from..from
-            }
-            None => first,
-            Some(stop) => stop,
-        };
-        self.come_to(stop, from);
+        filling.wait(self.strays(&filling));
+        let wholes = filling.wholes();
+        if filling.previous() || self.servers.filling.is_empty() {
+            let places = filling.current();
+            self.servers.filling.push(filling);
+            self.come_to(&places, &wholes, true);
+        } else {
+            let starts: Vec<_> = (wholes.iter())
+                .map(|whole| whole.start..whole.start)
+                .collect();
+            self.come_to(&starts, &wholes, false);
+        }
         true
     }
 
-    /// Ends filling in the snippet and those around it, their text and the cursor as they are, and hides the region.
-    /// False with none to fill in.
+    /// Ends filling in the snippet and those around it, their text and the cursors as they are but one
+    /// in each copy, and hides the region. False with none to fill in.
     pub fn snippet_quit(&mut self) -> bool {
         if !self.snippet_filling() {
             return false;
         }
-        self.servers.filling.clear();
+        let fillings = std::mem::take(&mut self.servers.filling);
+        self.come_back(&fillings);
         let window = self.current_mut().0;
         window.selections.set_mark_active(MarkActive::Inactive);
         true
     }
 
-    /// After a command: a snippet ends once the cursor is out of it.
+    /// Leaves one cursor in each copy of the outermost of `fillings`, which are over, and puts back
+    /// those that waited.
+    fn come_back(&mut self, fillings: &[Filling]) {
+        let Some(outer) = fillings.first() else {
+            return;
+        };
+        let (window, buffer) = self.current_mut();
+        let selections = &mut window.selections;
+        let primary = *selections.primary();
+        let in_primary = outer.copy_at(primary.cursor);
+        let mut kept = vec![primary];
+        let mut before = None;
+        for selection in selections.iter().filter(|one| **one != primary) {
+            let copy = outer.copy_at(selection.cursor);
+            if copy.is_none() || (copy != in_primary && copy != before) {
+                kept.push(*selection);
+            }
+            before = copy;
+        }
+        let waiting = fillings.iter().flat_map(|filling| &filling.waiting);
+        kept.extend(waiting.map(|&cursor| Selection::at(cursor)));
+        if kept.len() != 1 || selections.len() != 1 {
+            let display = buffer.display();
+            selections.put(kept, 0);
+            clip_selections(selections, &display, &[], false, None);
+        }
+    }
+
+    /// After a command: a snippet ends once no cursor is in it, and so does a copy of it. The cursors
+    /// that waited come back if the others are where the copies end.
     pub fn follow_snippet(&mut self) {
         let in_front = |filling| self.snippet_in_front(filling);
         if !self.servers.filling.last().is_some_and(in_front) {
             return;
         }
-        let cursor = self.window().selections.primary().cursor;
-        while (self.servers.filling.last()).is_some_and(|filling| !filling.stops.holds(cursor)) {
-            self.servers.filling.pop();
+        let mut fillings = std::mem::take(&mut self.servers.filling);
+        let mut cursors: Vec<usize> = Vec::new();
+        cursors.extend(self.window().selections.iter().map(|one| one.cursor));
+        while let Some(filling) = fillings.last_mut() {
+            let ends = filling.are_ends(&cursors);
+            if filling.keep_at(&cursors) {
+                break;
+            }
+            let over = fillings.pop();
+            if ends && fillings.is_empty() {
+                self.come_back(over.as_slice());
+            }
         }
-        let Some(filling) = self.servers.filling.last() else {
-            return;
-        };
-        let selections = &self.window().selections;
-        let selected = selections.mark_active().is_active()
-            && selections.primary().range() == filling.stops.current();
-        if let Some(filling) = self.servers.filling.last_mut() {
-            filling.untouched &= selected;
+        // Each copy of an inner one is in a copy of those around it.
+        let around = fillings.len().saturating_sub(1);
+        fillings[..around].iter_mut().for_each(|filling| {
+            filling.keep_at(&cursors);
+        });
+        if let Some(filling) = fillings.last_mut() {
+            let selections = &self.window().selections;
+            filling.untouched &= selections.mark_active().is_active()
+                && (selections.iter().map(Selection::range)).eq(filling.current());
             filling.hidden = false;
         }
+        self.servers.filling = fillings;
     }
 
     /// Whether `selection`, of the selected window, is a stop's text as the cursor came to it, which
     /// a typed character replaces, an opener too.
     pub(in crate::editor) fn is_untouched_stop(&self, selection: &Selection) -> bool {
         (self.servers.filling.last()).is_some_and(|filling| {
-            filling.untouched
-                && self.snippet_in_front(filling)
-                && filling.stops.current() == selection.range()
+            filling.untouched && self.snippet_in_front(filling) && filling.is_at(&selection.range())
         })
     }
 
-    /// Puts the selected window's one cursor at the end of `stop`, with its text selected if it has
-    /// any.
-    fn show_stop(&mut self, stop: Range<usize>) {
+    /// Puts a cursor of the selected window at the end of each of `places`, ascending, with its text
+    /// selected if it has any, and nowhere else. The primary is the first in the one of `wholes` it was in.
+    fn show_places(&mut self, places: &[Range<usize>], wholes: &[Range<usize>]) {
         let (window, buffer) = self.current_mut();
         let display = buffer.display();
         let selections = &mut window.selections;
-        selections.set_mark_active(MarkActive::Inactive);
-        selections.keep_primary();
-        selections.update(|selection| {
-            selection.move_to(stop.end);
-            if !stop.is_empty() {
-                selection.mark = Some(stop.start);
-            }
-            Ok::<(), ()>(())
+        let before = *selections.primary();
+        let copy = wholes.partition_point(|whole| whole.start <= before.cursor);
+        let from = wholes
+            .get(copy.saturating_sub(1))
+            .map_or(0, |whole| whole.start);
+        let primary = places.partition_point(|place| place.start < from);
+        let primary = primary.min(places.len().saturating_sub(1));
+        let selected = !places.iter().all(Range::is_empty);
+        let put = places.iter().enumerate().map(|(index, place)| Selection {
+            mark: if !place.is_empty() {
+                Some(place.start)
+            } else {
+                before.mark.filter(|_| index == primary && !selected)
+            },
+            ..Selection::at(place.end)
         });
+        selections.set_mark_active(MarkActive::Inactive);
+        selections.put(put.collect(), primary);
         clip_selections(selections, &display, &[], false, None);
-        let selected = !stop.is_empty();
         if selected {
             selections.set_mark_active(MarkActive::Shifted);
         }
@@ -275,15 +347,8 @@ impl Editor {
             return;
         }
         for edits in steps {
-            let ended = fillings.iter_mut().position(|filling| {
-                let Some(touched) = filling.stops.follow(edits) else {
-                    return true;
-                };
-                filling.untouched &= !touched;
-                filling.hidden = filling.untouched;
-                false
-            });
-            if let Some(ended) = ended {
+            let moves = stops::Moves::new(edits);
+            if let Some(ended) = (fillings.iter_mut()).position(|one| !one.follow(&moves, edits)) {
                 fillings.truncate(ended);
             }
         }
@@ -296,8 +361,12 @@ impl Editor {
             return;
         };
         if filling.hidden && self.snippet_in_front(filling) {
-            let stop = filling.stops.current();
-            self.show_stop(stop);
+            let strays = self.strays(filling);
+            let (places, wholes) = (filling.current(), filling.wholes());
+            if let Some(filling) = self.servers.filling.last_mut() {
+                filling.wait(strays);
+            }
+            self.show_places(&places, &wholes);
         }
     }
 

@@ -3,25 +3,28 @@
 //!
 //! Must not depend on: `command` or `keymap`, or the host's servers, threads or I/O.
 //!
-//! - A snippet goes in whole, to be filled in, at one cursor, by the popup's own keys and a click.
-//! - Its name alone goes in with several cursors, where its opener follows already, inside a
-//!   stop of a snippet being filled in, and by a key not the popup's own, after which the typing goes
+//! - A snippet goes in whole, to be filled in, by the popup's own keys and a click, at each cursor
+//!   that has the word.
+//! - Its name alone goes in where its opener follows one of those already, too deep inside other
+//!   snippets being filled in, at too many cursors, and by a key not the popup's own, after which the typing goes
 //!   on. So does a function's after a C or C++ `&` that takes its address ([`super::named`]).
 //! - While a snippet is filled in, `TAB` on an item that would change nothing goes on to the next
 //!   stop (ADR 0379).
 //! - Its lines after the first go in with the indentation of where it goes ([`super::lines`]).
 //! - The closer after its last stop is one that typing it steps over (ADR 0218).
 
+use std::collections::BTreeMap;
 use std::ops::Range;
 
 use super::super::super::Editor;
+use super::super::snippet::{Copy, fills_at};
 use super::extra::covered_after;
-use super::lines::indented;
-use super::text::text_of;
+use super::lines::{INDENTED_BYTES_MAX, Places, indented};
+use super::text::{text_is, text_of};
 use super::{CompletionPopup, CompletionPopupKind, others_with_word};
 use crate::buffer::{Buffer, BufferId, ContentId, EditError, Replacement};
 use crate::rope::Rope;
-use crate::selection::SelectionSet;
+use crate::selection::{OffsetEdit, SelectionSet, follow_ranges};
 
 /// What an item inserts, its stops if it is a snippet, and the range it replaces as places in the
 /// offsets the popup follows.
@@ -133,7 +136,7 @@ impl Editor {
         let typed = (self.servers.popup.as_ref())
             .filter(|_| self.snippet_filling())
             .and_then(|popup| self.typed_already(popup));
-        let Some((item, range)) = typed else {
+        let Some((item, ranges)) = typed else {
             return self.completion_popup_insert();
         };
         let Some(popup) = self.servers.popup.take() else {
@@ -141,42 +144,46 @@ impl Editor {
         };
         let (window, buffer) = self.current();
         let (began, before) = (Some(buffer.undo_mark()), window.selections.clone());
-        let text = text_of(buffer.text(), range.clone());
         // Its edits besides its own, such as an added `use` line, may still come.
-        let edit = Replacement { range, text: &text };
-        self.note_inserted(&popup, item, (began, before), covered_after(&[edit]));
+        self.note_inserted(&popup, item, (began, before), ranges);
         self.free_on_the_worker(Box::new(popup));
         self.snippet_next();
         Ok(())
     }
 
     /// The selected item of `popup` and what it would replace, if all it would put in is there
-    /// already: at the one cursor, with no edits besides its own known.
-    fn typed_already(&self, popup: &CompletionPopup) -> Option<(usize, Range<usize>)> {
+    /// already: at every cursor, with no edits besides its own known.
+    fn typed_already(&self, popup: &CompletionPopup) -> Option<(usize, Vec<Range<usize>>)> {
         let item = popup.matched.selected_item()?;
         let insert = popup.inserts.get(item)?;
         let (window, buffer) = self.current();
-        let one = window.selections.len() == 1;
         let extra = popup.extras.get(item).is_some_and(Option::is_some);
-        let (_, range) = self.replaced(popup, insert)?;
-        let (new, fills) = self.going_in(insert, Part::Whole, &range);
-        let same = one && !extra && !fills && text_of(buffer.text(), range.clone()) == new;
-        same.then_some((item, range))
+        let ranges = self.replaced(popup, insert)?;
+        let (new, fills) = self.going_in(insert, Part::Whole, &ranges);
+        let same = ranges.len() == window.selections.len()
+            && !extra
+            && !fills
+            && (ranges.iter()).all(|range| text_is(buffer.text(), range.clone(), new));
+        same.then_some((item, ranges))
     }
 
-    /// Where the word `popup` completes starts, and what `insert` replaces at the primary cursor.
+    /// What `insert` replaces: at the primary cursor first, and the word at each other cursor that has
+    /// the same one before it, ascending.
     pub(super) fn replaced(
         &self,
         popup: &CompletionPopup,
         insert: &Insert,
-    ) -> Option<(usize, Range<usize>)> {
-        let cursor = self.window().selections.primary().cursor;
+    ) -> Option<Vec<Range<usize>>> {
+        let (window, buffer) = self.current();
+        let cursor = window.selections.primary().cursor;
         let at = |place: usize| popup.followed.get(place).copied();
         let (ident, start) = (at(popup.ident)?, at(popup.start)?);
         let range = (insert.range)
             .and_then(|(from, to)| Some((at(from)?, at(to)?)))
             .map_or(start..cursor, |(from, to)| from..to.max(cursor));
-        Some((ident, range))
+        let word = text_of(buffer.text(), ident..cursor);
+        let others = others_with_word(buffer.text(), &window.selections, &word);
+        Some(std::iter::once(range).chain(others).collect())
     }
 
     /// Inserts `part` of the popup's selected item, and closes it.
@@ -188,28 +195,61 @@ impl Editor {
         result
     }
 
-    /// The text of `insert` that goes in over `range`, and whether it is a snippet to fill in there.
+    /// The text of `insert` that goes in over each of `ranges`, and whether it is a snippet to fill in
+    /// there. It is the same at all of them, so that they stay alike as they are typed in.
     pub(super) fn going_in<'a>(
         &self,
         insert: &'a Insert,
         part: Part,
-        range: &Range<usize>,
+        ranges: &[Range<usize>],
     ) -> (&'a str, bool) {
-        let (window, buffer) = self.current();
-        let alone = window.selections.len() > 1
-            || insert.opened_by(char_at(buffer.text(), range.end))
-            || (part == Part::Name && insert.has_name())
-            || (insert.kind == CompletionPopupKind::Function && self.takes_address(range.start))
-            || (insert.fills() && self.nests_too_deep(range));
         if insert.stops.is_empty() {
-            (&insert.text, false)
-        } else if alone {
+            return (&insert.text, false);
+        }
+        let text = self.current().1.text();
+        let function = insert.kind == CompletionPopupKind::Function;
+        let too_many = || {
+            !fills_at(&insert.stops, ranges.len())
+                || ranges.iter().any(|range| self.nests_too_deep(range))
+        };
+        let alone = (part == Part::Name && insert.has_name())
+            || (insert.fills() && too_many())
+            || (ranges.iter()).any(|range| {
+                insert.opened_by(char_at(text, range.end))
+                    || (function && self.takes_address(range.start))
+            });
+        if alone {
             (insert.name(), false)
         } else if part == Part::Shown {
             (insert.shown(), false)
         } else {
             (&insert.text, insert.fills())
         }
+    }
+
+    /// The text of `insert` with its lines indented as where it goes, at each of `ranges`, with its
+    /// stops: an index into the texts for each. One line, or all more than a bound, goes in as it is.
+    fn lines_at(
+        &self,
+        insert: &Insert,
+        ranges: &[Range<usize>],
+    ) -> (Vec<(String, Places)>, Vec<Option<usize>>) {
+        let bytes = insert.text.len().saturating_mul(ranges.len());
+        if insert.as_is || !insert.text.contains('\n') || bytes > INDENTED_BYTES_MAX {
+            return (Vec::new(), vec![None; ranges.len()]);
+        }
+        let mut texts = Vec::new();
+        // Many cursors are often at one column.
+        let mut known: BTreeMap<usize, Option<usize>> = BTreeMap::new();
+        let at = (ranges.iter()).map(|range| {
+            let indentation = self.indentation_at(range.start);
+            *known.entry(indentation.0).or_insert_with(|| {
+                texts.push(indented(&insert.text, &insert.stops, indentation)?);
+                Some(texts.len() - 1)
+            })
+        });
+        let at = at.collect();
+        (texts, at)
     }
 
     fn insert_selected(
@@ -219,29 +259,27 @@ impl Editor {
     ) -> Result<(), Option<EditError>> {
         let item = popup.matched.selected_item().ok_or(None)?;
         let insert = popup.inserts.get(item).ok_or(None)?;
-        let (window, buffer) = self.current();
-        let text = buffer.text();
-        let cursor = window.selections.primary().cursor;
-        let (ident, range) = self.replaced(popup, insert).ok_or(None)?;
-        let (new, fills) = self.going_in(insert, part, &range);
-        // The lines of a whole item, indented as where it goes.
-        let lines = (!insert.as_is && new.len() == insert.text.len())
-            .then(|| indented(new, &insert.stops, self.indentation_at(range.start)))
-            .flatten();
-        let (new, stops) = match &lines {
+        let ranges = self.replaced(popup, insert).ok_or(None)?;
+        let (new, fills) = self.going_in(insert, part, &ranges);
+        let (texts, at) = if new.len() == insert.text.len() {
+            self.lines_at(insert, &ranges)
+        } else {
+            (Vec::new(), vec![None; ranges.len()])
+        };
+        let gone_in = |at: &Option<usize>| match at.and_then(|at| texts.get(at)) {
             Some((text, stops)) => (text.as_str(), &stops[..]),
             None => (new, &insert.stops[..]),
         };
-        let mut edits = vec![Replacement { range, text: new }];
-        let word = text_of(text, ident..cursor);
-        edits.extend(
-            others_with_word(text, &window.selections, &word)
-                .map(|range| Replacement { range, text: new }),
-        );
-        let id = window.buffer();
-        let main: Vec<Range<usize>> = edits.iter().map(|edit| edit.range.clone()).collect();
+        let mut edits: Vec<Replacement<'_>> = (ranges.iter().zip(&at))
+            .map(|(range, at)| Replacement {
+                range: range.clone(),
+                text: gone_in(at).0,
+            })
+            .collect();
+        let stops: Vec<_> = at.iter().map(|at| gone_in(at).1).collect();
+        let id = self.window().buffer();
         let extra = popup.extras.get(item).and_then(Option::as_ref);
-        let Some(extra) = self.extras_now(extra, &main) else {
+        let Some(extra) = self.extras_now(extra, &ranges) else {
             return Err(None);
         };
         let began = self.buffer(id).map(Buffer::undo_mark);
@@ -260,8 +298,8 @@ impl Editor {
             self.went_in(
                 (popup, item),
                 (began, before),
-                (&edits, main.len()),
-                fills.then_some(stops),
+                (&edits, ranges.len()),
+                fills.then_some(&stops[..]),
             );
         }
         if apart {
@@ -271,54 +309,45 @@ impl Editor {
     }
 
     /// After `edits`, the first `own` of them its own, put in `popup`'s item `item`: what it leaves to
-    /// do, with the snippet in `filled` started.
+    /// do, with the snippet started whose stops in each of its own are `filled`.
     fn went_in(
         &mut self,
         (popup, item): (&CompletionPopup, usize),
         from: (Option<(ContentId, u64)>, SelectionSet),
         (edits, own): (&[Replacement<'_>], usize),
-        filled: Option<&[Vec<Range<usize>>]>,
+        filled: Option<&[&[Vec<Range<usize>>]]>,
     ) {
         let id = self.window().buffer();
         self.record_chosen(id, popup, item);
         self.say_extra_changed(id, edits, own);
         let mut covered = covered_after(edits);
-        if let (Some(stops), Some(whole), Some(edit)) =
-            (filled, covered.first().cloned(), edits.first())
-        {
-            let len = |editor: &Self| editor.current().1.text().len();
-            let before = len(self);
-            self.fill_in(whole.clone(), edit.text, stops);
-            // The first stop's line may have got its indentation.
-            let more = len(self).cast_signed() - before.cast_signed();
-            for range in &mut covered {
-                if range.start >= whole.end {
-                    range.start = range.start.saturating_add_signed(more);
-                }
-                if range.end >= whole.end {
-                    range.end = range.end.saturating_add_signed(more);
-                }
-            }
+        if let Some(stops) = filled {
+            let copies: Vec<Copy<'_>> = (covered.iter().cloned())
+                .zip(stops.iter().copied())
+                .collect();
+            // The first stop's lines may get their indentation.
+            let blanks = self.fill_in(&copies, edits);
+            covered.sort_by_key(|range| (range.start, range.end));
+            follow_ranges(&mut covered, &blanks);
         }
         self.note_inserted(popup, item, from, covered);
     }
 
-    /// Starts filling in the snippet `text`, which went in over `whole`. The closer right after its
-    /// last stop but the end becomes one to step over.
-    fn fill_in(&mut self, whole: Range<usize>, text: &str, stops: &[Vec<Range<usize>>]) {
-        let stops: Vec<Range<usize>> = (stops.iter())
-            .filter_map(|places| places.first().cloned())
-            .collect();
-        let last = (stops.iter().map(|stop| stop.end))
-            .filter(|&end| matches!(text.as_bytes().get(end), Some(b')' | b']' | b'}')))
-            .max();
-        let start = whole.start;
-        let id = self.window().buffer();
-        // First, as the first stop's line may get its indentation.
-        if let Some(last) = last {
-            self.brought_closers.add(id, &[start + last]);
-        }
-        self.start_snippet(whole, &stops);
+    /// Starts filling in the snippet that went in as `copies` by the first of `edits`. The closer right
+    /// after the last place of its stops but the end becomes one to step over. Returns the indentation
+    /// it put in at blank lines.
+    fn fill_in(&mut self, copies: &[Copy<'_>], edits: &[Replacement<'_>]) -> Vec<OffsetEdit> {
+        let closer = |((whole, stops), edit): (&Copy<'_>, &Replacement<'_>)| {
+            let closes =
+                |&end: &usize| matches!(edit.text.as_bytes().get(end), Some(b')' | b']' | b'}'));
+            let ends = stops.iter().flatten().map(|place| place.end);
+            ends.filter(closes).max().map(|end| whole.start + end)
+        };
+        let mut closers: Vec<usize> = copies.iter().zip(edits).filter_map(closer).collect();
+        closers.sort_unstable();
+        // First, as they follow the indentation.
+        self.brought_closers.add(self.window().buffer(), &closers);
+        self.start_snippet(copies)
     }
 
     /// Records that the person chose `popup`'s item `item`, which went into the buffer `id`,
@@ -334,5 +363,7 @@ impl Editor {
     }
 }
 
+#[cfg(test)]
+mod several_tests;
 #[cfg(test)]
 pub(super) mod tests;

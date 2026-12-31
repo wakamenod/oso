@@ -1,6 +1,6 @@
 # 0379. Snippets in completion
 
-- Status: Accepted (the author, 2026-12-30). Steps 1 to 3 are built, and of step 4 a call inside a call.
+- Status: Accepted (the author, 2026-12-30). Steps 1 to 4 are built.
 - Date: 2026-12-30
 
 ## Context
@@ -203,4 +203,17 @@ Until 2b, only the stop the cursor was at showed.
 - **Undoing the inner call** gives the word typed back to the argument around it, which goes on. Redoing it puts back its text, with no
   stops of its own.
 - **The frame** is around the arguments not yet reached of every call in the stack.
-- **Still to come:** mirrors and several cursors.
+
+### Step 4b: several cursors, and mirrors (2026-12-31)
+
+- **With several cursors** the item goes in with its stops at each one that has the word before it (the author, 2026-12-31). Each has a
+  copy, and a stop has a cursor at each of its places in all of them, so that one argument is typed in all copies at once. Its lines
+  are indented as the line they go in at.
+- **A cursor with another word before it** gets nothing and waits. It comes back where the copies end, by `TAB` or a typed closer, and
+  with `C-g`. If the others go elsewhere, it does not.
+- **The name goes in alone at all of them** where it does at one, as before a `(` or after a `&`, so that the copies stay alike.
+- **A stop that a server gives more than once** has a cursor at each place. One that touches another place of its stop stays as text, as
+  their cursors would meet. The end has one place, so there is one cursor after each copy. `C-g` leaves one in each.
+- **A copy ends alone** when no cursor is in it or an edit cuts its stops, and a mirror that an edit cuts is dropped if its stop has another.
+- **At most 16,000 places** in all copies, such as 1000 cursors in a call with 15 arguments, and at most 1000 cursors at a stop, as a window
+  has. Past either, the name goes in alone. Measured at 1000 cursors: a key takes about 0.5 ms more than in plain text, and up to 2 ms at the bound; at 100, 0.03 and 0.14 ms.

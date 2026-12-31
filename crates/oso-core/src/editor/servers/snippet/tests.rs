@@ -11,11 +11,17 @@ use crate::frame::{CellRect, FrameSize, Way};
 use crate::selection::{MarkActive, SelectionSet};
 use crate::window::Screen;
 
+/// Starts the snippet that covers `whole`, with a place for each of `stops`.
+fn start(editor: &mut Editor, whole: std::ops::Range<usize>, stops: &[std::ops::Range<usize>]) {
+    let stops: Vec<_> = (stops.iter()).map(|stop| vec![stop.clone()]).collect();
+    editor.start_snippet(&[(whole, &stops)]);
+}
+
 /// An editor whose text is `// x` and a line with `add(aa, bb)` in it, being filled in.
 fn filling() -> Editor {
     let mut editor = Editor::with_buffer(Buffer::from_text("a.c", "// x\n  add(aa, bb);\n"));
     editor.current_mut().0.selections = SelectionSet::new(18);
-    editor.start_snippet(7..18, &[4..6, 8..10, 11..11]);
+    start(&mut editor, 7..18, &[4..6, 8..10, 11..11]);
     editor
 }
 
@@ -62,7 +68,7 @@ fn each_stop_is_selected_in_turn_and_the_end_has_the_cursor_alone() {
 fn an_end_inside_the_text_takes_the_cursor_and_leaves_nothing_to_fill_in() {
     let mut editor = Editor::with_buffer(Buffer::from_text("a.py", "f()"));
     editor.current_mut().0.selections = SelectionSet::new(3);
-    editor.start_snippet(0..3, std::slice::from_ref(&(2..2)));
+    start(&mut editor, 0..3, std::slice::from_ref(&(2..2)));
     assert_eq!(cursor(&editor), 2);
     assert!(!editor.snippet_filling());
 }
@@ -133,7 +139,7 @@ fn it_waits_while_another_window_is_in_front() {
 #[test]
 fn another_takes_its_place() {
     let mut editor = filling();
-    editor.start_snippet(0..4, &[3..4, 4..4]);
+    start(&mut editor, 0..4, &[3..4, 4..4]);
     assert_eq!(selected(&editor).as_deref(), Some("x"));
     assert!(editor.snippet_next());
     assert_eq!(cursor(&editor), 4);
@@ -165,7 +171,7 @@ fn the_stops_not_yet_reached_have_cells_and_the_others_none() {
     });
     editor.current_mut().0.selections = SelectionSet::new(22);
     // `add(aa, 日, )`, with an empty stop before the closer.
-    editor.start_snippet(7..21, &[4..6, 8..11, 13..13, 14..14]);
+    start(&mut editor, 7..21, &[4..6, 8..11, 13..13, 14..14]);
     let cells = |column, columns| CellRect {
         row: 1,
         column,
@@ -210,7 +216,7 @@ fn its_debug_says_nothing_of_its_text() {
 fn nested() -> Editor {
     let mut editor = filling();
     put(&mut editor, 11..13, "tw(x, y)");
-    editor.start_snippet(11..19, &[3..4, 6..7, 8..8]);
+    start(&mut editor, 11..19, &[3..4, 6..7, 8..8]);
     editor
 }
 
@@ -257,7 +263,7 @@ fn each_ends_where_the_cursor_leaves_it_and_c_g_ends_both() {
 fn one_that_goes_in_elsewhere_takes_the_place_of_them_all() {
     let mut editor = nested();
     // Over the second argument, which is not where the cursor is.
-    editor.start_snippet(21..23, &[0..1, 2..2]);
+    start(&mut editor, 21..23, &[0..1, 2..2]);
     assert_eq!(selected(&editor).as_deref(), Some("b"));
     editor.snippet_next();
     assert!(!editor.snippet_filling());
@@ -287,7 +293,7 @@ proptest! {
         let mut editor = nested();
         for (start, taken, put_in) in edits {
             let mut alone: Vec<_> = (editor.servers.filling.iter())
-                .map(|filling| Some(filling.stops.clone()))
+                .map(|filling| Some(filling.copies[0].clone()))
                 .collect();
             let len = editor.current().1.text().len();
             let start = start.min(len);
@@ -299,7 +305,7 @@ proptest! {
             };
             for stops in &mut alone {
                 *stops = stops.take().and_then(|mut stops| {
-                    stops.follow(&[edit]).map(|_| stops)
+                    stops.follow(&super::stops::Moves::new(&[edit])).map(|_| stops)
                 });
             }
             let text = "z".repeat(put_in);
@@ -309,12 +315,12 @@ proptest! {
             put(&mut editor, range, &text);
             let left: Vec<_> = alone.into_iter().map_while(|stops| stops).collect();
             let kept: Vec<_> = (editor.servers.filling.iter())
-                .map(|filling| filling.stops.clone())
+                .map(|filling| filling.copies[0].clone())
                 .collect();
             prop_assert_eq!(&kept, &left);
             if let [outer, inner] = &kept[..] {
-                let (stop, first) = (outer.current(), inner.current());
-                prop_assert!(stop.start <= inner.start() && first.end <= stop.end);
+                let (stop, first) = (outer.current().next().unwrap(), inner.current().next().unwrap());
+                prop_assert!(stop.start <= inner.whole().start && first.end <= stop.end);
             }
         }
     }

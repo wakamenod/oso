@@ -2,129 +2,182 @@
 //!
 //! Must not depend on: `Editor`, `command` or `keymap`; it works on offsets alone.
 //!
-//! - Text put in at the edge of the stop the cursor is at goes in that stop, and in those around it
+//! - A stop has a place, or several where the snippet gives it more than once: mirrors, a cursor at
+//!   each. With several cursors each has a copy of the snippet, with [`Stops`] of its own.
+//! - Text put in at the edge of a place the cursor is at goes in that place, and in those around it
 //!   that end there too.
 //!   At the edge of any other it stays outside, so that an argument typed is not in the next one.
-//! - An edit that takes a stop whole, but not the current one, drops it. One that takes a part of
-//!   a stop with text outside it ends the snippet, as where the stops are is then a guess.
-//! - An edit costs a search for each stop, of which there are at most [`MAX_STOPS`], and one pass
-//!   over the edits.
+//! - An edit that takes a place whole, but not of the current stop, drops it. One that takes a part
+//!   of a place with text outside it drops it too if its stop has another, and else ends the
+//!   snippet, as where the stops are is then a guess.
+//! - An edit costs a search for each place, of which a copy has at most [`MAX_PLACES`], and one pass
+//!   over the edits for all copies.
 
 use std::ops::Range;
 
 use crate::selection::OffsetEdit;
 use crate::sum_tree::Bias;
 
-/// The most stops kept, the last one with them: more than a server's snippet is read with.
-pub(super) const MAX_STOPS: usize = 128;
+/// The most places of a copy's stops, the end with them; mirrors past it stay as text. More than the
+/// stops that a server's snippet is read with.
+pub(super) const MAX_PLACES: usize = 128;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-struct Stop {
+struct Place {
     range: Range<usize>,
-    /// Its place among the stops in the text's order.
+    /// The stop it is of.
+    stop: usize,
+    /// Its place among the others in the text's order.
     rank: usize,
-    /// The stops around it, a bit for each.
+    /// The places around it, a bit for each.
     around: u128,
     /// An edit took it.
     gone: bool,
 }
 
-/// The stops of one snippet in a buffer, and the one the cursor is at.
+/// The stops of one copy of a snippet in a buffer, and the one the cursor is at.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Stops {
     whole: Range<usize>,
-    /// In the order the cursor goes to them. The last is where the snippet ends.
-    stops: Vec<Stop>,
+    /// By stop, in the order the cursor goes to them, and then in the text's. The last stop is where
+    /// the snippet ends.
+    places: Vec<Place>,
+    /// The last stop.
+    last: usize,
     at: usize,
 }
 
 /// Where [`Stops::next`] leads.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Next {
-    /// To this stop, with others or its own text to go on from.
-    Stop(Range<usize>),
+    /// To the stop now current, with others or its own text to go on from.
+    Stop,
     /// Here, where the snippet ends.
     End(usize),
 }
 
+/// How many places `stops` take in each copy at most, and how many the stop with the most has.
+pub(super) fn places(stops: &[Vec<Range<usize>>]) -> (usize, usize) {
+    let all: usize = stops.iter().map(Vec::len).sum();
+    let most = stops.iter().map(Vec::len).max().unwrap_or(0);
+    (all.min(MAX_PLACES), most.min(MAX_PLACES))
+}
+
+/// The places of `stops` that are kept, each with its stop: the first of every stop, and its mirrors
+/// while there is room, but not one that touches another of its stop, as their cursors would meet.
+/// The snippet ends at one place.
+fn kept(stops: &[Vec<Range<usize>>]) -> Option<Vec<(usize, Range<usize>)>> {
+    let last = stops.len().checked_sub(1)?;
+    let mut room = MAX_PLACES.checked_sub(stops.len())?;
+    let mut kept: Vec<(usize, Range<usize>)> = Vec::new();
+    for (stop, places) in stops.iter().enumerate() {
+        let from = kept.len();
+        kept.push((stop, places.first()?.clone()));
+        for place in places.iter().skip(1).filter(|_| stop != last) {
+            let apart = |(_, other): &(usize, Range<usize>)| {
+                place.end < other.start || other.end < place.start
+            };
+            if room > 0 && kept[from..].iter().all(apart) {
+                kept.push((stop, place.clone()));
+                room -= 1;
+            }
+        }
+        kept[from..].sort_by_key(|(_, place)| place.start);
+    }
+    Some(kept)
+}
+
 impl Stops {
-    /// `stops`, ranges in a snippet's text, once that text covers `whole`, with the first of them
-    /// the current one. `None` with none, too many, or one outside the text.
-    pub(super) fn new(whole: Range<usize>, stops: &[Range<usize>]) -> Option<Self> {
-        let inside = |stop: &Range<usize>| stop.start <= stop.end && stop.end <= whole.len();
-        if stops.is_empty() || stops.len() > MAX_STOPS || !stops.iter().all(inside) {
+    /// `stops`, each its places in a snippet's text, once that text covers `whole`, with the first of
+    /// them the current one. `None` with none, too many, or a place outside the text.
+    pub(super) fn new(whole: Range<usize>, stops: &[Vec<Range<usize>>]) -> Option<Self> {
+        let inside = |place: &Range<usize>| place.start <= place.end && place.end <= whole.len();
+        if !stops.iter().flatten().all(inside) {
             return None;
         }
-        let mut order: Vec<usize> = (0..stops.len()).collect();
-        order.sort_by_key(|&index| (stops[index].start, stops[index].end, index));
-        let mut ranks = vec![0; stops.len()];
+        let kept = kept(stops)?;
+        let mut order: Vec<usize> = (0..kept.len()).collect();
+        order.sort_by_key(|&index| (kept[index].1.start, kept[index].1.end, index));
+        let mut ranks = vec![0; kept.len()];
         for (rank, index) in order.into_iter().enumerate() {
             ranks[index] = rank;
         }
-        let kept = (stops.iter().enumerate())
-            .map(|(index, stop)| Stop {
-                range: whole.start + stop.start..whole.start + stop.end,
+        let places = (kept.iter().enumerate())
+            .map(|(index, (stop, place))| Place {
+                range: whole.start + place.start..whole.start + place.end,
+                stop: *stop,
                 rank: ranks[index],
-                around: (stops.iter().enumerate())
-                    .filter(|&(outer, range)| holds((outer, range), (index, stop)))
+                around: (kept.iter().enumerate())
+                    .filter(|&(outer, (_, range))| holds((outer, range), (index, place)))
                     .fold(0, |around, (outer, _)| around | 1 << outer),
                 gone: false,
             })
             .collect();
         Some(Self {
             whole,
-            stops: kept,
+            places,
+            last: stops.len() - 1,
             at: 0,
         })
     }
 
-    /// The stop the cursor is at.
-    pub(super) fn current(&self) -> Range<usize> {
-        self.stops[self.at].range.clone()
+    /// The places of `stop` that are left.
+    fn of(&self, stop: usize) -> impl Iterator<Item = &Place> {
+        let from = self.places.partition_point(|place| place.stop < stop);
+        (self.places[from..].iter())
+            .take_while(move |place| place.stop == stop)
+            .filter(|place| !place.gone)
     }
 
-    /// Where the snippet's text starts.
-    pub(super) fn start(&self) -> usize {
-        self.whole.start
+    /// The places of the stop the cursor is at, in the text's order.
+    pub(super) fn current(&self) -> impl Iterator<Item = Range<usize>> {
+        self.of(self.at).map(|place| place.range.clone())
+    }
+
+    /// The snippet's text.
+    pub(super) fn whole(&self) -> Range<usize> {
+        self.whole.clone()
     }
 
     /// The blanks put in before the current stop, an empty one, are not in it.
     pub(super) fn leave_blanks(&mut self) {
-        let current = &mut self.stops[self.at].range;
-        current.start = current.end;
+        for place in self.places.iter_mut().filter(|place| place.stop == self.at) {
+            place.range.start = place.range.end;
+        }
     }
 
-    /// Whether the last stop is the current one.
-    pub(super) fn at_last(&self) -> bool {
-        self.at + 1 == self.stops.len()
+    /// Whether the cursor is where the snippet ends, with no text there to go over.
+    pub(super) fn is_over(&self) -> bool {
+        self.at == self.last && self.current().all(|place| place.is_empty())
     }
 
     /// Whether a cursor at `offset` is still in the snippet: past its last character only while the
     /// current stop goes on there.
     pub(super) fn holds(&self, offset: usize) -> bool {
-        self.whole.start <= offset && (offset < self.whole.end || offset <= self.current().end)
+        self.whole.start <= offset
+            && (offset < self.whole.end || self.current().any(|place| offset <= place.end))
     }
 
     /// The stops not yet reached, as they are in the text, each a part of its own: one with text
     /// that the current one or one before it has too is left out, as its frame would cross theirs,
     /// and so is an empty end after all of the text, which is no place to type in (ADR 0379).
     pub(super) fn ahead(&self) -> Vec<Range<usize>> {
-        let current = self.current();
-        let last = self.stops.len() - 1;
-        let mut ahead: Vec<Range<usize>> = (self.stops.iter().enumerate())
-            .skip(self.at + 1)
-            .filter(|(_, stop)| !stop.gone)
-            .map(|(index, stop)| (index, stop.range.clone()))
-            .filter(|(index, stop)| *index != last || *stop != (self.whole.end..self.whole.end))
-            .map(|(_, stop)| stop)
-            .filter(|stop| stop.end <= current.start || current.end <= stop.start)
+        let end = self.whole.end..self.whole.end;
+        let from = self.places.partition_point(|place| place.stop <= self.at);
+        let mut ahead: Vec<Range<usize>> = (self.places[from..].iter())
+            .filter(|place| !place.gone && (place.stop != self.last || place.range != end))
+            .map(|place| place.range.clone())
+            .filter(|place| {
+                self.current()
+                    .all(|current| place.end <= current.start || current.end <= place.start)
+            })
             .collect();
-        ahead.sort_by_key(|stop| (stop.start, stop.end));
+        ahead.sort_by_key(|place| (place.start, place.end));
         let mut end = 0;
-        ahead.retain(|stop| {
-            let apart = stop.start >= end;
+        ahead.retain(|place| {
+            let apart = place.start >= end;
             if apart {
-                end = stop.end;
+                end = place.end;
             }
             apart
         });
@@ -133,84 +186,89 @@ impl Stops {
 
     /// Goes to the next stop, or to where the snippet ends.
     pub(super) fn next(&mut self) -> Next {
-        if self.at_last() {
-            return Next::End(self.current().end);
+        if self.at < self.last {
+            self.at = (self.at + 1..self.last)
+                .find(|&stop| self.of(stop).next().is_some())
+                .unwrap_or(self.last);
+            if !self.is_over() {
+                return Next::Stop;
+            }
         }
-        let last = self.stops.len() - 1;
-        self.at = (self.at + 1..last)
-            .find(|&index| !self.stops[index].gone)
-            .unwrap_or(last);
-        let stop = &self.stops[self.at];
-        if self.at < last {
-            Next::Stop(stop.range.clone())
-        } else if stop.gone {
-            Next::End(self.whole.end)
-        } else if stop.range.is_empty() {
-            Next::End(stop.range.end)
-        } else {
-            Next::Stop(stop.range.clone())
-        }
+        Next::End(
+            self.current()
+                .last()
+                .map_or(self.whole.end, |place| place.end),
+        )
     }
 
-    /// Goes to the stop before; with none, stays, and gives `None`.
-    pub(super) fn previous(&mut self) -> Option<Range<usize>> {
-        self.at = (0..self.at).rfind(|&index| !self.stops[index].gone)?;
-        Some(self.current())
+    /// Goes to the stop before. False with none, and then it stays.
+    pub(super) fn previous(&mut self) -> bool {
+        let before = (0..self.at).rfind(|&stop| self.of(stop).next().is_some());
+        self.at = before.unwrap_or(self.at);
+        before.is_some()
     }
 
-    /// Moves the stops through `edits`, sorted, apart and in the offsets before them. Says
-    /// whether one touched the current stop, or `None` if the snippet ends.
-    pub(super) fn follow(&mut self, edits: &[OffsetEdit]) -> Option<bool> {
-        let moves = Moves::new(edits);
-        let current = self.stops[self.at].clone();
+    /// Moves the stops through the edits of `moves`. Says whether one touched the current stop, or
+    /// `None` if the snippet ends.
+    pub(super) fn follow(&mut self, moves: &Moves<'_>) -> Option<bool> {
         if moves.cuts(&self.whole) {
             return None;
         }
-        for (index, stop) in self.stops.iter_mut().enumerate() {
-            let grows = index == self.at || current.around >> index & 1 == 1;
-            if stop.gone {
+        let current: Vec<Place> = self.of(self.at).cloned().collect();
+        let around = current.iter().fold(0, |all, place| all | place.around);
+        let mut cut = Vec::new();
+        for (index, place) in self.places.iter_mut().enumerate() {
+            let grows = place.stop == self.at || around >> index & 1 == 1;
+            if place.gone {
                 continue;
             }
-            if !grows && moves.takes(&stop.range) {
-                stop.gone = true;
+            if !grows && moves.takes(&place.range) {
+                place.gone = true;
                 continue;
             }
-            if moves.cuts(&stop.range) {
-                return None;
+            if moves.cuts(&place.range) {
+                place.gone = true;
+                cut.push(place.stop);
+                continue;
             }
             let (start, end) = if grows {
-                at_edges(&stop.range, &current.range)
-            } else if !stop.range.is_empty() {
+                at_edges(&place.range, &current)
+            } else if !place.range.is_empty() {
                 (Bias::Right, Bias::Left)
-            } else if stop.rank > current.rank && stop.range.start == current.range.end {
+            } else if (current.iter())
+                .any(|one| place.rank > one.rank && place.range.start == one.range.end)
+            {
                 // What is typed in the current stop goes before an empty one just after it.
                 (Bias::Right, Bias::Right)
             } else {
                 (Bias::Left, Bias::Left)
             };
-            stop.range = moves.of(stop.range.start, start)..moves.of(stop.range.end, end);
+            place.range = moves.of(place.range.start, start)..moves.of(place.range.end, end);
         }
-        let (start, end) = at_edges(&self.whole, &current.range);
+        if cut.iter().any(|&stop| self.of(stop).next().is_none()) {
+            return None;
+        }
+        let (start, end) = at_edges(&self.whole, &current);
         let whole = moves.of(self.whole.start, start)..moves.of(self.whole.end, end);
         // An empty stop at an end of the whole is not left outside by text put in there.
-        for stop in self.stops.iter_mut().filter(|stop| !stop.gone) {
-            stop.range.start = stop.range.start.clamp(whole.start, whole.end);
-            stop.range.end = stop.range.end.clamp(whole.start, whole.end);
+        for place in self.places.iter_mut().filter(|place| !place.gone) {
+            place.range.start = place.range.start.clamp(whole.start, whole.end);
+            place.range.end = place.range.end.clamp(whole.start, whole.end);
         }
         self.whole = whole;
-        Some(moves.touches(&current.range))
+        Some(current.iter().any(|place| moves.touches(&place.range)))
     }
 }
 
-/// How the ends of `range`, the current stop's or one around it, take text put in at them: in `range`
-/// only where the current stop reaches that end too.
-fn at_edges(range: &Range<usize>, current: &Range<usize>) -> (Bias, Bias) {
-    let start = if range.start == current.start {
+/// How the ends of `range`, a place of the current stop or one around it, take text put in at them:
+/// in `range` only where one of `current`, the current stop's places, reaches that end too.
+fn at_edges(range: &Range<usize>, current: &[Place]) -> (Bias, Bias) {
+    let start = if current.iter().any(|one| range.start == one.range.start) {
         Bias::Left
     } else {
         Bias::Right
     };
-    let end = if range.end == current.end {
+    let end = if current.iter().any(|one| range.end == one.range.end) {
         Bias::Right
     } else {
         Bias::Left
@@ -218,7 +276,7 @@ fn at_edges(range: &Range<usize>, current: &Range<usize>) -> (Bias, Bias) {
     (start, end)
 }
 
-/// Whether the stop `outer` is around `inner`, each with its place in the order: an empty one is
+/// Whether the place `outer` is around `inner`, each with its place in the order: an empty one is
 /// around none, and an empty one at another's edge is outside it.
 fn holds(
     (outer_at, outer): (usize, &Range<usize>),
@@ -234,15 +292,15 @@ fn holds(
     covers && (outer != inner || outer_at < inner_at)
 }
 
-/// Edits, with what those before each add to an offset.
-struct Moves<'a> {
+/// Edits, sorted, apart and in the offsets before them, with what those before each add to an offset.
+pub(super) struct Moves<'a> {
     edits: &'a [OffsetEdit],
     /// How far the edits before each one move what is after them, and at the end all of them.
     shifts: Vec<isize>,
 }
 
 impl<'a> Moves<'a> {
-    fn new(edits: &'a [OffsetEdit]) -> Self {
+    pub(super) fn new(edits: &'a [OffsetEdit]) -> Self {
         let mut shift = 0isize;
         let mut shifts = Vec::with_capacity(edits.len() + 1);
         shifts.push(0);

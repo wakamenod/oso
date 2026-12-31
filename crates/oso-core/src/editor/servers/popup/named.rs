@@ -36,9 +36,9 @@ impl Editor {
         insert
             .filter(|insert| insert.has_name())
             .is_some_and(|insert| {
-                self.replaced(popup, insert).is_some_and(|(_, range)| {
-                    let whole = self.going_in(insert, Part::Whole, &range).0;
-                    whole != self.going_in(insert, Part::Name, &range).0
+                self.replaced(popup, insert).is_some_and(|ranges| {
+                    let whole = self.going_in(insert, Part::Whole, &ranges).0;
+                    whole != self.going_in(insert, Part::Name, &ranges).0
                 })
             })
     }
