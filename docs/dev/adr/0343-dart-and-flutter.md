@@ -785,7 +785,8 @@ and errors (7c), arguments and what agents read (7d), the menu and `pub get` (7e
   `Reloaded app in 320 ms. Tests not run: lib/b.dart is not saved`, or after a failed reload its failure first. In a narrow window
   the file loses its directories first. If there is still no room, only why the tests did not run is said, or only the
   failure. The header says `flutter: iPhone 17  tests on save  run 0:42`, and keeps each failure: `flutter: reload failed
-  tests on save  ✗ 2 failed`.
+  tests on save  ✗ 2 failed`, whichever fails first (2027-01-01): where the log takes the window of the tests' output, the
+  header says their failure again.
 - **What an agent wrote on disk** runs in the app at the person's next save there: accepted (the author,
   2026-12-31), and in `security.md`.
 - **A refusal of the tool's** is said by its first line that is not blank, whether it comes as an error or as an
