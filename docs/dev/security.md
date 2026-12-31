@@ -751,7 +751,7 @@ features beyond the browser (T11).
   - **Opening an OCaml file also runs the project's compile-time programs** (ppx), by command lines that stand in `_build`. A `_build` that came with a project, as in an archive, is trusted with it.
     When tried, the server built nothing and tried no network.
   - An agent that can write in a trusted project can write all of these, as it can a build script.
-  - It gets the base variables, and none that names the libraries of another switch.
+  - It gets the base variables, and none that names the libraries of another switch. In a worktree under a name such as `.claude` it also gets `DUNE_ROOT`, the project's own path, so that dune reads that build and not the main repository's.
   - **What oso ends:** stopping the server, untrusting the project and leaving oso end the server's group, with dune and a compile-time program that hangs. When oso crashes or is killed it can end nothing: the system
     closes the server's input, and the server ends with what it started. If a compile-time program hangs then, the server, dune and that program go on until it ends.
 - jdtls ([ADR 0356](adr/0356-java.md)), Java's server, starts for a trusted project alone, as every server

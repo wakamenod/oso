@@ -892,7 +892,8 @@ its own, as a server is for one version of the compiler. Before you trust an OCa
 - **The server does not build.** Until the first `dune build` it marks the project's other modules as unbound. After a build it
   sees what changed at your next edit.
 - **`.ocamlinit` and scripts** with no `.ml` in their name get no server.
-- **A worktree** has a switch only if you make one there. Without one it gets the server on `PATH`.
+- **A worktree** has a switch only if you make one there. Without one it gets the server on `PATH`. In one that lies in `.claude/worktrees` of its
+  repository, build with `dune build --root .`: a plain `dune build` goes to the main repository and fails, though the server advises it.
 
 If the server answers nothing any more, a compile-time program may be hanging: put the code right, then `M-x lsp-restart`.
 `M-x lsp-format-buffer` needs a `.ocamlformat` in the project. If that asks for another version of `ocamlformat` than you have, the

@@ -214,7 +214,8 @@ fn an_opam_file_has_its_indentation_fields_and_comments() {
 }
 
 /// ADR 0378, step 4: the project's own server starts with its directory first in its `PATH`, and again
-/// so at a restart. It asks by name for a `dune` that stands beside it and nowhere else.
+/// so at a restart. It asks by name for a `dune` that stands beside it and nowhere else. In a directory that
+/// dune would pass over from a project above, it is told its root.
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
 fn the_switch_s_server_finds_what_stands_beside_it() {
@@ -232,7 +233,7 @@ fn the_switch_s_server_finds_what_stands_beside_it() {
     let config = scratch.write("conf/config.toml", b"");
     let fake = super::harness::bin(env!("CARGO_BIN_EXE_fake-lsp-server"));
     let server = format!(
-        "#!/bin/sh\noso-made-up-dune >&2\nexec {fake:?} {:?}\n",
+        "#!/bin/sh\noso-made-up-dune >&2\necho \"dune's root: ${{DUNE_ROOT-its own}}.\" >&2\nexec {fake:?} {:?}\n",
         script.to_str().unwrap()
     );
     for (name, body) in [
@@ -264,4 +265,19 @@ fn the_switch_s_server_finds_what_stands_beside_it() {
 
     app.send_keys("M-x l s p - r e s t a r t RET");
     lsp_log_with(&mut app, "tide.ml", "the switch's own dune", 2);
+    lsp_log_with(&mut app, "tide.ml", "dune's root: its own.", 2);
+
+    // A project above it that would leave this one out: looked at again at each start.
+    scratch.write("dune-project", b"");
+    let hidden = scratch.path().join(".worktrees/proj-ml");
+    std::fs::create_dir(scratch.path().join(".worktrees")).unwrap();
+    drop(app);
+    std::fs::rename(&root, &hidden).unwrap();
+    std::fs::write(hidden.join("dune-project"), "").unwrap();
+    std::fs::write(&record, record_line(&hidden)).unwrap();
+    let file = hidden.join("tide.ml");
+    let mut app = App::start_with_file_config_and_env(&file, scratch.path(), &config, &[]);
+    app.wait_until_ready();
+    let told = format!("dune's root: {}.", hidden.display());
+    lsp_log_with(&mut app, "tide.ml", &told, 1);
 }

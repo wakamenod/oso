@@ -92,6 +92,8 @@ pub struct Entry {
     /// In a worktree with no `.venv` it is given the main repository's, by `VIRTUAL_ENV`
     /// (ADR 0347), unless `env` names that variable. Only a built-in entry has it.
     pub main_venv: bool,
+    /// It asks `dune` of a project, which is told its root where it would take one above it (ADR 0378).
+    pub asks_dune: bool,
     /// oso gives it a directory for its data, one for each root, kept so (ADR 0356). Only a
     /// built-in entry has it.
     pub keeps_data: Option<Keeps>,

@@ -24,10 +24,12 @@ use serde_json::{Map, Value};
 
 use crate::config::{AlsoIn, Helper, InProject, WhenThere};
 
+mod dune;
 mod switch;
 mod venv;
 mod xcode;
 
+pub(super) use dune::dune_root;
 pub(super) use venv::main_venv;
 pub(in crate::app) use venv::{has_venv, interpreter, of_package};
 #[cfg(target_os = "macos")]
