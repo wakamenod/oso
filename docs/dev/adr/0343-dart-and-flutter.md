@@ -681,7 +681,7 @@ disk and what agents read. `M-&`'s buffers stay withheld (ADR 0261).
 - **`C-u M-x flutter-forget`** clears every package without a question (the author, 2026-12-23).
 - **Windows:** `flutter` is a script there, which oso does not start (ADR 0138); the prompt says so.
 - **`fake-flutter`** is a binary of dev builds only, as the fake `je` is. No test runs a real SDK.
-- **Not tried with a real SDK yet:** that waits for the author.
+- **Tried with a real SDK** for iOS simulators alone (2026-12-29 and 2026-12-31; ADR 0357, step 6).
 
 ### Step 7: running an app
 
@@ -710,7 +710,8 @@ and errors (7c), arguments and what agents read (7d), the menu and `pub get` (7e
     2026-12-23).
   - **The log** is cleaned as `M-&`'s output is: controls and bidi characters are taken out. A
     message oso does not know is passed over.
-  - **Not tried with a real SDK yet:** that waits for the author.
+  - **Tried once with a real SDK** on an iOS simulator (2026-12-31; ADR 0357, step 6): run and quit
+    worked. The reload of 7c is still untried.
 - **7c:** `flutter-hot-reload`, `flutter-hot-restart` and, in the log, `flutter-visit-place`,
   `flutter-next-place` and `flutter-previous-place`; `FlutterState` (public).
   - **One reload at a time,** and none before `app.started`, while the app stops, or when `app.start`
