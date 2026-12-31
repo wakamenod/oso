@@ -36,7 +36,7 @@ const YELLOW: [u8; 3] = [255, 255, 0];
 
 /// What `simctl` answers: one iPhone that is on, yellow stills, and pastes, whose text goes into
 /// `pasted` (step 4).
-const SIMCTL: &str = r#"#!/bin/sh
+pub(super) const SIMCTL: &str = r#"#!/bin/sh
 at=${0%/*}
 echo "$2" >> "$at/calls"
 [ "$1" = simctl ] || echo "$*" >> "$at/turns"

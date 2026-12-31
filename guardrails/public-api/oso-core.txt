@@ -2662,6 +2662,19 @@ impl core::fmt::Debug for oso_core::editor::DebugStep
 pub fn oso_core::editor::DebugStep::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::DebugStep
 impl core::marker::StructuralPartialEq for oso_core::editor::DebugStep
+pub enum oso_core::editor::DeviceAnswer
+pub oso_core::editor::DeviceAnswer::Another
+pub oso_core::editor::DeviceAnswer::Lend(oso_core::editor::DeviceLent)
+pub oso_core::editor::DeviceAnswer::Refuse
+impl core::clone::Clone for oso_core::editor::DeviceAnswer
+pub fn oso_core::editor::DeviceAnswer::clone(&self) -> oso_core::editor::DeviceAnswer
+impl core::cmp::Eq for oso_core::editor::DeviceAnswer
+impl core::cmp::PartialEq for oso_core::editor::DeviceAnswer
+pub fn oso_core::editor::DeviceAnswer::eq(&self, &oso_core::editor::DeviceAnswer) -> bool
+impl core::fmt::Debug for oso_core::editor::DeviceAnswer
+pub fn oso_core::editor::DeviceAnswer::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::editor::DeviceAnswer
+impl core::marker::StructuralPartialEq for oso_core::editor::DeviceAnswer
 pub enum oso_core::editor::DeviceLent
 pub oso_core::editor::DeviceLent::Act
 pub oso_core::editor::DeviceLent::Look
@@ -2675,6 +2688,8 @@ pub fn oso_core::editor::DeviceLent::fmt(&self, &mut core::fmt::Formatter<'_>) -
 impl core::marker::Copy for oso_core::editor::DeviceLent
 impl core::marker::StructuralPartialEq for oso_core::editor::DeviceLent
 pub enum oso_core::editor::DeviceRequest
+pub oso_core::editor::DeviceRequest::AnswerAsk(oso_core::editor::DeviceAnswer)
+pub oso_core::editor::DeviceRequest::AskAbout(alloc::string::String)
 pub oso_core::editor::DeviceRequest::Choose(alloc::string::String)
 pub oso_core::editor::DeviceRequest::ConfirmLend(oso_core::editor::DeviceLent)
 pub oso_core::editor::DeviceRequest::ConfirmShutDown

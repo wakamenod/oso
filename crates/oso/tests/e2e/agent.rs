@@ -588,7 +588,7 @@ fn oso_mcp_drives_the_editor_once_the_person_lets_it_in() {
         "no response to the notification: {output}"
     );
     assert_eq!(responses[0]["result"]["serverInfo"]["name"], "oso");
-    // On a Mac two more, `device_look` and `device_act` (ADR 0357).
+    // On a Mac three more, `device_look` and `device_act` (ADR 0357) and `device_ask` (ADR 0382).
     // The editor's 11, `diagnostics` (ADR 0138, step 11), `screenshot` (ADR 0259), `screen`
     // (ADR 0294) and `outline` (ADR 0350) among them, the session tools of
     // ADR 0121 step 6a, ADR 0136's space_status, ADR 0127's draft_set, ADR 0151's
@@ -600,7 +600,7 @@ fn oso_mcp_drives_the_editor_once_the_person_lets_it_in() {
     // that is not its caller's is refused.
     assert_eq!(
         responses[1]["result"]["tools"].as_array().unwrap().len(),
-        34 + 2 * usize::from(cfg!(target_os = "macos"))
+        34 + 3 * usize::from(cfg!(target_os = "macos"))
     );
     // The person typed `y` just now, so the agent waits; either way nothing ran unasked.
     let looked = &responses[2];

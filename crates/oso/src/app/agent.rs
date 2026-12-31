@@ -363,11 +363,11 @@ impl App {
             }
             Op::Cancel => self.cancel_agents_question(connection),
             #[cfg(not(target_os = "macos"))]
-            Op::DeviceLook(_) | Op::DeviceAct(_) => {
+            Op::DeviceLook(_) | Op::DeviceAct(_) | Op::DeviceAsk(_) => {
                 Err("this oso shows no devices: it is not on a Mac".into())
             }
             #[cfg(target_os = "macos")]
-            Op::DeviceLook(_) | Op::DeviceAct(_) => Err("not here".into()),
+            Op::DeviceLook(_) | Op::DeviceAct(_) | Op::DeviceAsk(_) => Err("not here".into()),
             // Answered where they come in, as they reply later.
             Op::Text(_)
             | Op::Diagnostics(_)

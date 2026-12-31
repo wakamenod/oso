@@ -30,6 +30,7 @@ use worker::{Job, Told, Worker};
 
 mod act;
 mod asked;
+mod asking;
 mod call;
 mod carried;
 mod choose;
@@ -83,6 +84,7 @@ pub(in crate::app) struct Devices {
     keys: keys::Keys,
     hints: hints::Hints,
     lending: lending::Lending,
+    asking: asking::Asking,
     looks: look::Looks,
     acts: act::Acts,
     pasting: Option<paste::Pasting>,
@@ -172,6 +174,8 @@ impl App {
                 DeviceRequest::EndLoan(buffer) => self.stop_lending_device(buffer),
                 DeviceRequest::LendTo(row) => self.device_borrower_chosen(&row),
                 DeviceRequest::ConfirmLend(lent) => self.device_lend_confirmed(lent),
+                DeviceRequest::AnswerAsk(answer) => self.device_ask_answered(answer),
+                DeviceRequest::AskAbout(row) => self.device_ask_about(&row),
                 DeviceRequest::Key { buffer, key } => self.typed_at_device(buffer, key.0),
                 DeviceRequest::Paste { buffer, paste } => self.paste_to_device(buffer, paste),
                 DeviceRequest::SavePicture { buffer, path } => self.save_picture(buffer, path),
@@ -201,6 +205,7 @@ impl App {
             self.note_devices();
         }
         self.settle_device_loans();
+        self.settle_device_ask();
         let waits = self.devices.shown.iter().any(|shown| shown.boot.is_some());
         (self.editor).set_device_waits(waits || self.waits_for_simulator());
     }
@@ -403,7 +408,11 @@ impl App {
                 }
             }
             Told::Answer(number, answer) => return self.device_look_answered(number, answer),
-            Told::Listed(simulators, emulators) => self.devices_listed(simulators, emulators),
+            Told::Listed(simulators, emulators) => {
+                let came = simulators.is_ok();
+                self.devices_listed(simulators, emulators);
+                self.device_ask_listed(came);
+            }
             Told::TurnedOn(id, process) => match self.devices.of_id(&id) {
                 Some(shown) => (shown.turned_on, shown.process) = (true, process),
                 // Its buffer was killed meanwhile: it is asked about as any other.

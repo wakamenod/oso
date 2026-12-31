@@ -73,7 +73,7 @@ pub(super) fn listed_tools() -> Vec<&'static str> {
             "browser_close",
         ]),
         if super::super::device_tools::DEVICES {
-            vec!["device_act"]
+            vec!["device_ask", "device_act"]
         } else {
             Vec::new()
         },

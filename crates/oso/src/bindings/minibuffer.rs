@@ -47,6 +47,8 @@ pub const KEYED: &[(&str, &str)] = &[
     ("y", "answer-key"),
     ("n", "answer-key"),
     ("A", "answer-key"),
+    // Another device, in an agent's question for one (ADR 0382).
+    ("d", "answer-key"),
     ("!", "answer-key"),
     (".", "answer-key"),
     ("q", "answer-key"),

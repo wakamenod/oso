@@ -25,6 +25,8 @@ mod defun;
 mod dev_tools;
 #[cfg(target_os = "macos")]
 pub(crate) mod device;
+#[cfg(target_os = "macos")]
+pub(crate) mod device_ask;
 pub(crate) mod device_keys;
 mod dictation;
 mod diff;
@@ -182,6 +184,8 @@ const TABLES: &[&[Command]] = &[
     dev_tools::COMMANDS,
     #[cfg(target_os = "macos")]
     device::COMMANDS,
+    #[cfg(target_os = "macos")]
+    device_ask::COMMANDS,
     dictation::COMMANDS,
     diff::COMMANDS,
     dired::COMMANDS,
@@ -712,7 +716,11 @@ mod tests {
         "flutter-visit-place",
         // `simctl`, which turns a simulator on and off and shows what is on it, a picture of it
         // written where the person says, its home and lock buttons, its turn, the person's keys
-        // and kills, and lending it to an agent (ADR 0357).
+        // and kills, and lending it to an agent (ADR 0357), also one that asks (ADR 0382).
+        #[cfg(target_os = "macos")]
+        "device-ask-another",
+        #[cfg(target_os = "macos")]
+        "device-ask-answer",
         #[cfg(target_os = "macos")]
         "device-choose",
         #[cfg(target_os = "macos")]

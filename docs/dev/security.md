@@ -1189,10 +1189,10 @@ features beyond the browser (T11).
   log or `*Messages*`. It gets the base variables, the Flutter, Android, Java, Ruby and Xcode ones ADR
   0343 names, `SSH_AUTH_SOCK`, and those the person names in `[flutter] env`. An answer that may be
   secret is not given to it.
-- `xcrun simctl` ([ADR 0357](adr/0357-a-device-pane.md)), on macOS only, starts only for the person's
+- `xcrun simctl` ([ADR 0357](adr/0357-a-device-pane.md)), on macOS only, starts only for the list of an agent's `device_ask` (ADR 0382), for the person's
   device commands (`Reach::Person`), for their `flutter-select-device` and `flutter-run`, and for the stills of a device they opened, while a window shows it
   and oso has the focus, also after a restart. It runs as `/usr/bin/xcrun`, with no shell, at the root
-  directory, with the base variables and `DEVELOPER_DIR`. No project, file or agent starts it.
+  directory, with the base variables and `DEVELOPER_DIR`. No project or file starts it, and an agent only by that ask.
   For the two Flutter commands (step 6) it starts only in a trusted project, after `flutter daemon` has told of iOS
   simulators: for the list, and to turn on the one the person chose, or the one kept for the package or named in
   their configuration. The trust is checked again before the app runs. It is asked for
@@ -1219,7 +1219,7 @@ features beyond the browser (T11).
   a picture to a new file the person names, never over one or through a link.
 - A device's live picture ([ADR 0357](adr/0357-a-device-pane.md), step 2) comes from a helper of oso's, a
   process of its own, which `oso-device` starts and speaks to. oso looks for it only beside its own
-  executable, where links lead, and starts it only for a device whose buffer the person opened, while a
+  executable, where links lead, and starts it only for a device whose buffer the person opened, or let an agent open, while a
   window shows it and oso's window is not covered or minimised, also after a restart. No project or file
   starts it, and an agent only by a look at a device lent to it, for that look and at most 10 s. It gets the
   device's UDID, the path of the Xcode that `DEVELOPER_DIR` or `xcode-select`
@@ -1299,16 +1299,18 @@ features beyond the browser (T11).
   the search tap at once if they name one thing (the author, 2026-12-29), so an early letter can press what the
   person has not seen. The screen can also change between that last look and the tap. oso writes no setting in
   the device, and asking turned none of its accessibility settings on, tried once on one kind of phone.
-- **Lending a device** (ADR 0357, step 7) is the person's alone: `device-lend`, `Reach::Person`, after a `y` to a
+- **Lending a device** (ADR 0357, step 7) is the person's alone, by their answer to an agent's ask or by `device-lend`, `Reach::Person`, after a `y` to a
   question that names the agent and the device, cleaned, and says that it sees all the device shows, accounts signed
   in there and what is typed there included, also while its window is not shown, and what `A` gives beside it. The
   question drops keys in its first 500 ms, is not asked if the window would cut it, and at the `y` oso looks again
   whether the agent is connected and the device live. The loan is of one device to one connection, which has one at a
   time. It ends when the person ends it, the buffer is killed, the device goes off, the agent leaves, the channel
   stops, and at a restart. Each loan and its end is a row in `*Device log*`, withheld from agents, with the agent's
-  name, the device's, and nothing of what it shows. An agent cannot ask for a loan.
-- **An agent asks for a device** ([ADR 0382](adr/0382-an-agent-asks-for-a-device.md)). **Decided, not built yet:** until its
-  steps are, no agent can ask, and what is said here of `simctl`, the live picture and lending holds as it stands.
+  name, the device's, and nothing of what it shows. An agent can ask for a loan, as under "An agent asks for a device",
+  and only the person's answer makes one.
+- **An agent asks for a device** ([ADR 0382](adr/0382-an-agent-asks-for-a-device.md)). Built for a simulator that is on
+  and a session whose space is in front. **Not built yet:** the boot, a session elsewhere, and the rule that lets two tools run
+  unasked. Until they are, an ask for a device that is off, and one from a session elsewhere, is refused with no question.
   - `device_ask` is for a session that oso hosts, its connection proven, and for no agent from outside oso. The person gets one
     question. It names the session and the device, cleaned, with no word of the agent's, and says what a loan lets the agent
     see and do, accounts signed in there and what is typed there included. `y` lends the device to look, `A` to act as well,
@@ -1324,6 +1326,8 @@ features beyond the browser (T11).
     after a question, and an agent shuts none down.
   - **After `n` that session gets no question again,** for no device, until the person lends it one by hand. A session has at
     most 5 such questions an hour, and one waits at a time. Both are kept by session and not by connection, in memory only.
+  - **The question's label is withheld from agents,** as after `d` it names a device that the person chose. `state` and `screen` say
+    that an agent's question waits, and not what it asks. `*Device log*`, which has the names, is withheld whole.
   - **What an agent learns:** no list of devices. A name or a UDID that does not exist and one lent to another agent get the same
     words, `No free simulator has that name`. After a yes it gets the device's name, system and UDID.
   - **`device_ask` and `device_look` run without a question of the agent's own program,** by a rule that oso passes to each session it

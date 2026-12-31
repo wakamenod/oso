@@ -44,6 +44,8 @@ mod answer;
 mod archive;
 mod asks;
 mod close;
+#[cfg(target_os = "macos")]
+mod device;
 mod drivers;
 mod finish;
 mod gone;
@@ -569,6 +571,10 @@ impl App {
 
     /// Whether another agent's question waits for the person, or one of this tool's.
     fn agent_question_waits(&self) -> bool {
+        #[cfg(target_os = "macos")]
+        if self.device_ask_waits() {
+            return true;
+        }
         self.hosting.tools.question.is_some() || self.agent_asks() || self.finish_waits_on_agent()
     }
 

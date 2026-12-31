@@ -13,8 +13,7 @@ use super::agent::{Agent, let_in};
 use super::agent_picture::picture;
 use super::device::{Flow, RED, gone};
 
-pub(super) const NOT_LENT: &str =
-    "No device is lent to you. The person lends one with M-x device-lend";
+pub(super) const NOT_LENT: &str = "No device is lent to you. The person lends one with M-x device-lend, or ask for one with device_ask";
 /// Longer than it takes until a look may follow two others.
 const PACE: Duration = Duration::from_millis(1100);
 
