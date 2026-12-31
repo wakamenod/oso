@@ -696,8 +696,10 @@ impl App {
     /// a program oso started, such as a fake `claude`: how fast the states came, when each
     /// terminal first showed and first had text, how it stands, the scratch directory's
     /// executables and when each was written, the instance's processes and the load. And which
-    /// buffer is current, and each prompt as the state gives it, its rows too, or that the state
-    /// withholds it. Otherwise names counts and states only, never a terminal's text, and the
+    /// buffer is current, the header's text, the echo area's and what each window shows, and each
+    /// prompt as the state gives it, its rows too, or that the state
+    /// withholds it. Otherwise names counts and states only, never a terminal's text, nor a buffer's
+    /// but for what the echo area quotes of it, and the
     /// scratch directory, the temporary one and the home as `<scratch>`, `<temp>` and `~`.
     fn timeout_report(&self, state: &Value, started: Instant, watch: &Watch) -> String {
         use std::fmt::Write as _;
@@ -720,6 +722,7 @@ impl App {
             tidy(&buffer["name"].to_string()),
             buffer["secret"],
         );
+        let _ = write!(report, "{}", tidy(&shown_report(state)));
         for prompt in state["prompts"].as_array().into_iter().flatten() {
             let _ = writeln!(report, "{}", tidy(&prompt_report(prompt)));
         }
@@ -1676,6 +1679,38 @@ fn scratch_of(cwd: &Path) -> Option<&Path> {
     })
 }
 
+/// What `state` has of the selected window's header and of the echo area, or that it withholds them, and the
+/// buffer that each window shows, a line each: by its name, or by its number where it is one of oso's own, as a
+/// run's output or a log is, which the state does not name.
+fn shown_report(state: &Value) -> String {
+    let mut report = String::new();
+    for (what, key) in [("header", "modeline"), ("echo area", "echo")] {
+        let said = match &state[key] {
+            Value::Null => "withheld".to_owned(),
+            said => said.to_string(),
+        };
+        report.push_str(&format!("{what}: {said}\n"));
+    }
+    for window in state["windows"].as_array().into_iter().flatten() {
+        let shown = (state["buffers"].as_array().into_iter().flatten())
+            .find(|buffer| buffer["id"] == window["buffer"])
+            .map_or_else(
+                || format!("oso's own buffer {}", window["buffer"]),
+                |buffer| buffer["name"].to_string(),
+            );
+        let selected = if window["selected"] == true {
+            ", selected"
+        } else {
+            ""
+        };
+        report.push_str(&format!(
+            "window {}: {shown}, {} rows of {} columns{selected}\n",
+            window["id"], window["rows"], window["columns"],
+        ));
+    }
+    report
+}
+
 /// What a wait that timed out says of `prompt`. One that was open, or opened, while a buffer
 /// that may hold secrets or a file not judged yet was shown has no label in the state for as
 /// long as it is open (ADR 0076), and no rows to wait for.
@@ -1924,4 +1959,32 @@ fn a_failed_flow_keeps_its_last_screenshots_in_order() {
     );
     assert_eq!(copy_screenshots(&root, "none", &[]).unwrap(), None);
     assert!(!root.join("none").exists(), "no directory for none");
+}
+
+#[test]
+fn a_timeout_says_the_header_the_echo_area_and_what_each_window_shows() {
+    let mut state = json!({
+        "modeline": "-- a.rs  1:0  run 0:42",
+        "echo": "",
+        "text": { "rows": ["text of the buffer"] },
+        "buffers": [{ "id": 1, "name": "a.rs" }],
+        "windows": [
+            { "id": 1, "buffer": 1, "selected": true, "rows": 16, "columns": 100 },
+            { "id": 2, "buffer": 7, "selected": false, "rows": 15, "columns": 100 },
+        ],
+    });
+    let windows = "window 1: \"a.rs\", 16 rows of 100 columns, selected\n\
+         window 2: oso's own buffer 7, 15 rows of 100 columns\n";
+    assert_eq!(
+        shown_report(&state),
+        format!("header: \"-- a.rs  1:0  run 0:42\"\necho area: \"\"\n{windows}")
+    );
+    // As the state is while a buffer that may hold a secret shows, or a line that agents are not told stands.
+    for key in ["modeline", "echo"] {
+        state.as_object_mut().unwrap().remove(key);
+    }
+    assert_eq!(
+        shown_report(&state),
+        format!("header: withheld\necho area: withheld\n{windows}")
+    );
 }
