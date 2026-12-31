@@ -265,15 +265,15 @@ fn a_composer_shown_again_has_a_light_go_round_once() {
         "a window that comes has none"
     );
     let mut last = first[0];
-    for at in [20, 60, 100, 160] {
+    for at in [20, 200, 500, 880] {
         let (lights, due) = lit(&mut motion, shown + ms(at), &[(one, false), (other, false)]);
         assert!(lights[0] > last && due, "{at}: {lights:?}");
         last = lights[0];
     }
-    let rest = lit(&mut motion, shown + ms(180), &[(one, false)]);
+    let rest = lit(&mut motion, shown + ms(900), &[(one, false)]);
     assert_eq!(rest, (vec![None], false), "round");
     assert_eq!(
-        lit(&mut motion, shown + ms(400), &[(one, false)]),
+        lit(&mut motion, shown + ms(1200), &[(one, false)]),
         (vec![None], false)
     );
 }
@@ -307,4 +307,33 @@ fn a_composer_hidden_for_a_moment_or_with_motion_off_has_no_light() {
             assert!(!motion.end_frame(start + ms(at + 1020), false));
         }
     }
+}
+
+/// Hidden in the middle of its light and shown again: at once, it has none, not the rest of the first;
+/// later, a new one from the start.
+#[test]
+fn a_composer_hidden_as_its_light_runs_has_a_new_one_or_none() {
+    let (mut motion, start, [one, _]) = (Motion::default(), Instant::now(), two());
+    lit(&mut motion, start, &[(one, true)]);
+    let shown = start + ms(1000);
+    let first = lit(&mut motion, shown, &[(one, false)]).0;
+    assert!(lit(&mut motion, shown + ms(400), &[(one, false)]).0 > first);
+    let none = (vec![None], false);
+    assert_eq!(
+        lit(&mut motion, shown + ms(420), &[(one, true)]),
+        none,
+        "it hides at once"
+    );
+    assert_eq!(
+        lit(&mut motion, shown + ms(500), &[(one, false)]),
+        none,
+        "back at once"
+    );
+    assert_eq!(lit(&mut motion, shown + ms(520), &[(one, false)]), none);
+    lit(&mut motion, shown + ms(540), &[(one, true)]);
+    assert_eq!(
+        lit(&mut motion, shown + ms(740), &[(one, false)]),
+        (first, true),
+        "from the start"
+    );
 }

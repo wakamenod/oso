@@ -23,6 +23,7 @@ struct Instance {
     // The outline's width, the shadow's offset down and its sigma, and how far the whole box
     // is faded (ADR 0299). A sigma below 0 is a light on the outline, which has no shadow: how far
     // round its head is, and in the offset's place how long its tail, in lengths of the outline.
+    // The outline's color is then the light's front's, and the shadow's, of alpha 0, its tail's.
     @location(5) params: vec4<f32>,
     // The quad, cut to its pane on the CPU: x0, y0, x1, y1.
     @location(6) bounds: vec4<f32>,
@@ -134,6 +135,11 @@ fn along_edge(p: vec2<f32>, half: vec2<f32>, r: f32) -> f32 {
     return s / (2.0 * (w + h) + 4.0 * arc);
 }
 
+// How much of a light's color is its tail's, `behind` its head: its front keeps a color of its own.
+fn tail_at(behind: f32) -> f32 {
+    return smoothstep(0.012, 0.05, behind);
+}
+
 // How bright a light is `behind` its head, whose tail is `tail` long.
 fn light_at(behind: f32, tail: f32) -> f32 {
     let left = 1.0 - behind / tail;
@@ -150,13 +156,16 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let inside = clamp(0.5 - d, 0.0, 1.0);
     let ring = clamp(0.5 - (d - width), 0.0, 1.0) - inside;
     let fill = in.fill.a * inside;
+    var edge = in.outline.rgb;
     var line = in.outline.a * select(0.0, ring, width > 0.0);
     if in.params.z < 0.0 && line > 0.0 {
         let corner = min(in.radii.z, min(half.x, half.y));
         let place = along_edge(in.point - center, half, corner);
-        line *= light_at(-in.params.z - place, in.params.y);
+        let behind = -in.params.z - place;
+        line *= light_at(behind, in.params.y);
+        edge = mix(edge, in.shadow.rgb, tail_at(behind));
     }
-    let front = vec4<f32>(in.fill.rgb * fill + in.outline.rgb * line, fill + line);
+    let front = vec4<f32>(in.fill.rgb * fill + edge * line, fill + line);
     var back = 0.0;
     let sigma = in.params.z;
     // Nothing of the shadow shows under an opaque front, which is most of a panel.

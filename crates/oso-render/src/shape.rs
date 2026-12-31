@@ -77,7 +77,8 @@ pub(crate) struct Rounded {
     pub(crate) outline: [f32; 4],
     pub(crate) shadow: [f32; 4],
     /// The outline's width, the shadow's offset down and its sigma, then how
-    /// far the whole box is faded, from 0 for none (ADR 0299).
+    /// far the whole box is faded, from 0 for none (ADR 0299). A sigma below 0 says a light
+    /// (`scene/lift/light.rs`).
     pub(crate) params: [f32; 4],
     /// The quad drawn, already cut to its pane on the CPU: left, top, right and bottom.
     pub(crate) bounds: [f32; 4],

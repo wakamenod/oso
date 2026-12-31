@@ -155,6 +155,36 @@ fn a_light_is_a_box_more_on_the_panels_edge() {
     assert_eq!(after[..before.len()], *before);
     let (edge, light) = (&before[0], &after[before.len()]);
     assert_eq!((light.rect, light.radii), (edge.rect, edge.radii));
-    assert_eq!((light.fill, light.shadow), ([0.0; 4], [0.0; 4]));
+    assert_eq!((light.fill, light.shadow[3]), ([0.0; 4], 0.0));
+    let (front, tail) = theme().composer_light();
+    assert_eq!(light.outline, front);
+    assert_eq!(light.shadow[..3], tail[..3]);
     assert!(light.params[2] < 0.0);
+}
+
+/// A composer that grows by a line as its light runs, or whose window gets another size: the light is
+/// on the edge as it is now, as far along its way as before.
+#[test]
+fn a_light_goes_on_along_the_edge_of_a_panel_that_grew() {
+    let spans = [Span {
+        text: "ab",
+        face: Face::Text,
+    }];
+    let lines: [&[Span<'_>]; 1] = [&spans];
+    let lit = |rows: usize, columns: usize| {
+        let [under, mut panel, text] = float(2, &lines, Lift::NONE);
+        panel.lift.light = Some(0.5);
+        if let Some(panel) = &mut panel.panel {
+            panel.cells = rect(2, 2, rows, columns);
+        }
+        let scene = scene(&[under, panel, text]);
+        let rounded = scene.rounded();
+        let (edge, light) = (rounded[0], rounded[rounded.len() - 1]);
+        assert_eq!((light.rect, light.bounds), (edge.rect, edge.bounds));
+        light
+    };
+    let (before, taller, narrower) = (lit(2, 6), lit(3, 6), lit(2, 5));
+    assert!(taller.rect[3] > before.rect[3] && narrower.rect[2] < before.rect[2]);
+    assert_eq!(taller.params, before.params);
+    assert_eq!(narrower.params, before.params);
 }

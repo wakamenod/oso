@@ -13,7 +13,7 @@
 //! - The light round a panel's edge is one rounded box more, over the panel's own.
 
 use super::Draws;
-use crate::pane::{Face, Lift};
+use crate::pane::Lift;
 use crate::shape::{MAX_ROUNDED, Rounded};
 
 mod light;
@@ -88,8 +88,8 @@ impl Draws {
         let edged = self.rounded[start.rounded..].iter();
         let panel = edged.copied().find(|rounded| rounded.params[0] > 0.0);
         if let Some(panel) = panel.filter(|_| self.rounded.len() < MAX_ROUNDED) {
-            let colour = self.theme.foreground(Face::Text);
-            self.rounded.push(light::round(&panel, colour, along));
+            let (front, tail) = self.theme.composer_light();
+            self.rounded.push(light::round(&panel, front, tail, along));
         }
     }
 }
