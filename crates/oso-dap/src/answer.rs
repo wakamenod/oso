@@ -17,7 +17,7 @@ use crate::limits::{
     VALUE_BYTES_MAX, VARIABLES_MAX, WORDS_BYTES_MAX, shown,
 };
 
-/// An answer with no list, or no value, where the protocol has one.
+/// An answer with no list, no value or no place, where the protocol has one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NoList;
 
@@ -205,6 +205,9 @@ pub struct Variable {
     pub kind: Option<String>,
     /// What to ask for with its parts, `None` if it has none.
     pub holds: Option<i64>,
+    /// What to ask for the place with where it is declared, `None` if the adapter knows none. It holds as long as
+    /// the program stands.
+    pub declared: Option<i64>,
 }
 
 /// The variables of a scope or the parts of a value, at most [`VARIABLES_MAX`].
@@ -229,6 +232,7 @@ pub fn variables(body: &Value) -> Result<Variables, NoList> {
                 value: words(&variable["value"], VALUE_BYTES_MAX).unwrap_or_default(),
                 kind: words(&variable["type"], TYPE_BYTES_MAX),
                 holds: holds(variable),
+                declared: reference(&variable["declarationLocationReference"]),
             })
             .collect(),
         cut: body["variables"]
@@ -251,7 +255,27 @@ pub fn evaluated(name: &str, body: &Value) -> Result<Variable, NoList> {
         value: words(&body["result"], VALUE_BYTES_MAX).unwrap_or_default(),
         kind: words(&body["type"], TYPE_BYTES_MAX),
         holds: holds(body),
+        declared: None,
     })
+}
+
+/// A line of a file.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Place {
+    pub path: PathBuf,
+    /// From 0.
+    pub row: u32,
+}
+
+/// Where a variable is declared.
+///
+/// # Errors
+///
+/// [`NoList`] if the answer names no line of a file.
+pub fn place(body: &Value) -> Result<Place, NoList> {
+    let path = path(&body["source"]).ok_or(NoList)?;
+    let row = row(&body["line"]).ok_or(NoList)?;
+    Ok(Place { path, row })
 }
 
 /// Something that happened.
@@ -380,7 +404,12 @@ fn row(line: &Value) -> Option<u32> {
 }
 
 fn holds(value: &Value) -> Option<i64> {
-    value["variablesReference"].as_i64().filter(|of| *of > 0)
+    reference(&value["variablesReference"])
+}
+
+/// A number to ask for more with.
+fn reference(value: &Value) -> Option<i64> {
+    value.as_i64().filter(|of| *of > 0)
 }
 
 #[cfg(test)]

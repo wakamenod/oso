@@ -1111,7 +1111,7 @@ The UI thread never blocks on I/O or parsing:
   thread, `oso-debug-look`, as is the one at the file of a stop. The one after the build also asks `rustc` where the toolchain is, for
   what shows Rust's values (`app/debug/rust.rs`). The marks' rows are worked out from the text built from when a file, a
   breakpoint or the adapter's word on one changed (`app/debug/shown.rs`), and kept in the editor (`editor/debugging/marks.rs`). A breakpoint's condition is the buffer's, as the breakpoint is, and is laid out behind its line for each frame
-  (`editor/debugging/conditions.rs`). The session's own threads are `oso-dap`'s.
+  (`editor/debugging/line_ends.rs`), with the values that the host gives for its line after it. The session's own threads are `oso-dap`'s.
 - Applying a list's changes (`editor/results/applying.rs`, host half `app/results/applying.rs`) opens the
   files unshown, eight at a time, and judges each on the UI thread. A thread, `oso-apply`, finds each
   line's place in a snapshot of its buffer (`editor/results/place.rs`), by the file's stamp and number or

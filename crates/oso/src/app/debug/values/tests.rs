@@ -27,6 +27,7 @@ fn told(all: &[(&str, &str, i64)]) -> Result<Variables, String> {
             value: (*value).into(),
             kind: Some("T".into()),
             holds: (*holds > 0).then_some(*holds),
+            declared: None,
         })
         .collect();
     Ok(Variables {

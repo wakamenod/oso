@@ -28,6 +28,7 @@ fn any_order() -> impl Strategy<Value = Order> {
         Just(Order::Frames { thread: 7, from: 0 }),
         Just(Order::Scopes { frame: 1 }),
         Just(Order::Variables { of: 1, from: 0 }),
+        Just(Order::Place { of: 1 }),
         Just(value(How::Look)),
         Just(value(How::WorkOut)),
     ]

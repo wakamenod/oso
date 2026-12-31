@@ -3270,6 +3270,18 @@ impl core::fmt::Debug for oso_core::editor::KillRefused
 pub fn oso_core::editor::KillRefused::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::KillRefused
 impl core::marker::StructuralPartialEq for oso_core::editor::KillRefused
+pub enum oso_core::editor::LineEnd
+pub oso_core::editor::LineEnd::Changed
+pub oso_core::editor::LineEnd::Quiet
+impl core::clone::Clone for oso_core::editor::LineEnd
+pub fn oso_core::editor::LineEnd::clone(&self) -> oso_core::editor::LineEnd
+impl core::cmp::Eq for oso_core::editor::LineEnd
+impl core::cmp::PartialEq for oso_core::editor::LineEnd
+pub fn oso_core::editor::LineEnd::eq(&self, &oso_core::editor::LineEnd) -> bool
+impl core::fmt::Debug for oso_core::editor::LineEnd
+pub fn oso_core::editor::LineEnd::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::editor::LineEnd
+impl core::marker::StructuralPartialEq for oso_core::editor::LineEnd
 pub enum oso_core::editor::LineMark
 pub oso_core::editor::LineMark::Breakpoint
 pub oso_core::editor::LineMark::NotPlaced
@@ -5265,15 +5277,6 @@ impl core::fmt::Debug for oso_core::editor::CompletionTyped
 pub fn oso_core::editor::CompletionTyped::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::CompletionTyped
 impl core::marker::StructuralPartialEq for oso_core::editor::CompletionTyped
-pub struct oso_core::editor::ConditionCells
-pub oso_core::editor::ConditionCells::shown: alloc::vec::Vec<(oso_core::frame::CellRect, core::ops::range::Range<usize>)>
-pub oso_core::editor::ConditionCells::text: alloc::string::String
-impl oso_core::editor::ConditionCells
-pub fn oso_core::editor::ConditionCells::clear(&mut self)
-impl core::default::Default for oso_core::editor::ConditionCells
-pub fn oso_core::editor::ConditionCells::default() -> oso_core::editor::ConditionCells
-impl core::fmt::Debug for oso_core::editor::ConditionCells
-pub fn oso_core::editor::ConditionCells::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct oso_core::editor::ConversationHit
 pub oso_core::editor::ConversationHit::message: usize
 pub oso_core::editor::ConversationHit::session: alloc::boxed::Box<str>
@@ -5345,6 +5348,7 @@ pub struct oso_core::editor::DebugRows
 pub oso_core::editor::DebugRows::caller: core::option::Option<usize>
 pub oso_core::editor::DebugRows::refused: alloc::vec::Vec<(usize, alloc::string::String)>
 pub oso_core::editor::DebugRows::stopped: core::option::Option<usize>
+pub oso_core::editor::DebugRows::values: alloc::vec::Vec<(usize, alloc::vec::Vec<oso_core::editor::LineValue>)>
 impl core::clone::Clone for oso_core::editor::DebugRows
 pub fn oso_core::editor::DebugRows::clone(&self) -> oso_core::editor::DebugRows
 impl core::cmp::Eq for oso_core::editor::DebugRows
@@ -6060,8 +6064,6 @@ pub fn oso_core::editor::Editor::take_completion_typed(&mut self) -> core::optio
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::composers_files(&self, oso_core::editor::PutFile) -> core::option::Option<oso_core::editor::ReferenceFiles>
 impl oso_core::editor::Editor
-pub fn oso_core::editor::Editor::condition_cells(&self, oso_core::window::WindowId, &oso_core::window::Screen, &mut oso_core::editor::ConditionCells)
-impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::confirm_exit(&mut self, bool) -> core::result::Result<(), oso_core::editor::ExitRefused>
 pub fn oso_core::editor::Editor::file_changed_on_disk(&mut self, oso_core::buffer::BufferId)
 pub fn oso_core::editor::Editor::file_gone_from_disk(&mut self, oso_core::buffer::BufferId)
@@ -6521,6 +6523,8 @@ pub fn oso_core::editor::Editor::replace_begin(&mut self, &str, &str, bool) -> c
 pub fn oso_core::editor::Editor::replace_cells(&self, oso_core::window::WindowId, &oso_core::window::Screen, &mut oso_core::editor::MatchCells)
 pub fn oso_core::editor::Editor::replace_exit(&mut self) -> bool
 pub fn oso_core::editor::Editor::replace_may_begin(&self) -> core::result::Result<(), oso_core::editor::ReplaceError>
+impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::line_end_cells(&self, oso_core::window::WindowId, &oso_core::window::Screen, &mut oso_core::editor::LineEndCells)
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::list_search_results(&mut self) -> core::result::Result<(), &'static str>
 pub fn oso_core::editor::Editor::move_by_result_files(&mut self, isize) -> core::result::Result<(), &'static str>
@@ -7081,6 +7085,15 @@ impl core::fmt::Debug for oso_core::editor::LabelCells
 pub fn oso_core::editor::LabelCells::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_core::editor::LabelCells
 pub struct oso_core::editor::Leftover
+pub struct oso_core::editor::LineEndCells
+pub oso_core::editor::LineEndCells::shown: alloc::vec::Vec<(oso_core::frame::CellRect, core::ops::range::Range<usize>, oso_core::editor::LineEnd)>
+pub oso_core::editor::LineEndCells::text: alloc::string::String
+impl oso_core::editor::LineEndCells
+pub fn oso_core::editor::LineEndCells::clear(&mut self)
+impl core::default::Default for oso_core::editor::LineEndCells
+pub fn oso_core::editor::LineEndCells::default() -> oso_core::editor::LineEndCells
+impl core::fmt::Debug for oso_core::editor::LineEndCells
+pub fn oso_core::editor::LineEndCells::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct oso_core::editor::LineHash(_)
 impl core::clone::Clone for oso_core::editor::LineHash
 pub fn oso_core::editor::LineHash::clone(&self) -> oso_core::editor::LineHash
@@ -7107,6 +7120,18 @@ impl oso_core::editor::LineSearchRequest
 pub fn oso_core::editor::LineSearchRequest::run(&self, &mut dyn core::ops::function::FnMut(core::option::Option<oso_core::editor::LineRow>) -> bool) -> oso_core::editor::LinesEnd
 impl core::fmt::Debug for oso_core::editor::LineSearchRequest
 pub fn oso_core::editor::LineSearchRequest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct oso_core::editor::LineValue
+pub oso_core::editor::LineValue::changed: bool
+pub oso_core::editor::LineValue::name: alloc::string::String
+pub oso_core::editor::LineValue::value: alloc::string::String
+impl core::clone::Clone for oso_core::editor::LineValue
+pub fn oso_core::editor::LineValue::clone(&self) -> oso_core::editor::LineValue
+impl core::cmp::Eq for oso_core::editor::LineValue
+impl core::cmp::PartialEq for oso_core::editor::LineValue
+pub fn oso_core::editor::LineValue::eq(&self, &oso_core::editor::LineValue) -> bool
+impl core::fmt::Debug for oso_core::editor::LineValue
+pub fn oso_core::editor::LineValue::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::editor::LineValue
 pub struct oso_core::editor::ListedFile
 pub oso_core::editor::ListedFile::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::ListedFile::place: std::path::PathBuf

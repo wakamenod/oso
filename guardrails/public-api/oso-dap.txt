@@ -106,6 +106,17 @@ impl core::fmt::Debug for oso_dap::answer::NoList
 pub fn oso_dap::answer::NoList::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_dap::answer::NoList
 impl core::marker::StructuralPartialEq for oso_dap::answer::NoList
+pub struct oso_dap::answer::Place
+pub oso_dap::answer::Place::path: std::path::PathBuf
+pub oso_dap::answer::Place::row: u32
+impl core::clone::Clone for oso_dap::answer::Place
+pub fn oso_dap::answer::Place::clone(&self) -> oso_dap::answer::Place
+impl core::cmp::Eq for oso_dap::answer::Place
+impl core::cmp::PartialEq for oso_dap::answer::Place
+pub fn oso_dap::answer::Place::eq(&self, &oso_dap::answer::Place) -> bool
+impl core::fmt::Debug for oso_dap::answer::Place
+pub fn oso_dap::answer::Place::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_dap::answer::Place
 pub struct oso_dap::answer::Placed
 pub oso_dap::answer::Placed::id: core::option::Option<i64>
 pub oso_dap::answer::Placed::row: core::option::Option<u32>
@@ -158,6 +169,7 @@ impl core::fmt::Debug for oso_dap::answer::Thread
 pub fn oso_dap::answer::Thread::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_dap::answer::Thread
 pub struct oso_dap::answer::Variable
+pub oso_dap::answer::Variable::declared: core::option::Option<i64>
 pub oso_dap::answer::Variable::holds: core::option::Option<i64>
 pub oso_dap::answer::Variable::kind: core::option::Option<alloc::string::String>
 pub oso_dap::answer::Variable::name: alloc::string::String
@@ -184,6 +196,7 @@ impl core::marker::StructuralPartialEq for oso_dap::answer::Variables
 pub fn oso_dap::answer::evaluated(&str, &serde_json::value::Value) -> core::result::Result<oso_dap::answer::Variable, oso_dap::answer::NoList>
 pub fn oso_dap::answer::event(&str, &serde_json::value::Value) -> oso_dap::answer::Event
 pub fn oso_dap::answer::frames(&serde_json::value::Value) -> core::result::Result<oso_dap::answer::Frames, oso_dap::answer::NoList>
+pub fn oso_dap::answer::place(&serde_json::value::Value) -> core::result::Result<oso_dap::answer::Place, oso_dap::answer::NoList>
 pub fn oso_dap::answer::placed(&serde_json::value::Value, usize) -> core::result::Result<alloc::vec::Vec<oso_dap::answer::Placed>, oso_dap::answer::NoList>
 pub fn oso_dap::answer::scopes(&serde_json::value::Value) -> core::result::Result<alloc::vec::Vec<oso_dap::answer::Scope>, oso_dap::answer::NoList>
 pub fn oso_dap::answer::threads(&serde_json::value::Value) -> core::result::Result<alloc::vec::Vec<oso_dap::answer::Thread>, oso_dap::answer::NoList>
@@ -203,6 +216,8 @@ pub oso_dap::ask::Ask::Frames::from: u32
 pub oso_dap::ask::Ask::Frames::thread: i64
 pub oso_dap::ask::Ask::Initialize
 pub oso_dap::ask::Ask::Launch(oso_dap::ask::Launch)
+pub oso_dap::ask::Ask::Locations
+pub oso_dap::ask::Ask::Locations::of: i64
 pub oso_dap::ask::Ask::Next
 pub oso_dap::ask::Ask::Next::thread: i64
 pub oso_dap::ask::Ask::Pause
@@ -374,6 +389,7 @@ pub mod oso_dap::session
 pub enum oso_dap::session::Answer
 pub oso_dap::session::Answer::Failed(alloc::string::String)
 pub oso_dap::session::Answer::Frames(oso_dap::answer::Frames)
+pub oso_dap::session::Answer::Place(oso_dap::answer::Place)
 pub oso_dap::session::Answer::Scopes(alloc::vec::Vec<oso_dap::answer::Scope>)
 pub oso_dap::session::Answer::Threads(alloc::vec::Vec<oso_dap::answer::Thread>)
 pub oso_dap::session::Answer::Value(oso_dap::answer::Variable)
@@ -413,6 +429,8 @@ pub oso_dap::session::Order::Frames::thread: i64
 pub oso_dap::session::Order::Next
 pub oso_dap::session::Order::Next::thread: i64
 pub oso_dap::session::Order::Pause
+pub oso_dap::session::Order::Place
+pub oso_dap::session::Order::Place::of: i64
 pub oso_dap::session::Order::Scopes
 pub oso_dap::session::Order::Scopes::frame: i64
 pub oso_dap::session::Order::StepIn

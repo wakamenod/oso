@@ -9,12 +9,17 @@
 //!   filler rows are drawn in (ADR 0199). Each is shaped once, alone, and kept until the font
 //!   changes, so a frame of labels shapes nothing. The marks of a cut row, `›` and `‹`, are kept
 //!   so too (`cut`). Anything else in a label's text draws no glyph.
+//! - What the debugger shows behind a line alone can have any character (ADR 0371), each in the cells
+//!   that a buffer's text gives it. Those are kept the same way, but for [`OTHERS`] at most. One that
+//!   a buffer's text would not draw as it is draws no glyph, in one cell.
 //! - What the labels draw is held back while their layer is built ([`Over`]), and goes in a
 //!   layer of its own just in front of it, so no glyph of another row or pane paints over a
 //!   label.
 
+use std::collections::HashMap;
 use std::ops::Range;
 
+use oso_core::display_map::cell::{CellKind, classify};
 use oso_core::frame::{CellRect, PixelRect};
 use oso_core::window::Screen;
 use oso_platform::text::{FontStyle, ShapedGlyph, TextSystem};
@@ -39,6 +44,9 @@ const CUT_MARKS: [char; 2] = [cut::ON, cut::BACK];
 
 /// How many characters are kept: [`KEYS`], [`SHADE`] and [`CUT_MARKS`].
 const DRAWN: usize = KEY_COUNT + 1 + CUT_MARKS.len();
+
+/// The most other characters that are kept; past it all are shaped anew as they come.
+const OTHERS: usize = 512;
 
 /// The labels on one frame row, from the first that may still cover a glyph, the columns a
 /// message's bar stands in (ADR 0327), and the cell a cut row's mark stands in (`cut`).
@@ -143,6 +151,8 @@ impl Draws {
 pub(super) struct Keys {
     /// By key, from the first of [`KEYS`]: where its glyphs are in `glyphs`, once shaped.
     placed: [Option<(u32, u32)>; DRAWN],
+    /// The same of other characters.
+    others: HashMap<char, (u32, u32)>,
     glyphs: Vec<PlacedGlyph>,
     /// Scratch space for shaping and placing a key.
     shaped: Vec<ShapedGlyph>,
@@ -154,6 +164,7 @@ impl Default for Keys {
     fn default() -> Self {
         Self {
             placed: [None; DRAWN],
+            others: HashMap::new(),
             glyphs: Vec::new(),
             shaped: Vec::new(),
             one: Vec::new(),
@@ -166,22 +177,28 @@ impl Keys {
     /// Forgets every key's glyphs, for when the font changes.
     pub(super) fn clear(&mut self) {
         self.placed = [None; DRAWN];
+        self.others.clear();
         self.glyphs.clear();
     }
 
     /// Where the glyphs of `key` are, for [`Keys::glyph`], shaping it the first time, or `None`
-    /// if it is no key kept.
+    /// if it is none of [`DRAWN`].
     pub(super) fn get(&mut self, system: &mut dyn TextSystem, key: char) -> Option<Range<usize>> {
-        let slot = if let Some(at) = CUT_MARKS.iter().position(|&mark| mark == key) {
-            KEY_COUNT + 1 + at
-        } else if key == SHADE {
-            KEY_COUNT
-        } else {
-            let byte = u8::try_from(key).ok().filter(|byte| KEYS.contains(byte))?;
-            usize::from(byte - KEYS.start)
+        slot_of(key).map(|_| self.any(system, key, 1))
+    }
+
+    /// As [`Keys::get`], of any character, which takes `cells` cells.
+    fn any(&mut self, system: &mut dyn TextSystem, key: char, cells: u32) -> Range<usize> {
+        let slot = slot_of(key);
+        let known = match slot {
+            Some(slot) => self.placed[slot],
+            None => self.others.get(&key).copied(),
         };
-        if let Some((start, end)) = self.placed[slot] {
-            return Some(start as usize..end as usize);
+        if let Some((start, end)) = known {
+            return start as usize..end as usize;
+        }
+        if slot.is_none() && self.others.len() >= OTHERS {
+            self.clear();
         }
         let mut text = [0; 4];
         system.shape(
@@ -192,7 +209,7 @@ impl Keys {
         let one = [Grapheme {
             byte: 0,
             column: 0,
-            cells: 1,
+            cells,
             face: Face::JumpLabel,
         }];
         let width = system.metrics().width;
@@ -202,8 +219,14 @@ impl Keys {
         self.glyphs.extend_from_slice(&self.one);
         let end = self.glyphs.len();
         // At most a few glyphs for each of the few keys, so these never overflow.
-        self.placed[slot] = Some((start as u32, end as u32));
-        Some(start..end)
+        let at = (start as u32, end as u32);
+        match slot {
+            Some(slot) => self.placed[slot] = Some(at),
+            None => {
+                self.others.insert(key, at);
+            }
+        }
+        start..end
     }
 
     /// The glyph at `at`, one of what [`Keys::get`] gives, placed in column 0.
@@ -212,12 +235,38 @@ impl Keys {
     }
 }
 
+/// Where `key` is kept among [`KEYS`], [`SHADE`] and [`CUT_MARKS`], if it is one of them.
+fn slot_of(key: char) -> Option<usize> {
+    if let Some(at) = CUT_MARKS.iter().position(|&mark| mark == key) {
+        return Some(KEY_COUNT + 1 + at);
+    }
+    if key == SHADE {
+        return Some(KEY_COUNT);
+    }
+    let byte = u8::try_from(key).ok().filter(|byte| KEYS.contains(byte))?;
+    Some(usize::from(byte - KEYS.start))
+}
+
+/// How many cells `key` takes, and whether it draws a glyph there: one of [`DRAWN`], or with `any` whatever a
+/// buffer's text would draw as it is.
+fn cells_of(key: char, any: bool) -> (u32, bool) {
+    if slot_of(key).is_some() {
+        return (1, true);
+    }
+    match classify(key.encode_utf8(&mut [0; 4])) {
+        // A character takes two cells at most.
+        (CellKind::Text, cells @ 1..=2) if any => (cells as u32, key != ' '),
+        _ => (1, false),
+    }
+}
+
 /// Draws `labels` over the text of `pane`, in `unscrolled`, its unscrolled layout, and over the
 /// rest of its layer: each one's cells in its face's background, cut to the pane like the fills,
-/// and its keys in its face's foreground, one a cell from its first and cut to its cells,
+/// and its keys in its face's foreground, one after another from its first cell and cut to its cells,
 /// wherever the pane's view is scrolled and its cursor box is, on its row's pixels as `screen`
-/// places it (ADR 0246). A label whose fill finds no room draws no key. One in [`Face::InlayHint`], a
-/// breakpoint's condition behind its line (ADR 0371), has no fill, so that the line's band goes on under it.
+/// places it (ADR 0246). A label whose fill finds no room draws no key. What the debugger
+/// shows behind a line (ADR 0371), in [`Face::InlayHint`] or [`Face::SessionAlert`], has no fill, so that the
+/// line's band goes on under it.
 pub(super) fn draw_labels<G: GlyphSource>(
     draws: &mut Draws,
     labels: &[(CellRect, Span<'_>)],
@@ -242,19 +291,23 @@ pub(super) fn draw_labels<G: GlyphSource>(
             continue;
         };
         let on_row = layout.on_index_cells(screen, row);
-        if span.face != Face::InlayHint && !draws.fill_over(fill, span.face) {
+        let bare = matches!(span.face, Face::InlayHint | Face::SessionAlert);
+        if !bare && !draws.fill_over(fill, span.face) {
             return;
         }
         let columns = region.column..region.column.saturating_add(region.columns);
-        for (index, key) in span.text.chars().take(cells.columns).enumerate() {
-            let column = cells.column.saturating_add(index);
-            if !columns.contains(&column) {
+        let mut next = cells.column;
+        let end = cells.column.saturating_add(cells.columns);
+        for key in span.text.chars() {
+            let (column, (cells, draws_one)) = (next, cells_of(key, bare));
+            next = next.saturating_add(cells as usize);
+            if next > end {
+                break;
+            }
+            if !draws_one || !columns.contains(&column) {
                 continue;
             }
-            let Some(placed) = draws.keys.get(system, key) else {
-                continue;
-            };
-            for at in placed {
+            for at in draws.keys.any(system, key, cells) {
                 if !draws.room_for_quad() {
                     return;
                 }

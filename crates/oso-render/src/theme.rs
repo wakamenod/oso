@@ -968,8 +968,8 @@ pub(crate) mod tests {
             Face::OrgDone | Face::OrgTag => &QUIET_SYNTAX_PAIRS,
             // A fold's placeholder, on whatever a buffer's text is on (ADR 0229).
             Face::FoldPlaceholder => &QUIET_SYNTAX_PAIRS,
-            // An inlay hint where a line's text is (ADR 0369); a test of its own has the fills. A
-            // breakpoint's condition too, on the debugger's bands as well (ADR 0371).
+            // An inlay hint where a line's text is (ADR 0369); a test of its own has the fills. What
+            // the debugger shows behind a line too, on its bands as well (ADR 0371).
             Face::InlayHint => &[
                 (Face::Text, LABEL),
                 (Face::CurrentLine, LABEL),
@@ -1021,7 +1021,21 @@ pub(crate) mod tests {
             // (ADR 0131, as amended), and the session switches' rows on a float.
             // ADR 0140 adds the pane's bands: a space's row, the front worktree's (the current
             // line's colour) and the row at point while the pane is selected.
-            Face::SessionAlert | Face::SessionDone | Face::Dictation => &[
+            // The first is also the mark of a changed value behind a line, on the debugger's bands (ADR 0371).
+            Face::SessionAlert => &[
+                (Face::StoppedLine, LABEL),
+                (Face::CallerLine, MARK),
+                (Face::Text, LABEL),
+                (Face::CurrentLine, LABEL),
+                (Face::Modeline, LABEL),
+                (Face::ModelineInactive, LABEL),
+                (Face::SessionHeader, LABEL),
+                (Face::SessionFrontTint, LABEL),
+                (Face::SessionShown, LABEL),
+                (Face::SessionPoint, LABEL),
+                (Face::Float, LABEL),
+            ],
+            Face::SessionDone | Face::Dictation => &[
                 (Face::Text, LABEL),
                 (Face::CurrentLine, LABEL),
                 (Face::Modeline, LABEL),

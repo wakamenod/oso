@@ -1,9 +1,10 @@
 //! A jump's labels in a tiled window, over its text, as a frame lists them (ADR 0116), the
-//! shade a review pane's filler rows are drawn in (ADR 0199), and the conditions of breakpoints
-//! behind their lines (ADR 0371).
+//! shade a review pane's filler rows are drawn in (ADR 0199), and what the debugger shows
+//! behind lines (ADR 0371).
 //!
 //! Must not depend on: key presses or commands; a frame only reads the editor's state.
 
+use oso_core::editor::LineEnd;
 use oso_core::frame::CellRect;
 use oso_render::{Face, Span};
 
@@ -11,35 +12,38 @@ use super::WindowCells;
 use super::composer::shell;
 
 impl WindowCells {
-    /// Shows no breakpoint, no condition and no stopped line in a frame an agent sees (ADR 0371).
+    /// Shows no breakpoint, nothing behind a line and no stopped line in a frame an agent sees (ADR 0371).
     pub(in crate::app::draw) fn hide_debugger(&mut self) {
         self.signs.hide_debugger();
-        self.conditions.clear();
+        self.line_ends.clear();
     }
 }
 
 /// A jump's labels in a window over its text: each label's first key in [`Face::JumpLabel`],
 /// and the keys after it in [`Face::JumpLabelNext`], in the order the editor gives them, by
 /// row and then column (ADR 0116); and a review pane's shaded filler rows (ADR 0199), each
-/// row one label, in that order with them; and the conditions of breakpoints (ADR 0371).
+/// row one label, in that order with them; and what the debugger shows behind lines (ADR 0371).
 pub(super) fn labels_of<'a>(cells: &'a WindowCells, out: &mut Vec<(CellRect, Span<'a>)>) {
     let start = out.len();
     out.extend(sign_of(cells).map(shell::label));
     jump_labels(cells, out);
     shade_of(cells, out);
-    let conditions = &cells.conditions;
-    out.extend(conditions.shown.iter().map(|(at, text)| {
-        let text = &conditions.text[text.clone()];
-        let face = Face::InlayHint;
+    let line_ends = &cells.line_ends;
+    out.extend(line_ends.shown.iter().map(|(at, text, kind)| {
+        let text = &line_ends.text[text.clone()];
+        let face = match kind {
+            LineEnd::Quiet => Face::InlayHint,
+            LineEnd::Changed => Face::SessionAlert,
+        };
         (*at, Span { text, face })
     }));
     // The renderer takes a window's labels sorted by row, then column; a jump in a pane may
-    // put labels among its shaded rows, and conditions stand among both. A row's shade starts past
-    // its labels, and a condition past the line's text, so no two start in the same cell.
+    // put labels among its shaded rows, and a line's end stands among both. A row's shade starts past
+    // its labels, and what is behind a line past its text, so no two start in the same cell.
     let kinds = [
         cells.review.fillers.is_empty(),
         cells.jump.labels.is_empty(),
-        conditions.shown.is_empty(),
+        line_ends.shown.is_empty(),
     ];
     if kinds.iter().filter(|none| !**none).count() > 1 {
         out[start..].sort_unstable_by_key(|(cells, _)| (cells.row, cells.column));
@@ -96,7 +100,7 @@ pub(super) fn label_runs(cells: &WindowCells) -> usize {
             .filter(|label| label.cells.columns > 1)
             .count()
         + shaded(cells).count()
-        + cells.conditions.shown.len()
+        + cells.line_ends.shown.len()
 }
 
 /// The most cells of a filler row the shade covers; a row wider than this is shaded that far.
@@ -233,8 +237,10 @@ mod tests {
                 keys: 0..1,
             });
         }
-        cells.conditions.text.push_str("if i");
-        cells.conditions.shown.push((rect(3, 9, 1, 4), 0..4));
+        cells.line_ends.text.push_str("if i*");
+        let shown = &mut cells.line_ends.shown;
+        shown.push((rect(3, 9, 1, 4), 0..4, LineEnd::Quiet));
+        shown.push((rect(3, 15, 1, 1), 4..5, LineEnd::Changed));
         let drawn = |cells: &WindowCells| {
             let mut out = Vec::new();
             labels_of(cells, &mut out);
@@ -243,7 +249,8 @@ mod tests {
             rows.collect::<Vec<_>>()
         };
         let of = |row, text: &str| (row, text.to_owned());
-        assert_eq!(drawn(&cells), [of(1, "a"), of(3, "if i"), of(5, "a")]);
+        let all = [of(1, "a"), of(3, "if i"), of(3, "*"), of(5, "a")];
+        assert_eq!(drawn(&cells), all);
         cells.hide_debugger();
         assert_eq!(drawn(&cells), [of(1, "a"), of(5, "a")]);
     }

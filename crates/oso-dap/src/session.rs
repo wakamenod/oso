@@ -31,8 +31,8 @@ use oso_platform::process::Executable;
 use serde_json::Value;
 
 use crate::answer::{
-    self, Frames, OutputKind, Placed, Scope, Stopped, Thread, Variable, Variables, frames, scopes,
-    variables,
+    self, Frames, OutputKind, Place, Placed, Scope, Stopped, Thread, Variable, Variables, frames,
+    scopes, variables,
 };
 use crate::ask::{Ask, Expression, FileBreakpoints, How, Launch};
 use crate::limits::{ANSWER_WAIT, END_WAIT, INITIALIZE_WAIT};
@@ -147,6 +147,10 @@ pub enum Order {
         of: i64,
         from: u32,
     },
+    /// Where the variable that came with the number `of` is declared.
+    Place {
+        of: i64,
+    },
     /// The value of `text` in the call `frame`. While one is worked out, the program goes on by nothing else.
     Evaluate {
         frame: i64,
@@ -184,6 +188,7 @@ impl Order {
             Self::Frames { thread, from } => Ask::Frames { thread, from },
             Self::Scopes { frame } => Ask::Scopes { frame },
             Self::Variables { of, from } => Ask::Variables { of, from },
+            Self::Place { of } => Ask::Locations { of },
             Self::Evaluate {
                 frame,
                 ref text,
@@ -203,15 +208,16 @@ impl Order {
             Self::Frames { .. } => frames(body).map(Answer::Frames),
             Self::Scopes { .. } => scopes(body).map(Answer::Scopes),
             Self::Variables { .. } => variables(body).map(Answer::Variables),
+            Self::Place { .. } => answer::place(body).map(Answer::Place),
             Self::Evaluate { text, .. } => {
                 answer::evaluated(text.as_str(), body).map(Answer::Value)
             }
             _ => return None,
         };
-        let without = if matches!(self, Self::Evaluate { .. }) {
-            "the adapter's answer has no value"
-        } else {
-            "the adapter's answer has no list"
+        let without = match self {
+            Self::Evaluate { .. } => "the adapter's answer has no value",
+            Self::Place { .. } => "the adapter's answer has no place",
+            _ => "the adapter's answer has no list",
         };
         Some(read.unwrap_or_else(|_| Answer::Failed(without.into())))
     }
@@ -224,6 +230,7 @@ pub enum Answer {
     Frames(Frames),
     Scopes(Vec<Scope>),
     Variables(Variables),
+    Place(Place),
     Value(Variable),
     /// It was not done, and why.
     Failed(String),

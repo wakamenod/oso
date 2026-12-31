@@ -17,7 +17,7 @@
 
 use oso_core::buffer::{BufferId, Mode};
 use oso_core::editor::{
-    ConditionCells, DiagnosticCells, Editor, Gutter, JumpCells, MatchCells, ReviewCells, Status,
+    DiagnosticCells, Editor, Gutter, JumpCells, LineEndCells, MatchCells, ReviewCells, Status,
 };
 use oso_core::frame::{CellRect, WindowRegions};
 use oso_core::window::{Screen, WindowId};
@@ -101,8 +101,8 @@ pub(super) struct WindowCells {
     bands: Vec<Option<numbers::Band>>,
     diagnostics: DiagnosticCells,
     signs: column::SignColumn,
-    /// The conditions of breakpoints, behind their lines (ADR 0371).
-    conditions: ConditionCells,
+    /// What the debugger shows behind lines (ADR 0371).
+    line_ends: LineEndCells,
     /// Where a composer's `!` is in its colour (ADR 0374).
     sign: Option<CellRect>,
     /// The bytes of `*Spaces*`' marks drawn as images, in a window that shows it (ADR 0231).
@@ -158,7 +158,7 @@ impl WindowCells {
         self.copy.fill((editor, terms), (id, screen));
         let stopped = editor.stopped_line_cells(id, screen);
         (self.signs).fill(&self.gutter, stopped, editor.caller_line_cells(id, screen));
-        editor.condition_cells(id, screen, &mut self.conditions);
+        editor.line_end_cells(id, screen, &mut self.line_ends);
         self.band.clear();
         self.band.extend(editor.current_line_cells(id, screen));
         self.pane

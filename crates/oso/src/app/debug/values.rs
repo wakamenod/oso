@@ -183,6 +183,7 @@ impl Tree {
                 value,
                 kind,
                 holds,
+                ..
             } = variable;
             let next = self.nodes.len();
             self.nodes[at].children.push(next);
