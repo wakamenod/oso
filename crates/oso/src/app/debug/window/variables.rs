@@ -14,6 +14,7 @@ use oso_core::buffer::BufferId;
 use oso_core::editor::Editor;
 use oso_core::window::WindowId;
 use oso_dap::answer::Thread;
+use oso_dap::ask::How;
 use oso_dap::session::{Answer, Order, State, Told};
 
 use super::{Calls, SLOW, STEP, showing};
@@ -132,12 +133,13 @@ impl App {
         self.places_told(root, places);
         let mut asks: Vec<Order> = Vec::new();
         for told in one {
-            asks.extend(self.valued(root, told));
+            asks.extend(self.value_told(root, told));
         }
         self.change_window_if(root, |calls| {
             for told in all {
                 asks.extend(take(calls, told).into_iter().map(Ask::order));
             }
+            asks.extend(calls.values.take_looks());
             // Until all of them are there, the window is left as it is.
             let there = !calls.values.wait() && !calls.wanted.wait();
             if there {
@@ -147,6 +149,25 @@ impl App {
         });
         self.ask_for(root, asks);
         self.show_line_values(root);
+    }
+
+    /// The debugger answered a look or an expression: a list's that opens, or one that a key asked for. What to ask
+    /// for next.
+    fn value_told(&mut self, root: &Path, told: Told) -> Vec<Order> {
+        if let Order::Evaluate { frame, text, how } = &told.order
+            && *how == How::Look
+            && let Some(calls) = self.calls_of(root)
+            && calls.values.waits_for_look(*frame, text)
+        {
+            // One looks at the same value twice if a list and a look at it are open: a turn each.
+            let holds = match &told.answer {
+                Answer::Value(value) => value.holds,
+                _ => None,
+            };
+            let ask = calls.values.looked(*frame, text, holds);
+            return ask.map(Ask::order).into_iter().collect();
+        }
+        self.valued(root, told)
     }
 
     /// Has the windows show what came of the values that are asked for since longer than a step takes.
@@ -187,9 +208,11 @@ impl App {
         if !calls.stands() {
             return self.editor.echo(GONE);
         }
-        match calls.values.turn(at) {
+        let turned = calls.values.turn(at);
+        let looks = calls.values.take_looks();
+        match turned {
             Ok(ask) => {
-                self.ask_for(root, ask.map(Ask::order));
+                self.ask_for(root, ask.map(Ask::order).into_iter().chain(looks));
                 self.change_window(root, |_| {});
             }
             Err(why) => self.editor.echo(why),

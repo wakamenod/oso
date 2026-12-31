@@ -2386,7 +2386,7 @@ nothing. It was tried with a real debugger on macOS only; on Linux its tests use
 - **Rust's values show in their row as Rust has them:** a `String` or a path as its text, an enum as its variant, `Some("seen")`, and a list by its length and its first items,
   `size=3  [1, 2, 3]`: a `Vec`, a `VecDeque`, a slice or an array. A row has at most eight items, and `…` stands for the rest. A list of structs shows its length alone, and so does a map.
   A variable that the program has not set yet shows as `not known` if its length cannot be right; else it can show anything.
-  **What `RET` opens is raw:** a `Vec` opens to `buf` and `len` and not to its items one by one, and an enum to `$variants$`. Where oso is not sure which variant an enum is, it says so and names those it can be, `not known: Minus or Zero`. A `u8` in an enum shows as a character. For this LLDB loads the formatters that come with your Rust
+  **`RET` on a list opens it to its items,** `[0]`, `[1]` and so on. An enum opens to raw parts, `$variants$`. Where oso is not sure which variant an enum is, it says so and names those it can be, `not known: Minus or Zero`. A `u8` in an enum shows as a character. For this LLDB loads the formatters that come with your Rust
   toolchain, which oso finds with the `rustc` on your `PATH`. Without them the values show as raw parts, and the program's output says why.
 - **The project must be trusted** (`M-x trust-project`), and the program a file in it.
 - If the build did not write the program, oso asks once whether it was built from the files as they are now. With `n` it
@@ -2417,7 +2417,7 @@ nothing. It was tried with a real debugger on macOS only; on Linux its tests use
 - `t` in that window lists the program's threads. `RET` on one shows its calls and variables, and the steps are then for it, until the
   program stops again.
 - A value shows as the type that the code declares. In C++, Objective-C and Swift a pointer to a base type shows without the parts that the real type adds. A list, such as a `std::vector` or
-  a Swift array, says how many items it has, and opens to raw parts and not to the items. In a Swift function for any type a value shows as an address alone. `real-types` below shows all of these. oso has LLDB not look for the real type: in a test with a C program, that look left the program hanging in 3 of
+  a Swift array, says how many items it has, and `RET` opens it to them. In Objective-C most items show as an address and not as their value. If an inner variable has the same name as a list, `RET` opens the list to raw parts. In a Swift function for any type a value shows as an address alone. `real-types` below shows all of these. oso has LLDB not look for the real type: in a test with a C program, that look left the program hanging in 3 of
   3 starts once another thread's variables were opened, and without it in 0 of 3. The likely reason, not seen directly, is that LLDB lets the program run for a moment.
 - `q` closes that window, and it stays closed until the next start. `C-c b v` shows it again. If your other windows all show a
   session, a terminal or a page, it opens only with `C-c b v`, below the code. `o` in it shows what the program printed, and `o` there

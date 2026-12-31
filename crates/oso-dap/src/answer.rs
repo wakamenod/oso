@@ -13,8 +13,9 @@ use oso_lsp::json::{array, uinteger};
 use serde_json::Value;
 
 use crate::limits::{
-    FILTERS_MAX, FRAMES_MAX, HIT_MAX, NAME_BYTES_MAX, PATH_BYTES_MAX, SCOPES_MAX, THREADS_MAX,
-    TYPE_BYTES_MAX, VALUE_BYTES_MAX, VARIABLES_MAX, WORDS_BYTES_MAX, shown,
+    EXPRESSION_BYTES_MAX, FILTERS_MAX, FRAMES_MAX, HIT_MAX, NAME_BYTES_MAX, PATH_BYTES_MAX,
+    SCOPES_MAX, THREADS_MAX, TYPE_BYTES_MAX, VALUE_BYTES_MAX, VARIABLES_MAX, WORDS_BYTES_MAX,
+    shown,
 };
 
 /// An answer with no list, no value or no place, where the protocol has one.
@@ -249,6 +250,9 @@ pub struct Variable {
     /// What to ask for the place with where it is declared, `None` if the adapter knows none. It holds as long as
     /// the program stands.
     pub declared: Option<i64>,
+    /// The text by which it can be looked at in its call, `None` if the adapter gives none. It is the inner
+    /// variable's where one name is declared twice.
+    pub path: Option<String>,
 }
 
 /// The variables of a scope or the parts of a value, at most [`VARIABLES_MAX`].
@@ -274,6 +278,7 @@ pub fn variables(body: &Value) -> Result<Variables, NoList> {
                 kind: words(&variable["type"], TYPE_BYTES_MAX),
                 holds: holds(variable),
                 declared: reference(&variable["declarationLocationReference"]),
+                path: whole(&variable["evaluateName"], EXPRESSION_BYTES_MAX),
             })
             .collect(),
         cut: body["variables"]
@@ -297,6 +302,7 @@ pub fn evaluated(name: &str, body: &Value) -> Result<Variable, NoList> {
         kind: words(&body["type"], TYPE_BYTES_MAX),
         holds: holds(body),
         declared: None,
+        path: None,
     })
 }
 
@@ -436,6 +442,12 @@ pub fn event(name: &str, body: &Value) -> Event {
 
 fn list<'a>(body: &'a Value, name: &str, max: usize) -> Result<&'a [Value], NoList> {
     array(&body[name], max).ok_or(NoList)
+}
+
+/// The text `value` as it is, unless it is empty or longer than `max` bytes: a part of it would say something else.
+fn whole(value: &Value, max: usize) -> Option<String> {
+    let text = value.as_str()?;
+    (!text.is_empty() && text.len() <= max).then(|| text.to_owned())
 }
 
 /// `value` as text for a row, `None` if it is no text or empty.
