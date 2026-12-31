@@ -9,7 +9,7 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
 
 use super::checked::{Unread, read};
-use super::watch::{Seen, WITHHELD, look, may_hold_secrets};
+use super::watch::{Looked, WITHHELD, may_hold_secrets};
 use crate::sessions::rules::{self, LOCAL_FILE, RuleSet, Source};
 use crate::sessions::state::Target;
 
@@ -34,7 +34,7 @@ enum Said {
 /// The file, and what the thread last saw and said of it.
 pub(super) struct RulesWatch {
     file: PathBuf,
-    seen: Option<Seen>,
+    seen: Option<Looked>,
     said: Option<Said>,
 }
 
@@ -51,13 +51,13 @@ impl RulesWatch {
     /// Looks at the file, and reads it if it changed, or if `poked` and it was refused. `None`
     /// if there is nothing new to say.
     pub(super) fn look(&mut self, poked: bool) -> Option<RulesReport> {
-        let now = look(&self.file);
         let refused = matches!(self.said, Some(Said::Refused(_)));
-        if self.seen.as_ref() == Some(&now) && !(poked && refused) {
+        let still = (self.seen.as_ref()).is_some_and(|seen| seen.is_still(&self.file));
+        if still && !(poked && refused) {
             return None;
         }
         let first = self.seen.is_none();
-        self.seen = Some(now);
+        self.seen = Some(Looked::at(&self.file));
         let (said, report) = match read(&self.file) {
             // The worker starts with the bundled rules: no file at the first look says nothing.
             Err(Unread::Missing) if first => {
@@ -209,6 +209,13 @@ mod tests {
         let read = watch.look(false).unwrap();
         assert!(read.notes[0].contains("0 local"));
         assert!(watch.look(false).is_none(), "nothing changed");
+        // One more change within a step of the clock, which leaves the same time and length.
+        let time = fs::metadata(&file).unwrap().modified().unwrap();
+        fs::write(&file, "version = 9\n").unwrap();
+        let opened = fs::OpenOptions::new().write(true).open(&file).unwrap();
+        opened.set_modified(time).unwrap();
+        drop(opened);
+        assert!(watch.look(false).is_some());
         fs::remove_file(&file).unwrap();
         let gone = watch.look(false).unwrap();
         assert!(gone.notes[0].contains("gone"));

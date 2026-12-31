@@ -5,13 +5,13 @@
 //!
 //! Must not depend on: `app` or `dispatch`; what it finds goes to the app.
 
-use super::watch::{Seen, look};
+use super::watch::Looked;
 use crate::sessions::start::connect::at_startup::{Files, Reading};
 
 /// The files, and what the thread last saw and said of them.
 pub(super) struct ClaudeWatch {
     files: Files,
-    seen: Option<Vec<Seen>>,
+    seen: Option<Vec<Looked>>,
     said: Option<Reading>,
 }
 
@@ -39,12 +39,19 @@ impl ClaudeWatch {
     /// Looks at the files, and reads them if any changed, or if `poked` and one could not be
     /// read. What they say, the first time and when it changed.
     pub(super) fn look(&mut self, poked: bool) -> Option<Reading> {
-        let now: Vec<Seen> = self.files.paths().iter().map(|path| look(path)).collect();
+        let paths = self.files.paths();
+        let still = (self.seen.as_ref()).is_some_and(|seen| {
+            seen.len() == paths.len()
+                && seen
+                    .iter()
+                    .zip(&paths)
+                    .all(|(seen, path)| seen.is_still(path))
+        });
         let unread = matches!(self.said, Some(Reading::Unread(_)));
-        if self.seen.as_ref() == Some(&now) && !(poked && unread) {
+        if still && !(poked && unread) {
             return None;
         }
-        self.seen = Some(now);
+        self.seen = Some(paths.iter().map(|path| Looked::at(path)).collect());
         let reading = self.files.read();
         if self.said.as_ref() == Some(&reading) {
             return None;
@@ -76,6 +83,13 @@ mod tests {
         fs::write(&user, r#"{"remoteControlAtStartup": true}"#).unwrap();
         assert_eq!(watch.look(false), Some(Reading::On));
         assert_eq!(watch.look(false), None);
+        // One more change within a step of the clock, which leaves the same time and length.
+        let time = fs::metadata(&user).unwrap().modified().unwrap();
+        fs::write(&user, r#"{"remoteControlAtStartup":false}"#).unwrap();
+        let opened = fs::OpenOptions::new().write(true).open(&user).unwrap();
+        opened.set_modified(time).unwrap();
+        drop(opened);
+        assert_eq!(watch.look(false), Some(Reading::Off));
         fs::write(&user, r#"{"remoteControlAtStartup": "yes", "padding": 1}"#).unwrap();
         assert!(matches!(watch.look(false), Some(Reading::Unread(_))));
         assert_eq!(watch.look(true), None, "said once");
