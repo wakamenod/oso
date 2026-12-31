@@ -73,25 +73,29 @@ fn each_and_is_an_item_of_its_own() {
     );
 }
 
-/// Whatever the piece, it gives the items that meet it, and all of each.
+/// Whatever the piece, it gives the items and the tests that meet it, and all of each.
 #[test]
 fn a_piece_gives_each_item_it_meets_whole() {
-    let text = "let a = let b = 1 and c = 2 in b\nand (* d *) e = 3 [@@f]\n;;\nmodule G = struct\n  \
-                type h = I and j = K\n  let l = 4\nend and M = N\nclass o = object method p = 5 end\n";
-    let document = highlighted(Language::Ocaml, text);
-    let tree = document.tree().unwrap();
-    let until = Instant::now() + Duration::from_secs(60);
-    let all = find(tree, &(0..text.len()), until).unwrap();
-    assert_eq!(all.len(), 9);
-    for start in 0..text.len() {
-        for end in start + 1..=text.len() {
-            let meets = |defun: &&Defun| defun.range.start < end && start < defun.range.end;
-            let expected: Vec<Defun> = all.iter().filter(meets).cloned().collect();
-            assert_eq!(
-                find(tree, &(start..end), until),
-                Some(expected),
-                "{start}..{end}"
-            );
+    let items = "let a = let b = 1 and c = 2 in b\nand (* d *) e = 3 [@@f]\n;;\nmodule G = struct\n  \
+                 type h = I and j = K\n  let l = 4\nend and M = N\nclass o = object method p = 5 end\n";
+    let tests = "let t = [ \"a\", [ test_case \"b\" `Quick f ] ] and u = \"c\" >::: [ \"d\" >:: g ]\n\
+                 let%test \"e\" = true\n";
+    for (text, count) in [(items, 9), (tests, 8)] {
+        let document = highlighted(Language::Ocaml, text);
+        let (tree, rope) = (document.tree().unwrap(), &document.text);
+        let until = Instant::now() + Duration::from_secs(60);
+        let all = find(tree, rope, &(0..text.len()), until).unwrap();
+        assert_eq!(all.len(), count, "{all:?}");
+        for start in 0..text.len() {
+            for end in start + 1..=text.len() {
+                let meets = |defun: &&Defun| defun.range.start < end && start < defun.range.end;
+                let expected: Vec<Defun> = all.iter().filter(meets).cloned().collect();
+                assert_eq!(
+                    find(tree, rope, &(start..end), until),
+                    Some(expected),
+                    "{start}..{end}"
+                );
+            }
         }
     }
 }

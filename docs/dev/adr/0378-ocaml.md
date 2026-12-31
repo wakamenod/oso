@@ -148,7 +148,7 @@ By rules of oso's own, as other languages have them ([ADR 0115](0115-indentation
 
 - **The switch's `dune` runs a trusted project's builds and tests,** with `_opam/bin` first in its `PATH`, as the server has it (the author, 2026-12-31). It is checked as `ocamllsp` is, right before each start. Still no caller can name a directory, and only these
   two programs are started so.
-- Unlike the server's, a switch that fails a check has no other in its place. ADR 0361, step 10a, has the rest.
+- Unlike the server's, a switch that fails a check has no other in its place. ADR 0361, steps 10a and 10b, has the rest.
 
 ## Step 6 as built: dune's files (2026-12-31)
 

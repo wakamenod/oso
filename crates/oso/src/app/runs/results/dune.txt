@@ -1,0 +1,155 @@
+### alcotest passes
+Testing `lib'.
+This run has ID `O7EQATCP'.
+
+  [OK]          add          0   two.
+  [OK]          add          1   a name that is much longer than the eighty columns that a terminal has when nobody says how wide it is.
+  [OK]          sub          0   slow.
+
+Full test results in `/w/_build/_tests/run/lib/20261231-O7EQATCP'.
+Test Successful in 0.001s. 3 tests run.
+### alcotest fails
+File "alco_bad/dune", line 1, characters 12-20:
+1 | (test (name alco_bad) (libraries alcotest))
+                ^^^^^^^^
+Testing `lib'.
+This run has ID `BF9X5RT0'.
+
+  [OK]          add              0   passes.
+  [FAIL]        add              1   no place.
+  [FAIL]        add              2   with a place.
+  [FAIL]        a.b (c)          0   raises.
+  [SKIP]        a.b (c)          1   skips.
+  [FAIL]        a.b (c)          2   says much.
+
+┌───┐
+│ [FAIL]        add              1   no place. │
+└───┘
+File "alco_bad/alco_bad.ml", line 1, character 18:
+FAIL sum
+
+   Expected: `5'
+   Received: `4'
+
+Raised at Alcotest_engine__Test.check in file "src/alcotest-engine/test.ml", lines 197-207, characters 4-19
+Called from Alcotest_engine__Core.Make.protect_test.(fun) in file "src/alcotest-engine/core.ml", line 414, characters 17-23
+Called from Alcotest_engine__Monad.Identity.catch in file "src/alcotest-engine/monad.ml", line 24, characters 31-35
+
+Logs saved to `/w/_build/_tests/run/lib/20261231-BF9X5RT0/add.001.output'.
+ ───
+
+
+┌───┐
+│ [FAIL]        add              2   with a place. │
+└───┘
+File "alco_bad/alco_bad.ml", line 6, character 56:
+FAIL text
+
+   Expected: `"a"'
+   Received: `"b"'
+
+Raised at Alcotest_engine__Test.check in file "src/alcotest-engine/test.ml", lines 197-207, characters 4-19
+Called from Alcotest_engine__Core.Make.protect_test.(fun) in file "src/alcotest-engine/core.ml", line 414, characters 17-23
+Called from Alcotest_engine__Monad.Identity.catch in file "src/alcotest-engine/monad.ml", line 24, characters 31-35
+
+Logs saved to `/w/_build/_tests/run/lib/20261231-BF9X5RT0/add.002.output'.
+ ───
+
+Full test results in `/w/_build/_tests/run/lib/20261231-BF9X5RT0'.
+4 failures! in 0.003s. 5 tests run.
+### alcotest leaves
+Testing `lib'.
+This run has ID `Q9EPG83Z'.
+
+  [OK]          add          0   first.
+### ounit passes
+.S
+Ran: 2 tests in: 0.21 seconds.
+OK: Cases: 2 Skip: 1
+### ounit fails
+File "ounit_bad/dune", line 1, characters 12-21:
+1 | (test (name ounit_bad) (libraries ounit2))
+                ^^^^^^^^^
+.EFT
+==============================================================================
+Error: all:1:raises.
+
+File "/w/_build/default/ounit_bad/oUnit-all-host#01.log", line 5, characters 1-1:
+Error: all:1:raises (in the log).
+
+Raised at Stdlib.failwith in file "stdlib.ml", line 29, characters 17-33
+Called from OUnitRunner.run_one_test.(fun) in file "src/lib/ounit2/advanced/oUnitRunner.ml", line 83, characters 13-26
+
+Failure("on purpose")
+------------------------------------------------------------------------------
+==============================================================================
+Error: all:0:group:1:fails.
+
+File "/w/_build/default/ounit_bad/oUnit-all-host#02.log", line 2, characters 1-1:
+Error: all:0:group:1:fails (in the log).
+
+Raised at OUnitAssert.assert_failure in file "src/lib/ounit2/advanced/oUnitAssert.ml", line 45, characters 2-27
+Called from OUnitRunner.run_one_test.(fun) in file "src/lib/ounit2/advanced/oUnitRunner.ml", line 83, characters 13-26
+
+expected: 1 but got: 2
+------------------------------------------------------------------------------
+Ran: 4 tests in: 0.23 seconds.
+FAILED: Cases: 4 Tried: 4 Errors: 1 Failures: 1 Skip:  0 Todo: 1 Timeouts: 0.
+### inline fails
+File "inline_bad/inline_bad.ml", line 1, characters 0-24: false is false.
+
+File "inline_bad/inline_bad.ml", line 2, characters 0-59: raises threw (Failure "on purpose").
+  Raised at Stdlib.failwith in file "stdlib.ml", line 29, characters 17-33
+  Called from Inline_bad.(fun) in file "inline_bad/inline_bad.ml", line 2, characters 38-59
+
+File "inline_bad/inline_bad.ml", line 3, characters 0-18: <<false>> is false.
+
+File "inline_bad/inline_bad.ml", line 6, characters 2-26: inner is false.
+  in TEST_MODULE at file "inline_bad/inline_bad.ml", line 5, characters 0-71: group
+
+FAILED 4 / 5 tests
+### expected in the file
+File "expect_bad/expect_bad.ml", line 1, characters 0-0:
+diff --git a/_build/default/expect_bad/expect_bad.ml b/_build/default/expect_bad/expect_bad.ml.corrected
+index b0580d0..e987678 100644
+--- a/_build/default/expect_bad/expect_bad.ml
++++ b/_build/default/expect_bad/expect_bad.ml.corrected
+@@ -4,4 +4,4 @@ let%expect_test "one" =
+ 
+ let%expect_test "two" =
+   print_string "b";
+-  [%expect {| other |}]
++  [%expect {| b |}]
+### a program fails
+File "plain_bad/dune", line 1, characters 12-21:
+1 | (test (name plain_bad))
+                ^^^^^^^^^
+before
+Fatal error: exception Assert_failure("plain_bad/plain_bad.ml", 3, 2)
+### expected beside it
+File "text_bad/text_bad.expected", line 1, characters 0-0:
+diff --git a/_build/default/text_bad/text_bad.expected b/_build/default/text_bad/text_bad.exe.output
+index 4c7442b..814f4a4 100644
+--- a/_build/default/text_bad/text_bad.expected
++++ b/_build/default/text_bad/text_bad.exe.output
+@@ -1,2 +1,2 @@
+ one
+-three
++two
+### cram fails
+File "cram/bad.t", line 1, characters 0-0:
+diff --git a/_build/default/cram/bad.t b/_build/default/cram/bad.t.corrected
+index 8f7139f..e880db4 100644
+--- a/_build/default/cram/bad.t
++++ b/_build/default/cram/bad.t.corrected
+@@ -1,4 +1,4 @@
+ A difference.
+ 
+   $ echo a
+-  b
++  a
+### not built
+File "inline_bad/inline_bad.ml", line 4, characters 0-55:
+4 | module%test Group = struct let%test "inner" = false end
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: value expected

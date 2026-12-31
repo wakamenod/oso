@@ -36,11 +36,11 @@ use oso_platform::process::{self, Executable, Signal, Sink, Source, Spawn};
 use super::text::{Decoder, End};
 use crate::app::runs::built::{self, Built};
 use crate::app::runs::gradle::put_script;
-use crate::app::runs::haskell;
 use crate::app::runs::program::{PYTHON, Program, outside};
 use crate::app::runs::read::{Reader, split_front};
 use crate::app::runs::results::{self, TestTool};
 use crate::app::runs::{Results, Step};
+use crate::app::runs::{haskell, ocaml};
 use crate::app::servers::of_switch;
 use crate::app::{UserEvent, Waker};
 use crate::git::{Ender, Long, Next, TrustedRoot};
@@ -497,6 +497,13 @@ fn spawn(start: &Start, what: &What) -> Result<Long, String> {
     } = what
     {
         set.push((variable, OsStr::new("true")));
+    }
+    if let What::Named {
+        tests: Some(TestTool::Dune),
+        ..
+    } = what
+    {
+        set.extend(ocaml::FOR_TESTS.map(|(name, value)| (name, OsStr::new(value))));
     }
     let child = process::spawn(&Spawn {
         executable: &executable,

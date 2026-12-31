@@ -36,6 +36,7 @@ pub(super) fn tested(results: &Results, end: &End) -> Option<String> {
         }
         End::Code(0) if failed || results.unbuilt > 0 => None,
         End::Code(0) if results.none_ran() => Some(match results.ignored {
+            0 if results.quiet => "The tests passed, and told no counts".to_owned(),
             0 => "No test ran".to_owned(),
             ignored => format!("No test ran: {ignored} ignored"),
         }),

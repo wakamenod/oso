@@ -1,6 +1,6 @@
 //! What a run of tests did (ADR 0361, step 4): how many passed, and each failure with its words and
 //! its place, from cargo's text, Go's and Dart's JSON, or what Python's, Ruby's, JavaScript's,
-//! Swift's and Haskell's tools, `ctest`, Gradle and Maven write.
+//! Swift's, Haskell's and OCaml's tools, `ctest`, Gradle and Maven write.
 //!
 //! Must not depend on: the editor, the file system, threads or processes; these are rules over
 //! text.
@@ -24,6 +24,7 @@ mod jest;
 mod maven;
 mod minitest;
 mod node;
+mod ocaml;
 mod pytest;
 mod rspec;
 mod swift;
@@ -75,6 +76,8 @@ pub(in crate::app) enum TestTool {
     /// Gradle's, with oso's own script.
     Gradle,
     Maven,
+    /// dune's, with what alcotest, OUnit2 or a library of inline tests writes.
+    Dune,
 }
 
 impl TestTool {
@@ -92,6 +95,7 @@ impl TestTool {
             Self::Ctest => Reader::Ctest(Box::default()),
             Self::Gradle => Reader::Gradle(Box::default()),
             Self::Maven => Reader::Maven(Box::default()),
+            Self::Dune => Reader::Dune(Box::default()),
             Self::Dart { at } => Reader::Dart(Box::new(dart::Reader::new(at))),
             Self::Swift { at } => Reader::Swift(Box::new(swift::Reader::new(Some(at)))),
             Self::Xcodebuild => Reader::Swift(Box::new(swift::Reader::new(None))),
@@ -152,6 +156,8 @@ pub(crate) struct Results {
     pub(super) none: Option<i32>,
     /// Whether the tool itself said last that the run did not go well.
     pub(super) no_good: bool,
+    /// Whether the tool may say nothing of tests that passed.
+    pub(super) quiet: bool,
 }
 
 impl Results {
@@ -202,6 +208,7 @@ pub(in crate::app) enum Reader {
     Dart(Box<dart::Reader>),
     Swift(Box<swift::Reader>),
     Haskell(Box<haskell::Reader>),
+    Dune(Box<ocaml::Reader>),
 }
 
 impl Reader {
@@ -257,6 +264,10 @@ impl Reader {
                 text.lines().for_each(|line| maven.line(line));
                 show(text, None);
             }
+            Self::Dune(dune) => {
+                text.lines().for_each(|line| dune.line(line));
+                show(text, None);
+            }
             Self::Dart(dart) => text.lines().for_each(|line| dart.line(line, show)),
             Self::Swift(swift) => text.lines().for_each(|line| swift.line(line, show)),
             Self::Haskell(haskell) => text.lines().for_each(|line| haskell.line(line, show)),
@@ -278,6 +289,7 @@ impl Reader {
             Self::Ctest(ctest) => (ctest.finish(), String::new()),
             Self::Gradle(gradle) => (gradle.finish(), String::new()),
             Self::Maven(maven) => (maven.finish(), String::new()),
+            Self::Dune(dune) => (dune.finish(), String::new()),
             Self::Dart(dart) => dart.finish(),
             Self::Swift(swift) => (swift.finish(), String::new()),
             Self::Haskell(haskell) => (haskell.finish(), String::new()),
@@ -367,6 +379,8 @@ mod haskell_tests;
 mod maven_tests;
 #[cfg(test)]
 mod node_tests;
+#[cfg(test)]
+mod ocaml_tests;
 #[cfg(test)]
 mod python_tests;
 #[cfg(test)]

@@ -1,4 +1,6 @@
-//! OCaml's items (ADR 0378): those of a structure, a signature or an object, each `and` one of its own.
+//! OCaml's items (ADR 0378): those of a structure, a signature or an object, each `and` one of its own. And
+//! its tests (ADR 0361, step 10b): `test_case "adds" …` of alcotest, `"adds" >:: …` of OUnit2, and `let%test "adds" = …`,
+//! with what holds some of them.
 //!
 //! Must not depend on: the worker; it reads the tree.
 //!
@@ -12,6 +14,7 @@
 use std::ops::Range;
 use std::time::Instant;
 
+use oso_core::rope::Rope;
 use oso_core::syntax::{Defun, DefunKind};
 use tree_sitter::{Node, Tree, TreeCursor};
 
@@ -21,8 +24,20 @@ const NODES_A_LOOK: u32 = 256;
 /// The most parts of a binding read for whether it is a function: its parameters come first.
 const MOST_PARTS: usize = 32;
 
-/// The items of `tree` that meet `piece`, in the order they start, or `None` past `deadline`.
-pub(super) fn find(tree: &Tree, piece: &Range<usize>, deadline: Instant) -> Option<Vec<Defun>> {
+/// The most parentheses around a test that are looked through.
+const MOST_AROUND: usize = 4;
+
+/// `expect_test` and `test_module` are the longest.
+const LONGEST_WORD: usize = 11;
+
+/// The items and the tests of `tree`, which reads `text`, that meet `piece`, in the order they start, or `None` past
+/// `deadline`.
+pub(super) fn find(
+    tree: &Tree,
+    text: &Rope,
+    piece: &Range<usize>,
+    deadline: Instant,
+) -> Option<Vec<Defun>> {
     let mut found = Vec::new();
     let mut cursor = tree.walk();
     let mut nodes = 0u32;
@@ -34,6 +49,7 @@ pub(super) fn find(tree: &Tree, piece: &Range<usize>, deadline: Instant) -> Opti
             return None;
         }
         let node = cursor.node();
+        found.extend(test(node, text).filter(|mark| meets(&mark.range, piece)));
         let local = around.last().copied().unwrap_or(false);
         if !local {
             if holds_bindings(node.kind()) {
@@ -67,6 +83,92 @@ pub(super) fn find(tree: &Tree, piece: &Range<usize>, deadline: Instant) -> Opti
 
 fn meets(range: &Range<usize>, piece: &Range<usize>) -> bool {
     range.start < piece.end && piece.start < range.end
+}
+
+/// The test, or what holds some, that `node` is.
+fn test(node: Node, text: &Rope) -> Option<Defun> {
+    let (kind, name) = match node.kind() {
+        "application_expression" if is_test_case(node, text) => {
+            (DefunKind::Case, node.child_by_field_name("argument"))
+        }
+        "infix_expression" => {
+            let kind = match word(node.child_by_field_name("operator")?, text)?.as_str() {
+                ">::" | ">:" => DefunKind::Case,
+                ">:::" => DefunKind::Suite,
+                _ => return None,
+            };
+            (kind, node.child_by_field_name("left"))
+        }
+        // alcotest's groups, `("sums", [test_case …])`, told from any other pair by what is in the list.
+        "tuple_expression" => {
+            let (name, list) = (node.named_child(0)?, node.named_child(1)?);
+            let list = match list.kind() {
+                // `[…] @ more`
+                "infix_expression" => list.child_by_field_name("left")?,
+                _ => list,
+            };
+            let holds_tests = list.kind() == "list_expression" && {
+                let mut cursor = list.walk();
+                (list.named_children(&mut cursor).take(MOST_PARTS))
+                    .any(|part| is_test_case(inside(part), text))
+            };
+            holds_tests.then_some((DefunKind::Suite, Some(name)))?
+        }
+        "value_definition" => {
+            let kind = match word(child(node, "attribute_id")?, text)?.as_str() {
+                "test" | "test_unit" | "expect_test" => DefunKind::Case,
+                "test_module" => DefunKind::Suite,
+                _ => return None,
+            };
+            let binding = child(node, "let_binding")?;
+            (kind, binding.child_by_field_name("pattern"))
+        }
+        "module_definition" => {
+            let is_test = word(child(node, "attribute_id")?, text)? == "test";
+            let binding = child(node, "module_binding").filter(|_| is_test)?;
+            (DefunKind::Suite, child(binding, "module_name"))
+        }
+        _ => return None,
+    };
+    // One that is no literal is made as the tests run, or there is none.
+    let name = name.filter(|it| matches!(it.kind(), "string" | "quoted_string" | "module_name"));
+    Some(Defun {
+        range: node.byte_range(),
+        name: name_or_start(node, name),
+        kind,
+    })
+}
+
+/// Whether `node` calls a function named `test_case`, of whatever module.
+fn is_test_case(node: Node, text: &Rope) -> bool {
+    let function = node
+        .child_by_field_name("function")
+        .filter(|it| node.kind() == "application_expression" && it.kind() == "value_path");
+    let name = function.and_then(|path| child(path, "value_name"));
+    name.and_then(|name| word(name, text)).as_deref() == Some("test_case")
+}
+
+/// What stands in the parentheses of `node`, and of `A.(…)`.
+fn inside(mut node: Node) -> Node {
+    for _ in 0..MOST_AROUND {
+        if !matches!(
+            node.kind(),
+            "parenthesized_expression" | "local_open_expression"
+        ) {
+            break;
+        }
+        match node.child_by_field_name("expression") {
+            Some(inner) => node = inner,
+            None => break,
+        }
+    }
+    node
+}
+
+/// The text of `node`, if it is as short as the words looked for.
+fn word(node: Node, text: &Rope) -> Option<String> {
+    let range = node.byte_range();
+    (range.len() <= LONGEST_WORD).then(|| text.slice(range).to_string())
 }
 
 /// Whether a node of `kind` holds what a `let` defines for the expression after its `in`.

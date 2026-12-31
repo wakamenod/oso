@@ -85,7 +85,11 @@ pub(super) fn view(
 /// `✗ 2 failed  14 passed  1 ignored  `, without those of which there are none.
 fn counts(out: &mut Text, results: &Results) {
     let bad = results.failed + results.early + results.unbuilt > 0;
-    if results.none_ran() && !bad {
+    let untold = results.quiet && results.ignored == 0;
+    if results.none_ran() && !bad && untold {
+        out.add("✓ passed, with no counts told", Highlight::JejejeAc);
+        out.text.push_str("  ");
+    } else if results.none_ran() && !bad {
         out.add("No test ran", Highlight::UsageWarning);
         out.text.push_str("  ");
     } else if bad {
