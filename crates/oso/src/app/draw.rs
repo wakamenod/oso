@@ -413,9 +413,8 @@ pub(super) fn with_frame<R>(
     }
     let from = list.len();
     // The completion popup at point goes over the tiled panes too (ADR 0138, step 9).
-    let popup = tiled::selected_screen(editor, &cells.windows).and_then(|screen| {
-        float::popup::PopupSpans::of(editor, screen, cells.edge_keys.name_alone())
-    });
+    let popup = tiled::selected_screen(editor, &cells.windows)
+        .and_then(|screen| float::popup::PopupSpans::of(editor, screen, cells.edge_keys.popup()));
     let popup_lines = popup.as_ref().map(float::popup::PopupSpans::lines);
     if let (Some(popup), Some(lines)) = (&popup, &popup_lines) {
         on_grid(&mut list, editor.selected_origin(), |list| {

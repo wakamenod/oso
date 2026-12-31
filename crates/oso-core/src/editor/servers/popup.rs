@@ -49,6 +49,10 @@ pub const COMPLETION_POPUP_COLUMNS: usize = 60;
 /// the row that names the key for that.
 const COMPLETION_POPUP_NAMED_COLUMNS: usize = 15;
 
+/// And while a snippet is filled in, for what `TAB` does on that row: `TAB next`, or `TAB insert` once
+/// the person moved in the list.
+const COMPLETION_POPUP_TAB_COLUMNS: usize = 10;
+
 /// The longest word before the cursor looked at, and the farthest a server's range reaches
 /// from the cursor, in bytes.
 const WORD_BYTES_MAX: usize = 256;
@@ -138,6 +142,9 @@ pub struct CompletionPopup {
     extras: Vec<Extras>,
     /// The item whose resolve was asked for last.
     resolving: Option<usize>,
+    /// The buffer's revision when the person last moved in the list: a word typed on since counts
+    /// as not moved.
+    moved: Option<u64>,
 }
 
 impl fmt::Debug for CompletionPopup {
@@ -261,6 +268,7 @@ impl Editor {
     /// Moves the popup's selection `by` rows, from the last to the first and back, as
     /// `corfu-cycle` does.
     pub fn completion_popup_move(&mut self, by: isize) {
+        let revision = self.current().1.revision();
         let Some(popup) = &mut self.servers.popup else {
             return;
         };
@@ -273,6 +281,7 @@ impl Editor {
         let to = (isize::try_from(at).unwrap_or(0) + by).rem_euclid(len);
         popup.matched.select(usize::try_from(to).unwrap_or(0));
         popup.matched.keep_in_view(COMPLETION_POPUP_ROWS);
+        popup.moved = Some(revision);
         self.fit_completion_preview();
     }
 
@@ -325,7 +334,7 @@ impl Editor {
     /// ([`Editor::screen`]): under or over the cursor's row, at its pixel edge, its text from where the replaced
     /// text starts while that is on the cursor's row, as many rows as match, at most
     /// [`COMPLETION_POPUP_ROWS`], a row under them ([`FloatRegions::keys_row`]) while one can go in by
-    /// its name alone (ADR 0379), and as wide as the rows shown need, at most [`COMPLETION_POPUP_COLUMNS`] and half
+    /// its name alone or a snippet is filled in (ADR 0379), and as wide as the rows shown need, at most [`COMPLETION_POPUP_COLUMNS`] and half
     /// the area.
     pub fn completion_popup_regions(&self, screen: &Screen) -> Option<FloatRegions> {
         let popup = self.completion_popup()?;
@@ -354,14 +363,17 @@ impl Editor {
             .max()
             .unwrap_or(0);
         let named = popup.names_a_row();
-        let least = if named {
-            COMPLETION_POPUP_NAMED_COLUMNS
-        } else {
-            1
+        let filling = self.snippet_filling();
+        let least = match (named, filling) {
+            (true, true) => COMPLETION_POPUP_TAB_COLUMNS + 2 + COMPLETION_POPUP_NAMED_COLUMNS,
+            (true, false) => COMPLETION_POPUP_NAMED_COLUMNS,
+            (false, true) => COMPLETION_POPUP_TAB_COLUMNS,
+            (false, false) => 1,
         };
+        let keys = named || filling;
         let widest = widest.max(least);
         let columns = widest.clamp(1, COMPLETION_POPUP_COLUMNS.min((area.columns / 2).max(1)));
-        let rows = popup.len().min(COMPLETION_POPUP_ROWS) + usize::from(named);
+        let rows = popup.len().min(COMPLETION_POPUP_ROWS) + usize::from(keys);
         // At the pixel edges of the cursor's row, as the screen places it (ADR 0246).
         let index = cursor.row - area.row;
         let (top, height) = screen.span_px(index..index + 1)?;
@@ -375,7 +387,7 @@ impl Editor {
         };
         let mut regions = at_px(area, (anchor, self.row_heights().base()), (rows, columns))?;
         // The key's row, where the items leave it one.
-        if named && regions.outer.rows == rows {
+        if keys && regions.outer.rows == rows {
             regions.inner.rows -= 1;
         }
         Some(regions)
@@ -504,6 +516,7 @@ fn popup_of(
         shown: shown.into(),
         serial: answer.serial,
         incomplete: answer.incomplete,
+        moved: None,
         extras: extras_at,
         resolving: None,
     }

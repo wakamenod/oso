@@ -40,10 +40,15 @@ impl Editor {
     /// Scrolls the completion popup's rows by `rows`, down the list for a positive `rows`, the
     /// selection kept among those shown (ADR 0269). False with no popup open, or none moved.
     pub fn scroll_completion_popup(&mut self, rows: isize) -> bool {
+        let revision = self.current().1.revision();
         let Some(popup) = self.servers.popup.as_mut() else {
             return false;
         };
+        let selected = popup.matched.selected();
         let moved = popup.matched.scroll(rows, COMPLETION_POPUP_ROWS);
+        if popup.matched.selected() != selected {
+            popup.moved = Some(revision);
+        }
         if moved {
             self.fit_completion_preview();
         }

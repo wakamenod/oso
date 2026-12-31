@@ -279,7 +279,7 @@ fn a_name_alone_in_a_stop_leaves_the_first_as_it_is() {
 }
 
 /// `add(int a, int b)` with its first argument typed as `word`, and `items` offered there.
-fn typed_in_a_stop(word: &str, items: Vec<CompletionPopupItem>) -> Editor {
+pub(super) fn typed_in_a_stop(word: &str, items: Vec<CompletionPopupItem>) -> Editor {
     let mut editor = at("ad|");
     let id = editor.window().buffer();
     editor.buffer_mut(id).unwrap().set_followed(true);
@@ -299,83 +299,13 @@ fn typed_in_a_stop(word: &str, items: Vec<CompletionPopupItem>) -> Editor {
     editor
 }
 
-fn plain(name: &str) -> CompletionPopupItem {
+pub(super) fn plain(name: &str) -> CompletionPopupItem {
     CompletionPopupItem {
         stops: Box::default(),
         kind: Default::default(),
         as_is: true,
         ..item(name, name)
     }
-}
-
-#[test]
-fn in_a_stop_an_item_typed_whole_goes_on_to_the_next_with_no_edit() {
-    let mut editor = typed_in_a_stop("int", vec![plain("int"), plain("int8_t")]);
-    let mark = editor.current().1.undo_mark();
-    editor.completion_popup_insert_or_next().unwrap();
-    assert!(editor.completion_popup().is_none());
-    assert_eq!(text(&editor), "add(int, int b)");
-    assert_eq!(selected(&editor), "int b");
-    assert_eq!(editor.current().1.undo_mark(), mark, "nothing to undo");
-    // Inserting it, as `RET` does, stays in the stop.
-    let mut editor = typed_in_a_stop("int", vec![plain("int"), plain("int8_t")]);
-    editor.completion_popup_insert().unwrap();
-    assert_eq!(selected(&editor), "");
-    assert!(editor.snippet_filling());
-}
-
-#[test]
-fn an_item_that_changes_something_goes_in_and_the_cursor_stays() {
-    // Another row, a longer word, a call to put in and a line to add.
-    let mut line = plain("int");
-    line.extra = vec![(0..0, "use a;\n".into())];
-    for (word, items, moves, after) in [
-        (
-            "int",
-            vec![plain("int"), plain("int8_t")],
-            1,
-            "add(int8_t, int b)",
-        ),
-        (
-            "in",
-            vec![plain("int"), plain("int8_t")],
-            0,
-            "add(int, int b)",
-        ),
-        (
-            "int",
-            vec![item("int", "int()"), plain("int8_t")],
-            0,
-            "add(int(), int b)",
-        ),
-    ] {
-        let mut editor = typed_in_a_stop(word, items);
-        editor.completion_popup_move(moves);
-        editor.completion_popup_insert_or_next().unwrap();
-        assert_eq!(text(&editor), after);
-        assert_eq!(selected(&editor), "", "{after}: still in the first");
-    }
-    let mut editor = typed_in_a_stop("int", vec![line, plain("int8_t")]);
-    editor.completion_popup_insert_or_next().unwrap();
-    assert_eq!(text(&editor), "use a;\nadd(int, int b)");
-    // With nothing being filled in, it is an insert as any.
-    let mut editor = at("int|");
-    open(&mut editor, false, vec![plain("int"), plain("int8_t")]).unwrap();
-    editor.completion_popup_insert_or_next().unwrap();
-    assert_eq!(text(&editor), "int");
-    assert!(editor.completion_popup().is_none());
-}
-
-#[test]
-fn a_line_that_comes_after_going_on_is_still_added() {
-    let mut editor = typed_in_a_stop("int", vec![plain("int"), plain("int8_t")]);
-    assert_eq!(editor.take_completion_resolve(), Some((1, 0)));
-    let revision = editor.ask_at().revision;
-    editor.completion_popup_insert_or_next().unwrap();
-    let extra = vec![(0..0, "use a;\n".to_owned())];
-    assert!(editor.completion_resolved((1, 0), revision, extra));
-    assert_eq!(text(&editor), "use a;\nadd(int, int b)");
-    assert_eq!(selected(&editor), "int b", "where the cursor went");
 }
 
 #[test]

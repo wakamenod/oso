@@ -6074,6 +6074,7 @@ pub fn oso_core::editor::Editor::scroll_completion_popup(&mut self, isize) -> bo
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::completion_popup_insert(&mut self) -> core::result::Result<(), core::option::Option<oso_core::buffer::EditError>>
 pub fn oso_core::editor::Editor::completion_popup_insert_or_next(&mut self) -> core::result::Result<(), core::option::Option<oso_core::buffer::EditError>>
+pub fn oso_core::editor::Editor::completion_popup_tab_goes_on(&self) -> bool
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::completion_popup_insert_name(&mut self) -> core::result::Result<(), core::option::Option<oso_core::buffer::EditError>>
 pub fn oso_core::editor::Editor::completion_popup_names(&self) -> bool

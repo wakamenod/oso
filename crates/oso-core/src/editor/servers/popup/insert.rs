@@ -8,8 +8,8 @@
 //! - Its name alone goes in where its opener follows one of those already, too deep inside other
 //!   snippets being filled in, at too many cursors, and by a key not the popup's own, after which the typing goes
 //!   on. So does a function's after a C or C++ `&` that takes its address ([`super::named`]).
-//! - While a snippet is filled in, `TAB` on an item that would change nothing goes on to the next
-//!   stop (ADR 0379).
+//! - While a snippet is filled in, `TAB` leaves what is typed and goes on to the next stop, until the
+//!   person moves in the list (ADR 0379).
 //! - An item that takes in the value it stands on goes in whole, at the primary cursor only
 //!   ([`super::value`]).
 //! - Its lines after the first go in with the indentation of where it goes ([`super::lines`]).
@@ -127,36 +127,49 @@ impl Editor {
         self.insert_part(Part::Whole)
     }
 
-    /// As [`Editor::completion_popup_insert`], but while a snippet is being filled in, an item whose
-    /// text is typed already only closes the popup, and the cursor goes on to the next stop
-    /// (ADR 0379).
+    /// As [`Editor::completion_popup_insert`], but while a snippet is being filled in and the person has
+    /// not moved in the list, the popup closes, what is typed stays, and the cursor goes on to the
+    /// next stop (ADR 0379). The edits besides its own of an item typed whole, such as a `use` line,
+    /// are still made.
     ///
     /// # Errors
     ///
     /// Those of [`Editor::completion_popup_insert`].
     pub fn completion_popup_insert_or_next(&mut self) -> Result<(), Option<EditError>> {
         self.follow_completion_popup();
-        let typed = (self.servers.popup.as_ref())
-            .filter(|_| self.snippet_filling())
-            .and_then(|popup| self.typed_already(popup));
-        let Some((item, ranges)) = typed else {
+        if !self.completion_popup_tab_goes_on() {
             return self.completion_popup_insert();
-        };
-        let Some(popup) = self.servers.popup.take() else {
-            return Err(None);
-        };
-        let (window, buffer) = self.current();
-        let (began, before) = (Some(buffer.undo_mark()), window.selections.clone());
-        // Its edits besides its own, such as an added `use` line, may still come.
-        self.note_inserted(&popup, item, (began, before), ranges);
-        self.free_on_the_worker(Box::new(popup));
+        }
+        let typed = (self.servers.popup.as_ref()).and_then(|popup| self.typed_already(popup));
+        match typed {
+            Some((_, _, true)) => self.completion_popup_insert()?,
+            Some((item, ranges, false)) => {
+                let Some(popup) = self.servers.popup.take() else {
+                    return Err(None);
+                };
+                let (window, buffer) = self.current();
+                let (began, before) = (Some(buffer.undo_mark()), window.selections.clone());
+                // They may still come.
+                self.note_inserted(&popup, item, (began, before), ranges);
+                self.free_on_the_worker(Box::new(popup));
+            }
+            None => self.close_completion_popup(),
+        }
         self.snippet_next();
         Ok(())
     }
 
-    /// The selected item of `popup` and what it would replace, if all it would put in is there
-    /// already: at every cursor, with no edits besides its own known.
-    fn typed_already(&self, popup: &CompletionPopup) -> Option<(usize, Vec<Range<usize>>)> {
+    /// Whether `TAB` leaves what is typed and goes on to the next stop: with the popup open over a
+    /// stop, until the person moves in the list.
+    pub fn completion_popup_tab_goes_on(&self) -> bool {
+        let revision = self.current().1.revision();
+        self.snippet_filling()
+            && (self.completion_popup()).is_some_and(|popup| popup.moved != Some(revision))
+    }
+
+    /// The selected item of `popup` and what it would replace, if all it would put in there is typed
+    /// already, at every cursor, and whether edits besides its own are known.
+    fn typed_already(&self, popup: &CompletionPopup) -> Option<(usize, Vec<Range<usize>>, bool)> {
         let item = popup.matched.selected_item()?;
         let insert = popup.inserts.get(item)?;
         let (window, buffer) = self.current();
@@ -164,11 +177,11 @@ impl Editor {
         let own = self.replaced(popup, item)?;
         let (new, fills) = self.going_in(insert, Part::Whole, &own);
         let ranges = own.ranges;
-        let same = ranges.len() == window.selections.len()
-            && !extra
+        let same = own.value.is_none()
+            && ranges.len() == window.selections.len()
             && !fills
             && (ranges.iter()).all(|range| text_is(buffer.text(), range.clone(), new));
-        same.then_some((item, ranges))
+        same.then_some((item, ranges, extra))
     }
 
     /// What `popup`'s item `item` replaces: at the primary cursor first, and the word at each other
@@ -376,5 +389,7 @@ impl Editor {
 
 #[cfg(test)]
 mod several_tests;
+#[cfg(test)]
+mod tab_tests;
 #[cfg(test)]
 pub(super) mod tests;

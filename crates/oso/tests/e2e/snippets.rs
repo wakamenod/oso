@@ -263,3 +263,38 @@ fn a_java_call_is_found_by_its_name_and_not_by_its_arguments() {
     assert_eq!(state["cursor"]["column"], 13, "{state}");
     reads(&mut app, "C-a C-k TAB c l C-M-i", &["    clear();"]);
 }
+
+/// The author, 2026-12-31: with the list open over an argument, `TAB` leaves what is typed and goes to
+/// the next one, until the person moves in the list.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn tab_leaves_what_is_typed_in_an_argument_until_the_person_moves_in_the_list() {
+    let item = |text: &str| {
+        let name = text.split('(').next();
+        json!({
+            "label": name, "filterText": name, "kind": 3,
+            "insertTextFormat": 2, "insertText": text,
+        })
+    };
+    let items = json!([
+        item("add(${1:one}, ${2:two})"),
+        item("total"),
+        item("totals"),
+    ]);
+    let text = "package cart\n\n";
+    let (_scratch, mut app) = offered("gopls", ("cart.go", text), &items);
+    let list = |app: &mut App| {
+        app.wait_for("the list", |state| state["popup"]["count"] == 2);
+    };
+    reads(&mut app, "a d C-M-i", &["add(one, two)"]);
+    app.send_keys("t o t");
+    list(&mut app);
+    let state = reads(&mut app, "TAB 2 )", &["add(tot, 2)"]);
+    assert_eq!(state["cursor"]["column"], 11, "{state}");
+    // The second row, moved to, goes in; the cursor stays in the argument.
+    reads(&mut app, "C-a C-k a d C-M-i", &["add(one, two)"]);
+    app.send_keys("t o t");
+    list(&mut app);
+    reads(&mut app, "C-n TAB", &["add(totals, two)"]);
+    reads(&mut app, "TAB 2 )", &["add(totals, 2)"]);
+}

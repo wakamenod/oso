@@ -1,7 +1,8 @@
 //! The panes of the completion popup at point (ADR 0138, Completion in the buffer, step 9): its
 //! panel under or over the word's row, and its rows, each the item's label with what matched,
 //! then its kind and detail as the annotation column, as a completion's float draws its rows; and
-//! on a row under them the key that puts in the selected one's name alone (ADR 0379).
+//! on a row under them what `TAB` does while a snippet is filled in, and the key that puts in the
+//! selected one's name alone (ADR 0379).
 //!
 //! Must not depend on: key presses or commands; a frame only reads the editor's state.
 
@@ -29,18 +30,18 @@ pub(in crate::app::draw) struct PopupSpans<'a> {
     regions: FloatRegions,
     selected: Option<usize>,
     rows: Vec<Vec<Span<'a>>>,
-    /// The key on its last row, and its cells.
-    key: Option<([Span<'a>; 3], CellRect)>,
+    /// The keys on its last row, and its cells.
+    key: Option<(Vec<Span<'a>>, CellRect)>,
 }
 
 impl<'a> PopupSpans<'a> {
     /// The open popup's rows, placed over the selected window as `screen` shows it, the frame's
-    /// own rows of that window, if it has room, with `key`, which puts in the selected row's name
-    /// alone, on a row of its own where that fits.
+    /// own rows of that window, if it has room, with `keys` and what they do on a row of their own
+    /// where they fit.
     pub(in crate::app::draw) fn of(
         editor: &'a Editor,
         screen: &Screen,
-        key: Option<&'a str>,
+        keys: [Option<(&'a str, &'static str)>; 2],
     ) -> Option<Self> {
         let popup = editor.completion_popup()?;
         let regions = editor.completion_popup_regions(screen)?;
@@ -74,7 +75,7 @@ impl<'a> PopupSpans<'a> {
             regions,
             selected,
             rows,
-            key: key.and_then(|key| key_row(key, &regions)),
+            key: key_row(keys, &regions),
         })
     }
 
@@ -163,23 +164,36 @@ impl<'a> PopupSpans<'a> {
     }
 }
 
-/// `key` and what it does on the row under the items of a popup at `regions`, if it has one and
-/// they fit.
-fn key_row<'a>(key: &'a str, regions: &FloatRegions) -> Option<([Span<'a>; 3], CellRect)> {
+/// `keys` and what they do on the row under the items of a popup at `regions`, if it has one: those
+/// that fit, the first ones first.
+fn key_row<'a>(
+    keys: [Option<(&'a str, &'static str)>; 2],
+    regions: &FloatRegions,
+) -> Option<(Vec<Span<'a>>, CellRect)> {
     let row = regions.keys_row()?;
-    let words = [
-        (key, Face::Key),
-        (" ", Face::Prompt),
-        ("name only", Face::Prompt),
-    ]
-    .map(|(text, face)| Span { text, face });
-    let columns = words.iter().map(|word| cells_of(word.text)).sum::<usize>();
     let cells = CellRect {
         row,
         rows: 1,
         ..regions.inner
     };
-    (columns <= cells.columns).then_some((words, cells))
+    let mut words: Vec<Span<'a>> = Vec::new();
+    let mut left = cells.columns;
+    for (key, does) in keys.into_iter().flatten() {
+        let gap = if words.is_empty() { "" } else { "  " };
+        let needs = [gap, key, " ", does].map(cells_of).iter().sum::<usize>();
+        if needs > left {
+            break;
+        }
+        left -= needs;
+        let of = [
+            (gap, Face::Prompt),
+            (key, Face::Key),
+            (" ", Face::Prompt),
+            (does, Face::Prompt),
+        ];
+        words.extend(of.map(|(text, face)| Span { text, face }));
+    }
+    (!words.is_empty()).then_some((words, cells))
 }
 
 #[cfg(test)]
@@ -219,7 +233,19 @@ mod tests {
         editor.open_completion_popup(answer).unwrap();
         let mut screen = Screen::default();
         editor.screen(&mut screen);
-        for (key, panes) in [(Some("M-RET"), 3), (Some("C-c C-c C-c n"), 2), (None, 2)] {
+        // It is 15 columns wide, for the name's key alone.
+        let name = Some(("M-RET", "name only"));
+        let long = Some(("C-c C-c C-c n", "name only"));
+        let next = Some(("TAB", "next"));
+        for (key, panes, says) in [
+            ([None, name], 3, "M-RET name only"),
+            ([None, long], 2, ""),
+            ([None, None], 2, ""),
+            ([next, None], 3, "TAB next"),
+            ([next, name], 3, "TAB next"),
+            ([Some(("TAB", "insert")), name], 3, "TAB insert"),
+            ([long, name], 2, ""),
+        ] {
             let popup = PopupSpans::of(&editor, &screen, key).unwrap();
             let lines = popup.lines();
             let mut list = Vec::new();
@@ -233,7 +259,7 @@ mod tests {
                     panic!("one row of words");
                 };
                 let words: String = words.iter().map(|word| word.text).collect();
-                assert_eq!(words, "M-RET name only");
+                assert_eq!(words, says);
             }
         }
     }
