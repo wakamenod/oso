@@ -40,11 +40,10 @@ impl App {
         let Some(view) = self.editor.write_run_view(run, view) else {
             return;
         };
-        let end = self.editor.buffer(run).map_or(0, |of| of.text().len());
         let mut in_view = false;
-        for (id, cursor) in self.windows_of(run) {
+        for (id, _) in self.windows_of(run) {
             in_view = true;
-            if cursor == 0 || cursor == end {
+            if self.editor.leaves_output(id) {
                 self.editor.swap_run_buffer(id, view);
             }
         }
@@ -53,6 +52,7 @@ impl App {
             self.show_output(view);
         }
         self.editor.go_to_first_failure(view);
+        self.editor.go_to_failure_gone_to(run);
     }
 
     /// `run-show`: the view of the run in `run` if it has one, else its output.

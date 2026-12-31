@@ -6,7 +6,7 @@ use std::path::Path;
 
 use super::*;
 use crate::buffer::Buffer;
-use crate::editor::RunState;
+use crate::editor::{RunPlace, RunSeverity, RunState, RunText};
 use crate::frame::FrameSize;
 use crate::window::Window;
 
@@ -149,4 +149,93 @@ fn a_header_says_how_many_tests_failed_until_the_view_or_the_output_shows() {
     editor.show_in(window, view);
     editor.note_runs_seen();
     assert_eq!(editor.run_state_for(run), None);
+}
+
+/// The output of a run with lines that name a place, long enough to scroll.
+fn wrote(editor: &mut Editor, run: BufferId) {
+    let (mut text, mut places) = (String::new(), Vec::new());
+    for line in 1..=3 {
+        text.push_str(&"at work\n".repeat(60));
+        let start = text.len();
+        text.push_str(&format!("a.rs:{line}\n"));
+        places.push(RunPlace {
+            range: Some(start..text.len() - 1),
+            severity: RunSeverity::Error,
+            path: "a.rs".into(),
+            directory: None,
+            trace: None,
+            line,
+            column: None,
+        });
+    }
+    text.push_str("more\n");
+    editor.append_run_text(
+        run,
+        RunText {
+            text,
+            places,
+            words: Vec::new(),
+        },
+    );
+}
+
+/// oso's own move to an error is none of the person's, however many there are and whatever is written after them.
+#[test]
+fn a_window_that_oso_moved_is_left_to_it_until_the_person_moves_there() {
+    let (mut editor, run, window) = split();
+    wrote(&mut editor, run);
+    assert!(editor.leaves_output(window), "it stands at the start");
+    for place in [0, 1] {
+        editor.go_to_run_place(run, place);
+        assert_ne!(
+            editor
+                .window_by_id(window)
+                .unwrap()
+                .selections
+                .primary()
+                .cursor,
+            0
+        );
+        assert!(editor.leaves_output(window), "{place}");
+    }
+    wrote(&mut editor, run);
+    assert!(editor.leaves_output(window));
+    // The person's wheel there, which may leave the cursor where it was.
+    let (mut other, run_2, window_2) = split();
+    wrote(&mut other, run_2);
+    other.go_to_run_place(run_2, 0);
+    assert!(other.scroll_view(window_2, 2));
+    assert!(!other.leaves_output(window_2));
+    // And a key.
+    let index = editor.window_index(window).unwrap();
+    editor.windows[index].selections = SelectionSet::new(3);
+    assert!(!editor.leaves_output(window));
+    // From then on it is theirs: oso's next move there does not make it oso's again.
+    editor.go_to_run_place(run, 2);
+    assert!(!editor.leaves_output(window));
+    // The next run begins anew.
+    let run = begun(&mut editor);
+    wrote(&mut editor, run);
+    assert!(editor.leaves_output(window));
+}
+
+#[test]
+fn the_view_stands_at_the_error_that_was_gone_to_last() {
+    let (mut editor, run, window) = split();
+    wrote(&mut editor, run);
+    editor.go_to_run_place(run, 1);
+    let view = failures(&mut editor, run, &["a", "b", "c"]);
+    editor.swap_run_buffer(window, view);
+    editor.go_to_first_failure(view);
+    editor.go_to_failure_gone_to(run);
+    let second = editor.run_failure(view, 1).unwrap().start;
+    assert_eq!(
+        editor
+            .window_by_id(window)
+            .unwrap()
+            .selections
+            .primary()
+            .cursor,
+        second
+    );
 }
