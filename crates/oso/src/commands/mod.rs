@@ -947,6 +947,7 @@ mod tests {
         "snippet-next",
         "snippet-previous",
         "snippet-quit",
+        "new-snippet",
         // A diff's hunk opens its file, at a path the diff names, which may be absolute or go
         // up with `..` (ADR 0334); letting a diff take typing is the person's choice too.
         "diff-goto-source",

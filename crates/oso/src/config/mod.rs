@@ -106,7 +106,7 @@ pub use projects::Projects;
 pub use run::{OwnCommand, OwnProject, OwnTests, Part, Reads, RunSettings};
 pub use session_driver::AgentDrivers;
 pub use settings::Settings;
-pub use snippets::{OwnSnippets, SnippetsReport};
+pub use snippets::{OwnSnippets, SnippetsReport, new as new_snippet};
 #[cfg(test)]
 pub use source::FILE_NAME;
 pub use source::Source;

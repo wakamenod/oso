@@ -81,6 +81,8 @@ pub(super) struct Servers {
     onward: onward::Onward,
     /// The person's own snippets in force (ADR 0383).
     own: crate::config::OwnSnippets,
+    /// The file `new-snippet` opened, until it is known whether it was there.
+    new_snippet: Option<own::NewSnippet>,
     /// Where the person's typing asks for completions once it has rested, and when (step 9b).
     typing_rest: Option<(oso_core::editor::AskAt, std::time::Instant)>,
     /// Where a trigger character asked by itself and which, until an empty or failed answer
@@ -235,6 +237,8 @@ impl App {
                 ServerRequest::Xcode(request) => self.xcode_asked(request),
                 // The person's only: the command is `Person` (ADR 0356).
                 ServerRequest::ImportAgain(id, mode) => self.import_again(id, mode),
+                // The person's only: the command is `Person` (ADR 0383).
+                ServerRequest::NewSnippet(word) => self.new_snippet(&word),
             }
         }
         self.step_save_formats();

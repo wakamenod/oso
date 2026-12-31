@@ -25,11 +25,11 @@ use super::super::watch::Looked;
 use super::{OwnSnippet, OwnSnippets, SnippetsReport, WORD_MAX, Wrong, mode_named, snippet_of};
 
 /// The folder's name, beside `config.toml`.
-const FOLDER: &str = "snippets";
+pub(super) const FOLDER: &str = "snippets";
 
 /// The most files read, the largest one, and the most bytes in all.
 const FILES_MAX: usize = 2000;
-const FILE_BYTES_MAX: u64 = 16 << 10;
+pub(super) const FILE_BYTES_MAX: u64 = 16 << 10;
 const BYTES_MAX: usize = 4 << 20;
 
 /// Every how many looks each file is looked at though no folder changed.
@@ -216,9 +216,7 @@ fn entries(folder: &Path, shown: &str, wrong: &mut BTreeSet<String>) -> Vec<(Str
 
 /// Whether `name` can be a word; what is surely no snippet, as an editor's own files, says nothing.
 fn is_a_word(name: &str, shown: &str, wrong: &mut BTreeSet<String>) -> bool {
-    let word = !name.is_empty()
-        && name.len() <= WORD_MAX
-        && (name.bytes()).all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'));
+    let word = names_a_word(name);
     if !word && !passed_over(name) {
         wrong.insert(format!(
             "{shown}/{}: left out, as a snippet's file name takes letters, digits, _ and - only",
@@ -226,6 +224,13 @@ fn is_a_word(name: &str, shown: &str, wrong: &mut BTreeSet<String>) -> bool {
         ));
     }
     word
+}
+
+/// Whether a file of this name gives a snippet.
+pub(super) fn names_a_word(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= WORD_MAX
+        && (name.bytes()).all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
 }
 
 /// Hidden files, and the backups and locks editors keep beside a file.

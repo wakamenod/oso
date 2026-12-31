@@ -310,6 +310,7 @@ impl App {
             }
         };
         self.give_editorconfig(id, editorconfig);
+        self.new_snippet_loaded(id);
         if no_baseline {
             self.cannot_be_saved(id);
         }

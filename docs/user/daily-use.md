@@ -717,6 +717,8 @@ fn ${1:name}() {
 - **With no language server** the list opens with them alone after three letters, but in Markdown, Org and plain text only when you press `C-M-i`.
 - **A head** says more, above a line `---`: `description = "A test"` stands in the row, `modes = ["go", "c"]` adds languages, and `word = "->"` is what you type where the
   file's name cannot be it.
+- **`M-x new-snippet`** reads a word and opens the file for it, in the language of the buffer at hand, with the selected text in it, if you selected any. Put in the
+  places to fill in and save: `C-x C-s` makes the folder too, if it is not there. If the snippet is there already, its file opens as it is.
 - **A file you add, change or remove** counts a moment later. What is wrong with one is said in `*Messages*`, with its line, and the others still work.
 
 The items you put in before come first, after your own snippets,

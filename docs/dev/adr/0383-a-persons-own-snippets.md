@@ -1,6 +1,6 @@
 # 0383. A person's own snippets
 
-- Status: Accepted (the author, 2026-12-31). Step 1 is built.
+- Status: Accepted (the author, 2026-12-31). Steps 1 and 2 are built.
 - Date: 2026-12-31
 
 ## Context
@@ -82,6 +82,23 @@ the text
 - **Not after a `.`, `::` or `->`,** where a member is named.
 - **While a server is slow** its answer is waited for. Where it fails, is not told of snippets, or none runs, they are there all
   the same. In a Dockerfile's `FROM` too, as they send nothing out.
+
+### A new one
+
+- **`M-x new-snippet` reads the word** and opens its file, in the folder of the language of the buffer at hand. A word that is no file name is
+  refused, and the message names `word` in the head.
+- **The selected text goes in,** without the indentation all its lines have, with a `\` where the syntax would read a `$` or a `\` as its own: it
+  gives the same text when it is put in. With several cursors it is the primary one's.
+- **Text from a buffer that may hold secrets** makes the new buffer one too, as a yank does ([ADR 0074](0074-the-kill-ring-and-the-clipboard.md)), and a word that a secret
+  was yanked into is refused, as it would name a file.
+- **A file there already** opens as it is, and the message says so. This is known only once it is read, so also one that differs in case alone where the
+  file system takes the two as one.
+- **The person's save makes the missing folder without a question** (the author, 2026-12-31): `snippets/` beside `config.toml` and one language's
+  folder directly in it, for this user alone (0700), and no other. Any save of the person's to such a file does, never one of the agent channel's.
+- **Links** are followed. Where `config.toml`'s folder is reached by one, or `snippets` leads to a folder elsewhere, the new folder is made there. If
+  `snippets` leads nowhere, nothing is made, and the message says so. `config.toml`'s own folder is not made either.
+- **In a folder that is not there yet** oso cannot tell where the file leads, so its buffer counts as one that may hold secrets
+  ([ADR 0044](0044-control-socket-trust-and-secret-buffers.md)), as any new file's there: agents see nothing of it until it is opened again.
 
 ### Projects and agents
 
