@@ -6,8 +6,9 @@
 //!
 //! - `start` settles a run's arguments and its device, and starts it.
 //! - The log is made at the start and not shown. A new run of the same root empties it. What fails
-//!   shows it in another window, never selecting it: a run that does not start or ends in failure, a
+//!   shows it in another window, never the selected one, or in none: a run that does not start or ends in failure, a
 //!   failed reload, and the first error since the start or the last reload.
+//! - The person's save of a Dart file of the package reloads the app (`on_save`).
 //! - The headers of the project's Dart buffers say how the app does.
 //! - A run ends when its log is killed or its project is no longer trusted.
 //! - What Flutter's tool wrote goes to the log's buffer, never to `*Messages*` or oso's log.
@@ -20,11 +21,13 @@ use oso_core::editor::FlutterState;
 
 use super::super::App;
 use super::places::Base;
-use super::run::{Ended, Handle, Piece, Ran};
+use super::run::{Ended, Handle, Piece, Ran, Reload};
 use crate::git::TrustedRoot;
+use on_save::{OnSave, with_tests};
 use start::Starting;
 pub(super) use start::Wanted;
 
+mod on_save;
 mod start;
 
 /// The most apps that run at once.
@@ -62,6 +65,8 @@ struct Run {
     /// The package's name and the device's.
     package: String,
     device: String,
+    /// The package's directory.
+    directory: PathBuf,
     log: BufferId,
     handle: Handle,
     started: bool,
@@ -69,6 +74,8 @@ struct Run {
     reloading: bool,
     /// An error showed the log since the start or the last reload.
     error_shown: bool,
+    /// What the person's saves ask of it.
+    saves: OnSave,
 }
 
 impl Run {
@@ -156,6 +163,12 @@ impl App {
                     self.show_failed_log(log);
                 }
             }
+            Ran::Begun { on_save } => {
+                run.saves.begun(on_save);
+                if !on_save {
+                    self.editor.let_reload_waits_go(&run.directory);
+                }
+            }
             Ran::Started => {
                 run.started = true;
                 let said = format!("{} runs on {}", run.package, run.device);
@@ -164,14 +177,16 @@ impl App {
                 }
                 self.editor.echo(said);
             }
-            Ran::Reloaded { full, result, took } => self.flutter_reloaded(at, full, result, took),
+            Ran::Reloaded { what, result, took } => self.flutter_reloaded(at, what, result, took),
             Ran::Ended(ended) => {
                 let run = runs.remove(at);
                 self.editor.set_flutter_running(run.log, false);
                 self.editor.set_flutter_state(run.trust.path(), None);
+                self.editor.let_reload_waits_go(&run.directory);
                 let said = said_at_end(&run.package, &ended);
                 if matches!(ended, Ended::NotStarted(_) | Ended::Failed(_)) {
-                    self.flutter_failed(run.log, &said);
+                    self.log_flutter_failure(run.log, &said, true);
+                    self.echo_flutter_failure(run.log, said);
                 } else {
                     (self.editor).append_flutter_log(run.log, &format!("{said}\n"), &[]);
                     self.editor.echo(said);
@@ -192,13 +207,18 @@ impl App {
         (self.editor).set_flutter_state(run.trust.path(), Some(state));
     }
 
-    /// Says `said`, a failure of the run that writes in `log`, there and in the echo area, and
-    /// shows the log.
-    fn flutter_failed(&mut self, log: BufferId, said: &str) {
+    /// Writes `said`, a failure of the run that writes in `log`, there, and shows the log if `shows`.
+    fn log_flutter_failure(&mut self, log: BufferId, said: &str, shows: bool) {
         let line = format!("{said}\n");
         let whole = 0..line.len();
         (self.editor).append_flutter_log(log, &line, std::slice::from_ref(&whole));
-        self.show_failed_log(log);
+        if shows {
+            self.show_failed_log(log);
+        }
+    }
+
+    /// Says `said`, a failure of the run that writes in `log`, in the echo area.
+    fn echo_flutter_failure(&mut self, log: BufferId, said: String) {
         let private = (self.editor.buffer(log)).is_some_and(|log| log.withheld_from_agents());
         if private {
             // The tool's own words may quote the arguments.
@@ -208,49 +228,73 @@ impl App {
         }
     }
 
-    /// Shows `log` in another window, never selecting it; not where no window may show it.
+    /// Shows `log` in another window than the selected one, where the person may type; not where no other may show it.
     fn show_failed_log(&mut self, log: BufferId) {
-        let _ = self.editor.display_buffer(log, shows_log, false);
+        let _ = self.editor.display_buffer_beside(log, shows_log);
     }
 
-    /// `flutter-hot-reload`, or with `full` `flutter-hot-restart`, for the app of `buffer`'s root.
-    pub(super) fn reload_flutter_app(&mut self, buffer: BufferId, full: bool) {
+    /// `flutter-hot-reload` or `flutter-hot-restart`, as `what` says, for the app of `buffer`'s root.
+    pub(super) fn reload_flutter_app(&mut self, buffer: BufferId, what: Reload) {
         let root = self.flutter_root(buffer);
-        let runs = &mut self.flutter.runs.runs;
-        let run = (runs.iter_mut()).find(|run| Some(run.trust.path()) == root.as_deref());
-        let Some(run) = run else {
+        let runs = &self.flutter.runs.runs;
+        let at = (runs.iter()).position(|run| Some(run.trust.path()) == root.as_deref());
+        let Some(at) = at else {
             return self.editor.echo("No Flutter app runs here");
         };
+        let run = &runs[at];
         if let Some(why) = run.busy() {
             let said = format!("{} {why}", run.package);
             return self.editor.echo(said);
         }
-        (run.reloading, run.error_shown) = (true, false);
-        run.handle.reload(full);
-        let doing = if full { "Restarting" } else { "Reloading" };
+        let doing = if what == Reload::Restart {
+            "Restarting"
+        } else {
+            "Reloading"
+        };
         let said = format!("{doing} {}…", run.package);
+        self.send_reload(at, what);
         self.editor.echo(said);
+    }
+
+    /// Asks the run at `at`, which is not busy, for `what`. It takes the files as they are on disk now,
+    /// so none waits for one any more.
+    fn send_reload(&mut self, at: usize, what: Reload) {
+        let run = &mut self.flutter.runs.runs[at];
+        run.reloading = true;
+        run.error_shown = run.saves.sent(what);
+        run.handle.reload(what);
+        self.editor.let_reload_waits_go(&run.directory);
     }
 
     /// The reload that the run at `at` was asked for is done, or why not.
     fn flutter_reloaded(
         &mut self,
         at: usize,
-        full: bool,
+        what: Reload,
         result: Result<(), String>,
         took: Duration,
     ) {
         let run = &mut self.flutter.runs.runs[at];
         run.reloading = false;
         let log = run.log;
-        let said = said_of_reload(&run.package, full, &result, took);
+        let said = said_of_reload(&run.package, what, &result, took);
         if run.stopping {
             // Asked to end meanwhile, so its answer tells nothing.
             return;
         }
+        let again = run.saves.answered(result.is_ok());
+        if again && result.is_ok() {
+            run.error_shown = false;
+        }
+        let not_tested = run.saves.not_tested();
         self.tell_flutter_state(at, result.is_err());
         if result.is_err() {
-            self.flutter_failed(log, &said);
+            self.log_flutter_failure(log, &said, !(again && what == Reload::Saved));
+        }
+        let columns = self.editor.frame().echo.columns;
+        let said = with_tests(said, result.is_ok(), not_tested.as_ref(), columns);
+        if result.is_err() {
+            self.echo_flutter_failure(log, said);
         } else {
             #[cfg(target_os = "macos")]
             self.devices_changed();
@@ -281,6 +325,7 @@ impl App {
         for root in stopped {
             (self.editor).set_flutter_state(&root, Some(FlutterState::Stopping));
         }
+        self.reload_saved_apps();
     }
 
     /// The root that `buffer` is for: its project's, or that of the run whose log it is.
@@ -363,13 +408,14 @@ fn shows_log(editor: &oso_core::editor::Editor, window: &oso_core::window::Windo
         .is_some_and(|buffer| matches!(buffer.mode(), Mode::FlutterLog | Mode::Help))
 }
 
-/// What is said of a reload of `package`, or with `full` a restart, that went so.
+/// What is said of `what`, a reload or a restart of `package`, that went so.
 fn said_of_reload(
     package: &str,
-    full: bool,
+    what: Reload,
     result: &Result<(), String>,
     took: Duration,
 ) -> String {
+    let full = what == Reload::Restart;
     match result {
         Err(why) => {
             let what = if full { "restart" } else { "reload" };

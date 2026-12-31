@@ -121,6 +121,10 @@ comes with M4's first `Program` kind, before that kind spawns.
   save starts, as for any of the person's saves. `C-x C-s` in a buffer with a save waiting saves even
   when the buffer is unmodified, rather than saying "(No changes need to be saved)", so a format on
   save runs without an edit first.
+- **What waits for a Flutter app's reload also goes, and runs nothing by itself,** once any reload or restart
+  of that app is asked for, as it takes the file from the disk; once that app ends or turns out to take no
+  reload at a save; and once the person turns reload on save off
+  ([ADR 0343](0343-dart-and-flutter.md), step 8, 2026-12-31).
 - **The person's `y` to an `Agent:` question about a save lets nothing go:** the question asked
   about writing the file, not about running a program, and the save is the agent's, as the app
   already treats it.

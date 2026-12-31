@@ -389,6 +389,7 @@ impl App {
                 handed_over: self.configuration.take_handed_over(),
                 group_writes: outcome.group_writes,
             };
+            self.apply_reload_on_save(&settings.flutter);
             for later in self.apply_settings(&settings, look) {
                 outcome.say_later(later);
             }

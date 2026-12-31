@@ -21,6 +21,7 @@ use super::super::App;
 use super::daemon::{Daemon, Job, Place, Project, Times, Told};
 use super::kept::Chosen;
 use super::near::Near;
+use super::run::Reload;
 use super::simulators::{Simulator, Simulators, Waking, rows};
 use super::wire::{Device, Emulator};
 use crate::app::UserEvent;
@@ -119,7 +120,14 @@ impl App {
                 FlutterRequest::RunWith { line, secret } => self.run_flutter_with(&line, secret),
                 FlutterRequest::Quit { buffer } => self.quit_flutter_app(buffer),
                 FlutterRequest::ShowLog { buffer } => self.show_flutter_log(buffer),
-                FlutterRequest::Reload { buffer, full } => self.reload_flutter_app(buffer, full),
+                FlutterRequest::Reload { buffer, full } => {
+                    let what = if full {
+                        Reload::Restart
+                    } else {
+                        Reload::ByHand
+                    };
+                    self.reload_flutter_app(buffer, what);
+                }
                 FlutterRequest::Visit {
                     log,
                     place,

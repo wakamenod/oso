@@ -11,8 +11,8 @@
 //!   yet, and `pub get`, have their input closed and `SIGTERM` at once. The signals go to its whole group, unlike the
 //!   daemon's: what it started builds the app, or is the app. A group is signalled only while
 //!   the tool that leads it is not waited for.
-//! - **A reload or a restart** is `app.restart`, one at a time: its answer is told once the text
-//!   before it is.
+//! - **A reload or a restart** is `app.restart`, one at a time (`reload`): its answer is told once the
+//!   text before it is.
 //! - Once the tool has ended, all it wrote is read, however long that takes; what it left behind is
 //!   read for [`LEFT`] in all, then left running.
 //! - Pieces wait unread while the UI thread is behind, so the tool waits on its pipe.
@@ -20,6 +20,7 @@
 
 mod heard;
 mod piece;
+mod reload;
 mod what;
 
 use std::collections::VecDeque;
@@ -40,6 +41,8 @@ use super::tool;
 use super::wire::{self, Lines};
 use heard::{Ear, Heard};
 pub(super) use piece::Piece;
+pub(crate) use reload::Reload;
+use reload::Reloading;
 pub(super) use what::{Start, What};
 
 /// How often the text waiting goes on, and a run that is stopping is looked at.
@@ -74,14 +77,17 @@ impl Default for Times {
 pub(crate) enum Ran {
     /// The SDK it is started from.
     From(PathBuf),
+    /// The app is on its way, and a save may reload it once it runs, or not.
+    Begun {
+        on_save: bool,
+    },
     /// The app runs.
     Started,
     /// Whole lines for its log.
     Text(Piece),
-    /// The reload asked for last, or with `full` the restart, is done, or why not; `took` is how
-    /// long it took.
+    /// The reload or restart asked for last is done, or why not; `took` is how long it took.
     Reloaded {
-        full: bool,
+        what: Reload,
         result: Result<(), String>,
         took: Duration,
     },
@@ -104,9 +110,7 @@ pub(crate) enum Ended {
 enum Input {
     Stop,
     /// Reload the app, or restart it.
-    Reload {
-        full: bool,
-    },
+    Reload(Reload),
     /// oso exits: the app is asked to stop, and the tool's input closes.
     Leave,
     Out(Vec<u8>),
@@ -160,10 +164,10 @@ impl Handle {
         let _ = self.input.send(Input::Stop);
     }
 
-    /// Has the app's code reloaded, or with `full` the app restarted: [`Ran::Reloaded`] tells how
+    /// Has the app's code reloaded, or the app restarted, as `what` says: [`Ran::Reloaded`] tells how
     /// it went, unless the run ends first.
-    pub(super) fn reload(&self, full: bool) {
-        let _ = self.input.send(Input::Reload { full });
+    pub(super) fn reload(&self, what: Reload) {
+        let _ = self.input.send(Input::Reload(what));
     }
 
     /// The UI thread took a piece of text.
@@ -219,13 +223,6 @@ pub(super) fn start(
             tell(Ran::Ended(ended));
         })?;
     Ok(Handle { input, shared })
-}
-
-/// A reload or a restart not answered yet, by its request's number.
-struct Reloading {
-    id: u64,
-    full: bool,
-    asked: Instant,
 }
 
 /// A run asked to end.
@@ -379,7 +376,7 @@ impl<'a> Runner<'a> {
     fn take(&mut self, input: Input) {
         match input {
             Input::Stop => self.stop(),
-            Input::Reload { full } => self.reload(full),
+            Input::Reload(what) => self.reload(what),
             Input::Leave => {
                 self.ask_to_stop();
                 self.stdin = None;
@@ -403,33 +400,6 @@ impl<'a> Runner<'a> {
         let line = wire::request(self.requests, method, Some(params));
         let taken = self.stdin.as_mut()?.write_all(&line).is_ok();
         taken.then_some(self.requests)
-    }
-
-    fn reload(&mut self, full: bool) {
-        if self.stopping.is_some() || self.reloading.is_some() {
-            return;
-        }
-        let asked = Instant::now();
-        let params = json!({
-            "appId": self.app, "fullRestart": full, "pause": false, "reason": "manual",
-        });
-        let refused = if !self.started {
-            "it does not run yet"
-        } else if !self.reloads {
-            "this device takes no new code"
-        } else if let Some(id) = self.ask("app.restart", params) {
-            self.reloading = Some(Reloading { id, full, asked });
-            return;
-        } else {
-            "Flutter's tool takes no more requests"
-        };
-        self.reloaded(full, Err(refused.to_owned()), Duration::ZERO);
-    }
-
-    fn reloaded(&mut self, full: bool, result: Result<(), String>, took: Duration) {
-        // What the tool said on the way goes first.
-        self.hand_on(true);
-        (self.tell)(Ran::Reloaded { full, result, took });
     }
 
     fn stop(&mut self) {
@@ -499,21 +469,43 @@ impl<'a> Runner<'a> {
     fn heard(&mut self, heard: Heard) {
         match heard {
             Heard::Nothing => {}
-            Heard::Begun { app, reloads } => (self.app, self.reloads) = (Some(app), reloads),
+            Heard::Begun {
+                app,
+                reloads,
+                debug,
+            } => {
+                (self.app, self.reloads) = (Some(app), reloads);
+                (self.tell)(Ran::Begun {
+                    on_save: reloads && debug,
+                });
+            }
             Heard::Started => {
                 if !std::mem::replace(&mut self.started, true) {
                     (self.tell)(Ran::Started);
                 }
             }
-            Heard::Text(text) => self.text.push(&text),
-            Heard::Error(text) => self.text.push_error(&text),
+            Heard::Text(text) => {
+                self.wrote(&text);
+                self.text.push(&text);
+            }
+            Heard::Error(text) => {
+                self.wrote(&text);
+                self.text.push_error(&text);
+            }
             Heard::Answer { id, result } => {
                 if let Some(done) = self.reloading.take_if(|reloading| reloading.id == id) {
-                    self.reloaded(done.full, result, done.asked.elapsed());
+                    let result = result.map_err(|why| done.in_code.unwrap_or(why));
+                    self.reloaded(done.what, result, done.asked.elapsed());
                 } else if let Err(why) = result {
                     self.text.push_error(&format!("{why}\n"));
                 }
             }
+        }
+    }
+
+    fn wrote(&mut self, text: &str) {
+        if let Some(reloading) = &mut self.reloading {
+            reloading.wrote(text);
         }
     }
 

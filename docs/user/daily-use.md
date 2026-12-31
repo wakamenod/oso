@@ -961,6 +961,7 @@ run its `flutter` once in a terminal, then `M-x lsp-restart`.
 sdk = "~/flutter"                  # the SDK's directory; unset, oso looks for one
 device = "iPhone 16"               # the device, by id or name, where you chose none
 env = ["HTTPS_PROXY"]              # more variables of oso's that Flutter's tool gets
+reload-on-save = false             # a save reloads no app; true if not set
 ```
 
 Once you visit a file of a Dart or Flutter package, in a project you trust, `C-c f` opens the Flutter
@@ -972,6 +973,7 @@ menu. Until then the key is unbound, and the commands are not in `M-x`.
 | `r`, `R` | reload its code, or restart it | `flutter-hot-reload`, `flutter-hot-restart` |
 | `k` | end it | `flutter-quit` |
 | `l` | show its log | `flutter-show-log` |
+| `s` | turn reload on save off, or on again | `flutter-toggle-reload-on-save` |
 | `d` | choose the device | `flutter-select-device` |
 | `g` | get the packages | `flutter-pub-get` |
 
@@ -998,12 +1000,21 @@ the wait, and the app does not run. Only in a project you trust.
 - What the tool and the app write goes to `*flutter: PACKAGE*`, its last 8 MiB, never on disk. `M-x
   flutter-show-log` shows it in another window. It also shows by itself, without taking the cursor,
   when the app does not start or fails, when a reload fails, and at the app's first error since its
-  start or the last reload. Errors are in the error colour.
+  start or the last reload. By itself it never takes the place of what you type in. Errors are in the
+  error colour.
 - In the log, `r` reloads the app and `R` restarts it; `n` and `p` go by the lines that name a place
   such as `package:app/main.dart:34:12`, `RET` opens it, if it is in the project or the Flutter SDK, and
   `M-,` comes back; `q` closes the window, not the app.
 - `M-x flutter-hot-reload` and `M-x flutter-hot-restart` do so from the project's other buffers. They
   take the files on disk, so save first. The echo area says how long it took.
+- Your save of a `.dart` file of the app's package reloads the app by itself, if it runs in debug mode.
+  Several files saved at once are one reload. A save during the first build, or during a reload, is one
+  more after it. If reloads go on failing, only the first of them shows the log. `C-c f s` turns this off
+  in every project, until oso ends or you change `reload-on-save` in `config.toml`.
+- A file changed on disk, as by an agent's own tools, reloads nothing by itself. But each reload takes
+  every changed file of the app, so your next save there runs what the agent wrote too. If you want to read
+  that first, turn it off. An agent's save through oso reloads nothing either: the modeline says `waits:
+  reload` until you save that file or the app reloads.
 - The headers of the project's Dart files say how the app does: `flutter: building`, `flutter: iPhone
   16`, `flutter: reload failed`.
 - `M-x flutter-quit` ends the app: it is asked to stop, and what still runs 5 seconds later is ended.

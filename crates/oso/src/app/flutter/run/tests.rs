@@ -180,12 +180,12 @@ fn an_app_starts_in_its_package_writes_and_ends_when_asked() {
 }
 
 /// What the reload asked for came to, with the text told before it.
-fn reloaded(run: &Scratch) -> (String, bool, Result<(), String>) {
+fn reloaded(run: &Scratch) -> (String, Reload, Result<(), String>) {
     let mut text = String::new();
     loop {
         match run.next() {
             Ran::Text(piece) => text.push_str(&piece.text),
-            Ran::Reloaded { full, result, .. } => return (text, full, result),
+            Ran::Reloaded { what, result, .. } => return (text, what, result),
             Ran::Ended(ended) => panic!("{ended:?}"),
             _ => {}
         }
@@ -206,15 +206,16 @@ read -r line; echo "$line" > "$here/asked"
 "#;
     let run = Scratch::new("reload", &format!("{APP}{answers}"), NEVER);
     run.until_started();
-    run.handle.reload(false);
-    let (_, full, result) = reloaded(&run);
-    assert_eq!((full, result), (false, Ok(())));
-    run.handle.reload(true);
+    run.handle.reload(Reload::ByHand);
+    let (_, what, result) = reloaded(&run);
+    assert_eq!((what, result), (Reload::ByHand, Ok(())));
+    run.handle.reload(Reload::Restart);
     // One at a time: this one is passed over, as the restart is answered only after it.
-    run.handle.reload(false);
+    run.handle.reload(Reload::ByHand);
     fs::write(run.dir.join("sdk/bin/go"), "go\n").unwrap();
-    let (text, full, result) = reloaded(&run);
-    assert_eq!((full, result), (true, Err("it does not compile".into())));
+    let (text, what, result) = reloaded(&run);
+    let failed = Err("it does not compile".into());
+    assert_eq!((what, result), (Reload::Restart, failed));
     assert_eq!(text, "a compile error\nanother request\n");
     let asked = |name| -> Value { serde_json::from_str(&run.noted(name)).unwrap() };
     let params =
@@ -230,6 +231,70 @@ read -r line; echo "$line" > "$here/asked"
 }
 
 #[test]
+fn a_save_s_reload_says_so_and_has_the_tool_join_it_with_others() {
+    let answers = r#"
+read -r line; echo "$line" > "$here/reload"
+echo '[{"id":1,"result":{"code":0,"message":"Reloaded"}}]'
+read -r line
+"#;
+    let run = Scratch::new("saved", &format!("{APP}{answers}"), NEVER);
+    run.until_started();
+    run.handle.reload(Reload::Saved);
+    let (_, what, result) = reloaded(&run);
+    assert_eq!((what, result), (Reload::Saved, Ok(())));
+    let asked: Value = serde_json::from_str(&run.noted("reload")).unwrap();
+    let params = json!({
+        "appId": "a-1", "fullRestart": false, "pause": false, "reason": "save", "debounce": true,
+    });
+    assert_eq!(asked[0]["params"], params);
+    run.handle.stop();
+    run.end();
+}
+
+#[test]
+fn code_that_does_not_compile_is_said_by_its_first_error_and_only_for_that_reload() {
+    let answers = r#"
+read -r line; echo "lib/main.dart:77:15: Error: Expected an identifier, but got ';'."
+echo "lib/two.dart:1:2: Error: Another."
+echo '[{"id":1,"result":{"code":1,"message":"DevFS synchronization failed"}}]'
+read -r line; echo '[{"id":2,"result":{"code":1,"message":"DevFS synchronization failed"}}]'
+read -r line
+"#;
+    // Words from before the reload are not of it.
+    let old = "echo 'lib/old.dart:1:1: Error: Old.'\n";
+    let run = Scratch::new("in-code", &format!("{old}{APP}{answers}"), NEVER);
+    run.until_started();
+    run.handle.reload(Reload::Saved);
+    let (_, _, result) = reloaded(&run);
+    let said = "lib/main.dart:77:15: Expected an identifier, but got ';'.";
+    assert_eq!(result, Err(said.to_owned()));
+    run.handle.reload(Reload::Saved);
+    let (_, _, result) = reloaded(&run);
+    assert_eq!(result, Err("DevFS synchronization failed".to_owned()));
+    run.handle.stop();
+    run.end();
+}
+
+#[test]
+fn whether_a_save_may_reload_the_app_is_told_as_it_begins() {
+    let begun = |params: &str| {
+        let line = format!(r#"[{{"event":"app.start","params":{{"appId":"a-1"{params}}}}}]"#);
+        let run = Scratch::new("begun", &format!("echo '{line}'\n"), NEVER);
+        loop {
+            match run.next() {
+                Ran::Begun { on_save } => return on_save,
+                Ran::Ended(ended) => panic!("{ended:?}"),
+                _ => {}
+            }
+        }
+    };
+    assert!(begun(""));
+    assert!(begun(r#","mode":"debug","supportsRestart":true"#));
+    assert!(!begun(r#","mode":"profile","supportsRestart":true"#));
+    assert!(!begun(r#","mode":"debug","supportsRestart":false"#));
+}
+
+#[test]
 fn an_app_that_cannot_take_new_code_is_not_asked() {
     let script = r#"
 echo '[{"event":"app.start","params":{"appId":"a-1","supportsRestart":false}}]'
@@ -239,12 +304,12 @@ read -r line; echo "$line" > "$here/asked"
 "#;
     let run = Scratch::new("fixed", script, NEVER);
     run.noted("started");
-    run.handle.reload(false);
+    run.handle.reload(Reload::ByHand);
     let early = reloaded(&run).2;
     assert_eq!(early, Err("it does not run yet".into()));
     fs::write(run.dir.join("sdk/bin/go"), "go\n").unwrap();
     run.until_started();
-    run.handle.reload(false);
+    run.handle.reload(Reload::ByHand);
     let why = reloaded(&run).2;
     assert_eq!(why, Err("this device takes no new code".into()));
     run.handle.stop();

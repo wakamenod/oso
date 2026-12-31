@@ -171,6 +171,46 @@ fn of_windows_160_columns_wide_the_largest_is_split() {
     );
 }
 
+/// What comes by itself is no reason to take away what the person types in (ADR 0343, step 8).
+#[test]
+fn beside_never_takes_the_selected_window_which_showed_the_buffer_before_or_would_be_reused() {
+    let (mut editor, [a, b, _, help]) = editor(80);
+    let first = selected(&editor);
+    editor.show(help);
+    editor.show(a);
+    let reused = move |_: &Editor, window: &Window| window.buffer() == a;
+    // `display_buffer` takes it here, for each of the two reasons.
+    let shown = editor.display_buffer_beside(help, reused).unwrap();
+    assert_ne!(shown, first);
+    assert_eq!((windows(&editor), selected(&editor)), (2, first));
+    assert_eq!((shows(&editor, first), shows(&editor, shown)), (a, help));
+
+    // The other window, once it shows something else, and the selected one only where it shows the buffer already.
+    editor.show_in(shown, b);
+    assert_eq!(editor.display_buffer_beside(help, reused), Ok(shown));
+    editor.show_in(shown, b);
+    editor.show(help);
+    assert_eq!(editor.display_buffer_beside(help, none), Ok(first));
+    assert_eq!((shows(&editor, first), shows(&editor, shown)), (help, b));
+}
+
+#[test]
+fn beside_shows_nothing_where_only_the_selected_window_could() {
+    let (mut editor, [a, .., help]) = editor(80);
+    editor.show(help);
+    editor.show(a);
+    // Too low for two.
+    editor.set_frame_size(FrameSize {
+        rows: 3,
+        columns: 80,
+    });
+    assert!(editor.display_buffer_beside(help, none).is_err());
+    assert_eq!(
+        (windows(&editor), shows(&editor, selected(&editor))),
+        (1, a)
+    );
+}
+
 #[test]
 fn nothing_changes_for_a_buffer_that_is_gone() {
     let (mut editor, [a, .., help]) = editor(80);

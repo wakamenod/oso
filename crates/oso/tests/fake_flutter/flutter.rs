@@ -17,12 +17,17 @@
 //!   an app in the directory it is started in: words, a line of those arguments, `app.start`, a step of the build, a debugger's address
 //!   with [`TOKEN`] in it, `app.started` and a line the app logs. `app.restart` is answered as done, or,
 //!   while the package has a file `broken`, as failed, after an error that names a place in
-//!   `lib/main.dart`. `app.stop` ends it: the answer, `app.stop`, and its exit.
+//!   `lib/main.dart`. While the package has a file `building`, `app.started` waits for it to go, and
+//!   while it has a file `held`, so does the answer to `app.restart`. `app.stop` ends it: the answer, `app.stop`, and its exit.
 //! - `--suppress-analytics --no-version-check pub get` says that it got the packages, or, while the
 //!   directory it is started in has a file `unresolved`, says why not, a made-up host in it, and ends
 //!   with 65.
-//! - Each request's method goes to `fake-flutter.log` beside it, a line each, after a line
-//!   `started`, or `run ID` and the arguments for an app, or `pub get`, and `closed` once its input ended, at which it ends, as the
+//! - `--suppress-analytics --no-version-check test --machine`, and any arguments after it, runs no test: it
+//!   waits while the directory it is started in has a file `testing`, and says that all went well, or, while that
+//!   has a file `broken`, that they did not, and ends with 1.
+//! - Each request's method goes to `fake-flutter.log` beside it, a line each, with the reason that
+//!   `app.restart` gives, after a line
+//!   `started`, or `run ID` and the arguments for an app, or `pub get`, or `test`, and `closed` once its input ended, at which it ends, as the
 //!   tool does.
 //!
 //! Anything else ends it with 2.
@@ -59,6 +64,13 @@ fn main() -> ExitCode {
             ref given @ ..,
         ] => run(device, given),
         ["--suppress-analytics", "--no-version-check", "pub", "get"] => pub_get(),
+        [
+            "--suppress-analytics",
+            "--no-version-check",
+            "test",
+            "--machine",
+            ..,
+        ] => test(),
         _ => {
             let _ = writeln!(
                 std::io::stderr(),
@@ -79,13 +91,18 @@ fn run(device: &str, given: &[&str]) -> ExitCode {
         let _ = writeln!(out, "Given {given}");
     }
     for message in app_starts(device) {
+        if message[0]["event"] == "app.started" {
+            wait_while("building");
+        }
         let _ = writeln!(out, "{message}");
     }
     for line in std::io::stdin().lock().lines().map_while(Result::ok) {
         let Some(request) = request(&line) else {
             continue;
         };
-        note(request["method"].as_str().unwrap_or("no method"));
+        let method = request["method"].as_str().unwrap_or("no method");
+        let reason = request["params"]["reason"].as_str().unwrap_or_default();
+        note(format!("{method} {reason}").trim_end());
         let id = &request["id"];
         if request["method"] == "app.stop" && request["params"]["appId"] == APP {
             let _ = writeln!(out, "{}", json!([{"id": id, "result": true}]));
@@ -93,6 +110,7 @@ fn run(device: &str, given: &[&str]) -> ExitCode {
             return ExitCode::SUCCESS;
         }
         if request["method"] == "app.restart" && request["params"]["appId"] == APP {
+            wait_while("held");
             for message in reloaded(id, std::path::Path::new("broken").exists()) {
                 let _ = writeln!(out, "{message}");
             }
@@ -106,6 +124,13 @@ fn run(device: &str, given: &[&str]) -> ExitCode {
     }
     note("closed");
     ExitCode::SUCCESS
+}
+
+/// Waits while the package has the file `mark`.
+fn wait_while(mark: &str) {
+    while std::path::Path::new(mark).exists() {
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
 }
 
 /// `flutter pub get`.
@@ -122,6 +147,19 @@ fn pub_get() -> ExitCode {
     }
     let _ = writeln!(out, "Got dependencies!");
     ExitCode::SUCCESS
+}
+
+/// `flutter test`.
+fn test() -> ExitCode {
+    note("test");
+    wait_while("testing");
+    let well = !std::path::Path::new("broken").exists();
+    let _ = writeln!(
+        std::io::stdout(),
+        "{}",
+        json!({"type": "done", "success": well})
+    );
+    ExitCode::from(u8::from(!well))
 }
 
 /// What the tool says to a reload, `broken` or not.

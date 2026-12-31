@@ -23,7 +23,7 @@ use super::super::places::Base;
 use super::super::run::{self, Start, Times, What};
 use super::super::simulators::{self, Simulator, Waking};
 use super::super::wire::Device;
-use super::{MAX_RUNS, Run, RunEvent};
+use super::{MAX_RUNS, OnSave, Run, RunEvent};
 use crate::app::{App, UserEvent};
 use crate::commands::flutter::ARGUMENTS_COMMAND;
 use crate::git::TrustedRoot;
@@ -371,6 +371,7 @@ impl App {
                 arguments: words,
             },
         };
+        let package = directory.clone();
         let base = Base {
             root: trust.path().to_owned(),
             directory,
@@ -398,6 +399,7 @@ impl App {
                     number,
                     trust,
                     package: place.name,
+                    directory: package,
                     device: device.name,
                     log,
                     handle,
@@ -405,6 +407,7 @@ impl App {
                     stopping: false,
                     reloading: false,
                     error_shown: false,
+                    saves: OnSave::default(),
                 });
             }
             Err(e) => self.editor.error(format!("flutter could not start: {e}")),

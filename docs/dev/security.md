@@ -1459,6 +1459,13 @@ features beyond the browser (T11).
   `flutter-visit-place`, and only a regular file under the project's root or the run's SDK, its links
   followed: `.dart_tool/package_config.json`, which says where a package is, is outside text, read off
   the UI thread to at most 4 MiB, and a place on another computer is not looked at. The app itself runs with the person's rights, outside oso.
+  **A save reloads the app that runs** (`[flutter] reload-on-save`, on by default; `flutter-toggle-reload-on-save`,
+  `Reach::Person`): the person's save of a `.dart` file of its package asks the tool that runs for a hot reload, in debug mode
+  only. It starts no process. An agent's save asks for none, also one that the person's `y` let go: it leaves `waits: reload`
+  ([ADR 0118](adr/0118-what-an-agents-open-or-save-starts.md)). A file changed on disk asks for none either. **But a reload takes
+  every changed file of the app as it is on disk.** So what an agent wrote there, or edited in a buffer that the person then saves,
+  runs in the app at the person's next save of any Dart file of the package, perhaps before they looked at it (accepted by the
+  author, 2026-12-31). The app was started by the person, in a project they trust, and runs with their rights.
 - `flutter pub get` ([ADR 0343](adr/0343-dart-and-flutter.md)) reaches the network, so it starts only
   by `flutter-pub-get` (`Reach::Person`), as `flutter run` does: for a trusted project, checked again
   just before, from the same SDK by absolute path, in the package's directory, with no shell, no input
@@ -2790,7 +2797,7 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     copies, passphrases, and later trusting a project, spawning processes, secret buffers and
     secure input. A channel action never starts a process by itself (M4 onward, as nothing that opening or
     saving starts in M3 runs one): what an agent's open would start waits for the person's
-    first command in that buffer, and what its save would start, such as a format on save, a
+    first command in that buffer, and what its save would start, such as a format on save, a reload of the Flutter app that runs, a
     language server's check or the tests again, for the person's next save of it. oso's own work, such as the
     whitespace cleanup, runs at once. Each kind of thing opening or saving starts declares
     whether it runs a program, with no default, and the modeline and the agent's reply say what

@@ -12,6 +12,7 @@
 use std::path::Path;
 
 use oso_core::buffer::BufferId;
+use oso_core::display_map::text_clusters;
 use oso_core::editor::Editor;
 
 use super::unsaved::{Held, place};
@@ -21,6 +22,45 @@ use super::{App, Asked, Compiling, NOT_TRUSTED};
 const NONE_RAN: &str = "No tests ran in this project yet: run some first, as with C-c c t";
 /// Why a save runs nothing beside another command.
 const BUSY: &str = "Tests not run: another run goes on here";
+
+/// Why a save ran no tests, as the echo area says it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(in crate::app) struct NotTested {
+    whole: String,
+    /// With a file's name alone, where there is less room.
+    short: String,
+}
+
+impl NotTested {
+    pub(in crate::app) fn new(whole: impl Into<String>, short: impl Into<String>) -> Self {
+        Self {
+            whole: whole.into(),
+            short: short.into(),
+        }
+    }
+
+    /// After `said`, the first of the two that `columns` have room for, if one has.
+    pub(in crate::app) fn after(&self, said: &str, columns: usize) -> Option<String> {
+        let end = if said.ends_with(['.', '!', '?']) {
+            ""
+        } else {
+            "."
+        };
+        [&self.whole, &self.short]
+            .map(|why| format!("{said}{end} {why}"))
+            .into_iter()
+            .find(|line| cells(line) <= columns)
+    }
+
+    /// By itself: whole, or short where `columns` have no room for that.
+    pub(in crate::app) fn alone(&self, columns: usize) -> &str {
+        if cells(&self.whole) <= columns {
+            &self.whole
+        } else {
+            &self.short
+        }
+    }
+}
 
 impl App {
     /// `run-on-save-mode`: turns it on or off for the project of `buffer`.
@@ -67,16 +107,24 @@ impl App {
         }
         self.request_redraw();
         if !unsaved.is_empty() {
-            let said = not_saved(&self.editor, &asked.root, unsaved);
-            return self.editor.echo(said);
+            let why = not_saved(&self.editor, &asked.root, unsaved);
+            return self.say_not_tested(&asked.root, why);
         }
         let busy = (self.run_of(&asked.root))
             .and_then(|run| run.compiling.as_ref())
             .is_some_and(|of| !gives_way(of));
         if busy {
-            return self.editor.echo(BUSY);
+            return self.say_not_tested(&asked.root, NotTested::new(BUSY, BUSY));
         }
+        self.tests_beside_reload(&asked.root, None);
         self.replace_run(asked);
+    }
+
+    /// Says why no tests ran at a save in `root`, also after the reload of an app that the save asked for.
+    fn say_not_tested(&mut self, root: &Path, why: NotTested) {
+        let columns = self.editor.frame().echo.columns;
+        self.editor.echo(why.alone(columns));
+        self.tests_beside_reload(root, Some(why));
     }
 }
 
@@ -86,16 +134,23 @@ fn gives_way(of: &Compiling) -> bool {
 }
 
 /// Why nothing ran: `files`, of which there is one at least, have unsaved edits.
-fn not_saved(editor: &Editor, root: &Path, files: &[BufferId]) -> String {
-    let named = (files.first()).map_or_else(String::new, |id| place(editor, root, *id));
-    match files.len() {
+fn not_saved(editor: &Editor, root: &Path, files: &[BufferId]) -> NotTested {
+    let say = |named: &str| match files.len() {
         0 | 1 => format!("Tests not run: {named} is not saved"),
         2 => format!("Tests not run: {named} and 1 more file are not saved"),
         files => format!(
             "Tests not run: {named} and {} more files are not saved",
             files - 1
         ),
-    }
+    };
+    let named = (files.first()).map_or_else(String::new, |id| place(editor, root, *id));
+    let file = named.rsplit(std::path::is_separator).next();
+    NotTested::new(say(&named), say(file.unwrap_or(&named)))
+}
+
+/// The cells `text` takes.
+fn cells(text: &str) -> usize {
+    text_clusters(text, 0).map(|cluster| cluster.cells).sum()
 }
 
 #[cfg(test)]

@@ -139,12 +139,17 @@ fn message(line: &[u8]) -> Option<Said> {
     let id = message.get("id")?.as_u64()?;
     let result = match message.remove("error") {
         Some(error) => Err(match error.as_str() {
-            Some(error) => printable(error.trim(), MAX_ERROR),
+            Some(error) => printable(first_line(error).unwrap_or_default(), MAX_ERROR),
             None => "it gave an error".to_owned(),
         }),
         None => Ok(message.remove("result").unwrap_or_default()),
     };
     Some(Said::Answer { id, result })
+}
+
+/// The first line of `text` that is not blank, trimmed: what is said of a reason that has more.
+pub(super) fn first_line(text: &str) -> Option<&str> {
+    text.lines().map(str::trim).find(|line| !line.is_empty())
 }
 
 /// The line that asks for `method` with `params`, as the request `id`.
