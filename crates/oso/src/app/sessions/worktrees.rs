@@ -35,6 +35,7 @@ use crate::git::TrustedRoot;
 use crate::sessions::driver::Driver;
 use crate::sessions::hosted::{Hosted, Run};
 use crate::sessions::identity::SessionId;
+use crate::sessions::spaces::belongs::Belongs;
 use crate::sessions::state::State;
 use crate::sessions::worktree::checks::{Held, HostedSession};
 use crate::sessions::worktree::create::Handover;
@@ -85,6 +86,8 @@ struct Brief {
     parent: Option<SessionId>,
     /// What its session runs on, chosen as it was sent.
     driver: Option<Driver>,
+    /// Where its session belongs, as it was when the brief was sent (ADR 0194).
+    belongs: Belongs,
     /// Where its worktree goes, for the check of unsent briefs.
     place: PathBuf,
     buffer: BufferId,

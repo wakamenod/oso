@@ -1455,7 +1455,8 @@ session of another space switches to that space. A worktree made in a space stay
 session started in a repository joins the space in front when that space has the repository,
 else the space you were in last that has it, else a new space of that repository. In a folder
 that is no repository, it joins a space that has a folder above, else a new space of the folder.
-A space of your home folder takes only sessions started right in it. Each
+A space of your home folder takes only sessions started right in it. A session you start while
+spaces are off is in no space (see [Spaces off](#spaces-off)). Each
 repository you used before spaces came becomes a space of its own. The selected window's
 header names the space in front.
 
@@ -1607,10 +1608,15 @@ plain windows do. Each side keeps its own zoom and review layout, and buffers ar
 both.
 
 Sessions run on while spaces are off. `C-c a b`, `n` and `d` show a session in the windows you
-are in, and a session you start comes up there too; it joins a space as usual and is listed there
-once spaces are on. `C-c a s`, `C-c a j`, `C-c a O` and the space menu say that spaces are off. Set
+are in, and a session you start comes up there too. It is in no space, and what its agent starts is
+in none either; only in a space's own directory does it join that space. `C-c a s`, `C-c a j`, `C-c a O` and the space menu say that spaces are off. Set
 `[spaces] enabled = false` in `config.toml` to start oso with spaces off; a change of it applies at
 the next start. `oso-restart` keeps whether spaces are off; a quit forgets it.
+
+Once spaces are on, `*Spaces*` lists the sessions in no space below the spaces, under `No space`,
+by their folders. Showing one of them puts the windows of spaces off in the frame, with no space
+in front; `C-c a j`, or a space's row in `*Spaces*`, takes you back to a space and its windows.
+What you start there, or from a row under `No space`, is in no space too.
 
 A page a session shows you and a file it opens go to the session's space, not to the windows you
 are in. The echo area says so, as in "Opened notes.md in space docs; C-c t s turns spaces on".
@@ -1618,8 +1624,11 @@ You find them there once spaces are on, and the page in the list of every page (
 before that. The session's other tools act on its space's windows too. So while spaces are off,
 a session in a space cannot read the screen you look at, act on your windows or take a picture
 of them, as while you are in another space. If you want it to, turn spaces on and go to its
-space. A session in no space, and an agent you started outside oso, still act on the windows you
-are in.
+space. An agent you started outside oso still acts on the windows you are in.
+
+A session in no space has the windows of spaces off as its own. So while spaces are off, its agent
+can read the screen you look at and act on your windows. While you are in a space it cannot: what it
+opens and does goes to the windows of spaces off, and you find it there.
 
 ### Send work to a session
 

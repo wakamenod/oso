@@ -41,7 +41,7 @@ use crate::commands::agent_sessions::SPACES_LIST;
 use crate::sessions::attention::{Attention, SignBlink};
 use crate::sessions::hosted::{Hosted, Run};
 use crate::sessions::identity::SessionId;
-use crate::sessions::list::{Entry, Key, List};
+use crate::sessions::list::{Entry, Key, List, NO_SPACE};
 use crate::sessions::spaces::Spaces;
 use crate::sessions::state::{Change, State};
 use crate::sessions::unanswered::Unanswered;
@@ -369,6 +369,7 @@ impl App {
                 name: external.listed_name(),
                 space,
                 space_id,
+                no_space: false,
                 branch: None,
                 state,
                 since,
@@ -430,12 +431,17 @@ impl App {
                     (self.space_of_session(session)).and_then(|at| self.watch.spaces.get(at));
                 let space_id = found.map(|space| space.id().clone());
                 // As the person sees the space called (ADR 0159).
-                let space = found.map_or_else(String::new, |space| space.label().to_owned());
+                let space = match found {
+                    Some(space) => space.label().to_owned(),
+                    None if session.space.is_none() => NO_SPACE.to_owned(),
+                    None => String::new(),
+                };
                 Entry {
                     key: Key::Hosted(session.key),
                     name: session.name.clone(),
                     space,
                     space_id,
+                    no_space: session.space.is_none(),
                     branch: None,
                     state,
                     since,

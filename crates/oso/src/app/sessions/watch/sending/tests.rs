@@ -16,6 +16,7 @@ fn entry(key: Key, name: &str, state: State, archived: bool) -> Entry {
         name: name.to_owned(),
         space: "oso".to_owned(),
         space_id: None,
+        no_space: false,
         branch: None,
         state,
         since: Instant::now(),

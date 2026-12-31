@@ -2794,6 +2794,12 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     (never the sessions' counts, the space's name, a page's words or a terminal's title); a
     prompt says its kind, and its label only for a question the agent caused; the echo area
     is withheld as `state` withholds it.
+  - **Whose windows an agent sees and acts on** ([ADR 0292](adr/0292-an-agents-open-and-run-go-to-its-sessions-space.md)):
+    a hosted session's `open`, `run`, `state` and `screen` have its own windows, its open space's, or for a
+    session in no space those of spaces off. While others are in front it never reads, changes or pictures
+    them. While spaces are off, the windows the person looks at are those of a session in no space, so its
+    agent does read and act on them, by the rules above. So does an agent from outside oso, and a session
+    whose space is closed or not made yet, on whatever is in front.
   - **No breakpoint is told** ([ADR 0371](adr/0371-a-debugger.md)): their commands are `Person`, `state` and the screen as
     text leave them out, a picture for an agent is drawn without the debugger's marks and the bands of the lines where
     a program stands and of a caller looked at. Why one was not placed is withheld where it is said, and their list withholds its text. An agent

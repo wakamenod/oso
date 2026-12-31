@@ -169,7 +169,12 @@ fn a_screen_read_away_shows_the_spaces_own_windows_by_sights_rule() {
 
 #[test]
 fn a_command_refused_while_spaces_are_off_says_to_turn_them_on() {
-    let said = |off| super::refused("grep", "docs", off);
+    let said = |off| super::refused("grep", Some("docs"), off);
     assert!(said(false).ends_with("ask the person to go to space docs"));
     assert!(said(true).ends_with("ask the person to go to space docs and turn spaces on"));
+    let none = super::refused("grep", None, false);
+    assert!(
+        none.ends_with("ask the person to show your session"),
+        "{none}"
+    );
 }

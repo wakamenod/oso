@@ -20,7 +20,7 @@ impl Spaces {
     /// [`Refused`] while a prompt keeps the space's own tree out: nothing changed.
     pub fn adopt_own(&mut self, editor: &mut Editor, at: usize) -> Result<(), Refused> {
         let open = self.spaces.get(at).is_some_and(Space::is_open);
-        if self.is_off() || !open || self.current.is_some() {
+        if self.plain_in_front() || !open || self.current.is_some() {
             return Ok(());
         }
         if self.kept.is_empty()

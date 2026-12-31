@@ -10,6 +10,7 @@ use crate::app::App;
 use crate::app::sessions::hosting::{Begin, Then};
 use crate::sessions::driver::Driver;
 use crate::sessions::identity::SessionId;
+use crate::sessions::spaces::belongs::Belongs;
 use crate::sessions::spaces::orchestrator::on_opencode::TEXT_ON_OPENCODE;
 use crate::sessions::spaces::orchestrator::{REMOVES_UNASKED, Repository, TEXT, header};
 use crate::sessions::spaces::stored::{now_ms, same};
@@ -164,13 +165,14 @@ impl App {
         // A session that moved into a space at its request is in that space, if still open
         // (ADR 0151).
         if let Some(space) = self.moving_into(key).cloned() {
+            self.hosting.spaces.belongs.remove(&key);
             let spaces = self.watch.spaces();
             let open =
                 (spaces.find(&space).and_then(|at| spaces.get(at))).is_some_and(|s| s.is_open());
             if let Some(session) = self.hosting.table.get_mut(key)
                 && open
             {
-                session.space = Some(space);
+                session.space = Belongs::In(space);
                 self.hosting.unsaved = true;
                 self.sessions_touched();
             }
@@ -179,10 +181,11 @@ impl App {
         let Some(space) = self.hosting.spaces.starting.remove(&key) else {
             return self.worker_joined(key);
         };
+        self.hosting.spaces.belongs.remove(&key);
         let Some(session) = self.hosting.table.get_mut(key) else {
             return;
         };
-        session.space = Some(space.clone());
+        session.space = Belongs::In(space.clone());
         let session_id = session.id.clone();
         self.hosting.unsaved = true;
         let spaces = self.watch.spaces_mut();

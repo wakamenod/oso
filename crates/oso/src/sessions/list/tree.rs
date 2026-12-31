@@ -4,13 +4,15 @@
 //! (ADR 0140, "A calm pane, as amended"). An external session in a worktree of the tree is
 //! listed under it, quiet; every other one goes in `Other projects`. The worktrees with no
 //! session and no pull request go in a folded row of their repository's; closed spaces go in
-//! `Archived spaces`, their sessions with the archived ones. A space's row never moves when a
+//! `Archived spaces`, their sessions with the archived ones. The sessions in no space have a part of
+//! their own below the spaces (`no_space`). A space's row never moves when a
 //! state changes, nor does a worktree's: urgency shows in the marks, and in the roll-ups of what
 //! is folded. Permanent spaces come first, each saying so (ADR 0275).
 //!
 //! Must not depend on: `app`, `dispatch` or `config`; plain data in, text out, as the list.
 
 mod choose;
+mod no_space;
 mod order;
 mod rest;
 mod shown;
@@ -18,6 +20,7 @@ mod space;
 mod worktree;
 
 pub use choose::{SpaceInput, space_rows};
+pub use no_space::NO_SPACE;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -97,6 +100,8 @@ pub struct Tree {
     pub closed: Vec<ClosedSpace>,
     /// The space in front.
     pub front_space: Option<SpaceId>,
+    /// The sessions in no space are in front, with the windows of spaces off (ADR 0194).
+    pub no_space_front: bool,
     /// The wall-clock time the render's `now` stands for, for worktrees' activity.
     pub wall: Option<SystemTime>,
     /// The home directory: a repository that holds it shows only its own space's sessions below
@@ -114,6 +119,8 @@ enum Place<'e> {
     Worktree(usize, usize, usize),
     /// Space `.0`'s orchestrator, in the space's own directory.
     Orchestrator(usize),
+    /// With the sessions in no space.
+    NoSpace,
     /// In `Other projects`, under this directory.
     Other(&'e Path),
     Archived,
@@ -141,7 +148,8 @@ impl List {
     /// person folded or opened stays so when the space in front changes (ADR 0140, "A calm pane,
     /// as amended").
     pub fn set_tree(&mut self, tree: Tree) {
-        if tree.front_space != self.tree.front_space {
+        let front = |tree: &Tree| (tree.front_space.clone(), tree.no_space_front);
+        if front(&tree) != front(&self.tree) {
             self.folds.look_again();
         }
         self.tree = tree;
@@ -182,6 +190,10 @@ impl List {
                         None,
                     )
                 }
+                Place::NoSpace => {
+                    let dir = entry.dir.as_deref().map(dir_name).unwrap_or_default();
+                    named(entry, worktree::label(entry, &dir), None, None)
+                }
                 Place::Other(_) | Place::Archived => named(entry, None, None, None),
             })
             .collect()
@@ -203,6 +215,7 @@ impl List {
         // Each directory's place in `other`, by its bytes: cheaper than comparing paths.
         let mut other_at: HashMap<&[u8], usize> = HashMap::new();
         let mut archived = Vec::new();
+        let mut no_space = Vec::new();
         let worktrees = by_depth(&self.tree);
         for entry in entries {
             match place(&worktrees, &self.tree, entry) {
@@ -217,6 +230,7 @@ impl List {
                         });
                     other[at].1.push(entry);
                 }
+                Place::NoSpace => no_space.push(entry),
                 Place::Archived => archived.push(entry),
             }
         }
@@ -225,6 +239,7 @@ impl List {
         for ((space, placed), orchestrators) in spaces.iter().zip(&placed).zip(&orchestrators) {
             page.space(space, orchestrators, placed);
         }
+        page.no_space(&no_space);
         page.rest(&mut other, &archived);
         page.out
     }
@@ -240,6 +255,9 @@ fn place<'e>(worktrees: &[At<'_>], tree: &Tree, entry: &'e Entry) -> Place<'e> {
     // A closed space's sessions wait with the archived ones (ADR 0136, step 2).
     if entry.archived || entry.space_id.as_ref().is_some_and(closed) {
         return Place::Archived;
+    }
+    if entry.no_space {
+        return Place::NoSpace;
     }
     let Some(dir) = entry.dir.as_deref() else {
         return Place::Other(entry.repo.as_deref().unwrap_or(Path::new("")));

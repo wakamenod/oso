@@ -171,7 +171,11 @@ impl App {
                 ));
                 // Held as the person's worktree would be (ADR 0136).
                 let asker = Some(&creating.parent);
-                self.hold_made_worktree(asker, &created.path, &created.main);
+                let belongs = self.start_belongs(creating.origin, asker, &created.path);
+                // One whose session is in no space is held by none (ADR 0194).
+                if !belongs.is_none() {
+                    self.hold_made_worktree(asker, &created.path, &created.main);
+                }
                 // As the reads stand now, the worktree made.
                 let reads = self.reads_now(creating.reads);
                 let begin = Begin {
@@ -188,6 +192,7 @@ impl App {
                     space: App::worker_reads(reads),
                     orchestrator_of: None,
                     behind: false,
+                    belongs: Some(belongs),
                     model: creating.runs.model,
                     mode: creating.runs.mode,
                 };

@@ -77,7 +77,7 @@ fn session(reads: Vec<Member>) -> Remembered {
         archived: false,
         changed: 1,
         baseline: None,
-        space: None,
+        space: Default::default(),
         reads,
         model: None,
         wake: Default::default(),

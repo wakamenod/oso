@@ -238,11 +238,14 @@ impl App {
             ));
         };
         let space = self.space_of_session(session);
+        let in_none = session.space.is_none();
         let from = self.person_in();
         if let Some(at) = space
             && self.watch.spaces.current() != Some(at)
         {
             self.enter_space(at);
+        } else if in_none {
+            self.enter_no_space();
         }
         let shown = self
             .editor
@@ -265,39 +268,6 @@ impl App {
         self.come_into_composer(from, buffer);
         if let Some(at) = space {
             self.watch.spaces.showed(at, Some(buffer), None);
-        }
-    }
-
-    /// Switches to space `at`, keeping the file buffer shown last in the space left. Nothing
-    /// while spaces are off (ADR 0194): what asked shows its buffer in the frame's tree.
-    pub(in crate::app) fn enter_space(&mut self, at: usize) {
-        if self.watch.spaces.is_off() {
-            return;
-        }
-        // The review layout leaving the frame keeps its state (ADR 0184).
-        self.keep_review_layout_state();
-        self.note_space_left();
-        self.fill_first_entry(at);
-        if self.watch.spaces.enter(&mut self.editor, at) == Err(Refused) {
-            self.editor.message(PROMPT_OPEN);
-        }
-        // The modeline names the space in front (ADR 0159), and the space prompts' lists are its
-        // or begin with it.
-        self.sessions_touched();
-    }
-
-    /// The space in front, as the frame's tree leaves it, keeps the session or the file buffer
-    /// the tree's window shows, for its next first entry.
-    pub(super) fn note_space_left(&mut self) {
-        let shown = tree_buffer(&mut self.editor);
-        let is_session = self.hosting.table().by_buffer(shown).is_some();
-        if let Some(from) = self.watch.spaces.current() {
-            let (session, file) = if is_session {
-                (Some(shown), None)
-            } else {
-                (None, Some(shown))
-            };
-            self.watch.spaces.showed(from, session, file);
         }
     }
 
@@ -413,6 +383,7 @@ impl App {
                     "worktree-remove removes a worktree whose work is done, from a buffer in it or *Worktrees*",
                 );
             }
+            Line::NoSpace if action == RowAction::Show => return self.enter_no_space(),
             Line::Space(_) | Line::ClosedSpace(_)
                 if matches!(action, RowAction::Show | RowAction::Archive) =>
             {
@@ -420,7 +391,11 @@ impl App {
             }
             Line::ClosedSpace(_) | Line::Blank => return,
             // A repository's row folds on `RET` too, as its worktrees are what it holds.
-            Line::Space(_) | Line::Repository(..) | Line::Worktree(..) => {
+            Line::Space(_)
+            | Line::NoSpace
+            | Line::Folder(_)
+            | Line::Repository(..)
+            | Line::Worktree(..) => {
                 if matches!(action, RowAction::Fold | RowAction::Show) {
                     self.watch.list.fold(&row);
                 }

@@ -177,6 +177,26 @@ fn the_plan_and_its_question_name_what_is_removed_stopped_and_kept() {
 }
 
 #[test]
+fn a_removed_worktrees_row_names_the_sessions_in_it_that_are_not_of_the_space() {
+    let mut own = row(&landed(), &Held::default(), &[], &[]);
+    own.others = vec!["notes (no space)".to_owned(), "api (space docs)".to_owned()];
+    let mut plan = Plan {
+        name: "login".to_owned(),
+        rows: vec![own],
+        sessions: Sessions::default(),
+    };
+    let line = "       stops and archives, not of this space: notes (no space), api (space docs)\n";
+    assert!(plan.text().contains(line), "{}", plan.text());
+    // Its second line is the row's too.
+    assert_eq!(plan.row_at(4), Some(0));
+    plan.rows[0].mark();
+    assert!(
+        !plan.text().contains("not of this space"),
+        "kept, it ends none"
+    );
+}
+
+#[test]
 fn m_removes_a_markable_kept_row_and_keeps_a_row_marked_x_but_no_other() {
     let mut landed = row(&landed(), &Held::default(), &[], &[]);
     assert!(landed.removes() && landed.mark() && !landed.removes());

@@ -305,6 +305,8 @@ impl App {
             self.hosting.table.release(key);
             return Err(NotBegun::Refused(begin::ONLY_TRUSTED));
         }
+        let belongs = begin.belongs.clone().unwrap_or_default();
+        self.hosting.spaces.belongs.insert(key, belongs);
         if let Some(parent) = begin.parent.clone() {
             self.hosting.parents.insert(key, parent);
         }
@@ -421,6 +423,7 @@ impl App {
                 self.hosting.parents.remove(&token);
                 self.hosting.origins.remove(&token);
                 self.hosting.models.remove(&token);
+                self.hosting.spaces.belongs.remove(&token);
                 // Said once for all of a restart's resumes (ADR 0165).
                 if !self.restart_resumes(token) {
                     self.say_not_started(&why, kept);

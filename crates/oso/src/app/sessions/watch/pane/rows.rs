@@ -44,6 +44,9 @@ pub(in crate::app) struct RowPlace {
     pub session: Option<SessionKey>,
     /// The space the row is in, which a session started from it joins (ADR 0136, step 2).
     pub space: Option<SpaceId>,
+    /// The row is of a session in no space, or of a folder of theirs: what is started from it is
+    /// in none (ADR 0194).
+    pub no_space: bool,
 }
 
 impl RowPlace {
@@ -103,6 +106,9 @@ impl App {
     /// Puts the space of the row `place` in front, so that a session or worktree started from
     /// it joins that space, not the one in front before (ADR 0136, step 2).
     pub(in crate::app) fn enter_row_space(&mut self, place: &RowPlace) {
+        if place.no_space {
+            return self.enter_no_space();
+        }
         let at = place
             .space
             .as_ref()
@@ -127,7 +133,15 @@ impl App {
         let tree = self.watch.list.tree();
         match self.watch.view.merged_at(line) {
             Some((id, path)) => shared_place((id, path), row, tree),
-            None => place_of(row, tree, hosted, external),
+            None => {
+                let place = place_of(row, tree, hosted, external)?;
+                let session = (place.session).and_then(|key| self.hosting.table().get(key));
+                let in_none = session.is_some_and(|session| session.space.is_none());
+                Some(RowPlace {
+                    no_space: place.no_space || in_none,
+                    ..place
+                })
+            }
         }
     }
 }
@@ -152,7 +166,23 @@ fn place_of(
             let project = space.projects.iter().find(|p| p.root == *root)?;
             Some(repository(id, project))
         }
-        Line::ClosedSpace(_) => None,
+        Line::ClosedSpace(_) | Line::NoSpace => None,
+        // Its repository only where a space shows it, as of any session's row.
+        Line::Folder(path) => Some(match tree.holding(path) {
+            Some((project, worktree)) => RowPlace {
+                directory: path.clone(),
+                no_space: true,
+                ..in_worktree(project.root.clone(), worktree, None)
+            },
+            None => RowPlace {
+                directory: path.clone(),
+                repo: None,
+                base: Base::Head,
+                session: None,
+                space: None,
+                no_space: true,
+            },
+        }),
         Line::Worktree(id, path) => {
             let (project, worktree) = tree.holding_in(id, path)?;
             let place = in_worktree(project.root.clone(), worktree, None);
@@ -174,6 +204,7 @@ fn place_of(
                     base: Base::Head,
                     session,
                     space: None,
+                    no_space: false,
                 },
             })
         }
@@ -206,6 +237,7 @@ fn repository(id: &SpaceId, project: &Project) -> RowPlace {
         base: Base::Head,
         session: None,
         space: Some(id.clone()),
+        no_space: false,
     }
 }
 
@@ -221,6 +253,7 @@ fn in_worktree(repo: PathBuf, worktree: &Worktree, session: Option<SessionKey>) 
         base,
         session,
         space: None,
+        no_space: false,
     }
 }
 

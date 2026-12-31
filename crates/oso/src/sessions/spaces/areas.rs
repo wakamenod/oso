@@ -54,6 +54,20 @@ impl AreaSide {
     }
 }
 
+/// Whose windows are a hosted session's own: its space's, by its place among the spaces, or for a
+/// session in no space those of spaces off (ADR 0194, ADR 0292).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Own {
+    Space(usize),
+    Plain,
+}
+
+impl From<usize> for Own {
+    fn from(at: usize) -> Self {
+        Self::Space(at)
+    }
+}
+
 /// The browser areas of the sides out of the frame.
 #[derive(Debug, Default)]
 pub(super) struct Areas {
@@ -63,7 +77,7 @@ pub(super) struct Areas {
 impl Spaces {
     /// The side in front: whose area, width and pages the frame shows.
     pub fn area_side(&self) -> AreaSide {
-        if self.is_off() {
+        if self.plain_in_front() {
             return AreaSide::Plain;
         }
         match self.current.and_then(|at| self.spaces.get(at)) {
@@ -78,8 +92,8 @@ impl Spaces {
     pub fn is_area_side(&self, side: &AreaSide) -> bool {
         let current = || self.current.and_then(|at| self.spaces.get(at));
         match side {
-            AreaSide::Plain => self.is_off(),
-            AreaSide::NoSpace => !self.is_off() && current().is_none(),
+            AreaSide::Plain => self.plain_in_front(),
+            AreaSide::NoSpace => !self.plain_in_front() && current().is_none(),
             AreaSide::Space(id) => !self.is_off() && current().is_some_and(|s| s.stored.id == *id),
         }
     }
@@ -104,10 +118,13 @@ impl Spaces {
         }
     }
 
-    /// Space `at`'s side while it is away: open, with another side in front, spaces off among
-    /// them, as a page its hosted session shows goes there (ADR 0253), and a file its `open`
+    /// `own`'s side while it is away: an open space with another side in front, spaces off among
+    /// them, or the plain side with spaces on and its windows not in front, as a page its hosted session shows goes there (ADR 0253), and a file its `open`
     /// brings (ADR 0292). None when the page or file goes to the side in front.
-    pub fn away_side(&self, at: usize) -> Option<AreaSide> {
+    pub fn away_side(&self, own: impl Into<Own>) -> Option<AreaSide> {
+        let Own::Space(at) = own.into() else {
+            return (!self.plain_in_front()).then_some(AreaSide::Plain);
+        };
         let space = self.spaces.get(at).filter(|space| space.is_open())?;
         let side = AreaSide::Space(space.stored.id.clone());
         (self.area_side() != side).then_some(side)
@@ -200,7 +217,7 @@ impl Spaces {
     /// The frame's area goes to no space, as a new space made with none in front leaves no
     /// space's tree: the new space starts with none.
     pub fn set_aside_area(&mut self, editor: &mut Editor) {
-        if self.current.is_none() && !self.is_off() {
+        if self.current.is_none() && !self.plain_in_front() {
             let side = AreaSide::NoSpace;
             let outgoing = editor.swap_area(BrowserArea::default());
             if outgoing.layout().is_some() {

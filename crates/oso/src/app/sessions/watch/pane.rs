@@ -119,6 +119,7 @@ impl App {
             spaces,
             closed,
             front_space,
+            no_space_front: self.watch.spaces.none_in_front(),
             wall: Some(SystemTime::now()),
             home: self.watch.spaces.home().clone(),
         }

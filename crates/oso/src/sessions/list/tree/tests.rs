@@ -27,6 +27,7 @@ pub(in crate::sessions::list) fn session(key: u64, name: &str, state: State, dir
         name: name.to_owned(),
         space: String::new(),
         space_id: None,
+        no_space: false,
         branch: None,
         state,
         since: Instant::now(),

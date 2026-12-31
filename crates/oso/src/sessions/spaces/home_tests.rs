@@ -75,3 +75,23 @@ fn either_spelling_of_the_home_directory_counts_and_a_name_that_starts_the_same_
     }
     assert!(!Home::default().is_held_by(Path::new("/")), "not known");
 }
+
+#[test]
+fn a_project_below_the_home_directory_is_not_offered_as_it() {
+    let spaces = spaces(0, &[HOME, "/u/ann/src/api"]);
+    let above = |root: &str| spaces.member_above(Path::new(root));
+    assert_eq!(above("/u/ann/notes"), None);
+    let api = Some(PathBuf::from("/u/ann/src/api"));
+    assert_eq!(above("/u/ann/src/api/crates"), api);
+    assert_eq!(above("/u/ann/src/api"), None, "itself");
+}
+
+#[test]
+fn the_home_directorys_space_searches_its_worktrees_and_own_directory_alone() {
+    let mut spaces = spaces(0, &[HOME, "/u/ann/src/api"]);
+    let side = PathBuf::from("/u/ann/side");
+    spaces.hold_worktree(0, &side, 1);
+    let roots = |at: usize| spaces.search_roots(spaces.stored(at).unwrap());
+    assert_eq!(roots(0), [side]);
+    assert_eq!(roots(1), [PathBuf::from("/u/ann/src/api")]);
+}

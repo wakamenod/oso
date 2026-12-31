@@ -153,7 +153,7 @@ impl App {
         let opened = match (brave, away.clone()) {
             (true, _) => self.sent_to_brave(&address),
             // In its space's area, the front left as it is.
-            (false, Some((side, at))) => self.open_page_in_space(address, side, at),
+            (false, Some((side, own))) => self.open_page_in_space(address, side, own),
             // A person's page, named as theirs are, the echo area naming its host.
             (false, None) => self.open_page_in_area(address, Echo::Shown, None),
         };
@@ -181,10 +181,7 @@ impl App {
             Shown::Keep | Shown::Once => "",
         };
         let place = match away {
-            Some((_, at)) => {
-                let space = super::super::names::one_line(&self.space_label(at));
-                format!("{place} in space {space}")
-            }
+            Some((_, own)) => format!("{place} in {}", self.place_called(own)),
             None => place.to_owned(),
         };
         self.agent_log(&format!("browser_show: {host} shown to the person{place}"));

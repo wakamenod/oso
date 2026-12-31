@@ -1,6 +1,6 @@
 # 0140. A spaces pane with sections and guides
 
-- Status: Accepted, amended by 0143, 0159, 0194, 0254, 0306, 0326 (the bar at point in the accent) and 0354 (ages and counts are faint, and room between spaces); "Waiting rows blink, as amended" (2026-11-21); "`A` on a space's row, as amended" (2026-11-24); "The session shown, as amended" (2026-11-26); "Waiting rows blink"'s fill in the alert's amber, not red, by 0131's "Each state its own colour, as amended" (2026-12-07); "A calm pane, as amended" (2026-12-19; what opens by itself, what a heading says it hides and the front space's name, 2026-12-20; what a session's row says after its name, and its marks to review and done in their colours, 2026-12-21); "`C-c a s` shows and hides, `C-u` enters, as amended" (2026-12-21); "`C-c a o` enters the pane, as amended" (2026-12-27)
+- Status: Accepted, amended by 0143, 0159, 0194, 0254, 0306, 0326 (the bar at point in the accent) and 0354 (ages and counts are faint, and room between spaces); "Waiting rows blink, as amended" (2026-11-21); "`A` on a space's row, as amended" (2026-11-24); "The session shown, as amended" (2026-11-26); "Waiting rows blink"'s fill in the alert's amber, not red, by 0131's "Each state its own colour, as amended" (2026-12-07); "A calm pane, as amended" (2026-12-19; what opens by itself, what a heading says it hides and the front space's name, 2026-12-20; what a session's row says after its name, and its marks to review and done in their colours, 2026-12-21); "`C-c a s` shows and hides, `C-u` enters, as amended" (2026-12-21); "`C-c a o` enters the pane, as amended" (2026-12-27); "Sessions in no space, as amended" (2026-12-31)
 - Date: 2026-11-16
 
 ## Context
@@ -648,3 +648,20 @@ Each passage stays as written; what holds now follows it.
   and ADR 0136's `C-x a o`), which was not built; if it is, it takes another key.
 - [ADR 0243](0243-a-spaces-pull-requests.md), "when the person enters the pane (`C-c a s`)":
   `C-c a o`, or any other way in.
+
+## Sessions in no space, as amended
+
+Amended on 2026-12-31, the author's choice of that day, from pictures. A session in no space
+([ADR 0194](0194-spaces-on-and-off.md), "Sessions started while spaces are off, as amended") needs a
+place in the pane.
+
+- **A part `No space` below the spaces,** above `Other projects`, holds them, with a row for each
+  folder and that folder's sessions under it. It is there only while there is such a session.
+- **It folds as a space does:** folded by itself, open while its windows are in front. Folded, it
+  still names the sessions that wait for the person or failed. A folder in it folds by hand.
+- **Folders are in the order of their names,** as those of `Other projects`, so that no row moves
+  as sessions work. Two folders of one name have as much of the path above them before it as tells
+  them apart.
+- **`RET` on the part's row** puts its windows in front. On a session it shows that session there.
+  What the person starts from a folder's row, or from a session's there, is in no space too: its
+  windows come in front first, as a space's do for a start from that space's rows.

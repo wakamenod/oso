@@ -32,7 +32,7 @@ use super::worktrees::{Flow, keys};
 
 /// oso's state directory for an instance started in `cwd`, as the harness gives it: beside
 /// its emergency copies.
-fn state_dir(cwd: &Path) -> PathBuf {
+pub(super) fn state_dir(cwd: &Path) -> PathBuf {
     emergency_dir(cwd)
         .parent()
         .expect("the emergency copies' directory has a parent")
@@ -40,7 +40,7 @@ fn state_dir(cwd: &Path) -> PathBuf {
 }
 
 /// A remembered session's line: its id from `n`, its name, and where it ran.
-fn session_line(n: u8, name: &str, place: &Path) -> String {
+pub(super) fn session_line(n: u8, name: &str, place: &Path) -> String {
     let id = format!("{n:08x}-0000-4000-8000-000000000000");
     let place = place.display();
     format!(
@@ -254,7 +254,7 @@ fn archived(state: &Value, name: &str) -> Option<bool> {
 }
 
 /// Waits until the sessions record in the flow's state directory holds what `holds` looks for.
-fn wait_for_sessions(flow: &Flow, what: &str, holds: impl Fn(&[Value]) -> bool) {
+pub(super) fn wait_for_sessions(flow: &Flow, what: &str, holds: impl Fn(&[Value]) -> bool) {
     let place = state_dir(&flow.repo).join("sessions");
     let started = Instant::now();
     loop {
@@ -631,7 +631,7 @@ fn new_space_from_a_session(flow: &Flow, app: &mut crate::harness::App, root: &P
 }
 
 /// The session of the list named `name`, as the dev state gives it.
-fn session(state: &Value, name: &str) -> Option<Value> {
+pub(super) fn session(state: &Value, name: &str) -> Option<Value> {
     let sessions = state["sessions"]["sessions"].as_array()?;
     sessions.iter().find(|s| s["name"] == name).cloned()
 }
@@ -1069,7 +1069,7 @@ impl Drop for PrivateRoot {
 
 /// The tree's windows the dev state lists, the side window left out: each one's name, buffer
 /// and primary cursor, and whether it is selected.
-fn tree_windows(state: &Value) -> Vec<(u64, u64, u64, bool)> {
+pub(super) fn tree_windows(state: &Value) -> Vec<(u64, u64, u64, bool)> {
     let side = state["sessions"]["side"].as_u64();
     state["windows"]
         .as_array()
@@ -1104,7 +1104,7 @@ fn pane_cursor(state: &Value) -> Option<u64> {
 
 /// A state directory whose `sessions` record remembers one session at `repo`, so that oso
 /// has a space of it and shows `*Spaces*`.
-fn remember_one_session(flow: &Flow, repo: &Path) {
+pub(super) fn remember_one_session(flow: &Flow, repo: &Path) {
     let state = state_dir(&flow.repo);
     fs::create_dir_all(&state).unwrap();
     fs::set_permissions(&state, fs::Permissions::from_mode(0o700)).unwrap();

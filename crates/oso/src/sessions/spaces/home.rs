@@ -7,7 +7,7 @@
 
 use std::path::{Path, PathBuf};
 
-use super::Spaces;
+use super::{Spaces, Stored};
 
 /// The home directory, as the environment spells it and by its real place, or nothing where it is
 /// not known.
@@ -47,6 +47,27 @@ impl Spaces {
 
     pub fn home(&self) -> &Home {
         &self.home
+    }
+
+    /// The deepest repository of the spaces above `root`, which a project there is offered as.
+    pub fn member_above(&self, root: &Path) -> Option<PathBuf> {
+        (self.members().into_iter())
+            .filter(|member| root.starts_with(member) && *member != root)
+            .filter(|member| !self.home.is_held_by(member))
+            .max_by_key(|member| member.components().count())
+    }
+
+    /// The directories whose conversations are those of the space of `stored`, all below them
+    /// too: never the home directory, as nearly every conversation is below it. Its space's own
+    /// sessions are named by their ids.
+    pub fn search_roots(&self, stored: &Stored) -> Vec<PathBuf> {
+        let members = (stored.members.iter().map(|member| &member.root))
+            .filter(|root| !self.home.is_held_by(root));
+        members
+            .chain(&stored.directory)
+            .chain(&stored.worktrees)
+            .cloned()
+            .collect()
     }
 }
 

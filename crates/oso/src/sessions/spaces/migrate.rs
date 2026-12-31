@@ -18,6 +18,7 @@ use std::path::{Path, PathBuf};
 
 use oso_core::project::MAX_GIT_FILE;
 
+use super::belongs::Belongs;
 use super::stored::{Member, SpaceId, Stored, last_component, same, slug, unique};
 use crate::project::linked_worktree;
 use crate::sessions::record::Remembered;
@@ -36,7 +37,8 @@ pub fn from_sessions(
     let places: Vec<PathBuf> = sessions.iter().map(|s| place(s).to_owned()).collect();
     let mut repositories: HashMap<PathBuf, PathBuf> = HashMap::new();
     let mut spaces: Vec<Stored> = Vec::new();
-    for session in sessions.iter_mut() {
+    // One in no space stays there: with spaces always off there may never be a `spaces` file.
+    for session in sessions.iter_mut().filter(|s| !s.space.is_none()) {
         let at_place = place(session);
         let repo = match repositories.get(at_place) {
             Some(repo) => repo.clone(),
@@ -67,7 +69,7 @@ pub fn from_sessions(
         if !space.has_member(&place) && !space.holds_worktree(&place) {
             space.worktrees.push(place);
         }
-        session.space = Some(space.id.clone());
+        session.space = Belongs::In(space.id.clone());
     }
     spaces
 }

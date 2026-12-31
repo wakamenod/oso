@@ -3158,7 +3158,8 @@ a switch made with its command stands until that setting changes in the file
     `q back · TAB fold · ? keys`.
   - A worktree git makes outside oso shows within a second or two. Sessions run outside oso are
     listed under their worktree, dim and `outside`; those in no project of the tree go in a folded
-    `Other projects`. Archived sessions come last, folded. The list is withheld from agents: while
+    `Other projects`. Sessions in no space (ADR 0194) are above it in `No space`, by their folders:
+    folded as a space is, and open while the windows of spaces off are in front. Archived sessions come last, folded. The list is withheld from agents: while
     it is shown, the agent channel's commands answer in the echo area only.
   - `C-c a s` (`sessions`): shows the list, not selected, if hidden, and hides it if shown;
     the selected window keeps the keys, or, if the list had them, the tree's window selected
@@ -3271,7 +3272,9 @@ a switch made with its command stands until that setting changes in the file
   opens and what it runs go to its space's windows (ADR 0253, ADR 0292), and `C-c a s`,
   `space-switch`,
   `space-new` and the space menu's commands say "Spaces are off; C-c t s turns them on". A
-  restart keeps whether spaces are off and the side in front; a quit forgets it.
+  restart keeps whether spaces are off and the side in front; a quit forgets it. A session the
+  person starts while off is in no space; shown while spaces are on, it brings the plain side's
+  windows into the frame with no space in front (`sessions/spaces/none.rs`).
 - The selected window's header has a chip of what waits for the person, `⚠ fix-login approval · +2  C-c C-j`, and `● N` for
   the sessions done or ready for review, their marks drawn as `*Spaces*`' images (ADR 0231; ADR 0315, "A chip says what
   waits, as amended"). A session's own modeline says its state and age, `needs input

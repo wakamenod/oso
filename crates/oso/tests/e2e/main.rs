@@ -86,6 +86,7 @@ mod lsp_onward;
 mod macros;
 mod mark;
 mod menus;
+mod no_space;
 mod ocaml;
 mod org_conceal;
 mod org_cycle;

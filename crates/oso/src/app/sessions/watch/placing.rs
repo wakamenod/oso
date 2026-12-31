@@ -15,8 +15,9 @@ use crate::app::App;
 use crate::app::sessions::spaces::scratch;
 use crate::channel::Connection;
 use crate::sessions::hosted::Hosted;
-use crate::sessions::spaces::AreaSide;
+use crate::sessions::spaces::belongs::Belongs;
 use crate::sessions::spaces::first::first_session;
+use crate::sessions::spaces::{AreaSide, Own};
 use crate::sessions::worker::{Job, SessionKey, SpaceJob};
 
 /// How many ids for new spaces one ask brings.
@@ -39,7 +40,7 @@ impl App {
             .hosting
             .table()
             .iter()
-            .filter(|session| self.space_of_session(session).is_none())
+            .filter(|session| !session.space.is_none() && self.space_of_session(session).is_none())
             .map(|session| {
                 let place = place(session);
                 let repo = match self.watch.spaces.holding(place) {
@@ -59,7 +60,7 @@ impl App {
             if !keeps {
                 self.watch.joined.insert(key, id);
             } else if let Some(session) = self.hosting.table.get_mut(key) {
-                session.space = Some(id);
+                session.space = Belongs::In(id);
                 joined = true;
             }
         }
@@ -67,12 +68,17 @@ impl App {
             self.hosting.unsaved = true;
         }
         self.save_sessions();
-        if self.watch.spaces.current().is_none() {
+        if self.watch.spaces.current().is_none() && !self.watch.spaces.plain_in_front() {
             let first = tree_buffer_of(&self.editor)
                 .and_then(|buffer| self.hosting.table().by_buffer(buffer))
-                .or_else(|| self.hosting.table().iter().next())
-                .and_then(|session| self.space_of_session(session));
-            if let Some(at) = first {
+                .and_then(|session| self.space_of_session(session))
+                .or_else(|| {
+                    let mut sessions = self.hosting.table().iter();
+                    sessions.find_map(|session| self.space_of_session(session))
+                });
+            if self.shows_one_in_no_space() {
+                self.watch.spaces.starts_with_none();
+            } else if let Some(at) = first {
                 // Refused while a prompt is open: placed again at the sessions' next change.
                 let _ = self.watch.spaces.adopt_own(&mut self.editor, at);
             }
@@ -82,16 +88,14 @@ impl App {
         {
             worker.send(Job::Space(SpaceJob::Ids(IDS_ASKED)));
         }
-        // Each session's space's name, worked out once a change of the table.
+        // The name of the space of each session in one, worked out once a change of the table.
         let placed: HashMap<SessionKey, String> = self
             .hosting
             .table()
             .iter()
-            .map(|session| {
-                let name = (self.space_of_session(session))
-                    .and_then(|at| self.watch.spaces.get(at))
-                    .map_or_else(String::new, |space| space.name().to_owned());
-                (session.key, name)
+            .filter_map(|session| {
+                let space = self.watch.spaces.get(self.space_of_session(session)?)?;
+                Some((session.key, space.name().to_owned()))
             })
             .collect();
         self.watch.placed = placed;
@@ -146,8 +150,15 @@ impl App {
 
     /// After a restart's windows are in: the space of the session the frame's tree shows is in
     /// front, in place of the one the tree was given as the record was read, before them. Not once
-    /// a space was entered, nor where the tree shows no session (ADR 0136).
+    /// a space was entered, nor where the tree shows no session (ADR 0136). None is, where that
+    /// session is in no space (ADR 0194).
     pub(in crate::app) fn front_space_is_shown(&mut self) {
+        if self.shows_one_in_no_space() {
+            if self.watch.spaces.starts_with_none() {
+                self.sessions_touched();
+            }
+            return;
+        }
         let shown = tree_buffer_of(&self.editor)
             .and_then(|buffer| self.hosting.table().by_buffer(buffer))
             .and_then(|session| self.space_of_session(session));
@@ -158,16 +169,28 @@ impl App {
         }
     }
 
-    /// The side `connection`'s page or file goes to instead of the side in front, and that
-    /// space's place among the spaces: its hosted session's space, while it is open and not in
-    /// front, as no space is while spaces are off (ADR 0253, ADR 0292).
+    /// Whether the frame's tree shows a session in no space.
+    fn shows_one_in_no_space(&self) -> bool {
+        tree_buffer_of(&self.editor)
+            .and_then(|buffer| self.hosting.table().by_buffer(buffer))
+            .is_some_and(|session| session.space.is_none())
+    }
+
+    /// The side `connection`'s page or file goes to instead of the side in front, and whose it is:
+    /// its hosted session's space, while it is open and not in front, as no space is while spaces
+    /// are off (ADR 0253, ADR 0292); for a session in no space the plain side, while spaces are on
+    /// and its windows are not in front (ADR 0194).
     pub(in crate::app) fn session_space_away(
         &self,
         connection: Connection,
-    ) -> Option<(AreaSide, usize)> {
+    ) -> Option<(AreaSide, Own)> {
         let session = self.hosting.table().by_connection(connection)?;
-        let at = self.space_of_session(session)?;
-        Some((self.watch.spaces.away_side(at)?, at))
+        let own = if session.space.is_none() {
+            Own::Plain
+        } else {
+            Own::Space(self.space_of_session(session)?)
+        };
+        Some((self.watch.spaces.away_side(own)?, own))
     }
 
     /// What the echo area adds of a page or a file that went to a space while spaces are off: the
@@ -184,7 +207,7 @@ impl App {
     /// joined in this instance only.
     pub(in crate::app) fn space_of_session(&self, session: &Hosted) -> Option<usize> {
         let spaces = &self.watch.spaces;
-        (session.space.as_ref())
+        (session.space.space())
             .and_then(|id| spaces.find(id))
             .or_else(|| {
                 self.watch

@@ -1,7 +1,8 @@
 # 0292. An agent's open and run go to its session's space
 
 - Status: Accepted (the author, 2026-12-13, through the orchestrator); step 1 amended by
-  step 2, the same day; "While spaces are off, as amended" (2026-12-29)
+  step 2, the same day; "While spaces are off, as amended" (2026-12-29);
+  "A session in no space, as amended" (2026-12-31)
 - Date: 2026-12-13
 
 ## Context
@@ -167,3 +168,27 @@ reversed:
   stay. The file is then open, but in no window.
 - **A restart** carries the file's buffer, not its place in the space's tree, as for every tree
   out of the frame ([ADR 0194](0194-spaces-on-and-off.md), "Restarts").
+
+## A session in no space, as amended
+
+Amended on 2026-12-31, following the author's choice of that day that a session the person starts
+while spaces are off is in no space ([ADR 0194](0194-spaces-on-and-off.md)). "Whose space"
+(2026-12-13) and "While spaces are off, as amended" (2026-12-29) left a session in no space to act on
+the frame, whatever it showed. Such sessions were rare; now they are ordinary, and with a space in
+front theirs would be that space's windows, which this ADR was made to stop.
+
+- **Its own windows are those of spaces off.** While spaces are on and a space is in front, it is
+  away, as any other space's session is: its `open`, `run`, `state` and `screen`, `text` with
+  `region` and `diagnostics` with no buffer named go to those windows, out of the frame, and
+  `screenshot` is refused. The same commands may run there, and the same are refused.
+- **At home it acts on the frame:** while spaces are off, or while the person has its windows in
+  front with spaces on. So a session started with spaces off reads and acts on the windows the
+  person looks at then, unlike a space's session.
+- **What it hears** is what another space's session does, with `no space` for the space's name:
+  `"space": null` and `"in_front": false`, and a refusal says to ask the person to show the session.
+  The echo area says "Opened NAME in no space".
+- **A page it shows** goes to the browser area of spaces off in the same way
+  ([ADR 0253](0253-a-browser-area-for-each-space.md)), and its agent's own pages are listed there.
+- **As before:** a session whose space is closed, one that no space could be made for yet, and an
+  agent from outside oso act on the frame. A device the person lent is looked at and acted on by its
+  loan, whatever is in front ([ADR 0357](0357-a-device-pane.md)).

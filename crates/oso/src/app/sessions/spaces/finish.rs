@@ -19,6 +19,7 @@ use oso_core::project::ProjectId;
 use super::printable;
 use crate::app::App;
 use crate::app::sessions::worktrees::settled;
+use crate::sessions::list::NO_SPACE;
 use crate::sessions::spaces::SpaceId;
 use crate::sessions::spaces::finish::{self, Plan, Running, Sessions};
 use crate::sessions::spaces::stored::same;
@@ -343,6 +344,7 @@ impl App {
                         &drafts,
                         &stopping,
                     );
+                    row.others = self.finish_others(at, path);
                     // A session in it that runs a background shell keeps it, as a removal's
                     // check 4 does, whatever the screen says.
                     if row.removes() && shell.iter().any(|name| looked.shell.contains(name)) {
@@ -429,6 +431,23 @@ impl App {
             }
         }
         (sessions, busy, shell)
+    }
+
+    /// The sessions in the worktree at `path` that are not of space `at`, each with its space or
+    /// `no space`: a finish that removes the worktree ends them too.
+    fn finish_others(&self, at: usize, path: &Path) -> Vec<String> {
+        (self.hosting.table().iter())
+            .filter(|s| !s.archived && s.directory.starts_with(path))
+            .filter_map(|s| {
+                let of = self.space_of_session(s);
+                let place = match of {
+                    Some(of) if of == at => return None,
+                    Some(of) => format!("space {}", self.space_label(of)),
+                    None => NO_SPACE.to_owned(),
+                };
+                Some(format!("{} ({place})", s.name))
+            })
+            .collect()
     }
 
     /// The sessions in the worktree at `path`, of any space, that hold the person's draft.

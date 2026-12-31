@@ -15,7 +15,7 @@ impl Spaces {
         if self.is_off() {
             return false;
         }
-        if self.current.is_none_or(|front| front == at) {
+        if !self.none_in_front() && self.current.is_none_or(|front| front == at) {
             return false;
         }
         self.spaces

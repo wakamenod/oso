@@ -314,15 +314,7 @@ impl App {
         let spaces = self.watch.spaces();
         let scope = spaces.current().and_then(|at| spaces.get(at)).map(|space| {
             let stored = &space.stored;
-            let mut roots: Vec<_> = stored
-                .members
-                .iter()
-                .map(|member| member.root.clone())
-                // Else nearly every conversation is in it: such a space's own are named below.
-                .filter(|root| !spaces.home().is_held_by(root))
-                .collect();
-            roots.extend(stored.directory.clone());
-            roots.extend(stored.worktrees.iter().cloned());
+            let roots = spaces.search_roots(stored);
             let mut sessions: Vec<Box<str>> = stored
                 .orchestrator
                 .iter()
@@ -333,7 +325,7 @@ impl App {
                 self.hosting
                     .table()
                     .iter()
-                    .filter(|session| session.space.as_ref() == Some(&stored.id))
+                    .filter(|session| session.space.space() == Some(&stored.id))
                     .map(|session| session.id.as_str().into()),
             );
             let label = format!("space {}", shown(stored.label(), NAME));

@@ -22,6 +22,7 @@ use crate::git::printable;
 use crate::sessions::list::Line;
 use crate::sessions::recap::clean;
 use crate::sessions::spaces::SpaceId;
+use crate::sessions::spaces::belongs::Belongs;
 use crate::sessions::spaces::edit::NotAdded;
 use crate::sessions::spaces::stored::{MAX_MEMBERS, MAX_WORKTREES, last_component, now_ms};
 use crate::sessions::worker::SessionKey;
@@ -270,7 +271,7 @@ impl App {
             .collect();
         for &key in &keys {
             if let Some(session) = self.hosting.table.get_mut(key) {
-                session.space = Some(target.clone());
+                session.space = Belongs::In(target.clone());
                 if session
                     .parent
                     .as_ref()

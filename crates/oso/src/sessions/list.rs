@@ -50,6 +50,8 @@ pub struct Entry {
     pub space: String,
     /// Its space, which places it in the tree (ADR 0136).
     pub space_id: Option<SpaceId>,
+    /// It is in no space, as the person chose (ADR 0194).
+    pub no_space: bool,
     /// Its branch, in a trusted project only.
     pub branch: Option<String>,
     pub state: State,
@@ -234,7 +236,9 @@ impl List {
         let fold = match line {
             Line::Header(group) => Fold::Group(group.clone()),
             Line::Session(key) => Fold::Nested(*key),
-            Line::Space(id) => return self.folds.turn_space(id),
+            Line::Space(id) => return self.folds.turn_space(&Part::Space(id.clone())),
+            Line::NoSpace => return self.folds.turn_space(&Part::NoSpace),
+            Line::Folder(path) => Fold::Folder(path.clone()),
             Line::Repository(id, root) => Fold::Repository(id.clone(), root.clone()),
             Line::Worktree(id, path) => Fold::Worktree(id.clone(), path.clone()),
             Line::ClosedSpace(_) | Line::Blank => return,
@@ -430,12 +434,12 @@ mod tree;
 
 use cells::cells;
 pub use cells::{cut, unmarked};
-use folds::{Extent, Fold, Folds};
+use folds::{Extent, Fold, Folds, Part};
 pub use lines::{Group, Line, point_line, same_line};
 pub use marks::{NEW_MARK, mark, mark_face};
 pub use page::need;
 use page::{Edge, Heading, Page, placed};
-pub use tree::{ClosedSpace, Project, SpaceInput, SpaceRows, Tree, Worktree, space_rows};
+pub use tree::{ClosedSpace, NO_SPACE, Project, SpaceInput, SpaceRows, Tree, Worktree, space_rows};
 
 #[cfg(test)]
 mod folds_tests;

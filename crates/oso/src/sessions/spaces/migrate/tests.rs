@@ -8,6 +8,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use super::Belongs;
 use super::from_sessions;
 use crate::sessions::driver::Driver;
 use crate::sessions::identity::{Origin, SessionId};
@@ -70,7 +71,7 @@ fn session(n: u8, place: &Path) -> Remembered {
         archived: false,
         changed: 1,
         baseline: None,
-        space: None,
+        space: Default::default(),
         reads: Vec::new(),
         model: None,
         wake: Default::default(),
@@ -107,7 +108,7 @@ fn each_repository_becomes_a_space_and_its_worktrees_go_with_it() {
     assert!(spaces[0].members[0].identity.is_some());
     assert_eq!(spaces[0].worktrees, [inside]);
     assert_eq!(spaces[1].worktrees, [elsewhere]);
-    let of: Vec<&SpaceId> = sessions.iter().map(|s| s.space.as_ref().unwrap()).collect();
+    let of: Vec<&SpaceId> = sessions.iter().map(|s| s.space.space().unwrap()).collect();
     assert_eq!(
         of,
         [&spaces[0].id, &spaces[0].id, &spaces[1].id, &spaces[1].id]
@@ -146,6 +147,18 @@ fn past_the_ids_a_session_keeps_no_space() {
     let mut sessions = vec![session(1, &a), session(2, &b), session(3, &a)];
     let spaces = from_sessions(&mut sessions, &mut ids(1), 1);
     assert_eq!(spaces.len(), 1);
-    let named: Vec<bool> = sessions.iter().map(|s| s.space.is_some()).collect();
+    let named: Vec<bool> = sessions.iter().map(|s| s.space.space().is_some()).collect();
     assert_eq!(named, [true, false, true]);
+}
+
+#[test]
+fn a_session_in_no_space_makes_none_and_stays_so() {
+    let scratch = Scratch::new("no-space");
+    let (a, b) = (scratch.repo("a"), scratch.repo("b"));
+    let mut sessions = vec![session(1, &a), session(2, &b)];
+    sessions[0].space = Belongs::NoSpace;
+    let spaces = from_sessions(&mut sessions, &mut ids(8), 1);
+    assert_eq!(spaces.len(), 1);
+    assert_eq!(spaces[0].members[0].root, b);
+    assert_eq!(sessions[0].space, Belongs::NoSpace);
 }

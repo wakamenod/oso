@@ -3,9 +3,8 @@
 //!
 //! Must not depend on: `app`, `dispatch` or `config`; plain data in, text out, as the list.
 
-use super::super::{Entry, Fold, Group, Key, List};
+use super::super::{Entry, Fold, Group, Key, List, Part};
 use super::{Place, Tree, by_depth, place};
-use crate::sessions::spaces::SpaceId;
 
 impl List {
     /// The session the tree's window shows, of `entries`, whose row has a fill and a bar, if one
@@ -29,7 +28,7 @@ impl Tree {
     /// What hides `entry`'s row, of `entries`, wherever the tree places it: the space to open,
     /// and the folds to open, its repository and worktree, the sessions it is nested under, or
     /// its group (ADR 0140).
-    pub(super) fn hiding(&self, entry: &Entry, entries: &[Entry]) -> (Option<SpaceId>, Vec<Fold>) {
+    pub(super) fn hiding(&self, entry: &Entry, entries: &[Entry]) -> (Option<Part>, Vec<Fold>) {
         let worktrees = by_depth(self);
         let mut folds = Vec::new();
         let space = match place(&worktrees, self, entry) {
@@ -39,9 +38,13 @@ impl Tree {
                 folds.push(Fold::Repository(space.id.clone(), project.root.clone()));
                 let path = project.worktrees[w].path.clone();
                 folds.push(Fold::Worktree(space.id.clone(), path));
-                Some(space.id.clone())
+                Some(Part::Space(space.id.clone()))
             }
-            Place::Orchestrator(s) => Some(self.spaces[s].id.clone()),
+            Place::Orchestrator(s) => Some(Part::Space(self.spaces[s].id.clone())),
+            Place::NoSpace => {
+                folds.extend(entry.dir.clone().map(Fold::Folder));
+                Some(Part::NoSpace)
+            }
             Place::Other(_) => {
                 folds.push(Fold::Group(Group::Other));
                 None
