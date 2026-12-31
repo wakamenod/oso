@@ -55,6 +55,7 @@ mod session_wake;
 mod session_widths;
 mod sessions;
 mod settings;
+mod snippets;
 mod source;
 mod spaces;
 mod sql;
@@ -105,6 +106,7 @@ pub use projects::Projects;
 pub use run::{OwnCommand, OwnProject, OwnTests, Part, Reads, RunSettings};
 pub use session_driver::AgentDrivers;
 pub use settings::Settings;
+pub use snippets::{OwnSnippets, SnippetsReport};
 #[cfg(test)]
 pub use source::FILE_NAME;
 pub use source::Source;

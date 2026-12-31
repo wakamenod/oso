@@ -13,7 +13,8 @@
 //!   break, shows none: a preview hides only the cells before the cursor.
 //! - Of a snippet with stops the name alone shows, and goes in by a key not the popup's own, as the
 //!   typing goes on right after it (ADR 0379).
-//! - A row that takes in the value it stands on is drawn over the value too. With stops to fill in it
+//! - A row that takes in the value it stands on is drawn over the value too. With stops to fill in it, or
+//!   a snippet of the person's own (ADR 0383),
 //!   shows none, and another key puts in nothing, as its name alone would lose the value.
 //! - Committing it inserts what it shows as `TAB` does, as one undo step of its own, with its resolve
 //!   asked for after if it was not asked yet. Closing the popup any other way takes it away.
@@ -86,7 +87,8 @@ impl Editor {
         let place = popup.matched.selected().filter(|&place| place > 0)?;
         let item = popup.matched.item_at(place)?;
         let insert = popup.inserts.get(item)?;
-        let (range, fills, insert) = (insert.range, insert.fills(), insert.shown());
+        let (range, own, fills) = (insert.range, insert.own, insert.fills());
+        let insert = insert.shown();
         let (window, buffer) = self.current();
         if window.id() != popup.window || !self.prompts.is_empty() || self.isearch().is_some() {
             return None;
@@ -98,7 +100,7 @@ impl Editor {
             None => (at(popup.start)?, cursor),
         };
         let value = self.value_start(popup, item, &(from..to.max(cursor)));
-        if value.is_some() && fills {
+        if (value.is_some() || own) && fills {
             return None;
         }
         let from = value.unwrap_or(from);

@@ -356,6 +356,10 @@ impl App {
         if let Some(rules) = rules {
             self.agent_rules_reported(rules);
         }
+        let snippets = (self.configuration.reader.as_ref()).and_then(Reader::take_snippets);
+        if let Some(report) = snippets {
+            self.own_snippets_reported(report);
+        }
         let claude = (self.configuration.reader.as_ref()).and_then(Reader::take_claude);
         if let Some(reading) = claude {
             self.remote_at_startup_read(reading);

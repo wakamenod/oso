@@ -105,7 +105,9 @@ impl Editor {
             if (from, to) != (ident, cursor) {
                 return None;
             }
-            let name = insert.name();
+            // The word of the person's own is no part of its text (ADR 0383).
+            let word = popup.shown.get(item).map(|row| row.text());
+            let name = word.filter(|_| insert.own).unwrap_or(insert.name());
             prefix = Some(prefix.map_or(name, |prefix| shared(prefix, name)));
         }
         let prefix = prefix?;

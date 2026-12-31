@@ -53,6 +53,11 @@ pub(super) fn cannot_ask(running: &Running) -> Option<String> {
 }
 
 impl Asker {
+    /// Whether an agent's command asked.
+    pub(super) fn is_an_agent_s(&self) -> bool {
+        matches!(self.who, Who::Agent(_))
+    }
+
     /// The person's ask at the start of a buffer `window` shows, for a test.
     #[cfg(test)]
     pub(super) fn of_the_person(window: WindowId) -> Self {
@@ -104,6 +109,16 @@ impl App {
         }
         let index = match self.class_server(at, kind, agent) {
             Some(of_the_class) => of_the_class,
+            // With no server to ask, the list has the person's own snippets (ADR 0383).
+            None if kind == AskKind::Completion
+                && agent.is_none()
+                && self
+                    .asked_server(at.buffer, self.running_for(at.buffer))
+                    .is_err()
+                && self.complete_own(at, false) =>
+            {
+                return;
+            }
             None => self.server_to_ask(at.buffer),
         };
         let Some(index) = index else {

@@ -1,6 +1,6 @@
 # 0295. The completion popup puts items chosen before first
 
-- Status: Accepted
+- Status: Accepted, amended by 0383
 - Date: 2026-12-13
 
 ## Context

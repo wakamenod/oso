@@ -57,6 +57,7 @@ pub(in super::super) fn item(name: &str, marked: &str) -> CompletionPopupItem {
         stops: stops.into(),
         kind: Default::default(),
         as_is: true,
+        own: false,
         range: None,
         extra: Vec::new(),
     }
@@ -98,6 +99,7 @@ fn insert_of(marked: &str) -> Insert {
         stops: item.stops,
         kind: Default::default(),
         as_is: true,
+        own: false,
         range: None,
     }
 }
@@ -124,6 +126,7 @@ fn a_name_is_what_comes_before_the_opener() {
         stops: Box::default(),
         kind: Default::default(),
         as_is: true,
+        own: false,
         ..insert_of("format!(x)")
     };
     assert_eq!((plain.name(), plain.shown()), ("format!(x)", "format!(x)"));
@@ -304,6 +307,7 @@ pub(super) fn plain(name: &str) -> CompletionPopupItem {
         stops: Box::default(),
         kind: Default::default(),
         as_is: true,
+        own: false,
         ..item(name, name)
     }
 }
@@ -368,6 +372,7 @@ pub(in super::super) fn template(marked: &str) -> CompletionPopupItem {
     CompletionPopupItem {
         kind: CompletionPopupKind::Template,
         as_is: false,
+        own: false,
         ..item("while", marked)
     }
 }
@@ -433,6 +438,7 @@ fn lines_that_go_in_as_they_are_and_a_mode_with_no_rules_keep_their_blanks() {
     let mut editor = at("    wh|");
     let as_is = CompletionPopupItem {
         as_is: true,
+        own: false,
         ..template(marked)
     };
     open(&mut editor, false, vec![as_is]).unwrap();

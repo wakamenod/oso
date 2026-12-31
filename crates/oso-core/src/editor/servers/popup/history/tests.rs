@@ -34,6 +34,7 @@ fn item(label: &str) -> CompletionPopupItem {
         stops: Box::default(),
         kind: Default::default(),
         as_is: true,
+        own: false,
         range: None,
         extra: Vec::new(),
     }

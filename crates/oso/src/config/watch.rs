@@ -24,6 +24,7 @@ use oso_core::buffer::FileStamp;
 use super::agent_rules::{RulesReport, RulesWatch};
 use super::checked::{Unread, read};
 use super::claude_settings::ClaudeWatch;
+use super::snippets::{SnippetsReport, SnippetsWatch};
 use super::{Builtin, Loaded, STACK, Source, parse};
 use crate::loader::stamp_of;
 use crate::sessions::start::connect::at_startup::Reading;
@@ -76,6 +77,8 @@ struct State {
     report: Option<Report>,
     /// What the last look at the agent rules file found, until it is taken (ADR 0121).
     rules: Option<RulesReport>,
+    /// What the last look at the person's snippets found, until it is taken (ADR 0383).
+    snippets: Option<SnippetsReport>,
     /// What Claude Code's settings say of Remote Control at start, when it changed (ADR 0189).
     claude: Option<Reading>,
     /// Whether that is the launch's: the first look, which no later one replaced before it was
@@ -114,6 +117,10 @@ impl Shared {
         self.lock().rules.take()
     }
 
+    fn take_snippets(&self) -> Option<SnippetsReport> {
+        self.lock().snippets.take()
+    }
+
     fn take_claude(&self) -> Option<Reading> {
         self.lock().claude.take()
     }
@@ -132,11 +139,12 @@ impl Reader {
         let shared = Arc::new(Shared::default());
         let thread_shared = Arc::clone(&shared);
         let rules = RulesWatch::beside(&file);
+        let snippets = SnippetsWatch::beside(&file);
         let claude = ClaudeWatch::person();
         let spawned = thread::Builder::new()
             .name("oso-config".into())
             .stack_size(STACK)
-            .spawn(move || run(&file, rules, claude, &thread_shared));
+            .spawn(move || run(&file, (rules, snippets), claude, &thread_shared));
         if let Err(e) = spawned {
             log::warn!("cannot read the configuration: {e}");
             return None;
@@ -147,7 +155,11 @@ impl Reader {
     /// Calls `wake` whenever a look finds something new to take, and now if it already has.
     pub fn set_wake(&self, wake: impl Fn() + Send + 'static) {
         let mut state = self.shared.lock();
-        if state.report.is_some() || state.rules.is_some() || state.claude.is_some() {
+        let any = state.report.is_some()
+            || state.rules.is_some()
+            || state.snippets.is_some()
+            || state.claude.is_some();
+        if any {
             wake();
         }
         state.wake = Some(Box::new(wake));
@@ -165,6 +177,12 @@ impl Reader {
     /// was last asked (ADR 0121).
     pub fn take_rules(&self) -> Option<RulesReport> {
         self.shared.take_rules()
+    }
+
+    /// What the last look at the person's snippets found, if it found something new since this was
+    /// last asked (ADR 0383).
+    pub fn take_snippets(&self) -> Option<SnippetsReport> {
+        self.shared.take_snippets()
     }
 
     /// What Claude Code's settings say of Remote Control at start, if it changed since this was
@@ -188,11 +206,14 @@ impl Drop for Reader {
     }
 }
 
+/// The agent rules file and the snippets' folder beside the file.
+type Beside = (Option<RulesWatch>, Option<SnippetsWatch>);
+
 /// The thread: reads `file` at once, and again whenever it is found changed. A panic anywhere
 /// on it, as the loader and the saver catch theirs, is said, and ends it.
-fn run(file: &Path, rules: Option<RulesWatch>, claude: ClaudeWatch, shared: &Shared) {
+fn run(file: &Path, beside: Beside, claude: ClaudeWatch, shared: &Shared) {
     dev_delay_first_look();
-    if catch_unwind(AssertUnwindSafe(|| watch(file, rules, claude, shared))).is_err() {
+    if catch_unwind(AssertUnwindSafe(|| watch(file, beside, claude, shared))).is_err() {
         let refused = Report::Refused("reading it failed".to_owned());
         let _ = catch_unwind(AssertUnwindSafe(|| deliver(shared, refused)));
     }
@@ -213,7 +234,7 @@ fn dev_delay_first_look() {}
 
 /// Reads `file` whenever it is found changed, or a look is asked for, and says what is new; and
 /// the agent rules file beside it and Claude Code's settings, in the same way.
-fn watch(file: &Path, mut rules: Option<RulesWatch>, mut claude: ClaudeWatch, shared: &Shared) {
+fn watch(file: &Path, (mut rules, mut snippets): Beside, mut claude: ClaudeWatch, shared: &Shared) {
     let registry = commands::registry();
     let defaults = bindings::global_keymap(&registry);
     let session = bindings::session_keymap(&registry);
@@ -265,6 +286,9 @@ fn watch(file: &Path, mut rules: Option<RulesWatch>, mut claude: ClaudeWatch, sh
         }
         if let Some(watch) = &mut rules {
             look_at_rules(watch, poked, shared);
+        }
+        if let Some(watch) = &mut snippets {
+            look_at_snippets(watch, poked, shared);
         }
         let mut state = shared.lock();
         if !state.poked && !state.stopped {
@@ -348,6 +372,26 @@ fn look_at_rules(watch: &mut RulesWatch, poked: bool, shared: &Shared) {
             deliver_rules(shared, RulesReport { rules: None, notes });
         }
     }
+}
+
+/// Looks at the person's snippets, and hands what is new to the app (ADR 0383). A panic there is said,
+/// and leaves those in force.
+fn look_at_snippets(watch: &mut SnippetsWatch, poked: bool, shared: &Shared) {
+    let report = match catch_unwind(AssertUnwindSafe(|| watch.look(poked))) {
+        Ok(Some(report)) => report,
+        Ok(None) => return,
+        Err(_) => {
+            log::warn!("the snippets were not read: reading them failed");
+            return;
+        }
+    };
+    let mut state = shared.lock();
+    // What an earlier look said and the app has not taken yet is said too.
+    let mut notes = (state.snippets.take()).map_or_else(Vec::new, |untaken| untaken.notes);
+    notes.extend(report.notes);
+    state.snippets = Some(SnippetsReport { notes, ..report });
+    drop(state);
+    wake(shared);
 }
 
 /// Looks at Claude Code's settings, and keeps what is new for the app, whom the caller wakes.

@@ -700,7 +700,25 @@ itself. The list has templates too, such as `for` and `while`: their lines are i
 they go. In Rust and Go some rows stand after a value, such as `match` after `cart.size.`: they take the value in, as `match cart.size { }`, and
 with several cursors they go in only at the one the list is at. `M-RET` puts such a row in whole, as the name alone would lose the value. In Rust and Java a call that gives nothing back brings its `;`. Where the server adds a `;` or a `,` after the call, `TAB` goes past that too, and a typed `)` stops before it. `snippets = false` under `[lsp.servers.clangd]` turns it off; `snippets = true` under
 another server's name tries it there.
-The items you put in before come first,
+
+**Your own snippets** are files in `~/.config/oso/snippets/`, one for each. `snippets/rust/tfn` with this text gives Rust the word `tfn`:
+
+```
+#[test]
+fn ${1:name}() {
+    $0
+}
+```
+
+- **The folder names the language,** as `config.toml` does. A file in `snippets/` itself is for every language. The file's name is the word: letters, digits, `_` and `-`.
+- **The places to fill in** are `${1:name}`, `${2:other}` and so on, and `$0` is where you end up. The same number again takes the same text. A `$` of the text itself is written `\$`.
+- **They come first in the list,** marked `snippet mine`. `TAB`, `S-TAB` and several cursors work as in a completed call.
+- **With no language server** the list opens with them alone after three letters, but in Markdown, Org and plain text only when you press `C-M-i`.
+- **A head** says more, above a line `---`: `description = "A test"` stands in the row, `modes = ["go", "c"]` adds languages, and `word = "->"` is what you type where the
+  file's name cannot be it.
+- **A file you add, change or remove** counts a moment later. What is wrong with one is said in `*Messages*`, with its line, and the others still work.
+
+The items you put in before come first, after your own snippets,
 those you put in last and most often leading, one history for each major mode, as
 corfu-history does; an exact match of what you typed still leads. oso keeps the history across
 restarts in `completion/completion-history` in its state directory, the labels only, never from

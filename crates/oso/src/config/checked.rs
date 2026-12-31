@@ -41,7 +41,7 @@ pub fn read_checked(file: &Path, max: u64) -> Result<(String, bool), String> {
 }
 
 /// [`read`], of at most `max` bytes.
-fn read_within(file: &Path, max: u64) -> Result<(String, bool), Unread> {
+pub(super) fn read_within(file: &Path, max: u64) -> Result<(String, bool), Unread> {
     let refused = |why: &str| Err(Unread::Refused(why.to_owned()));
     let who = match privacy::who_can_change(file) {
         Ok(who) => who,

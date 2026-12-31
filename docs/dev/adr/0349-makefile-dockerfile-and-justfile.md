@@ -1,6 +1,6 @@
 # 0349. Makefile, Dockerfile and Justfile
 
-- Status: Accepted (the author, 2026-12-24), with the answers to Q1 to Q10 below. Steps 2
+- Status: Accepted (the author, 2026-12-24), amended by 0383, with the answers to Q1 to Q10 below. Steps 2
   and 3 built (2026-12-24).
 - Date: 2026-12-24
 
