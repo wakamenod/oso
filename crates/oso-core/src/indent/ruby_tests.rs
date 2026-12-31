@@ -8,7 +8,7 @@ use super::pass::measure;
 use super::{Answer, Budget, LINE_COST, LINE_LOOKBACK, Line, Settings, Style, ruby};
 use crate::display_map::TabWidth;
 use crate::rope::Rope;
-use crate::test_time::within;
+use crate::test_time::costs_its_length;
 use std::time::Duration;
 
 fn two() -> Settings {
@@ -224,24 +224,31 @@ fn past_the_reach_a_new_line_follows_its_blocks() {
 /// never close.
 #[test]
 fn crafted_lines_cost_their_length() {
-    let cases = [
-        format!("x = 1\n{}\n", "puts /a".repeat(10_000)),
-        format!("x = 1\n{}\n", "/[/,".repeat(16_000)),
-        format!("x = 1\n{}\n", "+".repeat(60_000)),
-        format!("x = 1\n\"#{{{}\n", " <<a".repeat(15_000)),
-        format!("x = 1\n\"#{{{}\n", " <<\"a".repeat(15_000)),
-        format!("x = 1\n{}\n", "a ".repeat(30_000)),
-        format!("x = 1\n{}\n", "a = %w(".repeat(10_000)),
-        format!("x = 1\n{}\n", "<<~A ".repeat(12_000)),
-        format!("{}\n{}\n", "(".repeat(300), "end ".repeat(15_000)),
-        format!("x = 1\n{}\n", "do |{(".repeat(10_000)),
-        format!("x = 1\n{}\n", "def ".repeat(15_000)),
-        format!("x = 1\n{}\n", "foo a, ".repeat(9_000)),
+    let cases: [(String, &str, usize); 15] = [
+        ("x = 1\n".to_owned(), "puts /a", 10_000),
+        ("x = 1\n".to_owned(), "/[/,", 16_000),
+        ("x = 1\n".to_owned(), "+", 60_000),
+        ("x = 1\n\"#{".to_owned(), " <<a", 15_000),
+        ("x = 1\n\"#{".to_owned(), " <<\"a", 15_000),
+        ("x = 1\n".to_owned(), "a ", 30_000),
+        ("x = 1\n".to_owned(), "a = %w(", 10_000),
+        ("x = 1\n".to_owned(), "<<~A ", 12_000),
+        (format!("{}\n", "(".repeat(300)), "end ", 15_000),
+        ("x = 1\n".to_owned(), "do |{(", 10_000),
+        ("x = 1\n".to_owned(), "def ", 15_000),
+        ("x = 1\n".to_owned(), "foo a, ", 9_000),
+        // Past the reach a line is hardly read: shorter, so that it is read whole.
+        ("x = 1\n".to_owned(), "puts /a", 8_000),
+        ("x = 1\n\"#{".to_owned(), " <<\"a", 12_000),
+        ("x = 1\n".to_owned(), "a = %w(", 8_000),
     ];
-    for text in cases {
-        let rope = Rope::from(text.as_str());
-        let answers = within(Duration::from_millis(250), &text[text.len() - 24..], || {
-            ruby(&rope, two(), &[Line::New(rope.len())], &mut Budget::new())
+    for (open, piece, count) in cases {
+        let text = |part| {
+            let line = piece.repeat(count / part);
+            Rope::from(format!("{open}{line}\n").as_str())
+        };
+        let answers = costs_its_length(Duration::from_millis(250), piece, text, |rope| {
+            ruby(rope, two(), &[Line::New(rope.len())], &mut Budget::new())
         });
         assert_eq!(answers.len(), 1);
     }

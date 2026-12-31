@@ -7,7 +7,7 @@ use super::pass::measure;
 use super::{Answer, Budget, LINE_COST, LINE_LOOKBACK, Line, MAX_COLUMN, Settings, Style, bash};
 use crate::display_map::TabWidth;
 use crate::rope::Rope;
-use crate::test_time::within;
+use crate::test_time::costs_its_length;
 use std::time::Duration;
 
 fn two() -> Settings {
@@ -205,30 +205,35 @@ fn past_the_reach_a_new_line_follows_its_blocks() {
 /// never close, heredocs past those waited for, and long chains.
 #[test]
 fn crafted_lines_cost_their_length() {
-    let cases = [
-        format!("x\n{}\n", "(".repeat(60_000)),
-        format!("x\n{}\n", "$(".repeat(30_000)),
-        format!("x\n{}\n", "${".repeat(30_000)),
-        format!("x\n{}\n", "{ ".repeat(30_000)),
-        format!("x\n{}\n", "if a; then ".repeat(6_000)),
-        format!("x\n{}\n", "case a in b) ".repeat(5_000)),
-        format!("x\n{}\n", "<<a ".repeat(15_000)),
-        format!("x\n{}\n", "a && ".repeat(12_000)),
-        format!("x\n{}\n", "\"\\".repeat(30_000)),
-        format!("x\n{}\n", "f() ".repeat(15_000)),
+    let cases: [(String, &str, usize); 18] = [
+        ("x\n".to_owned(), "(", 60_000),
+        ("x\n".to_owned(), "$(", 30_000),
+        ("x\n".to_owned(), "${", 30_000),
+        ("x\n".to_owned(), "{ ", 30_000),
+        ("x\n".to_owned(), "if a; then ", 6_000),
+        ("x\n".to_owned(), "case a in b) ", 5_000),
+        ("x\n".to_owned(), "<<a ", 15_000),
+        ("x\n".to_owned(), "a && ", 12_000),
+        ("x\n".to_owned(), "\"\\", 30_000),
+        ("x\n".to_owned(), "f() ", 15_000),
         // Closing words that look through every block kept.
-        format!("x\n{}{}\n", "{ ".repeat(256), "fi; ".repeat(14_000)),
-        format!("x\n{}{}\n", "{ ".repeat(256), ";;".repeat(30_000)),
-        format!("x\n{}{}\n", "( ".repeat(256), "};".repeat(30_000)),
-        format!("x\n{}{}\n", "$(".repeat(256), "<a".repeat(30_000)),
-        format!("x\n\"{}\n", "$(".repeat(30_000)),
-        format!("x\n\"$({}\n", "a <<b ".repeat(10_000)),
-        format!("x\n{}\n", "`cat <<a ".repeat(6_000)),
+        (format!("x\n{}", "{ ".repeat(256)), "fi; ", 14_000),
+        (format!("x\n{}", "{ ".repeat(256)), ";;", 30_000),
+        (format!("x\n{}", "( ".repeat(256)), "};", 30_000),
+        (format!("x\n{}", "$(".repeat(256)), "<a", 30_000),
+        ("x\n\"".to_owned(), "$(", 30_000),
+        ("x\n\"$(".to_owned(), "a <<b ", 10_000),
+        ("x\n".to_owned(), "`cat <<a ", 6_000),
+        // Past the reach a line is hardly read: shorter, so that it is read whole.
+        ("x\n".to_owned(), "if a; then ", 5_000),
     ];
-    for text in cases {
-        let rope = Rope::from(text.as_str());
-        let answers = within(Duration::from_millis(250), &text[text.len() - 24..], || {
-            bash(&rope, two(), &[Line::New(rope.len())], &mut Budget::new())
+    for (open, piece, count) in cases {
+        let text = |part| {
+            let line = piece.repeat(count / part);
+            Rope::from(format!("{open}{line}\n").as_str())
+        };
+        let answers = costs_its_length(Duration::from_millis(250), piece, text, |rope| {
+            bash(rope, two(), &[Line::New(rope.len())], &mut Budget::new())
         });
         assert_eq!(answers.len(), 1);
     }

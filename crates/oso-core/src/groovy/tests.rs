@@ -3,10 +3,13 @@
 //!
 //! Must not depend on: anything but the reader.
 
+use std::time::Duration;
+
 use proptest::prelude::*;
 
 use super::Token::*;
 use super::*;
+use crate::test_time::costs_its_length;
 
 /// Each piece of `text`, but signs, with what it is.
 fn pieces(text: &str) -> Vec<(&str, Token)> {
@@ -354,7 +357,6 @@ fn types_and_their_methods() {
 /// A crafted line costs its length.
 #[test]
 fn long_lines_cost_their_length() {
-    let started = std::time::Instant::now();
     for part in [
         "/",
         "= / ",
@@ -368,11 +370,11 @@ fn long_lines_cost_their_length() {
         "{",
         "\"$a.b\" ",
     ] {
-        let line = part.repeat((1 << 20) / part.len());
-        State::default().read(&line, |_, _| {});
+        let line = |by: usize| part.repeat((1 << 20) / part.len() / by);
+        costs_its_length(Duration::from_secs(1), part, line, |line| {
+            State::default().read(line, |_, _| {});
+        });
     }
-    let took = started.elapsed();
-    assert!(took < std::time::Duration::from_secs(5), "{took:?}");
 }
 
 proptest! {

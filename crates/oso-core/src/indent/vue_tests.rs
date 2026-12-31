@@ -10,7 +10,7 @@ use proptest::prelude::*;
 use super::nesting_tests::{fixed, new_line, row, two};
 use super::{Answer, Budget, Line, vue};
 use crate::rope::Rope;
-use crate::test_time::within;
+use crate::test_time::costs_its_length;
 
 #[test]
 fn a_component_as_it_is_written() {
@@ -205,14 +205,13 @@ fn crafted_lines_cost_their_length() {
         "{{\n",
         "}}",
     ] {
-        let text = format!(
-            "<template>{deep}<p {}\n",
-            piece.repeat(40_000 / piece.len())
-        );
-        let rope = Rope::from(text.as_str());
+        let text = |part| {
+            let line = piece.repeat(40_000 / piece.len() / part);
+            Rope::from(format!("<template>{deep}<p {line}\n").as_str())
+        };
         // Linear, a few milliseconds in a debug build; the square of 40 KB took seconds.
-        let answers = within(Duration::from_millis(250), piece, || {
-            vue(&rope, two(), &[Line::New(text.len())], &mut Budget::new())
+        let answers = costs_its_length(Duration::from_millis(250), piece, text, |rope| {
+            vue(rope, two(), &[Line::New(rope.len())], &mut Budget::new())
         });
         assert_eq!(answers.len(), 1);
     }

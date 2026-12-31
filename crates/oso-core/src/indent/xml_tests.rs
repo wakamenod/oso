@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use super::{Answer, Budget, LINE_LOOKBACK, Line, Settings, Style, xml};
 use crate::rope::Rope;
-use crate::test_time::within;
+use crate::test_time::costs_its_length;
 
 fn two() -> Settings {
     Settings::new(2, Style::Spaces, 8).unwrap()
@@ -183,9 +183,12 @@ fn past_the_reach_a_new_line_follows_the_line_before() {
 /// Crafted text costs its length, and elements past the deepest kept get no wrong answer.
 #[test]
 fn deep_elements_cost_their_length() {
-    let deep = "<a>".repeat(5_000) + "\n" + &"</a>".repeat(4_999) + "\n";
-    let answer = within(Duration::from_millis(250), "elements", || {
-        new_line(&deep, "")
+    let deep = |part| {
+        let depth = 5_000 / part;
+        "<a>".repeat(depth) + "\n" + &"</a>".repeat(depth - 1) + "\n"
+    };
+    let answer = costs_its_length(Duration::from_millis(250), "elements", deep, |deep| {
+        new_line(deep, "")
     });
     assert_eq!(answer, Answer::Column(2));
 }

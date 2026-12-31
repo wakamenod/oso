@@ -2,9 +2,12 @@
 //!
 //! Must not depend on: anything but the reader.
 
+use std::time::Duration;
+
 use proptest::prelude::*;
 
 use super::{Section, State, Token};
+use crate::test_time::costs_its_length;
 
 const PACKAGE: &str = "\
 cabal-version: 3.0
@@ -125,17 +128,16 @@ fn a_section_lasts_to_its_last_line_that_is_no_comment() {
 /// A crafted line costs its length.
 #[test]
 fn long_lines_cost_their_length() {
-    let started = std::time::Instant::now();
     for part in [
         "if os(", "if true ", "a: \"", "a: \\\"", "library ", "a", " ", "é",
     ] {
-        let line = part.repeat((1 << 20) / part.len());
-        for line in [line.clone(), format!("if {line}"), format!("a: {line}")] {
-            State::default().read(&line, |_, _| {});
+        for before in ["", "if ", "a: "] {
+            let line = |by: usize| before.to_owned() + &part.repeat((1 << 20) / part.len() / by);
+            costs_its_length(Duration::from_secs(1), (before, part), line, |line| {
+                State::default().read(line, |_, _| {});
+            });
         }
     }
-    let took = started.elapsed();
-    assert!(took < std::time::Duration::from_secs(5), "{took:?}");
 }
 
 proptest! {

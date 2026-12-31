@@ -10,7 +10,7 @@ use proptest::prelude::*;
 use super::nesting_tests::{fixed, new_line, row};
 use super::{Answer, Budget, Line, Settings, blade, html};
 use crate::rope::Rope;
-use crate::test_time::within;
+use crate::test_time::costs_its_length;
 
 fn four() -> Settings {
     Settings::default()
@@ -350,11 +350,17 @@ fn crafted_lines_cost_their_length() {
         "@if\n",
         "<b>@endif\n",
         "@if(\n",
+        // As the three before, which each start a pass anew: these are read whole.
+        " @if\n",
+        " <b>@endif\n",
+        " @if(\n",
     ] {
-        let text = format!("<div>{deep}{}\n", piece.repeat(40_000 / piece.len()));
-        let rope = Rope::from(text.as_str());
-        let answers = within(Duration::from_millis(250), piece, || {
-            blade(&rope, four(), &[Line::New(text.len())], &mut Budget::new())
+        let text = |part| {
+            let line = piece.repeat(40_000 / piece.len() / part);
+            Rope::from(format!("<div>{deep}{line}\n").as_str())
+        };
+        let answers = costs_its_length(Duration::from_millis(250), piece, text, |rope| {
+            blade(rope, four(), &[Line::New(rope.len())], &mut Budget::new())
         });
         assert_eq!(answers.len(), 1);
     }
