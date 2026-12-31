@@ -207,11 +207,13 @@ impl Editor {
 
     /// [`Self::question_fits`] for a question asked with [`Self::ask_keyed`] and `answers`.
     pub fn keyed_question_fits(&self, question: &str, answers: &'static [KeyAnswer]) -> bool {
-        let kind = Kind::Keyed {
-            command: "",
-            answers,
-        };
-        self.question_shows_whole(question, kind, false)
+        self.question_shows_whole(question, keyed_by(answers), false)
+    }
+
+    /// [`Self::agent_question_fits`] for a question asked with [`Self::ask_for_agent_keyed`] and
+    /// `answers`.
+    pub fn agent_keyed_question_fits(&self, question: &str, answers: &'static [KeyAnswer]) -> bool {
+        self.question_shows_whole(question, keyed_by(answers), true)
     }
 
     fn question_shows_whole(&self, question: &str, kind: Kind, from_agent: bool) -> bool {
@@ -297,6 +299,14 @@ fn asked_by(verbs: [&'static str; 2]) -> Kind {
         verbs,
         third: None,
         no: None,
+    }
+}
+
+/// A question with keys of its own.
+fn keyed_by(answers: &'static [KeyAnswer]) -> Kind {
+    Kind::Keyed {
+        command: "",
+        answers,
     }
 }
 
