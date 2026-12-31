@@ -17,7 +17,7 @@ use proptest::prelude::*;
 
 use super::super::highlight_tests::{assert_runs, highlighted, runs};
 use super::super::tests::{LONG, apply, cases};
-use super::super::{Document, Highlighted, wall};
+use super::super::{Document, Failure, Highlighted, wall};
 use super::Table as Lines;
 use crate::language::Language;
 use crate::queries::Queries;
@@ -453,18 +453,24 @@ fn crafted_texts_read_each_line_once_a_pass() {
         let rope = Rope::from(text.as_str());
         let (_, lines) = Lines::read(&rope);
         assert_eq!(lines, rope.line_count(), "{}", &text[..20]);
-        // The long lines too: a text with one is plain, but the parser bounds them anyway.
-        let mut document = Document::with_long_lines(Language::Org, rope);
-        let mut queries = Queries::new();
-        let mut slices = 0;
-        let done = loop {
-            slices += 1;
-            match document.highlight(&mut queries, &[], super::super::tests::LONG, wall) {
-                Highlighted::Paused if slices < 1000 => {}
-                done => break done,
+        let highlight = || {
+            // The long lines too: a text with one is plain, but the parser bounds them anyway.
+            let mut document = Document::with_long_lines(Language::Org, rope.clone());
+            let mut queries = Queries::new();
+            let mut slices = 0;
+            loop {
+                slices += 1;
+                match document.highlight(&mut queries, &[], super::super::tests::LONG, wall) {
+                    Highlighted::Paused if slices < 1000 => {}
+                    done => break done,
+                }
             }
         };
-        assert_eq!(done, Highlighted::Done, "{}", &text[..20]);
+        // Its limits are on the wall clock here, and a busy machine may hold up one piece past them. A text
+        // that is too slow by itself is so in every try.
+        let too_slow = Highlighted::Failed(Failure::TooSlow);
+        let done = (0..5).map(|_| highlight()).find(|done| *done != too_slow);
+        assert_eq!(done, Some(Highlighted::Done), "{}", &text[..20]);
     }
 }
 

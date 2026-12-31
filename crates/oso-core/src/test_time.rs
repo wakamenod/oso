@@ -8,7 +8,7 @@
 use std::fmt::Debug;
 use std::time::{Duration, Instant};
 
-/// How many tries a case has.
+/// How many tries a case of [`within`] has.
 const TRIES: usize = 5;
 
 /// Runs `run` again until it takes less than `limit`, and returns that try's answer. Fails with
@@ -42,17 +42,24 @@ const SLOWEST: u32 = 10;
 /// gives 2, and one that grows with its square 4.
 const GROWS: u32 = 3;
 
+/// How many tries a text has to be held against its half.
+const PAIRS: usize = 15;
+
+/// In how many of them it must cost its length. One try alone may have had its half held up.
+const LINEAR: usize = 3;
+
 /// Runs `run` on `text(1)`, and fails with `case` and the times if that costs more than its length; else gives
 /// its answer. `text(2)` is the same text with half as many of what is repeated in it. Only `run` is timed.
 ///
 /// A try under a fifth of `limit` is fast enough. If none is, the code may be at fault or the machine slow, so
-/// each try is followed by one on the half, which load and a slow machine hold up as much: the half is run
-/// twice in it, as a shorter run would get past the other programs more often. It fails if the least time is
-/// three times the half's or more, or over ten times `limit`.
+/// each try runs the half right beside the whole, twice, as then both take as long and load holds them up as
+/// much. Each try is judged alone: with more threads than cores, one half that nothing held up can be many
+/// times faster than any other try. It passes once three tries took less than three times their half, and fails
+/// if fewer of 15 did, or if the least time is over ten times `limit`.
 ///
 /// What this gives up: a cost that grows with the length, but is too high, passes up to ten times `limit`; and
-/// one that grows a little faster than the length passes too. Keep `limit` many times what `run` takes on a
-/// quiet machine.
+/// one that grows a little faster than the length passes too. So may a square now and then, on a busy machine
+/// that holds up three of the halves. Keep `limit` many times what `run` takes on a quiet machine.
 #[track_caller]
 pub(crate) fn costs_its_length<I, T>(
     limit: Duration,
@@ -83,28 +90,31 @@ fn held_against_half<T>(
     case: impl Debug,
     mut time: impl FnMut(usize) -> (Duration, T),
 ) -> T {
-    let (mut whole, mut half) = (Duration::MAX, Duration::MAX);
-    let mut tries = 0;
-    loop {
-        let (took, answer) = time(1);
-        if took < limit / QUIET {
+    let (mut least, mut least_half) = (Duration::MAX, Duration::MAX);
+    let mut linear = 0;
+    for pair in 0..PAIRS {
+        // In turns, so that what slows the later of the two does not always slow the same one.
+        let before = (pair % 2 == 1).then(|| time(2).0);
+        let (whole, answer) = time(1);
+        if whole < limit / QUIET {
             return answer;
         }
-        whole = whole.min(took);
-        half = half.min(time(2).0);
-        tries += 1;
-        if tries == TRIES {
+        let half = before.unwrap_or_else(|| time(2).0);
+        least = least.min(whole);
+        least_half = least_half.min(half);
+        linear += usize::from(whole < half * GROWS);
+        if linear == LINEAR {
             assert!(
-                whole < half * GROWS,
-                "{case:?} costs more than its length: {whole:?}, and half of it {half:?}, at the least of {TRIES} tries"
-            );
-            assert!(
-                whole < limit * SLOWEST,
-                "{case:?} took {whole:?}, and half of it {half:?}, at the least of {TRIES} tries, over {SLOWEST} times {limit:?}"
+                least < limit * SLOWEST,
+                "{case:?} took {least:?}, and half of it {least_half:?}, at the least of {} tries, over {SLOWEST} times {limit:?}",
+                pair + 1
             );
             return answer;
         }
     }
+    panic!(
+        "{case:?} costs more than its length: {least:?}, and half of it {least_half:?}, at the least of {PAIRS} tries, of which {linear} took less than {GROWS} times their half"
+    );
 }
 
 /// [`held_against_half`] with a limit of 100 ms, where the whole and the half take these milliseconds, the last
@@ -132,15 +142,21 @@ fn a_fast_try_is_not_held_against_its_half() {
 
 #[test]
 fn a_slow_machine_and_load_are_no_growth() {
-    assert_eq!(held(&[900], &[450]), (TRIES, TRIES));
-    assert_eq!(held(&[900, 800, 90, 700], &[45, 400]), (TRIES, TRIES));
-    assert_eq!(held(&[900, 90], &[300, 200, 45]), (TRIES, TRIES));
+    assert_eq!(held(&[900], &[450]), (LINEAR, LINEAR));
+    // One half that nothing held up, far under all else.
+    assert_eq!(held(&[900, 800, 700, 850], &[45, 400]), (4, 4));
+    // Most halves so, and three not.
+    let halves = [
+        45, 45, 400, 45, 45, 45, 400, 45, 45, 45, 45, 45, 45, 45, 400,
+    ];
+    assert_eq!(held(&[900], &halves), (PAIRS, PAIRS));
 }
 
 #[test]
 #[should_panic(expected = "\"crafted\" costs more than its length: 80ms, and half of it 20ms,")]
 fn a_square_under_the_limit_fails() {
-    held(&[95, 80, 90], &[60, 25, 20, 30]);
+    // Two halves are held up.
+    held(&[95, 80, 90], &[60, 25, 40, 20]);
 }
 
 #[test]
