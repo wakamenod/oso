@@ -1,6 +1,6 @@
 # 0379. Snippets in completion
 
-- Status: Accepted (the author, 2026-12-30). Steps 1 to 4, 5a and 5b are built.
+- Status: Accepted (the author, 2026-12-30). Steps 1 to 5 are built.
 - Date: 2026-12-30
 
 ## Context
@@ -260,6 +260,23 @@ Both are told of snippets now. What they send:
 - **Blade's templates** have PHP's server, so a call in `{{ }}` is filled in as in PHP. After the last argument the cursor is after the `)`, and the `}}` stays.
 - **Objective-C** gets functions and templates as C does. A message goes in with all its parts, `addPrice:${1:(int)} count:${2:(int)}`.
   The first trial saw only its first word, probably because it asked before the server had read the file.
+
+### Step 5c: Dart and Java (2026-12-31)
+
+Dart's server 3.12.1 and jdtls 1.64.0 were started on made-up files with the network closed. Both are told of snippets now, and the author said
+yes to the settings this needs (2026-12-31): [ADR 0343](0343-dart-and-flutter.md) and [ADR 0356](0356-java.md) have them. What they send:
+
+| | Dart | Java |
+|---|---|---|
+| A call | `add(${1:price}, ${2:count})`, with the named arguments that must be given | `add(${1:price}, ${2:count})` |
+| One argument | `only(${0:price})`, as the last stop | `twice(${1:x})` |
+| Before a `(` | the name alone | the name alone |
+| A call that gives nothing back | nothing added | with a `;` |
+| Where a function is wanted | two rows that look alike, `twice(…)`: the first puts in the name, the second the call | not tried |
+| A template | its lines indented for the place already, and marked so. `while` has two rows, the plain word first and then the template | its lines not indented |
+
+- **Java's text to match by** is the whole snippet, so `co` would find `add` by its `count`. oso matches such an item by what is before its opener.
+- **Java's templates** have a variable for the text selected, which gives nothing, as any variable does.
 
 ### Python stays without (the author, 2026-12-31)
 

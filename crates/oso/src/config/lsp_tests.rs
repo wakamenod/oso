@@ -534,8 +534,8 @@ fn dart_s_server_is_the_sdk_s() {
     assert_eq!(
         dart.options,
         Some(json!({
-            "completeFunctionCalls": false,
-            "enableSnippets": false,
+            "completeFunctionCalls": true,
+            "enableSnippets": true,
         }))
     );
     assert_eq!(
@@ -553,7 +553,7 @@ fn dart_s_server_is_the_sdk_s() {
         let dart = lsp.for_mode(Mode::Dart).unwrap();
         (dart.in_sdk.as_ref().map(|in_sdk| in_sdk.sdk.clone()), said)
     };
-    let options = "[lsp.servers.dart.options]\nenableSnippets = true\n";
+    let options = "[lsp.servers.dart.options]\nenableSnippets = false\n";
     for text in [
         format!("[flutter]\nsdk = \"~/flutter\"\n{options}"),
         format!("{options}[flutter]\nsdk = \"~/flutter\"\n"),

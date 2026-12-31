@@ -1,6 +1,6 @@
 # 0343. Dart and Flutter
 
-- Status: Accepted (the author, 2026-12-23), with the answers to Q1 to Q10 below. Steps 1
+- Status: Accepted (the author, 2026-12-23), amended by 0379, with the answers to Q1 to Q10 below. Steps 1
   to 6 built (2026-12-23). Amended by 0380 (who starts an emulator, 2026-12-30).
 - Date: 2026-12-23
 
@@ -170,6 +170,8 @@ A new built-in entry, `dart`, for `Mode::Dart`: `dart language-server --client-i
 - **Settings:** section `dart` with `completeFunctionCalls` and `enableSnippets` false, as oso shows
   neither. (`inlayHints` was false too, until oso showed them:
   [ADR 0369](0369-inlay-hints.md).)
+  As amended by [ADR 0379](0379-snippets-in-completion.md) (the author, 2026-12-31): both are true, so that a call goes in with its
+  arguments and the list has the server's templates.
 - **`env`:** `FLUTTER_ROOT`, `PUB_CACHE`, `PUB_HOSTED_URL`, `FLUTTER_STORAGE_BASE_URL`,
   `XDG_CONFIG_HOME`.
 - **`M-x lsp-format-buffer` is `dart format`** from then on, with no more work.

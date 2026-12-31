@@ -60,6 +60,7 @@ fn jdtls_s_settings_merge_with_the_person_s() {
             "import": {"gradle": {"arguments": [idle]}},
             "project": {"referencedLibraries": []},
             "search": {"scope": "projectOnly"},
+            "completion": {"postfix": {"enabled": false}},
         }))
     );
     let (lsp, said) = parsed(
@@ -73,6 +74,7 @@ fn jdtls_s_settings_merge_with_the_person_s() {
             "import": {"gradle": {"arguments": [idle], "enabled": false}},
             "project": {"referencedLibraries": ["lib/**/*.jar"]},
             "search": {"scope": "projectOnly"},
+            "completion": {"postfix": {"enabled": false}},
         }))
     );
 }

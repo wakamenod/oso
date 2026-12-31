@@ -159,6 +159,26 @@ fn a_server_told_of_snippets_has_its_stops_kept_and_its_lines_indented() {
     assert!((other.items.iter()).all(|item| item.stops.is_empty() && item.as_is));
 }
 
+/// As jdtls gives it. An item matched by an argument's name would be found by a word that is not its own.
+#[test]
+fn a_snippet_given_to_match_by_is_matched_by_the_name_before_its_opener() {
+    let item = |filter: &str, text: &str, format: u8| json!({"label": "x", "filterText": filter, "insertText": text, "insertTextFormat": format});
+    let call = "add(${1:price}, ${2:count})";
+    for (item, by) in [
+        (item(call, call, 2), "add"),
+        (item("clear();", "clear();", 2), "clear"),
+        (item("total", "total", 2), "total"),
+        (item("List<${1:T}>", "List<${1:T}>", 2), "List"),
+        // Nothing before the opener, a text of its own, and no snippet: as they are.
+        (item("(${1:x})", "(${1:x})", 2), "(${1:x})"),
+        (item("add(int)", call, 2), "add(int)"),
+        (item("f(x)", "f(x)", 1), "f(x)"),
+    ] {
+        let read = completed(&json!([item]), true);
+        assert_eq!(read.items[0].filter.as_deref(), Some(by), "{item}");
+    }
+}
+
 #[test]
 fn past_the_answer_s_bound_a_snippet_goes_in_with_no_stops() {
     // 100 places each, with its end.
