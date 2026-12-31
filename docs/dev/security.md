@@ -918,6 +918,7 @@ features beyond the browser (T11).
     **A breakpoint's condition counts as typed:** the person typed it, and LLDB works it out each time the program passes there, in later starts too, as it is kept. It goes with the breakpoint to the program of that project alone, and never to an adapter
     that does not say that it can stop by one. LLDB's words on one that failed are known only in what LLDB says itself. They change a row of the window and nothing else.
     A look at a named value goes again at each stop. It is sent in the one way of the protocol for which LLDB ran nothing of a program in a trial of 2026-12-31, and is refused where the adapter does not offer that way.
+    `RET` on a list goes the same way, with the name that the adapter gave for the value, and again at each stop while the list is open.
     No text goes in the way in which LLDB would take it as a command. One from a file that may hold secrets is not sent. An expression is in memory alone, and a condition in the breakpoints' private file too: no log and no agent gets either.
   - **What the program prints, where it stops and what called it is told to no agent:** the output's buffer and the one of the
     calls are withheld, and so is what the echo area says of a stop. A stop moves the cursor, which an agent can see. A path that the

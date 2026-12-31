@@ -14,6 +14,7 @@ use std::collections::{HashMap, HashSet};
 
 use oso_core::syntax::Highlight;
 use oso_dap::answer::{Scope, Variable, Variables};
+use oso_dap::ask::Expression;
 use oso_dap::session::Order;
 
 use super::names::readable;
@@ -21,9 +22,11 @@ use super::stack::{Row, Shown};
 
 mod listed;
 mod locals;
+mod opening;
 mod route;
 mod wanted;
 
+use opening::Opened;
 pub(super) use wanted::{Place, Wanted};
 
 /// The most values kept of one call.
@@ -71,6 +74,8 @@ impl Ask {
 enum Parts {
     #[default]
     Closed,
+    /// It is looked at first (`opening`).
+    Looked,
     Asked,
     Open,
     /// They could not be had, and why.
@@ -89,6 +94,12 @@ struct Node {
     holds: Option<i64>,
     /// What the debugger is asked with for the line that declares it.
     declared: Option<i64>,
+    /// What it is looked at by.
+    path: Option<Expression>,
+    /// Whether that names it and no other.
+    leads_on: bool,
+    /// Whether a look gave its parts, or could not.
+    looked: bool,
     parts: Parts,
     /// The numbers of its parts among the nodes.
     children: Vec<usize>,
@@ -112,6 +123,8 @@ struct Tree {
     again: usize,
     /// Why there are none.
     failed: Option<String>,
+    /// The looks to ask for.
+    looks: Vec<Expression>,
 }
 
 /// The variables, and what is remembered of them from stop to stop.
@@ -136,7 +149,8 @@ pub(super) struct Values {
 
 impl Tree {
     fn waits(&self) -> bool {
-        !self.told || self.nodes.iter().any(|node| node.parts == Parts::Asked)
+        let asked = |node: &Node| matches!(node.parts, Parts::Asked | Parts::Looked);
+        !self.told || self.nodes.iter().any(asked)
     }
 
     /// The node that waits for the parts asked for with `ask`.
@@ -180,6 +194,7 @@ impl Tree {
         self.nodes[at].full = come > room || (more && come == room);
         self.nodes[at].more = more && !self.nodes[at].full;
         self.nodes[at].parts = Parts::Open;
+        let leads_on = self.nodes[at].leads_on();
         for variable in told.variables.into_iter().take(room) {
             let Variable {
                 name,
@@ -187,6 +202,7 @@ impl Tree {
                 kind,
                 holds,
                 declared,
+                path,
             } = variable;
             let next = self.nodes.len();
             self.nodes[at].children.push(next);
@@ -198,6 +214,9 @@ impl Tree {
                 changed: false,
                 holds,
                 declared,
+                path: path.as_deref().and_then(Expression::new),
+                leads_on,
+                looked: false,
                 parts: Parts::Closed,
                 children: Vec::new(),
                 more: false,
@@ -334,6 +353,9 @@ impl Values {
                         changed: false,
                         holds: scope.holds,
                         declared: None,
+                        path: None,
+                        leads_on: !self.one,
+                        looked: false,
                         parts: Parts::Closed,
                         children: Vec::new(),
                         more: false,
@@ -381,7 +403,9 @@ impl Values {
                     let open = (tree.of.name.clone(), tree.nodes[child].way.clone());
                     if tree.again < most && self.open.contains(&open) {
                         tree.again += 1;
-                        asks.extend(tree.ask(child));
+                        if let Opened::Ask(ask) = tree.open(child) {
+                            asks.push(ask);
+                        }
                     }
                 }
             }
@@ -403,55 +427,6 @@ impl Values {
     /// The way to the value `at`, by which it is found again at another stop.
     pub(super) fn way(&self, at: usize) -> Option<&Way> {
         Some(&self.shown.as_ref()?.nodes.get(at)?.way)
-    }
-
-    /// `RET` on the value `at`: opens or closes it. What to ask for, or why nothing is done.
-    pub(super) fn turn(&mut self, at: usize) -> Result<Option<Ask>, &'static str> {
-        if self.coming.is_some() || !self.fresh {
-            return Err("The values are still asked for");
-        }
-        let Some(tree) = &mut self.shown else {
-            return Ok(None);
-        };
-        let Some(node) = tree.nodes.get_mut(at) else {
-            return Ok(None);
-        };
-        if node.holds.is_none() {
-            return Err("This value has no parts");
-        }
-        let open = (tree.of.name.clone(), node.way.clone());
-        match node.parts {
-            Parts::Asked => Ok(None),
-            Parts::Open => {
-                node.parts = Parts::Closed;
-                self.open.remove(&open);
-                Ok(None)
-            }
-            // Its parts are known since it was open before.
-            Parts::Closed if !node.children.is_empty() => {
-                node.parts = Parts::Open;
-                self.open.insert(open);
-                Ok(None)
-            }
-            Parts::Closed | Parts::Failed(_) => {
-                self.open.insert(open);
-                match tree.ask(at) {
-                    Some(ask) => Ok(Some(ask)),
-                    None => Err("Values are opened no deeper"),
-                }
-            }
-        }
-    }
-
-    /// `RET` on the row for more parts of the value `at`.
-    pub(super) fn more(&mut self, at: usize) -> Option<Ask> {
-        let here = self.coming.is_none() && self.fresh;
-        let tree = self.shown.as_mut().filter(|_| here)?;
-        let open = tree
-            .nodes
-            .get(at)
-            .is_some_and(|node| node.parts == Parts::Open && node.more);
-        if open { tree.ask(at) } else { None }
     }
 
     /// Adds the rows to `shown`.
@@ -513,7 +488,7 @@ impl Drawing<'_> {
             shown.end(row);
         };
         match &node.parts {
-            Parts::Asked => quiet("asking\u{2026}", Row::Words),
+            Parts::Asked | Parts::Looked => quiet("asking\u{2026}", Row::Words),
             Parts::Failed(why) => quiet(&format!("not known: {why}"), Row::Words),
             Parts::Open if node.more => {
                 let more =

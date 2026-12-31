@@ -279,8 +279,12 @@ the one for enums, so an enum shows its variants as raw parts, with none marked 
 - What LLDB repeats of a file of commands is left out of the output. What a command answered stays.
 - **oso's file gives the enums their text itself** (the author, 2026-12-30). It does so for each type that has the shape LLDB gives a Rust enum, and for a pointer to one, as `&Shape` and `Box<Shape>` are. The toolchain's formatters give it only
   once LLDB asks for an enum's parts, which it does not with `target.prefer-dynamic-value no-dynamic-values`. A type of another shape shows as without it.
-- **What opens is raw:** a `Vec` opens to `buf` and `len`, and an enum to `$variants$`. The setting stays, as without it a program hung (below).
-- **A list's row has its first items** (the author, 2026-12-30), `size=3  [1, 2, 3]`, as it cannot open to them: in LLDB's source a listed variable is marked as one without formatters' parts, and what opens below it takes that over.
+- **What opens is raw for an enum:** it opens to `$variants$`. The setting stays, as without it a program hung (below). A list opened to raw parts too, a `Vec` to `buf` and `len`, until the next decision.
+- **`RET` on a list looks at it by its name** (the author, 2026-12-31), in every language, and shows the parts of that look, which are the list's items. The look is LLDB's `hover`, as for `C-c b e`, which ran nothing of a program in the trial of looks (below).
+  - Only a value whose own text counts its items is looked at, as `size=3` or `3 values`. All else opens as before, and so does a list if the look gives nothing.
+  - Where one name hides another, a look finds the inner variable alone, so neither list of that name is looked at.
+  - **In Objective-C the items show mostly as addresses,** as the setting has LLDB show no real types. The author chose on 2026-12-31 to take it in so and to think about that later.
+- **A list's row has its first items** (the author, 2026-12-30), `size=3  [1, 2, 3]`, as it could not open to them then: in LLDB's source a listed variable is marked as one without formatters' parts, and what opens below it takes that over.
   oso's file gives this text to a `Vec`, a `VecDeque`, a slice and an array, and to a pointer to one.
   - At most 8 items, 24 characters of one and 80 of all; `…` stands for the rest. The items are read one by one where they lie, so a long list costs what a short one does.
   - Items without a text of their own, as structs are, are left out: `size=3`. Lists show in lists once, `[[1, 2], [3]]`, and deeper as `[…]`. Bytes show as numbers. A map keeps its size alone.
@@ -400,6 +404,13 @@ The text for `security.md`, each start of a process, and the file for breakpoint
   - The window said `stopped  a panic` at a panic that is caught and at the last one, each at our own line, with the library's calls before it in one row. It said `stopped  an exception is thrown` at a throw in C++, once `C-c b p` had turned that on. A waiting thread's variables were looked at, and both programs went on to their ends with all their threads.
   - In Objective-C, Swift and C no breakpoint for a panic was asked for.
   - Not tried in oso: the exceptions of Objective-C and Swift.
+- **In the same trial `RET` opened lists by a look at their names,** with a program each in C++, Rust, Objective-C and Swift.
+  - All 16 lists tried in C++, Rust and Swift opened to their items, those in a struct too. In a C++ map and a Swift dictionary an item's row shows only its type, or its type and address.
+  - All four in Objective-C opened to as many items as they have. The items of an `NSArray`, an `NSMutableArray` and an `NSSet` showed as addresses, and that of an `NSDictionary` as `__lldb_autogen_nspair`.
+  - A C++ list whose name an inner one hides opened to raw parts, as decided.
+  - Only looks were sent, and no expression. Each was answered within 4 ms. After them, and once a waiting thread's variables were shown, all four programs, and one in C, went on to their ends.
+  - **LLDB may run something of its own in an Objective-C program as its values first show.** It counted 18 stops there, and 15 in C and in Swift with as many breakpoints reached, and that first showing took a second. The trial before had such a surplus too, without any look. So it does not come from `RET` on a list. What it is was not looked at.
+  - **Without the setting** a script started the C program three times and the Swift one five times, and none hung. As the C program did not hang either, this does not show that Swift can do without the setting.
 - **While macOS asks for the password, LLDB says nothing.** In a first try after a restart of the Mac the window stood unseen for more than two minutes, and in that time LLDB neither started the program nor said why.
 
 ## Alternatives considered

@@ -20,6 +20,7 @@ fn a_value_has_its_text_and_what_it_holds_and_none_is_no_guess() {
         kind: Some("T".into()),
         holds: Some(4),
         declared: None,
+        path: None,
     };
     assert_eq!(evaluated("x * 2", &told), Ok(value));
     assert_eq!(evaluated("x", &json!({"result": 5})), Err(NoList));

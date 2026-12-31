@@ -34,6 +34,7 @@ fn value(value: &str, holds: i64) -> Result<Variable, String> {
         kind: Some("T".into()),
         holds: (holds > 0).then_some(holds),
         declared: None,
+        path: None,
     })
 }
 
