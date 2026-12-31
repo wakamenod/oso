@@ -30,7 +30,7 @@ impl Tree {
     /// and the folds to open, its repository and worktree, the sessions it is nested under, or
     /// its group (ADR 0140).
     pub(super) fn hiding(&self, entry: &Entry, entries: &[Entry]) -> (Option<SpaceId>, Vec<Fold>) {
-        let worktrees = by_depth(&self.spaces);
+        let worktrees = by_depth(self);
         let mut folds = Vec::new();
         let space = match place(&worktrees, self, entry) {
             Place::Worktree(s, p, w) => {

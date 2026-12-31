@@ -318,6 +318,8 @@ impl App {
                 .members
                 .iter()
                 .map(|member| member.root.clone())
+                // Else nearly every conversation is in it: such a space's own are named below.
+                .filter(|root| !spaces.home().is_held_by(root))
                 .collect();
             roots.extend(stored.directory.clone());
             roots.extend(stored.worktrees.iter().cloned());

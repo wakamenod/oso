@@ -51,7 +51,9 @@ fn recall(directory: Option<&Path>) -> Out {
     // What a worktree removal left behind under the spaces' repositories (ADR 0121).
     // Only the repositories a session is under are looked at, on a thread of their own.
     let roots = spaces.iter().flat_map(|space| &space.members);
-    let roots = roots.map(|member| member.root.as_path());
+    // The home directory holds more than its repository's worktrees.
+    let home = spaces::home::Home::look();
+    let roots = (roots.map(|member| member.root.as_path())).filter(|root| !home.is_held_by(root));
     let candidates = crate::sessions::record::stranded_candidates(&sessions, roots);
     let stranded = super::stranded_apart(candidates);
     Out::Recalled(super::Recalled {
@@ -60,6 +62,7 @@ fn recall(directory: Option<&Path>) -> Out {
         spaces,
         deleted,
         migrated,
+        home,
         readable,
         pulls: directory
             .map(spaces::pulls::record::read)

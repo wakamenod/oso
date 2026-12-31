@@ -509,12 +509,10 @@ impl App {
         if let Some(repo) = self.listed_repository_of(&root) {
             return Some(repo);
         }
-        let above = self
-            .watch
-            .spaces()
-            .members()
-            .into_iter()
+        let spaces = self.watch.spaces();
+        let above = (spaces.members().into_iter())
             .filter(|member| root.starts_with(member) && *member != root)
+            .filter(|member| !spaces.home().is_held_by(member))
             .max_by_key(|member| member.components().count());
         Some(above.unwrap_or(root))
     }

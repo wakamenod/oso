@@ -246,6 +246,7 @@ impl App {
             spaces,
             deleted,
             migrated,
+            home,
             readable,
             pulls,
             fresh,
@@ -256,6 +257,7 @@ impl App {
         // Spaces made from the sessions are kept at once, with the sessions' spaces, so that
         // they are made once; with none made, nothing is written.
         let made = migrated && !spaces.is_empty();
+        self.watch.spaces_mut().set_home(home);
         self.watch.spaces_mut().recall_deleted(deleted);
         self.watch.spaces_mut().recall(spaces, fresh, made);
         self.watch.spaces_mut().set_readable(readable);

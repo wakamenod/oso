@@ -26,6 +26,7 @@ use std::time::{Instant, SystemTime};
 use super::{Entry, List, Page, Rendered, unmarked};
 use crate::sessions::recap::clean;
 use crate::sessions::spaces::SpaceId;
+use crate::sessions::spaces::home::Home;
 
 /// A project of the tree: a repository with a space in this oso.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -98,7 +99,14 @@ pub struct Tree {
     pub front_space: Option<SpaceId>,
     /// The wall-clock time the render's `now` stands for, for worktrees' activity.
     pub wall: Option<SystemTime>,
+    /// The home directory: a repository that holds it shows only its own space's sessions below
+    /// its root.
+    pub home: Home,
 }
+
+/// A worktree of the tree, by space, repository and worktree, with its path's bytes, and whether
+/// it holds the home directory.
+type At<'t> = (usize, usize, usize, &'t [u8], bool);
 
 /// Where a session goes in the tree.
 enum Place<'e> {
@@ -143,7 +151,7 @@ impl List {
     /// the list is grouped by.
     pub fn tree_names<'e>(&'e self, entries: &'e [Entry]) -> Vec<TreeName<'e>> {
         let spaces = &self.tree.spaces;
-        let worktrees = by_depth(spaces);
+        let worktrees = by_depth(&self.tree);
         let named = |entry: &'e Entry, label: Option<&'e str>, tag, repository| TreeName {
             label: Some(unmarked(label.unwrap_or(&entry.name)))
                 .filter(|label| !label.is_empty())
@@ -195,7 +203,7 @@ impl List {
         // Each directory's place in `other`, by its bytes: cheaper than comparing paths.
         let mut other_at: HashMap<&[u8], usize> = HashMap::new();
         let mut archived = Vec::new();
-        let worktrees = by_depth(spaces);
+        let worktrees = by_depth(&self.tree);
         for entry in entries {
             match place(&worktrees, &self.tree, entry) {
                 Place::Worktree(s, p, w) => placed[s][p][w].push(entry),
@@ -224,13 +232,10 @@ impl List {
 
 /// Where `entry` goes: with the archived sessions when it or its space is; under the deepest
 /// worktree of the tree that holds its directory, of its own space where two spaces show one;
-/// else in `Other projects` by its repository, else by its directory. `worktrees` are the
-/// tree's, by space, repository and worktree, the deepest first.
-fn place<'e>(
-    worktrees: &[(usize, usize, usize, &[u8])],
-    tree: &Tree,
-    entry: &'e Entry,
-) -> Place<'e> {
+/// else in `Other projects` by its repository, else by its directory. One that holds the home
+/// directory holds only what is at it, and its own space's sessions. `worktrees` are the tree's,
+/// the deepest first.
+fn place<'e>(worktrees: &[At<'_>], tree: &Tree, entry: &'e Entry) -> Place<'e> {
     let closed = |id: &SpaceId| tree.closed.iter().any(|space| space.id == *id);
     // A closed space's sessions wait with the archived ones (ADR 0136, step 2).
     if entry.archived || entry.space_id.as_ref().is_some_and(closed) {
@@ -248,20 +253,21 @@ fn place<'e>(
         return Place::Orchestrator(s);
     }
     let bytes = dir.as_os_str().as_encoded_bytes();
-    let mut holding = worktrees.iter().filter(|(.., path)| holds(path, bytes));
-    let Some(&(s, p, w, deepest)) = holding.next() else {
-        return Place::Other(entry.repo.as_deref().unwrap_or(dir));
-    };
     // A main checkout two spaces show: the session's own space's.
     let own = |s: usize| entry.space_id.as_ref() == Some(&tree.spaces[s].id);
+    let mut holding = (worktrees.iter())
+        .filter(|(s, .., path, home)| holds(path, bytes) && (!home || *path == bytes || own(*s)));
+    let Some(&(s, p, w, deepest, _)) = holding.next() else {
+        return Place::Other(entry.repo.as_deref().unwrap_or(dir));
+    };
     if own(s) {
         return Place::Worktree(s, p, w);
     }
     let found = holding
-        .take_while(|(.., path)| path.len() == deepest.len())
+        .take_while(|(.., path, _)| path.len() == deepest.len())
         .find(|(other, ..)| own(*other));
     match found {
-        Some(&(s, p, w, _)) => Place::Worktree(s, p, w),
+        Some(&(s, p, w, ..)) => Place::Worktree(s, p, w),
         None => Place::Worktree(s, p, w),
     }
 }
@@ -286,10 +292,10 @@ impl Tree {
     /// placed.
     pub fn holding(&self, dir: &Path) -> Option<(&Project, &Worktree)> {
         let bytes = dir.as_os_str().as_encoded_bytes();
-        by_depth(&self.spaces)
+        by_depth(self)
             .into_iter()
-            .find(|(.., path)| holds(path, bytes))
-            .map(|(s, p, w, _)| {
+            .find(|(.., path, home)| holds(path, bytes) && (!home || *path == bytes))
+            .map(|(s, p, w, ..)| {
                 let project = &self.spaces[s].projects[p];
                 (project, &project.worktrees[w])
             })
@@ -334,18 +340,20 @@ impl Tree {
     }
 }
 
-/// Every worktree of `spaces`, by space, repository and worktree with its path's bytes, the
-/// deepest first, so that the first that holds a directory is the deepest.
-fn by_depth(spaces: &[SpaceRows]) -> Vec<(usize, usize, usize, &[u8])> {
-    let mut all: Vec<(usize, usize, usize, &[u8])> = Vec::new();
-    for (s, space) in spaces.iter().enumerate() {
+/// Every worktree of `tree`, the deepest first, so that the first that holds a directory is the
+/// deepest.
+fn by_depth(tree: &Tree) -> Vec<At<'_>> {
+    let mut all: Vec<At<'_>> = Vec::new();
+    for (s, space) in tree.spaces.iter().enumerate() {
         for (p, project) in space.projects.iter().enumerate() {
             for (w, worktree) in project.worktrees.iter().enumerate() {
-                all.push((s, p, w, worktree.path.as_os_str().as_encoded_bytes()));
+                let path = worktree.path.as_os_str().as_encoded_bytes();
+                let home = worktree.primary && tree.home.is_held_by(&worktree.path);
+                all.push((s, p, w, path, home));
             }
         }
     }
-    all.sort_by_key(|(.., path)| std::cmp::Reverse(path.len()));
+    all.sort_by_key(|(.., path, _)| std::cmp::Reverse(path.len()));
     all
 }
 
@@ -359,6 +367,8 @@ fn dir_name(path: &Path) -> String {
     clean(&name)
 }
 
+#[cfg(test)]
+mod home_tests;
 #[cfg(test)]
 mod marks_tests;
 #[cfg(test)]

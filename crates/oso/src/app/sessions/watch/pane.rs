@@ -120,6 +120,7 @@ impl App {
             closed,
             front_space,
             wall: Some(SystemTime::now()),
+            home: self.watch.spaces.home().clone(),
         }
     }
 
