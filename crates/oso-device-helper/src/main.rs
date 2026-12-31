@@ -82,11 +82,7 @@ fn run() -> ExitCode {
             let Some((curls, home)) = emulators() else {
                 return ExitCode::from(REFUSED);
             };
-            let (id, its) = (id.to_owned(), curls.clone());
-            let ends = curls.at_the_end();
-            let served = serve(channel, move |news| emulator::open(&id, &home, &its, news));
-            drop(ends);
-            served
+            emulator::show(channel, id, &home, &curls)
         }
         [udid, xcode] => {
             let (udid, xcode) = (udid.to_owned(), xcode.to_owned());
