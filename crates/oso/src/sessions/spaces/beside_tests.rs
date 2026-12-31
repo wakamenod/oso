@@ -11,7 +11,7 @@ use oso_core::window::WindowId;
 
 use super::super::Spaces;
 use super::super::tests::{add, editor, shown};
-use super::show_beside_session;
+use super::{show_beside_session, shows, stand_at_session};
 
 /// Two spaces, `one` in front with the editor's file, and `two` away, entered once with its
 /// session alone in one window. Returns the spaces, `one`, `two` and `two`'s session.
@@ -117,4 +117,33 @@ fn a_tree_without_the_session_a_switch_shows_gets_it_first_and_the_file_beside_i
     show_beside_session(&mut editor, png, Some(session), |id| id == session);
     assert_eq!(shown(&editor), ["*claude: two*", "shot.png"]);
     spaces.end_visit(&mut editor, visit);
+}
+
+/// What is shown beside a session goes by the window it stands in, which a visit may find elsewhere.
+#[test]
+fn a_visit_stands_at_the_session_or_at_the_one_a_switch_shows() {
+    let mut editor = editor();
+    let (mut spaces, _, two, lead) = two_spaces(&mut editor);
+    let worker = editor.add_buffer(Buffer::from_text("*claude: worker*", "w"));
+    let visit = spaces.visit(&mut editor, two).unwrap();
+    let first = editor.window().id();
+    // The worker has no window there: the one a switch shows is stood at.
+    let other = editor.split_window(Way::Across, true).unwrap();
+    let file = editor.add_buffer(Buffer::from_text("notes.md", "n"));
+    editor.show_in(other, file);
+    editor.select_window(other);
+    stand_at_session(&mut editor, Some(worker), Some(lead));
+    assert_eq!(editor.window().id(), first);
+    assert!(shows(&editor, lead) && shows(&editor, file) && !shows(&editor, worker));
+    // It has one now.
+    editor.show_in(other, worker);
+    stand_at_session(&mut editor, Some(worker), Some(lead));
+    assert_eq!(editor.window().id(), other);
+    // Neither shows: the selected window gets the one a switch would show there.
+    editor.show_in(first, file);
+    editor.show_in(other, file);
+    stand_at_session(&mut editor, Some(worker), Some(lead));
+    assert_eq!(editor.window().buffer(), lead);
+    spaces.end_visit(&mut editor, visit);
+    assert!(!shows(&editor, lead), "the front is as it was");
 }

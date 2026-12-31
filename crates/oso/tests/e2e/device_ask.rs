@@ -6,7 +6,9 @@
 //!
 //! Must not depend on: the app's internals, or what the tests of the limits and of the names check.
 
+use std::ffi::OsStr;
 use std::fs;
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
@@ -19,7 +21,7 @@ use super::session_tools::{Bridge, FAKE, answer, hosted_with};
 use super::worktrees::Flow;
 
 const PHONE: &str = "0A1B2C3D-0000-4000-8000-00000000000A";
-const OFF: &str = "0A1B2C3D-0000-4000-8000-00000000000B";
+pub(super) const OFF: &str = "0A1B2C3D-0000-4000-8000-00000000000B";
 const TABLET: &str = "0A1B2C3D-0000-4000-8000-00000000000C";
 
 /// What `simctl` answers over the file `list`, one device a line. A boot fails while `boot-fails` is there,
@@ -47,25 +49,35 @@ fn asks(name: &str) -> (Flow, App, Bridge) {
 fn asks_with(name: &str, before: impl FnOnce(&Flow)) -> (Flow, App, Bridge) {
     let flow = Flow::with_fake(name, "", FAKE);
     before(&flow);
+    let (mut app, bridge) = hosted_with(&flow, &borrowed(&simulators(&flow)));
+    app.call("window-focus", None);
+    (flow, app, bridge)
+}
+
+/// Makes the simulators of `flow`, and gives the variables by which the instance finds them. It has a helper
+/// only if the flow wrote one as `helper`.
+pub(super) fn simulators(flow: &Flow) -> Vec<(&'static str, PathBuf)> {
     let at = flow.scratch.path().to_owned();
     let simctl = flow.scratch.write("simctl", SIMCTL.as_bytes());
     set_mode(&simctl, 0o755);
     flow.scratch.write("still", &bmp((300, 650), [255, 255, 0]));
     flow.scratch.write("list", list("Booted").as_bytes());
     fs::create_dir(at.join("xcode")).expect("a made-up Xcode");
-    let (xcode, helper) = (at.join("xcode"), at.join("no-helper"));
-    let env = [
-        ("OSO_DEV_SIMCTL", simctl.as_os_str()),
-        ("OSO_DEV_DEVICE_HELPER", helper.as_os_str()),
-        ("DEVELOPER_DIR", xcode.as_os_str()),
-    ];
-    let (mut app, bridge) = hosted_with(&flow, &env);
-    app.call("window-focus", None);
-    (flow, app, bridge)
+    vec![
+        ("OSO_DEV_SIMCTL", simctl),
+        ("OSO_DEV_DEVICE_HELPER", at.join("helper")),
+        ("DEVELOPER_DIR", at.join("xcode")),
+    ]
+}
+
+pub(super) fn borrowed<'a>(env: &'a [(&'static str, PathBuf)]) -> Vec<(&'static str, &'a OsStr)> {
+    (env.iter())
+        .map(|(name, path)| (*name, path.as_os_str()))
+        .collect()
 }
 
 /// What `simctl` lists, with the tablet in `state`.
-fn list(state: &str) -> String {
+pub(super) fn list(state: &str) -> String {
     let all = [
         (PHONE, "iPhone 17", "Booted"),
         (TABLET, "iPad mini", state),
@@ -81,18 +93,18 @@ fn list(state: &str) -> String {
 }
 
 /// How often `simctl` was called so.
-fn calls(flow: &Flow, call: &str) -> usize {
+pub(super) fn calls(flow: &Flow, call: &str) -> usize {
     let calls = fs::read_to_string(flow.scratch.path().join("calls")).unwrap_or_default();
     calls.lines().filter(|line| *line == call).count()
 }
 
-fn echo_has(app: &mut App, wanted: &str) {
+pub(super) fn echo_has(app: &mut App, wanted: &str) {
     app.wait_for(wanted, |state| {
         (state["echo"].as_str()).is_some_and(|echo| echo.contains(wanted))
     });
 }
 
-fn ask(bridge: &mut Bridge, device: Option<&str>) -> u64 {
+pub(super) fn ask(bridge: &mut Bridge, device: Option<&str>) -> u64 {
     bridge.call(
         "device_ask",
         device.map_or(json!({}), |name| json!({ "device": name })),

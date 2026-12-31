@@ -28,6 +28,7 @@ fn loan(buffer: BufferId, number: u64) -> Loan {
         lent: DeviceLent::Look,
         acts: Pace::default(),
         kept: None,
+        elsewhere: None,
     }
 }
 

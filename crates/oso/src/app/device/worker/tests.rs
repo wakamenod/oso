@@ -295,3 +295,27 @@ fn an_exit_ends_a_wait_at_once() {
     fake.worker.take().unwrap().leave();
     assert!(begun.elapsed() < LONG / 2);
 }
+
+/// Boots are waited for one after another. The second's wait ends as it is stopped, not after the first.
+#[test]
+fn a_wait_behind_another_is_stopped_at_once() {
+    let mut fake = Fake::new("two-boots");
+    let other = Udid::parse(&PHONE.replace("00000000000A", "00000000000B")).unwrap();
+    let other = DeviceId::Simulator(other);
+    fake.does(
+        "bootstatus",
+        r#"while [ ! -e "$at/go" ]; do sleep 0.02; done"#,
+    );
+    fake.send(Job::Boot(phone()));
+    let second = fake.send(Job::Boot(other.clone()));
+    for id in [phone(), other.clone()] {
+        assert!(matches!(fake.told(), Told::TurnedOn(on, _) if on == id));
+    }
+    second.stop();
+    assert!(matches!(fake.told(), Told::Up(id, Ok(false)) if id == other));
+    fs::write(fake.dir.join("go"), "").unwrap();
+    assert!(matches!(fake.told(), Told::Up(id, Ok(true)) if id == phone()));
+    let waited = format!("bootstatus {PHONE}");
+    let waits = (fake.calls().into_iter()).filter(|call| call.starts_with("bootstatus"));
+    assert_eq!(waits.collect::<Vec<_>>(), [waited]);
+}

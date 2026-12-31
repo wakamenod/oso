@@ -1325,8 +1325,7 @@ features beyond the browser (T11).
   stops, and at a restart. Each loan and its end is a row in `*Device log*`, withheld from agents, with the agent's
   name, the device's, and nothing of what it shows. An agent can ask for a loan, as under "An agent asks for a device",
   and only the person's answer makes one.
-- **An agent asks for a device** ([ADR 0382](adr/0382-an-agent-asks-for-a-device.md)). Built for a
-  session whose space is in front. **Not built yet:** a session elsewhere, which is refused with no question, and the rule that
+- **An agent asks for a device** ([ADR 0382](adr/0382-an-agent-asks-for-a-device.md)). Built but for the rule that
   lets two tools run unasked.
   - `device_ask` is for a session that oso hosts, its connection proven, and for no agent from outside oso. The person gets one
     question. It names the session and the device, cleaned, with no word of the agent's, and says what a loan lets the agent
@@ -1339,8 +1338,10 @@ features beyond the browser (T11).
     setting skips the question, no yes is remembered, and an orchestrator can neither answer it nor ask for a worker.
   - `simctl` then starts for an agent too: for the list as it asks, and for a boot only after the yes. The live picture's helper
     starts also for a device whose buffer an agent's ask opened, once the person agreed. No project or file starts either.
+  - For a session whose space is not in front the device shows in that space, and the echo area names it at the loan and at its
+    end. The agent can look there, and act once the person goes there.
   - The loan begins at the yes, before the device is on, and ends as any other. It also ends if the boot fails, takes longer than
-    180 s, or the person stops waiting for it. A yes to a device that the question called on turns none on. The device stays on after the loan. oso shuts down one that it turned on only
+    180 s, or the person stops waiting for it, which `C-g` does only for a device they see. A yes to a device that the question called on turns none on. The device stays on after the loan. oso shuts down one that it turned on only
     after a question, and an agent shuts none down.
   - **After `n` that session gets no question again,** for no device, until the person lends it one by hand. A session has at
     most 5 such questions an hour, and one waits at a time. Both are kept by session and not by connection, in memory only.

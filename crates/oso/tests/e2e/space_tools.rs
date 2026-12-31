@@ -229,7 +229,7 @@ fn an_orchestrator_works_through_the_repositories_of_its_space() {
 
 /// The tree's windows the dev state lists, the side window left out: each one's buffer and
 /// primary cursor, and whether it is selected.
-fn tree_windows(state: &Value) -> Vec<(u64, u64, bool)> {
+pub(super) fn tree_windows(state: &Value) -> Vec<(u64, u64, bool)> {
     let side = state["sessions"]["side"].as_u64();
     (state["windows"].as_array().into_iter().flatten())
         .filter(|window| window["id"].as_u64() != side)
@@ -246,7 +246,7 @@ fn tree_windows(state: &Value) -> Vec<(u64, u64, bool)> {
 }
 
 /// The name of the buffer `id`, as the dev state lists it.
-fn buffer_name(state: &Value, id: u64) -> String {
+pub(super) fn buffer_name(state: &Value, id: u64) -> String {
     (state["buffers"].as_array().into_iter().flatten())
         .find(|buffer| buffer["id"].as_u64() == Some(id))
         .and_then(|buffer| buffer["name"].as_str())

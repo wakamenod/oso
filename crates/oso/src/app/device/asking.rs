@@ -11,7 +11,8 @@
 //!   the names for the person alone.
 //! - The loan begins at the yes, and the agent is answered once the device is on. A boot that fails, takes too
 //!   long or is waited for no more ends the loan; the boot itself goes on, as any.
-//! - Until step 5 a session whose place is not in front is refused.
+//! - For a session whose place is not in front the device shows there (`away`), and `C-g` in front does not
+//!   end the wait for its boot.
 
 use std::sync::Arc;
 use std::sync::mpsc::Sender;
@@ -43,8 +44,8 @@ const NO_LIST: &str = "oso could not list the simulators; try again";
 const TOO_NARROW: &str =
     "The person's window is too narrow to ask the whole question; try again later";
 const CLOSED: &str = "The question was closed before the person answered it";
-const AWAY: &str = "Your session is not in front of the person, and oso cannot show a device there yet: ask again once it is";
-const NO_ROOM: &str = "There is no room for the device's window: ask the person to make some";
+pub(super) const NO_ROOM: &str =
+    "There is no room for the device's window: ask the person to make some";
 const WENT: &str = "The device went off or was lent before the person answered: ask again";
 const NOT_ON: &str = "It did not turn on";
 const LATE: &str =
@@ -54,6 +55,7 @@ const ENDED: &str = "The loan ended before the device was on";
 /// How long the simulator kept for a package is looked for.
 const KEPT_WITHIN: Duration = Duration::from_secs(5);
 /// What the agent is told of a loan.
+const LENT_AWAY: &str = "Your session is not in front of the person, so they do not see the device yet. Look with device_look; device_act works once they go there. Install and start your app from your own shell, by the udid.";
 const LENT: &str = "The person can end the loan at any time. Look with device_look. Install and start your app from your own shell, by the udid.";
 
 /// Who may ask, and the ask under way.
@@ -109,9 +111,16 @@ enum Kept {
 }
 
 impl Asking {
-    /// `C-g`: no boot is waited for any more.
-    pub(super) fn stopped(&mut self) {
-        if let Some((_, Stage::Booting { stopped, .. })) = &mut self.ask {
+    /// `C-g`: the boots of the devices that these buffers show are waited for no more.
+    pub(super) fn stopped(&mut self, seen: &[BufferId]) {
+        if let Some((
+            _,
+            Stage::Booting {
+                stopped, buffer, ..
+            },
+        )) = &mut self.ask
+            && seen.contains(buffer)
+        {
             *stopped = true;
         }
     }
@@ -156,9 +165,6 @@ impl App {
             .admits(&session, Instant::now())?;
         if let Some(why) = self.devices.lending.has_one(connection) {
             return Err(why);
-        }
-        if self.session_space_away(connection).is_some() {
-            return Err(AWAY.into());
         }
         if self.send_device(Job::List(Listed::Simulators)).is_none() {
             return Err(NO_LIST.into());
@@ -310,10 +316,9 @@ impl App {
         if let Some(why) = self.devices.lending.has_one(ask.connection) {
             return Err(why);
         }
-        if self.session_space_away(ask.connection).is_some() {
-            return Err(AWAY.into());
-        }
-        self.open_device(&device).map_err(|_| NO_ROOM.to_owned())?;
+        let away = self.session_space_away(ask.connection);
+        let away = away.map(|(_, own)| (ask.connection, own));
+        self.open_device_at(&device, away)?;
         let (buffer, on) = (self.devices.of_id(&device.id))
             .and_then(|shown| match shown.state {
                 State::On(_) => Some((shown.buffer, true)),
@@ -324,21 +329,22 @@ impl App {
             buffer,
             &device,
             (question::session(&one_line(&ask.name)), ask.connection),
-            lent,
+            (lent, away.map(|_| ask.session.clone())),
         );
         Ok((buffer, on))
     }
 
     /// What the agent is told of `device`, which is on, shown in `buffer` and lent for `lent`.
     fn asked_and_lent(&mut self, device: &Device, buffer: BufferId, lent: DeviceLent) -> Value {
+        let shown = self.device_seen(buffer).0;
         json!({
             "device": one_line(&device.name),
             "system": one_line(&device.system),
             "udid": device.id.text(),
             "lent": match lent { DeviceLent::Look => "look", DeviceLent::Act => "act" },
             "turned_on": (self.devices.of_buffer(buffer)).is_some_and(|shown| shown.turned_on),
-            "shown": self.device_seen(buffer).0,
-            "note": LENT,
+            "shown": shown,
+            "note": if shown { LENT } else { LENT_AWAY },
         })
     }
 
