@@ -22,6 +22,8 @@ use super::shell_command::{PLACE_CELLS, read};
 
 /// The command that runs the tests at each save.
 const ON_SAVE: &str = "run-on-save-mode";
+/// Said in `compile`'s prompt where the project's own files are not read, as it is not trusted.
+const TRUST_LISTS_MORE: &str = "M-x trust-project lists more";
 /// The command that reads what to run, whose prompt the host opens for `C-u recompile`.
 pub(crate) const COMPILE: &str = "compile";
 /// What `y` to another command's question runs.
@@ -271,12 +273,18 @@ pub(crate) fn prompt_rows(editor: &Editor, name: &str) -> Option<Arc<[Candidate]
 
 /// Asks the host for what the project's files offer in `prompt`, if the person trusts the project,
 /// and the prompt lists the last command or there is none: an empty answer runs that one still.
+/// In a project that is not trusted it says what would list more, until the next key.
 pub(crate) fn prompt_opened(editor: &mut Editor, prompt: PromptId) {
     let buffer = editor.tiled().0.buffer();
     let root = editor.run_root(buffer);
     let listed = prompt_rows(editor, COMPILE).is_some() || editor.run_command(&root).is_none();
-    if listed && !editor.shows_secret() && editor.is_trusted_root(&root) {
+    if !listed || editor.shows_secret() {
+        return;
+    }
+    if editor.is_trusted_root(&root) {
         editor.request_run(RunRequest::Offer { buffer, prompt });
+    } else if editor.is_project_root(&root) && editor.trust_list().is_some() {
+        editor.prompt_says(TRUST_LISTS_MORE);
     }
 }
 

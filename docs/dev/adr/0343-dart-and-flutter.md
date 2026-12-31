@@ -229,13 +229,13 @@ until there is something to run: a trusted project with a `pubspec.yaml` was vis
 
 | Key | Command | Key | Command |
 |---|---|---|---|
-| `f` | `flutter-run` | `t` | `flutter-test-file` |
-| `r` | `flutter-hot-reload` | `p` | `flutter-test-at-point` |
-| `R` | `flutter-hot-restart` | `T` | `flutter-test-project` |
-| `k` | `flutter-quit` | `a` | `flutter-test-again` |
-| `l` | `flutter-show-log` | `v` | `flutter-show-tests` |
-| `s` | `flutter-toggle-reload-on-save` | `d` | `flutter-select-device` |
-| `g` | `flutter-pub-get` | | |
+| `f` | `flutter-run` | `l` | `flutter-show-log` |
+| `r` | `flutter-hot-reload` | `s` | `flutter-toggle-reload-on-save` |
+| `R` | `flutter-hot-restart` | `d` | `flutter-select-device` |
+| `k` | `flutter-quit` | `g` | `flutter-pub-get` |
+
+The plan had five more for tests, `t`, `p`, `T`, `a` and `v`. They were not built: `C-c c` runs Flutter's tests, as every language's
+([ADR 0361](0361-running-builds-and-tests.md), step 6).
 
 `flutter-forget` (below) is `M-x` only.
 

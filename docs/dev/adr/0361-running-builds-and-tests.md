@@ -232,6 +232,8 @@ Built on 2026-12-28.
   of a justfile that need no argument, a makefile's targets, `package.json`'s scripts, and the build and tests that a
   `Cargo.toml`, `go.mod`, `Package.swift`, `stack.yaml`, `cabal.project` or `.cabal` file means. Each row names its file. At most 200 rows, in the file's order, but
   `package.json`'s scripts by name.
+- **In a project that is not trusted** the prompt says `M-x trust-project lists more` as it opens, until the next key. It reads no file to know
+  whether there is more (2027-01-01).
 - **The files** are those at the root, and before them those in the nearest directory above the buffer's file that offers
   something. They are read on a thread as the prompt opens. The rows come when they are read, and what was typed or moved to
   stays.

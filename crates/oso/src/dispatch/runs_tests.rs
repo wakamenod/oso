@@ -208,6 +208,46 @@ fn what_the_files_offer_is_asked_for_only_in_a_trusted_project() {
     assert!(asked(&mut editor, "C-x p c"));
 }
 
+/// The prompt of a project that is not trusted says what would list more, until the next key: not where an empty answer
+/// runs a command that the prompt would then not show, in no project, nor once it is trusted.
+#[cfg(unix)]
+#[test]
+fn the_prompt_of_a_restricted_project_says_that_trust_lists_more() {
+    let (mut d, mut editor) = in_oso(Some(""));
+    let buffer = editor.window().buffer();
+    let root = editor.run_root(buffer);
+    let file = std::path::PathBuf::from("/home/me/src/oso/a.rs");
+    (editor.buffer_mut(buffer).unwrap()).judge_secret(Some(&[file]));
+    let said = |editor: &Editor| editor.prompt().unwrap().message().map(str::to_owned);
+    let mut opened = |editor: &mut Editor| {
+        send(&mut d, editor, "C-x p c");
+        let at_first = said(editor);
+        send(&mut d, editor, "m");
+        assert_eq!(said(editor), None, "a key ends it");
+        send(&mut d, editor, "C-g");
+        at_first
+    };
+    let hint = Some("M-x trust-project lists more".to_owned());
+    assert_eq!(opened(&mut editor), hint);
+    editor.begin_run(&root, &root, "make", false);
+    editor.show(buffer);
+    assert_eq!(opened(&mut editor), hint, "the last command is a row");
+    editor.begin_run(&root, &root, "TOKEN=hunter2 make", true);
+    editor.show(buffer);
+    assert_eq!(opened(&mut editor), None);
+    editor.begin_run(&root, &root, "make", false);
+    editor.show(buffer);
+    let id = editor.tiled().1.project().unwrap();
+    assert!(editor.trust_project(id, false).is_err(), "it asks first");
+    editor.trust_project(id, true).unwrap();
+    assert_eq!(opened(&mut editor), None);
+    let (mut d, mut editor) = at("alpha\n", &[0]);
+    let alone = editor.window().buffer();
+    editor.set_buffer_directory(alone, "/w".into());
+    send(&mut d, &mut editor, "C-x p c");
+    assert_eq!(said(&editor), None, "no project");
+}
+
 /// The debugger's prompt asks for the project's programs as `compile`'s does (ADR 0371).
 #[cfg(unix)]
 #[test]
