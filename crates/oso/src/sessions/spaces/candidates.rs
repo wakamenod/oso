@@ -14,6 +14,11 @@ impl Spaces {
     /// in front last, with its slug where that differs, and its description, else its
     /// repositories' names, as the annotation.
     pub fn candidates(&self) -> Arc<[Candidate]> {
+        self.candidates_after(Vec::new())
+    }
+
+    /// As [`Self::candidates`], with the choices `first` before the spaces.
+    pub fn candidates_after(&self, first: Vec<Candidate>) -> Arc<[Candidate]> {
         let front = self
             .current
             .and_then(|at| self.spaces.get(at))
@@ -23,7 +28,9 @@ impl Spaces {
             let last = |space: &Space| Some(space.id()) == front;
             (last(a), a.label()).cmp(&(last(b), b.label()))
         });
-        order.into_iter().map(candidate).collect()
+        (first.into_iter())
+            .chain(order.into_iter().map(candidate))
+            .collect()
     }
 }
 

@@ -1,6 +1,6 @@
 # 0275. Finishing a space: landed work, leftovers and one question
 
-- Status: Accepted, amended by 0297 and 0140 ("A calm pane, as amended", 2026-12-19; `space X?`, 2026-12-21)
+- Status: Accepted, amended by 0297 and 0140 ("A calm pane, as amended", 2026-12-19; `space X?`, 2026-12-21); "`M` and sessions in no space, as amended" (2026-12-31)
 - Date: 2026-12-11
 
 ## Context
@@ -853,3 +853,32 @@ Each passage stays as written; what holds now follows it.
   move keeps it recoverable at no cost.
 - **Unique session names by space prefix always (`space/name`):** long names in the narrow
   pane; qualifying only shared names keeps the common case short.
+
+## `M` and sessions in no space, as amended
+
+Amended on 2026-12-31, the author's choice of that day. A session can be in no space
+([ADR 0194](0194-spaces-on-and-off.md), "Sessions started while spaces are off, as amended"), so `M`
+of step 9 moves sessions in and out, one at a time; there is no command that moves many.
+
+- **`no space` is a choice of `M`'s prompt.** On a linked worktree's row it takes the worktree out of
+  its space, its sessions with it, under step 9's refusals; no space holds it then. Its pull requests
+  stay with the space whose work they were. A worktree with no session is refused, as nothing would
+  show it.
+- **On a session's own row `M` moves that session** (`session-move-to`, `Person`, no tool), read in
+  `Move session to space:`. The usual answer is in the prompt already: for a session in a space
+  `no space`; for one in none the space ADR 0136's rule would give, or `new space`, one of its folder,
+  where the rule finds none.
+- **In:** the space must have the session's repository or folder, else it could not show it. One it
+  lacks is asked about once, then added, with step 9's limits and only if trusted. A linked worktree
+  is then held by that space; where another space holds it, `M` on the worktree's row moves both.
+  The session may run meanwhile, as no space gave it anything.
+- **Out is refused** for a space's orchestrator, for a session in a space's own directory, where
+  nothing else may run, for a running session that a space's orchestrator started or that reads
+  directories of the space (`stop it first`), and while the space's finish is open.
+- **A link to an orchestrator of the space left** is dropped, as step 9 does, and no agent is told.
+
+### Changes to accepted ADRs
+
+- This ADR, step 9, "Refused: off a linked worktree's row": and off a session's own row.
+- [ADR 0140](0140-a-spaces-pane-with-sections-and-guides.md), the keys of a row a worktree shares with
+  its session: `M` still moves the worktree there, now also to no space.

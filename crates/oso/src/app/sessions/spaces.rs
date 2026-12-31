@@ -16,6 +16,7 @@ mod handover;
 mod issue;
 mod lists;
 mod members;
+mod move_session;
 mod move_worktree;
 mod naming;
 mod native;

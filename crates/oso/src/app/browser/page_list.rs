@@ -40,6 +40,7 @@ pub(super) mod screen;
 use narrowing::Narrowing;
 use rows::{Drawn, Icon, Look, Row, Shown, Whose, draw, screen_of, starts_group};
 
+use crate::sessions::list::NO_SPACE;
 use crate::sessions::spaces::AreaSide;
 
 /// `*Pages*`'s name.
@@ -430,11 +431,13 @@ impl App {
         sides
     }
 
-    /// The name the person sees of `side`: a space's, or `spaces off` or `no space`.
+    /// The name the person sees of `side`: a space's, or `no space` for the windows of spaces
+    /// off, whose sessions are in no space (ADR 0194), or `no space in front` for a page opened
+    /// with spaces on and none to be in.
     pub(super) fn side_name(&self, side: &AreaSide) -> String {
         match side {
-            AreaSide::Plain => "spaces off".to_owned(),
-            AreaSide::NoSpace => "no space".to_owned(),
+            AreaSide::Plain => NO_SPACE.to_owned(),
+            AreaSide::NoSpace => "no space in front".to_owned(),
             AreaSide::Space(id) => (self.watch.spaces().find(id))
                 .map_or_else(|| "a closed space".to_owned(), |at| self.space_label(at)),
         }

@@ -1140,6 +1140,7 @@ mod tests {
         "space-set-issue",
         "space-issue-to",
         "worktree-move-to",
+        "session-move-to",
         "space-enter-duplicate",
         "space-use-repo",
         "space-reopen",

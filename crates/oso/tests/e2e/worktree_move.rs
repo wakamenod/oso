@@ -163,11 +163,11 @@ fn a_worktree_moves_to_the_space_its_branch_names_with_its_session() {
     app.send_keys("TAB");
     app.wait_for("the worktree's row", |state| row_with(state, TAX).is_some());
 
-    // Off a worktree's row, `M` says what it moves.
+    // Off a worktree's or a session's row, `M` says what it moves.
     point_at_row(&mut app, " ▾ Billing");
     app.send_keys("M");
     app.wait_for("the refusal", |state| {
-        echo(state) == "M moves a worktree: on a linked worktree's row"
+        echo(state) == "M moves a worktree or a session: on a linked worktree's or a session's row"
     });
 
     // On it, the prompt holds Billing, and `RET` moves the worktree with its session.

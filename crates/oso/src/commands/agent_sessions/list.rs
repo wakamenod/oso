@@ -32,7 +32,7 @@ pub const NO_MARK: char = '\u{2800}';
 /// `[sessions] spinner = false`; a row waiting for the person blinks, unless `[sessions] blink
 /// = false`. Each key is named as the pane's keymap binds it, which a test of its table holds
 /// them to, and `?` itself goes unnamed.
-pub const LEGEND: &str = "⚠ needs input (blinks)  ✗ failed  ⠋ working (▶ when still)  ◆ ready for review  ● done  ○ idle  ■ stopped  ⇄ claude.ai · RET show  n/p move  M-n/M-p headings  TAB fold  S-TAB fold all, open all, automatic  ←/→ close/open  q back  c new  w worktree  a add repo  / switch  s group  g refresh  </> width  P pin  r resume  k stop  A archive  F finish  D delete  M move worktree (space X?: its branch names X)  R rename  e explain  v view report  o open PR  y copy PR link";
+pub const LEGEND: &str = "⚠ needs input (blinks)  ✗ failed  ⠋ working (▶ when still)  ◆ ready for review  ● done  ○ idle  ■ stopped  ⇄ claude.ai · RET show  n/p move  M-n/M-p headings  TAB fold  S-TAB fold all, open all, automatic  ←/→ close/open  q back  c new  w worktree  a add repo  / switch  s group  g refresh  </> width  P pin  r resume  k stop  A archive  F finish  D delete  M move worktree or session (space X?: its branch names X)  R rename  e explain  v view report  o open PR  y copy PR link";
 
 /// How many columns `<` and `>` take from or give to the pane, once each (ADR 0131).
 pub const PANE_STEP: isize = 4;
@@ -176,7 +176,7 @@ pub const COMMANDS: &[Command] = &[
     ),
     row(
         "sessions-move",
-        "On a linked worktree's row, move the worktree to another open space, read with completion; the space its branch names comes first (`M`).\n\nIts sessions, archived ones too, and its pull requests go with it. A space that lacks its repository is asked about once, then given it. Refused while a session in it runs: stop it first, and resume it after.",
+        "On a linked worktree's row, move the worktree to another open space, or to `no space`, read with completion; the space its branch names comes first (`M`). On a session's own row, move the session: into a space, or out to `no space`.\n\nIts sessions, archived ones too, and its pull requests go with it. A space that lacks its repository is asked about once, then given it. Refused while a session in it runs: stop it first, and resume it after.",
         Reach::Person,
         move_worktree,
     ),

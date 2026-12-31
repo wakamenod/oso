@@ -1410,7 +1410,7 @@ In `*Spaces*`:
 | `A` | Archive, or bring an archived session back. On a space, close it, as `C-c a S` `c` does, and go to `Archived spaces`; on a closed one, `RET` opens it again. |
 | `F` | On a space, show the plan of its finish, as `C-c a S` `f` does for the one in front. |
 | `D` | On a closed space, show the plan of its deletion, as `space-delete` does. |
-| `M` | On a linked worktree, move it to another open space, read with completion; the space its branch names comes first, as `space X?` on a worktree's heading or on its row with no session says. Its sessions, archived ones too, and its pull requests go with it, and nothing on disk moves. A space that lacks its repository is asked about once, then given it. Refused while a session in it runs: stop it, move it, then resume it. |
+| `M` | On a linked worktree, move it to another open space, read with completion; the space its branch names comes first, as `space X?` on a worktree's heading or on its row with no session says. Its sessions, archived ones too, and its pull requests go with it, and nothing on disk moves. A space that lacks its repository is asked about once, then given it. Refused while a session in it runs: stop it, move it, then resume it. `no space` takes it out of its space, its sessions with it; its pull requests stay with the space. On a session's own row, move the session: one in no space into a space, or into a new one for its folder, also while it runs; one in a space out to `no space`. A space that lacks its repository or folder is asked about once. |
 | `r` | Resume a stopped session. |
 | `k` | Stop the session. It asks first while the session works or needs input. |
 | `R` | Rename the session: the prompt holds its name, `M-p` empties it. |
@@ -3840,7 +3840,7 @@ host and the error, and the page says `Could not open ADDRESS: connection refuse
 it says `The page's renderer ended. r opens it again.` with `ended`. `r` loads it again, and the
 page shows once that load commits.
 
-A page belongs to the space you opened it in, or to spaces off. `C-c w t`, or `T` or `C-c t`
+A page belongs to the space you opened it in, or with spaces off to no space. `C-c w t`, or `T` or `C-c t`
 on a page, lists this space's pages in a float, a row each with its title and its address, the
 most recently used first. `RET` goes to the chosen page: to the window that shows it, or else
 into the browser area. `n` and `p` choose, `C-v` or `SPC` shows the next screen of the list and
@@ -3860,15 +3860,16 @@ the pages that have it, and case counts only if you type a capital. `RET` goes t
 page again.
 
 `C-u C-c w t` lists every page, under a line naming its space: this one first, then each open
-space, `spaces off` and `no space`. A page of more than one is listed under each, and says `also`
+space, then `no space`, for the pages you opened with spaces off, and `no space in front`, for
+those you opened with spaces on before there was a space. A page of more than one is listed under each, and says `also`
 and the others. `RET` on another space's page makes it this space's too, and `k` takes a page off
 the space its row is under; the echo area says which spaces still have it. `C-x k` on a page
 closes it everywhere.
-Closing a space closes the pages only it had, and the echo area says how many; spaces off's
-pages are never closed this way.
+Closing a space closes the pages only it had, and the echo area says how many; the pages of
+no space are never closed this way.
 
-Your pages are kept over a quit: after `C-x C-c` and a start, each space's pages and spaces
-off's are in their lists again, and in `C-x b`, with their titles, drawn quiet as they have not
+Your pages are kept over a quit: after `C-x C-c` and a start, each space's pages and those
+of no space are in their lists again, and in `C-x b`, with their titles, drawn quiet as they have not
 loaded. A start loads none and the browser areas are empty; `RET` on one in the list loads it.
 Each row shows its page's icon, or, for a page that has none yet, the icon of its site, or of
 the site it belongs to (`github.com` for `docs.github.com`), else its site's first letter. An

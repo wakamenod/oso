@@ -125,6 +125,12 @@ fn the_move_s_prompt_gives_the_space_read() {
         spaces_asked(&mut editor),
         [SpaceRequest::MoveWorktree("Billing".to_owned())]
     );
+    // A session's prompt goes the same way: the host knows what it asked about.
+    assert!(run_answered(&mut editor, "session-move-to", Some("no space"), false).is_ok());
+    assert_eq!(
+        spaces_asked(&mut editor),
+        [SpaceRequest::MoveWorktree("no space".to_owned())]
+    );
     let refused = run_answered(&mut editor, "worktree-move-to", Some("  "), false);
     assert_eq!(refused, Err("No space".to_owned()));
     assert!(spaces_asked(&mut editor).is_empty());

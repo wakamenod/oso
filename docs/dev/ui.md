@@ -3187,7 +3187,8 @@ a switch made with its command stands until that setting changes in the file
     explains its state, `?` says what the marks mean, that working marks spin and waiting rows blink, and every key
     of the pane but `?`, `/` is `session-switch`.
   - On a row a worktree shares with its session, the keys act on the session, and `M`, `o`, `y` and
-    `c` on the worktree; `k` and `A` say that the worktree is kept.
+    `c` on the worktree; `k` and `A` say that the worktree is kept. `M` on a session's own row moves
+    that session into a space, or out to `no space` (ADR 0275).
   - On a worktree's row, `RET` enters its space, or opens `C-x C-f`'s prompt in it when no
     space is there; on a project's or a group's row it folds; `k` says that `worktree-remove`
     removes worktrees.

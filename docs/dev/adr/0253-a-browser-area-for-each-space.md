@@ -3,7 +3,8 @@
 - Status: Accepted (the author, 2026-12-08, through the orchestrator); amended by 0297; amended
   2026-12-28 (`C-x b` in the area, see "Amendment (2026-12-28)"; the list of every page, see "The
   list of pages"); "A session's page while spaces are off, as amended" (2026-12-29);
-  by 0292's "A session in no space, as amended" (2026-12-31)
+  by 0292's "A session in no space, as amended" (2026-12-31); "The names of the sides with no
+  space, as amended" (2026-12-31)
 - Date: 2026-12-08
 
 ## Context
@@ -843,3 +844,16 @@ something else. That is reversed:
 - **As spaces come on with none to go back to** (a start or a restart with them off, or that
   space closed meanwhile), the first session's space comes in front with its own area, if the
   frame's is empty. Before, the frame's empty area took its place.
+
+## The names of the sides with no space, as amended
+
+Amended on 2026-12-31, the author's choice of that day. The list of every page and `C-x b` in the
+area called the side of spaces off `spaces off`. Sessions there are in `no space` now ([ADR
+0194](0194-spaces-on-and-off.md), "Sessions started while spaces are off, as amended"), and a page
+their agent shows is said to be in no space, so one place had two names.
+
+- **The side of spaces off is called `no space`** in both lists, as in `*Spaces*`.
+- **The other one,** for pages opened with spaces on and no space to be in, was called `no space`
+  and is now `no space in front`. The two stay two sides, each with its own pages.
+- This goes for "`spaces off` and `no space`" in "The list of pages", and in
+  [ADR 0234](0234-a-browser-area-at-the-frames-right.md), "Amendment (2026-12-28)".

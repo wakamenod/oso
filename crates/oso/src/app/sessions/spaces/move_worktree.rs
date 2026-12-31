@@ -14,12 +14,13 @@
 
 use std::path::{Path, PathBuf};
 
+use oso_core::complete::Candidate;
 use oso_core::minibuffer::PromptId;
 
 use crate::app::App;
 use crate::commands::agent_sessions::WORKTREE_MOVE_TO;
 use crate::git::printable;
-use crate::sessions::list::Line;
+use crate::sessions::list::{Key, Line, NO_SPACE};
 use crate::sessions::recap::clean;
 use crate::sessions::spaces::SpaceId;
 use crate::sessions::spaces::belongs::Belongs;
@@ -28,7 +29,7 @@ use crate::sessions::spaces::stored::{MAX_MEMBERS, MAX_WORKTREES, last_component
 use crate::sessions::worker::SessionKey;
 
 /// What `M` says off a linked worktree's row.
-const NOT_HERE: &str = "M moves a worktree: on a linked worktree's row";
+const NOT_HERE: &str = "M moves a worktree or a session: on a linked worktree's or a session's row";
 
 /// A worktree `M` asked about: where it is, its repository's root, and its space.
 #[derive(Clone, Debug)]
@@ -38,18 +39,35 @@ pub(in crate::app) struct Moving {
     from: SpaceId,
 }
 
+impl Moving {
+    pub(super) fn worktree(&self) -> &Path {
+        &self.worktree
+    }
+}
+
+/// What `M` asked about.
+#[derive(Clone, Debug)]
+pub(in crate::app) enum Asked {
+    Worktree(Moving),
+    /// A session on its own row (`move_session`).
+    Session(SessionKey),
+}
+
 /// The prompt and the question of a move.
 #[derive(Debug, Default)]
 pub(in crate::app) struct WorktreeMoves {
-    /// `worktree-move-to`'s prompt, and the worktree it asks about.
-    asked: Option<(PromptId, Moving)>,
-    /// The question of giving the target the worktree's repository, and the move it is of.
-    adding: Option<(PromptId, Moving, SpaceId)>,
+    /// The prompt of where to, and what it asks about.
+    pub(super) asked: Option<(PromptId, Asked)>,
+    /// The question of giving the target the repository it lacks, and the move it is of.
+    pub(super) adding: Option<(PromptId, Asked, SpaceId)>,
 }
 
 impl App {
-    /// `M` on row `row`: the prompt of the space to move its worktree to.
+    /// `M` on row `row`: the prompt of the space to move its worktree, or its session, to.
     pub(in crate::app) fn worktree_move_on_row(&mut self, row: &Line) {
+        if let Line::Session(Key::Hosted(key)) = row {
+            return self.session_move_asked(*key);
+        }
         let Line::Worktree(id, path) = row else {
             return self.editor.message(NOT_HERE.to_owned());
         };
@@ -69,24 +87,35 @@ impl App {
         if let Some(why) = self.move_refusal(&moving) {
             return self.editor.message(why);
         }
+        self.offer_moves(vec![Candidate::new(NO_SPACE, "", "with its sessions")]);
         let Some(prompt) = self.open_host_prompt(WORKTREE_MOVE_TO) else {
             return (self.editor).message("Cannot ask for the space now".to_owned());
         };
         if let Some(name) = offered {
             self.editor.fill_prompt(prompt, name);
         }
-        self.hosting.spaces.moves.asked = Some((prompt, moving));
+        self.hosting.spaces.moves.asked = Some((prompt, Asked::Worktree(moving)));
     }
 
-    /// `worktree-move-to`'s answer: the open space called `name`. One that lacks the
-    /// worktree's repository is asked about first.
+    /// The answer of where to: the open space called `name`, or no space. A space that lacks the
+    /// repository is asked about first.
     pub(super) fn worktree_move_answered(&mut self, name: &str) {
-        const NONE_ASKED: &str = "No worktree was asked about: M on its row asks";
-        let Some((prompt, moving)) = self.hosting.spaces.moves.asked.take() else {
+        const NONE_ASKED: &str = "Nothing was asked about: M on a row asks";
+        let Some((prompt, asked)) = self.hosting.spaces.moves.asked.take() else {
             return self.editor.message(NONE_ASKED.to_owned());
         };
         if self.editor.prompts().iter().any(|p| p.id() == prompt) {
             return self.editor.message(NONE_ASKED.to_owned());
+        }
+        let moving = match asked {
+            Asked::Worktree(moving) => moving,
+            Asked::Session(key) => return self.session_move_answered(key, name.trim()),
+        };
+        if name.trim() == NO_SPACE {
+            return match self.move_refusal(&moving) {
+                Some(why) => self.editor.message(why),
+                None => self.worktree_leaves(&moving),
+            };
         }
         let Ok(to) = self.watch.spaces().open_named(name.trim()) else {
             let name = printable(name.trim(), 80);
@@ -116,7 +145,9 @@ impl App {
             printable(&last_component(&moving.worktree), 80),
         );
         match self.ask_confirm(question) {
-            Ok(prompt) => self.hosting.spaces.moves.adding = Some((prompt, moving, target)),
+            Ok(prompt) => {
+                self.hosting.spaces.moves.adding = Some((prompt, Asked::Worktree(moving), target))
+            }
             Err(e) => self.editor.error(e.to_string()),
         }
     }
@@ -124,8 +155,15 @@ impl App {
     /// `y` to the question of giving the target the repository: the move, checked again.
     /// Whether it was asked.
     pub(super) fn move_confirmed(&mut self) -> bool {
-        let Some((_, moving, target)) = self.hosting.spaces.moves.adding.take() else {
+        let Some((_, asked, target)) = self.hosting.spaces.moves.adding.take() else {
             return false;
+        };
+        let moving = match asked {
+            Asked::Worktree(moving) => moving,
+            Asked::Session(key) => {
+                self.session_move_confirmed(key, &target);
+                return true;
+            }
         };
         let refused = match self.watch.spaces().find(&target) {
             Some(to) => self
@@ -229,7 +267,7 @@ impl App {
     }
 
     /// The hosted sessions whose directory is in `worktree`, with whether each runs.
-    fn hosted_in(&self, worktree: &Path) -> Vec<(SessionKey, bool)> {
+    pub(super) fn hosted_in(&self, worktree: &Path) -> Vec<(SessionKey, bool)> {
         (self.hosting.table().iter())
             .filter(|session| session.directory.starts_with(worktree))
             .map(|session| (session.key, session.runs()))
@@ -237,7 +275,7 @@ impl App {
     }
 
     /// Whether a finish of space `space` is open, shown or carried out.
-    fn finish_open(&self, space: &SpaceId) -> bool {
+    pub(super) fn finish_open(&self, space: &SpaceId) -> bool {
         (self.hosting.spaces.finish.as_ref()).is_some_and(|f| f.space() == space)
     }
 

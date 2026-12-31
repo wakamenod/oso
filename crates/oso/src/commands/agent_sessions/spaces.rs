@@ -14,8 +14,6 @@
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
 use oso_core::editor::{Editor, SessionRequest, SpaceRequest};
 
-use super::SPACES_LIST;
-
 /// The list `space-add-repo` completes over: the repositories oso knows, by path.
 pub const REPOSITORIES_LIST: &str = "space-repositories";
 
@@ -47,6 +45,12 @@ pub const SPACE_ISSUE_TO: &str = "space-issue-to";
 
 /// The command whose prompt reads the space `M` moves a worktree to (ADR 0275, step 9).
 pub const WORKTREE_MOVE_TO: &str = "worktree-move-to";
+
+/// The prompt `M` opens on a session's own row; its answer goes the same way.
+pub const SESSION_MOVE_TO: &str = "session-move-to";
+
+/// Where `M` may move what it asks about: the open spaces and `no space`, set as it asks.
+pub const MOVES_LIST: &str = "moves";
 
 /// The list `space-reopen` completes over: the archived spaces.
 pub const ARCHIVED_LIST: &str = "spaces-archived";
@@ -85,6 +89,7 @@ const NEED_SPACES: &[&str] = &[
     "space-set-issue",
     SPACE_ISSUE_TO,
     WORKTREE_MOVE_TO,
+    SESSION_MOVE_TO,
     "space-instructions",
     "space-orchestrator-start",
     "space-orchestrator-replace",
@@ -265,10 +270,22 @@ It may be an issue's or pull request's address, `OWNER/REPO#N`, `#N` (read again
     },
     Command {
         name: WORKTREE_MOVE_TO,
-        doc: "Move the worktree `M` asked about to the open space read in its prompt, with completion.",
+        doc: "Move the worktree `M` asked about to the open space read in its prompt, with completion, or to `no space`.",
         args: ArgSpec::Listed {
-            list: SPACES_LIST,
+            list: MOVES_LIST,
             prompt: "Move worktree to space:",
+            history: "space",
+        },
+        reach: Reach::Person,
+        run: worktree_move_to,
+        state: None,
+    },
+    Command {
+        name: SESSION_MOVE_TO,
+        doc: "Move the session `M` asked about to the open space read in its prompt, with completion, or to `no space`.",
+        args: ArgSpec::Listed {
+            list: MOVES_LIST,
+            prompt: "Move session to space:",
             history: "space",
         },
         reach: Reach::Person,

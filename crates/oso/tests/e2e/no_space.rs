@@ -18,8 +18,11 @@ use std::path::Path;
 use serde_json::{Value, json};
 
 use super::session_tools::{Bridge, FAKE, answer, registered, run_in, turn_ends_empty};
+use super::sessions_tree::point_at;
 use super::space_tools::persons_worktree;
-use super::spaces::{session, session_line, space, state_dir, tree_windows, wait_for_sessions};
+use super::spaces::{
+    list, session, session_line, space, state_dir, tree_windows, wait_for_sessions,
+};
 use super::terminal::restart::hand_over;
 use super::worktrees::{Flow, keys, session_archived, terminal};
 
@@ -172,6 +175,33 @@ fn a_restart_that_shows_a_session_in_no_space_puts_no_space_in_front() {
     flow.exit_with(0);
 }
 
+/// Shows session `name`, presses `M` on its row in `*Spaces*`, and answers its prompt with `to`.
+fn move_to(app: &mut crate::harness::App, name: &str, to: &str) {
+    switch_to(app, name);
+    app.wait_for("the session shown", |state| {
+        state["buffer"]["name"] == format!("*claude: {name}*")
+    });
+    // Where it shows, its part of the pane is open; a folded worktree still holds its row.
+    app.send_keys("C-c a o");
+    let row = |state: &Value, text: &str| list(state).lines().position(|row| row.contains(text));
+    let state = app.wait_for("the pane", |state| {
+        state["buffer"]["name"] == "*Spaces*"
+            && (row(state, name).is_some() || row(state, "primary").is_some())
+    });
+    if row(&state, name).is_none() {
+        point_at(app, row(&state, "primary").unwrap());
+        app.send_keys("TAB");
+    }
+    let state = app.wait_for("the session's row", |state| row(state, name).is_some());
+    point_at(app, row(&state, name).unwrap());
+    app.send_keys("M");
+    app.wait_for("where to", |state| {
+        super::worktrees::asks(state).is_some_and(|asked| asked.starts_with("Move session"))
+    });
+    // The usual answer is there already.
+    app.send_keys(&format!("C-a C-k {} RET", keys(to)));
+}
+
 /// The buffer names in the windows `state` lists, the pane left out.
 fn names(state: &Value) -> Vec<String> {
     let name = |id: &Value| {
@@ -185,6 +215,34 @@ fn names(state: &Value) -> Vec<String> {
         .map(|window| name(&window["buffer"]))
         .filter(|name| name != "*Spaces*")
         .collect()
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn m_moves_a_session_into_a_space_and_out_again() {
+    let flow = Flow::new("no-space-move", "");
+    let repo = fs::canonicalize(&flow.repo).unwrap();
+    let marked = session_line(2, "free", &repo)
+        .replace(r#""pinned":false"#, r#""pinned":false,"no_space":true"#);
+    remember(&flow, &[session_line(1, "earlier", &repo), marked]);
+    let mut app = flow.start_again();
+    app.wait_for("the space and the session in none", |state| {
+        state["sessions"]["space"] == "repo"
+            && space_of(state, "free").as_deref() == Some("no space")
+    });
+    move_to(&mut app, "free", "repo");
+    app.wait_for("it in the space", |state| {
+        space_of(state, "free").as_deref() == Some("repo")
+    });
+    wait_for_sessions(&flow, "the space's name for it", |sessions| {
+        (sessions.iter()).any(|s| s["name"] == "free" && s["no_space"].is_null())
+    });
+    move_to(&mut app, "free", "no space");
+    app.wait_for("it in no space again", |state| {
+        space_of(state, "free").as_deref() == Some("no space")
+    });
+    let _ = app.exchange("exit", None);
+    app.wait_for_exit();
 }
 
 /// While a space is in front, the agent of a session in no space reads its own windows, which show
