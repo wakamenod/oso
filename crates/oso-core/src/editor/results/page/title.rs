@@ -41,7 +41,12 @@ pub(super) fn title(heading: &ResultsHeading<'_>, lines: &[ResultLine]) -> Strin
         } else {
             ""
         };
-        return format!("{count} with {what} in {project}{secret}{cut}");
+        let stops = match kind {
+            PlacesKind::Breakpoints(stops) => stops.words(),
+            _ => None,
+        };
+        let stops = stops.map_or_else(String::new, |words| format!("; also stops at {words}"));
+        return format!("{count} with {what} in {project}{stops}{secret}{cut}");
     }
     let sought = (heading.input).map_or_else(
         || "what was typed".to_owned(),

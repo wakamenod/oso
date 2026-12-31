@@ -6,9 +6,12 @@
 //! - Each is `Person`: no agent starts, steps or ends a program, sets a breakpoint, or learns of one.
 //! - What may be a secret is given to no program: an adapter tells its arguments on.
 
+use std::sync::Arc;
+
 use oso_core::buffer::{BufferId, Mode};
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
-use oso_core::editor::{DebugRequest, DebugStep, Editor};
+use oso_core::complete::Candidate;
+use oso_core::editor::{DebugRequest, DebugStep, DebugStop, Editor};
 use oso_core::minibuffer::{KeyAnswer, PromptId};
 
 use super::shell_command::PLACE_CELLS;
@@ -23,6 +26,9 @@ pub(crate) const REPLACE: &str = "debug-end-running";
 pub(crate) const MADE: &str = "debug-answer-built";
 /// The command that reads a breakpoint's condition.
 pub(crate) const CONDITION: &str = "debug-set-condition";
+/// What stops a program besides breakpoints, which `debug-stop-at` completes over: the rows are given as oso
+/// starts and with each change.
+pub const STOPS_LIST: &str = "debug-stops";
 /// The answers of that question, in the order it shows them.
 pub(crate) const MADE_ANSWERS: &[KeyAnswer] = &[
     KeyAnswer {
@@ -261,6 +267,18 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
+        name: "debug-stop-at",
+        doc: "Say what stops a program under the debugger besides breakpoints: read a kind in a prompt, and turn it on or off.\n\nThe kinds are panics of Rust and the exceptions of C++, Objective-C and Swift, and each says whether it is on. When oso starts, Rust's panics are on and the others are off.\n\nA panic stops the program before it unwinds, so its calls and values are still there, also if the program would catch it. An exception stops it where it is thrown. The choice is for every project, counts at once in a program that runs, and is not kept when oso ends.",
+        args: ArgSpec::Listed {
+            list: STOPS_LIST,
+            prompt: "Stop at (on or off): ",
+            history: "debug-stop-at",
+        },
+        reach: Reach::Person,
+        run: stop_at,
+        state: None,
+    },
+    Command {
         name: "debug-list-breakpoints",
         doc: "List the breakpoints of this buffer's project in a buffer, those of files not open too.\n\nThere `RET` goes to one, `C-o` shows it beside, `d` takes it away, and `g` makes the list again. Files that may hold secrets are counted and not shown.",
         args: ArgSpec::None,
@@ -277,6 +295,15 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
 ];
+
+/// The rows of [`STOPS_LIST`]: each kind, and whether it stops programs.
+pub fn stop_rows(editor: &Editor) -> Arc<[Candidate]> {
+    let row = |kind: DebugStop| {
+        let on = editor.debug_stops().has(kind);
+        Candidate::new(kind.name(), "", if on { "on" } else { "off" })
+    };
+    DebugStop::ALL.into_iter().map(row).collect()
+}
 
 /// The label of `debug`'s prompt, which names the project's root.
 pub(crate) fn prompt_label(editor: &Editor, name: &str) -> Option<String> {
@@ -407,6 +434,21 @@ fn set_condition(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     let text = answer(ctx)?;
     super::not_in_prompt(ctx)?;
     (ctx.editor.set_breakpoint_conditions(&text)).map_err(CommandError::new)?;
+    ctx.request_redraw();
+    Ok(())
+}
+
+fn stop_at(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    let answer = answer(ctx)?;
+    let kind = DebugStop::ALL
+        .into_iter()
+        .find(|kind| kind.name() == answer);
+    let kind = kind.ok_or_else(|| CommandError::new("Pick one of the list"))?;
+    let now = ctx.editor.turn_debug_stop(kind);
+    ctx.editor.set_listed(STOPS_LIST, stop_rows(ctx.editor));
+    let stops = if now { "stop" } else { "do not stop" };
+    ctx.editor
+        .echo(format!("Programs {stops} at {}", kind.name()));
     ctx.request_redraw();
     Ok(())
 }

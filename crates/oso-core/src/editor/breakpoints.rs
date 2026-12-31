@@ -283,7 +283,8 @@ impl Editor {
                 (path.clone(), ListedHit::File { path, line, column }, said)
             })
         });
-        self.places_of(root, PlacesKind::Breakpoints, open.chain(closed), false)
+        let kind = PlacesKind::Breakpoints(self.debug_stops());
+        self.places_of(root, kind, open.chain(closed), false)
     }
 }
 

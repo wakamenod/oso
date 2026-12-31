@@ -124,7 +124,7 @@ impl Kept {
             News::Refused(_) if self.refused == REFUSED_MAX => return,
             News::Refused(_) => self.refused += 1,
             // As many as were asked for.
-            News::Placed(..) | News::Told(_) => {}
+            News::Placed(..) | News::Told(_) | News::NoStop(_) => {}
         }
         self.news.push_back(news);
         if self.output > OUTPUT_BYTES_MAX {

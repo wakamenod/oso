@@ -13,13 +13,43 @@ use oso_lsp::json::{array, uinteger};
 use serde_json::Value;
 
 use crate::limits::{
-    FRAMES_MAX, HIT_MAX, NAME_BYTES_MAX, PATH_BYTES_MAX, SCOPES_MAX, THREADS_MAX, TYPE_BYTES_MAX,
-    VALUE_BYTES_MAX, VARIABLES_MAX, WORDS_BYTES_MAX, shown,
+    FILTERS_MAX, FRAMES_MAX, HIT_MAX, NAME_BYTES_MAX, PATH_BYTES_MAX, SCOPES_MAX, THREADS_MAX,
+    TYPE_BYTES_MAX, VALUE_BYTES_MAX, VARIABLES_MAX, WORDS_BYTES_MAX, shown,
 };
 
 /// An answer with no list, no value or no place, where the protocol has one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NoList;
+
+/// A language's exceptions, at which a program can stop where they are thrown.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Throw {
+    Cpp,
+    ObjectiveC,
+    Swift,
+}
+
+impl Throw {
+    pub const ALL: [Self; 3] = [Self::Cpp, Self::ObjectiveC, Self::Swift];
+
+    /// The filter by which `lldb-dap` is asked for it.
+    pub const fn filter(self) -> &'static str {
+        match self {
+            Self::Cpp => "cpp_throw",
+            Self::ObjectiveC => "objc_throw",
+            Self::Swift => "swift_throw",
+        }
+    }
+
+    /// What `lldb-dap` calls that filter, and says of a stop by it.
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Cpp => "C++ Throw",
+            Self::ObjectiveC => "Objective-C Throw",
+            Self::Swift => "Swift Throw",
+        }
+    }
+}
 
 /// What an adapter said it can do, of what oso asks about.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -32,6 +62,10 @@ pub struct Able {
     pub looks: bool,
     /// It can stop at a breakpoint only if its condition holds.
     pub conditions: bool,
+    /// It takes breakpoints on functions.
+    pub functions: bool,
+    /// It can stop where each of [`Throw::ALL`] is thrown.
+    pub throws: [bool; Throw::ALL.len()],
 }
 
 impl Able {
@@ -46,10 +80,17 @@ impl Able {
             (&mut self.stack_in_parts, "supportsDelayedStackTraceLoading"),
             (&mut self.looks, "supportsEvaluateForHovers"),
             (&mut self.conditions, "supportsConditionalBreakpoints"),
+            (&mut self.functions, "supportsFunctionBreakpoints"),
         ] {
             if let Some(able) = told[name].as_bool() {
                 *field = able;
             }
+        }
+        if let Some(offered) = told["exceptionBreakpointFilters"].as_array() {
+            let offers = |throw: Throw| {
+                (offered.iter().take(FILTERS_MAX)).any(|one| one["filter"] == throw.filter())
+            };
+            self.throws = Throw::ALL.map(offers);
         }
     }
 }
@@ -321,8 +362,12 @@ pub enum Why {
     Step,
     Pause,
     Entry,
-    /// A crash, a panic or an exception.
+    /// A crash, or an exception that nothing catches.
     Exception,
+    /// A panic of Rust's. No adapter says so: the session tells it by the breakpoint.
+    Panic,
+    /// An exception where it is thrown, as the person asked for.
+    Thrown,
     Other,
 }
 

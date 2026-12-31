@@ -15,10 +15,10 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use oso_core::buffer::BufferId;
-use oso_core::editor::{BuiltRow, DebugStep};
-use oso_dap::answer::OutputKind;
+use oso_core::editor::{BuiltRow, DebugStep, DebugStop};
+use oso_dap::answer::{OutputKind, Throw};
 use oso_dap::ask::{Breakpoint, Expression, FileBreakpoints};
-use oso_dap::session::{Answer, News, Order, Over, Report, Session, Stand, State, Waits};
+use oso_dap::session::{Answer, News, Order, Over, Report, Session, Stand, State, StopsAt, Waits};
 
 use super::Done;
 use super::chosen::Chosen;
@@ -65,6 +65,8 @@ pub(super) struct Live {
     /// The thread that the person chose at this stop, if they did.
     chosen: Option<i64>,
     ending: bool,
+    /// Whether its program is Rust's.
+    is_rust: bool,
     text: Decoder,
     /// What reads how its tests did, if it runs some.
     tested: Option<Tested>,
@@ -140,6 +142,18 @@ impl Live {
     }
 }
 
+/// The line that says why a program does not stop at a panic or an exception.
+fn no_stop(why: &str) -> String {
+    let why = oso_dap::limits::shown(why, 1024);
+    format!("The program does not stop at every failure: {why}\n")
+}
+
+/// The line that says what oso refused the adapter.
+fn not_done(what: &str) -> String {
+    let what = oso_dap::limits::shown(what, MAX_NAME);
+    format!("(oso refused what the debugger asked for: {what})\n")
+}
+
 /// Whether the adapter's words `said` are commands of a file that LLDB repeats as it carries them out: the
 /// toolchain's formatters have some seventy. What a command answered is not one.
 fn is_echo(said: &str) -> bool {
@@ -154,7 +168,7 @@ impl App {
         &mut self,
         trust: TrustedRoot,
         named: Named,
-        (program, rust): (Program, Option<Formatters>),
+        (program, rust, is_rust): (Program, Option<Formatters>, bool),
         (adapter, chosen): (&Path, Chosen),
         unused: &[String],
     ) {
@@ -212,6 +226,7 @@ impl App {
             known: None,
             chosen: None,
             ending: false,
+            is_rust,
             text: Decoder::default(),
             tested,
             sent: HashMap::new(),
@@ -222,6 +237,7 @@ impl App {
             wrong: Vec::new(),
             goes: None,
         });
+        self.send_stops_to(self.debugger.live.len() - 1);
         self.send_breakpoints_to(self.debugger.live.len() - 1);
     }
 
@@ -230,9 +246,27 @@ impl App {
         let now = self.editor.breakpoints_changed();
         if std::mem::replace(&mut self.debugger.breakpoints, now) != now {
             for at in 0..self.debugger.live.len() {
+                self.send_stops_to(at);
                 self.send_breakpoints_to(at);
             }
         }
+    }
+
+    /// Tells the session `at` what its program is to stop at besides breakpoints. A panic is asked for in a Rust
+    /// program alone, as its function is a name that another could have.
+    fn send_stops_to(&mut self, at: usize) {
+        let live = &self.debugger.live[at];
+        let stops = self.editor.debug_stops();
+        let throws = [
+            (DebugStop::CppExceptions, Throw::Cpp),
+            (DebugStop::ObjectiveCExceptions, Throw::ObjectiveC),
+            (DebugStop::SwiftErrors, Throw::Swift),
+        ];
+        let throws = throws.into_iter().filter(|(kind, _)| stops.has(*kind));
+        live.session.stops_at(StopsAt {
+            rust_panics: live.is_rust && stops.has(DebugStop::RustPanics),
+            throws: throws.map(|(_, throw)| throw).collect(),
+        });
     }
 
     /// Sends the session `at` the breakpoints of each file whose rows are not those sent last.
@@ -408,10 +442,7 @@ impl App {
                     }
                     text += &said;
                 }
-                News::Refused(what) => {
-                    let what = oso_dap::limits::shown(&what, MAX_NAME);
-                    text += &format!("(oso refused what the debugger asked for: {what})\n");
-                }
+                News::Refused(what) => text += &not_done(&what),
                 News::Told(told) => match told.answer {
                     Answer::Failed(_) if !is_said(&told.order) => heard.push(told),
                     Answer::Failed(why) => {
@@ -429,6 +460,7 @@ impl App {
                     let why = oso_dap::limits::shown(&why, 1024);
                     text += &format!("No breakpoint is placed in {place}: {why}\n");
                 }
+                News::NoStop(why) => text += &no_stop(&why),
                 News::Moved(placed) => live.fates.moved(&placed),
             }
         }

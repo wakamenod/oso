@@ -373,6 +373,10 @@ impl App {
             crate::commands::DIALECTS_LIST,
             crate::commands::dialect_rows(),
         );
+        editor.set_listed(
+            crate::commands::STOPS_LIST,
+            crate::commands::stop_rows(&editor),
+        );
         Self {
             view: None,
             editor,

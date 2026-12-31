@@ -171,6 +171,18 @@ The author, 2026-12-31, chose how a line shows its condition, the key, and that 
 - A condition goes along with its line as the breakpoint does. If two breakpoints come to be on one line, the condition of the one that was there stays.
 - No agent sees a condition: not in the list, the echo area, a picture or the log. `@stack` and `@variables` do not take it along.
 
+### Panics and exceptions
+
+The author, 2026-12-31, asked for a stop on a panic or an exception, and chose which are on from the start, that a caught panic stops too, and the key.
+
+- **A panic in Rust stops the program** from the start of oso on, also one that the program would catch, as in a `#[should_panic]` test, before anything is unwound, so that the calls and their values are still there. oso asks LLDB for a breakpoint on the function `rust_panic` of the standard library, which is there for debuggers. The panic's own message is in the output by then.
+- **An exception in C++, Objective-C or Swift stops it where it is thrown,** if the person turned that on, and not from the start: many programs throw and catch as they work. One that nothing catches ends the program with a signal, and stops it as before.
+- **oso stands at the first call of the project,** as at any stop, and the window says `stopped  a panic` or `stopped  an exception is thrown`.
+- **`C-c b p` asks which kind to turn on or off,** for the programs that run too. The list of breakpoints says in its first line which are on. They are kept in memory alone.
+- oso names no exception that the adapter does not offer (`exceptionBreakpointFilters`), and asks for no Rust panic unless the program is Rust's by the same rule as for its formatters. Where an adapter cannot do what is asked, the program's output says so.
+- Neither has a text of the person's or the project's in it, and nothing of the program runs for it. Agents see nothing of it, as of any stop.
+- LLDB tells a stop at a panic as one at a breakpoint. oso knows it by the number that LLDB gave that breakpoint.
+
 ### Values at the lines' ends
 
 The author, 2026-12-31, chose from pictures which lines show values, that a condition stands before them, that they are on from the start, and the key.
@@ -302,7 +314,7 @@ The text for `security.md`, each start of a process, and the file for breakpoint
 3. A test at the cursor, over ADR 0361's.
 4. Kept breakpoints and the settings. Done (2026-12-30).
 5. Expressions and conditions. Done (2026-12-31).
-6. Values at the lines' ends. Done (2026-12-31).
+6. Values at the lines' ends. Done (2026-12-31). Then a stop on a panic or an exception (the author, 2026-12-31). Done (2026-12-31).
 7. Go, Python, a program in a terminal of oso's, JavaScript and TypeScript, Dart and Flutter, Swift's tests, Ruby,
    attaching to a process, Java and Kotlin.
 
@@ -384,6 +396,11 @@ The text for `security.md`, each start of a process, and the file for breakpoint
   - Not tried: whether these programs, or others in these languages, would hang without the setting. They had no waiting threads.
 - **In that run LLDB stopped a Rust program at each of four panics** by a breakpoint on `rust_panic`: one that is caught, one of the library's own, one that is resumed, and the last. The first three calls or more were the library's, and the message was printed before, but for the resumed one, which has none.
   It stopped in C++, Objective-C and Swift where an exception was thrown, by the filter it offers for each.
+- **A trial of the stops at a panic and an exception on 2026-12-31,** by oso's own keys, with one small program in Rust and one in C++, both our own with three threads that wait, and the same LLDB on the same Mac.
+  - The window said `stopped  a panic` at a panic that is caught and at the last one, each at our own line, with the library's calls before it in one row. It said `stopped  an exception is thrown` at a throw in C++, once `C-c b p` had turned that on. A waiting thread's variables were looked at, and both programs went on to their ends with all their threads.
+  - In Objective-C, Swift and C no breakpoint for a panic was asked for.
+  - Not tried in oso: the exceptions of Objective-C and Swift.
+- **While macOS asks for the password, LLDB says nothing.** In a first try after a restart of the Mac the window stood unseen for more than two minutes, and in that time LLDB neither started the program nor said why.
 
 ## Alternatives considered
 

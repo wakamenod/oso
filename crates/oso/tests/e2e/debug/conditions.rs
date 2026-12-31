@@ -11,7 +11,7 @@ const WRONG: &str =
     "error: stopped due to an error evaluating condition of breakpoint 1.1: \"nosuch\"\n";
 
 /// Has the fake do `rules` before those it has.
-fn script(flow: &Flow, rules: Value) {
+pub(super) fn script(flow: &Flow, rules: Value) {
     let before: Vec<Value> = serde_json::from_str(&flow.read("script.json")).unwrap();
     let mut rules = rules.as_array().unwrap().clone();
     rules.extend(before);
@@ -28,7 +28,7 @@ fn stop_if(app: &mut App, keys: &str) {
 
 /// Waits until the first line of the window of the calls, which is selected, begins with `wanted`.
 #[track_caller]
-fn begins(app: &mut App, wanted: &str) {
+pub(super) fn begins(app: &mut App, wanted: &str) {
     let started = Instant::now();
     loop {
         let rows = app.state()["text"]["rows"].clone();

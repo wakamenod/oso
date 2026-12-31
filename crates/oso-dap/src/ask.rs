@@ -26,6 +26,10 @@ pub enum Ask {
     Launch(Launch),
     /// All the breakpoints of a file, in place of those before.
     SetBreakpoints(FileBreakpoints),
+    /// All the breakpoints on functions, by their names, in place of those before.
+    SetFunctions(Vec<&'static str>),
+    /// All the filters by which the program stops at an exception, in place of those before.
+    SetExceptions(Vec<&'static str>),
     /// Every breakpoint was sent: the program may run.
     ConfigurationDone,
     Threads,
@@ -264,6 +268,8 @@ impl Ask {
             Self::Initialize => "initialize",
             Self::Launch(_) => "launch",
             Self::SetBreakpoints(_) => "setBreakpoints",
+            Self::SetFunctions(_) => "setFunctionBreakpoints",
+            Self::SetExceptions(_) => "setExceptionBreakpoints",
             Self::ConfigurationDone => "configurationDone",
             Self::Threads => "threads",
             Self::Frames { .. } => "stackTrace",
@@ -316,6 +322,11 @@ impl Ask {
                 "source": {"path": file.path},
                 "breakpoints": (file.points.iter()).map(source_breakpoint).collect::<Vec<_>>(),
             }),
+            Self::SetFunctions(names) => {
+                let points = names.iter().map(|name| json!({"name": name}));
+                json!({"breakpoints": points.collect::<Vec<_>>()})
+            }
+            Self::SetExceptions(filters) => json!({"filters": filters}),
             Self::ConfigurationDone | Self::Threads => return None,
             Self::Frames { thread, from } => {
                 json!({"threadId": thread, "startFrame": from, "levels": FRAMES_MAX})

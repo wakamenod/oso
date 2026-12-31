@@ -11,6 +11,8 @@ use oso_core::display_map::cell::is_invisible;
 pub const WORD_BYTES_MAX: usize = 64;
 /// The most breakpoints of one file, as `oso-core` keeps of a buffer.
 pub const BREAKPOINTS_MAX: usize = 1000;
+/// The most filters for exceptions read of what an adapter can do; the rest are dropped.
+pub const FILTERS_MAX: usize = 64;
 /// The most breakpoints read of a stop; the rest are dropped.
 pub const HIT_MAX: usize = 64;
 /// The most threads read of an answer; the rest are dropped.

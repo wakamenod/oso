@@ -35,6 +35,7 @@ mod edit;
 pub use edit::MAX_CROSSINGS;
 pub use modes::FONT_LOCK;
 // Only the images host, on Unix, lists the labels and builds outlines.
+pub use debug::{STOPS_LIST, stop_rows};
 #[cfg(any(unix, windows))]
 pub use pdf_occur::{PDF_OCCUR_ANSWER, PDF_OCCUR_HISTORY};
 #[cfg(any(unix, windows))]
@@ -624,6 +625,7 @@ mod tests {
         "debug-set-condition",
         "debug-list-breakpoints",
         "debug-delete-breakpoint",
+        "debug-stop-at",
         "debug-show-window",
         "debug-visit",
         "debug-up",

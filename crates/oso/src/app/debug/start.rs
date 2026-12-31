@@ -474,12 +474,13 @@ impl App {
             ..
         } = ready;
         unused.extend(starting.test.and_then(|test| test.note));
+        let is_rust = rust.is_some();
         let rust = rust.and_then(|found| {
             let why = |why| unused.push(format!("Rust's values are shown as raw parts: {why}."));
             found.map_err(why).ok()
         });
         let by = (&*adapter, chosen);
-        self.start_debug_session(starting.trust, named, (program, rust), by, &unused);
+        self.start_debug_session(starting.trust, named, (program, rust, is_rust), by, &unused);
     }
 
     /// Gives a start up whose question was left with `C-g`, whose build was let go, or whose project is
