@@ -8,6 +8,7 @@ use oso_core::editor::{RunPlace, RunText};
 use proptest::prelude::*;
 
 use super::{Results, TestTool};
+use crate::app::shell_command::text::Decoder;
 
 const WROTE: &str = include_str!("dune.txt");
 
@@ -207,6 +208,27 @@ fn each_failures_place_is_one_of_the_outputs() {
         seen += 1;
     }
     assert_eq!(seen, 10);
+}
+
+/// A dune on Windows may end its lines with `\r\n`. A run's decoder takes the `\r` out before anything reads the
+/// output, wherever a piece ends, and the results are the same without it too.
+#[test]
+fn lines_that_end_as_on_windows_are_read_as_any() {
+    assert!(!WROTE.contains('\r'), "the fixture's own lines");
+    for part in WROTE.split("### ").filter(|part| !part.is_empty()) {
+        let (head, plain) = part.split_once('\n').unwrap();
+        let crlf = plain.replace('\n', "\r\n");
+        for size in [1, 7, crlf.len()] {
+            let mut decoder = Decoder::default();
+            let mut decoded = String::new();
+            for piece in crlf.as_bytes().chunks(size) {
+                decoded.push_str(&decoder.feed(piece));
+            }
+            decoded.push_str(&decoder.finish());
+            assert_eq!(decoded, plain, "{head}, {size} at a time");
+        }
+        assert_eq!(read(&crlf), read(plain), "{head}");
+    }
 }
 
 /// A warning in what was built for the tests says nothing of them, and no count is too large.
