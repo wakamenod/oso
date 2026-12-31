@@ -393,6 +393,8 @@ fn sourcekit_lsp() -> Entry {
         xcode: true,
         // It builds a module again only once told that a file of it changed.
         watches: true,
+        // Seen (ADR 0379, step 5b).
+        snippets: true,
         ..entry(
             "sourcekit-lsp",
             &[Mode::Swift, Mode::ObjectiveC],
@@ -415,6 +417,8 @@ fn phpantom_lsp() -> Entry {
         // An error on each variable that may be missing, as in `{{ $a ?? 'b' }}` or an `@isset`: a
         // template's come from outside it.
         leaves_out: vec![(Mode::Blade, vec!["unknown_variable".into()])],
+        // Seen (ADR 0379, step 5b).
+        snippets: true,
         ..entry("phpantom_lsp", &[Mode::Php, Mode::Blade], &["phpantom_lsp"])
     }
 }

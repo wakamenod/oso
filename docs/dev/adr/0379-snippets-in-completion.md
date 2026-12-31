@@ -1,6 +1,6 @@
 # 0379. Snippets in completion
 
-- Status: Accepted (the author, 2026-12-30). Steps 1 to 4 and 5a are built.
+- Status: Accepted (the author, 2026-12-30). Steps 1 to 4, 5a and 5b are built.
 - Date: 2026-12-30
 
 ## Context
@@ -239,3 +239,29 @@ rust-analyzer 1.96.0 and gopls 0.24.0 were each started once on made-up files, w
   Off the first row its preview is drawn over the value. With stops to fill in it shows none, and a key other than `TAB`, `RET` and
   `M-RET` leaves the text as it was typed.
 - **Its lines** are indented as the line the value starts in.
+
+### Step 5b: Swift, Objective-C and PHP (2026-12-31)
+
+The servers were again started on made-up files with the network closed: sourcekit-lsp (Xcode's), which hands Objective-C to its clangd, and phpantom_lsp 1.1.0.
+Both are told of snippets now. What they send:
+
+| | Swift | PHP |
+|---|---|---|
+| A call | `add(price: ${1:Int}, count: ${2:Int})` | `add(${1:\$price}, ${2:\$count})$0`, those that must be given |
+| Before a `(` | the whole call, so oso puts in the name alone | the name alone |
+| Where a function is wanted | `twice(x:)` | a call |
+| A closure | `mapAll(${1:{ ${2:Int} in ${3:Int} \}})` | none seen |
+| A block | `if`, `for`, `guard` and `switch`, as keywords | none |
+| A method to write | with a body of `${1:code}`, not indented | with an empty body, and an attribute's line above it |
+
+- **A closure** is a stop, and its parts are stops in it. Typing over it whole drops them.
+- **A function of PHP's own** has its arguments too, `str_replace($search, $replace, $subject)`, but not in the first list that names it: from that one
+  it goes in as `str_replace()` with the cursor after it.
+- **Blade's templates** have PHP's server, so a call in `{{ }}` is filled in as in PHP. After the last argument the cursor is after the `)`, and the `}}` stays.
+- **Objective-C** gets functions and templates as C does. A message goes in with all its parts, `addPrice:${1:(int)} count:${2:(int)}`.
+  The first trial saw only its first word, probably because it asked before the server had read the file.
+
+### Python stays without (the author, 2026-12-31)
+
+ty 1.5.0 can send `len($0)`, with a setting. It does so for a function that takes nothing too, and where only the name is wanted, so the author chose the
+name alone, as before.

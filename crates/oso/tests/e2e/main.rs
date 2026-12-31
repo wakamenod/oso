@@ -135,6 +135,8 @@ mod sessions;
 mod sessions_tree;
 mod shell_command;
 mod smerge;
+#[cfg(unix)]
+mod snippets;
 mod space_add_dir;
 mod space_close;
 mod space_delete;
