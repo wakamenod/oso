@@ -3566,7 +3566,7 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   Then it unpacks the zip afresh and smoke-runs it (`app-bundle.sh smoke`,
   ADR 0205, amendment of 2026-12-12): every library each Mach-O names must be
   the system's or a file in the app, and `oso --help`, `oso shell-integration
-  zsh`, and the view helper, the session host and the device helper with no channel, run under `env -i` with a scratch
+  zsh`, and the view helper, the session host and, in a dist that holds it, the device helper with no channel, run under `env -i` with a scratch
   HOME, OSO_STATE_DIR, XDG_CONFIG_HOME, CLAUDE_CONFIG_DIR and TMPDIR, no input,
   descriptor 3 closed and a 30 s limit, so no run sees the builder's home,
   settings or environment, and none may write there. The scratch

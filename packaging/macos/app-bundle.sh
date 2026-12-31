@@ -13,6 +13,9 @@
 #       SESSION_HOST as Contents/MacOS/oso-session-host, a native session's host (ADR 0312), and
 #       DEVICE_HELPER as Contents/MacOS/oso-device-helper, which gets a simulator's live picture
 #       (ADR 0357).
+#   app-bundle.sh dist-parts APP
+#       For `just dist`, once APP holds its mark and before it is signed: takes the device helper
+#       out again while dist_device_helper, below, says no. Any APP with no mark keeps it.
 #   app-bundle.sh sign APP IDENTITY none|secure
 #       Signs APP's view helper, session host and device helper, then APP as a whole, with
 #       IDENTITY (`-` for ad hoc), the hardened runtime and no entitlements; with a secure
@@ -68,6 +71,11 @@ view_helper=Contents/MacOS/oso-view-helper
 session_host=Contents/MacOS/oso-session-host
 # The device helper (ADR 0357): the same.
 device_helper=Contents/MacOS/oso-device-helper
+# Whether a dist holds the device helper: `no` for the one dist that brings the updater which
+# takes it (ADR 0212, the bridge), `yes` from the next one. Only a bundle with the dist mark
+# asks: any other always holds it. `sign`, `check` and `smoke` hold a dist to exactly this, so a
+# dist is built and published from checkouts that say the same.
+dist_device_helper=no
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 root=$(cd "$here/../.." && pwd)
 
@@ -128,6 +136,24 @@ assemble() {
     rm -rf "$set"
 }
 
+# Whether `app` must hold the device helper; if not, it must hold nothing in its place.
+wants_device_helper() {
+    [ ! -e "$1/Contents/Resources/distribution" ] || [ "$dist_device_helper" = yes ]
+}
+
+# Fails if `app`, a dist that must hold no device helper, has something in its place.
+no_device_helper() {
+    [ ! -e "$1/$device_helper" ] && [ ! -L "$1/$device_helper" ] \
+        || die "$1 has a device helper, which a dist must not hold yet (dist_device_helper)"
+}
+
+dist_parts() {
+    local app=$1
+    [ -f "$app/Contents/Resources/distribution" ] || die "$app is not marked as a dist"
+    [ -f "$app/$device_helper" ] || die "$app has no device helper"
+    wants_device_helper "$app" || rm "$app/$device_helper"
+}
+
 kind() {
     local details
     details=$(codesign --display --verbose=2 "$1" 2>&1)
@@ -177,6 +203,7 @@ sign_session_host() {
 sign_device_helper() {
     local app=$1 identity=$2 stamp
     stamp=$(stamp_of "$3")
+    wants_device_helper "$app" || { no_device_helper "$app"; return; }
     [ -f "$app/$device_helper" ] || die "$app has no device helper"
     xattr -c "$app/$device_helper"
     sign_as "$app/$device_helper" "$id.device-helper" "$identity" "$stamp"
@@ -223,6 +250,7 @@ check_session_host() {
 
 check_device_helper() {
     local app=$1
+    wants_device_helper "$app" || { no_device_helper "$app"; return; }
     [ -f "$app/$device_helper" ] || die "$app has no device helper"
     codesign --verify --strict "$app/$device_helper" 2>/dev/null \
         || die "$app/$device_helper does not verify"
@@ -269,18 +297,19 @@ check_zip() {
         "entries, which would land as files in the sealed app, such as $(head -n 1 <<< "$bad")"
 }
 
-# What a dist's oso.app holds besides what its Mach-Os name: oso, the view helper (ADR 0231),
-# the session host (ADR 0312), the device helper (ADR 0357), the browser's two helper apps, the
-# CEF framework's library and its sandbox, which oso and the helpers open (ADR 0206), and what
-# oso reads from Contents/Resources. Other files of the framework are CEF's to name: Chromium
-# reports their lack only when the browser starts.
+# What the dist `app` holds besides what its Mach-Os name: oso, the view helper (ADR 0231), the
+# session host (ADR 0312), the device helper (ADR 0357) if it is to hold one, the browser's two
+# helper apps, the CEF framework's library and its sandbox, which oso and the helpers open (ADR
+# 0206), and what oso reads from Contents/Resources. Other files of the framework are CEF's to
+# name: Chromium reports their lack only when the browser starts.
 smoke_needs() {
-    local frameworks=Contents/Frameworks name
+    local app=$1 frameworks=Contents/Frameworks name
     local cef="$frameworks/Chromium Embedded Framework.framework"
     printf '%s\n' Contents/Info.plist Contents/MacOS/oso "$view_helper" "$session_host" \
-        "$device_helper" Contents/Resources/oso.icns Contents/Resources/cef-version \
+        Contents/Resources/oso.icns Contents/Resources/cef-version \
         Contents/Resources/cef-source Contents/Resources/distribution \
         "$cef/Chromium Embedded Framework" "$cef/Libraries/libcef_sandbox.dylib"
+    if wants_device_helper "$app"; then printf '%s\n' "$device_helper"; fi
     for name in "oso Helper" "oso Helper (Renderer)"; do
         printf '%s\n' "$frameworks/$name.app/Contents/Info.plist" \
             "$frameworks/$name.app/Contents/MacOS/$name"
@@ -461,10 +490,12 @@ smoke_runs() {
     [ "$status" = 2 ] && [ "$timed_out" = 0 ] \
         || run_failed "oso-session-host with no channel" "$status" "$scratch"
     # The device helper the same: with no channel, status 2, before it loads a framework.
-    status=0
-    run_scratch "$scratch" "$limit" "$app/$device_helper" || status=$?
-    [ "$status" = 2 ] && [ "$timed_out" = 0 ] \
-        || run_failed "oso-device-helper with no channel" "$status" "$scratch"
+    if wants_device_helper "$app"; then
+        status=0
+        run_scratch "$scratch" "$limit" "$app/$device_helper" || status=$?
+        [ "$status" = 2 ] && [ "$timed_out" = 0 ] \
+            || run_failed "oso-device-helper with no channel" "$status" "$scratch"
+    fi
     for dir in home state config claude tmp; do
         [ -z "$(ls -A "$scratch/$dir")" ] || die "the runs wrote into the scratch $dir" \
             "folder: $(find "$scratch/$dir" -mindepth 1 -maxdepth 1 | head -n 3)"
@@ -492,7 +523,8 @@ smoke_with() (
     app=$app_root
     while IFS= read -r need; do
         [ -f "$app/$need" ] && [ ! -L "$app/$need" ] || die "oso.app has no $need"
-    done < <(smoke_needs)
+    done < <(smoke_needs "$app")
+    wants_device_helper "$app" || no_device_helper "$app"
     smoke_links "$app"
     smoke_runs "$app" "$scratch" "$limit"
     echo "smoke: $(basename "$zip") unpacks, holds its files, finds its libraries and starts"
@@ -503,6 +535,7 @@ command=${1:-}
 case "$command:$#" in
     needs:0) needs ;;
     assemble:7) assemble "$@" ;;
+    dist-parts:1) dist_parts "$@" ;;
     sign:3) sign "$@" ;;
     sign-view-helper:3) sign_view_helper "$@" ;;
     sign-session-host:3) sign_session_host "$@" ;;

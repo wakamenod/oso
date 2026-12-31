@@ -232,8 +232,13 @@ Each its own pull request:
     list did not have `Contents/MacOS/oso-device-helper`. Now a bundle may hold it or not, as a
     session's host (ADR 0312): where it is, a file of its own and a Mach-O, with no
     entitlements, checked as `io.github.wakamenod.oso.device-helper` with the team and
-    `notarized`. A dist from before this takes no dist with the helper by itself:
-    `dist-install.sh` installs one over it. Unit tests now compare the list with the programs
+    `notarized`. A dist from before this takes no dist with the helper, so one dist, the bridge,
+    has this check and holds no helper (the author, 2026-12-31): the older ones take it, and it
+    takes the next. `dist_device_helper` in `app-bundle.sh` says whether a dist holds the
+    helper; `sign`, `check` and the smoke run hold a dist to exactly that, and an install always
+    holds it. With the bridge, a device shows still pictures and takes no touches or keys. As a
+    dist looks only at the index's last line, the next one is published once every Mac has the
+    bridge. Unit tests now compare the list with the programs
     `packaging/macos` names, and put a bundle its scripts assemble and sign ad hoc through the
     check and a CEF install.
 - **Waiting:** `browser/dist/<N>/` holds `oso.app` and `waiting` (number, version, CEF,

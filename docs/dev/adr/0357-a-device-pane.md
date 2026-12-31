@@ -204,6 +204,8 @@ of step 1 stays: the frame, the keys, the questions, and `s`, which still saves 
   whose size is the device's.
 - **It is signed with the hardened runtime and no entitlement.** So the system lets it load only libraries signed by
   Apple or by oso's own team. A trial signed ad hoc loaded both frameworks so, and refused a library of another's.
+- **One dist holds no helper** (the author, 2026-12-31), as the dists before it refuse one that does
+  ([ADR 0212](0212-a-dist-updates-itself.md), "Fixed 2026-12-31"). There a device shows still pictures.
 - **It has no sandbox as tight as the view helper's,** as it must reach CoreSimulator's service. This is the step's
   main risk. What it is given is small: the UDID, the Xcode's path, the shared memory and its channel.
 - **It ends when its channel closes,** so it does not outlive oso.

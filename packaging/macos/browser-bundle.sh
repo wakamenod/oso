@@ -603,7 +603,9 @@ check() {
     local framework=$frameworks/$framework_name
     # Only the Mach-Os signed here, each checked below: nothing else of CEF's runs unchecked.
     local signed=("$app/Contents/MacOS/oso" "$app/Contents/MacOS/oso-view-helper"
-        "$app/Contents/MacOS/oso-session-host" "$app/Contents/MacOS/oso-device-helper")
+        "$app/Contents/MacOS/oso-session-host")
+    # Whether it must be there is app-bundle.sh's to say: a dist may hold none.
+    [ ! -e "$app/Contents/MacOS/oso-device-helper" ] || signed+=("$app/Contents/MacOS/oso-device-helper")
     for name in "${helpers[@]}"; do
         signed+=("$frameworks/$name.app/Contents/MacOS/$name")
     done
