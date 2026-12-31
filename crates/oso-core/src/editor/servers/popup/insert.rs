@@ -37,6 +37,8 @@ pub(super) struct Insert {
     pub(super) kind: CompletionPopupKind,
     /// Its lines go in as they are.
     pub(super) as_is: bool,
+    /// It is a snippet of the person's own (ADR 0383).
+    pub(super) own: bool,
     pub(super) range: Option<(usize, usize)>,
 }
 
@@ -230,7 +232,8 @@ impl Editor {
             !fills_at(&insert.stops, ranges.len())
                 || ranges.iter().any(|range| self.nests_too_deep(range))
         };
-        if own.value.is_some() {
+        // Of the person's own no name is part of the text (ADR 0383).
+        if own.value.is_some() || insert.own {
             return (&insert.text, insert.fills() && !too_many());
         }
         let alone = (part == Part::Name && insert.has_name())
@@ -387,6 +390,8 @@ impl Editor {
     }
 }
 
+#[cfg(test)]
+mod own_tests;
 #[cfg(test)]
 mod several_tests;
 #[cfg(test)]

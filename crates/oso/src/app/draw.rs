@@ -1845,6 +1845,7 @@ mod tests {
             stops: Box::default(),
             kind: Default::default(),
             as_is: true,
+            own: false,
             range: None,
             extra: Vec::new(),
         };

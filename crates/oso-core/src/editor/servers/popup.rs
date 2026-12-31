@@ -32,6 +32,7 @@ use std::sync::Arc;
 use crate::buffer::{Buffer, BufferId};
 use crate::complete::{Candidate, Candidates};
 use crate::frame::{Anchor, FloatRegions, at_px};
+use crate::rope::Rope;
 use crate::selection::{OffsetEdit, follow_sorted};
 use crate::sum_tree::Bias;
 use crate::window::{Screen, WindowId};
@@ -87,6 +88,9 @@ pub struct CompletionPopupItem {
     pub kind: CompletionPopupKind,
     /// Whether the lines of `text` go in as they are, not with the indentation of where it goes.
     pub as_is: bool,
+    /// Whether it is a snippet of the person's own, not a server's (ADR 0383): it leads the list where its
+    /// word starts with what is typed, and is never resolved.
+    pub own: bool,
     pub range: Option<Range<usize>>,
     /// Its edits besides its own, in the same text, such as an added `use` line (step 9b).
     pub extra: Vec<(Range<usize>, Box<str>)>,
@@ -216,7 +220,7 @@ impl Editor {
     /// itself, or `None` for a stale answer, which says nothing.
     pub fn open_completion_popup(
         &mut self,
-        answer: CompletionPopupAnswer,
+        mut answer: CompletionPopupAnswer,
     ) -> Result<(), Option<&'static str>> {
         let was_open = self.servers.popup.is_some();
         self.close_completion_popup();
@@ -229,6 +233,9 @@ impl Editor {
             || cursor != answer.at.offset
             || self.prompt().is_some()
             || buffer.is_secret();
+        if !stale && names_a_member(buffer.text(), cursor) {
+            answer.items.retain(|item| !item.own);
+        }
         if stale || answer.items.is_empty() {
             self.free_on_the_worker(Box::new(answer.items));
             return Err((!stale).then_some("No completions"));
@@ -248,11 +255,11 @@ impl Editor {
         // has nothing to complete.
         let sole_exact = popup.matched.len() == 1
             && popup.matched.get(0).is_some_and(|only| only.text() == word);
-        // `C-M-i` still puts in what a snippet has after its name (ADR 0379).
-        let more = invoked
-            && (popup.matched.item_at(0))
-                .and_then(|item| popup.inserts.get(item))
-                .is_some_and(Insert::has_more);
+        // `C-M-i` still puts in what a snippet has after its name (ADR 0379), and the list opens over the
+        // whole word of the person's own (ADR 0383).
+        let more = (popup.matched.item_at(0))
+            .and_then(|item| popup.inserts.get(item))
+            .is_some_and(|insert| insert.own || (invoked && insert.has_more()));
         if !was_open && sole_exact && !more {
             self.free_on_the_worker(Box::new(popup));
             return Err(Some("Sole match"));
@@ -422,6 +429,14 @@ impl Editor {
     }
 }
 
+/// Whether the word before `cursor` names a member of what is before it, `a.b`, `A::b` or `a->b`, where
+/// no snippet of the person's own belongs (ADR 0383).
+fn names_a_member(text: &Rope, cursor: usize) -> bool {
+    let start = word_start(text, cursor);
+    let before = text_of(text, start.saturating_sub(2)..start);
+    before.ends_with('.') || before.ends_with("::") || before.ends_with("->")
+}
+
 /// The ranges of `answer`'s items in `buffer`'s text now, each kept only on the line of
 /// `cursor`, around it and near it.
 type Spans = Vec<Option<(usize, usize)>>;
@@ -448,15 +463,19 @@ fn ranges_now(buffer: &Buffer, cursor: usize, answer: &CompletionPopupAnswer) ->
     ranges
 }
 
-/// Puts the items `history` holds for `mode` first in `popup`'s matches (ADR 0295).
+/// Puts the items `history` holds for `mode` first in `popup`'s matches (ADR 0295), and before them the
+/// person's own snippets that start with the word (ADR 0383).
 fn chosen_first(popup: &mut CompletionPopup, history: &mut CompletionHistories, mode: &str) {
-    let Some(scores) = history.scores(mode) else {
-        return;
-    };
-    let shown = &popup.shown;
+    if let Some(scores) = history.scores(mode) {
+        let shown = &popup.shown;
+        popup
+            .matched
+            .chosen_first(|item| scores.get(shown.get(item)?.text()).copied());
+    }
+    let inserts = &popup.inserts;
     popup
         .matched
-        .chosen_first(|item| scores.get(shown.get(item)?.text()).copied());
+        .own_first(|item| inserts.get(item).is_some_and(|insert| insert.own));
 }
 
 /// The popup over `answer` in `buffer`, shown by the window `window` with its primary cursor at
@@ -500,9 +519,12 @@ fn popup_of(
             stops: item.stops,
             kind: item.kind,
             as_is: item.as_is,
+            own: item.own,
             range: range.map(|(start, end)| (place(start), place(end))),
         });
-        extras_at.push((!item.extra.is_empty()).then_some((answer.revision, item.extra)));
+        // The person's own has none, which is known: no server is asked.
+        let known = item.own || !item.extra.is_empty();
+        extras_at.push(known.then_some((answer.revision, item.extra)));
     }
     let (ident, start) = (place(ident), place(start));
     CompletionPopup {

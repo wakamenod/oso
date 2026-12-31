@@ -1,6 +1,6 @@
 # 0379. Snippets in completion
 
-- Status: Accepted (the author, 2026-12-30). Steps 1 to 5 are built.
+- Status: Accepted (the author, 2026-12-30), amended by 0383. Steps 1 to 5 are built.
 - Date: 2026-12-30
 
 ## Context

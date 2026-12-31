@@ -1,6 +1,6 @@
 # 0236. The completion popup's first row takes `RET`
 
-- Status: Accepted, amended by 0238 and 0379
+- Status: Accepted, amended by 0238, 0379 and 0383
 - Date: 2026-12-06
 
 ## Context

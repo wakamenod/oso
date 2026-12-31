@@ -5280,6 +5280,7 @@ pub oso_core::editor::CompletionPopupItem::extra: alloc::vec::Vec<(core::ops::ra
 pub oso_core::editor::CompletionPopupItem::filter: core::option::Option<alloc::boxed::Box<str>>
 pub oso_core::editor::CompletionPopupItem::kind: oso_core::editor::CompletionPopupKind
 pub oso_core::editor::CompletionPopupItem::label: alloc::boxed::Box<str>
+pub oso_core::editor::CompletionPopupItem::own: bool
 pub oso_core::editor::CompletionPopupItem::range: core::option::Option<core::ops::range::Range<usize>>
 pub oso_core::editor::CompletionPopupItem::stops: alloc::boxed::Box<[alloc::vec::Vec<core::ops::range::Range<usize>>]>
 pub oso_core::editor::CompletionPopupItem::text: alloc::boxed::Box<str>

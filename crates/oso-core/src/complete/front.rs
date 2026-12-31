@@ -64,6 +64,32 @@ impl Candidates {
         self.exact = exact_in(&self.items, &self.matches, input);
     }
 
+    /// Puts the matches that `own` says are the person's own and that start with the input ahead of the
+    /// rest, both as they show; an exact match of the input still shows before one that is not (ADR
+    /// 0383). Nothing changes while nothing is typed. Call it after [`Candidates::chosen_first`].
+    pub(crate) fn own_first(&mut self, own: impl Fn(usize) -> bool) {
+        debug_assert!(self.given_order, "for a list in the order given");
+        let Some(input) = self.input.as_deref().filter(|input| !input.is_empty()) else {
+            return;
+        };
+        if !self.matches.iter().any(|&index| own(index as usize)) {
+            return;
+        }
+        let mut order: Vec<u32> = self.matches.to_vec();
+        order.sort_by_key(|&index| {
+            let text = self.items[index as usize].text();
+            (
+                text != input,
+                !(own(index as usize) && text.starts_with(input)),
+            )
+        });
+        if order.iter().eq(self.matches.iter()) {
+            return;
+        }
+        self.matches = order.into();
+        self.exact = exact_in(&self.items, &self.matches, Some(input));
+    }
+
     /// Moves the `rows` rows shown `by` rows, down the list for a positive `by`, no further than
     /// its first and last rows, and keeps the selection among them, as point stays in a
     /// window's view: for the wheel over the popup (ADR 0269). Whether they moved.

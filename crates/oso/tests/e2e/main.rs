@@ -98,6 +98,8 @@ mod org_conceal;
 mod org_cycle;
 mod org_indent;
 mod org_modern;
+#[cfg(unix)]
+mod own_snippets;
 mod pdfs;
 #[cfg(unix)]
 mod php;

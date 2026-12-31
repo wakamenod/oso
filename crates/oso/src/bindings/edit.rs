@@ -14,6 +14,8 @@ pub const BINDINGS: &[(&str, &str)] = &[
     ("<delete>", "delete-char"),
     // Option-Space: `SPC` stays half-width with a Japanese input source (ADR 0069).
     ("s-SPC", "insert-full-width-space"),
+    // In every buffer, as the person's own snippets need no server (ADR 0383).
+    ("C-M-i", "completion-at-point"),
     ("C-z", "undo"),
     ("C-M-z", "undo-redo"),
 ];

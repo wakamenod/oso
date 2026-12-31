@@ -27,6 +27,7 @@ mod hints;
 pub(in crate::app) mod hover;
 mod importing;
 mod onward;
+mod own;
 mod places;
 mod recipes;
 mod rename;
@@ -78,6 +79,8 @@ pub(super) struct Servers {
     xrefs: xrefs::Lists,
     /// The `M-.` that may go on to an implementation (ADR 0365).
     onward: onward::Onward,
+    /// The person's own snippets in force (ADR 0383).
+    own: crate::config::OwnSnippets,
     /// Where the person's typing asks for completions once it has rested, and when (step 9b).
     typing_rest: Option<(oso_core::editor::AskAt, std::time::Instant)>,
     /// Where a trigger character asked by itself and which, until an empty or failed answer

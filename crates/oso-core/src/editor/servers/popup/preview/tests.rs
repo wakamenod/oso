@@ -49,6 +49,7 @@ fn item(label: &str, range: Option<Range<usize>>) -> CompletionPopupItem {
         stops: Box::default(),
         kind: Default::default(),
         as_is: true,
+        own: false,
         range,
         extra: Vec::new(),
     }

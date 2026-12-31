@@ -33,6 +33,7 @@ fn item(label: &str, extra: Vec<(Range<usize>, Box<str>)>) -> CompletionPopupIte
         stops: Box::default(),
         kind: Default::default(),
         as_is: true,
+        own: false,
         range: None,
         extra,
     }

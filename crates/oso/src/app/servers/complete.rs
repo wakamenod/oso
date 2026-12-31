@@ -79,7 +79,7 @@ impl App {
             items,
             incomplete,
         } = completions;
-        let items = items
+        let mut items: Vec<CompletionPopupItem> = items
             .into_iter()
             .map(|item| {
                 // The kind's word and the detail's first line, at most what a row shows; the
@@ -102,6 +102,7 @@ impl App {
                         _ => CompletionPopupKind::Other,
                     },
                     as_is: item.as_is,
+                    own: false,
                     range: item.range,
                     extra: (item.extra.into_iter())
                         .map(|(range, text)| (range, text.into()))
@@ -109,6 +110,9 @@ impl App {
                 }
             })
             .collect();
+        if !asker.is_an_agent_s() {
+            items.extend(self.own_items(asked));
+        }
         // Where it was asked: the editor judges the answer against it too.
         let answer = CompletionPopupAnswer {
             serial: asker.serial(),
@@ -149,10 +153,18 @@ impl App {
     fn typed(&mut self, at: AskAt) {
         self.servers.typing_rest = None;
         self.servers.trigger_again = None;
-        let Some(index) = self.completing_server(at.buffer) else {
+        let index = self.completing_server(at.buffer);
+        if index.is_none() && !self.own_opens_by_itself(at.buffer) {
+            return;
+        }
+        let Some(typed) = self.editor.completion_typed(at) else {
             return;
         };
-        let Some(typed) = self.editor.completion_typed(at) else {
+        let Some(index) = index else {
+            // The person's own snippets alone (ADR 0383): an open list narrows by itself.
+            if self.editor.completion_popup().is_none() && typed.word_clusters >= PREFIX {
+                self.servers.typing_rest = Some((at, Instant::now() + REST));
+            }
             return;
         };
         let triggers = (self.servers.running[index].completing.as_ref())
@@ -192,8 +204,13 @@ impl App {
         let moved = self.editor.ask_at() != at
             || self.editor.prompt().is_some()
             || self.editor.completion_popup().is_some();
-        if let (false, Some(index)) = (moved, self.completing_server(at.buffer)) {
-            self.ask_completions(index, at, Invoked::Invoked);
+        if moved {
+            return;
+        }
+        match self.completing_server(at.buffer) {
+            Some(index) => self.ask_completions(index, at, Invoked::Invoked),
+            None if self.own_opens_by_itself(at.buffer) => _ = self.complete_own(at, true),
+            None => {}
         }
     }
 
@@ -202,15 +219,18 @@ impl App {
         self.servers.typing_rest.map(|(_, due)| due)
     }
 
-    /// `taken`'s ask failed: a trigger character's asks once more while nothing moved. Says
-    /// whether it did.
+    /// `taken`'s ask failed: a trigger character's asks once more while nothing moved, and the person's own
+    /// snippets are still there (ADR 0383). Says whether either is so.
     pub(super) fn trigger_failed(
         &mut self,
         index: usize,
         taken: Option<(BufferId, Asker)>,
     ) -> bool {
         taken.is_some_and(|(asked, asker)| {
-            self.still_there(asked, &asker) && self.trigger_asks_again(index, asked, &asker)
+            self.still_there(asked, &asker)
+                && (self.trigger_asks_again(index, asked, &asker)
+                    || (!asker.is_an_agent_s()
+                        && self.complete_own(asker.at(asked), asker.quiet())))
         })
     }
 
@@ -243,6 +263,10 @@ impl App {
         if shown.mode() != Mode::Dockerfile || !dockerfile::may_be_in_from(shown.text(), at.offset)
         {
             return false;
+        }
+        // The person's own send nothing out (ADR 0383).
+        if !at.agent && self.complete_own(at, quiet) {
+            return true;
         }
         if !quiet {
             (self.editor)

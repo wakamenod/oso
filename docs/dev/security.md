@@ -248,6 +248,11 @@ features beyond the browser (T11).
   channel setting starts the channel at launch, and each connection is still
   asked. The channel never saves into oso's configuration directory
   ([ADR 0108](adr/0108-the-user-configuration-file.md)).
+- A person's own snippets are the files in `snippets/` beside it, read with its checks, on its thread, at most 2,000 of 16 KiB
+  and 4 MiB in all. No file of a project is one, trusted or not. A snippet is text with places to fill in: nothing in it runs or
+  is looked up, and it goes into a buffer only when the person takes it from the list, never by an agent's ask. A program that
+  can write there, as a session's own tools can write any file of the person's, can offer them a text under a word of its choice,
+  and no more ([ADR 0383](adr/0383-a-persons-own-snippets.md)).
 - Migemo's dictionary is a file only `[search] migemo-dictionary` in the user configuration
   names, by an absolute path or `~/` and a relative one from an absolute home directory,
   never a path on another computer, as written or as the home directory makes it; nothing in a
