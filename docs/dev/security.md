@@ -3035,7 +3035,7 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     git. `worktree_list` gives at most 20 conflicted tracked files' paths, escaped, and never
     what git ignores.
   - An agent's `worktree_remove` of a worktree that holds a session of a space other than the
-    caller's own (of any space, for a caller in no space) asks the person the same way, merged or not, naming each such session, its space and
+    caller's own (of any space or none, for a caller in no space) asks the person the same way, merged or not, naming each such session, its space and
     what `y` does to it (stopped and archived, archived, or only its directory gone); one that
     starts, works, needs input, is being stopped, runs a process oso does not know or whose
     terminal is scrolled back refuses, naming it. Text in the input box of any settled terminal

@@ -160,7 +160,7 @@ impl App {
     }
 
     /// The sessions in the worktree at `path` outside space `scope`, the caller's own (for
-    /// `None`, those in any space), each with what its removal does to it.
+    /// `None`, every one), each with what its removal does to it.
     ///
     /// # Errors
     ///

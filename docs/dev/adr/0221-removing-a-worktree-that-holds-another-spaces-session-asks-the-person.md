@@ -1,6 +1,6 @@
 # 0221. Removing a worktree that holds another space's session asks the person
 
-- Status: Accepted, amended by 0222, 0248 and 0315 (as 0220); "Every caller's own space, as amended" (2026-12-03)
+- Status: Accepted, amended by 0222, 0248 and 0315 (as 0220); "Every caller's own space, as amended" (2026-12-03); "A caller in no space, as amended" (2026-12-31)
 - Date: 2026-12-03
 
 ## Context
@@ -155,3 +155,16 @@ spaces.
   sessions instead of naming them, as before.
 - `worktree_remove`'s description says a removal of a worktree that holds a session outside the
   caller's space asks the person, merged or not.
+
+## A caller in no space, as amended
+
+Amended on 2026-12-31, the author's choice of that day. Sessions in no space have nothing to do
+with each other, so one of them is no closer to such a caller than a session of a space is.
+
+- **For a caller in no space, every session in the worktree is another's,** in a space or in none:
+  the removal asks the person, naming it, "in no space" where it is in none, also one the
+  caller started itself. This replaces "those
+  in no space" under "Whose sessions are 'other'" above. A worktree the caller runs in is still
+  refused.
+- **`worktree_list` from such a caller** counts every session in a worktree but the caller's own.
+- **Unchanged:** a caller in a space, and the question and its checks.

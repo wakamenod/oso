@@ -57,9 +57,9 @@ pub(in crate::app) struct Listing {
     /// The caller's own space, whatever its part there: the only sessions a merged row of this
     /// listing makes idle (ADR 0121, "Merged work is not ready for review, as amended").
     own_space: Option<SpaceId>,
-    /// Whether a hosted session asks: its `worktree_remove` asks the person about a worktree
-    /// that holds a session outside its own space (ADR 0221).
-    hosted: bool,
+    /// The hosted session that asks, if one does: its `worktree_remove` asks the person about a
+    /// worktree that holds another session outside its own space (ADR 0221).
+    asker: Option<SessionKey>,
     /// The space whose worktrees the caller removes with no question, if the person's setting
     /// lets it (ADR 0331).
     saving: Option<SpaceId>,
@@ -382,7 +382,7 @@ impl App {
                 expected: None,
                 rows: Vec::new(),
                 scope,
-                hosted: caller.is_some(),
+                asker: caller.as_ref().map(|caller| caller.key),
                 saving: (caller.as_ref()).and_then(|caller| self.saving_space(caller).cloned()),
                 own_space,
             }),
@@ -426,10 +426,10 @@ impl App {
                     Some(space) => self.space_sessions_in(path, space),
                     None => self.sessions_in(path),
                 };
-                let (others, drafted) = if listing.hosted {
-                    let others = self.others_counted(path, listing.own_space.as_ref());
+                let (others, drafted) = if let Some(asker) = listing.asker {
+                    let others = self.others_in(listing.own_space.as_ref(), path);
                     (
-                        others,
+                        others.iter().filter(|s| s.key != asker).count(),
                         self.drafts_at(path).map_or(0, |drafts| drafts.len()),
                     )
                 } else {
