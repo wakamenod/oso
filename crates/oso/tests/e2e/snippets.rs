@@ -1,0 +1,201 @@
+//! What Swift's and PHP's servers send for a completed call, put in in the running app (ADR 0379, step
+//! 5b): labels, a closure with stops of its own, a keyword with its block, a function to write, an
+//! attribute's line added above, a call in a Blade template's echo, and a message of Objective-C.
+//!
+//! Must not depend on: a real server. The items are as the real ones sent them, from the fake one.
+
+use std::path::PathBuf;
+
+use serde_json::{Value, json};
+
+use super::config::set_mode;
+use super::harness::{App, Scratch};
+use super::lsp::{fake_as, lsp_log_with};
+use super::starts::{project, record_line};
+
+/// The app at the empty line 2 of `file`, in a trusted project whose server `name` offers `items`.
+fn offered(name: &str, (file, text): (&str, &str), items: &Value) -> (Scratch, App) {
+    let scratch = Scratch::new("snippets");
+    set_mode(scratch.path(), 0o700);
+    let rules = json!([
+        {"method": "initialize", "do": [{"reply": {"capabilities": {
+            "positionEncoding": "utf-8",
+            "textDocumentSync": {"openClose": true, "change": 2, "save": true},
+            "completionProvider": {},
+        }}}]},
+        {"method": "textDocument/completion", "do": [
+            {"reply": {"isIncomplete": false, "items": items}},
+        ]},
+        {"method": "shutdown", "do": [{"reply": null}]},
+    ]);
+    let config = fake_as(&scratch, name, &rules);
+    scratch.write(&format!("proj/{file}"), text.as_bytes());
+    let root: PathBuf = project(&scratch, "proj", &[]);
+    let record = scratch.write("conf/trusted-projects", record_line(&root).as_bytes());
+    set_mode(&record, 0o600);
+    let mut app =
+        App::start_with_file_config_and_env(&root.join(file), scratch.path(), &config, &[]);
+    app.wait_until_ready();
+    lsp_log_with(&mut app, file, "stderr: doc ", 1);
+    app.send_keys("M-< C-n TAB");
+    (scratch, app)
+}
+
+/// Sends `keys`, and waits until the lines from the second on read `lines`.
+fn reads(app: &mut App, keys: &str, lines: &[&str]) -> Value {
+    app.send_keys(keys);
+    app.wait_for(&format!("{lines:?} after {keys}"), |state| {
+        lines.iter().enumerate().all(|(at, line)| {
+            state["text"]["rows"][at + 1]
+                .as_str()
+                .is_some_and(|row| row.trim_end() == *line)
+        })
+    })
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_swift_call_has_its_labels_and_a_closure_its_own_stops() {
+    let item = |kind: u8, label: &str, filter: &str, text: &str| {
+        json!({
+            "label": label, "filterText": filter, "kind": kind,
+            "insertTextFormat": 2, "insertText": text,
+        })
+    };
+    let items = json!([
+        item(
+            2,
+            "add(price: Int, count: Int)",
+            "add(price:count:)",
+            "add(price: ${1:Int}, count: ${2:Int})",
+        ),
+        item(
+            2,
+            "mapAll(change: (Int) -> Int)",
+            "mapAll(:)",
+            "mapAll(${1:{ ${2:Int} in ${3:Int} \\}})",
+        ),
+        item(14, "if", "if", "if ${1:condition} {\n    ${0:body}\n}"),
+        item(
+            2,
+            "kind(scale: Int) -> Int",
+            "kind(scale:)",
+            "func kind(scale: Int) -> Int {\n${1:code}\n}",
+        ),
+    ]);
+    let text = "struct Cart {\n\n}\n";
+    let (_scratch, mut app) = offered("sourcekit-lsp", ("main.swift", text), &items);
+    reads(&mut app, "a d C-M-i", &["    add(price: Int, count: Int)"]);
+    let state = reads(&mut app, "1 TAB 2 )", &["    add(price: 1, count: 2)"]);
+    assert_eq!(state["cursor"]["column"], 27, "{state}");
+    // The closure is a stop, and so are its parts.
+    reads(
+        &mut app,
+        "C-a C-k TAB m a p C-M-i",
+        &["    mapAll({ Int in Int })"],
+    );
+    reads(&mut app, "TAB n TAB 5", &["    mapAll({ n in 5 })"]);
+    // Typed over whole, its parts are gone.
+    reads(
+        &mut app,
+        "C-g C-a C-k TAB m a p C-M-i",
+        &["    mapAll({ Int in Int })"],
+    );
+    let state = reads(&mut app, "f TAB", &["    mapAll(f)"]);
+    assert_eq!(state["cursor"]["column"], 13, "{state}");
+    // A keyword's block, its body the last stop.
+    reads(
+        &mut app,
+        "C-a C-k TAB i f C-M-i",
+        &["    if condition {", "        body", "    }"],
+    );
+    reads(
+        &mut app,
+        "o k TAB x",
+        &["    if ok {", "        x", "    }"],
+    );
+    // A function to write, whose body the server does not indent.
+    reads(
+        &mut app,
+        "C-/ C-/ M-< C-n C-SPC M-> C-w TAB k i n d C-M-i",
+        &[
+            "    func kind(scale: Int) -> Int {",
+            "        code",
+            "    }",
+        ],
+    );
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_php_call_has_its_arguments_and_a_method_to_write_its_attribute() {
+    let above = json!({"start": {"line": 1, "character": 0}, "end": {"line": 1, "character": 0}});
+    let items = json!([
+        {
+            "label": "add($price, $count, $gift = ...)", "filterText": "add", "kind": 2,
+            "insertTextFormat": 2, "insertText": "add(${1:\\$price}, ${2:\\$count})$0",
+        },
+        {
+            "label": "str_replace", "filterText": "str_replace", "kind": 3,
+            "insertTextFormat": 2, "insertText": "str_replace()$0",
+        },
+        {
+            "label": "kind(int $scale): int", "filterText": "kind", "kind": 2, "insertTextFormat": 2,
+            "insertText": "public function kind(int \\$scale): int\n{\n    $0\n}",
+            "additionalTextEdits": [{"range": above, "newText": "    #[\\Override]\n"}],
+        },
+    ]);
+    let text = "<?php class Box {\n\n}\n";
+    let (_scratch, mut app) = offered("phpantom_lsp", ("main.php", text), &items);
+    reads(&mut app, "a d C-M-i", &["    add($price, $count)"]);
+    let state = reads(&mut app, "$ a TAB 2 )", &["    add($a, 2)"]);
+    assert_eq!(state["cursor"]["column"], 14, "{state}");
+    let state = reads(&mut app, "C-a C-k TAB s t r C-M-i", &["    str_replace()"]);
+    assert_eq!(state["cursor"]["column"], 17, "{state}");
+    let head = [
+        "    #[\\Override]",
+        "    public function kind(int $scale): int",
+        "    {",
+    ];
+    reads(&mut app, "C-a C-k TAB k i n d C-M-i", &head);
+    let whole = [&head[..], &["        x", "    }"]].concat();
+    reads(&mut app, "x", &whole);
+}
+
+/// sourcekit-lsp hands Objective-C to clangd: a message goes in with its parts, before its closer.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn an_objective_c_message_has_all_its_parts() {
+    let items = json!([{
+        "label": " addPrice:(int) count:(int)", "filterText": "addPrice:count:", "kind": 2,
+        "insertTextFormat": 2, "insertText": "addPrice:${1:(int)} count:${2:(int)}",
+    }]);
+    let (_scratch, mut app) = offered("sourcekit-lsp", ("b.m", "// A box.\n\n"), &items);
+    let parts = ["[box addPrice:(int) count:(int)]"];
+    reads(&mut app, "[ b o x SPC a d C-M-i", &parts);
+    let state = reads(&mut app, "1 TAB 2", &["[box addPrice:1 count:2]"]);
+    assert_eq!(state["cursor"]["column"], 23, "before the closer: {state}");
+    let state = reads(&mut app, "TAB ] ;", &["[box addPrice:1 count:2];"]);
+    assert_eq!(state["cursor"]["column"], 25, "{state}");
+}
+
+/// phpantom_lsp serves Blade's templates too: a call in an echo is filled in, and its closer stays.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_call_in_a_blade_echo_has_its_arguments_and_the_echo_stays_closed() {
+    let items = json!([{
+        "label": "add($price, $count, $gift = ...)", "filterText": "add", "kind": 2,
+        "insertTextFormat": 2, "insertText": "add(${1:\\$price}, ${2:\\$count})$0",
+    }]);
+    let text = "{{-- A box. --}}\n{{ $box-> }}\n";
+    let (_scratch, mut app) = offered("phpantom_lsp", ("show.blade.php", text), &items);
+    let state = reads(
+        &mut app,
+        "C-e C-b C-b C-b a d C-M-i",
+        &["{{ $box->add($price, $count) }}"],
+    );
+    assert_eq!(state["cursor"]["column"], 19, "after the first: {state}");
+    reads(&mut app, "$ a", &["{{ $box->add($a, $count) }}"]);
+    let state = reads(&mut app, "TAB 2 )", &["{{ $box->add($a, 2) }}"]);
+    assert_eq!(state["cursor"]["column"], 19, "before the closer: {state}");
+}

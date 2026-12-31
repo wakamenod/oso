@@ -686,15 +686,15 @@ goes on after it, and `C-g` leaves the word as you typed it. A click on a row pu
 the wheel over the popup scrolls its rows, and a click or a wheel turn elsewhere puts the shown
 item in first, as another key does. No popup opens when the only item is the word you typed, so
 `RET` after it breaks the line. An item that needs a `use` line adds it as it goes in; when that
-line is out of view, the echo area says which it is. In C, C++, Rust and Go, a function goes in with its
-parentheses and the names of its arguments, the first selected: type over it, `TAB` goes to the
+line is out of view, the echo area says which it is. In C, C++, Objective-C, Rust, Go, Swift, PHP and Blade, a function goes in with its
+parentheses and the names of its arguments (in Swift their labels and types), the first selected: type over it, `TAB` goes to the
 next and `S-TAB` back, and after the last one `TAB` goes past the `)`, as typing `)` does. `C-g`, or
 moving out of the call, ends that, and a name you did not type over stays as text. A thin frame is
 around each argument you have not come to yet. A function you complete in an argument brings its own
 arguments: `TAB` goes through those, then past its `)`, then on to the next one of the call around it. With the popup open over an argument typed whole,
 `TAB` goes on to the next one, and `RET` puts the row in. With several cursors, each that has the same word before it
 gets the call, and you type an argument in all of them at once; the other cursors come back at the
-end. Before a `(` that is there already, only the name goes in. `M-RET` puts in only the name of any row, and the
+end. Before a `(` that is there already, only the name goes in. In Objective-C a message goes in with all its parts, and `TAB` goes through what stands after each colon. `M-RET` puts in only the name of any row, and the
 list's last row says so; after a `&` that takes a function's address, the name goes in alone by
 itself. The list has templates too, such as `for` and `while`: their lines are indented to where
 they go. In Rust and Go some rows stand after a value, such as `match` after `cart.size.`: they take the value in, as `match cart.size { }`, and
