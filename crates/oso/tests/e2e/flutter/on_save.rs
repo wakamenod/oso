@@ -262,6 +262,15 @@ fn ended(state: &Value) -> bool {
     !modeline(state).contains("run 0:")
 }
 
+/// Lets the tests that `testing` holds end, and takes the line that says so away with a key. The state has no
+/// header while that line stands, as agents are not told it, and it goes by itself only where the window is seen,
+/// which CI's on Linux is not.
+fn let_tests_end(app: &mut App, package: &Path) {
+    fs::remove_file(package.join("testing")).expect("the mark");
+    app.wait_for("the run's end", ended);
+    app.send_keys("C-g");
+}
+
 /// Waits until the header says that the reload and the tests failed, with the file still selected.
 fn both_failed(app: &mut App) {
     let state = app.wait_for("both failures", |state| {
@@ -363,21 +372,23 @@ fn a_save_reloads_the_app_and_runs_the_tests_beside_each_other() {
     app.wait_for("the reload's failure", |state| {
         modeline(state).contains("flutter: reload failed  tests on save  run 0:")
     });
-    fs::remove_file(package.join("testing")).expect("the mark");
+    let_tests_end(&mut app, &package);
     both_failed(&mut app);
 
     fs::remove_file(package.join("broken")).expect("the mark");
+    fs::write(package.join("testing"), "").expect("the mark");
     app.send_keys("SPC C-x C-s");
     asked(&flow, 4);
     tested(&flow, 5);
+    is_reloaded(&mut app);
+    let_tests_end(&mut app, &package);
     app.wait_for("no failure", |state| {
         let line = modeline(state);
-        line.contains("flutter: macOS  tests on save  ")
-            && ended(state)
-            && !line.contains('\u{2717}')
+        line.contains("flutter: macOS  tests on save  ") && !line.contains('\u{2717}')
     });
 
-    // Here the tests, whose output is in view until the reload's log takes its window.
+    // Here the tests, whose output is in view until the reload's log takes its window. The reload's words take
+    // the place of the line that says the tests' end.
     for mark in ["broken", "testing", "held"] {
         fs::write(package.join(mark), "").expect("the mark");
     }
