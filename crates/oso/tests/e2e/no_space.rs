@@ -49,7 +49,7 @@ fn in_none(state: &Value, name: &str) -> bool {
 }
 
 /// Turns spaces on or off, from a session's terminal too, which has no key for it.
-fn spaces_go(app: &mut crate::harness::App, on: bool) {
+pub(super) fn spaces_go(app: &mut crate::harness::App, on: bool) {
     app.run_command("spaces-mode", None).unwrap();
     app.wait_for("the switch of spaces", |state| {
         state["sessions"]["spaces_on"] == on

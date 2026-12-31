@@ -27,6 +27,7 @@ use crate::app::one_line::one_line;
 use crate::channel::Connection;
 use crate::channel::picture::{Pace, Slow};
 use crate::commands::device::{LEND_ANSWER, LEND_ANSWERS, LEND_PROMPT, LEND_YES};
+use crate::sessions::identity::SessionId;
 
 /// Said as the question has no room for all it says.
 const TOO_NARROW: &str =
@@ -59,6 +60,8 @@ struct Loan {
     acts: Pace,
     /// The elements of its last look, if it may act on them.
     kept: Option<Kept>,
+    /// The session that asked for it, if that was not in front then: the device is where the session is.
+    elsewhere: Option<SessionId>,
 }
 
 /// What the person is being asked.
@@ -89,6 +92,7 @@ impl Loan {
             lent: DeviceLent::Look,
             acts: Pace::default(),
             kept: None,
+            elsewhere: None,
         }
     }
 
@@ -327,9 +331,11 @@ impl App {
         buffer: BufferId,
         device: &Device,
         to: (String, Connection),
-        lent: DeviceLent,
+        (lent, elsewhere): (DeviceLent, Option<SessionId>),
     ) {
-        self.lend_now(Loan::new(buffer, one_line(&device.name), to), lent);
+        let mut loan = Loan::new(buffer, one_line(&device.name), to);
+        loan.elsewhere = elsewhere;
+        self.lend_now(loan, lent);
     }
 
     /// Makes `loan`, for `lent`, and says so.
@@ -342,7 +348,14 @@ impl App {
         self.device_logged(&loan, row);
         self.editor.set_device_lent(loan.buffer, Some(lent));
         let (device, agent) = (&loan.device, &loan.agent);
-        let said = format!("{device} is lent to {agent}{act}: a ends the loan");
+        let place = self.device_elsewhere(loan.buffer, loan.elsewhere.as_ref());
+        let said = match place {
+            Some(place) => {
+                let way = self.way_to_spaces();
+                format!("{device} is lent to {agent}{act}, in {place}{way}")
+            }
+            None => format!("{device} is lent to {agent}{act}: a ends the loan"),
+        };
         self.editor.echo(said);
         self.devices.lending.loans.push(loan);
     }
@@ -365,7 +378,11 @@ impl App {
         let on = (self.devices.of_buffer(buffer))
             .is_some_and(|shown| shown.turned_on && matches!(shown.state, State::On(_)));
         let still = if on { STILL_ON } else { "" };
-        (self.editor).echo(format!("The loan of {} ended: {why}{still}", loan.device));
+        // The person does not see the device then, and may have several places.
+        let place = (self.device_elsewhere(buffer, loan.elsewhere.as_ref()))
+            .map_or_else(String::new, |place| format!(" in {place}"));
+        let said = format!("The loan of {}{place} ended: {why}{still}", loan.device);
+        self.editor.echo(said);
         self.request_redraw();
         true
     }

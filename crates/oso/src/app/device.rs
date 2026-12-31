@@ -31,6 +31,7 @@ use worker::{Job, Told, Worker};
 mod act;
 mod asked;
 mod asking;
+mod away;
 mod call;
 mod carried;
 mod choose;
@@ -183,17 +184,19 @@ impl App {
                 DeviceRequest::ConfirmShutDown => self.shut_device_down(),
                 DeviceRequest::ShutDownAtExit => self.devices.shut_down_at_exit = true,
                 DeviceRequest::StopWaiting => {
-                    self.devices.asking.stopped();
-                    for boot in self
-                        .devices
-                        .shown
-                        .iter()
-                        .filter_map(|shown| shown.boot.as_ref())
-                    {
-                        boot.stop();
-                    }
+                    // Only those the person sees (the author, 2026-12-31).
+                    let seen: Vec<BufferId> = (self.devices.shown.iter())
+                        .map(|shown| shown.buffer)
+                        .filter(|&buffer| self.device_seen(buffer).0)
+                        .collect();
+                    self.devices.asking.stopped(&seen);
                     for shown in &mut self.devices.shown {
-                        shown.again = false;
+                        if seen.contains(&shown.buffer) {
+                            shown.again = false;
+                            if let Some(boot) = &shown.boot {
+                                boot.stop();
+                            }
+                        }
                     }
                     self.give_simulator_up();
                 }
@@ -207,7 +210,8 @@ impl App {
         }
         self.settle_device_loans();
         self.settle_device_ask();
-        let waits = self.devices.shown.iter().any(|shown| shown.boot.is_some());
+        let waits = (self.devices.shown.iter())
+            .any(|shown| shown.boot.is_some() && self.device_seen(shown.buffer).0);
         (self.editor).set_device_waits(waits || self.waits_for_simulator());
     }
 

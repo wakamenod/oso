@@ -1101,7 +1101,7 @@ device are orange. oso cannot tell whether a field is for a password.
   the cursor is before you type a password.
 - What you type goes to no list of recent keys, keyboard macro or log.
 
-- While a device turns on, `C-g` stops waiting. The device goes on turning on; `g` looks again.
+- While a device you see turns on, `C-g` stops waiting. The device goes on turning on; `g` looks again.
 - oso asks before it shuts down a device it turned on: when you kill its buffer, and once for all of
   them when you leave oso, also those you left on before. `n` leaves them on. An exit you told to
   wait, with `w`, asks nothing and leaves them on. A device that was on already stays on, and
@@ -1110,7 +1110,8 @@ device are orange. oso cannot tell whether a field is for a password.
   about ten seconds.
 - An agent of a session in oso can ask you for a simulator, with its tool `device_ask`, to check an app it builds.
   The question waits until you go to it with `C-c C-j`. `y` shows the simulator and lends it to look, `A` to act as well, and
-  turns it on first if it is off; `C-g` then stops waiting and ends the loan. `d`
+  turns it on first if it is off; `C-g` then stops waiting and ends the loan. If the session is in another space, the simulator
+  shows there beside it, and the agent acts on it once you go there. `d`
   chooses another one and asks again, and `C-g` at the question puts it off. After `n` that session cannot ask again until you
   lend it a device yourself or oso restarts. The agent installs its app from its
   own shell. After the loan the simulator stays on: `k` in its window shuts it down.

@@ -57,6 +57,29 @@ fn place(editor: &mut Editor, buffer: BufferId, is_session: impl Fn(BufferId) ->
     editor.split_window(Way::Across, false).unwrap_or(selected)
 }
 
+/// Selects the tree's window that shows `session`, else the one that shows `lead`, the session a switch to
+/// the space shows; if none shows either, the tree's selected window shows it, as the switch would. For a
+/// device, which only macOS shows (ADR 0382).
+#[cfg(any(test, target_os = "macos"))]
+pub fn stand_at_session(editor: &mut Editor, session: Option<BufferId>, lead: Option<BufferId>) {
+    let tree = tree(editor);
+    let window = [session, lead].into_iter().flatten().find_map(|wanted| {
+        let found = tree.iter().find(|(_, shown)| *shown == wanted);
+        found.map(|(id, _)| *id)
+    });
+    if let Some(window) = window {
+        editor.select_window(window);
+    } else if let Some(shown) = lead.or(session) {
+        editor.show(shown);
+    }
+}
+
+/// Whether a window of the frame's tree shows `buffer`.
+#[cfg(any(test, target_os = "macos"))]
+pub fn shows(editor: &Editor, buffer: BufferId) -> bool {
+    tree(editor).iter().any(|&(_, shown)| shown == buffer)
+}
+
 /// The tree's windows, in the tree's order, and the buffer each shows: neither the side
 /// window, the browser area's nor a docked one.
 fn tree(editor: &Editor) -> Vec<(WindowId, BufferId)> {

@@ -184,7 +184,11 @@ impl App {
         &self,
         connection: Connection,
     ) -> Option<(AreaSide, Own)> {
-        let session = self.hosting.table().by_connection(connection)?;
+        self.session_away(self.hosting.table().by_connection(connection)?)
+    }
+
+    /// The same of `session`, whether an agent of it is connected or not.
+    pub(in crate::app) fn session_away(&self, session: &Hosted) -> Option<(AreaSide, Own)> {
         let own = if session.space.is_none() {
             Own::Plain
         } else {

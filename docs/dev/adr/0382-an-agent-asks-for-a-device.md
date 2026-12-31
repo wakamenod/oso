@@ -1,6 +1,6 @@
 # 0382. An agent asks for a device
 
-- Status: Accepted (the author, 2026-12-31). Steps 1 to 4 are built
+- Status: Accepted (the author, 2026-12-31). Steps 1 to 5 are built
 - Date: 2026-12-31
 
 ## Context
@@ -17,6 +17,7 @@ The author chose, on 2026-12-31:
   it is off, shows it and lends it. `n` refuses. An agent never opens a device without that question.
 - The device shows in the space of the agent's session, also when that space is not in front.
 - The person turns it off, as any device that oso turned on.
+- `C-g` ends the wait for a boot only if a window in front shows the device.
 - `device_ask` and `device_look` run without a question of the agent's own program.
 - `n` holds for that session the whole time, until the person lends it a device by hand.
 
@@ -173,6 +174,21 @@ with the author's leave.
 - **At the loan's end** the echo area adds, of a device that oso turned on and that is on: `It is still on: k in its window
   shuts it down`. That holds for a loan by hand too.
 
+### Step 5, as built
+
+- **The window** is chosen by `device-open`'s rule in the session's own place, from the window that shows the session, or else the
+  one that a switch there would show first. The place is put in the frame for a visit, as for the channel's `open` ([ADR
+  0292](0292-an-agents-open-and-run-go-to-its-sessions-space.md)), so the front, its cursor and what the person reads stay.
+- **A device that a window in front shows already** stays there, also for a session elsewhere.
+- **The echo area names the place** at the loan, `iPhone 17 is lent to session fix-login, in space NAME`, and at an end that comes while
+  neither the place nor the device is in front: `The loan of iPhone 17 in space NAME ended: it did not turn on`. For a session in no
+  space it says `in no space`.
+- **The agent hears** `shown: false`, that `device_look` works, and that `device_act` works once the person goes there.
+- **`C-g` with two boots,** one in front and one elsewhere, ends the wait and the loan of the one in front alone. With none in front it
+  has no boot to end and does what it else does. A boot that waits behind another hears the stop at once.
+- **Boots are still waited for one after another,** as before. If an agent's device boots elsewhere, one that the person opens
+  counts as on only once that wait is over. It starts in the system's service all the same.
+
 ## Changes to accepted ADRs
 
 Each passage stays as written. What holds now follows it, each from the step that builds it.
@@ -180,7 +196,9 @@ Each passage stays as written. What holds now follows it, each from the step tha
 - [ADR 0357](0357-a-device-pane.md), The whole, "A boot is always the person's command": or their yes to an agent's question.
   Opening a file or a project still boots nothing.
 - ADR 0357, step 1, "**`C-g` while a device boots** ends only oso's waiting", and "The 180 s limit does the same": for a device an
-  agent asked for, both also end the loan.
+  agent asked for, both also end the loan. And `C-g` ends the wait only for a device that a window in front shows (the author,
+  2026-12-31). A boot elsewhere goes on to its end or to the 180 s, and the person ends it there. That holds for a boot that the
+  person began too.
 - ADR 0357, step 7, "**`a` in a device's buffer** (`device-lend`) asks, for a device that is live": a loan that an agent asked for
   begins at the yes, before the device is live.
 - ADR 0357, step 7, "No agent can ask for a loan": an agent can, with `device_ask`. Only the person's answer makes one.

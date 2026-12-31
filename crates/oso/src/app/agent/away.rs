@@ -242,7 +242,7 @@ impl App {
 
     /// Runs `work` with `own`'s tree in the frame, then puts the front back: what `work`
     /// gives, and what was said in the echo area meanwhile, which the person does not see.
-    fn in_space_away<R>(
+    pub(in crate::app) fn in_space_away<R>(
         &mut self,
         own: Own,
         work: impl FnOnce(&mut Self) -> R,
@@ -401,6 +401,24 @@ impl App {
         ))
     }
 
+    /// The session that shows first as the person goes to the windows of `own`, which `connection`'s session
+    /// has.
+    pub(in crate::app) fn lead_in(&mut self, connection: Connection, own: Own) -> Option<BufferId> {
+        match own {
+            Own::Space(at) => self.switch_session_buffer(at),
+            // What shows it is its own row, not a space's.
+            Own::Plain => (self.hosting.table().by_connection(connection))
+                .and_then(|session| session.buffer)
+                .filter(|&id| self.editor.buffer(id).is_some()),
+        }
+    }
+
+    /// What the windows of `own` are called: `space NAME`, or those of no space.
+    #[cfg(target_os = "macos")]
+    pub(in crate::app) fn windows_called(&self, own: Own) -> String {
+        called(self.away_label(own).as_deref())
+    }
+
     /// Shows `buffer`, a file the channel opened and judged for `connection`, in the windows of
     /// `own`, which are away, beside its session and at `line`, and replies (ADR 0292).
     pub(super) fn open_in_space(
@@ -410,13 +428,7 @@ impl App {
         buffer: BufferId,
         line: Option<usize>,
     ) -> Reply {
-        let lead = match own {
-            Own::Space(at) => self.switch_session_buffer(at),
-            // What shows it is its own row, not a space's.
-            Own::Plain => (self.hosting.table().by_connection(connection))
-                .and_then(|session| session.buffer)
-                .filter(|&id| self.editor.buffer(id).is_some()),
-        };
+        let lead = self.lead_in(connection, own);
         let shown = self.in_space_away(own, |app| {
             let table = app.hosting.table();
             let is_session = |id: BufferId| table.by_buffer(id).is_some();

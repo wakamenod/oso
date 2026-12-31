@@ -239,6 +239,14 @@ impl Serving {
         while let Ok((job, handle)) = queue.try_recv() {
             self.serve(job, handle, waits);
         }
+        // One that waits behind another may be waited for no more: it hears so now, not after the other.
+        waits.retain(|(id, handle)| {
+            let stopped = handle.stopped();
+            if stopped {
+                (self.tell)(Told::Up(id.clone(), Ok(false)));
+            }
+            !stopped
+        });
     }
 
     fn serve(&mut self, job: Job, handle: Arc<Handle>, waits: &mut Waits) {

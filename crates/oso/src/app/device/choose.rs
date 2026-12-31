@@ -16,7 +16,9 @@ use super::which::{Device, DeviceId, Power};
 use super::worker::{Asked, Job};
 use crate::app::App;
 use crate::app::other_window::{ACROSS, other_or_split};
+use crate::channel::Connection;
 use crate::commands::device::{CHOOSE_COMMAND, DEVICES_LIST};
+use crate::sessions::spaces::Own;
 
 const LOOKING: &str = "Looking for devices…";
 const NONE: &str = "No simulator is installed (Xcode's settings, Components, adds one), and no Android emulator is there";
@@ -183,16 +185,28 @@ impl App {
     ///
     /// That there is no room for a window, so nothing was turned on.
     pub(super) fn open_device(&mut self, device: &Device) -> Result<(), &'static str> {
+        self.open_device_at(device, None)
+    }
+
+    /// As [`Self::open_device`], but in the windows of `away`, which are not in front, for the session of that
+    /// connection, unless a window in front shows the device already.
+    pub(super) fn open_device_at(
+        &mut self,
+        device: &Device,
+        away: Option<(Connection, Own)>,
+    ) -> Result<(), &'static str> {
         let there = (self.devices.of_id(&device.id)).map(|shown| shown.buffer);
         // The window first: with no room for one, nothing is turned on.
-        let window = match there.filter(|buffer| self.device_seen(*buffer).0) {
-            Some(_) => None,
-            None => match other_or_split(&mut self.editor, Some(ACROSS)) {
-                Ok(window) => Some(window),
-                Err(_) => return Err(NO_ROOM),
-            },
+        let seen = there.filter(|buffer| self.device_seen(*buffer).0);
+        let (window, buffer) = match (seen, away) {
+            (Some(buffer), _) => (None, buffer),
+            (None, Some(away)) => (None, self.place_device_away(away, device, there)?),
+            (None, None) => {
+                let window = other_or_split(&mut self.editor, Some(ACROSS)).map_err(|_| NO_ROOM)?;
+                let buffer = there.unwrap_or_else(|| self.add_device(device));
+                (Some(window), buffer)
+            }
         };
-        let buffer = there.unwrap_or_else(|| self.add_device(device));
         if let Some(shown) = self.devices.of_buffer(buffer) {
             shown.told_size = device.size;
         }
@@ -209,7 +223,7 @@ impl App {
     }
 
     /// Makes the buffer of `device`, which was not shown.
-    fn add_device(&mut self, device: &Device) -> BufferId {
+    pub(super) fn add_device(&mut self, device: &Device) -> BufferId {
         let (id, name) = (device.id.clone(), device.name.clone());
         let title = self.device_title(&name, &device.system);
         self.add_shown(&title, (id, name, device.system.clone()))
