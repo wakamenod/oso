@@ -293,7 +293,12 @@ impl Editor {
         if apart {
             self.begin_undo_group();
         }
-        let applied = self.apply_edits(id, &edits).map_err(Some);
+        // What is there already, with its cursor after it, leaves no step to undo.
+        let (window, buffer) = self.current();
+        let there = ranges[0].end == window.selections.primary().cursor
+            && (edits.iter()).all(|edit| text_is(buffer.text(), edit.range.clone(), edit.text));
+        let changing = if there { &[] } else { &edits[..] };
+        let applied = self.apply_edits(id, changing).map_err(Some);
         if applied.is_ok() {
             self.went_in(
                 (popup, item),

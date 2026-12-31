@@ -220,6 +220,43 @@ fn the_item_goes_in_at_each_cursor_whose_word_is_the_primary_s() {
 }
 
 #[test]
+fn an_item_typed_whole_leaves_no_step_to_undo() {
+    // At one cursor and at two, with the word typed as a step before.
+    for (typed, cursors) in [("foo", vec![3]), ("foo foo", vec![3, 7])] {
+        let mut editor = editing("", 0);
+        let id = editor.window().buffer();
+        editor.apply_edits(id, &[edit(0..0, typed)]).unwrap();
+        let cursors: Vec<_> = cursors.into_iter().map(Selection::at).collect();
+        let selections = SelectionSet::from_parts(cursors, 0).unwrap();
+        editor.current_mut().0.selections = selections.clone();
+        let items = vec![item("foo", None), item("foobar", None)];
+        editor
+            .open_completion_popup(answer(&editor, items))
+            .unwrap();
+        let before = editor.current().1.undo_mark();
+        editor.completion_popup_insert().unwrap();
+        assert!(editor.completion_popup().is_none());
+        assert_eq!(text(&editor), typed);
+        assert_eq!(editor.window().selections, selections);
+        assert_eq!(editor.current().1.undo_mark(), before, "no step");
+        editor.undo().unwrap();
+        assert_eq!(text(&editor), "", "one undo takes back the typing");
+    }
+}
+
+#[test]
+fn an_item_there_already_past_the_cursor_still_takes_it_to_its_end() {
+    let mut editor = editing("x.foo_bar", 4);
+    let items = vec![item("foo_bar", Some(2..9)), item("form", Some(2..9))];
+    editor
+        .open_completion_popup(answer(&editor, items))
+        .unwrap();
+    editor.completion_popup_insert().unwrap();
+    assert_eq!(text(&editor), "x.foo_bar");
+    assert_eq!(editor.window().selections.primary().cursor, 9);
+}
+
+#[test]
 fn the_popup_goes_under_the_word_s_start() {
     let mut editor = editing("    let x = fo", 14);
     editor
