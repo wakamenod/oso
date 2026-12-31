@@ -15,10 +15,10 @@ use crate::indent::Settings;
 
 /// The most bytes an item's text may have once its lines are indented; past it, they go in as they
 /// are. A server's text of many short lines could take much more at a deep line.
-const INDENTED_BYTES_MAX: usize = 256 << 10;
+pub(super) const INDENTED_BYTES_MAX: usize = 256 << 10;
 
 /// A snippet's stops, each its places in the text.
-type Places = Vec<Vec<Range<usize>>>;
+pub(super) type Places = Vec<Vec<Range<usize>>>;
 
 /// `text` with its lines after the first indented past `column`, in `settings`' style, and `stops`
 /// moved with it. If `later`, a blank line with a stop is left empty, as the cursor's coming there

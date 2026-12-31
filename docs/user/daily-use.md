@@ -692,8 +692,9 @@ next and `S-TAB` back, and after the last one `TAB` goes past the `)`, as typing
 moving out of the call, ends that, and a name you did not type over stays as text. A thin frame is
 around each argument you have not come to yet. A function you complete in an argument brings its own
 arguments: `TAB` goes through those, then past its `)`, then on to the next one of the call around it. With the popup open over an argument typed whole,
-`TAB` goes on to the next one, and `RET` puts the row in. Before a `(` that is there already, and
-with several cursors, only the name goes in. `M-RET` puts in only the name of any row, and the
+`TAB` goes on to the next one, and `RET` puts the row in. With several cursors, each that has the same word before it
+gets the call, and you type an argument in all of them at once; the other cursors come back at the
+end. Before a `(` that is there already, only the name goes in. `M-RET` puts in only the name of any row, and the
 list's last row says so; after a `&` that takes a function's address, the name goes in alone by
 itself. The list has templates too, such as `for` and `while`: their lines are indented to where
 they go. `snippets = false` under `[lsp.servers.clangd]` turns it off; `snippets = true` under

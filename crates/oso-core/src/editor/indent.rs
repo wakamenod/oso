@@ -26,6 +26,7 @@ use super::Editor;
 use crate::buffer::{Buffer, EditError, Mode, Replacement};
 use crate::indent::{self, Answer, Budget, Line, MAX_COLUMN, Settings, Style};
 use crate::rope::Rope;
+use crate::selection::OffsetEdit;
 use crate::sum_tree::Bias;
 
 /// The most bytes read before or after a cursor for the spaces and tabs around it, or at a
@@ -268,7 +269,7 @@ impl Editor {
     }
 
     /// The column the line of `offset` in the selected window's buffer is indented to, the buffer's
-    /// indentation settings, and whether [`Editor::indent_blank_line`] indents its lines.
+    /// indentation settings, and whether [`Editor::indent_blank_lines`] indents its lines.
     pub(in crate::editor) fn indentation_at(&self, offset: usize) -> (usize, Settings, bool) {
         let buffer = self.current().1;
         let rope = buffer.text();
@@ -279,28 +280,53 @@ impl Editor {
         (column.min(indent::MAX_COLUMN), settings, later)
     }
 
-    /// Indents the blank line the one cursor of the selected window is at the end of by its mode's
+    /// Indents each blank line a cursor of the selected window is at the end of by its mode's
     /// rules, as a typed line break would, and leaves the cursor at its end; not in a mode
-    /// [`reindenting`] leaves out, nor with `electric-indent-mode` off. Where the line starts before
-    /// `from`, it is left as it is. Says whether the text changed.
-    pub(in crate::editor) fn indent_blank_line(&mut self, from: usize) -> bool {
+    /// [`reindenting`] leaves out, nor with `electric-indent-mode` off. A line that does not start in the
+    /// one of `within`, ascending and apart, that its cursor is in is left as it is. Returns what it
+    /// changed.
+    pub(in crate::editor) fn indent_blank_lines(
+        &mut self,
+        within: &[Range<usize>],
+    ) -> Vec<OffsetEdit> {
         let (window, buffer) = self.current();
         let Some(rules) = reindenting(buffer).filter(|_| self.electric_indent) else {
-            return false;
+            return Vec::new();
         };
         let rope = buffer.text();
-        let at = window.selections.primary().cursor;
-        let row = rope.offset_to_point(at).row;
-        let start = margin(buffer.mode(), rope, row);
-        let ends = at == rope.len() || rope.byte_at(at) == Some(b'\n');
-        if !ends || start < from || start + leading(rope, start, buffer.tab_width()).0 != at {
-            return false;
+        let tabs = buffer.tab_width();
+        let blank = |at: usize| {
+            let row = rope.offset_to_point(at).row;
+            let start = margin(buffer.mode(), rope, row);
+            let ends = at == rope.len() || rope.byte_at(at) == Some(b'\n');
+            let from = within
+                .partition_point(|range| range.start <= start)
+                .checked_sub(1);
+            let inside = from.is_some_and(|index| at <= within[index].end);
+            let len = leading(rope, start, tabs).0;
+            (ends && inside && start + len == at).then_some((row, start, len))
+        };
+        let lines: Vec<(usize, usize, usize)> = (window.selections.iter())
+            .filter_map(|selection| blank(selection.cursor))
+            .collect();
+        if lines.is_empty() {
+            return Vec::new();
         }
-        let revision = buffer.revision();
-        // A buffer that takes no edit keeps its line.
-        let done = self.reindent_rows(rules, &[row], &mut Budget::new());
-        self.cursors_past_indentation(&[row]);
-        done.is_ok() && self.current().1.revision() != revision
+        let rows: Vec<usize> = lines.iter().map(|&(row, ..)| row).collect();
+        // A buffer that takes no edit keeps its lines.
+        let done = self.reindent_rows(rules, &rows, &mut Budget::new());
+        self.cursors_past_indentation(&rows);
+        if done.is_err() {
+            return Vec::new();
+        }
+        let buffer = self.current().1;
+        let rope = buffer.text();
+        let edits = lines.into_iter().map(|(row, start, old_len)| OffsetEdit {
+            start,
+            old_len,
+            new_len: leading(rope, margin(buffer.mode(), rope, row), tabs).0,
+        });
+        edits.filter(|edit| edit.new_len != edit.old_len).collect()
     }
 
     /// Moves each cursor of the selected window on one of `rows`, ascending, that is inside its

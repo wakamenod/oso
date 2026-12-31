@@ -900,6 +900,25 @@ fn a_call_goes_in_with_its_arguments_and_tab_goes_through_them() {
     app.send_keys("5 TAB TAB 2 )");
     let state = app.wait_for("both", |state| row(state) == "add(twice(5), 2)");
     assert_eq!(state["cursor"]["column"], 16, "{state}");
+    // Step 4b: at two cursors, each call has its arguments typed at once.
+    app.send_keys("C-a C-k RET M-< C-SPC C-n C-x SPC");
+    app.wait_for("two cursors", |state| state["cursor"]["count"] == 2);
+    app.send_keys("a d C-M-i");
+    let rows = |state: &Value| {
+        let rows = state["text"]["rows"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+        (rows.iter().take(2))
+            .map(|row| row.as_str().unwrap_or("").to_owned())
+            .collect::<Vec<_>>()
+    };
+    app.wait_for("both calls", |state| {
+        rows(state) == ["add(int a, int b)"; 2]
+    });
+    app.send_keys("1 TAB 2 )");
+    let state = app.wait_for("their arguments", |state| rows(state) == ["add(1, 2)"; 2]);
+    assert_eq!(state["cursor"]["count"], 2, "{state}");
 }
 
 /// Step 3 (ADR 0379): a template goes in with its lines indented, `TAB` going on to its body, and
