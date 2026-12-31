@@ -1,6 +1,6 @@
 # 0379. Snippets in completion
 
-- Status: Accepted (the author, 2026-12-30). Steps 1 to 4 are built.
+- Status: Accepted (the author, 2026-12-30). Steps 1 to 4 and 5a are built.
 - Date: 2026-12-30
 
 ## Context
@@ -217,3 +217,25 @@ Until 2b, only the stop the cursor was at showed.
 - **A copy ends alone** when no cursor is in it or an edit cuts its stops, and a mirror that an edit cuts is dropped if its stop has another.
 - **At most 16,000 places** in all copies, such as 1000 cursors in a call with 15 arguments, and at most 1000 cursors at a stop, as a window
   has. Past either, the name goes in alone. Measured at 1000 cursors: a key takes about 0.5 ms more than in plain text, and up to 2 ms at the bound; at 100, 0.03 and 0.14 ms.
+
+### Step 5a: Rust and Go (2026-12-31)
+
+rust-analyzer 1.96.0 and gopls 0.24.0 were each started once on made-up files, with the network closed, and are told of snippets now. What they send:
+
+| | rust-analyzer | gopls |
+|---|---|---|
+| A call | `add(${1:price}, ${2:count})$0` | `Add(${1:price int}, ${2:count int})` |
+| Before a `(`, or where a function is wanted | the name alone | the name alone |
+| A call that gives nothing back | with a `;` as a statement, with a `,` as a match arm | nothing added |
+| After a value | `match`, `if`, `let`, `Some(…)` and more | `for!`, `len!`, `print!` and more |
+
+- **The `;` and the `,`** go in as the server sends them (the author, 2026-12-31).
+- **An item after a value takes the value in:** after `cart.size.`, `match` puts in `match cart.size {…}`, and another of its edits takes `cart.size.`
+  away. oso knows one by that edit: it takes away text that ends right before the item's own edit, and that one is not at a line's start.
+- **With several cursors** such an item goes in only at the one the list is at (2026-12-31), as the server took the value from there. An
+  item whose other edit is elsewhere, such as an added `use` line, goes in at every cursor with the word, and that line once. Either is one step to undo.
+- **An exception to "`M-RET` puts in the name alone" (approved by the author, 2026-12-31):** such an item goes in
+  whole by `M-RET` too, and before a `(`, as its name alone would lose the value. The row under the list does not offer the name for it.
+  Off the first row its preview is drawn over the value. With stops to fill in it shows none, and a key other than `TAB`, `RET` and
+  `M-RET` leaves the text as it was typed.
+- **Its lines** are indented as the line the value starts in.

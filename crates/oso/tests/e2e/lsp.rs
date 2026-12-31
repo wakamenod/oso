@@ -1003,6 +1003,77 @@ fn a_template_goes_in_indented_and_m_ret_puts_in_a_name_alone() {
     });
 }
 
+/// ADR 0379, step 5a: rust-analyzer is told that oso takes snippets. A row after a value takes the
+/// value in, also when more was typed since, and with two cursors it goes in only at the
+/// one the list is at.
+#[cfg(unix)]
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_row_after_a_value_takes_it_in_at_the_list_s_cursor() {
+    let scratch = Scratch::new("lsp-value");
+    set_mode(scratch.path(), 0o700);
+    let range = |start: u32, end: u32| json!({"start": {"line": 0, "character": start}, "end": {"line": 0, "character": end}});
+    let rules = json!([
+        {"method": "initialize", "do": [{"reply": {"capabilities": {
+            "positionEncoding": "utf-8",
+            "textDocumentSync": {"openClose": true, "change": 2, "save": true},
+            "completionProvider": {"triggerCharacters": ["."]},
+        }}}]},
+        {"method": "textDocument/completion", "do": [{"reply": {"isIncomplete": false, "items": [
+            {
+                "label": "len",
+                "filterText": "len",
+                "kind": 2,
+                "insertTextFormat": 2,
+                "textEdit": {"newText": "len()$0", "range": range(2, 2)},
+            },
+            {
+                "label": "dbg",
+                "filterText": "dbg",
+                "kind": 15,
+                "insertTextFormat": 2,
+                "textEdit": {"newText": "dbg!(${1:c})", "range": range(2, 2)},
+                "additionalTextEdits": [{"newText": "", "range": range(0, 2)}],
+            },
+        ]}}]},
+        {"method": "shutdown", "do": [{"reply": null}]},
+    ]);
+    let config = fake_as(&scratch, "rust-analyzer", &rules);
+    let root = project(&scratch, "proj-value", &["main.rs"]);
+    scratch.write("proj-value/src/main.rs", b"\n\n");
+    let record = scratch.write("conf/trusted-projects", record_line(&root).as_bytes());
+    set_mode(&record, 0o600);
+    let file = root.join("src/main.rs");
+    let mut app = App::start_with_file_config_and_env(&file, scratch.path(), &config, &[]);
+    app.wait_until_ready();
+    lsp_log_with(&mut app, "main.rs", "stderr: doc ", 1);
+    let rows = |state: &Value| {
+        [0, 1].map(|at| {
+            state["text"]["rows"][at]
+                .as_str()
+                .unwrap_or("")
+                .trim_end()
+                .to_owned()
+        })
+    };
+    app.send_keys("c .");
+    app.wait_for("the list", |state| !state["popup"].is_null());
+    app.send_keys("d b TAB");
+    app.wait_for("the value in the row", |state| rows(state)[0] == "dbg!(c)");
+    app.send_keys("x )");
+    let state = app.wait_for("its argument", |state| rows(state)[0] == "dbg!(x)");
+    assert_eq!(state["cursor"]["column"], 7, "{state}");
+    // The list is at the cursor where the region ended: the first line's.
+    app.send_keys("C-a C-k C-n C-SPC C-p C-x SPC");
+    app.wait_for("two cursors", |state| state["cursor"]["count"] == 2);
+    app.send_keys("c .");
+    app.wait_for("the list again", |state| !state["popup"].is_null());
+    app.send_keys("d b TAB");
+    app.wait_for("the list's alone", |state| {
+        rows(state) == ["dbg!(c)", "c.db"]
+    });
+}
+
 /// Step 6 (ADR 0138, Diagnostics): a report for `main.rs`'s first version, which the fake server
 /// sends as the file opens, shows its counts in the modeline; `M-g n` and `M-g p` move to each
 /// diagnostic and wrap, and the echo area says the one at point once the cursor stays on it;
