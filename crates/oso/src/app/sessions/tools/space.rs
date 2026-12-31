@@ -367,39 +367,24 @@ impl App {
     /// only: any other is counted, not named (Q7).
     pub(super) fn space_sessions_in(&self, path: &Path, id: &SpaceId) -> Vec<String> {
         let mut named = self.sessions_in_where(path, |s| self.session_in_space(s, id));
-        let others = self.others_counted(path, Some(id));
+        let others = self.others_in(Some(id), path).len();
         if others > 0 {
             named.push(format!("{others} outside your space"));
         }
         named
     }
 
-    /// How many sessions in the worktree at `path` are outside space `id`, or in a space when
-    /// `id` is `None`, archived ones too.
-    pub(super) fn others_counted(&self, path: &Path, id: Option<&SpaceId>) -> usize {
-        self.others_in(id, path).len()
-    }
-
     /// The sessions in `path` outside space `id`, archived ones too: for `None`, a caller in no
-    /// space, those in any space.
+    /// space, every one, as none is of its space.
     pub(super) fn others_in(&self, id: Option<&SpaceId>, path: &Path) -> Vec<&Hosted> {
-        let table = self.hosting.table.all();
-        (table.iter())
-            .filter(|s| in_place(&s.directory, path) && !self.session_in(s, id))
+        let spaces = self.watch.spaces();
+        let space_of = |session: &Hosted| {
+            let at = self.space_of_session(session)?;
+            Some(&spaces.stored(at)?.id)
+        };
+        (self.hosting.table.all().iter())
+            .filter(|s| in_place(&s.directory, path) && is_other(id, space_of(s)))
             .collect()
-    }
-
-    /// Whether `session` is one of space `id`'s, or for `None` in no space.
-    fn session_in(&self, session: &Hosted, id: Option<&SpaceId>) -> bool {
-        match id {
-            Some(id) => self.session_in_space(session, id),
-            None => {
-                let spaces = self.watch.spaces();
-                (self.space_of_session(session))
-                    .and_then(|at| spaces.stored(at))
-                    .is_none()
-            }
-        }
     }
 
     /// Whether `session` is one of space `id`'s.
@@ -409,6 +394,12 @@ impl App {
             .and_then(|at| spaces.stored(at))
             .is_some_and(|stored| &stored.id == id)
     }
+}
+
+/// Whether a session of `space` is another's to a caller of space `own`: any is to a caller in no
+/// space, one in no space too.
+fn is_other(own: Option<&SpaceId>, space: Option<&SpaceId>) -> bool {
+    own.is_none() || space != own
 }
 
 /// Whether `place` is `path` or inside it, by ADR 0114's comparison of each part.
@@ -427,4 +418,20 @@ fn acting(mut caller: Caller, trusted: TrustedRoot) -> Caller {
 /// A path as the agent is told it.
 fn quoted_path(path: &Path) -> String {
     crate::sessions::tools::quoted(&path.display().to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_other;
+    use crate::sessions::spaces::SpaceId;
+
+    #[test]
+    fn a_caller_in_no_space_has_no_session_of_its_own_space() {
+        let (ours, theirs) = (SpaceId::from_random([1; 16]), SpaceId::from_random([2; 16]));
+        assert!(!is_other(Some(&ours), Some(&ours)));
+        assert!(is_other(Some(&ours), Some(&theirs)));
+        assert!(is_other(Some(&ours), None));
+        assert!(is_other(None, Some(&theirs)));
+        assert!(is_other(None, None), "asked about too");
+    }
 }

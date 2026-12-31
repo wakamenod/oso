@@ -1684,7 +1684,7 @@ repository. It removes a worktree whose branch has landed with no question. For 
 whose branch has not landed, merged into an integration branch or not, it asks you each time, whatever your configuration lets agents do
 without asking, and only your `y` removes it; `n` refuses it. It asks you the same
 way, merged or not, when a session of a space other than the agent's own is in the worktree (for
-an agent in no space, a session of any space): the question names each one and its space, and
+an agent in no space, any other session): the question names each one and its space, and
 says what `y` does to it. One that runs is stopped
 and archived, a stopped one is archived, and an archived one only loses its directory. That
 space stays open; its row of the worktree goes from `*Spaces*`, and its sessions there wait
