@@ -7,6 +7,9 @@
 //!
 //! Must not depend on: `app` or winit; the host asks for the held keys to run before each wait.
 //!
+//! What was held runs one input at a time, and the host does what each asked before the next, as with keys typed
+//! one by one: a command may only ask for its window, which the key after it is for.
+//!
 //! `C-g` drops what is held and leaves the menu open, as it does one thing at a time. If the
 //! window, its buffer, the prompts or the menu changed meanwhile, as a click changes them, what is
 //! held is dropped, as it would go somewhere else. Where one of the keys asks something, as `T`
@@ -36,6 +39,8 @@ enum What {
     /// The open menu of this name, whose first key waits.
     Menu(&'static str),
     Command(CommandId, Args),
+    /// Nothing more: the input held behind what waited runs now.
+    Over,
 }
 
 /// Input held until the project of the file that `what` is for is known, and whether it is trusted.
@@ -122,6 +127,7 @@ impl Dispatcher {
         match what {
             What::Menu(_) => self.menu_waits(editor).is_some(),
             What::Command(..) => editor.run_place_looked_for(editor.tiled().0.buffer()),
+            What::Over => false,
         }
     }
 
@@ -130,50 +136,63 @@ impl Dispatcher {
         self.project_wait.is_some()
     }
 
-    /// Runs the keys held once the project is known, or known to be none. Returns what the
-    /// host should do.
-    pub fn run_held_for_project(&mut self, editor: &mut Editor) -> Effects {
-        let Some(wait) = &self.project_wait else {
-            return Effects::default();
-        };
+    /// Runs the next of what is held once the project is known, or known to be none: the command, or one input.
+    /// Returns what the host should do before it asks for the next, or `None` if nothing may run now.
+    pub fn run_held_for_project(&mut self, editor: &mut Editor) -> Option<Effects> {
+        let wait = self.project_wait.as_ref()?;
         let what = wait.what;
-        let here = wait.place == Place::of(editor)
-            && match what {
-                What::Menu(menu) => self.menu_name() == Some(menu),
-                What::Command(..) => true,
-            };
-        if here && self.still_waits(editor, what) {
-            return Effects::default();
-        }
-        let Some(wait) = self.project_wait.take() else {
-            return Effects::default();
+        let same = wait.place == Place::of(editor);
+        let dropped = match what {
+            What::Menu(menu) if !same || self.menu_name() != Some(menu) => Some(format!(
+                "The {menu} menu's keys were dropped: the window changed"
+            )),
+            What::Command(..) if !same => Some(WENT_ON.to_owned()),
+            _ => None,
         };
-        if !here {
-            editor.message(match what {
-                What::Menu(menu) => {
-                    format!("The {menu} menu's keys were dropped: the window changed")
-                }
-                What::Command(..) => WENT_ON.to_owned(),
-            });
-            return Effects {
+        if dropped.is_none() && self.still_waits(editor, what) {
+            return None;
+        }
+        let mut wait = self.project_wait.take()?;
+        if let Some(said) = dropped {
+            editor.message(said);
+            return Some(Effects {
                 redraw: true,
                 ..Effects::default()
-            };
-        }
-        let mut effects = Effects::default();
-        if let What::Command(id, args) = what {
-            effects = self.as_input(editor, |this, editor| {
-                let ran = this.run_or_read(editor, id, args, Invocation::default()).0;
-                ran.union(this.after_prompts(editor))
             });
         }
-        for input in wait.held {
+        let effects = if let What::Command(id, args) = what {
+            self.as_input(editor, |this, editor| {
+                let ran = this.run_or_read(editor, id, args, Invocation::default()).0;
+                ran.union(this.after_prompts(editor))
+            })
+        } else {
+            let input = wait.held.pop_front()?;
             if asking(editor) {
                 editor.prompt_says("what was typed before this question was dropped");
-                break;
+                return Some(Effects {
+                    redraw: true,
+                    ..Effects::default()
+                });
             }
-            effects = self.replay_held(editor, VecDeque::from([input]), effects);
+            self.replay_held(editor, VecDeque::from([input]), Effects::default())
+        };
+        if !effects.exit {
+            self.keep_held(wait);
         }
-        effects
+        Some(effects)
+    }
+
+    /// Keeps the input of `wait` that did not run yet: behind what waits now, if what ran does, else for the next
+    /// call.
+    fn keep_held(&mut self, mut wait: ProjectWait) {
+        if wait.held.is_empty() {
+            return;
+        }
+        if let Some(again) = self.held_queue() {
+            again.append(&mut wait.held);
+        } else {
+            wait.what = What::Over;
+            self.project_wait = Some(wait);
+        }
     }
 }

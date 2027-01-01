@@ -116,13 +116,16 @@ impl App {
         self.person_may_have_entered();
     }
 
-    /// Runs the review menu's keys held until its file's repository was known (ADR 0117), once
-    /// it is, or is known to be none. Never once the app is leaving.
+    /// Runs what was held until a file's project was known (ADR 0117, ADR 0361), once it is, or is known to be
+    /// none. Each is an event of its own: what it asked is done before the next, which may be for the window it
+    /// opens. Never once the app is leaving.
     pub(super) fn run_held_for_project(&mut self, event_loop: &Loop<'_>) {
-        if !self.dispatcher.holds_for_project() || self.is_leaving(event_loop) {
-            return;
+        while self.dispatcher.holds_for_project() && !self.is_leaving(event_loop) {
+            let Some(effects) = self.dispatcher.run_held_for_project(&mut self.editor) else {
+                return;
+            };
+            self.apply(event_loop, effects);
+            self.after_event(event_loop);
         }
-        let effects = self.dispatcher.run_held_for_project(&mut self.editor);
-        self.apply(event_loop, effects);
     }
 }
