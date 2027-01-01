@@ -20,11 +20,13 @@ use oso_platform::process::{self, Executable};
 
 use super::chosen::{self, Chosen};
 use super::find::{self, Adapter};
+use super::links;
 use super::made::Sources;
 use super::place::{self, Place};
 use super::program::{self, Named, Program};
 use super::python::{PythonRun, Target};
 use super::rust::{self, Formatters};
+use super::script;
 use super::settings;
 use super::sources;
 use super::stack::Call;
@@ -345,10 +347,17 @@ pub(super) fn gate(
             same.then_some(()).ok_or_else(why)
         };
         let start = match &by {
-            By::Lldb { rust, .. } => {
+            By::Lldb { rust, is_rust } => {
                 let program = program::look(&root, &named.program)?;
                 as_it_was(&program)?;
-                by_lldb(&program, &named, &runs_in, (rust.as_ref(), &state), &chosen)?
+                let start = by_lldb(&program, &named, &runs_in, (rust.as_ref(), &state), &chosen)?;
+                // It starts LLDB's Python, which a program with no such lists is not to wait for; and no Rust
+                // program says that a value is one.
+                if cfg!(target_os = "macos") && !is_rust && links::uses_objc(&program.path) {
+                    with_objc_items(start, &state)
+                } else {
+                    start
+                }
             }
             By::Delve(place) => {
                 let program = program::look_at_built(place.path(), &named.program)?;
@@ -440,6 +449,24 @@ fn by_lldb(
         set,
         speaks: Speaks::Streams,
     })
+}
+
+/// `start`, in which LLDB gives the items of Objective-C's lists their text. Without that they show as addresses, and the
+/// program is debugged all the same.
+fn with_objc_items(mut start: Start, state: &Path) -> Start {
+    let items = script::objc_items(state);
+    let launch = items.and_then(|items| {
+        let named = start.launch.clone().with_objc_items(&items);
+        named.map_err(|_| "LLDB cannot be told its path".to_owned())
+    });
+    match launch {
+        Ok(launch) => {
+            start.launch = launch;
+            start.set.push(NO_FILES);
+        }
+        Err(why) => log::warn!("the formatter for Objective-C's lists is not used: {why}"),
+    }
+    start
 }
 
 /// The start of what `run` says by debugpy, `program` being its file, with the project's `python`. The variables that

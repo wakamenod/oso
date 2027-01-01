@@ -283,7 +283,14 @@ the one for enums, so an enum shows its variants as raw parts, with none marked 
 - **`RET` on a list looks at it by its name** (the author, 2026-12-31), in every language, and shows the parts of that look, which are the list's items. The look is LLDB's `hover`, as for `C-c b e`, which ran nothing of a program in the trial of looks (below).
   - Only a value whose own text counts its items is looked at, as `size=3` or `3 values`. All else opens as before, and so does a list if the look gives nothing.
   - Where one name hides another, a look finds the inner variable alone, so neither list of that name is looked at.
-  - **In Objective-C the items show mostly as addresses,** as the setting has LLDB show no real types. The author chose on 2026-12-31 to take it in so and to think about that later.
+  - **In Objective-C an item has the type `id`, "some object",** and the setting has LLDB show no real types. So oso's own formatter gives it its text (the author, 2026-12-31), on a Mac and in a program that is none of Rust's.
+    It asks LLDB for the class of that one value and gives the text that LLDB has for it, as `@"two"`, else the class's name. A variable of the type `id` gets it too, and a dictionary's item shows its key and its value. What is no object of Objective-C by its declared type is never asked for its class.
+    LLDB asks for an object's class itself for the text of the list's own row, so this is no new way into the program, but it is taken for each item shown.
+    - **Only a program that loads `libobjc` gets it,** as its own file says, so that no other waits for LLDB's Python. One that gets Objective-C through a library of its own alone does not, and shows addresses.
+    - **It stands among LLDB's own texts for Objective-C.** In an earlier place, where a first version stood in a trial on 2027-01-01, LLDB takes it for the real class too: it was called from inside itself hundreds of times, and a class's name showed in place of the text.
+    - **Seen in a second trial on 2027-01-01** with the `lldb-dap` of Xcode 27.3, by oso's own keys and by a script, seven starts of two small programs of our own. Every item of two arrays, a dictionary and a set had its text, and was an address alone without the formatter: `(int)1`, `@"two"`, `(double)2.5`, `YES`, `@"2 elements"`, `NSNull`, an object of our own class its name `Cart`, a dictionary's item `@"tea": (int)7`.
+      No class was looked up again and again. LLDB ran the same functions of its own with the formatter and without it. The program's three waiting threads went on to the end in each start, in both trials. A C++ type that is called `id` too stayed an address. The first values took no longer than without it.
+      Not tried: other versions of LLDB, a list of very many items, and an `id` that the program has not set yet.
 - **A list's row has its first items** (the author, 2026-12-30), `size=3  [1, 2, 3]`, as it could not open to them then: in LLDB's source a listed variable is marked as one without formatters' parts, and what opens below it takes that over.
   oso's file gives this text to a `Vec`, a `VecDeque`, a slice and an array, and to a pointer to one.
   - At most 8 items, 24 characters of one and 80 of all; `…` stands for the rest. The items are read one by one where they lie, so a long list costs what a short one does.
@@ -405,8 +412,6 @@ Delve, Go's debugger, speaks over a socket alone. It can be told to connect to i
   - **A `__repr__` that never ends** left oso's keys working. `C-c b k` ended the program then after 10 s, as debugpy did not answer and oso waits before it ends both itself.
   - Nothing was left running after `C-c b k`, nor after oso itself was killed.
   - Not tried: Linux, other versions, and programs that start others.
-
-**After Go** (the author, 2026-12-31) a formatter of oso's own shows what an Objective-C list's items hold. It needs a trial of its own first.
 
 ## Consequences
 

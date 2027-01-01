@@ -218,6 +218,20 @@ fn rust_s_formatters_are_loaded_after_the_settings_and_osos_own_last() {
     assert!(launch().with_rust(enums, Path::new("/a`b.py")).is_err());
 }
 
+#[cfg(unix)]
+#[test]
+fn the_formatter_of_objective_c_s_items_is_loaded_after_the_settings() {
+    let told = |launch| said(&Ask::Launch(launch))["arguments"]["initCommands"].clone();
+    let items = Path::new("/a state/debug/objc/oso_objc_items.py");
+    let mut wanted = told(launch());
+    let import = "command script import \"/a state/debug/objc/oso_objc_items.py\"";
+    wanted.as_array_mut().unwrap().push(json!(import));
+    assert_eq!(told(launch().with_objc_items(items).unwrap()), wanted);
+    for not in ["/a`b.py", "/a\"b.py", "near.py"] {
+        assert!(launch().with_objc_items(Path::new(not)).is_err(), "{not}");
+    }
+}
+
 #[test]
 fn what_goes_on_is_told() {
     let runs: Vec<&str> = all()

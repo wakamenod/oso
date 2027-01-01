@@ -1,14 +1,45 @@
 //! The person's `[debug]` in the running app (ADR 0371): their own adapter starts the program and no other in its
-//! place, the program alone gets the variables named for its project, and what is chosen is said with no value.
+//! place, the program alone gets the variables named for its project, and what is chosen is said with no value. The program
+//! is one that loads the runtime of Objective-C, and so LLDB is given oso's formatter for what its lists hold.
 //!
 //! Must not depend on: the app's internals, or what the tests of the configuration check.
 
 use super::*;
 
+/// The start of a program's file of macOS that loads the runtime of Objective-C.
+fn links_objc() -> Vec<u8> {
+    let head: [u32; 8] = [0xfeed_facf, 0x0100_000c, 0, 2, 1, 56, 0, 0];
+    let entry: [u32; 6] = [0xc, 56, 24, 0, 0, 0];
+    let mut file: Vec<u8> = (head.iter().chain(&entry))
+        .flat_map(|number| number.to_le_bytes())
+        .collect();
+    file.extend(b"/usr/lib/libobjc.A.dylib");
+    file.resize(32 + 56, 0);
+    file
+}
+
+/// The start `launch` loads oso's formatter for the items of Objective-C's lists on a Mac, which is there and not empty;
+/// elsewhere nothing. `env` is what the adapter got.
+fn shows_objc_items(launch: &Value, env: &str) {
+    let commands = loaded(launch);
+    if !cfg!(target_os = "macos") {
+        return assert_eq!(commands, [""; 0]);
+    }
+    assert_eq!(commands.len(), 1, "{commands:?}");
+    let own = commands[0].strip_prefix("command script import \"");
+    let own = Path::new(own.unwrap().strip_suffix('"').unwrap());
+    assert!(own.ends_with("debug/objc/oso_objc_items.py"), "{own:?}");
+    let text = fs::read_to_string(own).unwrap();
+    assert!(text.contains("def __lldb_init_module("));
+    assert!(env.contains("PYTHONDONTWRITEBYTECODE=1"), "{env}");
+}
+
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
 fn the_person_s_own_adapter_and_variables_are_taken_for_their_project() {
     let flow = Flow::new("debug-settings");
+    let program = flow.scratch.write("proj-debug/prog", &links_objc());
+    set_mode(&program, 0o755);
     let script = flow.read("fake/lldb-dap").replace("/env'", "/own-env'");
     let own = flow.scratch.write("own/lldb-dap", script.as_bytes());
     set_mode(&own, 0o755);
@@ -34,6 +65,7 @@ fn the_person_s_own_adapter_and_variables_are_taken_for_their_project() {
         !launch["initCommands"].to_string().contains("dynamic"),
         "{launch}"
     );
+    shows_objc_items(launch, &flow.read("own-env"));
 
     app.send_keys(&format!("M-x {} RET", typing("debug-show-output")));
     output_opens(&mut app);

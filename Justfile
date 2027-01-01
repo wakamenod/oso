@@ -771,6 +771,7 @@ script-tests: page-scripts opencode-plugin
         'python3 -I -B -m unittest discover -s packaging/cef' \
         'python3 -I -B -m unittest discover -s crates/oso-browser/tools' \
         'python3 -I -B -m unittest discover -s crates/oso/src/app/debug/rust' \
+        'python3 -I -B -m unittest discover -s crates/oso/src/app/debug/objc' \
         'bash packaging/macos/developer-id-test.sh' \
         'bash packaging/macos/kept-host-test.sh' \
         'bash packaging/macos/dist-build-test.sh' \

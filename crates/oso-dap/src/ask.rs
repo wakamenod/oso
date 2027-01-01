@@ -14,7 +14,7 @@
 //!   and indexes (`python_way`) and nothing else. That can still run code of the program: a property, or how a class
 //!   shows itself, as with every debugger of Python's (ADR 0371).
 //! - Nothing else here changes the program or is a command for the debugger, but for the settings that
-//!   [`Launch::lldb`] makes and the formatters that [`Launch::with_rust`] loads. A caller adds no other.
+//!   [`Launch::lldb`] makes and the formatters that [`Launch::with_rust`] and [`Launch::with_objc_items`] load. A caller adds no other.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -320,6 +320,20 @@ impl Launch {
                 json!(format!("command source -s 0 \"{etc}/lldb_commands\"")),
                 json!(format!("command script import \"{enums}\"")),
             ]);
+        }
+        Ok(self)
+    }
+
+    /// The same start, in which LLDB also loads the file `items`, oso's own formatter for what the lists of Objective-C
+    /// hold. It is Python that LLDB runs.
+    ///
+    /// # Errors
+    ///
+    /// As [`Launch::with_rust`].
+    pub fn with_objc_items(mut self, items: &Path) -> Result<Self, NoSuchName> {
+        let items = quotable(items)?;
+        if let Some(Value::Array(commands)) = self.0.get_mut("initCommands") {
+            commands.push(json!(format!("command script import \"{items}\"")));
         }
         Ok(self)
     }
