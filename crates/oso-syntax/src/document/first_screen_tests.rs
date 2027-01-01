@@ -209,6 +209,24 @@ fn a_screen_inside_fenced_code_opened_above_is_coloured_as_code() {
     );
 }
 
+/// Code with an error, whose repair is weighed by its place in what is read, has the same colours from the small parse
+/// as from the whole one.
+#[test]
+fn broken_code_in_a_fence_is_coloured_as_it_is_later() {
+    let text = format!(
+        "{}```ocaml\n%token let brace = \"}}\"\n```\n\n{}",
+        repeated(MARKDOWN, 64 << 10),
+        repeated(MARKDOWN, 256 << 10)
+    );
+    let at = text.find("```ocaml").unwrap();
+    let early = first_screen(Language::Markdown, &text, screen(&text, at));
+    let code = at..at + "```ocaml\n%token let".len();
+    assert!(
+        (early.iter()).any(|(range, h)| range.end == code.end && *h == Highlight::Keyword),
+        "{early:?}"
+    );
+}
+
 /// A piece ends before a large fence it meets, so the screen takes more than one: all of it is
 /// coloured, to its last line, not only the text above the fence.
 #[test]
