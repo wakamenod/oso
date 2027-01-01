@@ -272,7 +272,7 @@ fn a_remote_that_wants_a_key_says_how_to_get_past_it() {
          echo 'git@example: Permission denied (publickey).' >&2\nexit 255\n",
         session.display()
     );
-    crate::loopback::script::write(&ssh, &script);
+    crate::loopback::script::write_linked(&ssh, &script);
     repo.git(&["config", "core.sshCommand", ssh.to_str().unwrap()]);
     repo.git(&[
         "remote",

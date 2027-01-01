@@ -276,7 +276,7 @@ case "$*" in 'pr list '*headRefOid*) printf '%s' '[{{"number":7,"title":"Side","
 esac
 "#
     );
-    crate::loopback::script::write(&script, &text);
+    crate::loopback::script::write_linked(&script, &text);
     let gh = Gh::at(Executable::absolute(script).unwrap());
     let asked = ReadAsked {
         held: vec![w.clone()],
@@ -311,7 +311,7 @@ fn read_past_the_newest(
         "#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$0.asked\"\ncase \"$*\" in\n'pr list '*'--author @me'*) {mine} ;;\n'pr list '*) printf '%s' '[{}]' ;;\n*) exit 1 ;;\nesac\n",
         others.join(",")
     );
-    crate::loopback::script::write(&script, &text);
+    crate::loopback::script::write_linked(&script, &text);
     let gh = Gh::at(Executable::absolute(&script).unwrap());
     let asked = ReadAsked {
         held: lacking.clone(),

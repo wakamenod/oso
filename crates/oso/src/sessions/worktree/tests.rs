@@ -147,22 +147,15 @@ impl Scratch {
         checks::removable(&looked, held)
     }
 
-    /// A fake `gh` that prints `answer` and exits with `status`: a link to one script, which
-    /// prints the file its name with `.json` names and exits with the number its name ends
-    /// with. One script, as macOS checks a new executable at its first start, which a loaded
-    /// machine can take seconds over; it prints with the shell's own `read` and `printf`, its
-    /// last line as it is, so it starts no other process.
+    /// A fake `gh` that prints `answer` and exits with `status`: its script prints the file its name
+    /// with `.json` names and exits with the number its name ends with. It prints with the shell's
+    /// own `read` and `printf`, its last line as it is, so it starts no other process.
     fn fake_gh(&self, answer: &str, status: u8) -> Gh {
-        let script = self.dir.join("gh");
-        if !script.exists() {
-            let print = "while IFS= read -r l; do printf '%s\\n' \"$l\"; done < \"$0.json\"\n\
-                printf '%s' \"$l\"";
-            let text = format!("#!/bin/sh\n{print}\nexit \"${{0##*-}}\"\n");
-            crate::loopback::script::write(&script, &text);
-        }
         let n = fs::read_dir(&self.dir).unwrap().count();
         let named = self.dir.join(format!("gh-{n}-{status}"));
-        fs::hard_link(&script, &named).unwrap();
+        let text = "#!/bin/sh\nwhile IFS= read -r l; do printf '%s\\n' \"$l\"; done < \"$0.json\"\n\
+            printf '%s' \"$l\"\nexit \"${0##*-}\"\n";
+        crate::loopback::script::write_linked(&named, text);
         fs::write(self.dir.join(format!("gh-{n}-{status}.json")), answer).unwrap();
         Gh::at(Executable::absolute(named).unwrap())
     }

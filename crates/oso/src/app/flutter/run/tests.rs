@@ -58,7 +58,7 @@ impl Scratch {
         fs::create_dir_all(dir.join("proj/packages/app")).unwrap();
         fs::create_dir_all(dir.join("sdk/bin")).unwrap();
         let program = dir.join("sdk/bin/flutter");
-        crate::loopback::script::write(&program, &format!("{HEAD}{script}"));
+        crate::loopback::script::write_linked(&program, &format!("{HEAD}{script}"));
         let trust = TrustedRoot::for_tests(dir.join("proj"));
         let (tell, told) = mpsc::channel();
         let handle = start(

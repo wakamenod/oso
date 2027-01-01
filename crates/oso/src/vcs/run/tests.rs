@@ -135,7 +135,7 @@ pub(super) fn subject(repo: &Repo) -> String {
 #[cfg(unix)]
 pub(super) fn hook(repo: &Repo, name: &str, script: &str) {
     let path = repo.root.join(".git/hooks").join(name);
-    crate::loopback::script::write(&path, script);
+    crate::loopback::script::write_linked(&path, script);
 }
 
 /// A pre-commit hook in `repo` that marks the first path as it starts and the second if it

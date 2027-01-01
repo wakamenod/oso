@@ -124,7 +124,7 @@ mod runs {
         /// A stand-in `claude` that runs `body`, executable.
         fn claude(&self, body: &str) -> PathBuf {
             let path = self.0.join("claude");
-            crate::loopback::script::write(&path, &format!("#!/bin/sh\n{body}\n"));
+            crate::loopback::script::write_linked(&path, &format!("#!/bin/sh\n{body}\n"));
             path
         }
 

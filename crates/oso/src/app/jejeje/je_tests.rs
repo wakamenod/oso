@@ -26,7 +26,7 @@ fn scratch(name: &str) -> PathBuf {
 #[cfg(unix)]
 fn stand_in(dir: &Path, body: &str) -> oso_platform::process::Executable {
     let path = dir.join("je");
-    crate::loopback::script::write(&path, &format!("#!/bin/sh\n{body}\n"));
+    crate::loopback::script::write_linked(&path, &format!("#!/bin/sh\n{body}\n"));
     oso_platform::process::Executable::absolute(path).unwrap()
 }
 
