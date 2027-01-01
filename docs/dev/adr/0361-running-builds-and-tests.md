@@ -83,6 +83,9 @@ The author chose the recommended answer to each of the eight questions on 2026-1
 7. Swift, Haskell ([ADR 0375](0375-haskell.md)), Java and Kotlin.
 8. `[run]` in `config.toml`, and what is kept over a restart.
 9. ctest, Xcode by settings, and a run again on save, off.
+10. OCaml ([ADR 0378](0378-ocaml.md)).
+11. The recipe or the target at the cursor of a justfile or a makefile.
+12. Handing a run to a session.
 
 ## Step 1, as built
 
@@ -820,6 +823,10 @@ Each holds from the step that builds it.
 - A person's key runs what an agent wrote, with the person's rights. Trust covers it, as it covers language servers.
 - A tool that changes its words loses its places until a rule is mended. Its output still shows.
 - Xcode's and Android's tests need a setting.
+- **A run of cargo's does not wait for rust-analyzer's check, nor the check for the run,** as the server builds in a folder of its own
+  ([ADR 0138](0138-language-servers.md)). Tried on 2027-01-01 on a Mac with both of Rust 1.96.0, from a cold and a warm build: with that setting none waited, and
+  without it each waited until the other was done. A person who turns `cargo.targetDir` off gets that wait back. The lock of Cargo's package
+  cache, which both share, was not tried.
 
 ## Alternatives considered
 
