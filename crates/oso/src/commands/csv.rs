@@ -1,4 +1,5 @@
-//! The commands that say how the text of a CSV buffer is read in columns (ADR 0384).
+//! The commands that say how the text of a CSV buffer is read in columns, move from field to field and
+//! copy a column (ADR 0384).
 //!
 //! Must not depend on: winit, the GPU or `bindings`; a command sees only the host-owned state and
 //! does not know its keys.
@@ -8,6 +9,7 @@ use std::sync::Arc;
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
 use oso_core::complete::Candidate;
 use oso_core::csv::Separator;
+use oso_core::editor::NoColumn;
 
 /// The list `csv-set-separator` completes over, which the host gives the editor once.
 pub const SEPARATORS_LIST: &str = "csv-separators";
@@ -17,6 +19,9 @@ const NONE: &str = "none";
 
 /// What a command says in a buffer that is not in CSV mode.
 const NOT_CSV: &str = "This buffer is not in CSV mode";
+
+/// What a command says where no separator is known.
+const NO_COLUMNS: &str = "This buffer is read in no columns";
 
 /// The rows of [`SEPARATORS_LIST`]: each separator, and none.
 pub fn separator_rows() -> Arc<[Candidate]> {
@@ -55,6 +60,30 @@ pub const COMMANDS: &[Command] = &[
         run: toggle_header,
         state: None,
     },
+    Command {
+        name: "csv-next-field",
+        doc: "Move point to the next field of the current CSV buffer, N times (back if N is negative).\n\nFrom a row's last field it goes to the next row's first. It lands where the field's text starts, inside its quotes if it has any. Where the text is read in no columns it is `indent-for-tab-command`. Where tabs part the fields, `tab-to-tab-stop` types one.",
+        args: ArgSpec::Count,
+        reach: Reach::Change,
+        run: next_field,
+        state: None,
+    },
+    Command {
+        name: "csv-previous-field",
+        doc: "Move point to the field before, N times (on if N is negative).\n\nFrom a row's first field it goes to the last of the row before. See `csv-next-field`.",
+        args: ArgSpec::Count,
+        reach: Reach::Look,
+        run: previous_field,
+        state: None,
+    },
+    Command {
+        name: "csv-copy-column",
+        doc: "Copy the values of the column at point to the kill ring and the clipboard, a line each.\n\nThey come without the quotes around them, and the column's name is left out where the first row names the columns. A row that does not reach the column gives none. It reads files of at most 4 MiB.",
+        args: ArgSpec::None,
+        reach: Reach::Look,
+        run: copy_column,
+        state: None,
+    },
 ];
 
 fn set_separator(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
@@ -89,6 +118,49 @@ fn toggle_header(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
         "The first row is a row like the others"
     });
     ctx.request_redraw();
+    Ok(())
+}
+
+fn next_field(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
+    match ctx.editor.move_by_fields(args.count()) {
+        Some(all) => moved(ctx, args.count(), all),
+        // No columns to move by: a memo, or a table being begun.
+        None => {
+            super::indent::tab(ctx.editor)?;
+            ctx.request_redraw();
+            Ok(())
+        }
+    }
+}
+
+fn previous_field(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
+    let n = args.count().saturating_neg();
+    match ctx.editor.move_by_fields(n) {
+        Some(all) => moved(ctx, n, all),
+        None => Err(CommandError::new(NO_COLUMNS)),
+    }
+}
+
+/// Says that a cursor had no `n` fields to go, unless `all` had.
+fn moved(ctx: &mut Ctx<'_>, n: isize, all: bool) -> Result<(), CommandError> {
+    ctx.request_redraw();
+    match (all, n < 0) {
+        (true, _) => Ok(()),
+        (false, false) => Err(CommandError::new("No field after this one")),
+        (false, true) => Err(CommandError::new("No field before this one")),
+    }
+}
+
+fn copy_column(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    let (count, column) = ctx.editor.copy_column().map_err(|why| {
+        CommandError::new(match why {
+            NoColumn::NoField => "Point is in no field",
+            NoColumn::TooLarge => "The file is too large to copy a column of",
+            NoColumn::Empty => "The column has no values",
+        })
+    })?;
+    let s = if count == 1 { "" } else { "s" };
+    (ctx.editor).done(format!("Copied {count} value{s} of column {column}"));
     Ok(())
 }
 

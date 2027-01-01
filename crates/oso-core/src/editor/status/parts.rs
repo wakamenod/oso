@@ -121,6 +121,16 @@ impl Status {
         }
     }
 
+    /// [`Self::state`] but for the words of the buffer's text in it, what a CSV file calls a column (ADR
+    /// 0384): in two, what is before them and what is after.
+    pub fn state_in_own_words(&self) -> [&str; 2] {
+        let column = self.state_at.column.clone();
+        match (self.state.get(..column.start), self.state.get(column.end..)) {
+            (Some(before), Some(after)) if !column.is_empty() => [before, after],
+            _ => [&self.state, ""],
+        }
+    }
+
     /// [`Self::state`] in the parts a header draws apart (ADR 0300). All of it is in
     /// [`StateSplit::before`], rather than a panic, if the text was changed since it was made.
     pub fn state_split(&self) -> StateSplit<'_> {
@@ -129,7 +139,7 @@ impl Status {
             before: state,
             ..StateSplit::default()
         };
-        let StateAt { mode, encoding } = &self.state_at;
+        let StateAt { mode, encoding, .. } = &self.state_at;
         let encoding = if encoding.is_empty() {
             state.len()..state.len()
         } else {

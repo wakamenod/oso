@@ -656,7 +656,10 @@ hand, for the buffer you are in:
 - `M-x csv-set-separator` takes `comma`, `semicolon`, `tab`, `bar` or `none`.
 - `M-x csv-toggle-header` says that the first row does not name the columns, or that it does again.
 
-Where a tab parts the fields, `TAB` puts one. A `"` at a field's start brings the one that closes it, and typed again there steps over it.
+`TAB` and `S-TAB` go to the next field and the one before, over the rows' ends. The header says which column the cursor is in, as `売上 (5/6)`.
+`C-c M-w` copies the column's values, a line each, without its name and the quotes around them (files of up to 4 MiB).
+
+Where tabs part the fields, `M-i` types one, as in a new row of a TSV. A `"` at a field's start brings the one that closes it, and typed again there steps over it.
 
 ## Language servers
 

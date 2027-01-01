@@ -1,4 +1,5 @@
-//! A TSV in the running app (ADR 0384): the header names its separator, `TAB` types one, and a save
+//! A TSV in the running app (ADR 0384): the header names its separator and the column at the cursor, `TAB` goes from field to field, `M-i` types
+//! a tab, and a save
 //! writes the text as it is, whatever `[save]` cleans.
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test.
@@ -27,7 +28,13 @@ fn a_tsv_typed_in_is_saved_as_it_is_with_trim_whitespace_all() {
 
     app.open_file(&file);
     app.wait_until_ready();
-    modeline_has(&mut app, "the separator", "CSV[tab]");
-    app.send_keys("M-> TAB x TAB C-x C-s");
+    modeline_has(
+        &mut app,
+        "the separator and the column",
+        "CSV[tab] 品名 (1/3)",
+    );
+    app.send_keys("TAB TAB");
+    modeline_has(&mut app, "the third column", "CSV[tab] 備考 (3/3)");
+    app.send_keys("M-> M-i x M-i C-x C-s");
     wait_for_file(&file, format!("{text}\tx\t").as_bytes());
 }

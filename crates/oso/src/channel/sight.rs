@@ -180,13 +180,13 @@ pub fn held(now: Now) -> Option<&'static str> {
 /// its warnings, its buffer's name, its project, whether that is trusted, its language server
 /// and its counts, what waits for the person, and its position, mode and encoding. Never the
 /// channel's mark, a dictation, the sessions that need the person, the space's name or a web
-/// page's words; and no segment added later until it is named here. A terminal's says its mode
+/// page's words, nor what a CSV file calls a column, which is the file's text (ADR 0384); and no segment added later until it is named here. A terminal's says its mode
 /// alone, not its program's title, which the state never gives (ADR 0120, Q16).
 pub fn modeline(status: &Status, buffer: &Buffer) -> String {
-    let state = if buffer.is_terminal() {
-        buffer.mode().name()
+    let [state, after] = if buffer.is_terminal() {
+        [buffer.mode().name(), ""]
     } else {
-        &status.state[..]
+        status.state_in_own_words()
     };
     // A person sees it by its look alone (ADR 0354).
     let starts = if status.lsp_face == ServerFace::Dim && !status.lsp.is_empty() {
@@ -204,6 +204,7 @@ pub fn modeline(status: &Status, buffer: &Buffer) -> String {
         &status.lsp_counts[..],
         &status.waits[..],
         state,
+        after,
     ];
     segments.concat().trim_end().to_owned()
 }
