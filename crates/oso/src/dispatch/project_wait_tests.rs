@@ -432,3 +432,92 @@ fn keys_and_prompts_of_runs_wait_for_the_record_of_trusted_projects() {
     let offers = |of: &RunRequest| matches!(of, RunRequest::Offer { .. });
     assert!(asked.iter().any(offers), "its files' commands: {asked:?}");
 }
+
+/// An editor in a file of a project that is in the record of trusted projects, as oso starts: the
+/// record is still being read, so the project counts as not trusted.
+fn record_unread() -> (Editor, Option<TrustList>) {
+    let (mut editor, _) = in_project(true);
+    let record = editor.trust_list().cloned();
+    editor.set_trust_list(None);
+    editor.set_trust_record_unread(true);
+    (editor, record)
+}
+
+fn record_read(editor: &mut Editor, record: Option<TrustList>) {
+    editor.set_trust_list(record);
+    editor.set_trust_record_unread(false);
+}
+
+/// The commands that need a trusted project wait for the record by themselves, and the keys after them in order.
+#[test]
+fn a_command_that_needs_trust_waits_for_the_record_with_the_keys_after_it() {
+    let (mut editor, record) = record_unread();
+    let mut d = Dispatcher::new();
+    send(
+        &mut d,
+        &mut editor,
+        "M-x r e v i e w - p u l l - r e q u e s t RET",
+    );
+    assert!(d.holds_for_project());
+    assert!(editor.prompt().is_none(), "it asks nothing yet");
+    assert_eq!(echo(&editor), "Finding the file's project\u{2026}");
+    send(&mut d, &mut editor, "7 RET");
+    let _ = d.run_held_for_project(&mut editor);
+    assert!(editor.take_review_requests().is_empty(), "held on");
+    record_read(&mut editor, record);
+    let _ = d.run_held_for_project(&mut editor);
+    let asked = editor.take_review_requests();
+    assert!(
+        matches!(&asked[..], [ReviewRequest::Open { revision, .. }] if revision.as_deref() == Some("7")),
+        "{asked:?}"
+    );
+    assert!(!d.holds_for_project());
+}
+
+/// Waiting trusts nothing: a project that is not in the record is refused as ever, and so is each where the record
+/// cannot be read.
+#[test]
+fn once_the_record_is_read_a_project_it_does_not_hold_is_refused() {
+    for record in [Some(TrustList::parse("").0), None] {
+        let (mut editor, _) = record_unread();
+        let mut d = Dispatcher::new();
+        send(&mut d, &mut editor, "M-x g i t - s t a t u s RET");
+        assert!(d.holds_for_project());
+        record_read(&mut editor, record);
+        let _ = d.run_held_for_project(&mut editor);
+        assert!(editor.take_git_requests().is_empty());
+        assert_eq!(echo(&editor), crate::commands::vcs::RESTRICTED);
+    }
+}
+
+#[test]
+fn c_g_drops_a_command_that_waits_and_another_window_does_too() {
+    let (mut editor, record) = record_unread();
+    let mut d = Dispatcher::new();
+    send(&mut d, &mut editor, "M-x g i t - s t a t u s RET");
+    send(&mut d, &mut editor, "C-g");
+    assert!(!d.holds_for_project());
+    assert_eq!(echo(&editor), "Quit");
+
+    send(&mut d, &mut editor, "M-x g i t - s t a t u s RET");
+    // As a click in another file's window.
+    let other = editor.add_buffer(Buffer::from_text("other.txt", "x"));
+    editor.show(other);
+    record_read(&mut editor, record);
+    let _ = d.run_held_for_project(&mut editor);
+    assert!(editor.take_git_requests().is_empty());
+    assert_eq!(echo(&editor), "Not run, as you went on; ask again");
+}
+
+/// The control socket's stands for a person's `M-x`: it waits, and its reply does not.
+#[test]
+fn a_command_from_the_control_socket_waits_too() {
+    let (mut editor, record) = record_unread();
+    let mut d = Dispatcher::new();
+    assert_eq!(d.run_command(&mut editor, "git-status", None).1, Ok(()));
+    assert!(d.holds_for_project());
+    assert!(editor.take_git_requests().is_empty());
+    record_read(&mut editor, record);
+    let _ = d.run_held_for_project(&mut editor);
+    assert_eq!(editor.take_git_requests().len(), 1);
+}

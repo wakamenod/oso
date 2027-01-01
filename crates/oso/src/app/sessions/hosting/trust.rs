@@ -176,7 +176,7 @@ impl App {
 
     /// The record of trusted projects as the editor holds it: unread until its thread reported
     /// once; with no thread, as with no configuration directory, there is none to read.
-    pub(in crate::app::sessions::hosting) fn trust_record(&self) -> TrustRecord<'_> {
+    pub(in crate::app::sessions) fn trust_record(&self) -> TrustRecord<'_> {
         match self.editor.trust_list() {
             Some(list) => TrustRecord::Read(list),
             None if self.trust_file.is_some() && !self.starting.trust_read => TrustRecord::Unread,

@@ -79,6 +79,7 @@ mod messages;
 mod minibuffer;
 mod modes;
 mod motion;
+pub(crate) mod needs_trust;
 mod ocaml;
 pub(crate) mod org;
 mod pdf_occur;

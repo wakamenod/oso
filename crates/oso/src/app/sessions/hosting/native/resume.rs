@@ -238,7 +238,8 @@ impl App {
 
     /// Whether a fork or an adoption in `directory`, of the project at `root`, waits for the
     /// record of trusted projects before it is judged native or not (parts 4a and 4e), as a
-    /// fork waits whole (ADR 0173).
+    /// fork waits whole (ADR 0173). Until the record is read an open project counts as not trusted too, so it
+    /// waits as one that is not open does.
     pub(in crate::app::sessions::hosting) fn native_waits_for_trust(
         &self,
         directory: &Path,
@@ -251,8 +252,9 @@ impl App {
             && !self.is_space_directory(directory)
             && matches!(
                 self.native_trust_listed(directory, root, false),
-                Ok(Judged::Waits)
+                Ok(Judged::Waits) | Err(NotTrusted::Untrusted)
             )
+            && !self.starting.held.waited_out()
     }
 }
 
