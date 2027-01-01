@@ -142,6 +142,30 @@ fn a_prefix_the_word_does_not_start_case_and_all_is_not_inserted() {
 }
 
 #[test]
+fn the_prefix_ends_where_the_word_does_and_the_popup_stays() {
+    for (typed, labels, after) in [
+        (
+            "HEA",
+            ["HEALTHCHECK --interval", "HEALTHCHECK NONE"],
+            "HEALTHCHECK",
+        ),
+        ("gi", ["git-lfs", "git-log"], "git"),
+        // Nothing of a word is shared.
+        ("", ["\"small\"", "\"large\""], ""),
+    ] {
+        let mut editor = editing(typed, typed.len());
+        let answer = answer(&editor, &labels, true);
+        editor.open_completion_popup(answer).unwrap();
+        assert_eq!(text(&editor), after);
+        assert_eq!(
+            editor.completion_popup().map(|popup| popup.len()),
+            Some(2),
+            "{typed}"
+        );
+    }
+}
+
+#[test]
 fn items_that_replace_more_than_the_word_get_no_prefix() {
     let mut editor = editing("x.pri", 5);
     let items = vec![item("println", Some(0..5)), item("printf", Some(0..5))];

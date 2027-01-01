@@ -71,6 +71,12 @@ pub(super) fn entry(name: &str, modes: &[Mode], command: &[&str]) -> Entry {
     }
 }
 
+/// `entry`, told that oso takes snippets (ADR 0379).
+fn told(mut entry: Entry) -> Entry {
+    entry.snippets = true;
+    entry
+}
+
 /// Vue's components (ADR 0367): TypeScript reads one from 7.1 on, through a program the project's
 /// `tsconfig.json` names, which runs in Node.
 const VUE: Needs = Needs {
@@ -133,11 +139,11 @@ pub(super) fn builtin() -> Vec<Entry> {
                 &["tsc", "--lsp", "--stdio"],
             )
         },
-        entry("texlab", &[Mode::Latex], &["texlab"]),
+        told(entry("texlab", &[Mode::Latex], &["texlab"])),
         sourcekit_lsp(),
         phpantom_lsp(),
         lemminx(),
-        entry("taplo", &[Mode::Toml], &["taplo", "lsp", "stdio"]),
+        told(entry("taplo", &[Mode::Toml], &["taplo", "lsp", "stdio"])),
         entry("marksman", &[Mode::Markdown], &["marksman", "server"]),
         Entry {
             env: RUBY_ENV.map(str::to_owned).to_vec(),
@@ -439,6 +445,7 @@ fn lemminx() -> Entry {
             "validation": {"resolveExternalEntities": false},
             "useCache": true,
         })),
+        snippets: true,
         ..entry(
             "lemminx",
             &[Mode::Xml],
@@ -501,6 +508,7 @@ fn just_lsp() -> Entry {
         also_in: AlsoIn::CargoBin,
         // It reads the files a justfile imports, and its settings, again only once told.
         watches: true,
+        snippets: true,
         ..entry("just-lsp", &[Mode::Just], &["just-lsp"])
     }
 }
@@ -508,11 +516,11 @@ fn just_lsp() -> Entry {
 /// docker-langserver for Dockerfiles (ADR 0349). It is never asked for completions in a `FROM`, where
 /// it would look the image up on the network: the app holds that for every server.
 fn docker_langserver() -> Entry {
-    entry(
+    told(entry(
         "docker-langserver",
         &[Mode::Dockerfile],
         &["docker-langserver", "--stdio"],
-    )
+    ))
 }
 
 /// ruff for Python, beside ty: it lints, fixes and formats (ADR 0347, step 6).
@@ -583,10 +591,10 @@ fn bash_language_server() -> Entry {
         ],
         // ShellCheck refuses zsh (Q5).
         skips: Skips::Zsh,
-        ..entry(
+        ..told(entry(
             "bash-language-server",
             &[Mode::Bash],
             &["bash-language-server", "start"],
-        )
+        ))
     }
 }

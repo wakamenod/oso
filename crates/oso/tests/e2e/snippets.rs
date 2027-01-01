@@ -1,4 +1,4 @@
-//! What the servers of step 5b and 5c send for a completed call, put in in the running app (ADR
+//! What the servers of step 5b to 5d send for a completed call, put in in the running app (ADR
 //! 0379): labels, a closure with stops of its own, a keyword with its block, a function to write, an
 //! attribute's line added above, a call in a Blade template's echo, and a message of Objective-C.
 //!
@@ -262,6 +262,79 @@ fn a_java_call_is_found_by_its_name_and_not_by_its_arguments() {
     let state = reads(&mut app, "1 TAB 2 )", &["    add(1, 2)"]);
     assert_eq!(state["cursor"]["column"], 13, "{state}");
     reads(&mut app, "C-a C-k TAB c l C-M-i", &["    clear();"]);
+}
+
+/// An element with the attribute it must have, whose values are picked from the list; its text starts at
+/// the `<`, before the word.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn an_xml_element_has_its_attribute_picked_from_its_values() {
+    let range = json!({"start": {"line": 1, "character": 0}, "end": {"line": 1, "character": 3}});
+    let text = "<item kind=\"${1|small,large|}\">$2</item>$0";
+    let items = json!([{
+        "label": "item", "filterText": "<item", "kind": 10, "insertTextFormat": 2,
+        "textEdit": {"range": range, "newText": text},
+    }]);
+    let (_scratch, mut app) = offered("lemminx", ("a.xml", "<!-- a -->\n\n"), &items);
+    app.send_keys("C-a C-k < i t C-M-i");
+    app.wait_for("the values", |state| state["popup"]["count"] == 2);
+    let state = reads(
+        &mut app,
+        "C-n TAB x TAB",
+        &["<item kind=\"large\">x</item>"],
+    );
+    assert_eq!(state["cursor"]["column"], 27, "{state}");
+}
+
+/// A template of Bash's server comes with no range, and a `-` in its name.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_bash_template_takes_the_place_of_all_that_is_typed_of_its_name() {
+    let items = json!([{
+        "label": "if-else", "kind": 15, "insertTextFormat": 2,
+        "insertText": "if ${1:condition}; then\n\t${2:command ...}\nelse\n\t${3:command ...}\nfi",
+    }]);
+    let (_scratch, mut app) = offered(
+        "bash-language-server",
+        ("a.sh", "#!/bin/bash\n\nif true; then\n  :\nfi\n"),
+        &items,
+    );
+    let lines = [
+        "if condition; then",
+        "  command ...",
+        "else",
+        "  command ...",
+        "fi",
+    ];
+    reads(&mut app, "i f - e C-M-i", &lines);
+    let lines = ["if a; then", "  b", "else", "  c", "fi"];
+    reads(&mut app, "a TAB b TAB c", &lines);
+}
+
+/// Docker's server sends an instruction with its arguments, just's a function whose last argument need
+/// not be given: its comma is in the stop, so that one key takes both away.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_dockerfile_s_instruction_and_a_justfile_s_function_have_their_arguments() {
+    let range = json!({"start": {"line": 1, "character": 0}, "end": {"line": 1, "character": 2}});
+    let items = json!([{
+        "label": "COPY source dest", "kind": 14, "insertTextFormat": 2,
+        "textEdit": {"range": range, "newText": "COPY ${1:source} ${2:dest}"},
+    }]);
+    let text = "FROM scratch\n\n";
+    let (_scratch, mut app) = offered("docker-langserver", ("Dockerfile", text), &items);
+    reads(&mut app, "c o C-M-i", &["COPY source dest"]);
+    reads(&mut app, "a TAB b", &["COPY a b"]);
+    drop(app);
+    let items = json!([{
+        "label": "join", "kind": 3, "insertTextFormat": 2,
+        "insertText": "join(${1:a:string}, ${2:b:string}${3:, more:string...})",
+    }]);
+    let (_scratch, mut app) = offered("just-lsp", ("justfile", "a := \"1\"\n\n"), &items);
+    let whole = "b := join(a:string, b:string, more:string...)";
+    reads(&mut app, "b SPC : = SPC j o C-M-i", &[whole]);
+    let state = reads(&mut app, "a TAB a TAB DEL TAB", &["b := join(a, a)"]);
+    assert_eq!(state["cursor"]["column"], 15, "{state}");
 }
 
 /// The author, 2026-12-31: with the list open over an argument, `TAB` leaves what is typed and goes to

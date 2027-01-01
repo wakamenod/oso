@@ -22,7 +22,7 @@ use super::super::super::Editor;
 use super::super::snippet::{Copy, fills_at};
 use super::extra::covered_after;
 use super::lines::{INDENTED_BYTES_MAX, Places, indented};
-use super::text::{text_is, text_of};
+use super::text::{text_is, text_of, with_lead};
 use super::value::Own;
 use super::{CompletionPopup, CompletionPopupKind, others_with_word};
 use crate::buffer::{Buffer, BufferId, ContentId, EditError, Replacement};
@@ -70,13 +70,13 @@ impl Insert {
     }
 
     /// A snippet's name: its text before the opener of its first stop, else before its first
-    /// opener or stop. All of it for any other item, or with nothing before those.
+    /// opener, quote or stop. All of it for any other item, or with nothing before those.
     pub(super) fn name(&self) -> &str {
         if self.stops.is_empty() {
             return &self.text;
         }
         let text = &*self.text;
-        let opens = |at: usize| matches!(text.as_bytes().get(at), Some(b'(' | b'<'));
+        let opens = |at: usize| matches!(text.as_bytes().get(at), Some(b'(' | b'<' | b'{' | b'['));
         let first = (self.stops.iter().flatten())
             .map(|place| place.start)
             .min()
@@ -85,7 +85,7 @@ impl Insert {
         let end = opener
             // `operator()()`.
             .or_else(|| text.strip_suffix("()").map(str::len))
-            .or_else(|| text.find(['(', '<']))
+            .or_else(|| text.find(['(', '<', '{', '[', '"']))
             .unwrap_or(first)
             .min(first);
         let name = text.get(..end).unwrap_or(text).trim_end();
@@ -111,7 +111,7 @@ impl Insert {
     /// a `(` is.
     fn opened_by(&self, next: Option<char>) -> bool {
         let opener = (self.text.get(self.name().len()..)).and_then(|rest| rest.chars().next());
-        next == Some('(') || (next == Some('<') && opener == next)
+        next == Some('(') || (matches!(next, Some('<' | '{')) && opener == next)
     }
 }
 
@@ -203,7 +203,8 @@ impl Editor {
     }
 
     /// What `popup`'s item `item` replaces: at the primary cursor first, and the word at each other
-    /// cursor that has the same one before it, but at none for an item that takes in a value.
+    /// cursor that has the same one before it, with what it replaces before the word if that is there
+    /// too, but at none for an item that takes in a value.
     pub(super) fn replaced(&self, popup: &CompletionPopup, item: usize) -> Option<Own> {
         let insert = popup.inserts.get(item)?;
         if popup.choice {
@@ -218,7 +219,10 @@ impl Editor {
             .map_or(start..cursor, |(from, to)| from..to.max(cursor));
         let word = text_of(buffer.text(), ident..cursor);
         let value = self.value_start(popup, item, &range);
+        // What it replaces before the word, such as the `<` of an element.
+        let lead = text_of(buffer.text(), range.start.min(ident)..ident);
         let others = others_with_word(buffer.text(), &window.selections, &word)
+            .map(|word| with_lead(buffer.text(), &window.selections, &lead, word))
             .take_while(|_| value.is_none());
         let ranges = std::iter::once(range).chain(others).collect();
         Some(Own { ranges, value })

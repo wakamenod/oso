@@ -8,7 +8,7 @@
 //! - The prefix is the one the matches' insert texts share, of a snippet its name alone (ADR
 //!   0379), and only when it starts with the word, case-sensitively, every match's text starts
 //!   with it too, so that each still matches, and every match replaces the word and no more, as
-//!   the prefix does.
+//!   the prefix does. It ends where a word does, as the popup follows one.
 //! - It goes in as one edit, at the primary cursor and at each other whose word before it is
 //!   the same, as an item does (ADR 0138, Q21).
 //! - A match inserted whole has its resolve asked for after the insert, so that its edits
@@ -111,6 +111,9 @@ impl Editor {
             prefix = Some(prefix.map_or(name, |prefix| shared(prefix, name)));
         }
         let prefix = prefix?;
+        // Past the word's end the popup would close over it.
+        let end = prefix.find(|c: char| !c.is_alphanumeric() && c != '_');
+        let prefix = &prefix[..end.unwrap_or(prefix.len())];
         let word = text_of(buffer.text(), ident..cursor);
         let starts = |place: usize| {
             (popup.matched.get(place)).is_some_and(|row| row.text().starts_with(prefix))

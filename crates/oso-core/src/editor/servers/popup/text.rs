@@ -1,5 +1,5 @@
 //! The text the completion popup reads (ADR 0138, step 9): the identifier before the cursor,
-//! the other cursors' words like it, a range's text, compared where it lies, an offset moved
+//! the other cursors' words like it, what of a name with a `-` is before it, a range's text, compared where it lies, an offset moved
 //! through the edits since a revision, and a row's text as it shows.
 //!
 //! Must not depend on: `command`, `keymap` or the host.
@@ -14,6 +14,9 @@ use crate::selection::{OffsetEdit, SelectionSet, follow_sorted};
 use crate::sum_tree::Bias;
 
 use super::{SHOWN_BYTES_MAX, WORD_BYTES_MAX};
+
+/// The most parts of a name with a `-` in it looked at.
+const NAME_PARTS_MAX: usize = 16;
 
 /// `offset` in `buffer`'s text at `revision` moved through its edits since, as the cursors
 /// move; `None` once its log no longer reaches back there.
@@ -98,6 +101,40 @@ pub(super) fn others_with_word<'a>(
         let before = at - word.len();
         (text_is(text, before..at, word) && word_start(text, at) == before).then_some(before..at)
     })
+}
+
+/// How much of `name` is typed before the word, `before` being the line up to there: the `if-` of `if-else`
+/// after `if-e`, as a `-` ends a word. Nothing where `before` only ends like it, as in `elif-`.
+pub(super) fn typed_before(name: &str, before: &str) -> usize {
+    let in_word = |c: char| c.is_alphanumeric() || c == '_';
+    let named = name.find(|c| !in_word(c) && c != '-').unwrap_or(name.len());
+    let starts = |&end: &usize| {
+        before.strip_suffix(&name[..end]).is_some_and(|rest| {
+            name.starts_with('-') || !rest.ends_with(|c| in_word(c) || c == '-')
+        })
+    };
+    let ends = name[..named].rmatch_indices('-').map(|(at, _)| at + 1);
+    ends.take(NAME_PARTS_MAX).find(starts).unwrap_or(0)
+}
+
+/// `word`, a cursor's, with `lead` before it too if it is there and no other cursor is in it.
+pub(super) fn with_lead(
+    text: &Rope,
+    selections: &SelectionSet,
+    lead: &str,
+    word: Range<usize>,
+) -> Range<usize> {
+    let Some(start) = word.start.checked_sub(lead.len()) else {
+        return word;
+    };
+    let cursors = selections.as_slice();
+    let before = cursors.partition_point(|selection| selection.cursor < word.end);
+    let free = (before.checked_sub(1)).is_none_or(|before| cursors[before].cursor <= start);
+    if free && text_is(text, start..word.start, lead) {
+        start..word.end
+    } else {
+        word
+    }
 }
 
 /// Whether the text of `range` holds `c`.

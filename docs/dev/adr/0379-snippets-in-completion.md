@@ -290,6 +290,31 @@ yes to the settings this needs (2026-12-31): [ADR 0343](0343-dart-and-flutter.md
 - **Java's text to match by** is the whole snippet, so `co` would find `add` by its `count`. oso matches such an item by what is before its opener.
 - **Java's templates** have a variable for the text selected, which gives nothing, as any variable does.
 
+### Step 5d: Bash, XML, LaTeX, TOML, Dockerfiles and justfiles (2027-01-01)
+
+The servers were started on made-up files with the network closed: bash-language-server 5.8.1, lemminx 0.31.0, texlab 5.26.0, taplo 0.10.0, docker-langserver 0.15.0
+and just-lsp 0.13.1. Each sends snippets, so all six are told (the author chose to try them all, 2027-01-01). What they send:
+
+| | What | To mind |
+|---|---|---|
+| XML | `<item kind="${1\|small,large\|}">$2</item>$0`: an element with the attributes it must have, attributes, comments, a new file's first lines | its range starts at the `<`, before the word |
+| Bash | 86 templates, `if`, `if-else`, `for-range`, 14 of them with choices | no range; a word `if` and a template `if` are two rows; they come inside a string too |
+| Dockerfile | `COPY ${1:source} ${2:dest}`, each instruction and some flags | the row reads `COPY source dest`; nothing comes once the word is typed whole; arguments after the cursor already stay there as well |
+| justfile | `join(${1:a:string}, ${2:b:string}${3:, more:string...})`, each function | an argument that need not be given is a stop with its comma, and stays if one goes past it |
+| TOML | `name = "$0"`, `level = ${0:"low"}`, from a schema alone | one row for a table has the same stop twice, so what is typed goes in at both |
+| LaTeX | `begin{$1}\n\t$0\n\\end{$1}`, and `\[ \]` | no command brings its braces |
+
+What oso does with it, besides what it did:
+
+- **A name with a `-`** that is typed in part is replaced whole, where the server gives no range: `if-e` gives the template `if-else`, and not `if-if …`. A `-` ends a word, so only the `e` was.
+- **With several cursors** what the item replaces before the word goes at each of them, if it is there, as the `<` of an element.
+- **The name alone** ends before a `{`, a `[` or a quote too: `M-RET` puts in `\begin` and `CMD`. Before a `{` that is there, `\begin` goes in without its own.
+- **What `C-M-i` puts in of several rows** ([ADR 0238](0238-corfu-s-order-preview-and-completion-at-point.md), the common prefix) ends where the word does, so that the list stays: `HEA` becomes
+  `HEALTHCHECK`, and not with the blank that both rows have.
+
+Each was then tried in oso itself, by the same rules. bash-language-server starts `man` and `shellcheck` of its own, as before. Not seen: how the two that run on Node end when oso is
+gone without a word, as the sandbox hides oso's process from them.
+
 ### Python stays without (the author, 2026-12-31)
 
 ty 1.5.0 can send `len($0)`, with a setting. It does so for a function that takes nothing too, and where only the name is wanted, so the author chose the

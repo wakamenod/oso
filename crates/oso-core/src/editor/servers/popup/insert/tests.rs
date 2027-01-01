@@ -117,6 +117,16 @@ fn a_name_is_what_comes_before_the_opener() {
         ("name(|)", "name", "name"),
         ("f(1, «x»)", "f", "f"),
         ("return «x»;", "return", "return"),
+        ("begin{«»}\n\t«»\n\\end{«»}", "begin", "begin"),
+        ("name = \"«»\"", "name =", "name ="),
+        ("CMD [ \"«executable»\" ]", "CMD", "CMD"),
+        ("COPY «source» «dest»", "COPY", "COPY"),
+        // Nothing before the opener, so no name.
+        (
+            "<item kind=\"«small»\">«»</item>",
+            "<item kind=\"small\"></item>",
+            "<item kind=\"small\"></item>",
+        ),
         ("word", "word", "word"),
         ("«all»", "all", "all"),
     ] {
@@ -204,6 +214,34 @@ fn the_name_alone_goes_in_before_an_opener() {
     open(&mut editor, false, vec![item("make", "make<«T»>(«n»)")]).unwrap();
     editor.completion_popup_insert().unwrap();
     assert_eq!(text(&editor), "make<int>(1)");
+    let mut editor = at("\\be|{center}");
+    open(&mut editor, false, vec![item("begin", "begin{«»}")]).unwrap();
+    editor.completion_popup_insert().unwrap();
+    assert_eq!(text(&editor), "\\begin{center}");
+}
+
+/// A server that gives no range means the word, and a `-` ends one.
+#[test]
+fn a_name_with_a_hyphen_takes_the_place_of_all_that_is_typed_of_it() {
+    for (marked, after) in [
+        ("if-e|", "if a; then"),
+        ("if-|", "if a; then"),
+        ("  x; if-e|", "  x; if a; then"),
+        ("e|", "if a; then"),
+        // Only its end is like the name's start.
+        ("elif-e|", "elif-if a; then"),
+        ("x-if-e|", "x-if-if a; then"),
+    ] {
+        let mut editor = at(marked);
+        open(&mut editor, false, vec![item("if-else", "if «a»; then")]).unwrap();
+        editor.completion_popup_insert().unwrap();
+        assert_eq!(text(&editor), after, "{marked}");
+        assert_eq!(selected(&editor), "a", "{marked}");
+    }
+    let mut editor = at("git-l|");
+    open(&mut editor, false, vec![plain("git-lfs")]).unwrap();
+    editor.completion_popup_insert().unwrap();
+    assert_eq!(text(&editor), "git-lfs");
 }
 
 #[test]

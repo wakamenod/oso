@@ -18,13 +18,19 @@ fn only_a_server_seen_or_named_by_the_person_is_told_of_snippets() {
     };
     let names = |names: &[&str]| names.iter().map(|&name| name.to_owned()).collect();
     let seen: BTreeSet<String> = names(&[
+        "bash-language-server",
         "clangd",
         "dart",
+        "docker-langserver",
         "gopls",
         "jdtls",
+        "just-lsp",
+        "lemminx",
         "phpantom_lsp",
         "rust-analyzer",
         "sourcekit-lsp",
+        "taplo",
+        "texlab",
     ]);
     assert_eq!(told(&Lsp::default()), seen);
     let (lsp, said) = parsed(
@@ -34,15 +40,11 @@ fn only_a_server_seen_or_named_by_the_person_is_told_of_snippets() {
          [lsp.servers.mine]\nmodes = [\"toml\"]\ncommand = [\"mine\"]\n",
     );
     assert_eq!(said, Vec::<String>::new());
-    assert_eq!(
-        told(&lsp),
-        names(&[
-            "dart",
-            "jdtls",
-            "phpantom_lsp",
-            "rust-analyzer",
-            "sourcekit-lsp",
-            "ty"
-        ])
-    );
+    let mut expected = seen;
+    // `mine` takes TOML from taplo.
+    for off in ["clangd", "gopls", "taplo"] {
+        expected.remove(off);
+    }
+    expected.insert("ty".to_owned());
+    assert_eq!(told(&lsp), expected);
 }
