@@ -61,6 +61,8 @@ pub enum Table {
     Opam,
     /// `.env` files (ADR 0385).
     Dotenv,
+    /// SCSS (ADR 0386).
+    Scss,
     /// Makefiles (ADR 0349).
     Makefile,
     /// Dockerfiles (ADR 0349).
@@ -119,6 +121,7 @@ impl Table {
             Mode::Dune => Self::Dune,
             Mode::Opam => Self::Opam,
             Mode::Dotenv => Self::Dotenv,
+            Mode::Scss => Self::Scss,
             Mode::Makefile => Self::Makefile,
             Mode::Dockerfile => Self::Dockerfile,
             Mode::Just => Self::Just,

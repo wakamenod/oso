@@ -47,6 +47,7 @@ pub mod org;
 pub mod project;
 pub mod review;
 pub mod rope;
+pub mod scss;
 mod search;
 mod secret;
 pub mod selection;

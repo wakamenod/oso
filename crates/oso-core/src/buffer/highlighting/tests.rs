@@ -295,6 +295,7 @@ fn modes_with_a_grammar_can_be_highlighted_unless_secret() {
         (Mode::Dune, true),
         (Mode::Opam, true),
         (Mode::Dotenv, false),
+        (Mode::Scss, true),
         (Mode::Ocamllex, true),
         (Mode::Menhir, true),
         (Mode::ObjectiveC, true),

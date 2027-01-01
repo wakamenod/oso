@@ -66,6 +66,7 @@ every_mode!(
     Dune,
     Opam,
     Dotenv,
+    Scss,
     Ocamllex,
     Menhir,
     CopyList,

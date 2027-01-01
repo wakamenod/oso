@@ -2,7 +2,7 @@
 
 - Status: Accepted, amended by 0164, 0192, 0349 (Makefile, Dockerfile and Justfile hold shell code)
   and 0111's amendment of 2026-12-26 (a slow element), 0362 (`.xhtml` has XML mode),
-  0367 (`.vue` has Vue mode), and on 2026-12-27 (oso's copy of tree-sitter-html)
+  0367 (`.vue` has Vue mode), 0386 (`.scss` has SCSS mode), and on 2026-12-27 (oso's copy of tree-sitter-html)
 - Date: 2026-11-18
 
 ## Context

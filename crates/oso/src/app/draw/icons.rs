@@ -60,6 +60,7 @@ pub(in crate::app) fn of_file(path: &str) -> (Icon, Face) {
         // Blade's is PHP's for now (ADR 0372).
         Mode::Php | Mode::Blade => (Icon::Php, Face::IconMagenta),
         Mode::Css => (Icon::Css, Face::IconBlue),
+        Mode::Scss => (Icon::Css, Face::IconMagenta),
         Mode::C => (Icon::C, Face::IconBlue),
         Mode::Cpp => (Icon::Cpp, Face::IconBlue),
         Mode::Ruby => (Icon::Ruby, Face::IconRed),
@@ -112,6 +113,19 @@ fn has_extension(path: &Path, known: &str) -> bool {
 mod tests {
     use super::*;
 
+    /// Seven kinds of files, chosen together (ADR 0355).
+    #[test]
+    fn the_later_languages_have_the_icons_chosen_for_them() {
+        for (name, icon, face) in [
+            (".env", Icon::Dotenv, Face::IconYellow),
+            (".env.local", Icon::Dotenv, Face::IconYellow),
+            ("prod.env", Icon::Dotenv, Face::IconYellow),
+            ("a.scss", Icon::Css, Face::IconMagenta),
+        ] {
+            assert_eq!(of_file(name), (icon, face), "{name}");
+        }
+    }
+
     #[test]
     fn a_files_icon_is_its_languages_by_name_or_path() {
         let icon = |name| of_picked(PickedKind::File, name).0;
@@ -129,9 +143,6 @@ mod tests {
         assert_eq!(icon("Main.lhs"), Icon::Haskell);
         assert_eq!(icon("weather.cabal"), Icon::Haskell);
         assert_eq!(icon("cabal.project"), Icon::Haskell);
-        for name in [".env", ".env.local", "prod.env"] {
-            assert_eq!(of_file(name), (Icon::Dotenv, Face::IconYellow), "{name}");
-        }
         for name in ["tide.ml", "tide.mli", "dune", "dune-project", "tide.opam"] {
             assert_eq!(icon(name), Icon::Ocaml, "{name}");
         }
