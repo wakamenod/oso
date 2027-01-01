@@ -176,8 +176,16 @@ fn a_command_that_ran_is_agreed_to_and_kept_for_its_project_alone() {
     plain.tests = None;
     testing.ran(here, &plain);
     assert!(testing.agreed.is_empty() && testing.last.is_empty());
+    // A file's command is taken as it is, not as its tool.
+    let mut other = plain.clone();
+    other.text.push_str(" more");
+    assert!(testing.took(here, std::slice::from_ref(&plain)));
+    assert!(!testing.took(there, std::slice::from_ref(&plain)));
+    assert!(!testing.took(here, &[other]));
+    assert!(!testing.took(here, std::slice::from_ref(&row)));
     testing.ran(here, &row);
     assert!(testing.agreed.contains(&agreed(here, &row)));
+    assert!(testing.took(here, std::slice::from_ref(&row)));
     assert!(!testing.agreed.contains(&agreed(there, &row)));
     assert_eq!(testing.last.get(here), Some(&row));
 }

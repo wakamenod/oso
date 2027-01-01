@@ -421,17 +421,49 @@ fn in_directory(below: &str, command: &str) -> String {
     }
 }
 
+/// The row that runs `name` of the justfile or the makefile `path`, under `root`. `None` where its tool takes
+/// another file in that directory, or a row does not say the directory's name.
+pub(super) fn recipe_row(root: &Path, path: &Path, reads: Reads, name: String) -> Option<Row> {
+    let directory = path.parent()?;
+    let below = directory.strip_prefix(root).ok()?.to_str()?;
+    if !(below.is_empty() || is_name(below)) {
+        return None;
+    }
+    let (taken, file, program) = match reads {
+        Reads::Justfile => (justfile(directory)?, "justfile", "just"),
+        Reads::Makefile => {
+            let file = makefile(directory)?;
+            (file.into(), file, "make")
+        }
+        Reads::PackageJson => return None,
+    };
+    // The real paths, as a disk may tell `Makefile` from `makefile` or not.
+    let is_it = directory.join(taken).canonicalize().ok()? == path.canonicalize().ok()?;
+    is_it.then(|| named_row(file, program, vec![name], below))
+}
+
+/// The row of one of oso's own few programs and its `words`, which `file` offers `below` the root.
+fn named_row(file: &'static str, program: &'static str, words: Vec<String>, below: &str) -> Row {
+    let shown = format!("{program} {}", words.join(" "));
+    let program = Program::Named(program);
+    debug_assert!(
+        program.is_listed(),
+        "{program} is not in program/carried.rs"
+    );
+    Row::plain(file, (program, words), &shown, below)
+}
+
+/// The file that `make` takes in `directory`: the first that is there, whatever it is.
+fn makefile(directory: &Path) -> Option<&'static str> {
+    let there = |file: &&str| directory.join(file).symlink_metadata().is_ok();
+    (["GNUmakefile", "makefile", "Makefile"].into_iter()).find(there)
+}
+
 /// What the files in `directory` offer, `below` the root, whose real path is `real`.
 fn read_in(directory: &Path, real: &Path, below: &str, system: &str) -> Vec<Row> {
     let mut rows = Vec::new();
     let mut add = |file: &'static str, program: &'static str, words: Vec<String>| {
-        let shown = format!("{program} {}", words.join(" "));
-        let program = Program::Named(program);
-        debug_assert!(
-            program.is_listed(),
-            "{program} is not in program/carried.rs"
-        );
-        rows.push(Row::plain(file, (program, words), &shown, below));
+        rows.push(named_row(file, program, words, below));
     };
     let read = |file: &OsStr, reads: Reads| {
         let bytes = bytes_of(&directory.join(file), real).unwrap_or_default();
@@ -441,9 +473,7 @@ fn read_in(directory: &Path, real: &Path, below: &str, system: &str) -> Vec<Row>
     for name in justfile(directory).map_or_else(Vec::new, |file| read(&file, Reads::Justfile)) {
         add("justfile", "just", vec![name]);
     }
-    // The first that is there is the one `make` takes, whatever it is.
-    let makefile = (["GNUmakefile", "makefile", "Makefile"].into_iter()).find(|file| there(file));
-    if let Some(file) = makefile {
+    if let Some(file) = makefile(directory) {
         for name in read(OsStr::new(file), Reads::Makefile) {
             add(file, "make", vec![name]);
         }

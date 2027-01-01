@@ -1,6 +1,6 @@
 //! The commands that a project's own files offer in `compile`'s prompt, in the running app (ADR 0361,
 //! step 3c): listed and run only in a trusted project, with no shell, and never once its trust was
-//! taken back.
+//! taken back. And the recipe at the cursor of a justfile, by the key that runs a test (step 11).
 //!
 //! Must not depend on: a `just` installed. A script that a dev build takes from `OSO_DEV_JUST` stands
 //! in for it, as no test may set the app's `PATH`.
@@ -175,4 +175,51 @@ fn a_recipe_that_ran_runs_again_only_while_the_project_is_trusted() {
     flow.answer_nothing(unlisted);
     std::thread::sleep(Duration::from_secs(1));
     flow.ran(&[("", "ci"); 2]);
+}
+
+/// Each recipe shows its command the first time and then runs at once, and between two none runs.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn the_recipe_at_the_cursor_runs_and_shows_the_first_time() {
+    let mut flow = Flow::new("run-recipe-at");
+    let text = b"ci:\n    true\n\ndeploy:\n    true\nneeds one:\n    true\n";
+    flow.scratch.write("shop/justfile", text);
+    let shows = |command: &'static str| {
+        move |state: &Value| {
+            let rows = &state["prompts"][0]["completion"]["rows"];
+            (rows.as_array()).is_some_and(|rows| rows[..] == [command])
+        }
+    };
+    let says = |words: &'static str| {
+        move |state: &Value| {
+            (state["echo"].as_str()).is_some_and(|echo| echo.contains(words)) && !asks(state)
+        }
+    };
+    flow.visit("justfile");
+    flow.app.send_keys("M-< C-n C-c c t");
+    flow.app.wait_for("the first recipe", shows("just ci"));
+    flow.app.send_keys("C-g");
+    flow.app.wait_for("no prompt", |state| !asks(state));
+    // A prompt that was left is no yes.
+    flow.app.send_keys("C-c c t");
+    flow.app
+        .wait_for("the first recipe again", shows("just ci"));
+    assert!(!flow.asked.exists(), "it ran before the yes");
+    flow.app.send_keys("RET");
+    flow.ran(&[("", "ci")]);
+    flow.app.send_keys("C-c c t");
+    flow.ran(&[("", "ci"); 2]);
+
+    // Another one asks for itself.
+    flow.app.send_keys("C-n C-c c t");
+    flow.app
+        .wait_for("no recipe", says("No recipe is at the cursor"));
+    flow.app.send_keys("C-n C-c c t");
+    flow.app.wait_for("the second recipe", shows("just deploy"));
+    flow.app.send_keys("RET");
+    flow.ran(&[("", "ci"), ("", "ci"), ("", "deploy")]);
+    flow.app.send_keys("C-n C-n C-c c t");
+    flow.app
+        .wait_for("its argument", says("this recipe needs an argument"));
+    flow.ran(&[("", "ci"), ("", "ci"), ("", "deploy")]);
 }
