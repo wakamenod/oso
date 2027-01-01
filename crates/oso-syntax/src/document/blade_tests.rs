@@ -205,6 +205,14 @@ pub(super) fn clean(document: &Document) -> bool {
     })
 }
 
+/// A comment of HTML's that is not closed takes the rest, also where an edit ends an echo further on.
+#[test]
+fn an_open_comment_goes_on_into_html_that_an_edit_adds() {
+    let text = "<!-- a\n{{ $b\nd\n}}";
+    let colours = [None, Some(Comment)];
+    assert_follows_in(Language::Blade, text, "$b\n", "$b }}\n", "d", colours);
+}
+
 const PIECES: [&str; 34] = [
     "",
     "",
