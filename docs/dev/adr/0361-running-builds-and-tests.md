@@ -830,6 +830,9 @@ fork and an adoption started in a terminal where they should have been native.
 
 - **The dispatcher holds such a command before it opens any prompt,** with the words, the keys after it and the `C-g` of above, and runs it once the file's project
   and the record are known. If the person went to another window or file meanwhile, it does not run and says so.
+- **What was held runs as if typed one by one,** here and in the menus: oso does what the command asked before the next key runs, which may be for the window
+  that the command opens. If a question opens, the keys typed before it are dropped. A window that comes later, as from a thread, is not waited for, as with
+  keys typed then.
 - **Which commands:** those in `commands/needs_trust.rs`. A command that needs no trust is not there and never waits. A test runs every command in a trusted and
   in an untrusted project and fails if one that looks at the trust is missing there, or one is there that does not.
 - **The review menu's keys** wait for the record too, not for the repository alone ([ADR 0117](0117-menus.md)).

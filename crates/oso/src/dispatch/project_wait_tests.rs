@@ -17,6 +17,11 @@ use super::review_tests::{note, notes};
 use super::terminal_tests::echo;
 use crate::commands::review::tests::{in_project, repository};
 
+/// Runs what is held as the host does, one after the other, until nothing may run.
+fn run_held(d: &mut Dispatcher, editor: &mut Editor) {
+    while d.run_held_for_project(editor).is_some() {}
+}
+
 /// Shows the file `name` of that repository as just opened: loaded, its repository asked for.
 fn open_new(editor: &mut Editor, name: &str) -> ProjectRequest {
     let path = std::path::Path::new("/home/me/src/oso").join(name);
@@ -57,10 +62,10 @@ fn keys_typed_before_the_files_repository_is_known_wait_for_it() {
     send(&mut d, &mut editor, "p 7 RET");
     assert!(editor.prompt().is_none(), "held");
     assert!(editor.take_review_requests().is_empty());
-    let _ = d.run_held_for_project(&mut editor);
+    run_held(&mut d, &mut editor);
     assert!(editor.prompt().is_none(), "not known yet");
     editor.project_found(&request, Some(known));
-    let _ = d.run_held_for_project(&mut editor);
+    run_held(&mut d, &mut editor);
     assert_eq!(d.menu_name(), None);
     let asked = editor.take_review_requests();
     assert!(
@@ -78,7 +83,7 @@ fn held_keys_say_why_they_cannot_run_once_the_file_is_in_no_repository() {
     let (mut d, mut editor, (request, _)) = just_opened();
     send(&mut d, &mut editor, "p");
     editor.project_found(&request, None);
-    let _ = d.run_held_for_project(&mut editor);
+    run_held(&mut d, &mut editor);
     assert_eq!(d.menu_name(), Some("review"), "the menu stays");
     assert_eq!(echo(&editor), "not in a git repository");
 }
@@ -89,7 +94,7 @@ fn c_g_drops_the_keys_held_for_a_repository_and_so_does_another_window() {
     send(&mut d, &mut editor, "p 7 C-g");
     assert_eq!(d.menu_name(), Some("review"), "one thing at a time");
     editor.project_found(&request, Some(known));
-    let _ = d.run_held_for_project(&mut editor);
+    run_held(&mut d, &mut editor);
     assert!(editor.prompt().is_none(), "dropped");
 
     let (mut d, mut editor, (request, known)) = just_opened();
@@ -97,7 +102,7 @@ fn c_g_drops_the_keys_held_for_a_repository_and_so_does_another_window() {
     let other = editor.add_buffer(Buffer::new("other"));
     editor.show(other);
     editor.project_found(&request, Some(known));
-    let _ = d.run_held_for_project(&mut editor);
+    run_held(&mut d, &mut editor);
     assert!(
         editor.take_review_requests().is_empty(),
         "not run elsewhere"
@@ -140,7 +145,7 @@ fn a_held_key_never_answers_the_question_another_asked() {
     send(&mut d, &mut editor, "T y");
     editor.project_found(&request, Some(known));
     let project = editor.current().1.project().unwrap();
-    let _ = d.run_held_for_project(&mut editor);
+    run_held(&mut d, &mut editor);
     let asked = editor.prompt().expect("T asks").label().to_owned();
     assert!(asked.starts_with("Trust ~/src/oso?"), "{asked}");
     assert_eq!(
@@ -164,7 +169,7 @@ fn held_keys_in_a_repository_not_trusted_open_nothing() {
     send(&mut d, &mut editor, "p 7 RET");
     editor.project_found(&request, Some(known));
     let project = editor.current().1.project().unwrap();
-    let _ = d.run_held_for_project(&mut editor);
+    run_held(&mut d, &mut editor);
     assert!(editor.prompt().is_none());
     assert!(editor.take_review_requests().is_empty());
     assert!(!editor.project_trusted(project));
@@ -185,7 +190,7 @@ fn text_held_behind_the_keys_keeps_its_place_and_c_g_drops_it_too() {
     let (mut d, mut editor, (request, known)) = just_opened();
     type_ahead(&mut d, &mut editor);
     editor.project_found(&request, Some(known));
-    let _ = d.run_held_for_project(&mut editor);
+    run_held(&mut d, &mut editor);
     send(&mut d, &mut editor, "RET");
     let asked = editor.take_review_requests();
     assert!(
@@ -201,7 +206,7 @@ fn text_held_behind_the_keys_keeps_its_place_and_c_g_drops_it_too() {
     type_ahead(&mut d, &mut editor);
     send(&mut d, &mut editor, "C-g");
     editor.project_found(&request, Some(known));
-    let _ = d.run_held_for_project(&mut editor);
+    run_held(&mut d, &mut editor);
     assert!(editor.prompt().is_none());
     assert_eq!(d.menu_name(), Some("review"));
 }
@@ -213,7 +218,7 @@ fn what_follows_a_held_yank_goes_on_after_it() {
     let (mut d, mut editor, (request, known)) = just_opened();
     send(&mut d, &mut editor, "p 1 C-y 4 RET");
     editor.project_found(&request, Some(known));
-    let _ = d.run_held_for_project(&mut editor);
+    run_held(&mut d, &mut editor);
     assert!(d.waits_for_clipboard());
     assert!(editor.take_review_requests().is_empty());
     assert!(d.take_clipboard_request().is_some());
@@ -271,7 +276,7 @@ fn the_keys_of_the_menus_of_runs_and_of_the_debugger_wait_for_the_project() {
         assert!(editor.prompt().is_none(), "held: {menu}");
         assert_eq!(echo(&editor), "Finding the file's project\u{2026}");
         editor.project_found(&request, Some(known));
-        let _ = d.run_held_for_project(&mut editor);
+        run_held(&mut d, &mut editor);
         let label = label(&editor);
         assert!(
             label.starts_with(says) && label.ends_with("src/oso: "),
@@ -286,7 +291,7 @@ fn what_follows_such_a_key_is_typed_in_its_prompt() {
     send(&mut d, &mut editor, "c l s RET");
     assert!(editor.take_run_requests().is_empty(), "held");
     editor.project_found(&request, Some(known));
-    let _ = d.run_held_for_project(&mut editor);
+    run_held(&mut d, &mut editor);
     let asked = editor.take_run_requests();
     let compiles =
         |of: &RunRequest| matches!(of, RunRequest::Compile { command, .. } if command == "ls");
@@ -298,7 +303,7 @@ fn c_g_or_another_window_drops_a_key_of_the_runs_menu() {
     let (mut d, mut editor, (request, known)) = just_opened_in("C-c c", "run");
     send(&mut d, &mut editor, "t C-g");
     editor.project_found(&request, Some(known));
-    let _ = d.run_held_for_project(&mut editor);
+    run_held(&mut d, &mut editor);
     assert!(editor.take_run_requests().is_empty(), "dropped");
 
     let (mut d, mut editor, (request, known)) = just_opened_in("C-c c", "run");
@@ -306,7 +311,7 @@ fn c_g_or_another_window_drops_a_key_of_the_runs_menu() {
     let other = editor.add_buffer(Buffer::new("other"));
     editor.show(other);
     editor.project_found(&request, Some(known));
-    let _ = d.run_held_for_project(&mut editor);
+    run_held(&mut d, &mut editor);
     assert!(editor.take_run_requests().is_empty(), "not run elsewhere");
     assert_eq!(
         echo(&editor),
@@ -411,10 +416,10 @@ fn keys_and_prompts_of_runs_wait_for_the_record_of_trusted_projects() {
     assert!(d.holds_for_project(), "the key itself");
     assert!(editor.take_run_requests().is_empty(), "held");
     assert_eq!(echo(&editor), "Finding the file's project\u{2026}");
-    let _ = d.run_held_for_project(&mut editor);
+    run_held(&mut d, &mut editor);
     assert!(editor.take_run_requests().is_empty(), "held on");
     editor.set_trust_record_unread(false);
-    let _ = d.run_held_for_project(&mut editor);
+    run_held(&mut d, &mut editor);
     let asked = editor.take_run_requests();
     assert!(matches!(&asked[..], [RunRequest::Test { .. }]), "{asked:?}");
 
@@ -462,10 +467,10 @@ fn a_command_that_needs_trust_waits_for_the_record_with_the_keys_after_it() {
     assert!(editor.prompt().is_none(), "it asks nothing yet");
     assert_eq!(echo(&editor), "Finding the file's project\u{2026}");
     send(&mut d, &mut editor, "7 RET");
-    let _ = d.run_held_for_project(&mut editor);
+    run_held(&mut d, &mut editor);
     assert!(editor.take_review_requests().is_empty(), "held on");
     record_read(&mut editor, record);
-    let _ = d.run_held_for_project(&mut editor);
+    run_held(&mut d, &mut editor);
     let asked = editor.take_review_requests();
     assert!(
         matches!(&asked[..], [ReviewRequest::Open { revision, .. }] if revision.as_deref() == Some("7")),
@@ -484,7 +489,7 @@ fn once_the_record_is_read_a_project_it_does_not_hold_is_refused() {
         send(&mut d, &mut editor, "M-x g i t - s t a t u s RET");
         assert!(d.holds_for_project());
         record_read(&mut editor, record);
-        let _ = d.run_held_for_project(&mut editor);
+        run_held(&mut d, &mut editor);
         assert!(editor.take_git_requests().is_empty());
         assert_eq!(echo(&editor), crate::commands::vcs::RESTRICTED);
     }
@@ -504,7 +509,7 @@ fn c_g_drops_a_command_that_waits_and_another_window_does_too() {
     let other = editor.add_buffer(Buffer::from_text("other.txt", "x"));
     editor.show(other);
     record_read(&mut editor, record);
-    let _ = d.run_held_for_project(&mut editor);
+    run_held(&mut d, &mut editor);
     assert!(editor.take_git_requests().is_empty());
     assert_eq!(echo(&editor), "Not run, as you went on; ask again");
 }
@@ -518,6 +523,63 @@ fn a_command_from_the_control_socket_waits_too() {
     assert!(d.holds_for_project());
     assert!(editor.take_git_requests().is_empty());
     record_read(&mut editor, record);
-    let _ = d.run_held_for_project(&mut editor);
+    run_held(&mut d, &mut editor);
     assert_eq!(editor.take_git_requests().len(), 1);
+}
+
+/// The host does what the command asked before the next key runs, as with keys typed one by one: the key may be for
+/// the window that the host opens.
+#[test]
+fn the_host_has_its_turn_between_a_held_command_and_each_key_after_it() {
+    let (mut editor, record) = record_unread();
+    let mut d = Dispatcher::new();
+    send(&mut d, &mut editor, "M-x g i t - s t a t u s RET");
+    send(&mut d, &mut editor, "C-x 2");
+    record_read(&mut editor, record);
+    let windows = |editor: &Editor| editor.windows().count();
+    let before = windows(&editor);
+
+    assert!(d.run_held_for_project(&mut editor).is_some());
+    assert_eq!(editor.take_git_requests().len(), 1, "the command alone");
+    assert!(d.holds_for_project(), "the keys are still held");
+    assert!(d.run_held_for_project(&mut editor).is_some());
+    assert_eq!(windows(&editor), before, "half a key sequence");
+    assert!(d.run_held_for_project(&mut editor).is_some());
+    assert_eq!(windows(&editor), before + 1);
+    assert!(!d.holds_for_project());
+    assert!(d.run_held_for_project(&mut editor).is_none());
+}
+
+/// A question that the host opens for the command is not answered by what was typed before it.
+#[test]
+fn a_held_key_never_answers_a_question_the_host_opens_for_the_command() {
+    let (mut editor, record) = record_unread();
+    let mut d = Dispatcher::new();
+    send(&mut d, &mut editor, "M-x g i t - s t a t u s RET y");
+    record_read(&mut editor, record);
+    assert!(d.run_held_for_project(&mut editor).is_some());
+    // As the host does, once the command asked.
+    editor.ask("Really? ", "git-status").unwrap();
+    run_held(&mut d, &mut editor);
+    let prompt = editor.prompt().expect("still asked");
+    assert_eq!(
+        prompt.message(),
+        Some("what was typed before this question was dropped")
+    );
+    assert!(!d.holds_for_project());
+}
+
+/// `C-g` drops the rest also once the command ran, in a menu too.
+#[test]
+fn c_g_drops_the_keys_that_did_not_run_yet() {
+    let (mut d, mut editor, (request, known)) = just_opened_in("C-c c", "run");
+    send(&mut d, &mut editor, "a C-x 2");
+    editor.project_found(&request, Some(known));
+    assert!(d.run_held_for_project(&mut editor).is_some());
+    assert_eq!(editor.take_run_requests().len(), 1, "the menu's key alone");
+    let before = editor.windows().count();
+    send(&mut d, &mut editor, "C-g");
+    run_held(&mut d, &mut editor);
+    assert_eq!(editor.windows().count(), before);
+    assert!(!d.holds_for_project());
 }
