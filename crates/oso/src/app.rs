@@ -84,6 +84,7 @@ mod shown_theme;
 mod slices;
 mod starts;
 mod syntax;
+mod tables;
 mod terminals;
 mod theme_file;
 mod translucency;

@@ -81,6 +81,8 @@ impl App {
     /// by now, and what the windows of pages and pictures show.
     pub(super) fn take_in_for_frame(&mut self) {
         self.poll_loads();
+        // Rows that a wheel or a load brought into view (ADR 0384).
+        self.editor.line_up_tables();
         // At most one snapshot per terminal per frame (ADR 0120, Q4); one more may wait.
         if self.take_terminal_snapshots() {
             self.request_redraw();

@@ -1,7 +1,9 @@
 //! Moving the cursors from field to field in CSV mode, and copying the column at the cursor (ADR 0384,
-//! step 2).
+//! step 2); and lining up the fields that windows show ([`tables`]).
 //!
 //! Must not depend on: `command` or `keymap`; the commands call this.
+
+mod tables;
 
 use super::Editor;
 use crate::buffer::{MOST_READ, Reading};

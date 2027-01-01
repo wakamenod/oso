@@ -170,6 +170,20 @@ fn the_separator_is_the_one_most_rows_agree_on() {
         ("name,", Some(Comma)),
         // None: one column, prose, a title over the table, nothing.
         ("a\nb\nc\n", None),
+        // Short tables with notes below, without empty last fields, or with blanks after the commas.
+        (
+            "a,b,c\n1,2,3\n4,5,6\n7,8,9\nThe shop\nWith tax\n",
+            Some(Comma),
+        ),
+        ("a,b,c\n1,2,3\n4,5\n6,7,8\n9,1\n", Some(Comma)),
+        ("a, b\n1, 2\n3, 4\n", Some(Comma)),
+        ("a;b\n1;2\n3;4\nnote\nnote\n", Some(Semicolon)),
+        // A letter, most of whose lines have one comma.
+        (
+            "Dear all,\n\nwe move in spring, and need help with boxes, shelves and a sign.\nIt opens in \
+             April, we think.\nBring gloves, please.\nUntil then\n",
+            None,
+        ),
         ("Dear all,\nwe met, as said, on Monday.\nThe end.\n", None),
         ("Sales\na,b\n1,2\n", None),
         ("", None),

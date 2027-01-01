@@ -112,6 +112,7 @@ const COMMANDS: &[Group] = &[
             ("diff-goto-source", "go to source"),
             ("ocaml-find-alternate-file", "interface or code"),
             ("csv-copy-column", "copy column"),
+            ("csv-toggle-table", "table or text"),
             ("markdown-code-block-exit", "done editing"),
             ("markdown-code-block-abort", "drop edits"),
             ("markdown-toggle-inline-images", "pictures on/off"),

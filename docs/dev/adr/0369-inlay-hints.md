@@ -1,6 +1,6 @@
 # 0369. Inlay hints: text in a line that is not in the buffer
 
-- Status: Accepted (the author, 2026-12-27). The author answered the questions below on 2026-12-26.
+- Status: Accepted (the author, 2026-12-27), amended by 0384 (padding, a third kind of run). The author answered the questions below on 2026-12-26.
 - Date: 2026-12-26
 
 ## Context

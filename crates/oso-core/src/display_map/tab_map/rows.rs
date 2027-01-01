@@ -88,6 +88,7 @@ impl<'a> Iterator for RowClusters<'a> {
                     | CellKind::InvalidByte(_)
                     | CellKind::Placeholder
                     | CellKind::Hint
+                    | CellKind::Pad
                     | CellKind::Glyph { .. } => cells,
                 };
                 let cluster = DisplayCluster {

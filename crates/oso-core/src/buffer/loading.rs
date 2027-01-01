@@ -27,6 +27,7 @@ impl Buffer {
         self.history.clear();
         self.read_shebang();
         self.guess_columns();
+        self.forget_columns();
     }
 
     /// Ends loading with no content, for a file that does not exist yet.

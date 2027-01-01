@@ -1,6 +1,6 @@
 # 0384. CSV and TSV as a table
 
-- Status: Accepted (the author, 2027-01-01), with the answers to Q1 to Q3 below. Steps 1 and 2 built.
+- Status: Accepted (the author, 2027-01-01), with the answers to Q1 to Q3 below. Steps 1 to 3 built.
 - Date: 2027-01-01
 
 ## Context
@@ -51,7 +51,8 @@ A comma, a semicolon, a tab or a bar. It is the first of:
 1. what `csv-set-separator` chose for this buffer, none included (reach `Look`);
 2. a tab for `.tsv` and `.tab`;
 3. the one a first line `sep=;` names, which is then no row;
-4. the one that gives most of the first 20 rows, **the very first among them,** the same number of fields, two at least. At most 64 KiB are read. Where
+4. the one that gives most of the first 20 rows, **the very first among them,** the same number of fields, two at least. At most 64 KiB are read. Most of
+   them is more than half; where most commas have a blank or the line's end after them, as in sentences, it is three in four (since step 3). Where
    two fit as well, a tab goes before a semicolon, a bar and a comma, as commas stand in numbers and sentences of other files;
 5. none: a list of one column, or prose. The text then shows as written.
 
@@ -127,6 +128,7 @@ neither for now (Q3).
 - **[ADR 0111](0111-tree-sitter-highlighting.md):** the size limit, and that a text is highlighted whole, do not hold for CSV.
 - **[ADR 0113](0113-query-replace-keyboard-macros-and-whitespace-cleanup.md):** a save cleans no whitespace in CSV mode. `delete-trailing-whitespace` does, as the person asks for it.
 - **[ADR 0030](0030-m2-editing-commands.md), [ADR 0216](0216-reindent-on-save.md) and [ADR 0343](0343-dart-and-flutter.md):** nor does it add a final newline, reindent or format there.
+- **[ADR 0369](0369-inlay-hints.md):** a third kind of run, padding, beside its hints.
 - **[ADR 0097](0097-visual-aids.md):** blanks at a line's end get no fill there.
 - **[ADR 0218](0218-brackets-and-quotes-typed-in-pairs.md):** a `"` pairs there only at a field's start.
 
@@ -167,3 +169,24 @@ neither for now (Q3).
 - **A row is found from the text's start,** or past 64 KiB from its line's. So far down a file, a line that starts inside a quoted field is read as a row of its own: the
   header may then name another column, until the worker tells it where rows start.
 - **Files over 4 MiB** have no copying of a column yet: it would read all of the text on the UI thread.
+
+### Step 3
+
+- **Padding is a third kind of run** in the map that holds inlay hints ([ADR 0369](0369-inlay-hints.md)): blank cells in the drawn view alone. Motion, search, copying, saving
+  and what agents read go by the text, which has none. Unlike a hint it shows on a cursor's line and at a line's very start, for a first column of numbers.
+- **The separator is drawn as `│`** in its own cell, in a TSV too, where each field is padded up to one cell before a tab stop.
+- **It is made on the UI thread,** for the lines in view and 4 around them, before a cursor is followed and before a frame is drawn. So a typed key shows lined up at once.
+  Only lines new in view or edited are read; the others again only where one of them makes a column wider, or a quote or a line break changes how they are read.
+- **Measured** in the release profile in a window of 50 rows, the middle and the 99th percentile of 200: with 7 fields a row a key takes 0.01 ms (0.17) and a far jump 0.16
+  (0.18); with 64 fields 0.04 (2.37) and 1.89 (2.07). Reading the rows to draw them takes 0.20 and 1.33.
+- **How wide a column is, and whether it is numbers,** is measured once over the whole text on a thread of its own, `oso-tables`, in
+  59 ms for 12 MiB and 306 for 64. Until then the lines in view say it.
+- **Columns do not jump:** after the measure a column only gets wider, when a line that shows has a wider field, and a column of numbers stays one. A text read anew, another
+  separator, and `C-c C-c` twice measure afresh. A column first filled after the measure is at the left until then.
+- **A column is at most 40 cells wide.** Until step 5 cuts them, a wider field pushes the rest of its own row along.
+- **A cursor at a field's end** shows right after its text, before the blanks. `C-n` and `C-p` go by the column as it shows.
+- **Files do not wrap unless asked to,** so a CSV opens as a table. Where its lines wrap, by `C-x x t`, the text shows as written. `C-c C-c` switches between the two.
+- **Inlay hints never show in CSV mode.**
+- **A guess is harder on prose** than in step 1, as a wrong one now draws lines in place of commas. Three rules were tried on 18 made texts and the 23 CSV files that came with
+  the system and with packages on one Mac. Three in four everywhere lost 7 of 14 made tables and 3 of the 23 files: short tables with notes below, and exports that leave
+  empty last fields out. Three in four only where commas are written as in sentences lost 1 and none, and took the same prose for none.

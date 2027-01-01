@@ -24,7 +24,7 @@ pub(crate) fn hint(offset: usize, text: &str) -> Hint {
 fn held(map: &DisplayMap) -> Vec<Held> {
     let hints = map.hints.from(0);
     hints
-        .map(|(anchor, text, _, shown)| (anchor, text.to_string(), shown))
+        .map(|(anchor, entry)| (anchor, entry.text().to_owned(), entry.shown))
         .collect()
 }
 

@@ -23,6 +23,12 @@ pub(crate) use cells::{Cell, Cells, value};
 pub use guess::{GUESS_BYTES, guess};
 pub(crate) use place::Place;
 
+/// Whether `field`, its quotes included if it has any, is a number in a text of this `separator`.
+pub(crate) fn is_number(field: &[u8], separator: Separator) -> bool {
+    let inner = (field.strip_prefix(b"\"")).and_then(|field| field.strip_suffix(b"\""));
+    number::is_number(inner.unwrap_or(field), separator.byte())
+}
+
 /// What parts the fields of a row.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Separator {

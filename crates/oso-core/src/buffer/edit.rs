@@ -147,6 +147,7 @@ impl Buffer {
         self.revision += 1;
         self.edited.follow(&staged.edits);
         self.follow_conflicts(&staged.edits);
+        self.follow_table(&staged.edits, &old);
         self.breaks_edited(&staged.edits, &old);
         self.follow_diagnostics(staged.highlighting.batch(), &staged.edits);
         self.highlighting.commit(self.revision, staged.highlighting);

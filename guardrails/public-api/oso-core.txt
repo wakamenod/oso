@@ -576,6 +576,12 @@ pub fn oso_core::buffer::Buffer::splices_since(&self, u64) -> core::option::Opti
 pub fn oso_core::buffer::Buffer::take_defuns(&mut self, u64, oso_core::syntax::Defuns) -> bool
 pub fn oso_core::buffer::Buffer::take_highlights(&mut self, u64, oso_core::syntax::Highlights) -> bool
 impl oso_core::buffer::Buffer
+pub fn oso_core::buffer::Buffer::can_show_table(&self) -> bool
+pub fn oso_core::buffer::Buffer::show_as_table(&mut self, bool)
+pub fn oso_core::buffer::Buffer::shows_table(&self) -> bool
+pub fn oso_core::buffer::Buffer::take_measured(&mut self, &oso_core::buffer::Unmeasured, alloc::vec::Vec<oso_core::buffer::Column>) -> bool
+pub fn oso_core::buffer::Buffer::take_unmeasured(&mut self) -> core::option::Option<oso_core::buffer::Unmeasured>
+impl oso_core::buffer::Buffer
 pub fn oso_core::buffer::Buffer::carry_open_let_go(&mut self)
 pub fn oso_core::buffer::Buffer::carry_waits(&mut self, oso_core::buffer::Starts, oso_core::buffer::Starts)
 pub fn oso_core::buffer::Buffer::open_let_go(&self) -> bool
@@ -656,6 +662,18 @@ impl core::hash::Hash for oso_core::buffer::BufferId
 pub fn oso_core::buffer::BufferId::hash<__H: core::hash::Hasher>(&self, &mut __H)
 impl core::marker::Copy for oso_core::buffer::BufferId
 impl core::marker::StructuralPartialEq for oso_core::buffer::BufferId
+pub struct oso_core::buffer::Column
+impl core::clone::Clone for oso_core::buffer::Column
+pub fn oso_core::buffer::Column::clone(&self) -> oso_core::buffer::Column
+impl core::cmp::Eq for oso_core::buffer::Column
+impl core::cmp::PartialEq for oso_core::buffer::Column
+pub fn oso_core::buffer::Column::eq(&self, &oso_core::buffer::Column) -> bool
+impl core::default::Default for oso_core::buffer::Column
+pub fn oso_core::buffer::Column::default() -> oso_core::buffer::Column
+impl core::fmt::Debug for oso_core::buffer::Column
+pub fn oso_core::buffer::Column::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::buffer::Column
+impl core::marker::StructuralPartialEq for oso_core::buffer::Column
 pub struct oso_core::buffer::Condition(_)
 impl oso_core::buffer::Condition
 pub fn oso_core::buffer::Condition::as_str(&self) -> &str
@@ -862,6 +880,13 @@ impl core::hash::Hash for oso_core::buffer::Starts
 pub fn oso_core::buffer::Starts::hash<__H: core::hash::Hasher>(&self, &mut __H)
 impl core::marker::Copy for oso_core::buffer::Starts
 impl core::marker::StructuralPartialEq for oso_core::buffer::Starts
+pub struct oso_core::buffer::Unmeasured
+impl core::clone::Clone for oso_core::buffer::Unmeasured
+pub fn oso_core::buffer::Unmeasured::clone(&self) -> oso_core::buffer::Unmeasured
+impl core::fmt::Debug for oso_core::buffer::Unmeasured
+pub fn oso_core::buffer::Unmeasured::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub const oso_core::buffer::MOST_CELLS: usize
+pub fn oso_core::buffer::measure(&oso_core::buffer::Unmeasured) -> alloc::vec::Vec<oso_core::buffer::Column>
 pub mod oso_core::cabal
 pub enum oso_core::cabal::Token
 pub oso_core::cabal::Token::Asked
@@ -1802,11 +1827,13 @@ pub oso_core::display_map::cell::CellKind::Hint
 pub oso_core::display_map::cell::CellKind::InvalidByte(u8)
 pub oso_core::display_map::cell::CellKind::Invisible(char)
 pub oso_core::display_map::cell::CellKind::LineBreak
+pub oso_core::display_map::cell::CellKind::Pad
 pub oso_core::display_map::cell::CellKind::PastLimit(char)
 pub oso_core::display_map::cell::CellKind::Placeholder
 pub oso_core::display_map::cell::CellKind::Tab
 pub oso_core::display_map::cell::CellKind::Text
 impl oso_core::display_map::cell::CellKind
+pub fn oso_core::display_map::cell::CellKind::adds_cells(self) -> bool
 pub fn oso_core::display_map::cell::CellKind::escape(self) -> core::option::Option<oso_core::display_map::cell::Escape>
 impl core::clone::Clone for oso_core::display_map::cell::CellKind
 pub fn oso_core::display_map::cell::CellKind::clone(&self) -> oso_core::display_map::cell::CellKind
@@ -2003,11 +2030,13 @@ pub oso_core::display_map::CellKind::Hint
 pub oso_core::display_map::CellKind::InvalidByte(u8)
 pub oso_core::display_map::CellKind::Invisible(char)
 pub oso_core::display_map::CellKind::LineBreak
+pub oso_core::display_map::CellKind::Pad
 pub oso_core::display_map::CellKind::PastLimit(char)
 pub oso_core::display_map::CellKind::Placeholder
 pub oso_core::display_map::CellKind::Tab
 pub oso_core::display_map::CellKind::Text
 impl oso_core::display_map::cell::CellKind
+pub fn oso_core::display_map::cell::CellKind::adds_cells(self) -> bool
 pub fn oso_core::display_map::cell::CellKind::escape(self) -> core::option::Option<oso_core::display_map::cell::Escape>
 impl core::clone::Clone for oso_core::display_map::cell::CellKind
 pub fn oso_core::display_map::cell::CellKind::clone(&self) -> oso_core::display_map::cell::CellKind
@@ -2154,10 +2183,13 @@ pub fn oso_core::display_map::DisplaySnapshot::conceal_revision(&self) -> u64
 pub fn oso_core::display_map::DisplaySnapshot::folds_in(&self, core::ops::range::Range<usize>) -> impl core::iter::traits::iterator::Iterator<Item = oso_core::display_map::Fold<'_>> + '_
 pub fn oso_core::display_map::DisplaySnapshot::is_folded(&self, usize) -> bool
 impl oso_core::display_map::DisplaySnapshot
+pub fn oso_core::display_map::DisplaySnapshot::has_padding(&self) -> bool
+pub fn oso_core::display_map::DisplaySnapshot::hint_revision(&self) -> u64
+pub fn oso_core::display_map::DisplaySnapshot::offset_to_cursor_point(&self, usize) -> oso_core::display_map::DisplayPoint
+pub fn oso_core::display_map::DisplaySnapshot::separator_at(&self, usize) -> core::option::Option<char>
+impl oso_core::display_map::DisplaySnapshot
 pub fn oso_core::display_map::DisplaySnapshot::has_scaled_lines(&self) -> bool
 pub fn oso_core::display_map::DisplaySnapshot::line_scaled(&self, usize) -> bool
-impl oso_core::display_map::DisplaySnapshot
-pub fn oso_core::display_map::DisplaySnapshot::hint_revision(&self) -> u64
 impl core::clone::Clone for oso_core::display_map::DisplaySnapshot
 pub fn oso_core::display_map::DisplaySnapshot::clone(&self) -> oso_core::display_map::DisplaySnapshot
 pub struct oso_core::display_map::Escape
@@ -6734,6 +6766,9 @@ pub fn oso_core::editor::Editor::replace_exit(&mut self) -> bool
 pub fn oso_core::editor::Editor::replace_may_begin(&self) -> core::result::Result<(), oso_core::editor::ReplaceError>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::line_end_cells(&self, oso_core::window::WindowId, &oso_core::window::Screen, &mut oso_core::editor::LineEndCells)
+impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::line_up_tables(&mut self) -> bool
+pub fn oso_core::editor::Editor::table_to_move_in(&mut self, isize) -> core::option::Option<oso_core::display_map::DisplaySnapshot>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::list_search_results(&mut self) -> core::result::Result<(), &'static str>
 pub fn oso_core::editor::Editor::move_by_result_files(&mut self, isize) -> core::result::Result<(), &'static str>

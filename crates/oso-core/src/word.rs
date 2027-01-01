@@ -214,6 +214,7 @@ impl Kind {
             | CellKind::LineBreak
             | CellKind::Placeholder
             | CellKind::Hint
+            | CellKind::Pad
             | CellKind::Glyph { .. } => Self::NOT_WORD,
         }
     }

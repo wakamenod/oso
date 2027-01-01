@@ -428,7 +428,7 @@ impl Window {
 
     /// The cursor a frame draws, and the view follows: the primary one.
     pub fn cursor_point(&self, display: &DisplaySnapshot) -> DisplayPoint {
-        display.offset_to_display_point(self.selections.primary().cursor)
+        display.offset_to_cursor_point(self.selections.primary().cursor)
     }
 }
 

@@ -12,6 +12,7 @@
 //! - A list bullet, `-` or `+` after any blanks or `*` after one at least, then a blank: `◦`
 //!   for `-` and `+`, `•` for `*`.
 //! - A table's bars and separators and a rule's dashes in box drawing ([`tables`]).
+//! - The separators between the columns of a table lined up by padding as `│` (ADR 0384).
 //! - None in a block Org fontifies as its own text (src, example, export), which runs from
 //!   its `#+begin_` to its `#+end_` or to the next heading, nor on the heading that ends one
 //!   there ([`LinePrefixes::in_protecting_block`](super::line_prefixes::LinePrefixes)).
@@ -54,7 +55,9 @@ impl LineGlyphs {
     /// Draws `cluster`, one of its line's, as its glyph if it has one: as text in the same
     /// cells, with no whitespace mark.
     pub(crate) fn apply(&self, cluster: &mut DisplayCluster<'_>) {
-        if cluster.kind != CellKind::Text {
+        // A tab that parts two columns takes one cell, as what is before it is padded up to there.
+        let parts = cluster.kind == CellKind::Tab && cluster.cells == 1;
+        if cluster.kind != CellKind::Text && !(parts && matches!(self, Self::Cells(_))) {
             return;
         }
         let (text, faced_at) = match self {
@@ -111,6 +114,11 @@ impl DisplaySnapshot {
     /// past its blanks, at most [`tables::MOST_LINE`] bytes, and the blocks' lines of its
     /// section if it has glyphs.
     pub(crate) fn line_glyphs(&self, line: usize) -> LineGlyphs {
+        if self.has_padding() {
+            let start = self.display_point_to_offset(DisplayPoint::new(line, 0), Bias::Left);
+            let end = self.display_point_to_offset(DisplayPoint::new(line + 1, 0), Bias::Left);
+            return LineGlyphs::Cells(self.separators(start, end));
+        }
         if !self.prefixes.glyphs() {
             return LineGlyphs::None;
         }

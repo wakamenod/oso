@@ -87,6 +87,8 @@ impl Rows {
                 face
             } else if cluster.kind == CellKind::Placeholder {
                 Face::FoldPlaceholder
+            } else if cluster.kind == CellKind::Pad {
+                Face::Text
             } else if cluster.kind == CellKind::Hint {
                 self.looks.hinted = true;
                 Face::InlayHint

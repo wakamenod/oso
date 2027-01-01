@@ -276,6 +276,10 @@ fn move_lines(ctx: &mut Ctx<'_>, n: isize) -> Result<(), CommandError> {
         }
     };
     ctx.editor.show_landing_lines_as_typed(step);
+    // In a table a cursor keeps to its column as it shows (ADR 0384).
+    if let Some(shown) = ctx.editor.table_to_move_in(n) {
+        return move_cursors(ctx, |_, s| step(&shown, s));
+    }
     move_cursors(ctx, step)
 }
 

@@ -143,6 +143,11 @@ impl Buffer {
         self.display.lines_with_hints(lines)
     }
 
+    /// Whether any line has padding, as a table's have (ADR 0384).
+    pub(crate) fn has_padding(&self) -> bool {
+        self.display.has_padding()
+    }
+
     /// Whether any line has hints, shown or not.
     pub(crate) fn has_hints(&self) -> bool {
         self.display.has_hints()

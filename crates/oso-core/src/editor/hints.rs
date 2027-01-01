@@ -81,9 +81,11 @@ impl Editor {
         self.hints.everywhere || self.hints.here.values().any(|&on| on)
     }
 
-    /// Whether buffer `id` shows hints.
+    /// Whether buffer `id` shows hints: never in CSV mode, whose lines are lined up in their place
+    /// (ADR 0384).
     pub fn hints_on(&self, id: BufferId) -> bool {
         self.buffer(id)
+            .filter(|buffer| buffer.mode() != Mode::Csv)
             .is_some_and(|buffer| match self.hints.here.get(&id) {
                 Some(&on) => on,
                 None => self.hints.everywhere && self.hints_are_for(buffer.mode()),

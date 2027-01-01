@@ -73,9 +73,11 @@ impl DisplayCluster<'_> {
             return;
         }
         let text = match self.kind {
-            CellKind::Text | CellKind::Placeholder | CellKind::Hint | CellKind::Glyph { .. } => {
-                self.text
-            }
+            CellKind::Text
+            | CellKind::Placeholder
+            | CellKind::Hint
+            | CellKind::Pad
+            | CellKind::Glyph { .. } => self.text,
             // A space keeps ligatures from forming across the tab, and
             // draws nothing.
             CellKind::Tab => " ",
