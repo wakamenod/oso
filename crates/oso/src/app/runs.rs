@@ -74,6 +74,7 @@ mod places;
 pub(super) mod program;
 mod python;
 pub(super) mod read;
+mod recipe_at;
 pub(super) mod results;
 mod ruby;
 mod shown;
@@ -236,7 +237,7 @@ impl App {
                     buffer,
                     which,
                     show,
-                } => self.find_tests(buffer, which, (show, false)),
+                } => self.find_what_runs(buffer, which, show),
                 RunRequest::Offer { prompt, .. } if self.shows_test_command(prompt) => {}
                 RunRequest::Offer { buffer, prompt } => {
                     let root = self.editor.run_root(buffer);

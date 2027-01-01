@@ -4,7 +4,25 @@
 
 use proptest::prelude::*;
 
-use super::{MAX_BYTES, MAX_NAMES, Reads, is_name, names, recipes, scripts, targets};
+use super::{MAX_BYTES, MAX_NAMES, Reads, Unlisted, at, is_name, names, scripts};
+
+fn recipes(text: &str, system: &str) -> Vec<String> {
+    names(Reads::Justfile, text.as_bytes(), system)
+}
+
+fn targets(text: &str) -> Vec<String> {
+    names(Reads::Makefile, text.as_bytes(), "macos")
+}
+
+/// What is at the cursor, `|` in `text`.
+fn at_mark(reads: Reads, text: &str) -> Option<Result<String, Unlisted>> {
+    let cursor = text.find('|').expect("a cursor");
+    at(reads, &text.replacen('|', "", 1), cursor, "macos")
+}
+
+fn finds(reads: Reads, text: &str, name: &str) {
+    assert_eq!(at_mark(reads, text), Some(Ok(name.to_owned())), "{text}");
+}
 
 #[test]
 fn a_name_is_never_an_option_or_a_variable() {
@@ -95,6 +113,91 @@ fn a_makefile_gives_the_targets_it_names() {
 }
 
 #[test]
+fn a_recipe_is_at_the_cursor_on_its_lines_and_those_right_above() {
+    for text in [
+        "|ci: lint\n    true\n",
+        "ci: lint|\n    true\n",
+        "ci: lint\n|    true\n",
+        "ci:\n    a\n\n    b|\n",
+        "ci:\n    a\n|\n    b\n",
+        "ci:\n    a|",
+        "ci:|",
+        "# Runs |all.\nci:\n",
+        "x := '1'\n# A.\n[confirm(\"a\")|]\nci:\n",
+        "[private]\nno:\n    a\nci:\n|    a\n",
+        "ci a='x' \\\n    b=|'y':\n    a\n",
+        "@ci:\r\n    a|\r\n",
+    ] {
+        finds(Reads::Justfile, text, "ci");
+    }
+    for text in [
+        "|",
+        "|\nci:\n    a\n",
+        "ci:\n    a\n|",
+        "ci:\n    a\n|\ndeploy:\n    b\n",
+        "# Alone.|\n\nci:\n",
+        "ci:\n    a\nx := |'1'\n",
+        "ci:\n    a\n# Last.|\n",
+        "set shell := ['a']|\nci:\n",
+        "alias c := ci|\nci:\n",
+        "a := '''\nno:|\n'''\nci:\n",
+    ] {
+        assert_eq!(at_mark(Reads::Justfile, text), None, "{text}");
+    }
+}
+
+#[test]
+fn a_recipe_that_is_not_listed_says_why() {
+    for (text, why) in [
+        ("one name:\n    |a\n", Unlisted::Argument),
+        ("many +files:|\n", Unlisted::Argument),
+        ("_a:|\n", Unlisted::Private),
+        ("[private]\n|a:\n", Unlisted::Private),
+        (
+            "[linux]\na:\n    |x\n[macos]\na:\n    y\n",
+            Unlisted::System,
+        ),
+    ] {
+        assert_eq!(at_mark(Reads::Justfile, text), Some(Err(why)), "{text}");
+    }
+    let odd = "a*b:\n\t|x\n";
+    assert_eq!(at_mark(Reads::Makefile, odd), Some(Err(Unlisted::Name)));
+}
+
+#[test]
+fn a_target_is_at_the_cursor_and_a_pattern_or_a_variable_is_none() {
+    for text in [
+        "|ci: x\n\ttrue\n",
+        "a:\n\tx\nci:\n\ttrue|\n",
+        "# Runs |all.\nci:\n\ttrue\n",
+        "ci:\n\ta\n\n# b\n|\tb\n",
+        "ci:\nifdef X\n\ta|\nelse\n\tb\nendif\n\tc\n",
+        "ci:\nifdef X\n\ta\nendif\n\tc|",
+        "ci other: x\n\ta|\n",
+        "other ci|: x\n\ta\n",
+        "other c|i: x\n",
+        "ci \\\n  other|: x\n",
+    ] {
+        finds(Reads::Makefile, text, "ci");
+    }
+    for text in [
+        "ci:\n\ta\n|\nb:\n",
+        "%.o: %.c\n\tcc| $<\n",
+        "$(OUT): x\n\ta|\n",
+        "ci:\n\ta\n%.o: %.c\n\tcc|\n",
+        "ci:\n\ta\nX := b|\n",
+        "ci:\n\ta\nci: X = 1|\n",
+        ".PHONY: ci|\nci:\n",
+        "ifdef X\nci:|\n\ta\nendif\n",
+        "ci:\nifdef X\nother:\n\ta|\nendif\n",
+        "define a\nci:|\nendef\n",
+        ".RECIPEPREFIX = >\nci:|\n",
+    ] {
+        assert_eq!(at_mark(Reads::Makefile, text), None, "{text}");
+    }
+}
+
+#[test]
 fn a_package_gives_its_scripts() {
     let text =
         r#"{"name":"x","scripts":{"test:unit":"x","build":"tsc","-bad":"x","a b":"x","n":1}}"#;
@@ -153,6 +256,11 @@ fn hostile_files_give_only_names_and_few() {
             let names = names(reads, text.as_bytes(), "macos");
             assert!(names.len() <= MAX_NAMES);
             assert!(names.iter().all(|name| is_name(name)), "{names:?}");
+            for cursor in [0, text.len() / 2, text.len()] {
+                if let Some(Ok(name)) = at(reads, text, cursor, "macos") {
+                    assert!(is_name(&name), "{name}");
+                }
+            }
         }
     }
 }
@@ -162,6 +270,18 @@ proptest! {
     fn any_text_is_read_and_gives_only_names(text in r#"([a-c@:=+*$%&'"`\\()\[\]{}#é\r\n\t ]|:=|'''|define|private){0,60}"#) {
         for name in [recipes(&text, "macos"), targets(&text), scripts(&text)].concat() {
             prop_assert!(is_name(&name));
+        }
+    }
+
+    #[test]
+    fn what_is_at_a_cursor_is_in_the_list(
+        text in r#"([ab@:=*$%'\\\[\]#\n\t ]|:=|\na:|\n\t|private|ifdef|endif){0,40}"#,
+        cursor in 0_usize..200,
+    ) {
+        for reads in [Reads::Justfile, Reads::Makefile] {
+            if let Some(Ok(name)) = at(reads, &text, cursor.min(text.len()), "macos") {
+                prop_assert!(names(reads, text.as_bytes(), "macos").contains(&name));
+            }
         }
     }
 }

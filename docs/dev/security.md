@@ -979,11 +979,16 @@ features beyond the browser (T11).
   So a dune that takes no notice of that would stay, and a test may go on when dune is killed, as by a second stop.
   With tests it also gets two variables of oso's own, which tell alcotest how much to show.
   One test of alcotest's is started by `dune exec`, with the group's name in a pattern that holds each sign of it as it is, behind `--`, and not at all where it has a `%{` that dune would fill in. That run gets both signals.
-  No row that came from a file is chosen until the person moves to it. The project's trust is looked at again just before the
+  No row that came from a file is chosen in that list until the person moves to it. The project's trust is looked at again just before the
   program starts, and taking it back stops the run. The same row picked again later, or run by `recompile`, is under the same
   rules; what the person types or edits is theirs, and goes to their shell in any project. `npm`, `pnpm`, `yarn` and `bun` put
   the project's own `node_modules/.bin` on the `PATH` of a script. `pnpm`, `yarn` and `bun` may fetch the version of themselves that the
   project names. What a recipe or a script does is the project's: the row shows its name, not its text.
+
+  **The recipe or the target at the cursor** of a justfile or a makefile (`run-test-at-point` there) is such a row, under the same rules, but the
+  cursor chooses it, in the text of the buffer, saved or not. It runs only if it is one that the list would have, from the file that `just` or `make` takes in that directory, and nothing runs
+  between two of them. The first time for each one the command is shown in `compile`'s prompt, selected, and `RET` runs it. After that, or once it was run from the list, the key
+  runs it at once, whatever the recipe does by then, until oso ends or restarts. No question comes before each run, as one does for a recipe that a server offers.
 
   **Tests** (`run-test-at-point`, `run-test-file`, `run-test-all`) are under the same rules: only in a trusted project, looked at
   before anything is read and again just before the start, with no shell, and `cargo` or `go` from `PATH`, never the project's. oso

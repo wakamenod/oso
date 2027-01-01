@@ -760,6 +760,24 @@ Built on 2026-12-31 from the trials of step 10b, and from alcotest's and dune's 
 - **It starts in dune's root,** not in the test's directory in `_build` as `dune test` does. A test that opens a file by a path of its own, with no `deps`, can so end in another way.
 - **As oso quits it gets `SIGTERM` and `SIGKILL`** as any command, as `dune exec` starts it in dune's own process group. With the first alone, a program that ignores it stayed (tried).
 
+## Step 11, as built: the recipe or the target at the cursor
+
+Built on 2027-01-01. The author chose on that day that the key runs what is at the cursor, and that each recipe shows its command the first time and then runs at once.
+
+- **In a justfile or a makefile `run-test-at-point` runs the recipe or the target at the cursor,** as the row that `compile`'s prompt has for it: `just ci`,
+  `make all`, below the root `cd web && just page`. It never becomes the project's last test command.
+- **At the cursor** is on its first line, in its commands, and on the comments and attributes right above it. Anywhere else nothing runs, and the
+  echo area says so. A test above the cursor runs from below it, but a `deploy` should not. Of a rule with several targets it is the one that the
+  cursor is on, else the first.
+- **Only what the list has runs.** At a recipe that is private, for another system or needs an argument the echo area says which. A makefile's
+  pattern, a target made of a variable and one within a condition are nothing at the cursor.
+- **Only from the file that the tool takes** in that directory: not from one that a justfile imports, nor from an `.mk` file.
+- **Each shows its command the first time,** also after the same tool ran another. One that ran from the list was seen. With `C-u` it always shows. That is
+  kept until oso ends, and `oso-restart` does not hand it over, so each shows once more.
+- **It differs from ADR 0349,** where a recipe that `just`'s server offers asks each time. That stays.
+- **What is at the cursor is read in the buffer.** The question about unsaved files (step 3a) comes before the run, as `just` and `make` read the disk.
+- **`run-test-file` and `run-test-all`** do there what they did.
+
 ## Changes to accepted ADRs
 
 Each holds from the step that builds it.

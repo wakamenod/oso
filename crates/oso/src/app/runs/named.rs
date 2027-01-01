@@ -8,8 +8,10 @@
 //! - A file over [`MAX_BYTES`], or one that is not UTF-8, gives none.
 //! - What the rules are not sure of is left out, as a target that a condition surrounds.
 //! - Files that one of them includes are not read.
+//! - What stands at a cursor is found by the same reading, so that a key runs only what the list has.
 
 use std::collections::HashSet;
+use std::ops::Range;
 
 use serde_json::Value;
 
@@ -39,10 +41,70 @@ pub(super) fn names(reads: Reads, bytes: &[u8], system: &str) -> Vec<String> {
     };
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     match reads {
-        Reads::Justfile => recipes(text, system),
-        Reads::Makefile => targets(text),
+        Reads::Justfile => listed(recipes(text, system)),
+        Reads::Makefile => listed(targets(text)),
         Reads::PackageJson => scripts(text),
     }
+}
+
+/// A recipe or a rule of a file.
+#[derive(Debug, PartialEq, Eq)]
+struct Part {
+    /// Its bytes, from the comments and attributes right above it to the end of its last command.
+    range: Range<usize>,
+    /// Its names, with the bytes of each that stands on its first line; or why it is not listed.
+    names: Result<Vec<(String, Range<usize>)>, Unlisted>,
+}
+
+/// Why a recipe is not among those that can be run.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Unlisted {
+    /// It needs an argument.
+    Argument,
+    Private,
+    /// It is for other systems.
+    System,
+    /// Its name is not one that is given to a tool.
+    Name,
+}
+
+/// The names of `parts` that are listed.
+fn listed(parts: Vec<Part>) -> Vec<String> {
+    let names = parts.into_iter().filter_map(|part| part.names.ok());
+    kept(names.flatten().map(|(name, _)| name))
+}
+
+/// The recipe or the target at `cursor`, an offset in `text`, the whole of a justfile or a makefile: the one
+/// that it is in, or whose comments it is on. `None` where it is in none, as between two.
+pub(super) fn at(
+    reads: Reads,
+    text: &str,
+    cursor: usize,
+    system: &str,
+) -> Option<Result<String, Unlisted>> {
+    if text.len() > MAX_BYTES {
+        return None;
+    }
+    let parts = match reads {
+        Reads::Justfile => recipes(text, system),
+        Reads::Makefile => targets(text),
+        Reads::PackageJson => return None,
+    };
+    // The end of a file whose last line has no end is on that line.
+    let last = cursor == text.len() && !text.ends_with('\n');
+    let part = (parts.into_iter())
+        .find(|part| part.range.contains(&cursor) || (last && part.range.end == cursor))?;
+    let names = match part.names {
+        Ok(names) => names,
+        Err(why) => return Some(Err(why)),
+    };
+    let on = (names.iter()).position(|(_, range)| range.start <= cursor && cursor <= range.end);
+    let (name, _) = names.into_iter().nth(on.unwrap_or(0))?;
+    Some(if is_name(&name) {
+        Ok(name)
+    } else {
+        Err(Unlisted::Name)
+    })
 }
 
 /// Whether `name` may be given to a tool: letters, digits and `_ - . : / @`, not starting with `-`.
@@ -75,17 +137,20 @@ fn scripts(text: &str) -> Vec<String> {
     kept(names)
 }
 
-/// The targets that a makefile names itself: no pattern, no name made of a variable, none within a
+/// The rules whose targets a makefile names itself: no pattern, no name made of a variable, none within a
 /// condition, and none that starts with `.`, as `.PHONY` does.
-fn targets(text: &str) -> Vec<String> {
-    let mut names = Vec::new();
+fn targets(text: &str) -> Vec<Part> {
+    let mut parts: Vec<Part> = Vec::new();
     // Another mark than a tab starts the commands of its rules.
     if text.contains(".RECIPEPREFIX") {
-        return names;
+        return parts;
     }
     let mut defines = 0_usize;
     let mut conditions = 0_usize;
-    for line in joined(text) {
+    // Whether commands here are the last part's, and where the comments right above began.
+    let mut within = false;
+    let mut above = None;
+    for (line, range) in joined(text) {
         let first = line.split_whitespace().next().unwrap_or_default();
         match first {
             // The text of a variable, which may look like a rule.
@@ -96,26 +161,63 @@ fn targets(text: &str) -> Vec<String> {
             "endif" if defines == 0 => conditions = conditions.saturating_sub(1),
             _ => {}
         }
-        // A line that starts with a tab is a rule's command.
-        if defines + conditions > 0 || line.starts_with(['\t', '#']) {
+        // A rule's command.
+        if line.starts_with('\t') {
+            above = None;
+            if let Some(part) = parts.last_mut().filter(|_| within) {
+                part.range.end = range.end;
+            }
             continue;
         }
-        let rule = line.split('#').next().unwrap_or_default();
-        let Some((before, after)) = rule.split_once(':') else {
-            continue;
-        };
-        // `A = b:c` and `A := b` set variables, and `all: A = b` sets one for a target.
-        let sets = after.split(';').next().unwrap_or_default().contains('=');
-        if before.contains(['=', '$', '%', '(']) || sets || DIRECTIVES.contains(&first) {
+        if line.starts_with('#') {
+            above.get_or_insert(range.start);
             continue;
         }
-        let before = before.trim_end().trim_end_matches('&');
-        let named = before
-            .split_whitespace()
-            .filter(|name| !name.starts_with('.'));
-        names.extend(named.map(str::to_owned));
+        let above = above.take().unwrap_or(range.start);
+        // A blank line and a condition may stand among a rule's commands.
+        let among = ["", "ifeq", "ifneq", "ifdef", "ifndef", "else", "endif"];
+        within &= defines == 0 && among.contains(&first);
+        if defines + conditions > 0 {
+            continue;
+        }
+        if let Some(names) = rule(&line, first) {
+            within = true;
+            let at = |(name, from): (String, usize)| {
+                let from = range.start + from;
+                let to = from + name.len();
+                (name, from..to)
+            };
+            parts.push(Part {
+                range: above..range.end,
+                names: Ok(names.into_iter().map(at).collect()),
+            });
+        }
     }
-    kept(names)
+    parts
+}
+
+/// The targets of the rule that `line` is, whose first word is `first`, each with where it stands there.
+/// `None` if it is no rule or names none itself.
+fn rule(line: &str, first: &str) -> Option<Vec<(String, usize)>> {
+    let rule = line.split('#').next().unwrap_or_default();
+    let (before, after) = rule.split_once(':')?;
+    // `A = b:c` and `A := b` set variables, and `all: A = b` sets one for a target.
+    let sets = after.split(';').next().unwrap_or_default().contains('=');
+    if before.contains(['=', '$', '%', '(']) || sets || DIRECTIVES.contains(&first) {
+        return None;
+    }
+    let before = before.trim_end().trim_end_matches('&');
+    let mut names = Vec::new();
+    let mut from = 0;
+    for word in before.split(char::is_whitespace) {
+        if !(word.is_empty() || word.starts_with('.')) {
+            names.push((word.to_owned(), from));
+        }
+        // The blank that ended it may be more than a byte.
+        from += word.len();
+        from += before[from..].chars().next().map_or(0, char::len_utf8);
+    }
+    (!names.is_empty()).then_some(names)
 }
 
 /// The words that start a line of a makefile that is no rule, whatever else it holds.
@@ -124,38 +226,66 @@ const DIRECTIVES: &[&str] = &[
     "undefine", "unexport", "vpath",
 ];
 
-/// The lines of `text`, those that end in `\` joined with the next.
-fn joined(text: &str) -> impl Iterator<Item = String> {
-    let mut lines = text.lines();
+/// The lines of `text`, those that end in `\` joined with the next, each with its bytes there. A line is as
+/// long as its bytes up to the first `\`.
+fn joined(text: &str) -> impl Iterator<Item = (String, Range<usize>)> {
+    let mut lines = text.split_inclusive('\n');
+    let mut at = 0;
     std::iter::from_fn(move || {
-        let mut line = lines.next()?.to_owned();
+        let start = at;
+        let mut next = || {
+            let line = lines.next()?;
+            at += line.len();
+            let line = line.strip_suffix('\n').unwrap_or(line);
+            Some(line.strip_suffix('\r').unwrap_or(line))
+        };
+        let mut line = next()?.to_owned();
         while line.ends_with('\\') {
             line.pop();
             line.push(' ');
-            line.push_str(lines.next().unwrap_or_default());
+            line.push_str(next().unwrap_or_default());
         }
-        Some(line)
+        Some((line, start..at))
     })
 }
 
-/// The recipes of a justfile that run with no argument: not those with a parameter that needs one,
-/// the private ones, and those of other systems than `system`, one of `std::env::consts::OS`.
-fn recipes(text: &str, system: &str) -> Vec<String> {
-    let mut names = Vec::new();
+/// The recipes of a justfile. Those that run with no argument are listed: not those with a parameter that
+/// needs one, the private ones, and those of other systems than `system`, one of `std::env::consts::OS`.
+fn recipes(text: &str, system: &str) -> Vec<Part> {
+    let mut parts: Vec<Part> = Vec::new();
     let mut left = text;
     // Whether an attribute above hides the next recipe.
     let mut hidden = false;
     // The systems that attributes above name, and whether one is this.
     let mut systems: Option<bool> = None;
+    // Whether indented lines here are the last part's, and where the comments and attributes right above began.
+    let mut within = false;
+    let mut above = None;
     while !left.is_empty() {
+        let start = text.len() - left.len();
         // A recipe's lines are indented.
         if left.starts_with([' ', '\t', '\n', '\r', '#']) {
-            left = left.split_once('\n').map_or("", |(_, rest)| rest);
+            let (line, rest) = left.split_once('\n').unwrap_or((left, ""));
+            left = rest;
+            if line.starts_with('#') {
+                above.get_or_insert(start);
+                within = false;
+            } else {
+                above = None;
+                if let Some(part) = parts
+                    .last_mut()
+                    .filter(|_| within && !line.trim().is_empty())
+                {
+                    part.range.end = text.len() - left.len();
+                }
+            }
             continue;
         }
         let (words, rest) = statement(left);
         left = rest;
         if words.first().is_some_and(|word| word == "[") {
+            above.get_or_insert(start);
+            within = false;
             for word in &words {
                 hidden |= word == "private";
                 if let Some(this) = is_system(word, system) {
@@ -164,17 +294,30 @@ fn recipes(text: &str, system: &str) -> Vec<String> {
             }
             continue;
         }
+        let from = above.take().unwrap_or(start);
         let elsewhere = systems.take() == Some(false);
-        if std::mem::take(&mut hidden) || elsewhere {
+        let hidden = std::mem::take(&mut hidden);
+        let found = recipe(&words);
+        within = found.is_some();
+        let Some((name, alone)) = found else {
             continue;
-        }
-        names.extend(
-            recipe(&words)
-                .filter(|name| !name.starts_with('_'))
-                .map(str::to_owned),
-        );
+        };
+        let names = if hidden || name.starts_with('_') {
+            Err(Unlisted::Private)
+        } else if elsewhere {
+            Err(Unlisted::System)
+        } else if alone {
+            // A recipe has one name, wherever the cursor is.
+            Ok(vec![(name.to_owned(), start..start)])
+        } else {
+            Err(Unlisted::Argument)
+        };
+        parts.push(Part {
+            range: from..text.len() - left.len(),
+            names,
+        });
     }
-    kept(names)
+    parts
 }
 
 /// Whether the attribute `word` names the system `system`, or `None` for one that names none.
@@ -187,8 +330,8 @@ fn is_system(word: &str, system: &str) -> Option<bool> {
     }
 }
 
-/// The recipe that `words` begin, if they do and it needs no argument.
-fn recipe(words: &[String]) -> Option<&str> {
+/// The recipe that `words` begin, if they do, and whether it runs with no argument.
+fn recipe(words: &[String]) -> Option<(&str, bool)> {
     let words = match words {
         [quiet, rest @ ..] if quiet == "@" => rest,
         words => words,
@@ -216,15 +359,15 @@ fn recipe(words: &[String]) -> Option<&str> {
                 match parameters.next() {
                     Some("(") => depth += 1,
                     Some(_) => {}
-                    None => return None,
+                    None => return Some((name, false)),
                 }
                 any = false;
             }
             _ if std::mem::take(&mut any) => {}
-            _ => return None,
+            _ => return Some((name, false)),
         }
     }
-    Some(name)
+    Some((name, true))
 }
 
 /// The words of the statement that `text` starts with, up to the end of its line, and what follows

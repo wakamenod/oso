@@ -2265,7 +2265,7 @@ session's worktree, so you can check what an agent wrote. `C-c c` opens a menu o
 | Key | What it does |
 |---|---|
 | `C-c c c`, `C-x p c` | Run a command, typed or picked among those that ran here before; an empty answer runs the last one, `C-u` runs it in the buffer's own directory |
-| `C-c c t` | Run the test at the cursor, or the one above it |
+| `C-c c t` | Run the test at the cursor, or the one above it; in a justfile or a makefile, the recipe or the target at the cursor |
 | `C-c c f`, `C-c c a` | Run the tests of the file, or all of them |
 | `C-c c s` | Run the last tests again at each save, or no more |
 | `C-c c r` | Run the last command again; with `C-u`, edit it first |
@@ -2283,6 +2283,9 @@ session's worktree, so you can check what an agent wrote. `C-c c` opens a menu o
 - **In a project you trust,** the commands that its files name come below: the recipes of a `justfile`, the targets of a
   `Makefile`, the scripts of `package.json`, and the build and tests of cargo, go, swift, cabal, stack and dune. The row is just what runs. For dune it is `_opam/bin/dune`
   if the project has a switch of its own, else the `dune` on `PATH`. In another project oso reads none of these files, and the prompt says that `M-x trust-project` lists more.
+- **In a justfile or a makefile** of a project you trust, `C-c c t` runs the recipe or the target that the cursor is in, or on the comment right above.
+  The first time for each one oso shows the command, such as `just ci`, and `RET` runs it. Then the key runs it at once, a `deploy` too, until oso ends or restarts.
+  Only what `C-c c c` lists there runs: no private recipe, and none that needs an argument. Between two recipes nothing runs.
 - **Tests** of Rust, Go, Python, Ruby, JavaScript, Dart, Swift, Haskell, Java, Kotlin and C or C++ run by those languages' own tools, only in a project you trust. The first time in a project oso shows the command, a
   long one on several lines with what it may download below, and `RET` runs it; `C-u C-c c t` always shows it. With no test at the cursor or above it, the test command that ran last runs
   again, so you can mend the code and press `C-c c t` there. The end says what ran: `a::tests::adds passed`, `2 failed, 14 passed`

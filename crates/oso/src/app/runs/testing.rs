@@ -50,18 +50,34 @@ pub(super) struct Testing {
     pub(super) here: HashSet<PathBuf>,
     /// The builds of CMake's projects that the person took.
     pub(super) builds: cmake::Picks,
+    /// The recipes and targets that ran, each by its root and its command. No restart hands them over.
+    seen: HashSet<(PathBuf, String)>,
     /// The root and the commands that a prompt shows now.
     shown: Option<(PromptId, PathBuf, Vec<Row>)>,
 }
 
 impl Testing {
-    /// Notes that `row` runs for `root`, if it runs tests.
+    /// Notes that `row` runs for `root`, as tests or as a file's command.
     pub(super) fn ran(&mut self, root: &Path, row: &Row) {
         if row.is_tests() {
             self.agreed.insert(agreed(root, row));
             self.last.insert(root.to_path_buf(), row.clone());
             self.here.insert(root.to_path_buf());
+        } else {
+            self.seen.insert((root.to_path_buf(), row.text.clone()));
         }
+    }
+
+    /// Whether the person took the first of `rows` for `root` before, so that it runs with no prompt: for
+    /// tests the tool's command, and for a recipe or a target that one.
+    fn took(&self, root: &Path, rows: &[Row]) -> bool {
+        rows.first().is_some_and(|row| {
+            if row.is_tests() {
+                self.agreed.contains(&agreed(root, row)) && self.builds.hold(root, rows)
+            } else {
+                (self.seen).contains(&(root.to_path_buf(), row.text.clone()))
+            }
+        })
     }
 
     /// The command that the prompt just answered with `command` showed.
@@ -90,6 +106,24 @@ pub(crate) struct TestFound {
     found: Result<Vec<Row>, String>,
     /// The line for the debugger, if the test is to be debugged and not run.
     debug: Option<TestLine>,
+}
+
+impl TestFound {
+    /// The `rows` found for what was asked in `buffer`, none of them for the debugger.
+    pub(super) fn of_rows(
+        root: PathBuf,
+        buffer: BufferId,
+        show: bool,
+        found: Result<Vec<Row>, String>,
+    ) -> Self {
+        Self {
+            root,
+            buffer,
+            show,
+            found,
+            debug: None,
+        }
+    }
 }
 
 /// What a search knows of the person's settings, of the roots they trust and of the builds they took.
@@ -237,13 +271,10 @@ impl App {
             Ok(rows) => rows,
             Err(why) => return self.editor.echo(why),
         };
-        let Some(row) = rows.first() else {
+        if rows.is_empty() {
             return;
-        };
-        let testing = &self.runs.testing;
-        let agreed = !show
-            && testing.agreed.contains(&agreed(&root, row))
-            && testing.builds.hold(&root, &rows);
+        }
+        let agreed = !show && self.runs.testing.took(&root, &rows);
         if let Some(line) = debug {
             return self.debug_test_found(buffer, line, agreed);
         }
