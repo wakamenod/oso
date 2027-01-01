@@ -135,6 +135,31 @@ fn a_change_on_disk_is_read_and_the_same_text_said_once() {
     );
 }
 
+/// The clock that gives a file's time moves in steps, so the second change may leave the same stamp:
+/// a root taken out so must not stay trusted.
+#[test]
+fn a_second_change_within_one_step_of_the_clock_is_read() {
+    let scratch = scratch("trust-step");
+    let file = scratch.path().join(TRUST_FILE_NAME);
+    let now = std::time::SystemTime::now();
+    let write = |list: &TrustList| {
+        fs::write(&file, list.format()).unwrap();
+        let opened = fs::OpenOptions::new().write(true).open(&file).unwrap();
+        opened.set_modified(now).unwrap();
+    };
+    let (one, other) = (
+        trusting(&[root(&scratch, "a")]),
+        trusting(&[root(&scratch, "b")]),
+    );
+    assert_eq!(one.format().len(), other.format().len());
+    write(&one);
+    let (watch, wakes) = watch(&file);
+    assert_eq!(next(&watch, &wakes).record, Some(Record::Read(one)));
+    write(&other);
+    watch.look_again();
+    assert_eq!(next(&watch, &wakes).record, Some(Record::Read(other)));
+}
+
 #[cfg(unix)]
 #[test]
 fn a_file_a_group_can_change_trusts_nothing_and_is_not_written_over() {

@@ -4,7 +4,8 @@
 //! one migration of its lines (`migrate`). A change is made in
 //! the file as it is then, read again, so that a line written by hand since stays. Reads and
 //! writes take turns on the one thread, and each write is read back and reported, so the editor
-//! always ends up holding what the file says.
+//! always ends up holding what the file says. A file changed just before a look is read at the
+//! next one too, as a second change within one step of the clock leaves the same time (`Looked`).
 //!
 //! Must not depend on: `app` or `dispatch`; it says what it found through the function it is
 //! given, and the app hands it on.
@@ -30,7 +31,7 @@ use oso_platform::file_meta::create_private;
 use oso_platform::privacy::{self, Writers};
 
 use super::checked::{Unread, read};
-use super::watch::{Seen, look};
+use super::watch::{Looked, Seen, look};
 
 /// The file's name in oso's configuration directory.
 pub const TRUST_FILE_NAME: &str = "trusted-projects";
@@ -206,7 +207,7 @@ fn run(file: &Path, shared: &Arc<Shared>) {
 /// Reads `file` whenever it is found changed or a look is asked for, and says what is new;
 /// makes the changes it is given, and reads the file back.
 fn watch(file: &Path, shared: &Arc<Shared>) {
-    let mut seen: Option<Seen> = None;
+    let mut seen: Option<Looked> = None;
     let mut looked: HashSet<RootIdentity> = HashSet::new();
     let mut said: Option<Said> = None;
     let mut poked = false;
@@ -227,10 +228,11 @@ fn watch(file: &Path, shared: &Arc<Shared>) {
                 ));
             }
         }
-        let now = look(file);
+        let still = seen.as_ref().is_some_and(|seen| seen.is_still(file));
         let refused = matches!(said, Some(Said::Refused(..)));
-        if wrote || (poked && refused) || seen.as_ref() != Some(&now) {
-            let (list, saying, note) = read_list(file, &now);
+        if wrote || (poked && refused) || !still {
+            let now = Looked::at(file);
+            let (list, saying, note) = read_list(file, &now.seen);
             // Migrated lines are made before the record is handed over, when the look answers
             // in time, so that no root is untrusted for a moment (ADR 0204).
             if let Some(list) = &list

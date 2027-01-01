@@ -202,7 +202,9 @@ features beyond the browser (T11).
   file, and `--no-config` reads none, so nothing is trusted.
 - The file is read on a thread of its own, `oso-trust`, with
   `config.toml`'s checks, at start, once a second when it changed, and when oso
-  gains the focus or saves. It is refused when anyone else, a group included,
+  gains the focus or saves. One changed less than 3 s before a look is read at
+  the next one too, as a second change within one step of the file system's
+  clock leaves the same time. It is refused when anyone else, a group included,
   can change it or the way to it. A refused or broken file trusts nothing,
   `*Messages*` says why, and the commands refuse rather than write over it.
 - oso changes the file on that thread: what a person changed is made in the
