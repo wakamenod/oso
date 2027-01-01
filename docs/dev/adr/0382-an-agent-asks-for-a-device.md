@@ -120,6 +120,7 @@ rule that lets these two run, on Claude Code and on opencode, in every session t
   opencode. An agent from outside oso cannot ask at first. The person can lend to it with `a`, as before.
 - **An agent never** makes, erases, deletes or installs a device, shuts one down, or turns a loan to look into one to act.
 - **Android's emulators are out at first.** oso does not start one yet ([ADR 0380](0380-an-android-emulator-in-the-device-pane.md)).
+  *In since 2027-01-01,* see "Android's emulators" below.
 - **The simulators of previews are out for good.** They are in a set of oso's own that the list does not read
   ([ADR 0360](0360-previews-beside-the-code.md)).
 - `*Device log*` has a row for each ask, its answer, the boot and the end, with the session and the device.
@@ -209,6 +210,27 @@ with the author's leave.
   The person's rules were tried in their own settings, and the first two also in the project's, with the same result. **So a rule of
   theirs always wins over oso's.** Not measured again: a session in a terminal and opencode, where `session_report` went by the same two
   ways (ADR 0352).
+
+### Android's emulators
+
+The author chose, on 2027-01-01, that an agent may ask for one too; the words of the question; and that each ask may have the SDK's emulator
+list the devices' names before the person's yes, as `simctl` lists the simulators.
+
+- **The question,** for one that is off:
+
+  > fix-login asks for Pixel 9 (Android 16), which is off. Turn it on, show it and lend it? On, it takes about 5 GB of memory. Until you end
+  > the loan, it sees all the device shows: accounts signed in there and what you type there, also while its window is not shown. With A it
+  > also presses Home, Back and Recents and scrolls there as you, while its window is shown, and oso does not ask before each act. (y look, A
+  > look and act, d another device, n no)
+
+  For one that is on or turning on the sentence on memory is left out.
+- **All rules above hold for both kinds,** and `d` lists both. The words to the agent say "device" in the place of "simulator": `No free
+  device has that name`. A simulator and an emulator of one name are two devices of that name, also where the one's name is the other's ID.
+- **With no name** oso proposes the one device that is on in the pane, of either kind, or the one kept for the Flutter package.
+- **One kind whose list fails** does not keep the other from being asked about. If at the yes the list of the device's own kind fails, nothing
+  is lent.
+- **The answer** has `avd`, the device's own ID, where a simulator's has `udid`, and says how the agent finds the serial with the SDK's `adb`,
+  which oso does not run.
 
 ### Tried once on a real simulator
 

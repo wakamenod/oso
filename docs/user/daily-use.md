@@ -1117,7 +1117,7 @@ An emulator that was started elsewhere often cannot be shown: close it there and
 | `l` | press the lock button: the screen goes off, or dims, or comes on again | `device-lock` |
 | `o` | turn it on its side, or upright again | `device-rotate` |
 | `s` | save a picture as a new PNG file, without the frame | `device-save-picture` |
-| `f` | put letters on what can be pressed, and tap by them | `device-hints` |
+| `f` | put letters on what can be pressed, and tap by them; not on an Android emulator | `device-hints` |
 | `a` | lend the device to an agent, after a question, or end the loan | `device-lend` |
 | `i`, `RET` | give the device your keys | `device-hand-over` |
 | `C-g` | take them back | `device-take-back` |
@@ -1159,14 +1159,14 @@ device are orange. oso cannot tell whether a field is for a password.
   nothing is asked. `oso-restart` keeps the buffer and asks nothing.
 - When the device is turned off elsewhere or removed, the picture goes and the window says so, within
   about ten seconds.
-- An agent of a session in oso can ask you for a simulator, with its tool `device_ask`, to check an app it builds.
+- An agent of a session in oso can ask you for a simulator or an Android emulator, with its tool `device_ask`, to check an app it builds.
   Claude Code or opencode does not ask before it, as oso asks you itself; a rule of your own that asks or refuses wins.
-  The question waits until you go to it with `C-c C-j`. `y` shows the simulator and lends it to look, `A` to act as well, and
-  turns it on first if it is off; `C-g` then stops waiting and ends the loan. If the session is in another space, the simulator
+  The question waits until you go to it with `C-c C-j`. `y` shows the device and lends it to look, `A` to act as well, and
+  turns it on first if it is off; `C-g` then stops waiting and ends the loan. If the session is in another space, the device
   shows there beside it, and the agent acts on it once you go there. `d`
   chooses another one and asks again, and `C-g` at the question puts it off. After `n` that session cannot ask again until you
   lend it a device yourself or oso restarts. The agent installs its app from its
-  own shell. After the loan the simulator stays on: `k` in its window shuts it down.
+  own shell. After the loan the device stays on: `k` in its window shuts it down.
 - Otherwise agents cannot see the device or run these commands through oso. `a` lends the device to one agent, and the header
   says `lent` until you press `a` again, the device goes off, its buffer is killed, the agent leaves or oso restarts.
   `*Device log*` lists the asks, the loans, each look and each act. An agent has one device at a time.
@@ -1179,7 +1179,7 @@ device are orange. oso cannot tell whether a field is for a password.
   acts only while a window shows the device, and a frame with the word `agent` shows where. While you use the device it
   waits. Your touch ends its scroll or its typing.
 - On an Android emulator an agent sees the picture, and after `A` it presses Home, Back and Recents and scrolls. It cannot tap or
-  type there through oso yet, and cannot ask for an emulator itself: `a` lends one.
+  type there through oso. One that is on takes about 5 GB of memory, and the question says so.
 - An agent that runs commands on this Mac can do more on an Android emulator without a loan: Android's own tool `adb` lets it look,
   tap, type and install apps, on every emulator that is on. oso cannot prevent that and does not tell you. Do not sign in to anything
   private on an emulator while such an agent works.

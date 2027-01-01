@@ -139,7 +139,7 @@ fn a_boot_is_told_twice_and_the_other_jobs_go_on_meanwhile() {
     );
     fake.send(Job::Boot(phone()));
     assert!(matches!(fake.told(), Told::TurnedOn(id, None) if id == phone()));
-    fake.send(Job::List(Asked::All(None)));
+    fake.send(Job::List(Asked::All(Whose::Pane, None)));
     assert!(
         matches!(fake.told(), Told::Listed { whose: Whose::Pane, simulators: Some(Ok(list)), emulators: Some(Ok(none)) } if list.len() == 1 && none.is_empty())
     );

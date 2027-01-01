@@ -228,7 +228,7 @@ fn a_no_holds_and_what_cannot_be_asked_for_asks_nothing() {
     assert!(none.contains("Name a device"), "{none}");
     let unknown = refused(&mut bridge, Some("iPhone 99"));
     assert!(
-        unknown.contains("No free simulator has that name"),
+        unknown.contains("No free device has that name"),
         "{unknown}"
     );
     assert_eq!(app.state()["prompts"], json!([]));

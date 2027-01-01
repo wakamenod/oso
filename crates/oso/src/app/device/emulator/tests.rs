@@ -12,7 +12,7 @@ use std::time::Instant;
 
 use super::super::simctl::Simctl;
 use super::super::which::Way;
-use super::super::worker::{Asked, Job, Told, Worker};
+use super::super::worker::{Asked, Job, Told, Whose, Worker};
 use super::*;
 
 const LONG: Duration = Duration::from_secs(60);
@@ -116,7 +116,7 @@ impl Fake {
     }
 
     fn listed(&mut self) -> Result<Vec<Device>, String> {
-        self.send(Job::List(Asked::All(None)));
+        self.send(Job::List(Asked::All(Whose::Pane, None)));
         match self.told() {
             Told::Listed {
                 simulators: Some(Ok(simulators)),

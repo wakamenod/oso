@@ -45,7 +45,7 @@ fn sees(agent: &mut Agent) {
     let png = picture(&answer);
     assert_eq!(png.count(RED), 300 * 650);
     assert_eq!(answer["device"], "Pixel 9");
-    let none = "oso knows none on an Android device yet";
+    let none = "oso knows none on an Android device";
     assert_eq!(answer["no_elements"], none);
     for no in ["elements", "look"] {
         assert!(answer.get(no).is_none(), "{no}");
@@ -54,6 +54,12 @@ fn sees(agent: &mut Agent) {
 }
 
 impl Flow {
+    /// How often a helper was started so.
+    fn helpers(&self, how: &str) -> usize {
+        let calls = self.read("calls");
+        calls.lines().filter(|of| *of == how).count()
+    }
+
     /// Lends the device with this answer to the question, whose words it gives.
     fn lends(&mut self, answer: &str, header: &str) -> String {
         self.app.send_keys("a");
@@ -116,7 +122,7 @@ fn an_agent_sees_a_lent_emulator_and_does_only_what_needs_no_element() {
     let alone = look(&mut agent, "elements").unwrap_err();
     assert_eq!(
         alone,
-        "oso knows no elements on an Android device yet: ask for the picture"
+        "oso knows no elements on an Android device: ask for the picture"
     );
     let before = flow.read("device-touched");
     let refused = acts(&mut agent, act("back")).unwrap_err();
@@ -133,7 +139,7 @@ fn an_agent_sees_a_lent_emulator_and_does_only_what_needs_no_element() {
     ] {
         let refused = acts(&mut agent, of_an_element).unwrap_err();
         assert!(
-            refused.starts_with("oso knows no elements on an Android device yet"),
+            refused.starts_with("oso knows no elements on an Android device"),
             "{refused}"
         );
     }
@@ -152,6 +158,9 @@ fn an_agent_sees_a_lent_emulator_and_does_only_what_needs_no_element() {
     flow.touched("home\ndown 50 75\nmoves ");
     flow.touched("moves 50 25\nup 50 25\n");
     sees(&mut agent);
+    // Each look had a helper of its own, which only watches, beside the one of the window.
+    assert_eq!((flow.helpers("show"), flow.helpers("watch")), (1, 2));
+    sees_a_turn_that_the_window_does_not_show(&mut flow, &mut agent);
     // The way to the device was lost with the press.
     flow.scratch.write("device-handed", b"no");
     assert_eq!(acts(&mut agent, act("back")).unwrap_err(), LOST);
@@ -167,21 +176,24 @@ fn an_agent_sees_a_lent_emulator_and_does_only_what_needs_no_element() {
     logs(&mut flow);
 }
 
+/// The device turned and drew nothing, so the window's picture is from before.
+fn sees_a_turn_that_the_window_does_not_show(flow: &mut Flow, agent: &mut Agent) {
+    flow.scratch.write("device-does", b"silent turned");
+    std::thread::sleep(PACE);
+    let png = picture(&look(agent, "picture").unwrap());
+    assert_eq!((png.width, png.height), (650, 300));
+    flow.shows();
+    flow.scratch.write("device-does", b"red");
+}
+
 /// A helper starts for that look alone.
 fn is_seen_without_a_window_and_not_touched(flow: &mut Flow, agent: &mut Agent) {
-    let shows = |flow: &Flow| {
-        flow.read("calls")
-            .lines()
-            .filter(|of| *of == "show")
-            .count()
-    };
-    let before = (shows(flow), flow.read("device-touched"));
+    let before = flow.read("device-touched");
     flow.app.send_keys("C-x 1 C-x b * s c r a t c h * RET");
     let hidden = acts(agent, act("home")).unwrap_err();
     assert_eq!(hidden, "Ask the person to show the device");
     sees(agent);
-    assert_eq!(shows(flow), before.0 + 1);
-    assert_eq!(flow.read("device-touched"), before.1);
+    assert_eq!(flow.read("device-touched"), before);
 }
 
 /// Each act is a row, with nothing of what the device showed or holds.
@@ -192,7 +204,7 @@ fn logs(flow: &mut Flow) {
     let log: Vec<&str> = rows.filter_map(Value::as_str).collect();
     let log = log.join("\n");
     for (what, times) in [
-        ("looked at: picture, shown", 2),
+        ("looked at: picture, shown", 3),
         ("pressed recents", 1),
         ("pressed home", 1),
         ("scrolled down: screen", 1),

@@ -1322,7 +1322,8 @@ features beyond the browser (T11).
   to list the devices and to start one. From step 6 `flutter-select-device` and `flutter-run`, both the person's too, do the same, in a trusted
   project alone, as Flutter's own tool did for them before. The SDK is the one that `[device] android-sdk`, `ANDROID_HOME`, `ANDROID_SDK_ROOT` or
   the usual place in the home directory names, never one of a project's; a setting that leads to none is said, and no
-  other place is tried. No file, project, agent or restart starts, lists or connects to one. An ID counts only with
+  other place is tried. No file, project or restart starts, lists or connects to one. An
+  agent's `device_ask` has them listed, and one starts for it only after the person's yes, as under "An agent asks for a device". An ID counts only with
   letters, digits, `_`, `.` and `-`, and not with `-` first. A list has 10 s and 64 KiB, and a device's own settings are
   read with no link followed and up to 64 KiB. The emulator is started with `-grpc` and a port at random from 20000 to
   29999, and never without `-grpc-use-token`: one function makes the arguments, and a test holds it. It gets the base
@@ -1380,12 +1381,14 @@ features beyond the browser (T11).
     question. It names the session and the device, cleaned, with no word of the agent's, and says what a loan lets the agent
     see and do, accounts signed in there and what is typed there included. `y` lends the device to look, `A` to act as well,
     `d` chooses another device and asks again, `n` refuses, and `C-g` puts the question off. Only then does oso turn the device
-    on if it is off, show it and lend it. Before the yes it only reads the list of devices
-    and, if none was named, which simulator it keeps for the Flutter package of the session's trusted project.
+    on if it is off, show it and lend it. Before the yes it only reads the lists of devices
+    and, if none was named, which device it keeps for the Flutter package of the session's trusted project.
   - The question waits until the person goes to it, takes its answer from their keys in the window alone, and is not asked if the
     window would cut it. At the yes oso looks again whether the agent is connected and the device is there and not lent. No
     setting skips the question, no yes is remembered, and an orchestrator can neither answer it nor ask for a worker.
-  - `simctl` then starts for an agent too: for the list as it asks, and for a boot only after the yes. The live picture's helper
+  - `simctl` then starts for an agent too: for the list as it asks, and for a boot only after the yes. **So does the emulator of the
+    person's Android SDK** (the author, 2027-01-01): with `-list-avds`, which names the devices and starts none, at each ask, and a device's
+    emulator only after the yes. The question says what memory that takes. The live picture's helper
     starts also for a device whose buffer an agent's ask opened, once the person agreed. No project or file starts either.
   - For a session whose space is not in front the device shows in that space, and the echo area names it at the loan and at its
     end. The agent can look there, and act once the person goes there.
@@ -1415,10 +1418,11 @@ features beyond the browser (T11).
   stay as under "Typing on a device", for the borrower too. As elements it gets no value of a field, no word of a
   password field and no key of the device's keyboard; the picture may show them. The elements are outside text: the
   helper cuts each name to 160 bytes, oso cleans them, takes at most 500, and fences them as a page's text. While no
-  window shows the device, a look starts a helper for itself, takes one picture and ends it; nothing is written to disk.
+  window shows the device, and always of an Android emulator, a look starts a helper for itself, takes one picture and ends it; nothing
+  is written to disk. An emulator's helper for a look only watches: it opens no way to touch the device.
   An agent has one look at a time and at most two a second. Each look is a row in `*Device log*`: the agent, the device,
   what it asked for and whether a window showed it, and nothing of what was seen. A look cannot touch or type, boot,
-  shut down, erase or install, open an address, or read the pasteboard. Of an Android emulator (ADR 0380, step 7) it gives the
+  shut down, erase or install, open an address, or read the pasteboard. Of an Android emulator (ADR 0380) it gives the
   picture alone, as oso knows no elements there. **What is left:** oso cannot tell what a device
   is signed in to; an agent keeps what it saw; and one with a shell can run `simctl` itself. **On Android that is more:** with the SDK's
   `adb` an agent with a shell can look, tap, type and install on every emulator that runs, with no loan, and oso

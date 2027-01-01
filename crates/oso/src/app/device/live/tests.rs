@@ -195,13 +195,13 @@ impl Test {
         let its = picture.clone();
         let test = Self::with(picture, move || {
             let its = its.clone();
-            Box::new(move |_| Ok(Box::new(its.clone())))
+            Box::new(move |_, _| Ok(Box::new(its.clone())))
         });
         test.show(1);
         test
     }
 
-    fn with(picture: MadeUp, start: impl FnOnce() -> Start + Send + 'static) -> Self {
+    pub(super) fn with(picture: MadeUp, start: impl FnOnce() -> Start + Send + 'static) -> Self {
         let (orders, queue) = channel();
         let (say, told) = channel();
         let (sees, saw) = channel();
@@ -228,7 +228,7 @@ impl Test {
         }
     }
 
-    fn show(&self, run: u64) {
+    pub(super) fn show(&self, run: u64) {
         let free = Arc::clone(&self.free);
         let write = Box::new(move |_, _, rows: &[u8]| {
             let mut free = free.lock().unwrap();
@@ -449,7 +449,7 @@ fn a_frame_the_gpu_does_not_take_ends_it() {
     let picture = MadeUp::new(State::Live, Some(1));
     let its = picture.clone();
     let test = Test::with(picture, move || {
-        Box::new(move |_| Ok(Box::new(its.clone())))
+        Box::new(move |_, _| Ok(Box::new(its.clone())))
     });
     for refused in [NotWritten::Refused, NotWritten::Gone] {
         let write = Box::new(move |_, _, _: &[u8]| Err(refused));

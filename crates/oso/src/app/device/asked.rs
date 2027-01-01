@@ -76,21 +76,11 @@ impl App {
         }
     }
 
-    /// The simulator that is on and has a buffer, if exactly one is.
-    pub(in crate::app) fn simulator_in_pane(&self) -> Option<Simulator> {
-        self.only_shown(|simulator| !simulator.android)
-    }
-
     /// The simulator or emulator that is on and has a buffer, if exactly one is.
     pub(in crate::app) fn device_in_pane(&self) -> Option<Simulator> {
-        self.only_shown(|_| true)
-    }
-
-    fn only_shown(&self, wanted: impl Fn(&Simulator) -> bool) -> Option<Simulator> {
         let mut on = (self.devices.shown.iter())
             .filter(|shown| matches!(shown.state, State::On(_)))
-            .filter_map(|shown| simulator(&shown.id, &shown.name, &shown.system, true))
-            .filter(wanted);
+            .filter_map(|shown| simulator(&shown.id, &shown.name, &shown.system, true));
         on.next().filter(|_| on.next().is_none())
     }
 

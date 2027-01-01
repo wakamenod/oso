@@ -41,7 +41,7 @@ at=${0%/*}
 echo "$2" >> "$at/calls"
 [ -e "$at/shut" ] && case $2 in up|off) exit 3 ;; esac
 case $2 in
-  show) while [ -e "$at/holds" ]; do sleep 0.05; done; exec "$at/fake" "$@" ;;
+  show|watch) while [ -e "$at/holds" ]; do sleep 0.05; done; exec "$at/fake" "$@" ;;
   list) [ ! -e "$at/running" ] || cat "$at/running" ;;
   turn) echo "$3" >> "$at/turns" ;;
   paste) echo "$*" >> "$at/pastes"; cat > "$at/pasted" ;;
@@ -50,6 +50,9 @@ case $2 in
        : > "$at/over"; while [ -e "$at/running" ]; do sleep 0.05; done ;;
 esac
 "#;
+
+pub(super) const SETTINGS: &str =
+    "avd.ini.displayname=Pixel 9\nimage.sysdir.1=system-images/android-36/a/b/\n";
 
 const SIMCTL: &str = "#!/bin/sh\n[ $# -gt 0 ] || exit 0\necho '{\"devices\":{}}'\n";
 
@@ -70,9 +73,7 @@ impl Flow {
         let at = scratch.path().to_owned();
         fs::create_dir_all(at.join("sdk/emulator")).expect("a made-up SDK");
         fs::create_dir_all(at.join("avd/Pixel_9.avd")).expect("a made-up device");
-        let settings = format!(
-            "avd.ini.displayname=Pixel 9\nimage.sysdir.1=system-images/android-36/a/b/\n{more}"
-        );
+        let settings = format!("{SETTINGS}{more}");
         scratch.write("avd/Pixel_9.avd/config.ini", settings.as_bytes());
         for (file, text) in [
             ("sdk/emulator/emulator", EMULATOR),
@@ -267,7 +268,7 @@ fn an_emulator_is_started_shown_and_shut_down_from_the_pane() {
     let sizes = fs::read_to_string(flow.scratch.path().join("device-touched")).unwrap_or_default();
     assert_eq!(sizes.matches("fit ").count(), 1, "{sizes}");
     flow.app.send_keys("f");
-    flow.echoes("Hint letters: not for an Android emulator yet");
+    flow.echoes("An Android emulator has no hint letters: click what you want to press");
 
     flow.is_pressed_and_turned();
     flow.is_typed_at_and_pasted_into();

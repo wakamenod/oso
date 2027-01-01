@@ -155,13 +155,22 @@ impl Pictures for Live {
     }
 }
 
-/// Starts a device's helper, or says why there is none.
-pub(super) type Start = Box<dyn FnMut(&DeviceId) -> Result<Box<dyn Pictures>, Ended>>;
+/// Starts a device's helper, or says why there is none: for a window, or for a [`Whose::Look`].
+pub(super) type Start = Box<dyn FnMut(&DeviceId, Whose) -> Result<Box<dyn Pictures>, Ended>>;
+
+/// Who wants a picture.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Whose {
+    Window,
+    /// A look gets a window's picture, if there is one. Of an emulator it always gets one of its own: a
+    /// window's has the window's size, and may be from before the device was turned.
+    Look,
+}
 
 /// Starts the helpers with the program beside oso, whose news go to `news`.
 pub(super) fn helpers<I: Send + 'static>(news: Sender<Order<I>>) -> Start {
     let mut lives: Option<Lives> = None;
-    Box::new(move |id| {
+    Box::new(move |id, whose| {
         let lives = match &mut lives {
             Some(lives) => lives,
             none => {
@@ -178,7 +187,10 @@ pub(super) fn helpers<I: Send + 'static>(news: Sender<Order<I>>) -> Start {
                     .into();
                 lives.live(udid.as_str(), &xcode)
             }
-            DeviceId::Emulator(avd) => lives.emulator(avd.as_str()),
+            DeviceId::Emulator(avd) => match whose {
+                Whose::Window => lives.emulator(avd.as_str()),
+                Whose::Look => lives.watch_emulator(avd.as_str()),
+            },
         }))
     })
 }

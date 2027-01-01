@@ -75,16 +75,14 @@ pub(super) enum Lost {
 /// Which devices a list is of.
 #[derive(Debug)]
 pub(super) enum Asked {
-    /// The simulators alone, for an agent's ask.
-    Simulators,
     /// Those that Flutter's choice needs: a kind that it does not know starts no program.
     Flutters {
         simulators: bool,
         /// The emulators, with the setting that names the SDK.
         emulators: Option<Option<String>>,
     },
-    /// Both, with the setting that names the SDK.
-    All(Option<String>),
+    /// Both, for the pane or an agent's ask, with the setting that names the SDK.
+    All(Whose, Option<String>),
 }
 
 /// Who asked for a list.
@@ -197,9 +195,6 @@ impl Worker {
     }
 }
 
-/// What an emulator does not do before steps 7 and 8 of ADR 0380.
-pub(super) const NOT_YET: &str = "not for an Android emulator yet";
-
 /// What the thread works with.
 struct Serving {
     simctl: Simctl,
@@ -269,12 +264,11 @@ impl Serving {
         let told = match job {
             Job::List(asked) => {
                 let (whose, simulators, emulators) = match asked {
-                    Asked::Simulators => (Whose::Agent, true, None),
                     Asked::Flutters {
                         simulators,
                         emulators,
                     } => (Whose::Flutter, simulators, emulators),
-                    Asked::All(sdk) => (Whose::Pane, true, Some(sdk)),
+                    Asked::All(whose, sdk) => (whose, true, Some(sdk)),
                 };
                 Told::Listed {
                     whose,

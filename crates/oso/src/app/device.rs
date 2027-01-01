@@ -58,6 +58,9 @@ mod which;
 mod words;
 mod worker;
 
+/// To `f` there: oso does not know what is on its screen (ADR 0380).
+const NO_LETTERS: &str = "An Android emulator has no hint letters: click what you want to press";
+
 /// What the devices' thread told, for the event loop to hand back.
 #[derive(Debug)]
 pub struct Done(Told);
@@ -155,7 +158,7 @@ impl App {
         for request in self.editor.take_device_requests() {
             if self.asks_letters_of_an_emulator(&request) {
                 self.editor.take_device_keys_back();
-                (self.editor).echo(format!("Hint letters: {}", worker::NOT_YET));
+                (self.editor).echo(NO_LETTERS);
                 continue;
             }
             match request {
@@ -218,7 +221,7 @@ impl App {
         (self.editor).set_device_waits(waits || self.waits_for_simulator());
     }
 
-    /// Whether `request` asks for hint letters on an Android emulator, which has none yet.
+    /// Whether `request` asks for hint letters on an Android emulator, which has none.
     fn asks_letters_of_an_emulator(&mut self, request: &DeviceRequest) -> bool {
         let DeviceRequest::Hints(buffer) = request else {
             return false;
