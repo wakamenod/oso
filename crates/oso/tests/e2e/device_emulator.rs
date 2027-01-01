@@ -53,14 +53,14 @@ esac
 
 const SIMCTL: &str = "#!/bin/sh\n[ $# -gt 0 ] || exit 0\necho '{\"devices\":{}}'\n";
 
-struct Flow {
-    scratch: Scratch,
-    app: App,
+pub(super) struct Flow {
+    pub(super) scratch: Scratch,
+    pub(super) app: App,
 }
 
 impl Flow {
     /// oso with the prompt of `device-open`, in which the emulator is.
-    fn new(name: &str) -> Self {
+    pub(super) fn new(name: &str) -> Self {
         Self::with(name, "")
     }
 
@@ -116,7 +116,7 @@ impl Flow {
         });
     }
 
-    fn has(&self, file: &str) {
+    pub(super) fn has(&self, file: &str) {
         self.scratch.write(file, b"");
     }
 
@@ -132,16 +132,16 @@ impl Flow {
     }
 
     /// Waits until the device's buffer says `text`, which is what its empty screen shows.
-    fn says(&mut self, text: &str) {
+    pub(super) fn says(&mut self, text: &str) {
         (self.app).wait_for(text, |state| device::text(state).contains(text));
     }
 
-    fn echoes(&mut self, text: &str) {
+    pub(super) fn echoes(&mut self, text: &str) {
         self.app.wait_for(text, |state| state["echo"] == text);
     }
 
     /// Waits until a pixel of the window is red, as the picture is.
-    fn shows(&mut self) {
+    pub(super) fn shows(&mut self) {
         let started = Instant::now();
         while !(self.app.screenshot().rgba.chunks_exact(4)).any(|pixel| near(pixel, RED, 24)) {
             assert!(started.elapsed() < PATIENCE, "no picture");
@@ -205,7 +205,7 @@ impl Flow {
     }
 
     /// Waits until the device was touched so.
-    fn touched(&self, what: &str) {
+    pub(super) fn touched(&self, what: &str) {
         let started = Instant::now();
         loop {
             let all = fs::read_to_string(self.scratch.path().join("device-touched"));
@@ -219,7 +219,7 @@ impl Flow {
     }
 
     /// Asks for the shutdown, and says yes to `question`.
-    fn shuts_down(&mut self, question: &str) {
+    pub(super) fn shuts_down(&mut self, question: &str) {
         self.app.send_keys("k");
         let question = format!("{question} (y or n)");
         self.app.wait_for("the question", |state| {
@@ -266,10 +266,8 @@ fn an_emulator_is_started_shown_and_shut_down_from_the_pane() {
     // Its picture was asked for in the window's size, once.
     let sizes = fs::read_to_string(flow.scratch.path().join("device-touched")).unwrap_or_default();
     assert_eq!(sizes.matches("fit ").count(), 1, "{sizes}");
-    for (key, what) in [("f", "Hint letters"), ("a", "Lending")] {
-        flow.app.send_keys(key);
-        flow.echoes(&format!("{what}: not for an Android emulator yet"));
-    }
+    flow.app.send_keys("f");
+    flow.echoes("Hint letters: not for an Android emulator yet");
 
     flow.is_pressed_and_turned();
     flow.is_typed_at_and_pasted_into();

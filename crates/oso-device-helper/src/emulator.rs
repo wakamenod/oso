@@ -250,6 +250,10 @@ impl Screen for Emulator {
         self.hands.press(button);
     }
 
+    fn went(&mut self, told: Box<dyn FnOnce(bool) + Send>) {
+        self.hands.went(told);
+    }
+
     fn key(&mut self, key: Typed) {
         self.hands.key(key);
     }

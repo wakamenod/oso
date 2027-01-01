@@ -6,7 +6,7 @@
 //! - `device_look`: `{"what": "picture"}`, or `"elements"`, or `"both"`, which it is without.
 //! - `device_act`: `{"act": "tap", "look": "…", "element": 3}`, `{"act": "scroll", "direction": "down"}`,
 //!   which may name an element too, `{"act": "type", "look": "…", "element": 4, "text": "…", "enter": true}`,
-//!   or `{"act": "home"}`. No act takes a parameter it does not use.
+//!   or `{"act": "home"}`, `"back"` or `"recents"`. No act takes a parameter it does not use.
 //! - `device_ask`: `{"device": "iPhone 17"}`, or nothing.
 //! - A text may be a password: no error here repeats it, nor does printing it for debugging.
 
@@ -114,10 +114,13 @@ pub enum Act {
     /// The element, or the whole screen without one.
     Scroll(Way, Option<On>),
     Home,
+    /// Of an Android device alone, as is the next.
+    Back,
+    Recents,
 }
 
 impl Act {
-    pub const ALL: [&str; 4] = ["tap", "type", "scroll", "home"];
+    pub const ALL: [&str; 6] = ["tap", "type", "scroll", "home", "back", "recents"];
 }
 
 /// For the act itself, which only a Mac's oso can do.
@@ -129,6 +132,8 @@ impl Act {
             Self::Type { .. } => "type",
             Self::Scroll(..) => "scroll",
             Self::Home => "home",
+            Self::Back => "back",
+            Self::Recents => "recents",
         }
     }
 }
@@ -163,10 +168,10 @@ pub fn parse_act(params: &Map<String, Value>) -> Result<Act, String> {
         Some("tap") => &["act", "look", "element"],
         Some("type") => &["act", "look", "element", "text", "enter"],
         Some("scroll") => &["act", "direction", "look", "element"],
-        Some("home") => &["act"],
+        Some("home" | "back" | "recents") => &["act"],
         _ => {
             return Err(format!(
-                "{ACT}'s \"act\" is \"tap\", \"type\", \"scroll\" or \"home\""
+                "{ACT}'s \"act\" is \"tap\", \"type\", \"scroll\", \"home\", \"back\" or \"recents\""
             ));
         }
     };
@@ -202,6 +207,8 @@ pub fn parse_act(params: &Map<String, Value>) -> Result<Act, String> {
             })?;
             Ok(Act::Scroll(way, on(params)?))
         }
+        "back" => Ok(Act::Back),
+        "recents" => Ok(Act::Recents),
         _ => Ok(Act::Home),
     }
 }
@@ -318,6 +325,8 @@ mod tests {
                 Act::Tap(on()),
             ),
             (json!({"act": "home"}), Act::Home),
+            (json!({"act": "back"}), Act::Back),
+            (json!({"act": "recents"}), Act::Recents),
             (
                 json!({"act": "scroll", "direction": "down"}),
                 Act::Scroll(Way::Down, None),
@@ -343,6 +352,8 @@ mod tests {
             json!({"act": "tap", "look": "a".repeat(65), "element": 3}),
             json!({"act": "tap", "look": "ab12", "element": 3, "x": 1}),
             json!({"act": "home", "look": "ab12", "element": 3}),
+            json!({"act": "back", "look": "ab12", "element": 3}),
+            json!({"act": "recents", "direction": "up"}),
             json!({"act": "scroll"}),
             json!({"act": "scroll", "direction": "in"}),
             json!({"act": "scroll", "direction": "up", "element": 3}),

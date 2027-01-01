@@ -13,6 +13,8 @@
 //!   as this goes, and first of all in every new call: another helper may have been killed with it down.
 //! - A call that ends is followed by another after a while. Until then the device takes no touch, and a finger
 //!   that was down stays out until it goes down again.
+//! - Whether a press went on is asked here ([`Hands::went`]): it did if its call took it and goes on for a moment
+//!   after. Of one that was left out, or whose call ended, the answer is no.
 //! - The look at who listens is before each call, as before all others ([`Curls`]).
 
 use std::io::{self, Write};
@@ -38,6 +40,9 @@ const MOST_PAUSE: Duration = Duration::from_secs(30);
 /// A call that lasted so long was a good one.
 const GOOD: Duration = Duration::from_secs(10);
 
+/// How long a call has to go on after it was asked whether it took a press, before the answer is yes. oso waits a second.
+const LASTS: Duration = Duration::from_millis(100);
+
 /// How long the last words have to get out as this goes.
 const GOES: Duration = Duration::from_millis(500);
 
@@ -52,10 +57,31 @@ enum What {
     Finger(Finger, Point),
     Press(Button),
     Key(Typed),
+    /// Whether the last finger's up, or press, went on.
+    Went(Answer),
     /// The call of this number has ended.
     Ended(u64),
     /// Nobody touches it any more.
     Leaves,
+}
+
+/// Who is told whether it went on: no, unless somebody says yes.
+struct Answer(Option<Box<dyn FnOnce(bool) + Send>>);
+
+impl Answer {
+    fn yes(mut self) {
+        if let Some(told) = self.0.take() {
+            told(true);
+        }
+    }
+}
+
+impl Drop for Answer {
+    fn drop(&mut self) {
+        if let Some(told) = self.0.take() {
+            told(false);
+        }
+    }
 }
 
 /// The way to an emulator's screen and buttons. Dropping it lifts the finger.
@@ -85,6 +111,7 @@ impl Hands {
             takes: Arc::clone(&takes),
             screen: None,
             finger: None,
+            went: false,
             calls: 0,
         };
         std::thread::Builder::new().spawn(move || {
@@ -118,6 +145,11 @@ impl Hands {
 
     pub(super) fn key(&self, key: Typed) {
         self.tell(What::Key(key));
+    }
+
+    /// Says in `told` whether the last finger's up, or press, went on, once that is known.
+    pub(super) fn went(&self, told: Box<dyn FnOnce(bool) + Send>) {
+        self.tell(What::Went(Answer(Some(told))));
     }
 
     fn tell(&self, what: What) {
@@ -157,6 +189,8 @@ struct Hand {
     screen: Option<(u32, u32)>,
     /// Where the finger is, while it is down.
     finger: Option<(u32, u32)>,
+    /// The last finger's up, or press, went into the call there is.
+    went: bool,
     calls: u64,
 }
 
@@ -221,23 +255,39 @@ impl Hand {
         if write(&mut asks, &[wire::finger(left_down, false)]).is_err() {
             return Over::Lost;
         }
-        let taken = Instant::now() + TAKEN;
-        let (mut open, mut last_key) = (false, None);
+        self.went = false;
+        // When it counts as taken, and who is told then that a press went on.
+        let mut opens = Some(Instant::now() + TAKEN);
+        let mut asked: Option<(Answer, Instant)> = None;
+        let mut last_key = None;
         loop {
-            let wait = taken.saturating_duration_since(Instant::now());
-            let what = match self
-                .from
-                .recv_timeout(if open { Duration::MAX } else { wait })
-            {
+            let due = (opens.into_iter())
+                .chain(asked.as_ref().map(|(_, at)| *at))
+                .min();
+            let wait = due.map_or(Duration::MAX, |at| {
+                at.saturating_duration_since(Instant::now())
+            });
+            let what = match self.from.recv_timeout(wait) {
+                Ok(What::Went(answer)) => {
+                    self.waiting.fetch_sub(1, Ordering::Relaxed);
+                    asked = self.went.then(|| (answer, Instant::now() + LASTS));
+                    continue;
+                }
                 Ok(what) => what,
                 Err(RecvTimeoutError::Timeout) => {
-                    open = true;
-                    self.says(true);
+                    let now = Instant::now();
+                    if opens.take_if(|at| now >= *at).is_some() {
+                        self.says(true);
+                    }
+                    if let Some((answer, _)) = asked.take_if(|(_, at)| now >= *at) {
+                        answer.yes();
+                    }
                     continue;
                 }
                 Err(RecvTimeoutError::Disconnected) => return Over::Left,
             };
             let is_key = matches!(what, What::Key(_));
+            let ends = matches!(what, What::Finger(Finger::Up, _) | What::Press(_));
             let messages = match self.hears(what) {
                 Heard::Says(messages) => messages,
                 Heard::Nothing => continue,
@@ -253,6 +303,8 @@ impl Hand {
             }
             if is_key {
                 last_key = Some(Instant::now());
+            } else {
+                self.went = ends;
             }
         }
     }
@@ -262,7 +314,7 @@ impl Hand {
         match what {
             What::Ended(number) if number == self.calls => return Heard::Over(Over::Lost),
             What::Ended(_) => return Heard::Nothing,
-            What::Finger(..) | What::Press(_) | What::Key(_) | What::Leaves => {
+            What::Finger(..) | What::Press(_) | What::Key(_) | What::Went(_) | What::Leaves => {
                 self.waiting.fetch_sub(1, Ordering::Relaxed);
             }
         }
@@ -284,7 +336,7 @@ impl Hand {
                 Button::Recents => "AppSwitch",
             })]),
             What::Leaves => Heard::Over(Over::Left),
-            What::Ended(_) => Heard::Nothing,
+            What::Ended(_) | What::Went(_) => Heard::Nothing,
         }
     }
 
@@ -312,7 +364,7 @@ impl Hand {
             match (self.from).recv_timeout(until.saturating_duration_since(Instant::now())) {
                 Ok(What::Leaves) | Err(RecvTimeoutError::Disconnected) => return Over::Left,
                 Ok(What::Ended(_)) => {}
-                Ok(What::Finger(..) | What::Press(_) | What::Key(_)) => {
+                Ok(What::Finger(..) | What::Press(_) | What::Key(_) | What::Went(_)) => {
                     self.waiting.fetch_sub(1, Ordering::Relaxed);
                 }
                 Err(RecvTimeoutError::Timeout) => return Over::Lost,

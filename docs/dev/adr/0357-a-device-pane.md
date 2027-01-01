@@ -976,6 +976,8 @@ The author chose, on 2026-12-30, through the orchestrator:
 - **The header says `lent to act`** in the place of `lent`.
 
 **Acting:** the tool `device_act`, listed among those that act. It takes `act`: `tap`, `type`, `scroll` or `home`.
+*Since [ADR 0380](0380-an-android-emulator-in-the-device-pane.md), step 7:* also `back` and `recents`, on an Android emulator alone, which
+takes no act that names an element yet and whose loan's question has words of its own.
 
 - **An act names an element of the last look.** `device_look` gives each element a number, and the answer a word drawn
   for it, `look`. `tap` and `type` give both, and `scroll` may. They count until the agent's next look, for at most

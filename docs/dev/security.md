@@ -1304,8 +1304,9 @@ features beyond the browser (T11).
   Home, Back, Recents and Power by their names, the keys while the person has handed them over, and Control-V behind a
   paste. A key is a whole press in one write, and is logged nowhere. The look at who listens is before that curl starts, and its
   connection stays the same one. A finger that went down is lifted when the helper goes and first of all in each new curl. If
-  helper and curl are killed with it down, it stays down until the next helper comes, or for 120 s. Only the person's
-  mouse and `Reach::Person` commands send any of it: an agent gets no loan of an emulator. The helper never signals an emulator.
+  helper and curl are killed with it down, it stays down until the next helper comes, or for 120 s. The person's
+  mouse and `Reach::Person` commands send it, and an agent the device is lent to act on sends a scroll of the whole screen, Home, Back and
+  Recents alone (step 7): no tap, no key, no paste, no turn and no Power. The helper never signals an emulator.
   `M-v` starts the run `emulator paste ID`, which gets the text on its standard input, at most 100,000 bytes, and puts it on the device's
   clipboard by a call of its own. The text is in no argument, variable, file or log, also when the call fails: then the run ends with a
   code, and oso says a sentence of its own. A secret goes there too, without a question (the author, 2026-12-31): it stays there, and Android lets
@@ -1411,8 +1412,11 @@ features beyond the browser (T11).
   window shows the device, a look starts a helper for itself, takes one picture and ends it; nothing is written to disk.
   An agent has one look at a time and at most two a second. Each look is a row in `*Device log*`: the agent, the device,
   what it asked for and whether a window showed it, and nothing of what was seen. A look cannot touch or type, boot,
-  shut down, erase or install, open an address, or read the pasteboard. **What is left:** oso cannot tell what a device
-  is signed in to; an agent keeps what it saw; and one with a shell can run `simctl` itself.
+  shut down, erase or install, open an address, or read the pasteboard. Of an Android emulator (ADR 0380, step 7) it gives the
+  picture alone, as oso knows no elements there. **What is left:** oso cannot tell what a device
+  is signed in to; an agent keeps what it saw; and one with a shell can run `simctl` itself. **On Android that is more:** with the SDK's
+  `adb` an agent with a shell can look, tap, type and install on every emulator that runs, with no loan, and oso
+  neither marks nor logs it. oso cannot prevent that. The guide says so.
 - **Acting on a lent device** (ADR 0357, step 8) is the tool `device_act`, for the connection the person lent the
   device to with `A`, which the loan's question offers beside `y`, to look alone. The question says that the agent
   taps and types there as the person, in password fields too, and that oso does not ask before each act. It taps an
@@ -1430,6 +1434,10 @@ features beyond the browser (T11).
   run. The elements still have no value and no word of a password field. **What is left:** oso cannot tell a harmless
   button from one that buys, deletes or grants a permission; a screen can change between the look and the tap, and the
   focus between a look at it and a key; and the agent's own transcript has the text.
+  **On an Android emulator** (ADR 0380, step 7) it presses Home, Back and Recents and scrolls the whole screen, and the question of the
+  loan promises no more (the author, 2027-01-01). What names an element is refused before anything goes to the device. Recents
+  shows pictures of other apps, and Back can lose what a form holds. No act there brings what is on the device's clipboard onto the
+  screen.
 - **Pasting to a device** (ADR 0357, step 4) runs only by the person's `device-paste`. It reads the newest
   kill, or the Mac's clipboard if another app wrote it later. oso reads the clipboard only then, and only its text.
   macOS gives a text only whole; oso keeps one of at most 1 MiB, and lets a longer one go at once and refuses the

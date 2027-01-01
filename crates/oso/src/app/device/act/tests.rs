@@ -10,11 +10,11 @@ use oso_device::client::Things;
 use oso_device::message::{Kind, Name, Named, Point};
 
 use super::super::touch::STIRS;
-use super::super::which::{DeviceId, Udid};
+use super::super::which::{AvdId, DeviceId, Udid};
 use super::kept::{COUNTS, NO_SUCH};
 use super::scroll::STEPS;
 use super::*;
-use crate::channel::protocol::device::parse_act;
+use crate::channel::protocol::device::{Way, parse_act};
 
 fn place(from: (u16, u16), to: (u16, u16)) -> Place {
     let at = |(x, y)| Point { x, y };
@@ -71,7 +71,9 @@ fn the_log_and_the_answer_have_the_kind_and_never_the_name() {
         (Doing::Type(mail), "typed: field"),
         (Doing::Scroll(Way::Down, None), "scrolled down: screen"),
         (Doing::Scroll(Way::Left, Some(buy)), "scrolled left: button"),
-        (Doing::Home, "pressed home"),
+        (Doing::Press(Button::Home), "pressed home"),
+        (Doing::Press(Button::Back), "pressed back"),
+        (Doing::Press(Button::Recents), "pressed recents"),
     ] {
         assert_eq!(doing.done(), says);
     }
@@ -81,10 +83,47 @@ fn the_log_and_the_answer_have_the_kind_and_never_the_name() {
     );
 }
 
+fn simulator() -> DeviceId {
+    DeviceId::Simulator(Udid::parse("0A1B2C3D-0000-4000-8000-00000000000A").unwrap())
+}
+
+fn emulator() -> DeviceId {
+    DeviceId::Emulator(AvdId::parse("Pixel_9").unwrap())
+}
+
+#[test]
+fn each_kind_of_device_does_what_it_has_and_refuses_the_rest() {
+    let act = |params: serde_json::Value| parse_act(params.as_object().unwrap()).unwrap();
+    let (look, element) = ("ab12", 1);
+    let everywhere = [
+        json!({ "act": "home" }),
+        json!({ "act": "scroll", "direction": "down" }),
+    ];
+    let of_an_element = [
+        json!({ "act": "tap", "look": look, "element": element }),
+        json!({ "act": "type", "look": look, "element": element, "text": "a" }),
+        json!({ "act": "scroll", "direction": "up", "look": look, "element": element }),
+    ];
+    let buttons = [json!({ "act": "back" }), json!({ "act": "recents" })];
+    let refused = |id: &DeviceId, acts: &[serde_json::Value]| -> Vec<bool> {
+        let lacks = |params: &serde_json::Value| doing::lacks(id, &act(params.clone())).is_some();
+        acts.iter().map(lacks).collect()
+    };
+    for (id, elements, android) in [(simulator(), false, false), (emulator(), true, true)] {
+        assert_eq!(refused(&id, &everywhere), [false; 2], "{id:?}");
+        assert_eq!(refused(&id, &of_an_element), [elements; 3], "{id:?}");
+        assert_eq!(refused(&id, &buttons), [!android; 2], "{id:?}");
+    }
+}
+
 fn target() -> Target {
+    target_on(simulator())
+}
+
+fn target_on(id: DeviceId) -> Target {
     let editor = Editor::default();
     Target {
-        id: DeviceId::Simulator(Udid::parse("0A1B2C3D-0000-4000-8000-00000000000A").unwrap()),
+        id,
         run: 1,
         shape: (400, 800),
         buffer: editor.tiled().0.buffer(),
@@ -95,9 +134,17 @@ fn target() -> Target {
 /// What goes to the device for a scroll until its finger is up again, and when after its begin. Each
 /// wake comes `late`.
 fn scrolled_late(way: Way, place: Option<Place>, late: Duration) -> Vec<(Duration, Sent)> {
+    scrolled_on(target(), (way, place), late)
+}
+
+fn scrolled_on(
+    target: Target,
+    (way, place): (Way, Option<Place>),
+    late: Duration,
+) -> Vec<(Duration, Sent)> {
     let (began, mut sent) = (Instant::now(), Vec::new());
     let send = &mut |its| sent.push((Duration::ZERO, its));
-    let Some(mut scroll) = Scroll::begins(target(), (way, place), began, send) else {
+    let Some(mut scroll) = Scroll::begins(target, (way, place), began, send) else {
         return sent;
     };
     let mut now = began;
@@ -197,6 +244,19 @@ fn a_scroll_goes_in_even_steps_and_rests_before_its_finger_comes_up() {
 }
 
 #[test]
+fn on_an_android_device_the_finger_rests_still_and_comes_up_by_itself() {
+    for late in [Duration::ZERO, STIRS * 3] {
+        let sent = scrolled_on(target_on(emulator()), (Way::Down, None), late);
+        let steps = STEPS as usize;
+        // Its down, the steps and its up: nothing else wakes it, and nothing moves meanwhile.
+        assert_eq!(sent.len(), steps + 2);
+        let (last, up) = (&sent[steps], &sent[steps + 1]);
+        assert_eq!((up.1.finger, up.1.at), (Finger::Up, last.1.at));
+        assert_eq!(up.0 - last.0, Duration::from_millis(100) + late);
+    }
+}
+
+#[test]
 fn a_scroll_at_the_screen_s_edge_begins_in_its_element_and_away_from_the_edge() {
     let part = |of: f64| {
         #[expect(
@@ -250,7 +310,7 @@ fn an_act_that_waits_wakes_when_the_person_s_touch_is_over_or_it_waited_long_eno
     acts.open.push(Acting {
         number: 1,
         buffer,
-        doing: Doing::Home,
+        doing: Doing::Press(Button::Home),
         text: None,
         since: now,
         stage: Stage::Waits,
@@ -271,7 +331,7 @@ fn an_act_that_was_sent_waits_a_second_for_the_helper_s_word_and_no_longer_for_t
     acts.open.push(Acting {
         number: 1,
         buffer,
-        doing: Doing::Home,
+        doing: Doing::Press(Button::Home),
         text: None,
         since: now - WAITS,
         stage: Stage::Hands(now + HANDS),

@@ -253,15 +253,17 @@ impl App {
         }
     }
 
-    /// The name and the system of the device `buffer` shows, if it can be lent now, or why not.
-    fn lendable(&self, buffer: BufferId) -> Result<(String, String), String> {
+    /// The name and the system of the device `buffer` shows, and whether it is an Android one, if it can be
+    /// lent now, or why not.
+    fn lendable(&self, buffer: BufferId) -> Result<(String, String, bool), String> {
         let shown = (self.devices.shown.iter())
             .find(|shown| shown.buffer == buffer)
             .ok_or("There is no such device any more")?;
         if !shown.is_live() {
             return Err(format!("{} is not live, so it is not lent", shown.name));
         }
-        Ok((one_line(&shown.name), one_line(&shown.system)))
+        let android = shown.id.is_emulator();
+        Ok((one_line(&shown.name), one_line(&shown.system), android))
     }
 
     /// Why `connection`, called `name`, is lent no other device, if it has one.
@@ -275,7 +277,7 @@ impl App {
     /// Asks whether to lend the device `buffer` shows to `borrower`, or says why it cannot be.
     fn lend_device_to(&mut self, buffer: BufferId, borrower: &Borrower) {
         let name = &borrower.name;
-        let (device, system) = match self.lendable(buffer) {
+        let (device, system, android) = match self.lendable(buffer) {
             Ok(called) => called,
             Err(why) => return self.editor.echo(why),
         };
@@ -285,7 +287,7 @@ impl App {
         if let Some(why) = self.has_device(connection, name) {
             return self.editor.echo(why);
         }
-        let question = question(&device, &system, name);
+        let question = question((&device, &system), android, name);
         // Cut, it could hide the agent or what that sees.
         if !self.editor.keyed_question_fits(&question, LEND_ANSWERS) {
             return self.editor.echo(TOO_NARROW);
@@ -471,8 +473,17 @@ impl Devices {
 }
 
 /// The question whether to lend `device`, of `system`, to the agent called `name`, and for what (the
-/// author, 2026-12-30).
-fn question(device: &str, system: &str, name: &str) -> String {
+/// author, 2026-12-30). Of an Android device it promises only what an agent can do there by now (the author,
+/// 2027-01-01).
+fn question((device, system): (&str, &str), android: bool, name: &str) -> String {
+    if android {
+        return format!(
+            "Lend {device} ({system}) to {name}? Until you end it, it sees all the device shows: accounts \
+             signed in there and what you type there, also while its window is not shown. With A it also \
+             presses Home, Back and Recents and scrolls there as you, while its window is shown, and oso \
+             does not ask before each act."
+        );
+    }
     format!(
         "Lend {device} ({system}) to {name}? Until you end it, it sees all the device shows: accounts \
          signed in there and what you type there, also while its window is not shown. With A it also \

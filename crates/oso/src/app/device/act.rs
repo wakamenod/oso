@@ -4,7 +4,8 @@
 //! Must not depend on: a helper, or who may lend; a loan is `lending`'s, and what goes to the device
 //! goes to the frames' thread.
 //!
-//! - Only a loan to act acts, and only while a window shows the device live.
+//! - Only a loan to act acts, and only while a window shows the device live. An Android device has no elements
+//!   yet, so only what names none works there ([`doing`]).
 //! - An act names an element of the agent's last look, which counts for 60 s and in the helper that gave
 //!   it. Before the touch the helper says whether that element is there as it was.
 //! - The person comes first: an act waits while they use the device, and their touch ends a scroll or a
@@ -20,18 +21,20 @@ use oso_core::editor::DeviceLent;
 use oso_device::message::{Button, Finger, Place};
 use serde_json::json;
 
+use doing::Doing;
 pub(super) use kept::Kept;
 use kept::Thing;
 use scroll::Scroll;
 
 use super::live::{AskKept, Does, Text};
-use super::look::{NOT_LENT, kind_said};
+use super::look::NOT_LENT;
 use super::touch::{Sent, Target};
 use super::{App, Devices};
 use crate::channel::picture::Slow;
-use crate::channel::protocol::device::{Act, On, Way};
+use crate::channel::protocol::device::{Act, On};
 use crate::channel::{Connection, Reply};
 
+mod doing;
 mod kept;
 mod scroll;
 mod typing;
@@ -55,7 +58,11 @@ const UNKNOWN: &str = "The device did not say whether it got that. It may have h
 const NOT_SHOWN: &str = "Ask the person to show the device";
 /// A window shows it, but has only just begun to.
 const NOT_READY: &str = "The device is not ready yet; try again in a moment";
-const NO_TOUCH: &str = "The device takes no touch: the simulator's input service does not answer";
+/// Of a simulator, and of an emulator.
+const NO_TOUCH: [&str; 2] = [
+    "The device takes no touch: the simulator's input service does not answer",
+    "The device takes no touch: the emulator does not answer; try again in a moment",
+];
 const IN_USE: &str = "The person is using the device";
 /// Of a scroll, and of a text.
 const CUT_SHORT: [&str; 2] = [
@@ -80,56 +87,6 @@ pub(super) struct Acts {
     marks: Vec<Mark>,
     /// The person's last touch.
     touched: Option<(BufferId, Instant)>,
-}
-
-/// What an act does.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Doing {
-    Tap(Thing),
-    /// Its text is [`Acting::text`].
-    Type(Thing),
-    Scroll(Way, Option<Thing>),
-    Home,
-}
-
-impl Doing {
-    fn thing(self) -> Option<Thing> {
-        match self {
-            Self::Tap(thing) | Self::Type(thing) => Some(thing),
-            Self::Scroll(_, thing) => thing,
-            Self::Home => None,
-        }
-    }
-
-    /// As the log and the answer have it, with `verbs` for each act.
-    fn said(self, [tap, types, scroll, home]: [&str; 4]) -> String {
-        let of = |thing: Thing| kind_said(thing.kind);
-        match self {
-            Self::Tap(thing) => format!("{tap}: {}", of(thing)),
-            Self::Type(thing) => format!("{types}: {}", of(thing)),
-            Self::Scroll(way, thing) => {
-                format!("{scroll} {}: {}", said(way), thing.map_or("screen", of))
-            }
-            Self::Home => home.into(),
-        }
-    }
-
-    fn done(self) -> String {
-        self.said(["tapped", "typed", "scrolled", "pressed home"])
-    }
-
-    /// Of the words for a scroll and for a text, those for this one.
-    fn cut(self, [scroll, text]: [&'static str; 2]) -> &'static str {
-        match self {
-            Self::Type(_) => text,
-            _ => scroll,
-        }
-    }
-}
-
-fn said(way: Way) -> &'static str {
-    let its = Way::ALL.into_iter().find(|(_, its)| *its == way);
-    its.map_or("", |(word, _)| word)
 }
 
 /// An act not answered yet.
@@ -293,6 +250,10 @@ impl App {
         if self.devices.lending.lent_for(buffer) != Some(DeviceLent::Act) {
             return Err(ONLY_LOOK);
         }
+        let shown = self.devices.shown.iter().find(|its| its.buffer == buffer);
+        if let Some(why) = shown.and_then(|shown| doing::lacks(&shown.id, act)) {
+            return Err(why);
+        }
         let run = self.acted_run(buffer)?;
         let thing = |on: &On| {
             let kept = self.devices.lending.kept(buffer).ok_or(OLD)?;
@@ -308,7 +269,9 @@ impl App {
             Act::Tap(on) => Doing::Tap(thing(on)?),
             Act::Type { on, .. } => Doing::Type(typing::field(thing(on)?)?),
             Act::Scroll(way, on) => Doing::Scroll(*way, on.as_ref().map(thing).transpose()?),
-            Act::Home => Doing::Home,
+            Act::Home => Doing::Press(Button::Home),
+            Act::Back => Doing::Press(Button::Back),
+            Act::Recents => Doing::Press(Button::Recents),
         };
         (self.devices.lending.takes_act(buffer, now)).map_err(|slow| match slow {
             Slow::Busy => BUSY,
@@ -324,7 +287,7 @@ impl App {
         let seen = self.device_seen(buffer).0 && !self.watch.out_of_sight();
         let shown = shown.filter(|_| seen).ok_or(NOT_SHOWN)?;
         shown.touchable().ok_or(match shown {
-            _ if shown.refuses() => NO_TOUCH,
+            _ if shown.refuses() => NO_TOUCH[usize::from(shown.id.is_emulator())],
             _ if shown.gets_ready() => NOT_READY,
             _ => NOT_SHOWN,
         })
@@ -507,7 +470,7 @@ impl App {
         self.request_redraw();
         let live = &self.devices.live;
         match doing {
-            Doing::Home => live.press(target.id, target.run, Button::Home),
+            Doing::Press(button) => live.press(target.id, target.run, button),
             Doing::Tap(thing) | Doing::Type(thing) => {
                 for finger in [Finger::Down, Finger::Up] {
                     live.touch(Sent {
@@ -560,7 +523,7 @@ impl App {
                 (done.clone(), Ok(json!({ "done": done })))
             }
             Err(why) => {
-                let act = acting.doing.said(["tap", "type", "scroll", "home"]);
+                let act = acting.doing.asked();
                 let how = if why == UNKNOWN {
                     "not known"
                 } else {

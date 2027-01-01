@@ -28,7 +28,7 @@ use super::which::DeviceId;
 
 /// How long after the wheel's last turn its finger comes up, and how long one that rests moves by a
 /// hair: a device forgets its speed after 50 ms of that.
-const REST: Duration = Duration::from_millis(100);
+pub(super) const REST: Duration = Duration::from_millis(100);
 /// How often it does so, and how far, in parts of the screen's sides: about 2 points of 874.
 pub(super) const STIRS: Duration = Duration::from_millis(16);
 const HAIR: u16 = 134;

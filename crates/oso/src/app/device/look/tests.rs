@@ -19,6 +19,7 @@ fn of() -> Of {
     Of {
         device: "iPhone 17".into(),
         system: "iOS 26.5".into(),
+        android: false,
     }
 }
 
@@ -152,6 +153,28 @@ fn an_empty_list_of_elements_is_said_in_words_and_one_thing_is_a_list() {
         assert_eq!(one.get("no_elements"), None);
         assert_eq!(one["elements"].as_str().unwrap().lines().count(), 3);
     }
+}
+
+/// Its helper was asked for the picture alone, so nothing came of elements.
+#[test]
+fn a_look_at_an_android_device_says_that_there_are_no_elements_yet() {
+    let of = Of {
+        device: "Pixel 9".into(),
+        system: "Android 16".into(),
+        android: true,
+    };
+    let sight = Sight {
+        size: (4, 4),
+        rgb: Some(vec![7; 48]),
+        things: None,
+        kept: None,
+    };
+    let answers = |what| answer(&of, (what, None), &sight, "w0rd").unwrap();
+    let both = answers(What::Both);
+    assert_eq!(both["no_elements"], NO_ELEMENTS_YET);
+    assert!(both["image"].is_string() && both.get("elements").is_none());
+    let picture = answers(What::Picture);
+    assert!(picture["image"].is_string() && picture.get("no_elements").is_none());
 }
 
 #[test]
