@@ -134,6 +134,9 @@ const DUNE_NAMES: [&str; 4] = ["dune", "dune-project", DUNE_WORKSPACE_NAME, "dun
 /// dune's file of a workspace, whole or by its start before a dot: `dune-workspace.dev`.
 const DUNE_WORKSPACE_NAME: &str = "dune-workspace";
 
+/// The extensions of Terraform's files, OpenTofu's and others in HCL (ADR 0387).
+const TERRAFORM_EXTENSIONS: [&str; 4] = ["tf", "tofu", "tfvars", "hcl"];
+
 /// The file of a program's environment, whole or by its start before a dot: `.env.local` (ADR 0385). One whose ending oso
 /// knows is of that mode, as `.env.toml`.
 const DOTENV_NAME: &str = ".env";
@@ -303,6 +306,8 @@ impl Mode {
             Some(Self::Dune)
         } else if any(&["opam"]) {
             Some(Self::Opam)
+        } else if any(&TERRAFORM_EXTENSIONS) {
+            Some(Self::Terraform)
         } else if any(&["env"]) {
             Some(Self::Dotenv)
         } else if any(&["mll"]) {

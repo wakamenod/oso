@@ -125,13 +125,10 @@ pub(super) fn head(table: Table, line: Line<'_>, json_indent: Option<usize>) -> 
             } else {
                 crate::indent::is_make_rule(text)
             };
-            (indent == 0 && found).then_some(Head {
-                indent,
-                level: 0,
-                ends: Ends::Indented,
-            })
+            nested(indent == 0 && found, Ends::Indented)
         }
         Table::Lua => lua(text).then(|| level(indent)),
+        Table::Terraform => braces(indent == 0 && crate::hcl::starts_block(text)),
         Table::Css | Table::Scss => braces(!text.is_empty() && line.last == Some(b'{')),
         Table::Toml => toml(text).then(|| level(0)),
         // A section, as the outline has it: those of the file's own fields are none.

@@ -59,6 +59,7 @@ pub(super) fn has_highlights(mode: Mode) -> bool {
         | Mode::Dune
         | Mode::Opam
         | Mode::Scss
+        | Mode::Terraform
         | Mode::Ocamllex
         | Mode::Menhir => true,
         // A `.env` file's colours are made as it is drawn, and never kept (ADR 0385).

@@ -48,6 +48,7 @@ pub(in crate::editor) fn src_mode(word: Option<&str>) -> Mode {
         "dune" => Mode::Dune,
         "opam" => Mode::Opam,
         "scss" => Mode::Scss,
+        "terraform" | "hcl" | "tf" => Mode::Terraform,
         "dockerfile" | "docker" | "containerfile" => Mode::Dockerfile,
         "make" | "makefile" => Mode::Makefile,
         "just" | "justfile" => Mode::Just,

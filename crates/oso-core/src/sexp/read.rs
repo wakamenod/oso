@@ -79,6 +79,7 @@ fn is_symbol(table: Table, c: char) -> bool {
             Table::Script | Table::Dart | Table::Java | Table::Groovy | Table::Php => c == '$',
             Table::Css
             | Table::Scss
+            | Table::Terraform
             | Table::Html
             | Table::Blade
             | Table::BladeHtml

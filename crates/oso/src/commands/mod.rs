@@ -232,6 +232,7 @@ const TABLES: &[&[Command]] = &[
     messages::COMMANDS,
     minibuffer::COMMANDS,
     modes::COMMANDS,
+    modes::project_files::COMMANDS,
     motion::COMMANDS,
     ocaml::COMMANDS,
     org::COMMANDS,

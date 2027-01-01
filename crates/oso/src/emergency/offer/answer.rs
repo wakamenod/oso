@@ -150,6 +150,7 @@ impl Offer {
             | Mode::Opam
             | Mode::Dotenv
             | Mode::Scss
+            | Mode::Terraform
             | Mode::Ocamllex
             | Mode::Menhir
             | Mode::Makefile

@@ -1350,7 +1350,7 @@ The UI thread never blocks on I/O or parsing:
   on the worker as an engine with no grammar, and a src block of at most 32 KiB whose language
   word names a grammar with that grammar, through `document/nested` as a Markdown fence is
   (steps 3 and 4). SQL is read so too, by `oso_core::sql` ([ADR 0348](adr/0348-sql.md)), XML by
-  `oso_core::xml` ([ADR 0362](adr/0362-xml.md)), Groovy by `oso_core::groovy` ([ADR 0363](adr/0363-groovy.md)), `.cabal` files by `oso_core::cabal` ([ADR 0375](adr/0375-haskell.md)), SCSS by `oso_core::scss` ([ADR 0386](adr/0386-scss.md)), dune's files by `oso_core::dune` and opam's by `oso_core::opam` ([ADR 0378](adr/0378-ocaml.md)), CSV and TSV by `oso_core::csv`, of which
+  `oso_core::xml` ([ADR 0362](adr/0362-xml.md)), Groovy by `oso_core::groovy` ([ADR 0363](adr/0363-groovy.md)), `.cabal` files by `oso_core::cabal` ([ADR 0375](adr/0375-haskell.md)), SCSS by `oso_core::scss` ([ADR 0386](adr/0386-scss.md)), HCL by `oso_core::hcl` ([ADR 0387](adr/0387-terraform.md)), dune's files by `oso_core::dune` and opam's by `oso_core::opam` ([ADR 0378](adr/0378-ocaml.md)), CSV and TSV by `oso_core::csv`, of which
   only what windows show is painted ([ADR 0384](adr/0384-csv-and-tsv-as-a-table.md)), and
   Objective-C by `oso_core::objc` ([ADR 0364](adr/0364-objective-c.md)), one line
   from the state the line before left; the worker keeps that state every 4 KiB, and after an edit

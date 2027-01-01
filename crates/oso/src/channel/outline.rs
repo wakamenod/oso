@@ -83,6 +83,7 @@ fn has_definitions(language: Language) -> bool {
             | Language::Dune
             | Language::Opam
             | Language::Scss
+            | Language::Terraform
             | Language::Ocamllex
             | Language::Menhir
             | Language::Vue
