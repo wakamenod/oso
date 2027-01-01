@@ -5,16 +5,6 @@
 
 use super::*;
 
-/// The absolute path of a made-up program `name` on this system: `C:` starts one on Windows,
-/// where a path from `/` alone is refused.
-fn at_opt(name: &str) -> String {
-    if cfg!(windows) {
-        format!("C:/opt/{name}.exe")
-    } else {
-        format!("/opt/{name}")
-    }
-}
-
 /// ADR 0346, step 3: sourcekit-lsp with no flag, the toolchain's variables, and its own question
 /// of trust answered by a setting the person can change.
 #[test]

@@ -6,13 +6,14 @@ use super::*;
 
 #[test]
 fn terraform_ls_gets_no_terraform_unless_the_person_says_so() {
+    let command = format!(
+        "[lsp.servers.terraform-ls]\ncommand = [\"{}\", \"serve\"]\n",
+        at_opt("terraform-ls")
+    );
     for (written, withheld) in [
         ("", true),
         ("[lsp.servers.terraform-ls]\nruns_terraform = false\n", true),
-        (
-            "[lsp.servers.terraform-ls]\ncommand = [\"/opt/terraform-ls\", \"serve\"]\n",
-            true,
-        ),
+        (command.as_str(), true),
         ("[lsp.servers.terraform-ls]\nruns_terraform = true\n", false),
     ] {
         let (lsp, said) = parsed(written);
