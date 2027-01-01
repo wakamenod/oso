@@ -30,3 +30,33 @@ fn the_adapter_s_directory_is_private_empty_and_never_emptied() {
     assert!(directory(&state).is_err(), "a link");
     fs::remove_dir_all(&state).unwrap();
 }
+
+#[test]
+fn a_program_gets_the_environment_of_the_python_that_a_tool_said() {
+    let at = fs::canonicalize(std::env::temp_dir())
+        .unwrap()
+        .join(format!("oso-debug-tool-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&at);
+    let (bin, root) = (at.join("env/bin"), at.join("shop"));
+    fs::create_dir_all(&bin).unwrap();
+    fs::create_dir(&root).unwrap();
+    let python = bin.join("python");
+    // One in no environment, as a system's.
+    assert_eq!(environment_of(&python, &root), None);
+    fs::write(at.join("env/pyvenv.cfg"), "").unwrap();
+    let (environment, path) = environment_of(&python, &root).unwrap();
+    assert_eq!(Path::new(&environment), at.join("env"));
+    assert_eq!(std::env::split_paths(&path).next(), Some(bin));
+
+    fs::write(root.join("a.py"), "#!/x\n# /// script\n# ///\n").unwrap();
+    fs::write(root.join("b.py"), "print(1)\n").unwrap();
+    let listed = |line: &str| {
+        let run = PythonRun::of(line).unwrap().unwrap();
+        Kind::Python(run, None).is_listed(&root)
+    };
+    assert!(listed("python a.py"));
+    for not in ["python b.py", "python gone.py", "python -m a"] {
+        assert!(!listed(not), "{not}");
+    }
+    fs::remove_dir_all(&at).unwrap();
+}

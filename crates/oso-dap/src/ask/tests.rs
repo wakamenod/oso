@@ -359,6 +359,11 @@ fn a_python_program_is_started_by_its_own_python_and_gets_no_variable_by_the_mes
     assert_eq!(said(PythonTarget::Module("shop.cli")), wanted);
     let near = PythonTarget::File(Path::new("main.py"));
     assert!(Launch::debugpy((&python, &[]), near, &[], &cwd).is_err());
+    // Each variable by its name, as debugpy wants them.
+    let launch = Launch::debugpy((&python, &[]), PythonTarget::Module("shop"), &[], &cwd).unwrap();
+    let launch = launch.with_variable("A", "1").with_variable("B", "x=y");
+    let said = Ask::Launch(launch).arguments().unwrap();
+    assert_eq!(said["env"], json!({"A": "1", "B": "x=y"}));
 }
 
 #[test]

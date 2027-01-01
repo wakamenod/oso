@@ -12,7 +12,7 @@ fn artifact(name: &str, kind: &str, executable: &str, fresh: &str) -> String {
 }
 
 fn read(lines: &[String]) -> (Vec<String>, Vec<Built>) {
-    let mut reader = Reader::default();
+    let mut reader = Reader::Cargo(Vec::new());
     let shown = (lines.iter()).filter(|line| reader.line(line)).cloned();
     (shown.collect(), reader.finish())
 }
@@ -98,4 +98,29 @@ fn a_build_of_very_many_is_bounded() {
     let many = vec![artifact("shop", "bin", "\"/w/shop\"", "false"); MAX_BUILT + 5];
     let (shown, built) = read(&many);
     assert_eq!((shown.len(), built.len()), (0, MAX_BUILT));
+}
+
+#[test]
+fn a_tool_s_last_line_is_where_its_python_is_and_all_is_shown() {
+    let of = |text: &str| {
+        let mut reader = Reader::of(&Builds::OfTool).unwrap();
+        assert_eq!(reader.shown(text), text);
+        reader.finish().pop().map(|built| built.path)
+    };
+    let python = std::path::absolute("/w/shop/.venv/bin/python").unwrap();
+    let line = python.display();
+    assert_eq!(
+        of(&format!("Resolved 2 packages\n{line}\n\n")),
+        Some(python.clone())
+    );
+    for not in ["", "error: no lock\n", ".venv/bin/python\n"] {
+        assert_eq!(of(not), None, "{not:?}");
+    }
+    assert_eq!(
+        of(&format!("{line}\nwarning: late\n")),
+        None,
+        "only the last one counts"
+    );
+    assert_eq!(of(&format!("/{}\n", "a".repeat(5000))), None);
+    assert!(Reader::of(&Builds::ByGo).is_none());
 }

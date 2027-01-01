@@ -95,11 +95,11 @@ fn the_person_s_own_is_the_only_one_and_lies_outside_the_project() {
     for at in [&place, &root.join("programs")] {
         fs::create_dir_all(at).unwrap();
         fs::copy(&own, at.join(name)).unwrap();
-        let found = installed(&root, name, "OSO_NO_SUCH", Some(at.clone()));
+        let found = installed(&root, (Adapter::Delve, name), Some(at.clone()));
         let wanted = (at == &place).then(|| place.join(name));
         assert_eq!(found.map(|found| found.path().to_owned()), wanted);
     }
-    assert!(installed(&root, name, "OSO_NO_SUCH", None).is_none());
+    assert!(installed(&root, (Adapter::Delve, name), None).is_none());
     fs::remove_dir_all(&dir).unwrap();
 }
 

@@ -37,7 +37,7 @@ use super::text::{Decoder, End};
 use crate::app::runs::built::{self, Builds, Built};
 use crate::app::runs::gradle::put_script;
 use crate::app::runs::haskell;
-use crate::app::runs::program::{PYTHON, Program, outside};
+use crate::app::runs::program::{PYTHON, Program, installed, outside};
 use crate::app::runs::read::{Reader, split_front};
 use crate::app::runs::results::{self, TestTool};
 use crate::app::runs::{Results, Step};
@@ -331,15 +331,12 @@ impl Reading {
             What::Named { tests, .. } => tests.as_ref(),
             What::Shell(_) | What::Recipe { .. } => None,
         };
-        let builds = matches!(
-            &start.what,
-            What::Named {
-                builds: Some(Builds::ByCargo(_)),
-                ..
-            }
-        );
+        let builds = match &start.what {
+            What::Named { builds, .. } => builds.as_ref(),
+            What::Shell(_) | What::Recipe { .. } => None,
+        };
         Self {
-            built: builds.then(built::Reader::default),
+            built: builds.and_then(built::Reader::of),
             places: start.read.then(Reader::default),
             tests: tests.map(TestTool::reader),
         }
@@ -444,7 +441,7 @@ pub(in crate::app) fn trusted_program(
     trust.check()?;
     match dev_tool(name) {
         Some(tool) => Ok(tool),
-        None => Executable::from_path(name, Some(trust.path())).map_err(|e| e.to_string()),
+        None => installed(name, trust.path()),
     }
 }
 
@@ -467,6 +464,8 @@ fn dev_tool(name: &str) -> Option<Executable> {
         "swift" => "OSO_DEV_SWIFT",
         "cmake" | "ctest" => "OSO_DEV_CMAKE",
         "cabal" => "OSO_DEV_CABAL",
+        "uv" => "OSO_DEV_UV",
+        "poetry" => "OSO_DEV_POETRY",
         _ => return None,
     };
     Executable::absolute(std::env::var_os(named)?).ok()

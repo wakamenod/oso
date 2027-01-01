@@ -28,7 +28,7 @@ impl Row {
             None => None,
             Some(Builds::ByCargo(variable)) => Some(variable.clone()),
             // Its program was for one session, which is not handed over.
-            Some(Builds::ByGo) => return None,
+            Some(Builds::ByGo | Builds::OfTool) => return None,
         };
         let row = CarriedRow {
             file: self.file.clone().into_owned(),

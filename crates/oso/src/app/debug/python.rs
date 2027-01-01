@@ -9,6 +9,7 @@
 //! - Which Python runs it is the project's to say, not the line's, so a path or a version there is refused.
 
 use super::cargo::is_below;
+use super::program::Named;
 use crate::app::flutter::split;
 use crate::app::runs::TestsOf;
 
@@ -67,7 +68,16 @@ impl PythonRun {
                 "{below} is not a directory below the project's root"
             ));
         }
-        let (flags, words) = flags(rest)?;
+        Self::of_words(below, rest).map(Some)
+    }
+
+    /// What `words`, after `python`, ask for, run `below` the root.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::of`].
+    pub(super) fn of_words(below: String, words: &[String]) -> Result<Self, String> {
+        let (flags, words) = flags(words)?;
         let (target, args) = match words {
             [m, module, args @ ..] if m == "-m" => {
                 if !is_module(module) {
@@ -89,12 +99,12 @@ impl PythonRun {
                 );
             }
         };
-        Ok(Some(Self {
+        Ok(Self {
             below,
             flags,
             target,
             args: args.to_vec(),
-        }))
+        })
     }
 
     /// Whose tests it runs, if it does.
@@ -126,6 +136,18 @@ impl PythonRun {
             }
         };
         last.starts_with("test").then_some(name)
+    }
+
+    /// The program, as a start takes it.
+    pub(super) fn named(&self) -> Named {
+        Named {
+            program: self.name().to_owned(),
+            args: self.args.clone(),
+            below: self.below.clone(),
+            tests: (self.tests()).map(|_| self.one().unwrap_or_else(|| self.name()).to_owned()),
+            package: None,
+            called: None,
+        }
     }
 
     /// What the program is called.

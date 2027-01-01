@@ -74,7 +74,7 @@ pub(super) fn adapter(root: &Path, own: &OwnAdapter) -> Result<Executable, Strin
         return Ok(own);
     }
     let on_path = || Executable::from_path(NAME, Some(root)).ok();
-    find(stand_in("OSO_DEV_LLDB_DAP").as_deref(), &places(), on_path).ok_or_else(none)
+    find(stand_in(Adapter::Lldb).as_deref(), &places(), on_path).ok_or_else(none)
 }
 
 /// Delve for a project at `root`, `own` being what `[debug]` says.
@@ -86,7 +86,7 @@ pub(super) fn delve(root: &Path, own: &OwnAdapter) -> Result<Executable, String>
     if let Some(own) = own_adapter(root, own, DELVE)? {
         return Ok(own);
     }
-    installed(root, DELVE, "OSO_DEV_DLV", go_bin()).ok_or_else(|| {
+    installed(root, (Adapter::Delve, DELVE), go_bin()).ok_or_else(|| {
         "There is no dlv, Go's debugger: go install github.com/go-delve/delve/cmd/dlv@latest".into()
     })
 }
@@ -102,7 +102,7 @@ pub(super) fn debugpy(root: &Path, own: &OwnAdapter) -> Result<Executable, Strin
         return Ok(own);
     }
     let place = oso_platform::privacy::home().map(|home| home.join(".local/bin"));
-    installed(root, DEBUGPY, "OSO_DEV_DEBUGPY", place).ok_or_else(|| {
+    installed(root, (Adapter::Debugpy, DEBUGPY), place).ok_or_else(|| {
         "There is no debugpy-adapter, Python's debugger: pipx install debugpy, or uv tool install debugpy"
             .into()
     })
@@ -121,15 +121,14 @@ pub(super) fn python(root: &Path, trusted: &[PathBuf]) -> Result<Executable, Str
     }
 }
 
-/// The adapter `name` that the person installed: a flow's stand-in if `variable` names one, else the one of
+/// The `adapter`, called `name`, that the person installed: a flow's stand-in if there is one, else the one of
 /// `PATH` without the project at `root`, else the one in `place` if that lies outside the project.
 fn installed(
     root: &Path,
-    name: &str,
-    variable: &str,
+    (adapter, name): (Adapter, &str),
     place: Option<PathBuf>,
 ) -> Option<Executable> {
-    if let Some(only) = stand_in(variable) {
+    if let Some(only) = stand_in(adapter) {
         return Executable::absolute(only).ok();
     }
     let in_place = || {
@@ -194,15 +193,20 @@ fn find(
     }
 }
 
-/// A flow's stand-in, which `variable` names on every system, as an instance cannot be given a
-/// `PATH`.
+/// A flow's stand-in for `adapter`, which a variable names on every system, as an instance cannot be given a
+/// `PATH`. The names stand here alone, so that no release has them.
 #[cfg(feature = "dev")]
-fn stand_in(variable: &str) -> Option<PathBuf> {
+fn stand_in(adapter: Adapter) -> Option<PathBuf> {
+    let variable = match adapter {
+        Adapter::Lldb => "OSO_DEV_LLDB_DAP",
+        Adapter::Delve => "OSO_DEV_DLV",
+        Adapter::Debugpy => "OSO_DEV_DEBUGPY",
+    };
     std::env::var_os(variable).map(PathBuf::from)
 }
 
 #[cfg(not(feature = "dev"))]
-fn stand_in(_: &str) -> Option<PathBuf> {
+fn stand_in(_: Adapter) -> Option<PathBuf> {
     None
 }
 

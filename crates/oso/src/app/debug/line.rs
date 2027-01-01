@@ -1,5 +1,5 @@
 //! What the line that a person typed to debug a program asks for (ADR 0371): a program's file, or what `cargo run`,
-//! `go run`, their tests or `python` would run; and which adapter it needs.
+//! `go run`, their tests, `python`, `uv run` or `poetry run` would run; and which adapter it needs.
 //!
 //! Must not depend on: the editor's state, the disk or a process.
 
@@ -11,6 +11,7 @@ use super::look::Kind;
 use super::place::Place;
 use super::program::Named;
 use super::python::PythonRun;
+use super::tool::ToolRun;
 
 /// How a line names a program.
 pub(super) enum Line {
@@ -21,6 +22,8 @@ pub(super) enum Line {
     Go(GoRun, Place, PathBuf),
     /// Which nothing builds.
     Python(PythonRun),
+    /// Whose environment a tool makes ready first, with its Python once the tool said it.
+    Tool(ToolRun, Option<PathBuf>),
 }
 
 impl Line {
@@ -45,16 +48,11 @@ impl Line {
             let program = place.path().join(run.name(root));
             return Ok((None, Self::Go(run, place, program)));
         }
+        if let Some(run) = ToolRun::of(line)? {
+            return Ok((None, Self::Tool(run, None)));
+        }
         if let Some(run) = PythonRun::of(line)? {
-            let named = Named {
-                program: run.name().to_owned(),
-                args: run.args.clone(),
-                below: run.below.clone(),
-                tests: (run.tests()).map(|_| run.one().unwrap_or_else(|| run.name()).to_owned()),
-                package: None,
-                called: None,
-            };
-            return Ok((Some(named), Self::Python(run)));
+            return Ok((Some(run.named()), Self::Python(run)));
         }
         Ok((Some(Named::of(line)?), Self::Program))
     }
@@ -66,6 +64,7 @@ impl Line {
             Self::Cargo(run) => &run.below,
             Self::Go(run, ..) => &run.below,
             Self::Python(run) => &run.below,
+            Self::Tool(of, _) => &of.run.below,
         }
     }
 
@@ -75,7 +74,8 @@ impl Line {
             Self::Program => Kind::Program,
             Self::Cargo(_) => Kind::Cargo,
             Self::Go(_, place, _) => Kind::Go(place.path().to_owned()),
-            Self::Python(run) => Kind::Python(run.clone()),
+            Self::Python(run) => Kind::Python(run.clone(), None),
+            Self::Tool(of, python) => Kind::Python(of.run.clone(), python.clone()),
         }
     }
 }
@@ -92,12 +92,21 @@ mod tests {
         assert_eq!((&*named.program, &*named.below), ("shop.cli", "tools"));
         assert_eq!(named.args, ["--port", "80"]);
         assert_eq!(line.below(), "tools");
-        assert!(matches!(line.kind(), Kind::Python(_)));
+        assert!(matches!(line.kind(), Kind::Python(_, None)));
+        // A tool is asked for its Python first.
+        let (named, line) = of("cd tools && uv run main.py").unwrap();
+        assert!(named.is_none() && matches!(line, Line::Tool(_, None)));
+        assert_eq!(line.below(), "tools");
         let (named, line) = of("cargo run").unwrap();
         assert!(named.is_none() && matches!(line.kind(), Kind::Cargo));
         let (named, line) = of("target/debug/shop").unwrap();
         assert!(named.is_some() && matches!(line.kind(), Kind::Program));
-        for wrong in ["python -c pass", "go run -exec=x .", "cd .. && python a.py"] {
+        for wrong in [
+            "python -c pass",
+            "go run -exec=x .",
+            "cd .. && python a.py",
+            "uv run serve",
+        ] {
             assert!(of(wrong).is_err(), "{wrong}");
         }
     }

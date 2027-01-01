@@ -49,6 +49,7 @@ mod sources;
 mod stack;
 mod start;
 mod test_at;
+mod tool;
 mod values;
 mod window;
 
@@ -95,7 +96,7 @@ impl Debugger {
 #[derive(Debug)]
 pub enum Done {
     /// The files that a start asked to look at.
-    Looked(look::Looked),
+    Looked(Box<look::Looked>),
     /// The programs of the project at this root, for the prompt that asked for them.
     Programs(PromptId, PathBuf, Vec<programs::Offered>),
     /// The session of this number has something to report.
@@ -142,7 +143,7 @@ impl App {
     /// Carries out what the debugger's threads found.
     pub(super) fn debugger_done(&mut self, done: Done) {
         match done {
-            Done::Looked(looked) => self.debug_looked(looked),
+            Done::Looked(looked) => self.debug_looked(*looked),
             Done::Programs(prompt, root, found) => self.list_programs(prompt, &root, &found),
             Done::News(number) => self.debug_news(number),
             Done::Stands(place) => self.debug_stands(place),
