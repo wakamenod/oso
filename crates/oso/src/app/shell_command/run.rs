@@ -168,6 +168,7 @@ pub(in crate::app) struct Shared {
     ending: AtomicBool,
     /// The pieces handed on and not yet taken.
     pub(in crate::app) in_flight: AtomicUsize,
+    pub(in crate::app) wrote: crate::app::runs::LastWrote,
 }
 
 impl Shared {
@@ -285,6 +286,7 @@ fn read(
         }
         match long.next(TICK) {
             Ok(Next::Out(piece)) if !cut => {
+                shared.wrote.note();
                 let room = if start.streamed {
                     piece.len()
                 } else {

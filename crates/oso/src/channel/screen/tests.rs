@@ -363,7 +363,20 @@ fn how_a_run_does_is_not_told() {
         format!("{}{state}", screen(editor, None, &none))
     };
     for (state, says) in [
-        (RunState::Goes { seconds: 42 }, "run 0:42"),
+        (
+            RunState::Goes {
+                seconds: 42,
+                quiet: 0,
+            },
+            "run 0:42",
+        ),
+        (
+            RunState::Goes {
+                seconds: 762,
+                quiet: 5,
+            },
+            "no output",
+        ),
         (RunState::Failed { errors: 3 }, "3 errors"),
     ] {
         editor.set_run_state(run, Some(state));

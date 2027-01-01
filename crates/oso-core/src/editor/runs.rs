@@ -172,8 +172,8 @@ pub struct RunText {
 /// How a run does, as the headers of its project's buffers say it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RunState {
-    /// It has gone on for `seconds`.
-    Goes { seconds: u64 },
+    /// It has gone on for `seconds`, and wrote nothing in the last `quiet` whole minutes.
+    Goes { seconds: u64, quiet: u64 },
     /// It failed with `errors`, one for a failure, and nobody has looked at its output since.
     Failed { errors: usize },
     /// `failed` of its tests did, and nobody has looked at them since.

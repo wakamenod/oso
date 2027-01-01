@@ -10,8 +10,8 @@ use super::super::severity_face;
 use super::help::help_key;
 use super::update::{self, UpdateShown};
 use super::{
-    COUNTS_AT, DEFAULT_ENCODING, ENCODING, NOTE, POSITION, PROJECT, REGION, SEGMENT_SPANS,
-    SEGMENTS, SERVER, SPACE, Segment, WAITS, WAITS_AT, again, blank,
+    COUNTS_AT, DEFAULT_ENCODING, ENCODING, NOTE, POSITION, PROJECT, REGION, RUN_AT, SEGMENT_SPANS,
+    SEGMENTS, SERVER, SPACE, Segment, UPDATE_AT, WAITS, WAITS_AT, again, blank,
 };
 
 /// The right group's segments, in their order (ADR 0326), each in its faces and with no blank at
@@ -94,7 +94,7 @@ pub(super) fn right_group<'a>(
         one(&status.flutter, flutter_face(status), SERVER),
         // It never drops: a person who does not see it would not know that a save runs code (ADR 0361).
         one(status.on_save, Face::Prompt, 0),
-        one(&status.run, run_face(status), run),
+        trimmed(run_parts(status, plain), run),
         one(&status.debug, debug_face(status), debug),
         update::segment(update, Face::Prompt),
         one(split.before, Face::HeaderFaint, POSITION),
@@ -106,6 +106,29 @@ pub(super) fn right_group<'a>(
         one(split.after, Face::Prompt, 0),
         help_key(help, plain),
     ]
+}
+
+/// How a run does, and apart from it, faint, that it writes nothing: a hint and no error, which a narrow
+/// row drops first.
+fn run_parts<'a>(status: &'a Status, plain: Face) -> [Span<'a>; SEGMENT_SPANS] {
+    let run = status.run.as_str();
+    let (time, quiet) = run.split_at(run.find(',').unwrap_or(run.len()));
+    let mut parts = blank(plain);
+    parts[0] = Span {
+        text: time,
+        face: run_face(status),
+    };
+    parts[1] = Span {
+        text: quiet,
+        face: Face::HeaderFaint,
+    };
+    parts
+}
+
+/// Drops the parts of `segments` that go first: the bar of an update, and that a run writes nothing.
+pub(super) fn drop_first(segments: &mut [Segment<'_>; SEGMENTS]) {
+    update::drop_bar(&mut segments[UPDATE_AT]);
+    segments[RUN_AT].spans[1].text = "";
 }
 
 /// A segment of `spans`, with no blank before its first text nor after its last.

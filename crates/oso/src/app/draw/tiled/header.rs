@@ -266,6 +266,8 @@ const NOTE_AT: usize = 2;
 const COUNTS_AT: usize = 1;
 /// Where what waits is among them, and `still` for a device's window that is not selected.
 const WAITS_AT: usize = 3;
+/// Where how a run does is among them (ADR 0361).
+const RUN_AT: usize = 6;
 /// Where an update of oso's is among them (ADR 0212).
 const UPDATE_AT: usize = 8;
 /// The group each is in (ADR 0326): the state, the position, where the window belongs, the
@@ -406,7 +408,7 @@ pub(super) fn header<'a>(
             break;
         }
         match rank {
-            BAR => update::drop_bar(&mut segments[UPDATE_AT]),
+            BAR => right::drop_first(&mut segments),
             MODE => mode = "",
             WORD => chip.drop_word(),
             WHO => chip.cut_name(width(&segments, &chip, mode) - columns),

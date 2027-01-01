@@ -4428,6 +4428,7 @@ pub enum oso_core::editor::RunState
 pub oso_core::editor::RunState::Failed
 pub oso_core::editor::RunState::Failed::errors: usize
 pub oso_core::editor::RunState::Goes
+pub oso_core::editor::RunState::Goes::quiet: u64
 pub oso_core::editor::RunState::Goes::seconds: u64
 pub oso_core::editor::RunState::TestsFailed
 pub oso_core::editor::RunState::TestsFailed::failed: usize

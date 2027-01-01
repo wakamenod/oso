@@ -296,13 +296,17 @@ fn a_header_says_how_a_run_does_until_its_output_was_looked_at() {
         editor.note_runs_seen();
         said_of_run(&editor)
     };
-    let goes = |seconds| Some(RunState::Goes { seconds });
+    let silent = |seconds, quiet| Some(RunState::Goes { seconds, quiet });
+    let goes = |seconds| silent(seconds, 0);
     let failed = |errors| Some(RunState::Failed { errors });
     for (state, text, error) in [
         (goes(0), "run 0:00", false),
         (goes(42), "run 0:42", false),
         (goes(3599), "run 59:59", false),
         (goes(3723), "run 1:02:03", false),
+        (silent(299, 4), "run 4:59", false),
+        (silent(762, 5), "run 12:42, no output for 5 min", false),
+        (silent(7384, 75), "run 2:03:04, no output for 75 min", false),
         (failed(0), "✗ failed", true),
         (failed(1), "✗ 1 error", true),
         (failed(3), "✗ 3 errors", true),
