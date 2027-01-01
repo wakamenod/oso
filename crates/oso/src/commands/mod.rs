@@ -406,14 +406,41 @@ pub(crate) fn prompt_opened(
     prompt: oso_core::minibuffer::PromptId,
     prefix: bool,
 ) {
-    if name == Some(runs::COMPILE) && !prefix {
-        runs::prompt_opened(editor, prompt);
+    if name == Some(runs::COMPILE) {
+        editor.note_early_prompt(prompt, prefix, false);
+        if !prefix {
+            runs::prompt_opened(editor, prompt);
+        }
     }
     if name == Some(debug::DEBUG) {
+        editor.note_early_prompt(prompt, prefix, true);
         debug::prompt_opened(editor, prompt);
     }
     if name == Some(debug::CONDITION) {
         debug::condition_prompt_opened(editor, prompt);
+    }
+}
+
+/// The host found the project of a file: a prompt of `compile` or of `debug` that opened from it before gets what
+/// it would have opened with now: where it runs, its rows, its last command, and what the project's files offer
+/// (ADR 0361). What was typed or moved to stays.
+pub(crate) fn projects_found(editor: &mut oso_core::editor::Editor) {
+    for early in editor.take_early_prompts() {
+        let name = if early.debug {
+            debug::DEBUG
+        } else {
+            runs::COMPILE
+        };
+        if let Some(label) = prompt_label(editor, name, early.prefix) {
+            editor.set_prompt_label(early.prompt, &label);
+        }
+        if let Some(rows) = prompt_rows(editor, name) {
+            editor.list_under_text(early.prompt, rows, true);
+        }
+        if let Some(text) = prompt_default(editor, name) {
+            editor.offer_prompt_default(early.prompt, text);
+        }
+        prompt_opened(editor, Some(name), early.prompt, early.prefix);
     }
 }
 

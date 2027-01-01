@@ -149,6 +149,7 @@ impl App {
             ids.push(request.buffer);
             self.editor.project_found(&request, found);
         }
+        crate::commands::projects_found(&mut self.editor);
         // A file a server's answer led to joins it once it is known to be in no project.
         self.projects_known(&ids);
         self.starting.ask();

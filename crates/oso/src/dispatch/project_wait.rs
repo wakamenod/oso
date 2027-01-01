@@ -1,6 +1,6 @@
-//! Keys typed in the review menu before the file's repository is known (ADR 0117, "Live content",
-//! as amended): a file just opened is in no project until the host's thread has looked, so they
-//! are held, in order, and go on once it answered, as input behind a yank that waits for the
+//! Keys typed in a menu that is for the file's project before that is known (ADR 0117, "Live content",
+//! as amended): the review menu, and those of runs and of the debugger (ADR 0361). A file just opened is in no
+//! project until the host's thread has looked, so they are held, in order, and go on once it answered, as input behind a yank that waits for the
 //! clipboard does (ADR 0074).
 //!
 //! Must not depend on: `app` or winit; the host asks for the held keys to run before each wait.
@@ -21,21 +21,31 @@ use oso_core::keymap::is_cancel;
 use super::Dispatcher;
 use super::clipboard::{Held, Place};
 use super::macros::asking;
-use crate::commands::review::project_looked_for;
 
-/// Input held until the repository of the file the review menu is for is known.
+/// The menus whose keys are for the file's project.
+const MENUS: [&str; 3] = [REVIEW, "run", "debug"];
+const REVIEW: &str = "review";
+
+/// Input held until the project of the file that the menu `menu` is for is known.
 pub(super) struct ProjectWait {
+    menu: &'static str,
     place: Place,
     pub(super) held: VecDeque<Held>,
 }
 
 impl Dispatcher {
-    /// Whether the review menu is open and its file's repository is still being found.
-    pub(super) fn review_menu_waits(&self, editor: &Editor) -> bool {
-        self.menu_name() == Some("review") && project_looked_for(editor)
+    /// The open menu that waits for its file's project, if it does.
+    pub(super) fn menu_waits(&self, editor: &Editor) -> Option<&'static str> {
+        let name = self.menu_name()?;
+        let menu = MENUS.into_iter().find(|menu| *menu == name)?;
+        let waits = match menu {
+            REVIEW => crate::commands::review::project_looked_for(editor),
+            _ => editor.project_looked_for(editor.tiled().0.buffer()),
+        };
+        waits.then_some(menu)
     }
 
-    /// Holds `key` if the review menu waits for its file's repository, unless it closes the
+    /// Holds `key` if the open menu waits for its file's project, unless it closes the
     /// menu; once one is held, `C-g` drops them all. Returns what the host should do, if it took
     /// the key.
     pub(super) fn hold_for_project(
@@ -59,38 +69,47 @@ impl Dispatcher {
             self.hold_key(editor, key);
             return Some(Effects::default());
         }
-        if !self.review_menu_waits(editor) || is_cancel(key) || self.menu_quits_on(key) {
+        let menu = self.menu_waits(editor)?;
+        if is_cancel(key) || self.menu_quits_on(key) {
             return None;
         }
         self.project_wait = Some(ProjectWait {
+            menu,
             place: Place::of(editor),
             held: VecDeque::new(),
         });
         self.hold_key(editor, key);
-        editor.echo("Finding the file's repository\u{2026}");
+        editor.echo(if menu == REVIEW {
+            "Finding the file's repository\u{2026}"
+        } else {
+            "Finding the file's project\u{2026}"
+        });
         Some(redraw)
     }
 
-    /// Whether keys are held until a repository is known.
+    /// Whether keys are held until a project is known.
     pub fn holds_for_project(&self) -> bool {
         self.project_wait.is_some()
     }
 
-    /// Runs the keys held once the repository is known, or known to be none. Returns what the
+    /// Runs the keys held once the project is known, or known to be none. Returns what the
     /// host should do.
     pub fn run_held_for_project(&mut self, editor: &mut Editor) -> Effects {
-        let here = match &self.project_wait {
-            Some(wait) => wait.place == Place::of(editor) && self.menu_name() == Some("review"),
-            None => return Effects::default(),
+        let Some(wait) = &self.project_wait else {
+            return Effects::default();
         };
-        if here && self.review_menu_waits(editor) {
+        let here = wait.place == Place::of(editor) && self.menu_name() == Some(wait.menu);
+        if here && self.menu_waits(editor).is_some() {
             return Effects::default();
         }
         let Some(wait) = self.project_wait.take() else {
             return Effects::default();
         };
         if !here {
-            editor.message("The review menu's keys were dropped: the window changed");
+            let menu = wait.menu;
+            editor.message(format!(
+                "The {menu} menu's keys were dropped: the window changed"
+            ));
             return Effects {
                 redraw: true,
                 ..Effects::default()

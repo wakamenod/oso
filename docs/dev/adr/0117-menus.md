@@ -232,7 +232,8 @@ question under [Questions](#questions), but Q1 (d) and Q24, which the author cha
   `C-g` drops them and leaves the menu open; they are dropped, and the echo area says so, if the
   window, its buffer or the prompts changed meanwhile. Where one of them asks a y-or-n question, as
   `T` does, those after it are dropped and the question says so: nothing typed before a question
-  shows answers it. A macro's replay waits too.
+  shows answers it. A macro's replay waits too. The menus of runs, `C-c c`, and of the debugger, `C-c b`, wait the same way
+  (the author, 2027-01-01; [ADR 0361](0361-running-builds-and-tests.md)).
 - **A default head:** a menu may name one head that `RET` runs, and a describe function may change
   it; the review menu makes it the last choice, so `RET` repeats it, and draws that head's row
   marked. A menu in `config.toml` may name a fixed one.

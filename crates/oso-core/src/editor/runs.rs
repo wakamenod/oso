@@ -31,6 +31,7 @@ use crate::syntax::Highlight;
 use crate::window::WindowId;
 
 mod earlier;
+mod early;
 mod named_tests;
 mod on_save;
 mod texts;
@@ -38,6 +39,7 @@ mod unsaved;
 mod view;
 
 pub use earlier::CommandsRun;
+pub use early::EarlyPrompt;
 pub use named_tests::NamedTest;
 pub use texts::RunOpen;
 pub(in crate::editor) use texts::in_root;
@@ -219,6 +221,8 @@ struct Run {
 #[derive(Debug, Default)]
 pub(super) struct Runs {
     requests: Vec<RunRequest>,
+    /// What waits for a file's project.
+    early: early::Early,
     kept: Vec<Run>,
     /// How many runs began.
     begun: u64,
@@ -234,16 +238,6 @@ pub(super) struct Runs {
 }
 
 impl Editor {
-    /// Asks the host to carry out `request`.
-    pub fn request_run(&mut self, request: RunRequest) {
-        self.runs.requests.push(request);
-    }
-
-    /// What commands asked of the host for runs, oldest first.
-    pub fn take_run_requests(&mut self) -> Vec<RunRequest> {
-        std::mem::take(&mut self.runs.requests)
-    }
-
     /// The root a run from `buffer` is for: a run's own in its buffer, else the buffer's project's,
     /// else the directory it stands in.
     pub fn run_root(&self, buffer: BufferId) -> PathBuf {

@@ -104,7 +104,7 @@ pub struct BuiltRow {
 /// The requests, and the sessions that go on.
 #[derive(Debug, Default)]
 pub(super) struct Debugging {
-    requests: Vec<DebugRequest>,
+    pub(super) requests: Vec<DebugRequest>,
     /// The outputs of the programs being debugged, in the order they began.
     going: Vec<BufferId>,
     /// How often the person set or took away breakpoints, or changed what else stops a program.
@@ -115,16 +115,6 @@ pub(super) struct Debugging {
 }
 
 impl Editor {
-    /// Asks the host for `request`.
-    pub fn request_debug(&mut self, request: DebugRequest) {
-        self.tools.debugging.requests.push(request);
-    }
-
-    /// What commands asked of the host for the debugger, oldest first.
-    pub fn take_debug_requests(&mut self) -> Vec<DebugRequest> {
-        std::mem::take(&mut self.tools.debugging.requests)
-    }
-
     /// Adds the buffer for the output of the programs debugged in the project at `root`.
     pub fn add_debug_output(&mut self, root: &Path) -> BufferId {
         self.add_buffer_of_run(root, "debug output", Mode::DebugOutput)
