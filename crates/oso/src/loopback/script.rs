@@ -17,7 +17,7 @@ use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
-use oso_platform::process::{Executable, Sink, Source, Spawn, spawn};
+use oso_platform::process::{Executable, Sink, Source, Spawn, spawn, start_time};
 
 /// The one argument of a script's first start, which ends it before its own lines.
 const FIRST: &str = "--first-start-of-a-stand-in";
@@ -64,14 +64,45 @@ pub(crate) fn write(path: &Path, text: &str) {
     first_start(path);
 }
 
-/// The stand-ins of [`write_linked`], the newest last.
+/// The one program of all the stand-ins of [`write_linked`], in a folder that no test has.
 // `cfg(test)` again, as this file is a test module only through `loopback.rs`: the architecture test
 // sees each file alone, and lets a `static` be only in a test item (ADR 0038).
 #[cfg(test)]
-static LINKED: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+static PROGRAM: Mutex<Option<PathBuf>> = Mutex::new(None);
 
-/// The one program of all the stand-ins of [`write_linked`]: it runs the lines beside itself.
+/// What the program does: it runs the lines beside the link it was started as.
 const RUNS_ITS_LINES: &str = "#!/bin/sh\n. \"$0.lines\"\n";
+
+/// What the name of the program's folder begins with; the number of the process follows.
+const FOLDER: &str = "oso-stand-ins-program-";
+
+/// Writes the program, and takes away those of test processes that have ended, as nothing does at a
+/// process's end.
+fn program() -> PathBuf {
+    let temp = std::env::temp_dir();
+    clear_ended(&temp);
+    let folder = temp.join(format!("{FOLDER}{}", std::process::id()));
+    let _ = fs::remove_dir_all(&folder);
+    fs::create_dir(&folder).unwrap();
+    let program = folder.join("program");
+    write(&program, RUNS_ITS_LINES);
+    fs::set_permissions(&program, fs::Permissions::from_mode(0o555)).unwrap();
+    program
+}
+
+/// Removes the program's folders in `temp` whose process is surely gone.
+fn clear_ended(temp: &Path) {
+    for entry in fs::read_dir(temp).unwrap().flatten() {
+        let name = entry.file_name();
+        let number = name.to_str().and_then(|name| name.strip_prefix(FOLDER));
+        let Some(pid) = number.and_then(|number| number.parse().ok()) else {
+            continue;
+        };
+        if matches!(start_time(pid), Ok(None)) {
+            let _ = fs::remove_dir_all(entry.path());
+        }
+    }
+}
 
 /// As [`write`], for a script that the test needs to run where it is. Its lines are in the file `PATH.lines`,
 /// which is no program, and `path` links to one program that all of these share: so macOS checks one new
@@ -93,22 +124,9 @@ pub(crate) fn write_linked(path: &Path, text: &str) {
     fs::write(beside(".lines.new"), lines).unwrap();
     fs::rename(beside(".lines.new"), beside(".lines")).unwrap();
     let _ = fs::remove_file(path);
-    // Held while the first is checked, as the others would only wait behind it with programs of their own.
-    let mut linked = LINKED.lock().unwrap_or_else(PoisonError::into_inner);
-    while let Some(other) = linked.last() {
-        // A test that has ended took its own away.
-        if fs::hard_link(other, path).is_ok() {
-            let program = fs::read_to_string(path).unwrap();
-            assert_eq!(program, as_written(RUNS_ITS_LINES), "{}", other.display());
-            break;
-        }
-        linked.pop();
-    }
-    if linked.is_empty() {
-        write(path, RUNS_ITS_LINES);
-        fs::set_permissions(path, fs::Permissions::from_mode(0o555)).unwrap();
-    }
-    linked.push(path.to_owned());
+    // Held while it is written and checked, as the others need it too.
+    let mut shared = PROGRAM.lock().unwrap_or_else(PoisonError::into_inner);
+    fs::hard_link(shared.get_or_insert_with(program), path).unwrap();
 }
 
 /// Starts the script at `path`, which [`write`] wrote, and waits for its end, however long that
@@ -181,5 +199,30 @@ fn stand_ins_that_share_a_program_run_their_own_lines() {
     assert_eq!(run(&one), (first, Some(3)));
     let inode = |path| fs::metadata(path).unwrap().ino();
     assert_eq!(inode(&one), inode(&two));
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+/// A folder goes only if its process has ended, and nothing else does.
+#[test]
+fn the_programs_of_ended_processes_are_cleared() {
+    let dir = std::env::temp_dir().join(format!("oso-loopback-ended-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    // More than any system numbers its processes with.
+    let ended = format!("{FOLDER}99999999");
+    let stays = [
+        format!("{FOLDER}{}", std::process::id()),
+        format!("{FOLDER}99999999-more"),
+        FOLDER.to_owned(),
+        "another-99999999".to_owned(),
+    ];
+    for name in stays.iter().chain([&ended]) {
+        fs::create_dir_all(dir.join(name)).unwrap();
+        fs::write(dir.join(name).join("program"), "").unwrap();
+    }
+    clear_ended(&dir);
+    assert!(!dir.join(&ended).exists());
+    for name in &stays {
+        assert!(dir.join(name).join("program").exists(), "{name}");
+    }
     fs::remove_dir_all(&dir).unwrap();
 }
