@@ -6,6 +6,7 @@
 use std::path::Path;
 
 use oso_core::buffer::Mode;
+use oso_core::csv::{Form, Separator};
 
 /// A grammar oso parses with.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -110,6 +111,9 @@ pub enum Language {
     Literate,
     /// Objective-C (ADR 0364): read by `oso_core::objc`'s reader, with no tree-sitter grammar.
     ObjectiveC,
+    /// Rows of fields (ADR 0384), as their buffer says they are parted: read by `oso_core::csv`'s reader,
+    /// with no tree-sitter grammar. [`Self::of`] gives a comma and a first row of names.
+    Csv(Form),
 }
 
 impl Language {
@@ -205,6 +209,10 @@ impl Language {
             Mode::Blade => Some(Self::Blade),
             Mode::LiterateHaskell => Some(Self::Literate),
             Mode::ObjectiveC => Some(Self::ObjectiveC),
+            Mode::Csv => Some(Self::Csv(Form {
+                separator: Separator::Comma,
+                header: true,
+            })),
             // LaTeX has no grammar yet (ADR 0138), and a `.env` file is never parsed (ADR 0385).
             Mode::Fundamental
             | Mode::Latex
@@ -332,6 +340,7 @@ impl Language {
             Self::Blade => "blade",
             Self::Literate => "literate-haskell",
             Self::ObjectiveC => "objective-c",
+            Self::Csv(_) => "csv",
         }
     }
 
@@ -385,7 +394,8 @@ impl Language {
             | Self::Vue
             | Self::Blade
             | Self::Literate
-            | Self::ObjectiveC => return None,
+            | Self::ObjectiveC
+            | Self::Csv(_) => return None,
         })
     }
 

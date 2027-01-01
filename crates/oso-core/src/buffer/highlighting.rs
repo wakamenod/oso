@@ -11,7 +11,9 @@ use std::collections::VecDeque;
 use super::{Buffer, Mode};
 use crate::breakpoint::Unplaced;
 use crate::selection::OffsetEdit;
-use crate::syntax::{Defuns, Highlights, MAX_BYTES, MAX_MARKDOWN_BYTES, Splice, compose};
+use crate::syntax::{
+    Defuns, Highlights, MAX_BYTES, MAX_CSV_BYTES, MAX_MARKDOWN_BYTES, Splice, compose,
+};
 
 /// How many revisions' batches a buffer keeps. A report or a job older than that starts over.
 const LOG_REVISIONS: usize = 64;
@@ -254,10 +256,12 @@ impl Buffer {
     }
 
     /// The largest text highlighted in the buffer's mode: [`MAX_MARKDOWN_BYTES`] in Markdown's
-    /// modes, [`MAX_BYTES`] in the others (ADR 0111, as amended 2026-12-18).
+    /// modes, [`MAX_CSV_BYTES`] in CSV's (ADR 0384), [`MAX_BYTES`] in the others (ADR 0111, as amended
+    /// 2026-12-18).
     fn most_highlighted(&self) -> usize {
         match self.mode {
             Mode::Markdown | Mode::Plan => MAX_MARKDOWN_BYTES,
+            Mode::Csv => MAX_CSV_BYTES,
             _ => MAX_BYTES,
         }
     }
@@ -324,6 +328,7 @@ impl Buffer {
     /// Drops the highlights and the log if the buffer can no longer be highlighted, after its
     /// verdict, its mode or its text changed otherwise than by an edit.
     pub(super) fn recheck_highlighting(&mut self) {
+        self.guess_columns();
         if !self.followed_now() {
             // No server follows it, or it may hold secrets now: its diagnostics go (ADR 0138).
             self.diagnosed = None;

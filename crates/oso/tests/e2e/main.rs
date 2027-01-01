@@ -19,6 +19,7 @@ mod buffers;
 mod complete;
 mod config;
 mod crash_record;
+mod csv;
 mod cursors;
 mod date_prompt;
 mod debug;

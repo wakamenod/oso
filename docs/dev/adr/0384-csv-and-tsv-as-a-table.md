@@ -1,0 +1,158 @@
+# 0384. CSV and TSV as a table
+
+- Status: Accepted (the author, 2027-01-01), with the answers to Q1 to Q3 below. Step 1 built.
+- Date: 2027-01-01
+
+## Context
+
+The author asked on 2027-01-01 for CSV and TSV files shown as a table, with no hurry, and added as an idea that the same table could show
+what a query returns. A `.csv` file opens in Fundamental mode today.
+
+What files hold:
+
+- **RFC 4180:** commas, a `"` around a field that holds a comma, a quote or a line break, and `""` for a quote in one. Blanks belong to the
+  field. Each line *should* have as many fields as the others.
+- **TSV,** as IANA has it, knows no quotes: a field holds no tab and no line break. Spreadsheets write quotes in it all the same.
+- **Real files** also have semicolons and bars, rows of other lengths, no row of names, a first line `sep=;`, and encodings other than UTF-8.
+
+## Decision
+
+### The look (Q1)
+
+**The text stays, and the columns are aligned on the screen alone** (the author). The blanks that align them are in no buffer: a run in the fold
+layer beside inlay hints ([ADR 0369](0369-inlay-hints.md)), which only the view that draws has. Editing, undo, search, several cursors and saving
+work on the file's text as they are. **No byte of a file changes by showing it.**
+
+- The first row names the columns. It is bold, and stays at the window's top as the rows scroll.
+- Numbers go to the right of their column.
+- **A field wider than 40 cells is cut with `…`, and shown whole while a cursor is in it** (Q2, the author).
+- The same display serves any text in columns, such as a command's output.
+
+### The mode
+
+- **`Mode::Csv`,** `CSV` in the header and `csv` in the configuration, for `.csv`, `.tsv` and `.tab`. `csv-mode` sets it by hand (reach `Look`).
+- **A save writes the text as it is,** every save alike: it cleans no blanks, reindents nothing, asks no server to format and adds no end to the last
+  line, whatever `[save]` says. So does a write under a new name that gives CSV mode. A blank is the field's, and a tab at a line's end parts an empty one;
+  so none is marked as stray either.
+- **The icon** is a table with its row of names filled, drawn for oso, in green (the author, 2027-01-01, from four shapes).
+- **`RET`** neither drops the blanks at the cursor nor indents.
+- **`TAB`** puts a tab where a tab is the separator, or none could be typed, and blanks to the next tab stop elsewhere, as in Fundamental mode. Step 2 makes it move by
+  cell, and gives the tab another key.
+- **A `"`** brings its closer only at a field's start, and steps over it there. Elsewhere it goes in alone, in `5" pipe` and anywhere in a quoted field, one of several lines too, so that the
+  keys of a right field typed in full give that field. The fields are followed from the text's start, or past 64 KiB from the line's ([ADR 0218](0218-brackets-and-quotes-typed-in-pairs.md)).
+
+### The separator
+
+A comma, a semicolon, a tab or a bar. It is the first of:
+
+1. what `csv-set-separator` chose for this buffer, none included (reach `Look`);
+2. a tab for `.tsv` and `.tab`;
+3. the one a first line `sep=;` names, which is then no row;
+4. the one that gives most of the first 20 rows, **the very first among them,** the same number of fields, two at least. At most 64 KiB are read. Where
+   two fit as well, a tab goes before a semicolon, a bar and a comma, as commas stand in numbers and sentences of other files;
+5. none: a list of one column, or prose. The text then shows as written.
+
+- **The header says it where it is no comma:** `CSV[tab]`, `CSV[no separator]`.
+- It is guessed once the text is in, and again at an edit only while none is known and the text has at most 4 KiB.
+- **A wrong guess only draws badly,** and one command mends it. [ADR 0348](0348-sql.md) guesses no dialect, as a wrong one reports errors in right code.
+- **The first row names the columns** until `csv-toggle-header` says that it does not (reach `Look`).
+
+### The reader
+
+**`oso_core::csv`,** a new module beside `sql`, reads a line from the state the line before left, as the other line readers do. The state is two
+bytes, no byte is read twice, and nothing looks past the line. A quote that is never closed takes the rest of the text as one field, as it does in any reader, and
+costs no more.
+
+- **A `"` opens a field only at its start.** Elsewhere it is a character, as in `5" pipe`. What follows a closing quote is the field's.
+- **A number** is an amount: `12`, `-3.5`, `1,234`, `12%`, `1e-6`. `007`, a telephone number and a date are none. Between semicolons, which
+  are for numbers with a comma for the point, `0,5` is one too.
+- **The colours:** the row of names in bold, numbers as constants, separators and the quotes around fields faint.
+- **Fences and Org blocks** named `csv` and `tsv` have them too.
+
+### Large files
+
+- **Only what windows show is coloured,** and 64 KiB above and below it. The reader keeps a state every 4 KiB, but the colours of a whole file are a run for
+  each separator and would take most of the memory.
+- **After a jump far away** the text shows plain until the worker has painted it. The region, search marks, cursors and the current line are worked out from the text at each
+  frame, and are there at once.
+- **The limit is 64 MiB,** where other languages have 12 ([ADR 0111](0111-tree-sitter-highlighting.md)): that one is for the memory of trees. The
+  measurements are under "As built".
+- A text with a line over 16 KiB stays plain, as in every language.
+
+### Shift_JIS and EUC-JP (Q3)
+
+**They are readable first, and saved later** (the author): oso opens such a file read-only, each byte as `\xNN` ([ADR
+0022](0022-text-buffer-and-file-loading.md)). It is a step of its own, for every file. `encoding_rs` is in `oso-core` already.
+
+### Safety
+
+- A buffer that may hold secrets has no separator, no colours, no table and no job. Its header says `CSV` and nothing of its text.
+- oso evaluates nothing in a field: `=1+1` is text.
+- Agents read the text as it is in the file, never the padding.
+
+## Steps
+
+Each is one pull request, with its docs.
+
+| # | What |
+|---|---|
+| 1 | The mode, the separator, the reader, the colours, the icon |
+| 2 | Moving by cell, the column's name in the header, copying a column |
+| 3 | The columns aligned, numbers to the right, `C-n` in a column, `C-c C-c` for the text as written |
+| 4 | The row of names stays at the top |
+| 5 | Long fields cut |
+| 6 | `C-c '` edits one field, and puts its quotes right |
+| 7 | Sorting and filtering, in a read-only buffer of their own: the file keeps its order |
+| 8 | Shift_JIS and EUC-JP read, in every file |
+| 9 | A command's output as a table |
+
+## Answers
+
+Each by the author, 2027-01-01, through the coordinator.
+
+| Question | Chosen |
+|---|---|
+| Q1: the look? | Aligned on the screen alone |
+| Q2: long fields? | Cut at 40 cells, whole at the cursor |
+| Q3: Shift_JIS? | Read first, saved later |
+
+Not chosen: a colour for each column with nothing aligned, and a separate read-only table (Q1); fields never cut (Q2); reading and saving at once, or
+neither for now (Q3).
+
+## Changes to accepted ADRs
+
+- **[ADR 0111](0111-tree-sitter-highlighting.md):** the size limit, and that a text is highlighted whole, do not hold for CSV.
+- **[ADR 0113](0113-query-replace-keyboard-macros-and-whitespace-cleanup.md):** a save cleans no whitespace in CSV mode. `delete-trailing-whitespace` does, as the person asks for it.
+- **[ADR 0030](0030-m2-editing-commands.md), [ADR 0216](0216-reindent-on-save.md) and [ADR 0343](0343-dart-and-flutter.md):** nor does it add a final newline, reindent or format there.
+- **[ADR 0097](0097-visual-aids.md):** blanks at a line's end get no fill there.
+- **[ADR 0218](0218-brackets-and-quotes-typed-in-pairs.md):** a `"` pairs there only at a field's start.
+
+## Consequences
+
+- Files in columns can be read as tables and edited as text, with nothing to set.
+- The quotes of a field stay in view, faint, and a field with a line break takes several rows.
+- Prose in a `.csv` file whose first lines happen to have as many commas each looks like a table until `csv-set-separator` says `none`.
+- A line that scrolls in faster than the worker paints shows plain for a moment.
+
+## Alternatives considered
+
+- **A separate read-only table:** it looks best, but cannot be edited, is old once the file changes, and holds a second, longer text. Sorting and
+  filtering make one, where no aligned file could do it.
+- **A colour for each column:** cheap, but nothing can be compared down a column.
+- **A tree-sitter grammar:** a tree of tens of times the text, and C, for what two bytes of state do.
+- **A comma wherever a guess finds nothing:** prose would get a table's look.
+
+## As built
+
+### Step 1
+
+- **`Language::Csv` holds the form,** the separator and whether the first row names the columns, so that another separator is another language to the
+  worker, and starts from nothing.
+- **Measured** on an M-series Mac in the release profile, the middle of three runs, all of it on the worker. Files of plain rows have their first
+  colours after 16 ms at 12 MiB, 63 at 50, 80 at 64 and 126 at 100, and hold about 2 MiB. Painted whole, 50 MiB would take 350 ms and 375 MiB. Beside
+  it, 11 MiB painted whole take 78 ms, where the SQL reader takes 199.
+- **Crafted files cost little more:** 64 MiB behind a quote that is never closed take 62 ms, 64 MiB of quotes 36, and 64 MiB of lines of 16 KiB 111.
+- **At 64 MiB** a far jump is coloured after 0.9 ms and a key after 0.05. A quote typed in the middle, which turns over all that follows, takes 50.
+- **The look for a line over 16 KiB** ([ADR 0147](0147-highlighting-go-typescript-and-javascript.md)) is not cut into slices, and made the first one 24 ms at 64 MiB and 35 at 100, where 20 is the
+  most by design. It now reads only what comes before the first line break of each chunk of the text and after its last, in every language, and no
+  slice was over 21.

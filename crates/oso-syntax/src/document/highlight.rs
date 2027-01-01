@@ -331,14 +331,14 @@ impl Document {
     pub(super) fn next_piece(&self, first: &[Range<usize>]) -> Option<Range<usize>> {
         let pending = self.pending.ranges();
         let shown = first.iter().find_map(|range| {
-            let range = lines(&self.text, range.clone(), self.max_piece);
+            let range = self.around(range);
             let at = pending.partition_point(|pending| pending.end <= range.start);
             pending
                 .get(at)
                 .filter(|pending| pending.start < range.end)
                 .map(|pending| pending.start.max(range.start)..pending.end.min(range.end))
         });
-        let range = shown.or_else(|| pending.first().cloned())?;
+        let range = shown.or_else(|| self.unseen(pending))?;
         // The pending ranges within reach of its start join it, so that edits at many cursors
         // cost a piece a reach, not a piece each; what lies between is highlighted again.
         let reach = range.start.saturating_add(self.max_piece);

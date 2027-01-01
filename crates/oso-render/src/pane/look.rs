@@ -1,6 +1,6 @@
 //! The font style a face's text is shaped in, and whether a line is drawn under it or through it
 //! (ADR 0165, "The look: styles"): a native session's own classes, Org's (ADR 0228),
-//! Markdown's (ADR 0351), a git status's titles, a header's name (ADR 0354) and a request's title
+//! Markdown's (ADR 0351), the names of a CSV's columns (ADR 0384), a git status's titles, a header's name (ADR 0354) and a request's title
 //! (ADR 0353) alone have any.
 //!
 //! Must not depend on: `atlas`, `cells`, `grid`, `rows`, `scene`, `shape`, `text` or the

@@ -30,7 +30,7 @@ use std::ops::ControlFlow;
 use std::time::{Duration, Instant};
 
 use oso_core::rope::Rope;
-use oso_core::syntax::{Defuns, Highlights, MAX_MARKDOWN_BYTES, Splice, compose};
+use oso_core::syntax::{Defuns, Highlights, MAX_CSV_BYTES, MAX_MARKDOWN_BYTES, Splice, compose};
 use tree_sitter::{ParseOptions, ParseState, Parser, Tree};
 
 pub(crate) use self::clock::Clock;
@@ -500,6 +500,7 @@ impl Document {
             | Language::Blade
             | Language::Literate
             | Language::ObjectiveC => MAX_BYTES,
+            Language::Csv(_) => MAX_CSV_BYTES,
         }
     }
 
@@ -567,6 +568,7 @@ pub(super) fn reader<'text>(
 mod blade;
 mod cabal;
 mod clock;
+mod csv;
 mod declared;
 mod defuns;
 mod diff;

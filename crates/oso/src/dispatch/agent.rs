@@ -542,6 +542,7 @@ fn has_own_keys(mode: Mode) -> bool {
         Mode::Fundamental
         | Mode::Help
         | Mode::Diff
+        | Mode::Csv
         | Mode::SessionMove
         | Mode::Image(_)
         | Mode::Pdf

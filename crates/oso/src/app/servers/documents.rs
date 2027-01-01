@@ -124,6 +124,7 @@ fn language_id(mode: Mode, path: &std::path::Path) -> &'static str {
         Mode::Fundamental
         | Mode::Org
         | Mode::Diff
+        | Mode::Csv
         | Mode::EmacsLisp
         | Mode::Lua
         | Mode::CopyList

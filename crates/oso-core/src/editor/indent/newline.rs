@@ -62,6 +62,8 @@ impl Editor {
         // brackets, and once more on the line left in a mode with closing words: checked
         // before anything changes, the region too.
         let mode = self.current().1.mode();
+        // In CSV mode the blanks around a cursor are a field's, and a tab may part two (ADR 0384).
+        let indent = indent && mode != Mode::Csv;
         let left = if closing_words(mode).is_some() {
             MAX_COLUMN
         } else {

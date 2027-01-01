@@ -3644,7 +3644,8 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   ([ADR 0040](adr/0040-buffers-loading-motion-and-scrolling.md)).
 - Parsing runs in the background with cancellation and timeouts. Tree-sitter parses no file over
   12 MiB, or over 2 MiB in Markdown and in a review's or a git status's text (ADR 0111, as
-  amended 2026-12-18), and stops highlighting a buffer whose first parse passes 5 s of the worker thread's CPU
+  amended 2026-12-18); oso's own reader of CSV, which makes no tree, takes up to 64 MiB, and only what windows
+  show is painted ([ADR 0384](adr/0384-csv-and-tsv-as-a-table.md)). The worker stops highlighting a buffer whose first parse passes 5 s of the worker thread's CPU
   time or a later one 1 s, or whose highlighting takes 2 s of it (ADR 0111, as built; ADR 0172).
   The time is the thread's, at most the wall clock's: on a loaded machine the wall time crafted
   text takes to fail grows with the load. A buffer that may hold secrets, including one

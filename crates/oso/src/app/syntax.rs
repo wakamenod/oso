@@ -24,7 +24,7 @@ use std::collections::HashMap;
 use std::ops::Range;
 use std::time::{Duration, Instant};
 
-use oso_core::buffer::{Buffer, BufferId};
+use oso_core::buffer::{Buffer, BufferId, Mode};
 use oso_core::editor::{Editor, Preview, ReviewId};
 use oso_core::syntax::Highlights;
 use oso_core::window::{Scroll, ViewSize, Window, WindowId};
@@ -413,9 +413,13 @@ fn rekeyed<Key, Other>(report: Report<Key>, key: Other) -> Report<Other> {
     }
 }
 
-/// The language `buffer` is highlighted in, if it is in one.
+/// The language `buffer` is highlighted in, if it is in one: a CSV buffer's with how its fields are
+/// parted, and none while nothing says it (ADR 0384).
 fn language_of(buffer: &Buffer) -> Option<Language> {
-    Language::for_file(buffer.mode(), buffer.path())
+    match buffer.mode() {
+        Mode::Csv => buffer.columns().map(Language::Csv),
+        mode => Language::for_file(mode, buffer.path()),
+    }
 }
 
 /// The language of `buffer` if the worker may have it: highlighting is on, and the buffer may be

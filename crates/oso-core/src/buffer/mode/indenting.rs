@@ -70,6 +70,7 @@ impl Mode {
             | Self::Dockerfile
             | Self::Just
             | Self::Sql
+            | Self::Csv
             | Self::Org
             | Self::Brief
             | Self::Composer
@@ -203,6 +204,7 @@ impl Mode {
             // LaTeX, Emacs Lisp, Lua, `.cabal`, `.mll` and `.mly` files have no rules of their own yet: lines keep the one
             // before's, as Makefiles' do but for a recipe's TAB (ADR 0349), which the editor's commands keep and put back.
             Self::Fundamental
+            | Self::Csv
             | Self::Diff
             | Self::Brief
             | Self::Composer

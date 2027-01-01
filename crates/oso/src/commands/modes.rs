@@ -326,6 +326,14 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
+        name: "csv-mode",
+        doc: "Set the current buffer's major mode to CSV, that of `.csv`, `.tsv` and `.tab` files.\n\nThe first row, which names the columns, is bold, and numbers have a colour. What parts the fields is guessed from the first rows, and the header shows it where it is no comma, as `CSV[semicolon]`; `csv-set-separator` says it by hand. A save removes no blanks at the ends of lines, as they belong to the fields.",
+        args: ArgSpec::None,
+        reach: Reach::Look,
+        run: csv_mode,
+        state: None,
+    },
+    Command {
         name: "latex-mode",
         doc: "Set the current buffer's major mode to LaTeX.\n\nIt has no highlighting yet. In a trusted project its language server follows it once the buffer is visited again or `lsp-start` runs.",
         args: ArgSpec::None,
@@ -521,6 +529,10 @@ fn just_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 
 fn sql_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     set_mode(ctx, Mode::Sql)
+}
+
+fn csv_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    set_mode(ctx, Mode::Csv)
 }
 
 fn latex_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {

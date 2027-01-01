@@ -18,6 +18,7 @@ pub(crate) mod calendar;
 mod case;
 mod comment;
 mod complete;
+mod csv;
 mod cursors;
 pub(crate) mod debug;
 mod defun;
@@ -35,6 +36,7 @@ mod edit;
 pub use edit::MAX_CROSSINGS;
 pub use modes::FONT_LOCK;
 // Only the images host, on Unix, lists the labels and builds outlines.
+pub use csv::{SEPARATORS_LIST, separator_rows};
 pub use debug::{STOPS_LIST, stop_rows};
 #[cfg(any(unix, windows))]
 pub use pdf_occur::{PDF_OCCUR_ANSWER, PDF_OCCUR_HISTORY};
@@ -266,6 +268,7 @@ const TABLES: &[&[Command]] = &[
     session::COMMANDS,
     shell_command::COMMANDS,
     sql::COMMANDS,
+    csv::COMMANDS,
     agent_sessions::COMMANDS,
     agent_sessions::LIST_COMMANDS,
     agent_sessions::MODE_COMMANDS,

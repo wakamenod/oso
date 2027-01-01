@@ -465,7 +465,8 @@ your changes. `"all"` cleans the whole buffer on every save, as Emacs's `whitesp
 before a save does. Either way, whitespace before a cursor on its own line stays, so you can save
 and type on. In a Markdown file, two or more spaces after text stay, as they are a line break
 there. One `C-z` after a save puts back what the cleanup deleted. `M-x delete-trailing-whitespace`
-cleans the buffer, or the region, once, whatever the setting.
+cleans the buffer, or the region, once, whatever the setting. A save leaves a CSV or TSV file's blanks alone, as they belong
+to its fields.
 
 `C-x s` goes through every file with unsaved edits and asks about each, such as
 `Save src/app.rs? (1 of 3)`:
@@ -642,6 +643,20 @@ and the like are coloured too.
 
 `TAB` and `C-M-\` put a query's clauses (`FROM`, `WHERE` and the like) at the statement's column and
 what follows them one level in, and `RET` puts `FROM` in its place as you leave its line.
+
+## CSV and TSV files
+
+`.csv`, `.tsv` and `.tab` files open in CSV mode: the first row, which names the columns, is bold, numbers have a colour, and
+the separators and quotes are faint. Nothing of this changes the file.
+
+oso finds out from the first rows whether a comma, a semicolon, a tab or a bar parts the fields. The header says it where it is no
+comma, as `CSV[semicolon]`, and says `CSV[no separator]` where the rows do not agree on one; the text then shows as it is. Two commands say it by
+hand, for the buffer you are in:
+
+- `M-x csv-set-separator` takes `comma`, `semicolon`, `tab`, `bar` or `none`.
+- `M-x csv-toggle-header` says that the first row does not name the columns, or that it does again.
+
+Where a tab parts the fields, `TAB` puts one. A `"` at a field's start brings the one that closes it, and typed again there steps over it.
 
 ## Language servers
 

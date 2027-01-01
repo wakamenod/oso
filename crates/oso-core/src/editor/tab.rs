@@ -1,5 +1,5 @@
 //! `TAB` at every cursor of the selected window: spaces up to the next tab stop (ADR 0056,
-//! ADR 0101), or in a Makefile a TAB (ADR 0349).
+//! ADR 0101), or a TAB in a Makefile (ADR 0349) and where one parts the fields of a table (ADR 0384).
 //!
 //! Must not depend on: `command` or `keymap`; the command calls this.
 
@@ -9,12 +9,13 @@ use crate::buffer::{Buffer, EditError, Replacement};
 
 impl Editor {
     /// Inserts spaces at every cursor of the selected window up to the next tab stop, as
-    /// one edit; in a Makefile a TAB, which its recipes need (ADR 0349). A cursor on the line of the one before takes its column from where the
+    /// one edit; in a Makefile a TAB, which its recipes need (ADR 0349), and one in CSV mode where the separator is a
+    /// tab (ADR 0384). A cursor on the line of the one before takes its column from where the
     /// one before now ends, which the display map tells without reading what lies between,
     /// in O(log n) (ADR 0101). A read-only buffer refuses it and nothing changes.
     pub fn tab_to_tab_stop(&mut self) -> Result<(), EditError> {
         let (window, buffer) = self.current();
-        if keeps_recipe_tabs(buffer) {
+        if keeps_recipe_tabs(buffer) || buffer.tab_parts_fields() {
             let edits: Vec<_> = window
                 .selections
                 .iter()

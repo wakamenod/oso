@@ -279,6 +279,7 @@ impl Editor {
             | Mode::Dockerfile
             | Mode::Just
             | Mode::Sql
+            | Mode::Csv
             | Mode::EmacsLisp
             | Mode::Lua
             | Mode::Brief

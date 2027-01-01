@@ -30,6 +30,8 @@ const PER_RANGE: usize = 64;
 /// UI thread when the scan ran on one, rather than as a splice each.
 const MANY_DELETIONS: usize = 4096;
 
+#[cfg(test)]
+mod as_is_tests;
 mod deletions;
 
 use deletions::after_deletions;
@@ -205,8 +207,12 @@ impl Editor {
     }
 
     /// The ranges of `buffer` a save cleans, as the setting says: none, the lines edited since
-    /// its file was read or saved, or the whole text.
-    fn save_ranges(&self, buffer: &Buffer) -> Vec<Range<usize>> {
+    /// its file was read or saved, or the whole text. None for one saved as it
+    /// is, `to` being the new place it is written to, if any.
+    fn save_ranges(&self, buffer: &Buffer, to: Option<&Path>) -> Vec<Range<usize>> {
+        if buffer.is_saved_as_is(to) {
+            return Vec::new();
+        }
         match self.trims.on_save {
             TrimOnSave::Off => Vec::new(),
             TrimOnSave::Edited => buffer.edited_ranges(),
@@ -260,7 +266,14 @@ impl Editor {
         reindent: bool,
         before: Option<UndoMark>,
     ) -> Trimmed {
-        let reindented = if reindent {
+        let to = match &then {
+            Then::Write { path, .. } => Some(path.as_path()),
+            Then::Save { .. } | Then::Command => None,
+        };
+        let as_is = self
+            .buffer(id)
+            .is_some_and(|buffer| buffer.is_saved_as_is(to));
+        let reindented = if reindent && !as_is {
             self.reindent_for_save(id)
         } else {
             None
@@ -269,7 +282,7 @@ impl Editor {
         let Some(buffer) = self.buffer(id) else {
             return Trimmed::NOTHING;
         };
-        let ranges = self.save_ranges(buffer);
+        let ranges = self.save_ranges(buffer, to);
         if ranges.is_empty() {
             return Trimmed::Done {
                 changed: reindented.is_some(),
@@ -543,8 +556,10 @@ impl Editor {
                 buffer.tracked(scan.0).unwrap_or_default(),
                 is_markdown(buffer),
             ),
-            Then::Save { .. } => (self.save_ranges(buffer), is_markdown(buffer)),
-            Then::Write { path, .. } => (self.save_ranges(buffer), names_markdown(path)),
+            Then::Save { .. } => (self.save_ranges(buffer, None), is_markdown(buffer)),
+            Then::Write { path, .. } => {
+                (self.save_ranges(buffer, Some(path)), names_markdown(path))
+            }
         };
         let keep = if matches!(then, Then::Command) {
             Vec::new()

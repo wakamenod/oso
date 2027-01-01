@@ -17,6 +17,7 @@ pub mod cabal;
 pub mod command;
 pub mod complete;
 pub mod conflict;
+pub mod csv;
 pub mod date;
 pub mod decode;
 pub mod diagnostic;

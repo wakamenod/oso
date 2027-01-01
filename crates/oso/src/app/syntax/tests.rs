@@ -8,6 +8,7 @@ use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use oso_core::buffer::{Buffer, BufferId, Replacement, Verdict};
+use oso_core::csv::Separator;
 use oso_core::display_map::TabWidth;
 use oso_core::editor::Editor;
 use oso_core::load::decode_all;
@@ -63,6 +64,39 @@ fn a_buffer_not_judged_yet_gets_no_job() {
 #[test]
 fn a_buffer_that_may_hold_secrets_gets_no_job() {
     let (editor, _) = editor_with(visited("/p/.env.toml", "a = 1\n"));
+    assert!(Syntax::default().orders(&editor).jobs.is_empty());
+}
+
+/// ADR 0384: another separator is another language, which starts from nothing; with none known there is
+/// no job, and one that may hold secrets never has any, whatever is chosen for it.
+#[test]
+fn a_csv_buffers_jobs_go_by_its_separator_and_a_secret_one_has_none() {
+    let separators = |orders: &Orders| -> Vec<_> {
+        let of = |job: &Job<BufferId>| match job.language {
+            Language::Csv(form) => form.separator,
+            other => panic!("{other:?}"),
+        };
+        orders.jobs.iter().map(of).collect()
+    };
+    let (mut editor, id) = editor_with(visited("/p/a.csv", "a;b\n1;2\n"));
+    let mut syntax = Syntax::default();
+    assert_eq!(separators(&syntax.orders(&editor)), [Separator::Semicolon]);
+    let choose = |editor: &mut Editor, separator| {
+        let buffer = editor.buffer_mut(id).unwrap();
+        assert!(buffer.choose_separator(separator));
+    };
+    choose(&mut editor, Some(Separator::Comma));
+    let orders = syntax.orders(&editor);
+    assert_eq!(separators(&orders), [Separator::Comma]);
+    assert_eq!(orders.drops, [id]);
+    choose(&mut editor, None);
+    let orders = syntax.orders(&editor);
+    assert!(orders.jobs.is_empty());
+    assert_eq!(orders.drops, [id]);
+
+    let (mut editor, id) = editor_with(visited("/p/.ssh/a.csv", "a;b\n1;2\n"));
+    let buffer = editor.buffer_mut(id).unwrap();
+    assert!(buffer.choose_separator(Some(Separator::Semicolon)));
     assert!(Syntax::default().orders(&editor).jobs.is_empty());
 }
 

@@ -129,6 +129,7 @@ impl Table {
             Mode::Fundamental
             | Mode::Org
             | Mode::Diff
+            | Mode::Csv
             | Mode::CopyList
             | Mode::CopyView
             | Mode::Sessions

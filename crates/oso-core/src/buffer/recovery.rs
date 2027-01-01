@@ -86,6 +86,7 @@ impl Buffer {
         self.mode = mode;
         self.mode_revision += 1;
         self.picture_as_text = None;
+        self.guess_columns();
     }
 
     /// A number that moves on whenever a mode is set, the same one too.

@@ -302,6 +302,7 @@ fn modes_with_a_grammar_can_be_highlighted_unless_secret() {
         (Mode::Dockerfile, true),
         (Mode::Just, true),
         (Mode::Sql, true),
+        (Mode::Csv, true),
         (Mode::Swift, true),
         (Mode::Python, true),
         (Mode::Dart, true),

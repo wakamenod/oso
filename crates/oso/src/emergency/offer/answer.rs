@@ -131,6 +131,7 @@ impl Offer {
             | Mode::Swift
             | Mode::Org
             | Mode::Diff
+            | Mode::Csv
             | Mode::C
             | Mode::Cpp
             | Mode::Ruby

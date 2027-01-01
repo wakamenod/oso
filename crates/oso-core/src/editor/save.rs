@@ -216,8 +216,12 @@ fn may_have_lost_its_file(buffer: &Buffer) -> bool {
 }
 
 /// The line break `buffer` needs at its end, if any: a text with something in it that
-/// does not end in one (ADR 0030). O(log n).
-pub(super) fn missing_final_newline(buffer: &Buffer) -> Option<&'static str> {
+/// does not end in one (ADR 0030), but for one saved as it is (ADR 0384), `to` being the new place it is
+/// written to, if any. O(log n).
+pub(super) fn missing_final_newline(buffer: &Buffer, to: Option<&Path>) -> Option<&'static str> {
+    if buffer.is_saved_as_is(to) {
+        return None;
+    }
     let text = buffer.text();
     let last = text.chunks_in_range(text.len().saturating_sub(1)..text.len());
     let needed = !text.is_empty() && !last.last().is_some_and(|last| last.ends_with('\n'));
@@ -376,7 +380,7 @@ impl Editor {
     ) -> bool {
         let line_break = self
             .buffer(id)
-            .and_then(missing_final_newline)
+            .and_then(|buffer| missing_final_newline(buffer, None))
             .filter(|_| !gone.only);
         if let Some(line_break) = line_break {
             self.insert_final_newline(id, line_break);

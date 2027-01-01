@@ -1753,7 +1753,7 @@ As Emacs's motion by balanced expressions
   on. `C-M-t` drags the sexp before point past the next; `C-u 0 C-M-t` swaps the sexps at point
   and the mark.
 - Strings and comments are as the highlighting says; with none (LaTeX, Fundamental, a
-  buffer that may hold secrets, past 12 MiB (2 MiB in Markdown), or before the first report),
+  buffer that may hold secrets, past 12 MiB (2 MiB in Markdown, 64 MiB in CSV), or before the first report),
   each line is read on its own.
 - The echo area says Emacs's words: "Containing expression ends prematurely", "Unbalanced
   parentheses", "Don't have two things to transpose", and "Count too large" for a scan that would
@@ -2264,7 +2264,7 @@ step 3):
 - `C-M-l` (`reposition-window`) scrolls so that the defun point is in starts at the window's
   top, its comment with it, unless point would then be below the window: then point's line is
   at the bottom.
-- With no highlights (LaTeX, Fundamental, a buffer past 12 MiB, 2 MiB in Markdown, or
+- With no highlights (LaTeX, Fundamental, a buffer past 12 MiB, 2 MiB in Markdown, 64 MiB in CSV, or
   before the first report), a head inside a string or a block comment that spans lines is taken
   as one. A defun's head must be among the first 512 bytes of its line. A key reads at most 4 MiB, about
   25 ms; past that it stops at the last defun it found whole and says "Count too large".
@@ -2535,9 +2535,10 @@ toggles menu on `C-c t` ([ADR 0097](adr/0097-visual-aids.md), [ADR 0117](adr/011
 - **Whitespace** (`global-whitespace-mode`, `C-c t W`; `C-c t C` cleans it up):
   - a full-width space shows as `□`, a tab as a dim `»` in its first cell, and the other
     non-ASCII spaces (such as U+00A0) as a dim `·`;
-  - trailing spaces and tabs get a fill, except on a line with a cursor and in a diff, whose
+  - trailing spaces and tabs get a fill, except on a line with a cursor, in a diff, whose
     empty context lines each keep a space
-    ([ADR 0334](adr/0334-a-diff-mode-for-unified-diff-files.md));
+    ([ADR 0334](adr/0334-a-diff-mode-for-unified-diff-files.md)), and in a CSV or TSV file, whose blanks are its
+    fields' ([ADR 0384](adr/0384-csv-and-tsv-as-a-table.md));
   - half-width spaces are not marked;
   - the marks show in a session's conversation while a call's block is at its end, also with this off
     ([ADR 0182](adr/0182-a-native-sessions-requests-in-its-conversation.md)).
@@ -2560,7 +2561,7 @@ highlights. A buffer's language is its major mode, from the file's name
 on a visit and on `C-x C-w`, and set by hand with `rust-mode`, `markdown-mode`, `toml-mode`,
 `go-mode`, `typescript-mode`, `tsx-mode`, `javascript-mode`, `html-mode`, `css-mode`,
 `json-mode`, `yaml-mode`, `c-mode`, `cpp-mode`, `ruby-mode`, `bash-mode`, `dart-mode`, `python-mode`, `makefile-mode`,
-`dockerfile-mode`, `just-mode`, `java-mode`, `kotlin-mode`, `groovy-mode`, `objc-mode`, `haskell-mode`, `literate-haskell-mode`, `ocaml-mode`, `dune-mode`, `opam-mode`, `dotenv-mode`, `ocamllex-mode`, `menhir-mode`, `cabal-mode`, `xml-mode`, `vue-mode`, `php-mode`, `blade-mode`, `latex-mode`,
+`dockerfile-mode`, `just-mode`, `java-mode`, `kotlin-mode`, `groovy-mode`, `objc-mode`, `haskell-mode`, `literate-haskell-mode`, `ocaml-mode`, `dune-mode`, `opam-mode`, `dotenv-mode`, `ocamllex-mode`, `menhir-mode`, `cabal-mode`, `xml-mode`, `vue-mode`, `php-mode`, `blade-mode`, `csv-mode`, `latex-mode`,
 `swift-mode` and `fundamental-mode` (`M-x`, no keys),
 which refuse an internal buffer. Go, TypeScript, TSX and JavaScript are highlighted too (ADR
 0147), and HTML, CSS, JSON and YAML (ADR 0157): an HTML page's `<script>` is JavaScript, or
@@ -2620,9 +2621,14 @@ Justfiles (`justfile` in any case, `.just`, and a script whose `#!` line runs `j
 and in fences tagged `just` or `justfile`. Each recipe line and backtick is highlighted as Bash, and a
 recipe that starts with `#!` in its interpreter's language, with the same limits and not in a fence;
 `{{name}}` in one keeps a Justfile's colours (ADR 0349).
+CSV and TSV (`.csv`, `.tsv`, `.tab`; [ADR 0384](adr/0384-csv-and-tsv-as-a-table.md)) are highlighted, and in fences tagged `csv` or
+`tsv`: the first row, which names the columns, is bold, a field that is a number a constant, and separators and the quotes around a field are faint.
+What parts the fields is a tab in `.tsv` and `.tab` files, and else the one of comma, semicolon, tab and bar that the first rows agree on; the header says
+it where it is no comma, `CSV[semicolon]`, or `CSV[no separator]`, where the text stays plain. `csv-set-separator` and `csv-toggle-header` (`M-x`, no keys) say otherwise for
+the buffer. Only what windows show is coloured, and 64 KiB around it. A save cleans no whitespace there, and `RET` keeps the blanks at the cursor and does not indent.
 Setting a mode again, the same one too, gives a
 buffer whose highlighting stopped another try. A file over 12 MiB, a Markdown file over 2 MiB
-(ADR 0111, as amended 2026-12-18), or a file with a line longer than 16 KiB (minified code),
+(ADR 0111, as amended 2026-12-18), a CSV file over 64 MiB, or a file with a line longer than 16 KiB (minified code),
 stays plain (ADR 0147). The modeline names
 the mode.
 

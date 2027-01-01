@@ -126,6 +126,7 @@ fn named(text: &Rope, node: Node) -> Option<Language> {
         name if super::opam::names(name) => Some(Language::Opam),
         name if super::groovy::names(name) => Some(Language::Groovy),
         name if super::objc::names(name) => Some(Language::ObjectiveC),
-        name => super::sql::names(name).then_some(Language::Sql),
+        name if super::sql::names(name) => Some(Language::Sql),
+        name => super::csv::named(name),
     }
 }
