@@ -361,6 +361,7 @@ impl Session {
             changed: Vec::new(),
             resolves: false,
             last_items: None,
+            resolving: None,
             actions: run::Actions::default(),
             renaming: crate::protocol::Renaming::default(),
             pulls: pulls::Pulls::default(),

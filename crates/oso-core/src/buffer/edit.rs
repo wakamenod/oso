@@ -176,6 +176,11 @@ impl Buffer {
         self.history.undos_to(content, most)
     }
 
+    /// Whether an undo was made that a redo would take back, which an edit would forget.
+    pub(crate) fn can_redo(&self) -> bool {
+        self.history.next(Direction::Redo).is_some()
+    }
+
     /// Whether a command that starts with cursors `selections` may join the
     /// newest undo group.
     pub(crate) fn can_join_undo(&self, selections: Option<&SelectionSet>) -> bool {

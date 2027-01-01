@@ -344,6 +344,7 @@ impl App {
                 self.step_rename();
                 return;
             }
+            Err(_) if kind == AskKind::Resolve => return self.unresolved(taken),
             // A trigger character's failed ask asks once more (step 9b).
             Err(_) if kind == AskKind::Completion && self.trigger_failed(index, taken) => return,
             // An `M-.` that asked for the implementations goes to the definition (ADR 0365).

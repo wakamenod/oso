@@ -22,7 +22,7 @@
 use std::fmt;
 
 use super::super::super::Editor;
-use super::insert::Part;
+use super::insert::{Part, char_at};
 use crate::display_map::Preedit;
 use crate::window::WindowId;
 
@@ -91,7 +91,6 @@ impl Editor {
         let item = popup.matched.item_at(place)?;
         let insert = popup.inserts.get(item)?;
         let (range, own, fills) = (insert.range, insert.own, insert.fills());
-        let insert = insert.shown();
         let (window, buffer) = self.current();
         if window.id() != popup.window || !self.prompts.is_empty() || self.isearch().is_some() {
             return None;
@@ -107,7 +106,11 @@ impl Editor {
             return None;
         }
         let from = value.unwrap_or(from);
-        if from > cursor || to > cursor || insert.contains('\n') {
+        let mut shown = insert.shown();
+        if !fills && insert.ended_by(char_at(buffer.text(), to.max(cursor))) {
+            shown = shown.strip_suffix(';').unwrap_or(shown);
+        }
+        if from > cursor || to > cursor || shown.contains('\n') {
             return None;
         }
         let display = buffer.drawn();
@@ -122,7 +125,7 @@ impl Editor {
             place,
             revision: buffer.revision(),
             cursor,
-            preedit: Preedit::preview(insert.to_string(), end.column - start.column),
+            preedit: Preedit::preview(shown.to_string(), end.column - start.column),
         })
     }
 }

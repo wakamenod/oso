@@ -14,21 +14,32 @@ use super::lsp::{fake_as, lsp_log_with};
 use super::starts::{project, record_line};
 
 /// The app at the empty line 2 of `file`, in a trusted project whose server `name` offers `items`.
-fn offered(name: &str, (file, text): (&str, &str), items: &Value) -> (Scratch, App) {
+fn offered(name: &str, file: (&str, &str), items: &Value) -> (Scratch, App) {
+    offered_and_resolved(name, file, items, &[])
+}
+
+/// As [`offered`], the server's resolves answered by the rules `resolves`, if it has any.
+fn offered_and_resolved(
+    name: &str,
+    (file, text): (&str, &str),
+    items: &Value,
+    resolves: &[Value],
+) -> (Scratch, App) {
     let scratch = Scratch::new("snippets");
     set_mode(scratch.path(), 0o700);
-    let rules = json!([
-        {"method": "initialize", "do": [{"reply": {"capabilities": {
+    let mut rules = vec![
+        json!({"method": "initialize", "do": [{"reply": {"capabilities": {
             "positionEncoding": "utf-8",
             "textDocumentSync": {"openClose": true, "change": 2, "save": true},
-            "completionProvider": {},
-        }}}]},
-        {"method": "textDocument/completion", "do": [
+            "completionProvider": {"resolveProvider": !resolves.is_empty()},
+        }}}]}),
+        json!({"method": "textDocument/completion", "do": [
             {"reply": {"isIncomplete": false, "items": items}},
-        ]},
-        {"method": "shutdown", "do": [{"reply": null}]},
-    ]);
-    let config = fake_as(&scratch, name, &rules);
+        ]}),
+        json!({"method": "shutdown", "do": [{"reply": null}]}),
+    ];
+    rules.extend_from_slice(resolves);
+    let config = fake_as(&scratch, name, &json!(rules));
     scratch.write(&format!("proj/{file}"), text.as_bytes());
     let root: PathBuf = project(&scratch, "proj", &[]);
     let record = scratch.write("conf/trusted-projects", record_line(&root).as_bytes());
@@ -370,4 +381,77 @@ fn tab_leaves_what_is_typed_in_an_argument_until_the_person_moves_in_the_list() 
     list(&mut app);
     reads(&mut app, "C-n TAB", &["add(totals, two)"]);
     reads(&mut app, "TAB 2 )", &["add(totals, 2)"]);
+}
+
+/// A server that says an item's `use` line only once its first argument is typed: each line still
+/// goes in, also where a call was put in over that argument meanwhile, and the arguments go on. The
+/// last call brings a `;` where one is, which stays one.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn use_lines_that_come_while_an_argument_is_typed_all_go_in() {
+    let names = ["one", "two", "three", "four", "five"];
+    let items = names.map(|name| {
+        json!({
+            "label": name, "kind": 3, "insertTextFormat": 2,
+            "insertText": format!("{name}(${{1:a}}, ${{2:b}}){}$0", if name == "two" { "" } else { ";" }),
+        })
+    });
+    let start = json!({"line": 0, "character": 0});
+    let mut resolves: Vec<Value> = (names.iter().enumerate())
+        .map(|(at, name)| {
+            json!({"method": "completionItem/resolve", "nth": at + 1, "do": [
+                {"hold": {"label": name, "additionalTextEdits": [
+                    {"range": {"start": start, "end": start}, "newText": format!("use {name};\n")},
+                ]}},
+            ]})
+        })
+        .collect();
+    // Each answer is kept back until the file is saved.
+    resolves.push(json!({"method": "textDocument/didSave", "do": [{"release": true}]}));
+    let (_scratch, mut app) = offered_and_resolved(
+        "rust-analyzer",
+        ("main.rs", "fn main() {\n\n}\n"),
+        &json!(items),
+        &resolves,
+    );
+    let rows = |state: &Value| -> Vec<String> {
+        let rows = state["text"]["rows"].as_array().into_iter().flatten();
+        rows.filter_map(|row| Some(row.as_str()?.trim().to_owned()))
+            .collect()
+    };
+    let has = |app: &mut App, keys: &str, line: &str| {
+        app.send_keys(keys);
+        app.wait_for(&format!("{line} after {keys}"), |state| {
+            rows(state).iter().any(|row| row == line)
+        });
+    };
+    let answered = |app: &mut App, name: &str| {
+        app.send_keys("C-x C-s");
+        app.wait_for(&format!("the line of {name}"), |state| {
+            rows(state)[0] == format!("use {name};")
+        });
+    };
+    // A call over the argument of another, whose line has not come.
+    has(&mut app, "o n C-M-i", "one(a, b);");
+    has(&mut app, "t w C-M-i", "one(two(a, b), b);");
+    has(&mut app, "7", "one(two(7, b), b);");
+    answered(&mut app, "one");
+    answered(&mut app, "two");
+    has(&mut app, "8 TAB 9 TAB TAB 1 TAB", "one(two(78, 9), 1);");
+    for name in &names[2..4] {
+        // Two letters, as three would ask by themselves, and for a resolve of their own.
+        let keys = format!("RET {} {} C-M-i", &name[..1], &name[1..2]);
+        has(&mut app, &keys, &format!("{name}(a, b);"));
+        has(&mut app, "1", &format!("{name}(1, b);"));
+        answered(&mut app, name);
+        has(&mut app, "2 TAB 3 TAB", &format!("{name}(12, 3);"));
+    }
+    has(&mut app, "RET ; C-b f i C-M-i", "five(a, b);");
+    has(&mut app, "1", "five(1, b);");
+    answered(&mut app, "five");
+    has(&mut app, "TAB 2 TAB", "five(1, 2);");
+    let state = app.state();
+    let lines = rows(&state);
+    let uses = lines.iter().filter(|row| row.starts_with("use ")).count();
+    assert_eq!(uses, names.len(), "{lines:?}");
 }

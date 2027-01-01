@@ -52,6 +52,8 @@ pub(super) struct Run {
     pub(super) resolves: bool,
     /// The items of the last completions it gave, as it gave them, for their resolve (9b).
     pub(super) last_items: Option<LastItems>,
+    /// The last resolve asked for, by its request, and the text it was asked in.
+    pub(super) resolving: Option<(i64, oso_core::rope::Rope)>,
     /// What its code actions keep (step 13).
     pub(super) actions: Actions,
     /// Whether it renames, and checks a place first, as `initialize` said (step 14).

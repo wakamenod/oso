@@ -32,6 +32,8 @@
 //! and `exit` ends the server with 0. The actions:
 //!
 //! - `reply`: the request's result; `error`: its error, `{"code", "message"}`;
+//! - `hold`: the request's result, kept back while the server goes on with others; `release`: all that
+//!   is kept back goes out, the oldest first;
 //! - `notify` and `request`: a message to the client, `{"method", "params"}`;
 //! - `raw`: these characters as they are, such as a broken header;
 //! - `oversized`: a well-formed message of this many bytes, spaces then `null`;
@@ -64,6 +66,8 @@ pub enum Action {
 enum Step {
     Reply(Value),
     Error(Value),
+    Hold(Value),
+    Release,
     Notify(Value),
     Request(Value),
     Raw(String),
@@ -90,6 +94,8 @@ pub struct Script {
     rules: Vec<Rule>,
     /// How many messages of each method came, in order of first arrival.
     seen: Vec<(String, usize)>,
+    /// The answers kept back, the oldest first.
+    held: Vec<Action>,
     /// The id of the next request the server sends.
     next_id: u64,
     /// Answers to the server's requests go to the standard error.
@@ -123,6 +129,7 @@ impl Script {
             start,
             rules,
             seen: Vec::new(),
+            held: Vec::new(),
             next_id: 1,
             log_answers: value.get("log_answers") == Some(&Value::Bool(true)),
             log_documents: value.get("log_documents") == Some(&Value::Bool(true)),
@@ -254,6 +261,8 @@ impl Script {
             match step {
                 Step::Reply(result) => actions.push(reply(id, "result", result)),
                 Step::Error(error) => actions.push(reply(id, "error", error)),
+                Step::Hold(result) => self.held.push(reply(id, "result", result)),
+                Step::Release => actions.append(&mut self.held),
                 Step::Notify(message) => {
                     actions.push(Action::Out(frame(&message_with(message, None))))
                 }
@@ -319,6 +328,8 @@ fn parse_step(step: &Value) -> Result<Step, String> {
     Ok(match name.as_str() {
         "reply" => Step::Reply(value.clone()),
         "error" => Step::Error(value.clone()),
+        "hold" => Step::Hold(value.clone()),
+        "release" => Step::Release,
         "notify" => Step::Notify(method_and_params(value)?),
         "request" => Step::Request(method_and_params(value)?),
         "raw" => Step::Raw(value.as_str().ok_or("`raw` is a string")?.to_owned()),
@@ -556,6 +567,24 @@ mod tests {
             written(&script.answer(&request(3, "textDocument/hover"))).len(),
             1
         );
+    }
+
+    #[test]
+    fn an_answer_kept_back_goes_out_once_released() {
+        let mut script = Script::parse(
+            r#"{"rules": [
+                {"method": "textDocument/hover", "do": [{"hold": 7}]},
+                {"method": "shutdown", "do": [{"reply": null}, {"release": true}]}
+            ]}"#,
+        )
+        .unwrap();
+        assert!(script.answer(&request(1, "textDocument/hover")).is_empty());
+        assert!(script.answer(&request(2, "textDocument/hover")).is_empty());
+        let out = written(&script.answer(&request(3, "shutdown")));
+        let ids: Vec<&Value> = out.iter().map(|message| &message["id"]).collect();
+        assert_eq!(ids, [3, 1, 2]);
+        assert_eq!(out[1]["result"], json!(7));
+        assert_eq!(written(&script.answer(&request(4, "shutdown"))).len(), 1);
     }
 
     #[test]

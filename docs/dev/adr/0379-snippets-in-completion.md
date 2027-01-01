@@ -118,6 +118,8 @@ Each passage stays as written. What holds now follows it, each from the step tha
 - ADR 0138, question 22, "**Answer:** (a)", and "**No snippets (Q22):** oso claims no snippet support, so the server sends plain text":
   reversed, as above.
 - ADR 0138, "**With several cursors (Q21):** the item's text goes in at every cursor whose word before it is the primary's": with its stops, from step 4.
+- ADR 0138, step 9b, "joins the insert's undo step if nothing changed since […] otherwise it is dropped", and [ADR 0053](0053-edit-core.md), the same: as
+  under "A `use` line that comes late".
 - ADR 0218, "an opener (a quote the mode pairs included) wraps each cursor's region": but not a stop's untouched text.
 - ADR 0218, "A closer the person typed, or one that came from a yank or a file, is not stepped over": one a snippet brought is.
 - [ADR 0236](0236-the-completion-popup-s-first-row-takes-ret.md), "`C-M-i` says `Sole match`": not where the item has more to put in.
@@ -314,6 +316,23 @@ What oso does with it, besides what it did:
 
 Each was then tried in oso itself, by the same rules. bash-language-server starts `man` and `shellcheck` of its own, as before. Not seen: how the two that run on Node end when oso is
 gone without a word, as the sandbox hides oso's process from them.
+
+### A `use` line that comes late, and a `;` that is there (the author, 2027-01-01)
+
+Both were in this ADR's design and left out without a word. The author's rule is that no planned step is.
+
+- **An item's edits besides its own that come once more was typed** are made all the same, as with arguments to fill in one types on at once. They are
+  a step to undo of their own, the newest: in the insert's step they would be under what was typed since.
+- **Only if** the insert was not undone, nothing is there to redo, the buffer is in front, and none of them touches what changed since, the item's text or a
+  snippet being filled in. Otherwise none is made, and the echo area says so as before. So too past 64 commands, or 4096 places typed at, since they were asked for.
+- **Cursors, arguments and an open list** stay as they were, and so does the row moved to in the list.
+- **An item put in over an argument** while the first one's edits are waited for gets its own after them, unless another list
+  comes before that: then its line is not made, and the echo area says so. Before, the ask for the second took the place of the first, whose
+  line was lost. An answer is waited for at most 3 s, as before.
+- **After `C-M-i`** put in the only match, its line never came: its edits were asked for before the server had the text with it, which is refused. Now after.
+- **How often** a real server's line comes that late was not measured.
+- **An item that ends with a `;`** goes in without it where one is right after the word, at each cursor by itself. rust-analyzer leaves its own out then; jdtls was
+  not asked. Not `;;`, nor a person's own snippet, which goes in as it is written.
 
 ### Python stays without (the author, 2026-12-31)
 

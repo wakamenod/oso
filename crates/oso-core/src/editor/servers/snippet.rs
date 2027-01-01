@@ -159,6 +159,13 @@ impl Editor {
         blanks
     }
 
+    /// What the snippets being filled in in `buffer` cover.
+    pub(super) fn filled_in(&self, buffer: BufferId) -> impl Iterator<Item = Range<usize>> {
+        (self.servers.filling.iter())
+            .filter(move |filling| filling.buffer == buffer)
+            .flat_map(Filling::wholes)
+    }
+
     /// Whether the keys that go between a snippet's stops act now: the selected window shows the
     /// one being filled in with its cursor in it, and no prompt is open.
     pub fn snippet_filling(&self) -> bool {

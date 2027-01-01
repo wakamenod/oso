@@ -343,7 +343,7 @@ pub(super) fn typed_in_a_stop(word: &str, items: Vec<CompletionPopupItem>) -> Ed
     editor
 }
 
-pub(super) fn plain(name: &str) -> CompletionPopupItem {
+pub(in super::super) fn plain(name: &str) -> CompletionPopupItem {
     CompletionPopupItem {
         stops: Box::default(),
         choices: Box::default(),
