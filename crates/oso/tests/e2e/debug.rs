@@ -334,7 +334,7 @@ fn a_program_is_built_stops_at_a_breakpoint_steps_and_its_failure_shows_the_outp
     assert!(env.contains("DEVELOPER_DIR="), "{env}");
     assert!(!env.contains("seen-"), "{env}");
     assert!(!env.contains("OSO_"), "{env}");
-    // Not a Rust program: no toolchain is asked, and nothing is loaded.
+    // Neither a Rust program nor one with Objective-C: no toolchain is asked, and nothing is loaded.
     assert!(!flow.at("located").exists() && loaded(launch).is_empty());
     assert!(!env.contains("PYTHON"), "{env}");
     let cwd = flow.read("cwd");

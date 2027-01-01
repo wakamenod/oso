@@ -937,7 +937,7 @@ features beyond the browser (T11).
     programs of that project and its trusted worktrees: **a secret too,** and what an agent wrote in the program can read it. `PATH` and the loader's variables cannot be named. The values are read just before the
     start and go to the adapter in the message that starts the program, not in the adapter's environment, a command line or the log. For a Python program they go with the adapter's environment instead, which the program gets, and in no message. oso says the names alone. A program can print the values, and
     then they stand in its output, which is withheld from agents. Else the process module's list and
-    `DEVELOPER_DIR` are all there is, and for a Rust program `PYTHONDONTWRITEBYTECODE=1`, so that Python writes no file into the toolchain, and `CARGO_MANIFEST_DIR`,
+    `DEVELOPER_DIR` are all there is, and, where LLDB runs formatters (below), `PYTHONDONTWRITEBYTECODE=1`, so that Python writes no file beside them, and `CARGO_MANIFEST_DIR`,
     the directory of its package as cargo names it.
   - **For a Rust program LLDB runs Python that oso names:** the formatters of the toolchain, and then oso's own for enums, lists and strings. It runs with the person's rights, as LLDB does.
     - oso finds the toolchain by `rustc --print sysroot`, once the build is done and trust was looked at again. It is the `rustc` on `PATH`, never the project's, with no shell, five seconds at
@@ -945,7 +945,9 @@ features beyond the browser (T11).
     - A formatter that lies in the project, links followed, is not loaded, and neither is one whose path holds a quote, a backslash, a backquote or a control character,
       which LLDB would read as more than a path.
     - oso's own is built into oso and written to a private directory of oso's, `debug/rust`. It is compared again just before each start and put right if it differs. A link there is replaced, not followed.
-  - **LLDB looks for no value's real type,** as that let a program hang, unless `real-types` says so for a project. Each start then says it.
+  - **On a Mac LLDB also runs a formatter of oso's own for a program that loads Objective-C's runtime** and is none of Rust's, for what its lists hold. oso reads that from the program's file, at most 64 KiB for each kind of processor, and runs nothing for it. It lies in `debug/objc`, written and compared as the one for Rust's enums, and Python writes no file there either.
+  - **LLDB looks for no value's real type,** as that let a program hang, unless `real-types` says so for a project. Each start then says it. The one exception is an object of Objective-C whose declared type is `id`: for the row that shows it LLDB is asked for its class, as it asks itself for the text of an `NSArray`.
+    By its source LLDB can run a small function of its own in the program for that, to learn the program's classes, and none of the program's.
   - **LLDB** takes no script from a program's debug information, and downloads none. The person's own `~/.lldbinit` is read.
     **An expression runs code in the program,** with the person's rights, so it goes only by the person's own key, one at a time, and never by itself.
     **A breakpoint's condition counts as typed:** the person typed it, and LLDB works it out each time the program passes there, in later starts too, as it is kept. It goes with the breakpoint to the program of that project alone, and never to an adapter

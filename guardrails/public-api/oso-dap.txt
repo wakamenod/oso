@@ -359,6 +359,7 @@ impl oso_dap::ask::Launch
 pub fn oso_dap::ask::Launch::debugpy((&std::path::Path, &[alloc::string::String]), oso_dap::ask::PythonTarget<'_>, &[alloc::string::String], &std::path::Path) -> core::result::Result<Self, oso_dap::ask::NoSuchName>
 pub fn oso_dap::ask::Launch::delve(&std::path::Path, &[alloc::string::String], &std::path::Path) -> core::result::Result<Self, oso_dap::ask::NoSuchName>
 pub fn oso_dap::ask::Launch::lldb(&std::path::Path, &[alloc::string::String], &std::path::Path) -> core::result::Result<Self, oso_dap::ask::NoSuchName>
+pub fn oso_dap::ask::Launch::with_objc_items(self, &std::path::Path) -> core::result::Result<Self, oso_dap::ask::NoSuchName>
 pub fn oso_dap::ask::Launch::with_real_types(self) -> Self
 pub fn oso_dap::ask::Launch::with_rust(self, &std::path::Path, &std::path::Path) -> core::result::Result<Self, oso_dap::ask::NoSuchName>
 pub fn oso_dap::ask::Launch::with_variable(self, &str, &str) -> Self

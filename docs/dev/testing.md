@@ -19,8 +19,9 @@
   `opencode-plugin` does the same for oso's plugin for opencode: node runs its
   hook with a stand-in for opencode, and checks which reads it makes a question and
   which requests about a script's calls it answers.
-  oso's formatter for Rust's enums in LLDB has its tests beside it
-  (`crates/oso/src/app/debug/rust`), on types made by hand, without LLDB.
+  oso's formatters for Rust's enums and for the items of Objective-C's lists in LLDB have
+  their tests beside them (`crates/oso/src/app/debug/rust` and `objc`), on types and values
+  made by hand, without LLDB.
 
 ## Test pyramid
 

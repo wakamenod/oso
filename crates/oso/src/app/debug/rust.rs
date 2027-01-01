@@ -11,17 +11,15 @@
 
 use std::ffi::OsStr;
 use std::fs;
-use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use oso_dap::ask::Launch;
-use oso_platform::privacy::PrivateDir;
 use oso_platform::process::{self, Sink, Source, Spawn};
 
+use super::script;
 use crate::app::shell_command::run::trusted_program;
 use crate::git::{Long, Next, TrustedRoot};
-use crate::own_file::{is_right, replace};
 
 /// oso's formatter for enums, lists and strings.
 const ENUMS: &str = include_str!("rust/oso_rust_enums.py");
@@ -88,16 +86,7 @@ pub(super) fn formatters(
 ///
 /// Why it cannot be used, for a person.
 pub(super) fn enums(state: &Path) -> Result<PathBuf, String> {
-    let dir = PrivateDir::open(state.join("debug").join("rust"))
-        .map_err(|error| format!("the directory of oso's formatter cannot be used: {error}"))?;
-    let path = dir.path().join(ENUMS_FILE);
-    if !is_right(&path, ENUMS.as_bytes()).unwrap_or(false) {
-        replace(dir.path(), ENUMS_FILE, |file| {
-            file.write_all(ENUMS.as_bytes())
-        })
-        .map_err(|error| format!("{} cannot be written: {error}", path.display()))?;
-    }
-    Ok(path)
+    script::written(state, "rust", (ENUMS_FILE, ENUMS))
 }
 
 /// Where the formatters are in the toolchain at `sysroot`, links followed.
