@@ -410,3 +410,44 @@ fn an_emulator_outlives_oso_whose_restart_still_asks_about_it() {
     }
     assert_eq!(flow.starts().len(), 1, "a restart starts none");
 }
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_turn_that_the_device_does_not_draw_is_shown_all_the_same() {
+    let mut flow = Flow::new("emulator-turns");
+    flow.has("is-up");
+    flow.app.send_keys("RET");
+    flow.shows();
+    flow.app.send_keys("C-x o");
+    flow.says("Pixel 9 is live.");
+    let does = |flow: &Flow, word: &str| {
+        flow.scratch.write("device-does", word.as_bytes());
+        // Long enough for the helper to read it, and to send what it would by itself.
+        std::thread::sleep(std::time::Duration::from_millis(500));
+    };
+    let wide = |flow: &mut Flow| {
+        let edges = device::edges(&flow.app.screenshot(), GREEN);
+        edges[2] > edges[0] && edges[2] - edges[0] > (edges[3] - edges[1]) * 2
+    };
+    does(&flow, "silent turned");
+    for _ in 0..3 {
+        assert!(!wide(&mut flow), "nothing says so by itself");
+    }
+    flow.app.send_keys("o");
+    let started = Instant::now();
+    while !wide(&mut flow) {
+        assert!(started.elapsed() < PATIENCE, "it is not on its side");
+    }
+    does(&flow, "silent red");
+    flow.app.send_keys("o");
+    flow.shows();
+    assert!(!wide(&mut flow));
+    // Turned elsewhere, as by hand in the emulator's own settings.
+    does(&flow, "silent turned");
+    assert!(!wide(&mut flow));
+    flow.app.send_keys("g");
+    let started = Instant::now();
+    while !wide(&mut flow) {
+        assert!(started.elapsed() < PATIENCE, "`g` brings no new picture");
+    }
+}

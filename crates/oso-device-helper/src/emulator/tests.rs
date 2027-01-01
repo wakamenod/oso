@@ -284,9 +284,26 @@ fn the_picture_before_stays_until_one_of_the_new_size_is_there() {
     test.until_it_shows((6, 4));
     test.curl.until_running(1);
     assert_eq!(test.curl.bytes("asked"), framed(&wire::pictures((60, 40))));
-    // The same again asks for nothing.
+}
+
+/// The device was turned, and drew nothing: the run there is stays silent.
+#[test]
+fn the_same_size_again_brings_the_picture_as_the_device_lies_now() {
+    let mut test = Test::new("turned", (3, 2));
+    test.until_it_shows((3, 2));
     test.screen.fit(60, 40);
-    assert_eq!(test.curl.runs(), (2, 1));
+    until("the run for that size", || {
+        test.size();
+        test.curl.runs() == (2, 1)
+    });
+    test.curl.shows((2, 3));
+    std::thread::sleep(Duration::from_millis(200));
+    assert_eq!(test.size(), Some((3, 2)), "nothing says so by itself");
+    test.screen.fit(60, 40);
+    test.until_it_shows((2, 3));
+    test.curl.until_running(1);
+    assert_eq!(test.curl.runs(), (3, 1));
+    assert_eq!(test.curl.bytes("asked"), framed(&wire::pictures((60, 40))));
 }
 
 #[test]

@@ -144,6 +144,8 @@ impl Shown {
 
     /// The turn asked for came to an end at `now`. After one that failed its picture says again.
     pub(super) fn turned(&mut self, done: bool, now: Instant) {
+        // It may have turned all the same.
+        self.fit.again();
         if done {
             self.wanted(now);
         } else {
@@ -263,6 +265,7 @@ impl Shown {
     /// The person asks for its picture: `g`, `device-open`. A live one that ended is tried again.
     pub(super) fn wanted_again(&mut self, now: Instant) {
         self.ask_again();
+        self.fit.again();
         self.wanted(now);
     }
 

@@ -164,6 +164,7 @@ impl App {
                 DeviceRequest::Refresh(buffer) => {
                     if let Some(shown) = self.devices.of_buffer(buffer) {
                         shown.wanted_again(Instant::now());
+                        self.request_redraw();
                     }
                 }
                 DeviceRequest::Home(buffer) => self.press_device(buffer, Button::Home),
