@@ -184,6 +184,7 @@ fn a_mode_command_gives_the_buffer_its_modes_indentation() {
         Mode::Scss,
         Mode::Terraform,
         Mode::Graphql,
+        Mode::Perl,
         Mode::Ocamllex,
         Mode::Menhir,
         Mode::Makefile,

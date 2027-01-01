@@ -61,6 +61,7 @@ pub(super) fn has_highlights(mode: Mode) -> bool {
         | Mode::Scss
         | Mode::Terraform
         | Mode::Graphql
+        | Mode::Perl
         | Mode::Latex
         | Mode::Ocamllex
         | Mode::Menhir => true,

@@ -174,7 +174,9 @@ fn a_heredoc_that_is_the_whole_command_is_a_script() {
     // In its interpreter's language, or plain.
     let text = script("RUN <<EOF", "#!/usr/bin/env python3\ndef f(): pass\n");
     check(&text, &[("def", Some(Keyword)), ("pass", Some(Keyword))]);
-    let text = script("RUN <<EOF", "#!/usr/bin/perl\nif (1) {}\n");
+    let text = script("RUN <<EOF", "#!/usr/bin/perl\nif (/a/) {}\n");
+    check(&text, &[("if", Some(Keyword)), ("/a/", Some(String))]);
+    let text = script("RUN <<EOF", "#!/usr/bin/awk -f\nif (1) {}\n");
     check(&text, &[("if (1) {}", None)]);
 }
 

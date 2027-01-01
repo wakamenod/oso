@@ -28,6 +28,9 @@ const JUST: &str = "just";
 /// The interpreter of PHP's mode (ADR 0366).
 const PHP: &str = "php";
 
+/// The interpreter of Perl's mode (ADR 0391).
+const PERL: &str = "perl";
+
 /// The interpreter of Groovy's mode (ADR 0363).
 const GROOVY: &str = "groovy";
 
@@ -42,7 +45,7 @@ impl Mode {
     /// interpreter it names (ADR 0192): `#!` and an interpreter's path, or `env`'s path (with
     /// `-S` or not) and a name. Bash for `bash`, `sh`, `dash`, `ksh` and `zsh`, Ruby for
     /// `ruby`, `jruby` and `truffleruby`, Dart for `dart` (ADR 0343), Python for `python` (ADR
-    /// 0347), Makefile for `make` and Justfile for `just` (ADR 0349), PHP for `php` (ADR 0366), Groovy for `groovy` (ADR 0363),
+    /// 0347), Makefile for `make` and Justfile for `just` (ADR 0349), PHP for `php` (ADR 0366), Perl for `perl` (ADR 0391), Groovy for `groovy` (ADR 0363),
     /// Haskell for `runghc`, `runhaskell`, `stack` and `cabal` (ADR 0375), and OCaml for `ocaml` and `ocamlrun` (ADR 0378),
     /// each with a version after it or not (`ruby3.3`). `None` for any other line, and for one longer
     /// than 128 bytes.
@@ -67,6 +70,8 @@ pub(crate) fn mode_of_interpreter(name: &str) -> Mode {
         Mode::Php
     } else if name == GROOVY {
         Mode::Groovy
+    } else if name == PERL {
+        Mode::Perl
     } else if HASKELLS.contains(&name) {
         Mode::Haskell
     } else if OCAMLS.contains(&name) {
@@ -83,7 +88,7 @@ pub(crate) fn interpreter(first_line: &[u8]) -> Option<&'static str> {
     SHELLS
         .into_iter()
         .chain(RUBIES)
-        .chain([DART, PYTHON, MAKE, JUST, PHP, GROOVY])
+        .chain([DART, PYTHON, MAKE, JUST, PHP, GROOVY, PERL])
         .chain(HASKELLS)
         .chain(OCAMLS)
         .find(|known| known.as_bytes() == name)
@@ -202,7 +207,8 @@ mod tests {
             ("#!/usr/bin/env -S python3.13 -I", Some(Mode::Python)),
             // No interpreter oso knows, or no shebang.
             ("#!/usr/bin/env ipython", None),
-            ("#!/usr/bin/perl", None),
+            ("#!/usr/bin/awk", None),
+            ("#!/usr/bin/perl", Some(Mode::Perl)),
             ("#!/usr/bin/fish", None),
             ("#!/bin/bashful", None),
             ("#!/bin/rubyx", None),
@@ -237,6 +243,8 @@ mod tests {
             ("#!/usr/bin/make -f", Some("make")),
             ("#!/usr/bin/env -S just --justfile", Some("just")),
             ("#!/usr/bin/env php", Some("php")),
+            ("#!/usr/bin/perl -w", Some("perl")),
+            ("#!/usr/bin/env perl5.34", Some("perl")),
             ("#!/usr/bin/env groovy", Some("groovy")),
             ("#!/usr/bin/env runghc", Some("runghc")),
             ("#!/usr/bin/runhaskell", Some("runhaskell")),
@@ -259,7 +267,7 @@ mod tests {
             ("#!/usr/bin/env ocamlfind", None),
             ("#!/usr/local/bin/php8.4 -q", Some("php")),
             ("#!/usr/bin/gmake", None),
-            ("#!/usr/bin/perl5.40", None),
+            ("#!/usr/bin/tclsh8.6", None),
         ] {
             assert_eq!(interpreter(line.as_bytes()), expected, "{line:?}");
         }

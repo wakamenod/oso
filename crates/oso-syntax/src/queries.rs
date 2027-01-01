@@ -17,7 +17,7 @@ pub(crate) use host::Host;
 use crate::language::Language;
 use crate::language::Language::{
     Blade, Cabal, Csv, Diff, Dune, Graphql, Groovy, Latex, Literate, Menhir, ObjectiveC, Ocamllex,
-    Opam, Org, Scss, Sql, Terraform, Vue, Xml,
+    Opam, Org, Perl, Scss, Sql, Terraform, Vue, Xml,
 };
 
 const RUST: &str = include_str!("../queries/rust/highlights.scm");
@@ -263,6 +263,7 @@ impl Defined {
             | Language::Scss
             | Language::Terraform
             | Language::Graphql
+            | Language::Perl
             | Language::Latex
             | Language::Ocamllex
             | Language::Menhir
@@ -434,7 +435,7 @@ fn slot(kind: Kind) -> Option<usize> {
         Kind::Highlights(
             Sql | Xml | Groovy | Cabal | Dune | Opam | Scss | Terraform | ObjectiveC | Csv(_),
         )
-        | Kind::Highlights(Graphql | Latex)
+        | Kind::Highlights(Graphql | Latex | Perl)
         | Kind::Highlights(Org | Diff | Vue | Blade | Literate | Ocamllex | Menhir) => return None,
     })
 }
@@ -503,7 +504,7 @@ fn source(kind: Kind) -> Option<(tree_sitter::Language, &'static str)> {
         Kind::Highlights(
             Sql | Xml | Groovy | Cabal | Dune | Opam | Scss | Terraform | ObjectiveC | Csv(_),
         )
-        | Kind::Highlights(Graphql | Latex)
+        | Kind::Highlights(Graphql | Latex | Perl)
         | Kind::Highlights(Org | Diff | Vue | Blade | Literate | Ocamllex | Menhir) => return None,
     };
     Some((language.grammar()?, text))

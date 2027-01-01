@@ -408,6 +408,7 @@ pub(super) fn spots(rope: &Rope, cursors: &[usize], mode: Mode) -> Vec<Break> {
             | Mode::Scss
             | Mode::Terraform
             | Mode::Graphql
+            | Mode::Perl
             | Mode::TypeScript
             | Mode::Go
             | Mode::Ruby

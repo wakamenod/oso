@@ -539,6 +539,7 @@ mod objc;
 mod opam;
 mod org;
 mod parts;
+mod perl;
 mod php;
 mod scss;
 mod shell;

@@ -199,6 +199,7 @@ pub oso_core::buffer::Mode::PageText
 pub oso_core::buffer::Mode::Pdf
 pub oso_core::buffer::Mode::PdfOccur
 pub oso_core::buffer::Mode::PdfOutline
+pub oso_core::buffer::Mode::Perl
 pub oso_core::buffer::Mode::Php
 pub oso_core::buffer::Mode::Plan
 pub oso_core::buffer::Mode::Previews
@@ -6520,7 +6521,7 @@ pub fn oso_core::editor::Editor::mode_indent(&self, oso_core::buffer::Mode) -> o
 pub fn oso_core::editor::Editor::request_editorconfig(&mut self, oso_core::buffer::BufferId)
 pub fn oso_core::editor::Editor::set_buffer_mode(&mut self, oso_core::buffer::BufferId, oso_core::buffer::Mode) -> bool
 pub fn oso_core::editor::Editor::set_editorconfig(&mut self, oso_core::buffer::BufferId, core::option::Option<oso_core::editorconfig::Applied>)
-pub fn oso_core::editor::Editor::set_mode_indents(&mut self, [(oso_core::buffer::Mode, oso_core::indent::Settings, oso_core::indent::Origins); 45])
+pub fn oso_core::editor::Editor::set_mode_indents(&mut self, [(oso_core::buffer::Mode, oso_core::indent::Settings, oso_core::indent::Origins); 46])
 pub fn oso_core::editor::Editor::take_editorconfig_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::ProjectRequest>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::electric_indent(&self) -> bool
@@ -11025,6 +11026,78 @@ pub fn oso_core::org::global_folds(&oso_core::rope::Rope, &oso_core::org::Outlin
 pub fn oso_core::org::inline(&str) -> alloc::vec::Vec<(core::ops::range::Range<usize>, oso_core::org::Inline)>
 pub fn oso_core::org::lines(&oso_core::rope::Rope, core::ops::range::Range<usize>) -> impl core::iter::traits::iterator::Iterator<Item = (core::ops::range::Range<usize>, oso_core::org::Element)> + '_
 pub fn oso_core::org::show_context(&oso_core::rope::Rope, &oso_core::org::Outline, &oso_core::org::Hidden, usize, oso_core::org::Detail) -> oso_core::org::Shown
+pub mod oso_core::perl
+pub enum oso_core::perl::Kind
+pub oso_core::perl::Kind::Heading(u8)
+pub oso_core::perl::Kind::Package
+pub oso_core::perl::Kind::Sub
+impl core::clone::Clone for oso_core::perl::Kind
+pub fn oso_core::perl::Kind::clone(&self) -> oso_core::perl::Kind
+impl core::cmp::Eq for oso_core::perl::Kind
+impl core::cmp::PartialEq for oso_core::perl::Kind
+pub fn oso_core::perl::Kind::eq(&self, &oso_core::perl::Kind) -> bool
+impl core::fmt::Debug for oso_core::perl::Kind
+pub fn oso_core::perl::Kind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::perl::Kind
+impl core::marker::StructuralPartialEq for oso_core::perl::Kind
+pub enum oso_core::perl::Token
+pub oso_core::perl::Token::Close(u32)
+pub oso_core::perl::Token::Comment
+pub oso_core::perl::Token::Constant
+pub oso_core::perl::Token::Defined
+pub oso_core::perl::Token::Definition
+pub oso_core::perl::Token::Function
+pub oso_core::perl::Token::Heading(u8)
+pub oso_core::perl::Token::Heredoc
+pub oso_core::perl::Token::Key
+pub oso_core::perl::Token::Keyword
+pub oso_core::perl::Token::Number
+pub oso_core::perl::Token::Open(u32)
+pub oso_core::perl::Token::Package
+pub oso_core::perl::Token::Pod
+pub oso_core::perl::Token::Sign
+pub oso_core::perl::Token::String
+pub oso_core::perl::Token::Type
+pub oso_core::perl::Token::Variable
+impl core::clone::Clone for oso_core::perl::Token
+pub fn oso_core::perl::Token::clone(&self) -> oso_core::perl::Token
+impl core::cmp::Eq for oso_core::perl::Token
+impl core::cmp::PartialEq for oso_core::perl::Token
+pub fn oso_core::perl::Token::eq(&self, &oso_core::perl::Token) -> bool
+impl core::fmt::Debug for oso_core::perl::Token
+pub fn oso_core::perl::Token::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::perl::Token
+impl core::marker::StructuralPartialEq for oso_core::perl::Token
+pub struct oso_core::perl::Definition
+pub oso_core::perl::Definition::kind: oso_core::perl::Kind
+pub oso_core::perl::Definition::name: core::ops::range::Range<usize>
+pub oso_core::perl::Definition::range: core::ops::range::Range<usize>
+impl oso_core::perl::Definition
+pub fn oso_core::perl::Definition::read_so_far(&self) -> (oso_core::perl::Kind, bool, u32)
+impl core::clone::Clone for oso_core::perl::Definition
+pub fn oso_core::perl::Definition::clone(&self) -> oso_core::perl::Definition
+impl core::cmp::Eq for oso_core::perl::Definition
+impl core::cmp::PartialEq for oso_core::perl::Definition
+pub fn oso_core::perl::Definition::eq(&self, &oso_core::perl::Definition) -> bool
+impl core::fmt::Debug for oso_core::perl::Definition
+pub fn oso_core::perl::Definition::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::perl::Definition
+pub struct oso_core::perl::State
+impl oso_core::perl::State
+pub fn oso_core::perl::State::read(&mut self, &str, impl core::ops::function::FnMut(core::ops::range::Range<usize>, oso_core::perl::Token))
+impl oso_core::perl::State
+pub fn oso_core::perl::State::read_definitions(&mut self, (usize, &str), &mut alloc::vec::Vec<oso_core::perl::Definition>, impl core::ops::function::FnMut(oso_core::perl::Definition))
+impl core::clone::Clone for oso_core::perl::State
+pub fn oso_core::perl::State::clone(&self) -> oso_core::perl::State
+impl core::cmp::Eq for oso_core::perl::State
+impl core::cmp::PartialEq for oso_core::perl::State
+pub fn oso_core::perl::State::eq(&self, &oso_core::perl::State) -> bool
+impl core::default::Default for oso_core::perl::State
+pub fn oso_core::perl::State::default() -> oso_core::perl::State
+impl core::fmt::Debug for oso_core::perl::State
+pub fn oso_core::perl::State::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::perl::State
+impl core::marker::StructuralPartialEq for oso_core::perl::State
 pub mod oso_core::project
 pub enum oso_core::project::DirIdentity
 pub oso_core::project::DirIdentity::Born
@@ -11986,6 +12059,7 @@ pub oso_core::sexp::Table::Markdown
 pub oso_core::sexp::Table::ObjectiveC
 pub oso_core::sexp::Table::Ocaml
 pub oso_core::sexp::Table::Opam
+pub oso_core::sexp::Table::Perl
 pub oso_core::sexp::Table::Php
 pub oso_core::sexp::Table::Python
 pub oso_core::sexp::Table::Ruby

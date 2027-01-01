@@ -241,7 +241,8 @@ fn the_fence_lines_open_their_block_too() {
 fn the_info_strings_first_word_names_the_mode() {
     for (info, mode, name) in [
         ("{.python}", Mode::Python, "[python]"),
-        ("{.perl}", Mode::Fundamental, "[perl]"),
+        ("{.cobol}", Mode::Fundamental, "[cobol]"),
+        ("perl", Mode::Perl, "[perl]"),
         ("rust,ignore", Mode::Rust, "[rust]"),
         ("sql", Mode::Sql, "[sql]"),
         ("PostgreSQL", Mode::Sql, "[PostgreSQL]"),

@@ -4,11 +4,13 @@
 //!
 //! Must not depend on: `window`, `editor` or `command`.
 
+pub(super) mod by_text;
 mod image;
 mod indenting;
 mod interpreter;
 mod names;
-pub(super) mod objc;
+mod objc;
+mod perl;
 mod sql;
 pub use image::ImageFormat;
 pub(crate) use interpreter::{FIRST_LINE_MAX, first_line, interpreter, mode_of_interpreter};
@@ -96,6 +98,8 @@ pub enum Mode {
     Terraform,
     /// GraphQL, schemas and operations (ADR 0388).
     Graphql,
+    /// Perl (ADR 0391).
+    Perl,
     /// A lexer for ocamllex, `.mll` (ADR 0378, step 7).
     Ocamllex,
     /// A parser for menhir or ocamlyacc, `.mly` (ADR 0378, step 7).
@@ -347,6 +351,7 @@ impl Mode {
             Self::Scss => "SCSS",
             Self::Terraform => "Terraform",
             Self::Graphql => "GraphQL",
+            Self::Perl => "Perl",
             Self::Ocamllex => "ocamllex",
             Self::Menhir => "Menhir",
             Self::Makefile => "Makefile",
@@ -758,8 +763,15 @@ mod tests {
     }
 
     #[test]
-    fn terraforms_files_and_graphqls_have_their_mode() {
+    fn terraforms_files_graphqls_and_perls_have_their_mode() {
         for (path, mode) in [
+            ("/p/a.pl", Mode::Perl),
+            ("/p/Makefile.PL", Mode::Perl),
+            ("/p/Sea/Port.pm", Mode::Perl),
+            ("/p/app.psgi", Mode::Perl),
+            ("/p/cpanfile", Mode::Perl),
+            ("/p/a.t", Mode::Fundamental),
+            ("/p/a.pod", Mode::Fundamental),
             ("/p/schema.graphql", Mode::Graphql),
             ("/p/a.gql", Mode::Graphql),
             ("/p/a.graphqls", Mode::Graphql),
@@ -775,6 +787,8 @@ mod tests {
             assert_eq!(Mode::for_path(Path::new(path)), mode, "{path}");
         }
         assert_eq!(Mode::Graphql.name(), "GraphQL");
+        assert_eq!(Mode::Perl.name(), "Perl");
+        assert_eq!(Mode::Perl.default_indent().indent_size(), 4);
         assert_eq!(Mode::Terraform.name(), "Terraform");
         assert_eq!(Mode::Terraform.default_indent().indent_size(), 2);
     }

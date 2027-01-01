@@ -152,6 +152,7 @@ impl Offer {
             | Mode::Scss
             | Mode::Terraform
             | Mode::Graphql
+            | Mode::Perl
             | Mode::Ocamllex
             | Mode::Menhir
             | Mode::Makefile
