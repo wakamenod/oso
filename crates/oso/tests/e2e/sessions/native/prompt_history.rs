@@ -134,6 +134,11 @@ fn one_history_for_two_sessions_is_walked_listed_kept_over_a_restart_and_cleared
     // for the resumed sessions.
     let kept = file(&flow, &flow.project, |kept| !kept.contains("first"));
     assert!(kept.contains("\"version\":1"), "{kept}");
+    // oso says so only once its thread told it, which is after the file is there.
+    messages_say(&mut new, &["Cleared 2 past prompts"]);
+    // Back to the transcript, whose composer is the one selected.
+    new.send_keys(&format!("C-x b {} RET", keys("*claude: proj*")));
+    new.wait_for("the composer", in_composer);
     new.send_keys("M-p");
     messages_say(&mut new, &["Cleared 2 past prompts", "Nothing sent yet"]);
     let _ = new.exchange("exit", None);

@@ -482,8 +482,9 @@ pub(super) fn wait_for_prompt(app: &mut App, label: &str) {
     assert_eq!(state["float"]["shown"], false, "{label}: the list hides");
 }
 
-/// Waits until the fake was asked `count` times for the stalled projects: that many loads.
-pub(super) fn wait_for_loads(fake: &Fake, count: usize) {
+/// Waits until `count` loads of the lists came and oso has them: the fake was asked for the last part of each,
+/// and then oso says that none is under way. Until then oso refuses an action, as its rows may be old.
+pub(super) fn wait_for_loads(app: &mut App, fake: &Fake, count: usize) {
     let deadline = Instant::now() + Duration::from_secs(10);
     while asked(&fake.requests(), "GET", "/api/projects/stalled").len() < count {
         assert!(
@@ -493,6 +494,9 @@ pub(super) fn wait_for_loads(fake: &Fake, count: usize) {
         );
         thread::sleep(Duration::from_millis(20));
     }
+    app.wait_for("the lists in oso", |state| {
+        state["enghi"]["loading"] == false
+    });
 }
 
 /// The JSON body of a request, as the fake recorded it.
@@ -523,7 +527,7 @@ fn the_task_list_s_actions_ask_in_prompts_and_change_once_every_answer_is_in() {
     app.send_keys("w");
     wait_for_prompt(&mut app, "Waiting for: ");
     app.send_keys("a n n RET");
-    wait_for_loads(&fake, 2);
+    wait_for_loads(&mut app, &fake, 2);
     let requests = fake.requests();
     let patch = asked(&requests, "PATCH", "/api/tasks/1");
     assert_eq!(patch.len(), 1, "{requests:?}");
@@ -555,7 +559,7 @@ fn the_task_list_s_actions_ask_in_prompts_and_change_once_every_answer_is_in() {
     app.send_keys("RET");
     wait_for_prompt(&mut app, "Context: ");
     app.send_keys("h o m e RET");
-    wait_for_loads(&fake, 3);
+    wait_for_loads(&mut app, &fake, 3);
     let requests = fake.requests();
     assert_eq!(asked(&requests, "GET", "/api/settings").len(), 1);
     assert_eq!(asked(&requests, "GET", "/api/contexts").len(), 1);
@@ -570,7 +574,7 @@ fn the_task_list_s_actions_ask_in_prompts_and_change_once_every_answer_is_in() {
 
     // `.` on a next action asks nothing, and starts it.
     app.send_keys("TAB .");
-    wait_for_loads(&fake, 4);
+    wait_for_loads(&mut app, &fake, 4);
     let requests = fake.requests();
     let started = asked(&requests, "POST", "/api/tasks/2/logs");
     assert_eq!(started.len(), 1, "{requests:?}");

@@ -405,6 +405,12 @@ impl App {
         self.send_enghi(Job { kind, at });
     }
 
+    /// Whether a job that brings the task list's lists is under way.
+    #[cfg(feature = "dev")]
+    pub(super) fn enghi_lists_loading(&self) -> bool {
+        self.enghi.lists_under_way > 0
+    }
+
     /// Sends `job` to the thread, starting it if it is not there.
     fn send_enghi(&mut self, job: Job) {
         self.send_work(Work::Job(job));

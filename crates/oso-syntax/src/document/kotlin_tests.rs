@@ -13,7 +13,7 @@ use oso_core::syntax::Highlight::{
 };
 use oso_core::syntax::Splice;
 
-use super::highlight_tests::{assert_runs, highlighted, runs};
+use super::highlight_tests::{assert_runs, highlighted, in_time, runs};
 use super::lisp_lua_tests::bytes_read;
 use super::{Document, Failure, Highlighted, Parsed, wall};
 use crate::language::Language;
@@ -348,9 +348,15 @@ fn the_limits_stop_kotlins_slow_texts() {
 #[test]
 fn a_long_run_of_dollars_in_kotlin_is_still_highlighted() {
     let text = format!("val a = 1\n{}\n", "$".repeat(8 << 10));
-    let mut document = Document::new(Language::Kotlin, Rope::from(text.as_str()));
-    assert_eq!(run(&mut document), Highlighted::Done);
-    assert_eq!(document.highlights().at(0), Some(Keyword));
+    let done = in_time(|| {
+        let mut document = Document::new(Language::Kotlin, Rope::from(text.as_str()));
+        let done = run(&mut document);
+        if done == Highlighted::Done {
+            assert_eq!(document.highlights().at(0), Some(Keyword));
+        }
+        done
+    });
+    assert_eq!(done, Highlighted::Done);
 }
 
 /// Annotations with arguments above generic functions, which the parser reads two ways: it compares

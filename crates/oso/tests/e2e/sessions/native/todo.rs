@@ -17,7 +17,7 @@ use serde_json::{Value, json};
 /// the exit the flow writes to `go`.
 const TODO_FAKE: &str = r#"#!/bin/sh
 dir='DIR'
-IFS= read -r first
+FIRST_MESSAGE
 cat "$dir/stream.jsonl"
 while [ ! -f "$dir/done" ]; do sleep 0.1; done
 cat "$dir/after.jsonl"

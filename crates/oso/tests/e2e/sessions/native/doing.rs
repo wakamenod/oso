@@ -19,7 +19,7 @@ use super::{Flow, MESSAGE, in_composer};
 /// so, then the exit the flow writes to `go`.
 const DOING_FAKE: &str = r#"#!/bin/sh
 dir='DIR'
-IFS= read -r first
+FIRST_MESSAGE
 cat "$dir/stream.jsonl"
 for part in two three; do
   while [ ! -f "$dir/$part" ]; do sleep 0.1; done

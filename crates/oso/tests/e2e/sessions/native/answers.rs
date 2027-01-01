@@ -20,6 +20,7 @@ use serde_json::{Value, json};
 use super::super::super::session_tools::{Bridge, answer as agent_answer, run_in};
 use super::super::super::spaces::{PrivateRoot, answer as reply_with, space};
 use super::super::super::worktrees::{DEADLINE, Flow, keys};
+use super::prompt_history::messages_say;
 use super::request::{Keyboard, answer, go, keyboard, until};
 
 /// The fake. Asked to name a space, it does as every fake does (`worktrees::NAMING`). It logs
@@ -295,9 +296,8 @@ fn an_orchestrator_allows_its_workers_edit_and_the_person_answers_first() {
         answer_to(&flow, 2),
         json!({ "behavior": "allow", "updatedInput": edit })
     );
-    app.wait_for("the echo", |state| {
-        state["echo"] == format!("fix-login allowed Edit in {WORKER}")
-    });
+    // Said in the echo area too, where the worker's next question may take its place at once.
+    messages_say(&mut app, &[&format!("fix-login allowed Edit in {WORKER}")]);
     // A second answer to it is refused.
     let (said, error) = bridge.tool_when_free("session_answer", &allow);
     assert!(
