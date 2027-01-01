@@ -73,7 +73,31 @@ pub(super) struct Program {
 /// For a person, if it is not one that may be debugged.
 pub(super) fn look(root: &Path, named: &str) -> Result<Program, String> {
     let root = fs::canonicalize(root).map_err(|_| "The project is not there".to_owned())?;
-    look_in(&root, named, OUTSIDE)
+    look_in(&root, &root, named, OUTSIDE).and_then(can_run)
+}
+
+/// Looks at `file`, which an interpreter runs, in the directory `below` the project at `root`.
+///
+/// # Errors
+///
+/// As [`look`].
+pub(super) fn look_at_file(root: &Path, below: &str, file: &str) -> Result<Program, String> {
+    let root = fs::canonicalize(root).map_err(|_| "The project is not there".to_owned())?;
+    look_in(&root, &root.join(below), file, OUTSIDE).map(|(program, _)| program)
+}
+
+/// Looks at the program at `path` outside the project, by which what the person named is run.
+///
+/// # Errors
+///
+/// For a person, if it cannot be read.
+pub(super) fn look_at_interpreter(path: &Path) -> Result<Program, String> {
+    let gone = |_| format!("{} cannot be read", path.display());
+    let stamp = stamp_of(&fs::metadata(path).map_err(gone)?);
+    Ok(Program {
+        path: path.to_owned(),
+        stamp: stamp.map_err(|_| format!("{} cannot be read", path.display()))?,
+    })
 }
 
 /// Looks at the program at `path`, which oso had built in its own directory `place`.
@@ -87,13 +111,27 @@ pub(super) fn look_at_built(place: &Path, path: &str) -> Result<Program, String>
     if !Path::new(path).exists() {
         return Err("Go built no program of it: a package needs a main, or tests".to_owned());
     }
-    look_in(&place, path, "is not where it was built")
+    look_in(&place, &place, path, "is not where it was built").and_then(can_run)
 }
 
-/// Looks at `named` below `top`, whose links are followed already, or says `outside` of it.
-fn look_in(top: &Path, named: &str, outside: &str) -> Result<Program, String> {
+/// What a look found, if it can be run by itself; the text is its name.
+fn can_run((program, named): (Program, &str)) -> Result<Program, String> {
+    match Executable::absolute(&program.path) {
+        Ok(_) => Ok(program),
+        Err(_) => Err(format!("{named} is not a program that can be run")),
+    }
+}
+
+/// Looks at the file `named` from `from`, which is to be below `top`, whose links are followed already, or says
+/// `outside` of it.
+fn look_in<'a>(
+    top: &Path,
+    from: &Path,
+    named: &'a str,
+    outside: &str,
+) -> Result<(Program, &'a str), String> {
     let says = |why: &str| format!("{named} {why}");
-    let path = fs::canonicalize(top.join(named)).map_err(|_| says("is not there"))?;
+    let path = fs::canonicalize(from.join(named)).map_err(|_| says("is not there"))?;
     if !path.starts_with(top) {
         return Err(says(outside));
     }
@@ -101,11 +139,8 @@ fn look_in(top: &Path, named: &str, outside: &str) -> Result<Program, String> {
     if !metadata.is_file() {
         return Err(says("is not a file"));
     }
-    if Executable::absolute(&path).is_err() {
-        return Err(says("is not a program that can be run"));
-    }
     let stamp = stamp_of(&metadata).map_err(|_| says("cannot be read"))?;
-    Ok(Program { path, stamp })
+    Ok((Program { path, stamp }, named))
 }
 
 /// The directory `below` the project at `root`, links followed; for the root itself, `root`.

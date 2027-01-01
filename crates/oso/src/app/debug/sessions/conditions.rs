@@ -95,8 +95,18 @@ impl Live {
     }
 }
 
-/// The failure that the program stands at with what it says of it, which Go prints only as the program goes on.
+/// The failure that the program stands at with what it says of it, which Go prints only as the program goes on, and
+/// Python as it ends.
 fn failure(stopped: &Stopped) -> Option<Reason> {
+    if stopped.why == Why::Uncaught {
+        let class = stopped.words.as_ref()?;
+        let said = match &stopped.kind {
+            Some(text) if text != class => format!("{class}: {text}"),
+            _ => class.clone(),
+        };
+        let said = oso_dap::limits::shown(&said, MAX_FAILURE);
+        return Some(Reason::Failure(words(stopped.why), said));
+    }
     let fails = matches!(stopped.why, Why::Panic | Why::Fatal);
     let said =
         (stopped.words.as_ref()).filter(|words| fails && Some(*words) != stopped.kind.as_ref())?;

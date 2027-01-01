@@ -4,23 +4,25 @@
 //!
 //! Must not depend on: the editor's state or a process, but for the one that `rust` runs.
 
+use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use oso_core::buffer::DiskState;
 use oso_core::editor::{BuiltFile, ClosedFile};
 use oso_dap::answer::{Frame, Frames};
-use oso_dap::ask::Launch;
+use oso_dap::ask::{Launch, NoSuchName, PythonTarget};
 use oso_dap::limits::FRAMES_MAX;
 use oso_dap::session::{Calls, Found, Gate, Speaks};
 use oso_platform::privacy::PrivateDir;
 use oso_platform::process::Executable;
 
 use super::chosen::{self, Chosen};
-use super::find;
+use super::find::{self, Adapter};
 use super::made::Sources;
 use super::place::{self, Place};
 use super::program::{self, Named, Program};
+use super::python::{PythonRun, Target};
 use super::rust::{self, Formatters};
 use super::settings;
 use super::sources;
@@ -39,6 +41,14 @@ const DELVE: Calls = Calls {
     argument: "--client-addr=unix:",
     dir: None,
 };
+
+/// What only debugpy reads, as text. Without the first a value that takes over 3 s to open lets the program's other
+/// threads run on while it seems to stand. The second breaks an expression off that a key asked for, after so many
+/// seconds, where Python can be.
+const DEBUGPY: [(&str, &str); 2] = [
+    ("PYDEVD_UNBLOCK_THREADS_ON_VARIABLES_TIMEOUT", "-1"),
+    ("PYDEVD_INTERRUPT_THREAD_TIMEOUT", "10"),
+];
 
 /// Said of a program that cargo put where none is debugged.
 const BUILT_OUTSIDE: &str = "Not debugged: cargo builds outside the project \
@@ -71,12 +81,55 @@ pub(super) struct Wanted {
     pub program: Option<String>,
     /// Where it runs, from the root.
     pub below: String,
-    /// Whether cargo builds it.
-    pub by_cargo: bool,
-    /// The directory of oso's that Go builds it in, if Go does.
-    pub place: Option<PathBuf>,
+    pub kind: Kind,
     /// The person's `[debug]`.
     pub settings: chosen::Settings,
+}
+
+/// What is known of a program before it is looked at.
+pub(super) enum Kind {
+    /// A file, which nothing else is known of.
+    Program,
+    /// Cargo builds it.
+    Cargo,
+    /// Go builds it, in this directory of oso's.
+    Go(PathBuf),
+    /// Python runs it.
+    Python(PythonRun),
+}
+
+impl Kind {
+    const fn adapter(&self) -> Adapter {
+        match self {
+            Self::Program | Self::Cargo => Adapter::Lldb,
+            Self::Go(_) => Adapter::Delve,
+            Self::Python(_) => Adapter::Debugpy,
+        }
+    }
+
+    /// Looks at the program `named`, for a project at `root`, `trusted` being the roots that the person trusts now.
+    fn look(&self, root: &Path, named: &str, trusted: &[PathBuf]) -> Result<Program, String> {
+        match self {
+            Self::Program => program::look(root, named),
+            Self::Cargo => program::look(root, named).map_err(|why| {
+                let outside = why.ends_with(program::OUTSIDE);
+                if outside { BUILT_OUTSIDE.into() } else { why }
+            }),
+            Self::Go(place) => program::look_at_built(place, named),
+            Self::Python(run) => {
+                find::python(root, trusted).and_then(|python| look_at_python_s(root, run, &python))
+            }
+        }
+    }
+}
+
+/// Looks at the file that `python` runs by `run` in the project at `root`. Which files a module is, Python alone knows,
+/// so for one it is Python itself that is looked at.
+fn look_at_python_s(root: &Path, run: &PythonRun, python: &Executable) -> Result<Program, String> {
+    match &run.target {
+        Target::File(file) => program::look_at_file(root, &run.below, file),
+        Target::Module(_) => program::look_at_interpreter(python.path()),
+    }
 }
 
 /// Looks at the program `wanted` of the project at `root`, reads the lines of `closed`, and looks at them and at
@@ -91,27 +144,20 @@ pub(super) fn look(
     files.extend(sources::read(root, closed));
     let mut directory = program::directory(root, &wanted.below);
     // Before the build: after it the program is known, and is there.
-    if let Some(place) = wanted.place.as_deref().filter(|_| wanted.program.is_none())
+    if let (Kind::Go(place), None) = (&wanted.kind, &wanted.program)
         && let Err(why) = place::make(place)
     {
         directory = Err(why);
     }
     let unused = match &directory {
-        Ok(directory) if wanted.by_cargo => settings::unused(root, directory),
+        Ok(directory) if matches!(wanted.kind, Kind::Cargo) => settings::unused(root, directory),
         _ => Vec::new(),
     };
+    let by = wanted.kind.adapter();
     Looked {
         start,
-        program: (wanted.program.as_deref()).map(|named| {
-            let looked = match &wanted.place {
-                Some(place) => program::look_at_built(place, named),
-                None => program::look(root, named),
-            };
-            looked.map_err(|why| {
-                let of_cargo = wanted.by_cargo && why.ends_with(program::OUTSIDE);
-                if of_cargo { BUILT_OUTSIDE.into() } else { why }
-            })
-        }),
+        program: (wanted.program.as_deref())
+            .map(|named| wanted.kind.look(root, named, &wanted.settings.trusted)),
         directory: directory.map(|_| ()),
         unused,
         files: (files.into_iter())
@@ -120,12 +166,8 @@ pub(super) fn look(
                 (file, state)
             })
             .collect(),
-        adapter: match wanted.place {
-            Some(_) => find::delve(root, &wanted.settings.debug.dlv),
-            None => find::adapter(root, &wanted.settings.debug.lldb_dap),
-        }
-        .map(|found| found.path().to_owned()),
-        chosen: wanted.settings.of(root, wanted.place.is_some()),
+        adapter: (by.find(root, &wanted.settings.debug)).map(|found| found.path().to_owned()),
+        chosen: wanted.settings.of(root, by),
         rust: None,
     }
 }
@@ -137,11 +179,11 @@ impl Looked {
         let Some(Ok(program)) = &self.program else {
             return;
         };
-        if wanted.place.is_some() {
+        if wanted.kind.adapter() != Adapter::Lldb {
             return;
         }
         let root = trust.path();
-        let runs_in = (wanted.by_cargo)
+        let runs_in = matches!(wanted.kind, Kind::Cargo)
             .then(|| program::directory(root, &wanted.below).ok())
             .flatten();
         self.rust = rust::place(root, runs_in.as_deref(), &program.path).map(|place| {
@@ -189,6 +231,45 @@ pub(super) enum By {
     },
     /// Go's, with the place that the program was built in.
     Delve(Place),
+    /// Python's, with what was typed, and the roots that the person trusted then.
+    Debugpy(PythonRun, Vec<PathBuf>),
+}
+
+/// What a program is written in, as far as oso does something else for it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Language {
+    Rust,
+    Go,
+    Python,
+    Other,
+}
+
+impl By {
+    pub(super) const fn language(&self) -> Language {
+        match self {
+            Self::Lldb { is_rust: true, .. } => Language::Rust,
+            Self::Lldb { .. } => Language::Other,
+            Self::Delve(_) => Language::Go,
+            Self::Debugpy(..) => Language::Python,
+        }
+    }
+
+    const fn adapter(&self) -> Adapter {
+        match self {
+            Self::Lldb { .. } => Adapter::Lldb,
+            Self::Delve(_) => Adapter::Delve,
+            Self::Debugpy(..) => Adapter::Debugpy,
+        }
+    }
+}
+
+/// What an adapter is started with for a program.
+struct Start {
+    launch: Launch,
+    args: Vec<OsString>,
+    inherit: Vec<String>,
+    set: Vec<(&'static str, &'static str)>,
+    speaks: Speaks,
 }
 
 /// What is looked at just before the adapter starts, on the session's thread. `by` says which adapter it is and
@@ -200,76 +281,135 @@ pub(super) fn gate(
     (adapter, by): (PathBuf, By),
     chosen: Chosen,
 ) -> Gate {
-    let (rust, place) = match by {
-        By::Lldb { rust, .. } => (rust, None),
-        By::Delve(place) => (None, Some(place)),
-    };
     Box::new(move || {
         let root = trust.path().to_owned();
         let state = oso_platform::privacy::state_dir()
             .ok_or("oso has no directory of its own for the debugger to run in")?;
         let cwd = directory(&state)?;
         let adapter = if chosen.own_adapter {
-            find::persons(
-                adapter,
-                &root,
-                if place.is_some() { "dlv" } else { "lldb-dap" },
-            )?
+            find::persons(adapter, &root, by.adapter().setting())?
         } else {
             Executable::absolute(adapter).map_err(|e| e.to_string())?
         };
-        let program = match &place {
-            Some(place) => program::look_at_built(place.path(), &named.program)?,
-            None => program::look(&root, &named.program)?,
-        };
-        if program != built {
-            return Err(format!(
-                "{} was written since it was looked at",
-                named.program
-            ));
-        }
         let runs_in = program::directory(&root, &named.below)?;
-        let start = if place.is_some() {
-            Launch::delve
-        } else {
-            Launch::lldb
+        let as_it_was = |now: &Program| {
+            let same = *now == built;
+            let why = || format!("{} was written since it was looked at", named.program);
+            same.then_some(()).ok_or_else(why)
         };
-        let mut launch = start(&program.path, &named.args, &runs_in)
-            .map_err(|_| "The program's path is not UTF-8".to_owned())?;
-        // Cargo gives it to what it runs, and tests often look for their files by it.
-        const PACKAGE: &str = "CARGO_MANIFEST_DIR";
-        let package = named.package.as_ref().and_then(|package| package.to_str());
-        launch = chosen.applied(launch, package.map(|_| PACKAGE), |name| {
-            std::env::var_os(name)
-        });
-        if let Some(package) = package {
-            launch = launch.with_variable(PACKAGE, package);
-        }
-        let mut set = Vec::new();
-        if let Some(rust) = rust {
-            // Looked at again, as without oso's own a wrong variant could be shown.
-            let enums = rust::enums(&state)?;
-            launch = (launch.with_rust(&rust.etc, &enums))
-                .map_err(|_| "The debugger cannot be told the formatters' path".to_owned())?;
-            set.push(NO_FILES);
-        }
-        let (args, speaks) = match place {
-            Some(_) => (vec!["dap".into()], Speaks::Calls(DELVE)),
-            None => (Vec::new(), Speaks::Streams),
+        let start = match &by {
+            By::Lldb { rust, .. } => {
+                let program = program::look(&root, &named.program)?;
+                as_it_was(&program)?;
+                by_lldb(&program, &named, &runs_in, (rust.as_ref(), &state), &chosen)?
+            }
+            By::Delve(place) => {
+                let program = program::look_at_built(place.path(), &named.program)?;
+                as_it_was(&program)?;
+                let launch = Launch::delve(&program.path, &named.args, &runs_in);
+                Start {
+                    launch: with_chosen(launch.map_err(no_name)?, &named, &chosen),
+                    args: vec!["dap".into()],
+                    inherit: inherited(),
+                    set: Vec::new(),
+                    speaks: Speaks::Calls(DELVE),
+                }
+            }
+            By::Debugpy(run, trusted) => {
+                let python = find::python(&root, trusted)?;
+                let program = look_at_python_s(&root, run, &python)?;
+                as_it_was(&program)?;
+                by_debugpy(&program, run, (&python, &runs_in), &chosen)?
+            }
         };
         // Last, as near to the start as can be.
         trust.check()?;
+        let after = match by {
+            By::Delve(place) => Some(place),
+            By::Lldb { .. } | By::Debugpy(..) => None,
+        };
         Ok(Found {
             adapter,
-            args,
+            args: start.args,
             cwd,
             root,
-            inherit: VARIABLES.map(str::to_owned).into(),
-            set,
-            speaks,
-            launch,
-            after: place.map(|place| -> Box<dyn FnOnce() + Send> { Box::new(|| place.remove()) }),
+            inherit: start.inherit,
+            set: start.set,
+            speaks: start.speaks,
+            launch: start.launch,
+            after: after.map(|place| -> Box<dyn FnOnce() + Send> { Box::new(|| place.remove()) }),
         })
+    })
+}
+
+fn inherited() -> Vec<String> {
+    VARIABLES.map(str::to_owned).into()
+}
+
+fn no_name(_: NoSuchName) -> String {
+    "The program's path is not UTF-8".to_owned()
+}
+
+/// `launch` with the variables that the program `named` gets by it.
+fn with_chosen(launch: Launch, named: &Named, chosen: &Chosen) -> Launch {
+    // Cargo gives it to what it runs, and tests often look for their files by it.
+    const PACKAGE: &str = "CARGO_MANIFEST_DIR";
+    let package = named.package.as_ref().and_then(|package| package.to_str());
+    let launch = chosen.applied(launch, package.map(|_| PACKAGE), |name| {
+        std::env::var_os(name)
+    });
+    match package {
+        Some(package) => launch.with_variable(PACKAGE, package),
+        None => launch,
+    }
+}
+
+/// The start of `program` by `lldb-dap`, `rust` being what shows its values, with oso's own directory `state`.
+fn by_lldb(
+    program: &Program,
+    named: &Named,
+    runs_in: &Path,
+    (rust, state): (Option<&Formatters>, &Path),
+    chosen: &Chosen,
+) -> Result<Start, String> {
+    let launch = Launch::lldb(&program.path, &named.args, runs_in).map_err(no_name)?;
+    let mut launch = with_chosen(launch, named, chosen);
+    let mut set = Vec::new();
+    if let Some(rust) = rust {
+        // Looked at again, as without oso's own a wrong variant could be shown.
+        let enums = rust::enums(state)?;
+        launch = (launch.with_rust(&rust.etc, &enums))
+            .map_err(|_| "The debugger cannot be told the formatters' path".to_owned())?;
+        set.push(NO_FILES);
+    }
+    Ok(Start {
+        launch,
+        args: Vec::new(),
+        inherit: inherited(),
+        set,
+        speaks: Speaks::Streams,
+    })
+}
+
+/// The start of what `run` says by debugpy, `program` being its file, with the project's `python`. The variables that
+/// the person named go to the adapter, whose environment the program gets.
+fn by_debugpy(
+    program: &Program,
+    run: &PythonRun,
+    (python, runs_in): (&Executable, &Path),
+    chosen: &Chosen,
+) -> Result<Start, String> {
+    let target = match &run.target {
+        Target::File(_) => PythonTarget::File(&program.path),
+        Target::Module(name) => PythonTarget::Module(name),
+    };
+    let launch = Launch::debugpy((python.path(), &run.flags), target, &run.args, runs_in);
+    Ok(Start {
+        launch: launch.map_err(no_name)?,
+        args: Vec::new(),
+        inherit: chosen.inherited(|name| std::env::var_os(name)),
+        set: DEBUGPY.into(),
+        speaks: Speaks::Streams,
     })
 }
 

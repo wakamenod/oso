@@ -5,13 +5,15 @@
 //!
 //! - It looks at the disk for a worktree's main repository, so it is asked off the UI thread.
 //! - Variables are kept by name. Their values are read just before the start, go to the adapter in the
-//!   message that starts the program, and are in no `Debug` output, no log and no words of oso's.
+//!   message that starts the program, and are in no `Debug` output, no log and no words of oso's. A Python program
+//!   gets them with its adapter's environment instead, and no message has them.
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use oso_dap::ask::Launch;
 
+use super::find::Adapter;
 use crate::app::runs::own_entry;
 use crate::config::{DebugSettings, OwnAdapter};
 
@@ -38,19 +40,14 @@ pub(super) struct Chosen {
 
 impl Settings {
     /// What is chosen for the programs of the project at `root`: its own entry, or its main repository's.
-    /// `go` is whether it is a Go one.
-    pub(super) fn of(&self, root: &Path, go: bool) -> Chosen {
+    /// `by` is what debugs it.
+    pub(super) fn of(&self, root: &Path, by: Adapter) -> Chosen {
         let projects = &self.debug.projects;
         let project = own_entry(projects, |project| &project.root, root, &self.trusted);
-        let adapter = if go {
-            &self.debug.dlv
-        } else {
-            &self.debug.lldb_dap
-        };
         Chosen {
-            own_adapter: *adapter != OwnAdapter::Found,
+            own_adapter: *by.own(&self.debug) != OwnAdapter::Found,
             env: project.map_or_else(Vec::new, |project| project.env.clone()),
-            real_types: !go && project.is_some_and(|project| project.real_types),
+            real_types: by == Adapter::Lldb && project.is_some_and(|project| project.real_types),
         }
     }
 }
@@ -83,6 +80,12 @@ impl Chosen {
             said.push(REAL_TYPES.to_owned());
         }
         said
+    }
+
+    /// The names of those that a program gets with its adapter's environment, `of` being oso's variables.
+    pub(super) fn inherited(&self, of: impl Fn(&str) -> Option<OsString>) -> Vec<String> {
+        let is_text = |name: &&String| of(name).is_some_and(|value| value.to_str().is_some());
+        self.env.iter().filter(is_text).cloned().collect()
     }
 
     /// `launch` as it is chosen, before any variable of oso's own is added: `of` are oso's variables, and

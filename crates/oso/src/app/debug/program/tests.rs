@@ -50,6 +50,24 @@ fn only_a_program_under_the_root_is_taken() {
     ] {
         assert_eq!(look(&root, named), Err(format!("{named} {why}")));
     }
+    // What an interpreter runs need not be one, and stands from where it runs.
+    fs::write(root.join("sub/main.py"), "").unwrap();
+    let main = look_at_file(&root, "sub", "main.py").unwrap();
+    assert_eq!(main.path, root.join("sub/main.py"));
+    assert_eq!(look_at_file(&root, "", "sub/main.py"), Ok(main));
+    for (file, why) in [
+        ("../../other", "is outside the project"),
+        ("main.py", "is not there"),
+        (".", "is not a file"),
+    ] {
+        let below = if file == "main.py" { "" } else { "sub" };
+        assert_eq!(
+            look_at_file(&root, below, file),
+            Err(format!("{file} {why}"))
+        );
+    }
+    assert!(look_at_interpreter(&root.join("shop")).is_ok());
+    assert!(look_at_interpreter(&root.join("gone")).is_err());
     symlink("sub", root.join("near-sub")).unwrap();
     symlink("..", root.join("up")).unwrap();
     assert_eq!(directory(&root, ""), Ok(root.clone()));

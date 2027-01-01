@@ -333,6 +333,7 @@ pub(super) fn words(why: Why) -> &'static str {
         Why::Panic => "a panic",
         Why::Fatal => "a fatal error",
         Why::Thrown => "an exception is thrown",
+        Why::Uncaught => "an exception that nothing catches",
         Why::Other => "the debugger does not say why",
     }
 }

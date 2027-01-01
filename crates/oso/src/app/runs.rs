@@ -327,6 +327,9 @@ impl App {
 
     /// Stops the run of `asked`'s root, and runs `asked` once it has ended.
     fn replace_run(&mut self, asked: Asked) {
+        if let Some(start) = asked.only_files() {
+            return self.debug_files_saved(start);
+        }
         let Some(run) = self.run_of(&asked.root) else {
             return self.start_compile(asked);
         };

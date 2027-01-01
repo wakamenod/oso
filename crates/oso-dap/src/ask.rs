@@ -10,6 +10,9 @@
 //! - **Delve reads more into a text than LLDB does:** in a look too it calls a function of the program if the text
 //!   says so, and one that begins with its own name is a command to it. So a Go program's texts are looked at
 //!   before they go (`By::refuses`).
+//! - **Debugpy works every text out as Python**, in a look too. So a look in a Python program is a way of names, fields
+//!   and indexes (`python_way`) and nothing else. That can still run code of the program: a property, or how a class
+//!   shows itself, as with every debugger of Python's (ADR 0371).
 //! - Nothing else here changes the program or is a command for the debugger, but for the settings that
 //!   [`Launch::lldb`] makes and the formatters that [`Launch::with_rust`] loads. A caller adds no other.
 
@@ -17,6 +20,8 @@ use std::path::Path;
 use std::sync::Arc;
 
 use serde_json::{Value, json};
+
+mod python_way;
 
 use crate::limits::{BREAKPOINTS_MAX, EXPRESSION_BYTES_MAX, FRAMES_MAX, VARIABLES_MAX};
 
@@ -161,6 +166,15 @@ pub struct Launch(Value, By);
 pub(crate) enum By {
     Lldb,
     Delve,
+    Debugpy,
+}
+
+/// What Python runs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PythonTarget<'a> {
+    File(&'a Path),
+    /// A module by its dotted name.
+    Module(&'a str),
 }
 
 /// Said of a text that delve could run the program's code for, or take as a command of its own.
@@ -170,8 +184,13 @@ const COMMAND: &str = "this debugger would take it as a command of its own";
 impl By {
     /// Why `text` is not to go to this adapter in the way `how`, for a person; `None` if it may.
     pub(crate) fn refuses(self, text: &Expression, how: How) -> Option<&'static str> {
-        if self == Self::Lldb {
-            return None;
+        match self {
+            Self::Lldb => return None,
+            Self::Debugpy => {
+                let good = how == How::WorkOut || python_way::is_way(text.as_str());
+                return (!good).then_some(RUNS);
+            }
+            Self::Delve => {}
         }
         let first = text.as_str().split(char::is_whitespace).next();
         match how {
@@ -225,6 +244,34 @@ impl Launch {
             "env": {},
         });
         Ok(Self(start, By::Delve))
+    }
+
+    /// For `debugpy-adapter`: `target` run by `python`, whose own words are `flags`, with `args`, in the directory
+    /// `cwd`. What the program prints comes as messages. Programs that it starts run as ever, not debugged, as oso
+    /// takes no further session. The program gets the adapter's environment and nothing by this message.
+    ///
+    /// # Errors
+    ///
+    /// [`NoSuchName`] if a path is not absolute UTF-8.
+    pub fn debugpy(
+        (python, flags): (&Path, &[String]),
+        target: PythonTarget<'_>,
+        args: &[String],
+        cwd: &Path,
+    ) -> Result<Self, NoSuchName> {
+        let mut start = json!({
+            "python": [name(python)?],
+            "pythonArgs": flags,
+            "args": args,
+            "cwd": name(cwd)?,
+            "console": "internalConsole",
+            "subProcess": false,
+        });
+        match target {
+            PythonTarget::File(file) => start["program"] = json!(name(file)?),
+            PythonTarget::Module(module) => start["module"] = json!(module),
+        }
+        Ok(Self(start, By::Debugpy))
     }
 
     pub(crate) fn by(&self) -> By {

@@ -43,6 +43,7 @@ fn a_program_gets_the_named_variables_that_oso_has_and_no_value_is_said() {
         ]
     );
     assert!(!format!("{env:?}{:?}", said).contains("secret"));
+    assert_eq!(env.inherited(of), ["URL"]);
     // One that oso sets itself is oso's.
     assert!(env.applied(plain(), Some("URL"), of) == plain());
 }
@@ -72,6 +73,7 @@ fn a_project_s_entry_is_for_that_project_alone() {
         debug: DebugSettings {
             lldb_dap: OwnAdapter::At("/opt/lldb-dap".into()),
             dlv: OwnAdapter::Found,
+            debugpy: OwnAdapter::Found,
             projects: vec![DebugProject {
                 root: dir.join("shop").to_str().unwrap().into(),
                 env: vec!["URL".into()],
@@ -85,15 +87,15 @@ fn a_project_s_entry_is_for_that_project_alone() {
         own_adapter,
         ..chosen(&["URL"], true)
     };
-    assert_eq!(settings.of(&dir.join("shop"), false), shop);
+    assert_eq!(settings.of(&dir.join("shop"), Adapter::Lldb), shop);
     let other = Chosen {
         own_adapter,
         ..Chosen::default()
     };
-    assert_eq!(settings.of(&dir.join("other"), false), other);
+    assert_eq!(settings.of(&dir.join("other"), Adapter::Lldb), other);
     // A Go program has its own adapter, which looks for no real types.
     assert_eq!(
-        settings.of(&dir.join("shop"), true),
+        settings.of(&dir.join("shop"), Adapter::Delve),
         chosen(&["URL"], false)
     );
     fs::remove_dir_all(&dir).unwrap();
