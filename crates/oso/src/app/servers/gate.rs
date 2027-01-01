@@ -17,7 +17,7 @@ use oso_lsp::server::{Found, Gate, Start};
 use super::{data, find};
 use crate::app::flutter;
 use crate::app::flutter::near::Near;
-use crate::config::{LspEntry, Needs};
+use crate::config::{LspEntry, Needs, Withheld};
 use crate::git::TrustedRoot;
 
 /// The variable that names a Python environment.
@@ -44,6 +44,8 @@ pub(super) fn start_of(
         trigger_file: visited.map(str::to_owned),
         shows_classes: entry.shows_classes,
         snippets: entry.snippets,
+        root_alone: entry.root_alone,
+        finds_no_programs: entry.withholds.is_some(),
         imports_by: entry.imports_by,
         needs: entry.needs.map(|needs| needs.of),
         leaves_out: entry.leaves_out.clone(),
@@ -70,7 +72,7 @@ pub(super) fn gate(
         xcode: entry.xcode,
     };
     let in_sdk = entry.in_sdk.clone();
-    let needs = entry.needs;
+    let (needs, withholds, fixed) = (entry.needs, entry.withholds, entry.set);
     // The person's own choice of it stands.
     let main_venv = entry.main_venv && !entry.env.iter().any(|name| name == VIRTUAL_ENV);
     let asks_dune = entry.asks_dune && !entry.env.iter().any(|name| name == DUNE_ROOT);
@@ -105,6 +107,7 @@ pub(super) fn gate(
                 .join("; ")
         })?;
         let lacks = lacking(needs, executable.path(), &root)?;
+        may_be_kept_from(withholds, executable.path())?;
         let (options, mut missing) =
             find::helpers(helpers, options.as_ref(), |name| find::on_path(name, &root));
         missing.extend(find::no_flags(flags_from, &root));
@@ -113,7 +116,9 @@ pub(super) fn gate(
             missing.extend(find::unserved(&near.directory(&root), &root));
         }
         missing.retain(|line| said.first(&root, line));
-        let set = told(main_venv, asks_dune, (&root, &near), &mut notes);
+        let mut set = told(main_venv, asks_dune, (&root, &near), &mut notes);
+        set.extend((fixed.iter()).map(|&(name, value)| (name.to_owned(), value.into())));
+        notes.extend(withholds.map(|withheld| withheld.note.to_owned()));
         // Last, so that nothing is made for a server that does not start.
         let (mut lock, mut first_import) = (None, None);
         if let Some(wanted) = wanted {
@@ -161,6 +166,25 @@ fn told(
         set.push((DUNE_ROOT.into(), own.into()));
     }
     set
+}
+
+/// Whether the server at `program` can be kept from what `withheld` names: `Err` says why not, for the person. Not on
+/// Windows, nor through a program that stands in for it ([`find::stand_in`]).
+fn may_be_kept_from(withheld: Option<Withheld>, program: &Path) -> Result<(), String> {
+    let Some(withheld) = withheld else {
+        return Ok(());
+    };
+    if cfg!(windows) {
+        return Err(withheld.on_windows.to_owned());
+    }
+    match find::stand_in(program) {
+        Some(what) => Err(format!(
+            "{} {what}, {}",
+            program.display(),
+            withheld.by_a_stand_in
+        )),
+        None => Ok(()),
+    }
 }
 
 /// What the server at `program` goes without where the program `needs` names is not installed, for

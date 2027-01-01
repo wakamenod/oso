@@ -60,6 +60,8 @@ fn start_of(dir: &std::path::Path, script: &Value) -> Start {
         snippets: false,
         trigger_file: None,
         shows_classes: None,
+        root_alone: false,
+        finds_no_programs: false,
         imports_by: None,
         needs: None,
         leaves_out: Vec::new(),
@@ -805,6 +807,41 @@ fn a_run_has_the_variables_its_gate_gives() {
         seen.logged("stderr: given /made/up/.venv /made/up")
     });
     seen.server.shut_down();
+}
+
+/// A server that `Start` keeps from programs finds none by its name, and any other does (ADR 0387).
+#[cfg(unix)]
+#[test]
+fn a_run_that_finds_no_programs_runs_none_by_its_name() {
+    for finds_none in [false, true] {
+        let shell = format!(
+            "env >/dev/null 2>&1 && found=yes; echo \"found ${{found:-no}} $KEPT\" >&2; exec '{}' script.json",
+            env!("CARGO_BIN_EXE_fake-lsp-server"),
+        );
+        let gate: Gate = Box::new(move || {
+            Ok(Found {
+                lock: None,
+                executable: Executable::absolute("/bin/sh").unwrap(),
+                args: vec!["-c".into(), shell.clone().into()],
+                set: vec![("KEPT".into(), "kept".into())],
+                notes: Vec::new(),
+                options: None,
+                said: Vec::new(),
+                first_import: None,
+                lacks: None,
+            })
+        });
+        let name = format!("no-programs-{finds_none}");
+        let script = script(json!([]), json!([]));
+        let mut seen = started_as(&name, &script, gate, |start| {
+            start.finds_no_programs = finds_none;
+        });
+        let wanted = if finds_none { "no" } else { "yes" };
+        seen.until(LIMIT, |seen| {
+            seen.logged(&format!("stderr: found {wanted} kept"))
+        });
+        seen.server.shut_down();
+    }
 }
 
 /// FNV-1a, 64 bits, as the fake server hashes its copy.
@@ -1773,12 +1810,13 @@ fn reports_outside_the_project_or_for_secrets_are_dropped_and_a_kept_one_follows
             report(&sibling),
             report(&through),
             report(&inside(".env")),
+            report(&inside("prod.tfvars")),
             report(&inside("later.rs")),
         ]}),
     );
     let mut seen = started("diagnosed-dropped", &script, open());
     seen.until(LIMIT, |seen| {
-        seen.logged("dropped 4 diagnostics reports") && !seen.diagnosed.is_empty()
+        seen.logged("dropped 5 diagnostics reports") && !seen.diagnosed.is_empty()
     });
     let later = oso_lsp::uri::to_path(&inside("later.rs")).unwrap();
     let file = |seen: &mut Seen| match seen.diagnosed.pop() {
@@ -1812,7 +1850,7 @@ fn reports_outside_the_project_or_for_secrets_are_dropped_and_a_kept_one_follows
     seen.until(LIMIT, |seen| !seen.diagnosed.is_empty());
     assert_eq!(file(&mut seen), (later, 1), "a file's again once closed");
     assert!(
-        !seen.log.iter().any(|line| line.contains(".env")),
+        !(seen.log.iter()).any(|line| line.contains(".env") || line.contains("tfvars")),
         "never named"
     );
     seen.server.shut_down();

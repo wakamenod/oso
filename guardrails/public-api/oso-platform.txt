@@ -653,6 +653,7 @@ pub fn oso_platform::process::open_link_unlogged(&str, core::option::Option<&std
 pub fn oso_platform::process::open_loopback_link(u16, &str, core::option::Option<&std::path::Path>) -> std::io::error::Result<oso_platform::process::Child>
 pub fn oso_platform::process::path_from(&std::path::Path, core::option::Option<&std::path::Path>) -> std::io::error::Result<std::ffi::os_str::OsString>
 pub fn oso_platform::process::spawn(&oso_platform::process::Spawn<'_>) -> std::io::error::Result<oso_platform::process::Child>
+pub fn oso_platform::process::spawn_finding_no_programs(&oso_platform::process::Spawn<'_>) -> std::io::error::Result<oso_platform::process::Child>
 pub fn oso_platform::process::start_and_group(u32) -> std::io::error::Result<core::option::Option<(std::time::SystemTime, u32)>>
 pub fn oso_platform::process::start_time(u32) -> std::io::error::Result<core::option::Option<std::time::SystemTime>>
 pub fn oso_platform::process::take_termination() -> std::io::error::Result<oso_platform::process::Termination>

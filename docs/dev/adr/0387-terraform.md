@@ -1,6 +1,6 @@
 # 0387. Terraform
 
-- Status: Accepted (the author, 2027-01-01). Steps 1 and 2 are built.
+- Status: Accepted (the author, 2027-01-01). Steps 1 to 3 are built.
 - Date: 2027-01-01
 
 ## Context
@@ -40,6 +40,27 @@ large policy in a heredoc would take far more memory than its text. Nothing was 
 - **The `=` of arguments below each other are not lined up;** that is left to `terraform fmt`.
 - **Tried on the same public code:** 5 of 24,076 lines move, all closers of brackets that were opened on one line and are closed on two. A second run moves none.
 - `oso_core::indent::terraform` joins the public API.
+
+### The server, as built (step 3, 2027-01-01)
+
+`terraform-ls` 0.39.1 (MPL-2.0) was tried with `terraform` 1.17.3 and one small provider, in a sandbox with no network.
+
+- **It is worth having:** hover, definitions, references, completion of blocks, types, arguments and a module's inputs, and errors as one types.
+- **What speaks against it came from the `terraform` it starts,** as soon as a file was open:
+  - It asked the project's remote backend for the state. With a real backend that takes the person's credentials.
+  - It started the project's provider, and tried to look a name up, which `CHECKPOINT_DISABLE=1` stopped.
+  - It printed the lines of a broken `.tfvars`, values included, and the server logged them.
+- **So it gets none** (the author, 2027-01-01). `process::spawn_finding_no_programs` starts it with a `PATH` that is one fixed directory, `/var/empty`, which is empty or not there; a caller still cannot give a `PATH` ([ADR 0047](0047-process-spawning-and-restart-handoff.md)). On Windows a program is
+  also found in the current directory and the system's own ones, so the server does not start there unless the setting below is on.
+  A version manager's shim does not start it either, as it may make a `PATH` of its own: mise's, by its source, adds folders of the configured tools. oso takes a script, or a link to a program of
+  another name, for one, and says to name the program itself.
+  In the trial without `terraform` the server then started nothing and logged no value. It still knew the small provider, and gave no false error for one it could not know.
+- **`runs_terraform = true`** under `[lsp.servers.terraform-ls]`, in the person's configuration alone, gives it `terraform`. `CHECKPOINT_DISABLE=1` is set either way.
+- **It reads `.tfvars` files by itself,** and gave places in them, never a value. oso sends it none, shows such a place without its line, and drops what it reports of them, as for every server.
+- **It is told the root alone.** It warns the person of a list of folders at each start, as oso does not say that it follows folders. Told the root alone it gave no warning.
+- **Tried inside oso too** (2027-01-01), hidden and in a sandbox, without `terraform`: hover, a definition in another file, a block filled in as a snippet, an error as one types, gone after the mend, and references, one of them in a `.tfvars` and shown without its line. It started no program and tried to write nothing. With a broken `.tfvars` no value of it came to `*LSP*`.
+- Not known: which providers it brings, and how it does with OpenTofu.
+- `process::spawn_finding_no_programs`, `Start::root_alone`, `Start::finds_no_programs` and `Initialize::root_alone` join the public API.
 
 ## Consequences
 

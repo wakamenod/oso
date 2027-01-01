@@ -154,6 +154,8 @@ fn rows_read_open_buffers_and_files_once_and_nothing_of_a_secret_one() {
     let scratch = Scratch::new("build");
     let a = scratch.file("src/a.rs", "fn a() {}\n    fn b() {}\nfn c() {}\n");
     let secret = scratch.file(".env", "TOKEN=1\n");
+    // terraform-ls gives places in these by itself (ADR 0387).
+    let values = scratch.file("prod.tfvars", "password = \"x\"\n");
     let (editor, buffer) = editor();
     let mut texts_by_buffer = HashMap::new();
     texts_by_buffer.insert(buffer, Rope::from("one\n  two\n"));
@@ -161,6 +163,7 @@ fn rows_read_open_buffers_and_files_once_and_nothing_of_a_secret_one() {
         file(&a, 2),
         open(scratch.0.join("src/open.rs"), buffer, 6, false),
         file(&secret, 1),
+        file(&values, 1),
         file(&a, 3),
         open(scratch.0.join("src/held.rs"), buffer, 0, true),
     ];
@@ -173,6 +176,7 @@ fn rows_read_open_buffers_and_files_once_and_nothing_of_a_secret_one() {
             "src/a.rs:3: fn c() {}",
             "src/open.rs:2: two",
             ".env:1:",
+            "prod.tfvars:1:",
             "src/held.rs:1:"
         ]
     );

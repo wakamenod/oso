@@ -2530,6 +2530,17 @@ It is told of files changed on disk too. A command that a server declared is sen
 picks its action (Q5). `just-lsp.run_recipe` never is, whichever server declared it: oso asks the person, and
 then runs `just` itself.
 
+## Terraform's server, as amended
+
+Amended by [ADR 0387](0387-terraform.md) (the author, 2027-01-01), its step 3. The table (Which servers) gains a row:
+
+| Modes | Server | Found | Settings oso sends |
+|---|---|---|---|
+| Terraform | `terraform-ls` | `PATH` | none |
+
+It is started to find no program by its name, and so no `terraform`, unless `runs_terraform = true` stands under its table in the person's
+configuration. It is told the root alone, with no list of folders: it warns of that list at each start.
+
 ## Dockerfiles' server, and no completion in a `FROM`, as amended
 
 Amended by [ADR 0349](0349-makefile-dockerfile-and-justfile.md) (the author, 2026-12-25), its step 8. The

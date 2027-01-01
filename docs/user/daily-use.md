@@ -993,6 +993,27 @@ says so when the buffer has changes. Run these in a terminal instead: a recipe w
 given, one marked `[confirm]`, and one that asks for something as it runs. Taking the project's trust back
 ends a recipe that runs. `M-x lsp-format-buffer` formats with `just`.
 
+For Terraform's files, the server is `terraform-ls`, the one on `PATH`, never one from the project. oso does not
+install it. oso never sends it a `.tfvars` file, but it may read those of the project by itself.
+
+oso starts `terraform-ls` without `terraform`, so it knows only the providers it brings itself. On Windows, where oso cannot keep `terraform`
+from it, it does not start. Nor does it start through a version manager's shim, as mise's and asdf's, which may hand it a `terraform`: name the
+program itself by `command = ["/path/to/terraform-ls", "serve"]` (`mise which terraform-ls` and `asdf which terraform-ls` say where it is).
+`runs_terraform = true` gives it `terraform`, and with it the exact providers of your project:
+
+```toml
+[lsp.servers.terraform-ls]
+runs_terraform = true
+```
+
+Then, as soon as you open a file of a trusted project:
+
+- `terraform` contacts the project's remote backend with your credentials and reads the state, which may hold secrets.
+- The provider programs in the project's `.terraform/` are started.
+- A mistake in a `.tfvars` file puts that line, with its value, into `*LSP*`. Agents cannot read that buffer, but it is on your screen.
+
+A `terraform` that you name in the server's own `options` does the same. oso itself never runs `plan`, `apply`, `destroy`, `import` or `init`.
+
 For a `.dart` file, the server is the `dart` of the first SDK found: the one `[flutter] sdk` names;
 the project's fvm one, by the link `.fvm/flutter_sdk` that `fvm use` makes, in the package's
 directory or above it, or in the main repository for a worktree; the one `flutter` or `dart` on

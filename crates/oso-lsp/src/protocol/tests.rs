@@ -150,12 +150,8 @@ fn initialize_claims_only_what_the_steps_use() {
         trigger_file: Some("file:///w/oso/a.rs"),
         shows_classes: true,
         snippets: true,
+        root_alone: false,
     });
-    assert_eq!(params["rootUri"], "file:///w/oso");
-    assert_eq!(
-        params["workspaceFolders"],
-        json!([{"uri": "file:///w/oso", "name": "oso"}])
-    );
     assert_eq!(params["initializationOptions"], options);
     assert_eq!(
         params["capabilities"],
@@ -218,6 +214,7 @@ fn initialize_claims_only_what_the_steps_use() {
         trigger_file: None,
         shows_classes: false,
         snippets: false,
+        root_alone: false,
     });
     assert!(params.get("initializationOptions").is_none());
 }
@@ -238,6 +235,7 @@ fn the_first_settings_go_under_their_section_when_asked() {
             trigger_file,
             shows_classes: false,
             snippets: false,
+            root_alone: false,
         });
         assert_eq!(
             params["initializationOptions"],
@@ -497,6 +495,7 @@ fn a_client_that_shows_classes_says_so_beside_the_settings() {
         trigger_file: None,
         shows_classes: true,
         snippets: true,
+        root_alone: false,
     });
     assert_eq!(
         params["initializationOptions"],
@@ -523,4 +522,25 @@ fn a_servers_version_is_its_first_two_numbers() {
         assert_eq!(version(other.clone()), None, "{other}");
     }
     assert_eq!(server_version(&json!({"capabilities": {}})), None);
+}
+
+/// The root comes as `rootUri`, and as the one folder too, unless a server is told the root alone (ADR 0387).
+#[test]
+fn a_root_alone_comes_with_no_folders() {
+    for root_alone in [false, true] {
+        let params = initialize_params(&Initialize {
+            root_uri: "file:///p",
+            root_name: "p",
+            options: None,
+            under: None,
+            trigger_file: None,
+            shows_classes: false,
+            snippets: false,
+            root_alone,
+        });
+        assert_eq!(params["rootUri"], "file:///p");
+        let folders = json!([{"uri": "file:///p", "name": "p"}]);
+        let wanted = (!root_alone).then_some(&folders);
+        assert_eq!(params.get("workspaceFolders"), wanted);
+    }
 }

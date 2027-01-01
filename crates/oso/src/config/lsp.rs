@@ -24,11 +24,13 @@ mod builtin;
 mod hints;
 mod leave_out;
 mod parts;
+mod project_files;
+mod terraform;
 
 use builtin::{builtin, entry};
 #[cfg(test)]
 pub(super) use parts::ZSH_NAMES;
-pub use parts::{AlsoIn, InProject, InSdk, Keeps, Needs, Skips, WhenThere};
+pub use parts::{AlsoIn, InProject, InSdk, Keeps, Needs, Skips, WhenThere, Withheld};
 
 /// The most entries `[lsp.servers]` takes.
 pub(super) const MAX_SERVERS: usize = 64;
@@ -105,6 +107,12 @@ pub struct Entry {
     /// It is told that oso takes snippets (ADR 0379): a built-in entry whose server's were seen, or as
     /// the person's `snippets` says.
     pub snippets: bool,
+    /// It is told the root alone ([`oso_lsp::server::Start::root_alone`]).
+    pub root_alone: bool,
+    /// What oso keeps from it, if anything: it then finds no program by its name (ADR 0387).
+    pub withholds: Option<Withheld>,
+    /// Variables it gets with these values, whatever oso's own environment holds.
+    pub set: &'static [(&'static str, &'static str)],
     /// It stands beside its modes' own server (ADR 0347, step 6): it formats, and both report
     /// and offer code actions. Only a built-in entry has it.
     pub beside: bool,
@@ -227,6 +235,7 @@ struct Change {
     env: Option<Vec<String>>,
     options: Option<Value>,
     snippets: Option<bool>,
+    runs_terraform: Option<bool>,
     leaves_out: Vec<(Mode, Vec<String>)>,
 }
 
@@ -330,6 +339,9 @@ fn server(
             "env" => change.env = Some(env_names(value, &label, found)),
             "options" => change.options = options(value, &label, found),
             "snippets" => change.snippets = switch(value, &label, "snippets", found),
+            terraform::SETTING if name == terraform::NAME => {
+                change.runs_terraform = switch(value, &label, terraform::SETTING, found);
+            }
             "leave-out" => change.leaves_out = leave_out::leave_out(value, &label, found),
             other => unknown(found, key.span().start, other, &label),
         }
@@ -514,6 +526,9 @@ fn apply(mut entries: Vec<Entry>, changes: Vec<Change>, found: &mut Found) -> Ve
             oso_lsp::protocol::merge(base, options);
         }
         entry.snippets = change.snippets.unwrap_or(entry.snippets);
+        if change.runs_terraform == Some(true) {
+            entry.withholds = None;
+        }
         for (mode, codes) in change.leaves_out {
             // The person's list takes the place of oso's for that mode.
             entry.leaves_out.retain(|(of, _)| *of != mode);

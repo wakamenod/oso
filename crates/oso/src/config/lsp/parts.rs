@@ -119,3 +119,14 @@ impl Skips {
         }
     }
 }
+
+/// A program that a server would start, and oso keeps from it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Withheld {
+    /// What `*LSP*` says of it at each start.
+    pub note: &'static str,
+    /// Why the server does not start on Windows, where it cannot be kept from the program.
+    pub on_windows: &'static str,
+    /// Why it does not start through a program that stands in for it, after the words on which that is.
+    pub by_a_stand_in: &'static str,
+}
