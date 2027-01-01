@@ -26,6 +26,7 @@ impl Mode {
             | Self::Css
             | Self::Scss
             | Self::Terraform
+            | Self::Graphql
             | Self::Json
             | Self::Yaml
             | Self::JavaScript
@@ -160,9 +161,10 @@ impl Mode {
             Self::Markdown | Self::Plan => Some(indent::markdown),
             // ADR 0164.
             Self::Css => Some(indent::css),
-            // ADR 0386, ADR 0387.
+            // ADR 0386, ADR 0387, ADR 0388.
             Self::Scss => Some(indent::scss),
             Self::Terraform => Some(indent::terraform),
+            Self::Graphql => Some(indent::graphql),
             Self::Json => Some(indent::json),
             Self::Html => Some(indent::html),
             // ADR 0366.

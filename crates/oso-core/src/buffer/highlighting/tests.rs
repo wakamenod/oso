@@ -297,6 +297,7 @@ fn modes_with_a_grammar_can_be_highlighted_unless_secret() {
         (Mode::Dotenv, false),
         (Mode::Scss, true),
         (Mode::Terraform, true),
+        (Mode::Graphql, true),
         (Mode::Ocamllex, true),
         (Mode::Menhir, true),
         (Mode::ObjectiveC, true),

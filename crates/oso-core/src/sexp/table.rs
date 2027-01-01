@@ -65,6 +65,8 @@ pub enum Table {
     Scss,
     /// HCL (ADR 0387).
     Terraform,
+    /// GraphQL (ADR 0388).
+    Graphql,
     /// Makefiles (ADR 0349).
     Makefile,
     /// Dockerfiles (ADR 0349).
@@ -125,6 +127,7 @@ impl Table {
             Mode::Dotenv => Self::Dotenv,
             Mode::Scss => Self::Scss,
             Mode::Terraform => Self::Terraform,
+            Mode::Graphql => Self::Graphql,
             Mode::Makefile => Self::Makefile,
             Mode::Dockerfile => Self::Dockerfile,
             Mode::Just => Self::Just,

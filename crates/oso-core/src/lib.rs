@@ -28,6 +28,7 @@ pub mod dune;
 pub mod editor;
 pub mod editorconfig;
 pub mod frame;
+pub mod graphql;
 pub mod groovy;
 pub mod hcl;
 pub mod indent;

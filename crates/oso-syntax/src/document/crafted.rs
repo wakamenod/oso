@@ -177,6 +177,7 @@ fn languages() -> Vec<Language> {
             Language::Opam,
             Language::Scss,
             Language::Terraform,
+            Language::Graphql,
             Language::Ocamllex,
             Language::Menhir,
             Language::Vue,

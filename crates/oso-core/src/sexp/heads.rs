@@ -129,6 +129,7 @@ pub(super) fn head(table: Table, line: Line<'_>, json_indent: Option<usize>) -> 
         }
         Table::Lua => lua(text).then(|| level(indent)),
         Table::Terraform => braces(indent == 0 && crate::hcl::starts_block(text)),
+        Table::Graphql => braces(indent == 0 && crate::graphql::starts_definition(text)),
         Table::Css | Table::Scss => braces(!text.is_empty() && line.last == Some(b'{')),
         Table::Toml => toml(text).then(|| level(0)),
         // A section, as the outline has it: those of the file's own fields are none.

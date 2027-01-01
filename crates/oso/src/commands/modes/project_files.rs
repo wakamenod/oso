@@ -1,5 +1,5 @@
 //! The mode commands of a project's own files: what builds it, sets it up or says what it needs, as a `Makefile`, a
-//! `.env` or a Terraform file.
+//! `.env`, a Terraform file or a GraphQL schema.
 //!
 //! Must not depend on: winit, the GPU or `bindings`; a command sees only the
 //! host-owned state and does not know its keys.
@@ -49,6 +49,14 @@ pub const COMMANDS: &[Command] = &[
         args: ArgSpec::None,
         reach: Reach::Look,
         run: terraform_mode,
+        state: None,
+    },
+    Command {
+        name: "graphql-mode",
+        doc: "Set the current buffer's major mode to GraphQL, that of `.graphql`, `.graphqls` and `.gql` files.\n\nTypes, fields, arguments, variables, directives and values are coloured, and `M-g i` lists the definitions. The comment, pair, expression and defun commands know the language; `TAB` and `RET` indent.",
+        args: ArgSpec::None,
+        reach: Reach::Look,
+        run: graphql_mode,
         state: None,
     },
     Command {
@@ -107,4 +115,8 @@ fn dockerfile_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 
 fn just_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     set_mode(ctx, Mode::Just)
+}
+
+fn graphql_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    set_mode(ctx, Mode::Graphql)
 }

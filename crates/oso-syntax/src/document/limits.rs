@@ -53,6 +53,7 @@ pub(super) fn most_bytes(language: Language) -> usize {
         | Language::Opam
         | Language::Scss
         | Language::Terraform
+        | Language::Graphql
         | Language::Ocamllex
         | Language::Menhir
         | Language::Vue

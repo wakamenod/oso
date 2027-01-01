@@ -30,7 +30,7 @@ use oso_core::syntax::{Defun, Highlight, Splice};
 use moved::{Moved, map_definitions};
 
 use super::highlight::{Piece, lines};
-use super::{cabal, csv, dune, groovy, objc, opam, scss, sql, terraform, xml};
+use super::{cabal, csv, dune, graphql, groovy, objc, opam, scss, sql, terraform, xml};
 use crate::language::Language;
 use crate::paint::{Capture, paint};
 
@@ -114,6 +114,7 @@ pub(super) fn of(language: Language) -> Option<Lines> {
         Language::Opam => Some(reader::<opam::State>()),
         Language::Scss => Some(reader::<scss::State>()),
         Language::Terraform => Some(reader::<terraform::State>()),
+        Language::Graphql => Some(reader::<graphql::State>()),
         Language::ObjectiveC => Some(reader::<objc::State>()),
         Language::Csv(form) => Some(csv::lines_of(form)),
         _ => None,

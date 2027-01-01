@@ -169,6 +169,7 @@ pub oso_core::buffer::Mode::GitPrList
 pub oso_core::buffer::Mode::GitPrMessage
 pub oso_core::buffer::Mode::GitStatus
 pub oso_core::buffer::Mode::Go
+pub oso_core::buffer::Mode::Graphql
 pub oso_core::buffer::Mode::Groovy
 pub oso_core::buffer::Mode::Haskell
 pub oso_core::buffer::Mode::Help
@@ -6511,7 +6512,7 @@ pub fn oso_core::editor::Editor::mode_indent(&self, oso_core::buffer::Mode) -> o
 pub fn oso_core::editor::Editor::request_editorconfig(&mut self, oso_core::buffer::BufferId)
 pub fn oso_core::editor::Editor::set_buffer_mode(&mut self, oso_core::buffer::BufferId, oso_core::buffer::Mode) -> bool
 pub fn oso_core::editor::Editor::set_editorconfig(&mut self, oso_core::buffer::BufferId, core::option::Option<oso_core::editorconfig::Applied>)
-pub fn oso_core::editor::Editor::set_mode_indents(&mut self, [(oso_core::buffer::Mode, oso_core::indent::Settings, oso_core::indent::Origins); 44])
+pub fn oso_core::editor::Editor::set_mode_indents(&mut self, [(oso_core::buffer::Mode, oso_core::indent::Settings, oso_core::indent::Origins); 45])
 pub fn oso_core::editor::Editor::take_editorconfig_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::ProjectRequest>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::electric_indent(&self) -> bool
@@ -8912,6 +8913,60 @@ pub fn oso_core::frame::list_top(oso_core::frame::CellRect) -> usize
 pub fn oso_core::frame::match_cells(oso_core::frame::CellRect, &oso_core::window::Screen, &oso_core::display_map::DisplaySnapshot, &[core::ops::range::Range<usize>], &mut alloc::vec::Vec<oso_core::frame::CellRect>)
 pub fn oso_core::frame::other_cursor_cells(oso_core::frame::CellRect, &oso_core::window::Screen, &oso_core::display_map::DisplaySnapshot, &oso_core::selection::SelectionSet, &mut alloc::vec::Vec<oso_core::frame::CellRect>)
 pub fn oso_core::frame::region_cells(oso_core::frame::CellRect, &oso_core::window::Screen, &oso_core::display_map::DisplaySnapshot, &oso_core::selection::SelectionSet, &mut alloc::vec::Vec<oso_core::frame::CellRect>)
+pub mod oso_core::graphql
+pub enum oso_core::graphql::Token
+pub oso_core::graphql::Token::Argument
+pub oso_core::graphql::Token::Close(u32)
+pub oso_core::graphql::Token::Comment
+pub oso_core::graphql::Token::Constant
+pub oso_core::graphql::Token::Defined
+pub oso_core::graphql::Token::Definition
+pub oso_core::graphql::Token::Directive
+pub oso_core::graphql::Token::Field
+pub oso_core::graphql::Token::Fragment
+pub oso_core::graphql::Token::Keyword
+pub oso_core::graphql::Token::Number
+pub oso_core::graphql::Token::Open(u32)
+pub oso_core::graphql::Token::Sign
+pub oso_core::graphql::Token::String
+pub oso_core::graphql::Token::Type
+pub oso_core::graphql::Token::Variable
+impl core::clone::Clone for oso_core::graphql::Token
+pub fn oso_core::graphql::Token::clone(&self) -> oso_core::graphql::Token
+impl core::cmp::Eq for oso_core::graphql::Token
+impl core::cmp::PartialEq for oso_core::graphql::Token
+pub fn oso_core::graphql::Token::eq(&self, &oso_core::graphql::Token) -> bool
+impl core::fmt::Debug for oso_core::graphql::Token
+pub fn oso_core::graphql::Token::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::graphql::Token
+impl core::marker::StructuralPartialEq for oso_core::graphql::Token
+pub struct oso_core::graphql::Definition
+pub oso_core::graphql::Definition::name: core::ops::range::Range<usize>
+pub oso_core::graphql::Definition::range: core::ops::range::Range<usize>
+impl core::clone::Clone for oso_core::graphql::Definition
+pub fn oso_core::graphql::Definition::clone(&self) -> oso_core::graphql::Definition
+impl core::cmp::Eq for oso_core::graphql::Definition
+impl core::cmp::PartialEq for oso_core::graphql::Definition
+pub fn oso_core::graphql::Definition::eq(&self, &oso_core::graphql::Definition) -> bool
+impl core::fmt::Debug for oso_core::graphql::Definition
+pub fn oso_core::graphql::Definition::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::graphql::Definition
+pub struct oso_core::graphql::State
+impl oso_core::graphql::State
+pub fn oso_core::graphql::State::read(&mut self, &str, impl core::ops::function::FnMut(core::ops::range::Range<usize>, oso_core::graphql::Token))
+impl oso_core::graphql::State
+pub fn oso_core::graphql::State::read_definitions(&mut self, (usize, &str), &mut alloc::vec::Vec<oso_core::graphql::Definition>, impl core::ops::function::FnMut(oso_core::graphql::Definition))
+impl core::clone::Clone for oso_core::graphql::State
+pub fn oso_core::graphql::State::clone(&self) -> oso_core::graphql::State
+impl core::cmp::Eq for oso_core::graphql::State
+impl core::cmp::PartialEq for oso_core::graphql::State
+pub fn oso_core::graphql::State::eq(&self, &oso_core::graphql::State) -> bool
+impl core::default::Default for oso_core::graphql::State
+pub fn oso_core::graphql::State::default() -> oso_core::graphql::State
+impl core::fmt::Debug for oso_core::graphql::State
+pub fn oso_core::graphql::State::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::graphql::State
+impl core::marker::StructuralPartialEq for oso_core::graphql::State
 pub mod oso_core::groovy
 pub enum oso_core::groovy::Kind
 pub oso_core::groovy::Kind::Block
@@ -9171,6 +9226,7 @@ pub fn oso_core::indent::dockerfile(&oso_core::rope::Rope, oso_core::indent::Set
 pub fn oso_core::indent::dune(&oso_core::rope::Rope, oso_core::indent::Settings, &[oso_core::indent::Line], &mut oso_core::indent::Budget) -> alloc::vec::Vec<oso_core::indent::Answer>
 pub fn oso_core::indent::fundamental(&oso_core::rope::Rope, oso_core::indent::Settings, &[oso_core::indent::Line], &mut oso_core::indent::Budget) -> alloc::vec::Vec<oso_core::indent::Answer>
 pub fn oso_core::indent::go(&oso_core::rope::Rope, oso_core::indent::Settings, &[oso_core::indent::Line], &mut oso_core::indent::Budget) -> alloc::vec::Vec<oso_core::indent::Answer>
+pub fn oso_core::indent::graphql(&oso_core::rope::Rope, oso_core::indent::Settings, &[oso_core::indent::Line], &mut oso_core::indent::Budget) -> alloc::vec::Vec<oso_core::indent::Answer>
 pub fn oso_core::indent::groovy(&oso_core::rope::Rope, oso_core::indent::Settings, &[oso_core::indent::Line], &mut oso_core::indent::Budget) -> alloc::vec::Vec<oso_core::indent::Answer>
 pub fn oso_core::indent::haskell(&oso_core::rope::Rope, oso_core::indent::Settings, &[oso_core::indent::Line], &mut oso_core::indent::Budget) -> alloc::vec::Vec<oso_core::indent::Answer>
 pub fn oso_core::indent::html(&oso_core::rope::Rope, oso_core::indent::Settings, &[oso_core::indent::Line], &mut oso_core::indent::Budget) -> alloc::vec::Vec<oso_core::indent::Answer>
@@ -11845,6 +11901,7 @@ pub oso_core::sexp::Table::Dotenv
 pub oso_core::sexp::Table::Dune
 pub oso_core::sexp::Table::Fundamental
 pub oso_core::sexp::Table::Go
+pub oso_core::sexp::Table::Graphql
 pub oso_core::sexp::Table::Groovy
 pub oso_core::sexp::Table::Haskell
 pub oso_core::sexp::Table::Html

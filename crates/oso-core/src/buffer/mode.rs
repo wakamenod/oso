@@ -94,6 +94,8 @@ pub enum Mode {
     Scss,
     /// Terraform's files, and others in HCL (ADR 0387).
     Terraform,
+    /// GraphQL, schemas and operations (ADR 0388).
+    Graphql,
     /// A lexer for ocamllex, `.mll` (ADR 0378, step 7).
     Ocamllex,
     /// A parser for menhir or ocamlyacc, `.mly` (ADR 0378, step 7).
@@ -344,6 +346,7 @@ impl Mode {
             Self::Dotenv => "Dotenv",
             Self::Scss => "SCSS",
             Self::Terraform => "Terraform",
+            Self::Graphql => "GraphQL",
             Self::Ocamllex => "ocamllex",
             Self::Menhir => "Menhir",
             Self::Makefile => "Makefile",
@@ -755,8 +758,11 @@ mod tests {
     }
 
     #[test]
-    fn terraforms_files_have_their_mode() {
+    fn terraforms_files_and_graphqls_have_their_mode() {
         for (path, mode) in [
+            ("/p/schema.graphql", Mode::Graphql),
+            ("/p/a.gql", Mode::Graphql),
+            ("/p/a.graphqls", Mode::Graphql),
             ("/p/main.tf", Mode::Terraform),
             ("/p/MAIN.TF", Mode::Terraform),
             ("/p/main.tofu", Mode::Terraform),
@@ -768,6 +774,7 @@ mod tests {
         ] {
             assert_eq!(Mode::for_path(Path::new(path)), mode, "{path}");
         }
+        assert_eq!(Mode::Graphql.name(), "GraphQL");
         assert_eq!(Mode::Terraform.name(), "Terraform");
         assert_eq!(Mode::Terraform.default_indent().indent_size(), 2);
     }

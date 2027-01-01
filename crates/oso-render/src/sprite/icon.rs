@@ -122,10 +122,12 @@ pub enum Icon {
     Table,
     /// Terraform.
     Terraform,
+    /// GraphQL.
+    Graphql,
 }
 
 /// Each icon with its character and its SVG, in the order of [`Icon`].
-pub(super) const ICONS: [(Icon, &str, &[u8]); 55] = [
+pub(super) const ICONS: [(Icon, &str, &[u8]); 56] = [
     (Icon::Folder, "\u{E000}", include_bytes!("oso/folder.svg")),
     (Icon::WebPage, "\u{E001}", include_bytes!("oso/web.svg")),
     (
@@ -329,6 +331,7 @@ pub(super) const ICONS: [(Icon, &str, &[u8]); 55] = [
         "\u{E036}",
         include_bytes!("devicon/terraform-plain.svg"),
     ),
+    (Icon::Graphql, "\u{E037}", include_bytes!("oso/graphql.svg")),
 ];
 
 impl Icon {

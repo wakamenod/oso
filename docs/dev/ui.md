@@ -1846,6 +1846,14 @@ By oso's own rules ([ADR 0386](adr/0386-scss.md)):
 - The lines of a list of selectors stand together.
 - A line inside a string keeps its indentation, and one inside a comment follows the comment's.
 
+## Indentation in GraphQL
+
+By oso's own rules, as Prettier writes ([ADR 0388](adr/0388-graphql.md)):
+
+- A line in brackets goes one level, two columns, in from the line that opened the innermost one; a closer goes back to that line.
+- A line that starts with `|`, `&` or `@` goes one level in from what it adds to.
+- A description's lines keep their indentation.
+
 ## Indentation in Terraform's files
 
 By oso's own rules, as `terraform fmt` writes ([ADR 0387](adr/0387-terraform.md)):
@@ -2070,7 +2078,7 @@ As Emacs's `newcomment.el` ([ADR 0224](adr/0224-comment-commands.md)):
   shown, its lines, and point stays. `M-x comment-region` and `M-x uncomment-region` always
   comment or uncomment.
 - The markers are the mode's: `//` (Rust, Go, JavaScript, TypeScript, TSX, C, C++, Swift,
-  Dart, Java, Kotlin, Groovy, Objective-C, PHP, SCSS), `#` (Ruby, Bash, Python, TOML, YAML, Makefile, Dockerfile, Just, opam, Dotenv, Terraform), `%` (LaTeX), `;;` (Emacs Lisp), `;` (dune), `--` (Lua, SQL, Haskell, Cabal), or around each line `/* */` (CSS), `(* *)` (OCaml, ocamllex, Menhir)
+  Dart, Java, Kotlin, Groovy, Objective-C, PHP, SCSS), `#` (Ruby, Bash, Python, TOML, YAML, Makefile, Dockerfile, Just, opam, Dotenv, Terraform, GraphQL), `%` (LaTeX), `;;` (Emacs Lisp), `;` (dune), `--` (Lua, SQL, Haskell, Cabal), or around each line `/* */` (CSS), `(* *)` (OCaml, ocamllex, Menhir)
   and `<!-- -->` (HTML, XML, Markdown). In a Vue file each line takes those of its part, a script's, a style's or the template's, and a region its
   first line's ([ADR 0367](adr/0367-vue.md)). The HTML around PHP takes `<!-- -->` too, and there each line of a
   region goes by what is on it: `//` goes after a `<?php` that its line does not end, and a tag alone stays
@@ -2578,7 +2586,7 @@ highlights. A buffer's language is its major mode, from the file's name
 on a visit and on `C-x C-w`, and set by hand with `rust-mode`, `markdown-mode`, `toml-mode`,
 `go-mode`, `typescript-mode`, `tsx-mode`, `javascript-mode`, `html-mode`, `css-mode`,
 `json-mode`, `yaml-mode`, `c-mode`, `cpp-mode`, `ruby-mode`, `bash-mode`, `dart-mode`, `python-mode`, `makefile-mode`,
-`dockerfile-mode`, `just-mode`, `java-mode`, `kotlin-mode`, `groovy-mode`, `objc-mode`, `haskell-mode`, `literate-haskell-mode`, `ocaml-mode`, `dune-mode`, `opam-mode`, `dotenv-mode`, `scss-mode`, `terraform-mode`, `ocamllex-mode`, `menhir-mode`, `cabal-mode`, `xml-mode`, `vue-mode`, `php-mode`, `blade-mode`, `csv-mode`, `latex-mode`,
+`dockerfile-mode`, `just-mode`, `java-mode`, `kotlin-mode`, `groovy-mode`, `objc-mode`, `haskell-mode`, `literate-haskell-mode`, `ocaml-mode`, `dune-mode`, `opam-mode`, `dotenv-mode`, `scss-mode`, `terraform-mode`, `graphql-mode`, `ocamllex-mode`, `menhir-mode`, `cabal-mode`, `xml-mode`, `vue-mode`, `php-mode`, `blade-mode`, `csv-mode`, `latex-mode`,
 `swift-mode` and `fundamental-mode` (`M-x`, no keys),
 which refuse an internal buffer. Go, TypeScript, TSX and JavaScript are highlighted too (ADR
 0147), and HTML, CSS, JSON and YAML (ADR 0157): an HTML page's `<script>` is JavaScript, or

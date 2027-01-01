@@ -584,6 +584,7 @@ fn has_own_keys(mode: Mode) -> bool {
         | Mode::Dotenv
         | Mode::Scss
         | Mode::Terraform
+        | Mode::Graphql
         | Mode::Ocamllex
         | Mode::Menhir
         | Mode::Makefile

@@ -132,6 +132,7 @@ fn markers_of(buffer: &Buffer) -> Result<Markers, CommentError> {
         | Mode::Opam
         | Mode::Dotenv
         | Mode::Terraform
+        | Mode::Graphql
         | Mode::Just => ("#", ""),
         Mode::Latex => ("%", ""),
         // ADR 0228. A Lisp line commented whole takes `;;`, as Emacs's `comment-region` writes

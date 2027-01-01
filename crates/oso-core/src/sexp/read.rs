@@ -80,6 +80,7 @@ fn is_symbol(table: Table, c: char) -> bool {
             Table::Css
             | Table::Scss
             | Table::Terraform
+            | Table::Graphql
             | Table::Html
             | Table::Blade
             | Table::BladeHtml
