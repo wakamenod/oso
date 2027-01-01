@@ -14,6 +14,7 @@
 
 use std::time::{Duration, Instant};
 
+use oso_core::buffer::Mode;
 use oso_core::rope::Rope;
 use oso_core::syntax::Splice;
 use oso_syntax::{Document, Highlighted, Language, MAX_BYTES, Parsed, Queries};
@@ -28,7 +29,7 @@ fn main() {
     let Some((language, fenced)) = args.next().as_deref().and_then(language) else {
         return eprintln!(
             "usage: syntax_perf \
-             rust|markdown|fenced|toml|go|javascript|typescript|tsx|html|css|json|yaml|c|cpp|ruby|bash|elisp|lua|dart|swift|python|dockerfile|make|just|java|kotlin|haskell|ocaml|ocaml-interface|org|sql|xml|groovy|cabal|dune|opam|objc \
+             rust|markdown|fenced|toml|go|javascript|typescript|tsx|html|css|json|yaml|c|cpp|ruby|bash|elisp|lua|dart|swift|python|dockerfile|make|just|java|kotlin|haskell|ocaml|ocaml-interface|org|sql|xml|groovy|cabal|dune|opam|objc|csv \
              FILE..."
         );
     };
@@ -239,6 +240,7 @@ fn language(name: &str) -> Option<(Language, bool)> {
         "vue" => (Language::Vue, false),
         "blade" => (Language::Blade, false),
         "objc" => (Language::ObjectiveC, false),
+        "csv" => (Language::of(Mode::Csv)?, false),
         _ => return None,
     })
 }

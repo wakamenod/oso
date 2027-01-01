@@ -92,8 +92,10 @@ impl Editor {
             return;
         };
         // A terminal's copy shows none of the aids (ADR 0268), nor a diff its trailing
-        // whitespace, which a context line's own space would mark everywhere (ADR 0334).
-        if buffer.drawn_as_terminal() || buffer.mode() == crate::buffer::Mode::Diff {
+        // whitespace, which a context line's own space would mark everywhere (ADR 0334), nor a CSV
+        // file its own, which is its fields' and stays at a save (ADR 0384).
+        let meant = matches!(buffer.mode(), Mode::Diff | Mode::Csv);
+        if buffer.drawn_as_terminal() || meant {
             return;
         }
         // A blank unchanged line of a status's hunk is the space git writes before every one.
@@ -340,6 +342,12 @@ mod tests {
         // The cursor's line keeps its two spaces unmarked; the tab, the full-width space
         // before a `\r\n`, and a line of nothing but spaces are filled.
         assert_eq!(rows(&cells), [(1, 1, 7), (2, 1, 2), (4, 0, 2)]);
+        // In CSV mode they are a field's, or part empty ones (ADR 0384).
+        let id = editor.window().buffer();
+        assert!(editor.set_buffer_mode(id, Mode::Csv));
+        editor.trailing_cells(editor.tiled().0.id(), &editor.screen_now(), &mut cells);
+        assert!(cells.is_empty());
+        assert!(editor.set_buffer_mode(id, Mode::Fundamental));
         editor.set_visual_aids(VisualAids {
             whitespace: false,
             ..VisualAids::default()

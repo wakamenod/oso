@@ -45,6 +45,7 @@ pub(super) fn has_highlights(mode: Mode) -> bool {
         | Mode::Org
         | Mode::Diff
         | Mode::Sql
+        | Mode::Csv
         | Mode::Xml
         | Mode::Groovy
         | Mode::Php

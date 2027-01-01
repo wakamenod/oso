@@ -1,6 +1,6 @@
 # 0097. Visual aids: whitespace, the current line, a cursor flash and line numbers
 
-- Status: Accepted, amended by 0105, 0108, 0112 and 0182
+- Status: Accepted, amended by 0105, 0108, 0112, 0182 and 0384 (no fill of trailing blanks in CSV mode)
 - Date: 2026-11-09
 
 ## Context

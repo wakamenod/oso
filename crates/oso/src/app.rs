@@ -374,6 +374,10 @@ impl App {
             crate::commands::dialect_rows(),
         );
         editor.set_listed(
+            crate::commands::SEPARATORS_LIST,
+            crate::commands::separator_rows(),
+        );
+        editor.set_listed(
             crate::commands::STOPS_LIST,
             crate::commands::stop_rows(&editor),
         );

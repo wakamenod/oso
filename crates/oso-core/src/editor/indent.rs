@@ -219,7 +219,7 @@ impl Editor {
     /// columns its list gives it, and in YAML, Python and Haskell through the levels the lines before allow. In a
     /// Makefile it gives a recipe line the TAB it lacks, and in a Justfile a line its recipe's
     /// indentation (ADR 0349). In
-    /// Fundamental mode and internal buffers it runs [`Editor::tab_to_tab_stop`].
+    /// Fundamental mode and internal buffers it runs [`Editor::tab_to_tab_stop`], and in CSV mode, where that puts a tab if one parts the fields (ADR 0384).
     pub fn indent_for_tab(&mut self) -> Result<(), EditError> {
         let (window, buffer) = self.current();
         if self.in_literate_prose() {

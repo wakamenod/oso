@@ -33,6 +33,7 @@ pub oso_syntax::Language::C
 pub oso_syntax::Language::Cabal
 pub oso_syntax::Language::Cpp
 pub oso_syntax::Language::Css
+pub oso_syntax::Language::Csv(oso_core::csv::Form)
 pub oso_syntax::Language::Dart
 pub oso_syntax::Language::Diff
 pub oso_syntax::Language::Dockerfile

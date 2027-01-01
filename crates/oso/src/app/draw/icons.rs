@@ -80,6 +80,7 @@ pub(in crate::app) fn of_file(path: &str) -> (Icon, Face) {
         Mode::Lua => (Icon::Lua, Face::IconBlue),
         Mode::Swift => (Icon::Swift, Face::IconOrange),
         Mode::Makefile | Mode::Just => (Icon::Settings, Face::CompletionAnnotation),
+        Mode::Csv => (Icon::Table, Face::IconGreen),
         Mode::Org | Mode::Latex => (Icon::Document, Face::IconGreen),
         Mode::Pdf => (Icon::Document, Face::IconRed),
         Mode::Image(_) => (Icon::Document, Face::IconMagenta),

@@ -234,7 +234,7 @@ impl Mode {
         }
     }
 
-    /// The mode of a file of tags by its extension.
+    /// The mode of a file of tags, or of rows and columns (ADR 0384), by its extension.
     fn of_markup_extension(extension: &str) -> Option<Self> {
         let any = |known: &[&str]| {
             known
@@ -245,6 +245,8 @@ impl Mode {
             Some(Self::Html)
         } else if any(&XML_EXTENSIONS) {
             Some(Self::Xml)
+        } else if any(&["csv", "tsv", "tab"]) {
+            Some(Self::Csv)
         } else if any(&["vue"]) {
             Some(Self::Vue)
         } else if any(&PHP_EXTENSIONS) {

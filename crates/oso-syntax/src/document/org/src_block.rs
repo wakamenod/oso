@@ -102,6 +102,7 @@ pub(super) fn block_language(word: &str) -> Option<Language> {
         name if super::super::opam::names(name) => Some(Language::Opam),
         name if super::super::groovy::names(name) => Some(Language::Groovy),
         name if super::super::objc::names(name) => Some(Language::ObjectiveC),
-        name => super::super::sql::names(name).then_some(Language::Sql),
+        name if super::super::sql::names(name) => Some(Language::Sql),
+        name => super::super::csv::named(name),
     }
 }

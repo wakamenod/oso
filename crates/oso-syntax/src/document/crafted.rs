@@ -14,6 +14,7 @@
 
 use std::time::Duration;
 
+use oso_core::buffer::Mode;
 use oso_core::rope::Rope;
 use oso_core::syntax::Highlight;
 use proptest::prelude::*;
@@ -181,6 +182,7 @@ fn languages() -> Vec<Language> {
             Language::Literate,
             Language::ObjectiveC,
         ])
+        .chain(Language::of(Mode::Csv))
         .collect()
 }
 

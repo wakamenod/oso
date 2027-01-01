@@ -30,7 +30,7 @@ use oso_core::syntax::{Defun, Highlight, Splice};
 use moved::{Moved, map_definitions};
 
 use super::highlight::{Piece, lines};
-use super::{cabal, dune, groovy, objc, opam, sql, xml};
+use super::{cabal, csv, dune, groovy, objc, opam, sql, xml};
 use crate::language::Language;
 use crate::paint::{Capture, paint};
 
@@ -95,14 +95,16 @@ pub(super) struct Lines {
     pub(super) nested: Nested,
 }
 
+/// What reads lines as `R` does.
+pub(super) fn reader<R: Reader>() -> Lines {
+    Lines {
+        table: |len| Box::new(Table::<R>::new(len)),
+        nested: nested::<R>,
+    }
+}
+
 /// The reader of `language`, for one that is read line by line.
 pub(super) fn of(language: Language) -> Option<Lines> {
-    fn reader<R: Reader>() -> Lines {
-        Lines {
-            table: |len| Box::new(Table::<R>::new(len)),
-            nested: nested::<R>,
-        }
-    }
     match language {
         Language::Sql => Some(reader::<sql::State>()),
         Language::Xml => Some(reader::<xml::State>()),
@@ -111,6 +113,7 @@ pub(super) fn of(language: Language) -> Option<Lines> {
         Language::Dune => Some(reader::<dune::State>()),
         Language::Opam => Some(reader::<opam::State>()),
         Language::ObjectiveC => Some(reader::<objc::State>()),
+        Language::Csv(form) => Some(csv::lines_of(form)),
         _ => None,
     }
 }

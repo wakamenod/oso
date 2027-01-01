@@ -37,8 +37,8 @@ const INDENT: usize = 2;
 /// a Markdown file (ADR 0351), what shows either's text, as a review and a plan, `*Spaces*`, whose
 /// front space's name is bold (ADR 0140, "A calm pane, as amended"), git's lists, whose titles are
 /// (ADR 0354), a request's line, which may say its title (ADR 0353), a run, whose places are
-/// underlined (ADR 0361), a list of search results, whose files' names are bold (ADR 0368), and a worker's
-/// report, whose headings are (ADR 0352).
+/// underlined (ADR 0361), a list of search results, whose files' names are bold (ADR 0368), a worker's
+/// report, whose headings are (ADR 0352), and a CSV file, whose columns' names are (ADR 0384).
 pub(super) fn styled(buffer: &Buffer) -> bool {
     buffer.is_native_session()
         || matches!(
@@ -59,6 +59,7 @@ pub(super) fn styled(buffer: &Buffer) -> bool {
                 | Mode::Tests
                 | Mode::SearchResults
                 | Mode::Report
+                | Mode::Csv
         )
 }
 
@@ -328,6 +329,7 @@ mod tests {
             Mode::GitIssueList,
             Mode::Request,
             Mode::Report,
+            Mode::Csv,
         ] {
             let id = editor.add_internal_buffer("*titles*", mode);
             assert!(styled(editor.buffer(id).unwrap()), "{mode:?}");

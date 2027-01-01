@@ -48,10 +48,12 @@ impl Editor {
     }
 
     /// Whether the person's save of `id` asks its server to format it: its mode is one of
-    /// `[save] format`'s, and it may not hold secrets.
+    /// `[save] format`'s, it may not hold secrets, and it is not saved as it is (ADR 0384).
     pub fn formats_on_save(&self, id: BufferId) -> bool {
         self.buffer(id).is_some_and(|buffer| {
-            !buffer.is_secret() && self.servers.format_saves.modes.contains(&buffer.mode())
+            !buffer.is_secret()
+                && !buffer.is_saved_as_is(None)
+                && self.servers.format_saves.modes.contains(&buffer.mode())
         })
     }
 

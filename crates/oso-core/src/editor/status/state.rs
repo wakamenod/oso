@@ -9,6 +9,7 @@ use std::ops::Range;
 use super::note::NATIVE_NOTE_CELLS;
 use super::{GAP, NO_POSITION, NOTE_CELLS, SESSION, push_cut};
 use crate::buffer::{Buffer, Mode, SqlDialect, Verdict};
+use crate::csv::Separator;
 use crate::decode::{FileInfo, LineEnding};
 use crate::window::Window;
 
@@ -142,9 +143,9 @@ pub(super) fn push_state(
         return None;
     }
     push_mode(out, buffer.mode().name(), at);
-    // SQL's dialect, as `SQL[postgres]` (ADR 0348).
-    if let Some(dialect) = dialect {
-        let _ = write!(out, "[{}]", dialect.name());
+    // SQL's dialect, as `SQL[postgres]` (ADR 0348), and what parts a file's fields, as `CSV[tab]` (ADR 0384).
+    if let Some(form) = dialect.map(SqlDialect::name).or_else(|| parted(buffer)) {
+        let _ = write!(out, "[{form}]");
         at.mode.end = out.len();
     }
     // smerge-mode's word after the mode's, as Emacs shows a minor mode's (ADR 0335).
@@ -198,6 +199,19 @@ pub(super) fn push_region(out: &mut String, window: &Window, buffer: &Buffer) {
     let lines = end.row - start.row + usize::from(end.column > 0 || end.row == start.row);
     let chars = text.offset_to_char(range.end) - text.offset_to_char(range.start);
     let _ = write!(out, "{GAP}{lines}L {chars}c");
+}
+
+/// What parts the fields of a buffer in CSV mode, if it is no comma: `no separator` where none is known.
+/// Nothing for one that may hold secrets, whose text it would tell of (ADR 0384).
+fn parted(buffer: &Buffer) -> Option<&'static str> {
+    if buffer.mode() != Mode::Csv || buffer.verdict() != Verdict::Ordinary {
+        return None;
+    }
+    match buffer.columns().map(|form| form.separator) {
+        Some(Separator::Comma) => None,
+        Some(separator) => Some(separator.name()),
+        None => Some("no separator"),
+    }
 }
 
 /// What a listing whose names are edited says for its mode, as wdired's mode does, and no order; so
@@ -260,4 +274,48 @@ fn push_encoding(out: &mut String, info: FileInfo, invalid: bool) {
         LineEnding::Lf => " LF",
         LineEnding::Crlf => " CRLF",
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+
+    use crate::buffer::Buffer;
+    use crate::display_map::TabWidth;
+    use crate::editor::{Editor, Status};
+    use crate::load::decode_all;
+    use crate::window::ViewSize;
+
+    /// ADR 0384. What an agent is told of a window is made of this line too.
+    #[test]
+    fn a_csv_buffers_separator_shows_where_it_is_no_comma_and_never_of_secrets() {
+        let modeline = |path: &str, text: &str| {
+            let path = PathBuf::from(path);
+            let mut buffer = Buffer::visiting(path.clone());
+            buffer.judge_secret(Some(&[path]));
+            buffer.apply_load(decode_all(text.as_bytes(), TabWidth::default()));
+            let mut editor = Editor::with_buffer(buffer);
+            editor.set_view_size(ViewSize::new(5, 80));
+            let mut status = Status::default();
+            editor.status_into(editor.window().id(), &mut status);
+            status.modeline().to_owned()
+        };
+        for (text, shown) in [
+            ("a;b\n1;2\n", "CSV[semicolon]"),
+            ("Prose.\n", "CSV[no separator]"),
+        ] {
+            let said = modeline("/p/a.csv", text);
+            assert!(said.contains(shown), "{said}");
+        }
+        assert!(modeline("/p/a.tsv", "a\n").contains("CSV[tab]"));
+        for (path, text) in [
+            ("/p/a.csv", "town,b\n1,2\n"),
+            ("/p/.ssh/a.csv", "town;b\n1;2\n"),
+            ("/p/.ssh/a.tsv", "town\tb\n"),
+        ] {
+            let said = modeline(path, text);
+            assert!(said.contains("CSV"), "{said}");
+            assert!(!said.contains('[') && !said.contains("town"), "{said}");
+        }
+    }
 }

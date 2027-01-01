@@ -2,7 +2,7 @@
 //! (ADR 0218): an opener typed brings its closer, a closer typed before the one it brought steps
 //! over it, `DEL` between an empty pair deletes both, and an opener typed over a region wraps it. In a
 //! Blade template `SPC` in an empty echo does its own (ADR 0372), and in OCaml `*` in an empty `()` makes
-//! a comment (ADR 0378).
+//! a comment (ADR 0378). In CSV mode a `"` opens only at a field's start (ADR 0384).
 //!
 //! Must not depend on: `command` or `keymap`; the typing command and `DEL` call this.
 //!
@@ -20,6 +20,7 @@ use quotes::{Quotes, quotes};
 
 use super::Editor;
 use crate::buffer::{BufferId, EditError, Mode, Replacement};
+use crate::csv::Place;
 use crate::motion::{self, WalkBudget};
 use crate::rope::Rope;
 use crate::selection::{MarkActive, OffsetEdit, SelectionSet};
@@ -487,6 +488,8 @@ impl Editor {
         let mut parts = Parts::new();
         let region = window.selections.mark_active().is_active();
         let blade = buffer.mode() == Mode::Blade;
+        let csv = buffer.mode() == Mode::Csv;
+        let mut fields = (0, Place::Start);
         (window.selections.iter())
             .map(|selection| {
                 let cursor = selection.cursor;
@@ -530,8 +533,13 @@ impl Editor {
                 if closes && after == Some(typed) && self.brought_closers.has(id, cursor) {
                     return Act::Skip;
                 }
+                // In CSV mode its fields say what holds the cursor (ADR 0384).
                 let paired = closer.is_some()
                     && pairs_here(typed, char_before(rope, start), after, || {
+                        if csv {
+                            let opens = buffer.quote_opens_field(start, &mut fields);
+                            return (!opens).then_some(Literal::Str);
+                        }
                         sexp::literal_at(&part, start, &mut budget)
                     });
                 if paired { Act::Pair } else { Act::Plain }
@@ -566,6 +574,8 @@ impl Editor {
     }
 }
 
+#[cfg(test)]
+mod csv_tests;
 #[cfg(test)]
 mod echo_tests;
 #[cfg(test)]

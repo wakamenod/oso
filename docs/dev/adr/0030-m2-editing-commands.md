@@ -1,6 +1,6 @@
 # 0030. M2 editing command semantics
 
-- Status: Accepted, amended by 0087, 0091, 0111 and 0115
+- Status: Accepted, amended by 0087, 0091, 0111, 0115 and 0384 (no final newline in CSV mode)
 - Date: 2026-11-03
 
 ## Context

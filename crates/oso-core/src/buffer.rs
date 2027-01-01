@@ -32,6 +32,7 @@ mod agent;
 mod baseline;
 mod breaks;
 mod carried;
+mod columns;
 mod conflicts;
 mod crossing;
 mod diagnosed;
@@ -286,6 +287,8 @@ pub struct Buffer {
     conflicts: conflicts::Conflicts,
     /// The dialect `sql-set-dialect` chose for it, none included (ADR 0348).
     pub(crate) chosen_dialect: Option<Option<SqlDialect>>,
+    /// How its text is read in columns (ADR 0384).
+    columns: columns::Columns,
 }
 
 impl Buffer {
@@ -368,6 +371,7 @@ impl Buffer {
             diff_takes_typing: false,
             conflicts: conflicts::Conflicts::default(),
             chosen_dialect: None,
+            columns: columns::Columns::default(),
         }
     }
 

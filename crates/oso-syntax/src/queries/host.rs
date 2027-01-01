@@ -79,7 +79,8 @@ impl Host {
             | Language::Vue
             | Language::Blade
             | Language::Literate
-            | Language::ObjectiveC => None,
+            | Language::ObjectiveC
+            | Language::Csv(_) => None,
         }
     }
 }

@@ -150,6 +150,7 @@ impl Buffer {
         self.breaks_edited(&staged.edits, &old);
         self.follow_diagnostics(staged.highlighting.batch(), &staged.edits);
         self.highlighting.commit(self.revision, staged.highlighting);
+        self.guess_typed_columns();
         if self.no_history {
             return;
         }

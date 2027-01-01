@@ -440,6 +440,7 @@ pub oso_render::Icon::Staged
 pub oso_render::Icon::Stash
 pub oso_render::Icon::Svelte
 pub oso_render::Icon::Swift
+pub oso_render::Icon::Table
 pub oso_render::Icon::Tasks
 pub oso_render::Icon::Terminal
 pub oso_render::Icon::Toml

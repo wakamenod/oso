@@ -346,7 +346,7 @@ fn with_trim_whitespace_a_save_cleans_only_the_lines_edited() {
 }
 
 /// Waits until `path` holds `expected`.
-fn wait_for_file(path: &Path, expected: &[u8]) {
+pub(super) fn wait_for_file(path: &Path, expected: &[u8]) {
     let started = Instant::now();
     while fs::read(path).ok().as_deref() != Some(expected) {
         assert!(

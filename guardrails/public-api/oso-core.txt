@@ -143,6 +143,7 @@ pub oso_core::buffer::Mode::CopyList
 pub oso_core::buffer::Mode::CopyView
 pub oso_core::buffer::Mode::Cpp
 pub oso_core::buffer::Mode::Css
+pub oso_core::buffer::Mode::Csv
 pub oso_core::buffer::Mode::Dart
 pub oso_core::buffer::Mode::Debug
 pub oso_core::buffer::Mode::DebugOutput
@@ -581,6 +582,11 @@ pub fn oso_core::buffer::Buffer::save_waits(&self) -> oso_core::buffer::Starts
 pub fn oso_core::buffer::Buffer::waits(&self) -> oso_core::buffer::Starts
 impl oso_core::buffer::Buffer
 pub fn oso_core::buffer::Buffer::changed_on_disk(&self) -> bool
+impl oso_core::buffer::Buffer
+pub fn oso_core::buffer::Buffer::choose_separator(&mut self, core::option::Option<oso_core::csv::Separator>) -> bool
+pub fn oso_core::buffer::Buffer::columns(&self) -> core::option::Option<oso_core::csv::Form>
+pub fn oso_core::buffer::Buffer::names_columns(&self) -> core::option::Option<bool>
+pub fn oso_core::buffer::Buffer::set_column_names(&mut self, bool) -> bool
 impl oso_core::buffer::Buffer
 pub fn oso_core::buffer::Buffer::conflicts(&self) -> &[oso_core::conflict::Conflict]
 pub fn oso_core::buffer::Buffer::conflicts_scanned(&mut self, u64, alloc::vec::Vec<oso_core::conflict::Conflict>) -> bool
@@ -1452,6 +1458,72 @@ pub fn oso_core::conflict::scan(&oso_core::rope::Rope) -> alloc::vec::Vec<oso_co
 pub fn oso_core::conflict::side_at(&oso_core::rope::Rope, &oso_core::conflict::Conflict, usize) -> core::option::Option<oso_core::conflict::Keep>
 pub fn oso_core::conflict::sides(&oso_core::rope::Rope, &oso_core::conflict::Conflict) -> oso_core::conflict::Sides
 pub fn oso_core::conflict::step(&oso_core::rope::Rope, &[oso_core::conflict::Conflict], usize, isize) -> (core::option::Option<usize>, bool)
+pub mod oso_core::csv
+pub enum oso_core::csv::Separator
+pub oso_core::csv::Separator::Bar
+pub oso_core::csv::Separator::Comma
+pub oso_core::csv::Separator::Semicolon
+pub oso_core::csv::Separator::Tab
+impl oso_core::csv::Separator
+pub const oso_core::csv::Separator::ALL: [Self; 4]
+pub const fn oso_core::csv::Separator::byte(self) -> u8
+pub const fn oso_core::csv::Separator::name(self) -> &'static str
+pub fn oso_core::csv::Separator::named(&str) -> core::option::Option<Self>
+impl core::clone::Clone for oso_core::csv::Separator
+pub fn oso_core::csv::Separator::clone(&self) -> oso_core::csv::Separator
+impl core::cmp::Eq for oso_core::csv::Separator
+impl core::cmp::PartialEq for oso_core::csv::Separator
+pub fn oso_core::csv::Separator::eq(&self, &oso_core::csv::Separator) -> bool
+impl core::fmt::Debug for oso_core::csv::Separator
+pub fn oso_core::csv::Separator::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for oso_core::csv::Separator
+pub fn oso_core::csv::Separator::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for oso_core::csv::Separator
+impl core::marker::StructuralPartialEq for oso_core::csv::Separator
+pub enum oso_core::csv::Token
+pub oso_core::csv::Token::Header
+pub oso_core::csv::Token::Mark
+pub oso_core::csv::Token::Names
+pub oso_core::csv::Token::Number
+impl core::clone::Clone for oso_core::csv::Token
+pub fn oso_core::csv::Token::clone(&self) -> oso_core::csv::Token
+impl core::cmp::Eq for oso_core::csv::Token
+impl core::cmp::PartialEq for oso_core::csv::Token
+pub fn oso_core::csv::Token::eq(&self, &oso_core::csv::Token) -> bool
+impl core::fmt::Debug for oso_core::csv::Token
+pub fn oso_core::csv::Token::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::csv::Token
+impl core::marker::StructuralPartialEq for oso_core::csv::Token
+pub struct oso_core::csv::Form
+pub oso_core::csv::Form::header: bool
+pub oso_core::csv::Form::separator: oso_core::csv::Separator
+impl core::clone::Clone for oso_core::csv::Form
+pub fn oso_core::csv::Form::clone(&self) -> oso_core::csv::Form
+impl core::cmp::Eq for oso_core::csv::Form
+impl core::cmp::PartialEq for oso_core::csv::Form
+pub fn oso_core::csv::Form::eq(&self, &oso_core::csv::Form) -> bool
+impl core::fmt::Debug for oso_core::csv::Form
+pub fn oso_core::csv::Form::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for oso_core::csv::Form
+pub fn oso_core::csv::Form::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for oso_core::csv::Form
+impl core::marker::StructuralPartialEq for oso_core::csv::Form
+pub struct oso_core::csv::State<const SEPARATOR: u8, const HEADER: bool>
+impl<const SEPARATOR: u8, const HEADER: bool> oso_core::csv::State<SEPARATOR, HEADER>
+pub fn oso_core::csv::State<SEPARATOR, HEADER>::read(&mut self, &str, impl core::ops::function::FnMut(core::ops::range::Range<usize>, oso_core::csv::Token))
+impl<const SEPARATOR: u8, const HEADER: bool> core::clone::Clone for oso_core::csv::State<SEPARATOR, HEADER>
+pub fn oso_core::csv::State<SEPARATOR, HEADER>::clone(&self) -> oso_core::csv::State<SEPARATOR, HEADER>
+impl<const SEPARATOR: u8, const HEADER: bool> core::cmp::Eq for oso_core::csv::State<SEPARATOR, HEADER>
+impl<const SEPARATOR: u8, const HEADER: bool> core::cmp::PartialEq for oso_core::csv::State<SEPARATOR, HEADER>
+pub fn oso_core::csv::State<SEPARATOR, HEADER>::eq(&self, &oso_core::csv::State<SEPARATOR, HEADER>) -> bool
+impl<const SEPARATOR: u8, const HEADER: bool> core::default::Default for oso_core::csv::State<SEPARATOR, HEADER>
+pub fn oso_core::csv::State<SEPARATOR, HEADER>::default() -> oso_core::csv::State<SEPARATOR, HEADER>
+impl<const SEPARATOR: u8, const HEADER: bool> core::fmt::Debug for oso_core::csv::State<SEPARATOR, HEADER>
+pub fn oso_core::csv::State<SEPARATOR, HEADER>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<const SEPARATOR: u8, const HEADER: bool> core::marker::Copy for oso_core::csv::State<SEPARATOR, HEADER>
+impl<const SEPARATOR: u8, const HEADER: bool> core::marker::StructuralPartialEq for oso_core::csv::State<SEPARATOR, HEADER>
+pub const oso_core::csv::GUESS_BYTES: usize
+pub fn oso_core::csv::guess(&str, bool) -> core::option::Option<oso_core::csv::Separator>
 pub mod oso_core::date
 pub struct oso_core::date::Date
 impl oso_core::date::Date
@@ -6370,7 +6442,7 @@ pub fn oso_core::editor::Editor::mode_indent(&self, oso_core::buffer::Mode) -> o
 pub fn oso_core::editor::Editor::request_editorconfig(&mut self, oso_core::buffer::BufferId)
 pub fn oso_core::editor::Editor::set_buffer_mode(&mut self, oso_core::buffer::BufferId, oso_core::buffer::Mode) -> bool
 pub fn oso_core::editor::Editor::set_editorconfig(&mut self, oso_core::buffer::BufferId, core::option::Option<oso_core::editorconfig::Applied>)
-pub fn oso_core::editor::Editor::set_mode_indents(&mut self, [(oso_core::buffer::Mode, oso_core::indent::Settings, oso_core::indent::Origins); 41])
+pub fn oso_core::editor::Editor::set_mode_indents(&mut self, [(oso_core::buffer::Mode, oso_core::indent::Settings, oso_core::indent::Origins); 42])
 pub fn oso_core::editor::Editor::take_editorconfig_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::ProjectRequest>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::electric_indent(&self) -> bool
@@ -12102,6 +12174,7 @@ pub fn oso_core::syntax::Splice::fmt(&self, &mut core::fmt::Formatter<'_>) -> co
 impl core::marker::Copy for oso_core::syntax::Splice
 impl core::marker::StructuralPartialEq for oso_core::syntax::Splice
 pub const oso_core::syntax::MAX_BYTES: usize
+pub const oso_core::syntax::MAX_CSV_BYTES: usize
 pub const oso_core::syntax::MAX_MARKDOWN_BYTES: usize
 pub fn oso_core::syntax::compose(&[oso_core::syntax::Splice], &[oso_core::syntax::Splice]) -> core::option::Option<alloc::vec::Vec<oso_core::syntax::Splice>>
 pub fn oso_core::syntax::is_upright(char) -> bool

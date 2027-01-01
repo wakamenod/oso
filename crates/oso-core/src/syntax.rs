@@ -24,6 +24,10 @@ pub const MAX_BYTES: usize = 12 << 20;
 /// more than code, and 10 MiB of it passes the time limits (ADR 0111, as amended 2026-12-18).
 pub const MAX_MARKDOWN_BYTES: usize = 2 << 20;
 
+/// The largest CSV or TSV highlighted: its reader makes no tree, and only what windows show is painted
+/// (ADR 0384).
+pub const MAX_CSV_BYTES: usize = 64 << 20;
+
 /// One replacement in a batch of edits: `old_len` bytes at `start` became `new_len` bytes.
 ///
 /// A batch is what one command did to a buffer. Its splices are ascending and apart, and every

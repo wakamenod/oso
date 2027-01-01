@@ -100,6 +100,8 @@ pub enum Mode {
     Dockerfile,
     /// A Justfile (ADR 0349).
     Just,
+    /// Rows of fields that a comma, a semicolon, a tab or a bar parts (ADR 0384).
+    Csv,
     /// SQL, in any dialect (ADR 0348).
     Sql,
     /// Emacs Lisp, `.el` (ADR 0228). A compressed `.el.gz` is not opened as Lisp.
@@ -342,6 +344,7 @@ impl Mode {
             Self::Dockerfile => "Dockerfile",
             Self::Just => "Just",
             Self::Sql => "SQL",
+            Self::Csv => "CSV",
             Self::EmacsLisp => "ELisp",
             Self::Lua => "Lua",
             Self::Brief => "Brief",
@@ -764,6 +767,21 @@ mod tests {
             assert_eq!(Mode::for_path(Path::new(path)), mode, "{path}");
         }
         assert_eq!(Mode::Dotenv.name(), "Dotenv");
+    }
+
+    #[test]
+    fn files_of_rows_and_columns_have_their_mode() {
+        for (path, expected) in [
+            ("/p/a.csv", Mode::Csv),
+            ("/p/A.CSV", Mode::Csv),
+            ("/p/a.tsv", Mode::Csv),
+            ("/p/a.tab", Mode::Csv),
+            ("/p/a.csv.gz", Mode::Fundamental),
+            ("/p/csv", Mode::Fundamental),
+        ] {
+            assert_eq!(Mode::for_path(Path::new(path)), expected, "{path}");
+        }
+        assert_eq!(Mode::Csv.name(), "CSV");
     }
 
     #[test]

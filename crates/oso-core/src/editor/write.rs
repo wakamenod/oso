@@ -116,7 +116,7 @@ impl Editor {
         if buffer.is_saving() {
             return Err(SaveRefused::AlreadySaving);
         }
-        let line_break = missing_final_newline(buffer);
+        let line_break = missing_final_newline(buffer, Some(&path));
         if let Some(line_break) = line_break {
             self.insert_final_newline(id, line_break);
         }

@@ -51,6 +51,7 @@ every_mode!(
     Org,
     Diff,
     Sql,
+    Csv,
     Xml,
     Fundamental,
     Latex,
