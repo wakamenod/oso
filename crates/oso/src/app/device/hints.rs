@@ -81,6 +81,7 @@ impl App {
             shape,
             letters: Letters::new(Instant::now()),
         });
+        self.editor.set_reads_letters(true);
         self.editor.echo("");
         self.request_redraw();
     }
@@ -153,6 +154,7 @@ impl App {
         let Some(on) = self.devices.hints.on.take() else {
             return;
         };
+        self.editor.set_reads_letters(false);
         self.lift_finger();
         self.person_touches(on.goes.buffer);
         for finger in [Finger::Down, Finger::Up] {
@@ -178,6 +180,7 @@ impl App {
     pub(super) fn end_device_hints(&mut self, why: Option<String>) {
         self.search_goes_on(Press::Leave);
         if self.devices.hints.on.take().is_some() {
+            self.editor.set_reads_letters(false);
             self.editor.take_device_keys_back();
             self.editor.echo(why.unwrap_or_default());
             self.request_redraw();
@@ -196,7 +199,10 @@ impl App {
             && self.device_seen(goes.buffer) == (true, true)
             && !self.watch.out_of_sight()
             && !self.oso_holds_input();
-        if !stays {
+        if stays {
+            // A page's hints may have ended since.
+            self.editor.set_reads_letters(true);
+        } else {
             self.end_device_hints(None);
         }
         stays

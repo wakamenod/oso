@@ -121,6 +121,12 @@ in such a file, with the text itself on the same screen.
 - **The next key empties the echo area,** as in Emacs, and so does `run-command`. The wheel does not. A message
   that arrived behind keys in progress has not been seen, so it stays until they end and the key after that. What
   those keys echo, such as "Quit", does not replace it, and a newer message does.
+- **News waits while oso reads keys with words of its own there** (the author, 2027-01-01): a jump (ADR 0116), a
+  search or a query-replace whose line is on the echo row and in no card (ADR 0082, ADR 0301), and the letters of
+  a page's or a device's hints. News is what is said while no key or other input is handled; what answers one, such
+  as a refusal of the key just typed, shows at once. The news is in `*Messages*` and the log as it comes, shows once
+  the jump, the search or the hints are over, also by `C-g`, and goes at the key after that. It used to cover
+  `Jump: ab` until the next key.
 - **What is being typed comes first,** ahead of any message, as Emacs does while a key sequence is
   under way: `C-x-`, `C-u-`, `C-u 16-`, `C-u 5 C-x-`. The dispatcher owns it and tells the editor after
   each key, so that a frame only reads the editor. A number is shown as a number however it was typed.

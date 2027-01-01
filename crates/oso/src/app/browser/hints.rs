@@ -124,6 +124,7 @@ impl App {
             address,
         });
         self.dispatcher.set_page_hints(true);
+        self.editor.set_reads_letters(true);
         let engine = self.browser.engine.borrow();
         let sent = (self.browser.hinting.as_mut())
             .is_some_and(|hinting| hinting.calls.make_world(engine.cef.as_ref()));
@@ -290,6 +291,7 @@ impl App {
             return;
         };
         self.dispatcher.set_page_hints(false);
+        self.editor.set_reads_letters(false);
         if let Some(context) = hinting.calls.context() {
             let engine = self.browser.engine.borrow();
             if let Some(cef) = &engine.cef {
@@ -327,7 +329,10 @@ impl App {
                     && page.covers(window)
             })
         };
-        if !kept {
+        if kept {
+            // A device's hints may have ended since.
+            self.editor.set_reads_letters(true);
+        } else {
             self.end_hints(None);
         }
     }

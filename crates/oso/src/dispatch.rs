@@ -267,14 +267,6 @@ impl Dispatcher {
         }
     }
 
-    /// Runs `work` with what it runs taken as no input of the person's: it lets no mark go.
-    pub(crate) fn not_as_input<R>(&mut self, work: impl FnOnce(&mut Self) -> R) -> R {
-        let outer = std::mem::replace(&mut self.not_input, true);
-        let out = work(self);
-        self.not_input = outer;
-        out
-    }
-
     /// Runs `work` as one input, as Emacs does a key: the echo area empties first,
     /// but for what waits behind keys in progress, and then shows the keys it left in
     /// progress (ADR 0063). Every input comes through here, so here alone it is asked
@@ -285,6 +277,7 @@ impl Dispatcher {
         work: impl FnOnce(&mut Self, &mut Editor) -> R,
     ) -> R {
         editor.clear_echo();
+        let outer = editor.set_answers_input(true);
         self.follow_hidden(editor);
         // A prefix may have been dropped outside an input, as a window's close does.
         self.take_waiting_user();
@@ -297,6 +290,7 @@ impl Dispatcher {
         self.view_jumped = Some(editor.flashes(&before, &editor.view_sample()));
         self.take_waiting_user();
         self.show_keys_in_progress(editor);
+        editor.set_answers_input(outer);
         out
     }
 

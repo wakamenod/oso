@@ -159,8 +159,10 @@ mod tests {
     #[test]
     fn they_are_in_the_search_card_and_stay_there_beside_a_message() {
         let mut editor = asking(120);
+        editor.begin_command();
         editor.message("Saved a.txt");
-        assert_eq!(drawn(&editor), None, "a message has the echo row");
+        editor.end_command();
+        assert_eq!(drawn(&editor), None, "a command's message has the echo row");
         editor.set_toasts(true);
         let all = "y replace  n skip  ! all the rest  q stop";
         assert_eq!(drawn(&editor), Some((all.to_owned(), 3)));
