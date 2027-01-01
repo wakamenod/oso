@@ -290,8 +290,9 @@ on Linux with the dev features, so:
 
 **The time budget** is 30 seconds for the whole test run on the author's Mac.
 `just test` builds each of its two runs without running a test (`cargo test --no-run`), then
-times them and prints the sum, so compiling does not count, and neither do coverage and benchmark
-runs. On the author's Mac they took 94 to 112 s on 2026-12-23, well past the budget.
+times them, so compiling does not count, and neither do coverage and benchmark runs. Outside CI the
+two run at once, and what they say comes at the end, a failed one's last. On the author's Mac, in use,
+they took 133 to 149 s on 2027-01-01, well past the budget, and 223 to 236 s one after the other.
 `just test-time` runs `just test` and warns past the budget. On Linux, CI's `just ci` warns past
 60 s, from the same number, without running the tests again. A warning there never fails
 the build, and it is a reason to run `just test-time` on the Mac, which decides.
