@@ -6,6 +6,7 @@
 
 use std::ffi::OsString;
 use std::fs;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use oso_core::buffer::DiskState;
@@ -15,7 +16,7 @@ use oso_dap::ask::{Launch, NoSuchName, PythonTarget};
 use oso_dap::limits::FRAMES_MAX;
 use oso_dap::session::{Calls, Found, Gate, Speaks};
 use oso_platform::privacy::PrivateDir;
-use oso_platform::process::Executable;
+use oso_platform::process::{self, Executable};
 
 use super::chosen::{self, Chosen};
 use super::find::{self, Adapter};
@@ -27,6 +28,7 @@ use super::rust::{self, Formatters};
 use super::settings;
 use super::sources;
 use super::stack::Call;
+use super::tool;
 use crate::app::runs::TestsOf;
 use crate::git::TrustedRoot;
 use crate::loader::watch::state_of;
@@ -65,6 +67,8 @@ pub struct Looked {
     pub(super) directory: Result<(), String>,
     /// What is not used of the project's settings of cargo, a line each, for a person.
     pub(super) unused: Vec<String>,
+    /// Whether the Python file that is run has its own list of packages.
+    pub(super) listed: bool,
     /// Each file whose text was kept, as it is on disk.
     pub(super) files: Vec<(BuiltFile, DiskState)>,
     /// Where the adapter is, or that there is none, for a person.
@@ -95,8 +99,8 @@ pub(super) enum Kind {
     Cargo,
     /// Go builds it, in this directory of oso's.
     Go(PathBuf),
-    /// Python runs it.
-    Python(PythonRun),
+    /// Python runs it: this one, if uv or Poetry said it, else the project's own.
+    Python(PythonRun, Option<PathBuf>),
 }
 
 impl Kind {
@@ -104,7 +108,7 @@ impl Kind {
         match self {
             Self::Program | Self::Cargo => Adapter::Lldb,
             Self::Go(_) => Adapter::Delve,
-            Self::Python(_) => Adapter::Debugpy,
+            Self::Python(..) => Adapter::Debugpy,
         }
     }
 
@@ -117,10 +121,42 @@ impl Kind {
                 if outside { BUILT_OUTSIDE.into() } else { why }
             }),
             Self::Go(place) => program::look_at_built(place, named),
-            Self::Python(run) => {
-                find::python(root, trusted).and_then(|python| look_at_python_s(root, run, &python))
+            Self::Python(run, said) => {
+                let python = python(root, trusted, said.as_deref());
+                python.and_then(|python| look_at_python_s(root, run, &python))
             }
         }
+    }
+
+    /// Whether the Python file that is run in the project at `root` has its own list of packages.
+    fn is_listed(&self, root: &Path) -> bool {
+        let Self::Python(run, _) = self else {
+            return false;
+        };
+        let Target::File(file) = &run.target else {
+            return false;
+        };
+        let text = program::look_at_file(root, &run.below, file)
+            .ok()
+            .and_then(|file| {
+                let mut text = Vec::new();
+                let file = fs::File::open(file.path).ok()?;
+                file.take(tool::LIST_BYTES as u64)
+                    .read_to_end(&mut text)
+                    .ok()?;
+                Some(text)
+            });
+        text.is_some_and(|text| tool::is_listed(&text))
+    }
+}
+
+/// The Python that runs a program of the project at `root`: the one `said` by a tool, if it is given, else the
+/// project's own.
+fn python(root: &Path, trusted: &[PathBuf], said: Option<&Path>) -> Result<Executable, String> {
+    match said {
+        Some(said) => Executable::absolute(said)
+            .map_err(|error| format!("The Python that was named cannot be run: {error}")),
+        None => find::python(root, trusted),
     }
 }
 
@@ -161,6 +197,7 @@ pub(super) fn look(
             .map(|named| wanted.kind.look(root, named, &wanted.settings.trusted)),
         directory: directory.map(|_| ()),
         unused,
+        listed: wanted.kind.is_listed(root),
         files: (files.into_iter())
             .map(|file| {
                 let state = state_of(fs::symlink_metadata(&file.location));
@@ -232,8 +269,8 @@ pub(super) enum By {
     },
     /// Go's, with the place that the program was built in.
     Delve(Place),
-    /// Python's, with what was typed, and the roots that the person trusted then.
-    Debugpy(PythonRun, Vec<PathBuf>),
+    /// Python's, with what was typed, the roots that the person trusted then, and the Python if a tool said it.
+    Debugpy(PythonRun, Vec<PathBuf>, Option<PathBuf>),
 }
 
 /// What a program is written in, as far as oso does something else for it.
@@ -260,7 +297,7 @@ impl By {
         match self {
             Self::Lldb { .. } => TestsOf::Cargo,
             Self::Delve(_) => TestsOf::Go,
-            Self::Debugpy(run, _) => run.tests().unwrap_or(TestsOf::Pytest),
+            Self::Debugpy(run, ..) => run.tests().unwrap_or(TestsOf::Pytest),
         }
     }
 
@@ -325,11 +362,15 @@ pub(super) fn gate(
                     speaks: Speaks::Calls(DELVE),
                 }
             }
-            By::Debugpy(run, trusted) => {
-                let python = find::python(&root, trusted)?;
+            By::Debugpy(run, trusted, said) => {
+                let python = python(&root, trusted, said.as_deref())?;
                 let program = look_at_python_s(&root, run, &python)?;
                 as_it_was(&program)?;
-                by_debugpy(&program, run, (&python, &runs_in), &chosen)?
+                let start = by_debugpy(&program, run, (&python, &runs_in), &chosen)?;
+                match said {
+                    Some(python) => in_environment(start, python, &root),
+                    None => start,
+                }
             }
         };
         // Last, as near to the start as can be.
@@ -421,6 +462,28 @@ fn by_debugpy(
         set: DEBUGPY.into(),
         speaks: Speaks::Streams,
     })
+}
+
+/// `start`, whose program gets what uv and Poetry give a program, `python` being the one that they said.
+fn in_environment(start: Start, python: &Path, root: &Path) -> Start {
+    let Some((environment, path)) = environment_of(python, root) else {
+        return start;
+    };
+    let launch = (start.launch)
+        .with_variable("VIRTUAL_ENV", &environment)
+        .with_variable("PATH", &path);
+    Start { launch, ..start }
+}
+
+/// The environment that `python` is in, and the `PATH` with that one's programs first, for the project at `root`.
+/// `None` for a Python that is in none.
+fn environment_of(python: &Path, root: &Path) -> Option<(String, String)> {
+    let bin = python.parent()?;
+    let environment = bin
+        .parent()
+        .filter(|dir| dir.join("pyvenv.cfg").is_file())?;
+    let path = process::path_from(bin, Some(root)).ok()?;
+    Some((environment.to_str()?.to_owned(), path.into_string().ok()?))
 }
 
 /// The call that `frame` is, for the project at `root`. It looks at the disk.

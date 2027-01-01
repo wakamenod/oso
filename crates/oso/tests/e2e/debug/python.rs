@@ -8,7 +8,7 @@ use super::conditions::{begins, script};
 use super::*;
 
 /// Writes the stand-in `fake/debugpy-adapter` and the project's environment, whose Python only fails.
-fn stand_ins(flow: &Flow) -> PathBuf {
+pub(super) fn stand_ins(flow: &Flow) -> PathBuf {
     let filters = json!([
         {"filter": "raised", "label": "Raised Exceptions", "default": false},
         {"filter": "uncaught", "label": "Uncaught Exceptions", "default": true}

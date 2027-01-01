@@ -2464,6 +2464,11 @@ Objective-C, Go and Python, on macOS and Linux. It uses the `lldb-dap` that come
 - **For a Python program, type `python` as in a shell,** such as `python main.py --port 80` or `python -m shop`, or `cd tools/x && python main.py` for another directory. Nothing is built.
   - It needs debugpy, the program `debugpy-adapter`: `pipx install debugpy` or `uv tool install debugpy`. oso installs none. It takes the one of `[debug] debugpy` (below), of `PATH` or of `~/.local/bin`, and never one in the project's environment. Your project needs none.
   - The project's own Python runs it: its `.venv`, else `python3` on your `PATH`.
+  - **`uv run main.py`, `uv run -m shop` and `poetry run python main.py` work too.** The tool first makes the environment ready, which shows as a build does. As in a terminal, `uv run` can fetch packages or a Python, change `uv.lock` and run what packages run as they are built; `--locked` leaves the lock, `--no-sync` the environment and `--offline` the network alone.
+    - A file with its own list of packages (`# /// script`) gets its own environment with `uv run main.py`, and not with `uv run python main.py`.
+    - Poetry installs nothing by itself: run `poetry install` before, or the program stops at its first missing `import`.
+    - Flags such as `--with` or `--python`, and commands of the project's as in `uv run serve`, are refused. Name the module instead: `uv run -m shop`.
+    - oso finds `uv` and `poetry` on your `PATH`, or else in `~/.local/bin`. uv was tried at 0.11.21, without a network; Poetry was tried only with a stand-in.
   - Before the file `-X dev`, `-W`, `-B`, `-O`, `-OO`, `-u` and `-b` can stand.
   - **Showing values runs code of your program.** A value of a class of yours shows by its `__repr__`, at every stop, and opening one runs its properties. A `__repr__` that prints or changes something does so then. If one hangs, `C-c b k` ends the program after about 10 seconds.
   - `C-c b e` looks at names, fields and indexes, such as `cart.items[0].price`. For anything else, as a call, there is `C-c b x`.

@@ -8,7 +8,8 @@
 //!   build's process starts, and looked at again once it ended.
 //! - For a `cargo run` oso runs the build itself, and cargo tells the program (`cargo`). For a `go run` it does
 //!   too, and tells Go where to put the program (`go`, `place`). Nothing builds a Python program: only its files are
-//!   saved first.
+//!   saved first. For a `uv run` or a `poetry run` the tool runs in a build's place: it makes the environment ready and
+//!   says its Python (`tool`).
 //! - The program starts only if the build passed.
 //! - The texts are used only if that build made the program (`made`), as cargo says of its own, or the
 //!   person says that it was built from the files as they are. Else no breakpoint is sent.
@@ -27,6 +28,7 @@ use super::look::{self, By, Looked, Wanted};
 use super::made::NoBuild;
 use super::program::{Named, Program};
 use super::rust::Formatters;
+use super::tool::ToolRun;
 use super::{Done, MAX_SESSIONS};
 use crate::app::App;
 use crate::app::runs::{Asked, Built, TestLine};
@@ -80,6 +82,14 @@ struct Ready {
     /// What shows a Rust program's values, or why nothing does.
     rust: Option<Result<Formatters, String>>,
     chosen: Chosen,
+}
+
+/// What makes the environment of `run` ready for the start `number`, in the project at `root`. `listed` is whether the
+/// file that is run has its own list of packages.
+fn ready_by(run: &ToolRun, root: &Path, number: u64, listed: bool) -> Asked {
+    let ready = run.ready(listed);
+    let words = (&*run.run.below, ready.tool, ready.words);
+    Asked::ready_by_tool(root, words, ready.then, number)
 }
 
 impl App {
@@ -191,6 +201,11 @@ impl App {
                 of.compiled = Some(true);
                 Asked::no_build(of.trust.path(), of.number)
             }
+            Line::Tool(run, _) => {
+                of.compiled = Some(true);
+                // Whether its file has a list of packages of its own is known once that is looked at.
+                ready_by(run, of.trust.path(), of.number, false)
+            }
         };
         of.stage = Stage::Before;
         self.compile_for_debugger(asked);
@@ -300,6 +315,18 @@ impl App {
             // It was not there before.
             of.compiled = Some(true);
         }
+        if let Line::Tool(run, python) = &mut of.line {
+            let Some(said) = built.first() else {
+                let why = format!(
+                    "Not debugged: {} did not say where its Python is",
+                    run.tool()
+                );
+                *starting = None;
+                return Err(why);
+            };
+            of.named = Some(run.run.named());
+            *python = Some(said.path.clone());
+        }
         if let Line::Cargo(run) = &of.line {
             let program =
                 match cargo::only(built, run.tests, of.test.as_ref().and_then(|of| of.from)) {
@@ -368,7 +395,7 @@ impl App {
             if let Some((trust, env)) = shows {
                 looked.find_formatters(&trust, &wanted, &env);
             }
-            Done::Looked(looked)
+            Done::Looked(Box::new(looked))
         };
         if !self.debug_on_thread(look) {
             self.debugger.starting = None;
@@ -388,7 +415,12 @@ impl App {
             return self.editor.echo_withheld_text(why);
         }
         match std::mem::replace(&mut of.stage, Stage::Ending) {
-            Stage::Looking(asked) => {
+            Stage::Looking(mut asked) => {
+                if let Line::Tool(run, _) = &of.line
+                    && looked.listed
+                {
+                    *asked = ready_by(run, of.trust.path(), of.number, true);
+                }
                 of.stage = Stage::Running(Box::new(looked));
                 self.start_compile(*asked);
             }
@@ -434,12 +466,18 @@ impl App {
                 .map(|(file, state)| (file.clone(), *state, *state))
                 .collect(),
         };
+        let mut unused = now.unused;
+        if let Some(Line::Tool(run, _)) = self.debugger.starting.as_ref().map(|of| &of.line)
+            && now.listed
+        {
+            unused.extend(run.list_unused());
+        }
         let ready = Ready {
             program,
             adapter,
             files,
             now: now.files,
-            unused: now.unused,
+            unused,
             rust: now.rust,
             chosen: now.chosen,
         };
@@ -514,7 +552,8 @@ impl App {
         });
         let by = match starting.line {
             Line::Go(_, place, _) => By::Delve(place),
-            Line::Python(run) => By::Debugpy(run, self.trusted_roots()),
+            Line::Python(run) => By::Debugpy(run, self.trusted_roots(), None),
+            Line::Tool(of, python) => By::Debugpy(of.run, self.trusted_roots(), python),
             _ => By::Lldb { rust, is_rust },
         };
         let found = (program, &*adapter, chosen);

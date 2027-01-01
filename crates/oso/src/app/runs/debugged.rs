@@ -5,7 +5,8 @@
 
 use std::path::Path;
 
-use super::offered::{Row, bytes_of};
+use super::built::Builds;
+use super::offered::{self, Row, Step, bytes_of};
 use super::program::Program;
 use super::results::{self, Results, TestTool};
 use super::{App, Asked, ended};
@@ -69,6 +70,51 @@ impl Asked {
             command: row.text.clone(),
             row: Some(row),
             ..Self::build(root, "", start)
+        }
+    }
+
+    /// What has `tool`, uv or Poetry, make a Python program's environment ready by `words`, and then by `then`, of the
+    /// debugging session that starts as `start`: as a build, with no shell and only while the project is trusted.
+    pub(in crate::app) fn ready_by_tool(
+        root: &Path,
+        (below, tool, words): (&str, &'static str, Vec<String>),
+        then: Option<Vec<String>>,
+        start: u64,
+    ) -> Self {
+        let row = Row::of_tool(below, (tool, words), then);
+        Self {
+            directory: row.directory(root),
+            command: row.text.clone(),
+            row: Some(row),
+            ..Self::build(root, "", start)
+        }
+    }
+}
+
+impl Row {
+    /// The row that has `tool`, uv or Poetry, make an environment ready by `words` `below` the root, and then by those of
+    /// `then`, and say its Python.
+    pub(super) fn of_tool(
+        below: &str,
+        (tool, words): (&'static str, Vec<String>),
+        then: Option<Vec<String>>,
+    ) -> Self {
+        let of = if below.is_empty() {
+            String::new()
+        } else {
+            offered::shown(below, &[])
+        };
+        let command = offered::shown(tool, &words);
+        let program = (Program::Named(tool), words);
+        let mut row = Self::plain("pyproject.toml", program, &command, &of);
+        below.clone_into(&mut row.below);
+        row.builds = Some(Builds::OfTool);
+        match then {
+            Some(words) => row.followed_by(Step {
+                program: tool,
+                words,
+            }),
+            None => row,
         }
     }
 }

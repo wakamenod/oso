@@ -248,7 +248,8 @@ impl Launch {
 
     /// For `debugpy-adapter`: `target` run by `python`, whose own words are `flags`, with `args`, in the directory
     /// `cwd`. What the program prints comes as messages. Programs that it starts run as ever, not debugged, as oso
-    /// takes no further session. The program gets the adapter's environment and nothing by this message.
+    /// takes no further session. The program gets the adapter's environment, and by this message only what
+    /// [`Self::with_variable`] adds.
     ///
     /// # Errors
     ///
@@ -292,9 +293,12 @@ impl Launch {
     #[must_use]
     pub fn with_variable(mut self, name: &str, value: &str) -> Self {
         let variable = json!(format!("{name}={value}"));
+        if self.1 == By::Debugpy && self.0.get("env").is_none() {
+            self.0["env"] = json!({});
+        }
         match self.0.get_mut("env") {
             Some(Value::Array(set)) => set.push(variable),
-            // Delve wants each by its name.
+            // Delve and debugpy want each by its name.
             Some(Value::Object(set)) => drop(set.insert(name.to_owned(), json!(value))),
             _ => self.0["env"] = json!([variable]),
         }

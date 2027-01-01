@@ -298,14 +298,8 @@ impl fmt::Debug for Spawn<'_> {
 /// the UI thread.
 pub fn spawn(request: &Spawn<'_>) -> io::Result<Child> {
     check(request)?;
-    let current = env::current_dir().ok();
-    let path = env::var_os("PATH").unwrap_or_default();
-    let mut dirs = search_dirs(&path, current.as_deref(), request.project);
     let first = request.executable.first_directory();
-    if let Some(first) = first {
-        dirs.insert(0, first.to_owned());
-    }
-    let path = env::join_paths(dirs).map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))?;
+    let path = path_of_child(first, request.project)?;
     let variables = allowed_env(env::vars_os(), request.inherit);
     log::info!(
         "{SPAWN_MARKER}: {} {:?} in {:?}{}{}{} with PATH{} and {:?}",
@@ -347,6 +341,26 @@ pub fn spawn(request: &Spawn<'_>) -> io::Result<Child> {
             .map(|&(name, value)| (OsString::from(name), value.to_owned())),
     );
     imp::start(request, &environment)
+}
+
+/// The `PATH` that [`spawn`] gives a child, for `project`, with the directory `first` before it: for a program that
+/// another one starts for oso. It reads the file system, so it never runs on the UI thread.
+///
+/// # Errors
+///
+/// If a directory's name cannot stand in a `PATH`.
+pub fn path_from(first: &Path, project: Option<&Path>) -> io::Result<OsString> {
+    path_of_child(Some(first), project)
+}
+
+fn path_of_child(first: Option<&Path>, project: Option<&Path>) -> io::Result<OsString> {
+    let current = env::current_dir().ok();
+    let path = env::var_os("PATH").unwrap_or_default();
+    let mut dirs = search_dirs(&path, current.as_deref(), project);
+    if let Some(first) = first {
+        dirs.insert(0, first.to_owned());
+    }
+    env::join_paths(dirs).map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))
 }
 
 /// Refuses what [`Spawn`] says it refuses.

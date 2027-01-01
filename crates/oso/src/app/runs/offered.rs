@@ -75,7 +75,7 @@ pub(super) struct Row {
     /// (ADR 0371).
     pub(super) builds: Option<Builds>,
     /// Where it runs, from the root: what the row says after `cd`.
-    below: String,
+    pub(super) below: String,
 }
 
 impl Row {
@@ -136,7 +136,7 @@ impl Row {
     }
 
     /// The row of a command that `file` offers, which reads `shown` and runs `below` the root.
-    fn plain(
+    pub(super) fn plain(
         file: &'static str,
         (program, words): (Program, Vec<String>),
         shown: &str,
@@ -413,7 +413,7 @@ fn of_dune(root: &Path, real: &Path, from: &Path) -> Vec<Row> {
 }
 
 /// `program` and `words` as a person would type them: those with `^`, `$` or `|` are quoted there.
-fn shown(program: &str, words: &[String]) -> String {
+pub(super) fn shown(program: &str, words: &[String]) -> String {
     let quoted = |word: &str| {
         let plain = |c: char| c.is_alphanumeric() || "_-.:/#".contains(c);
         if !word.is_empty() && word.chars().all(plain) {

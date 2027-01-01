@@ -273,6 +273,29 @@ impl Dart {
     }
 }
 
+/// The programs that are also looked for in `~/.local/bin`, where their own installers put them. uv's tells only
+/// `.zshrc` of that place, which no shell reads for an app that the Dock starts.
+const IN_HOME: [&str; 2] = ["uv", "poetry"];
+
+/// The program `name` on `PATH`, else for a few in `~/.local/bin`, never one in the project at `root`.
+pub(in crate::app) fn installed(name: &str, root: &Path) -> Result<Executable, String> {
+    let home = oso_platform::privacy::home();
+    match Executable::from_path(name, Some(root)) {
+        Err(_) if IN_HOME.contains(&name) => in_home(name, root, home.as_deref()),
+        found => found.map_err(|error| error.to_string()),
+    }
+}
+
+/// The program `name` in `~/.local/bin` of `home`.
+fn in_home(name: &str, root: &Path, home: Option<&Path>) -> Result<Executable, String> {
+    let there = home.map(|home| home.join(".local/bin").join(name));
+    (there.and_then(|path| Executable::absolute(path).ok()))
+        .and_then(|program| outside(program, root).ok())
+        .ok_or_else(|| {
+            format!("{name} is not on PATH, leaving out the project, nor in ~/.local/bin")
+        })
+}
+
 /// `program`, which the person's configuration names, unless it is in the project at `root`, by its path or
 /// by where a link leads.
 pub(in crate::app) fn outside(program: Executable, root: &Path) -> Result<Executable, String> {
@@ -320,6 +343,29 @@ impl Program {
             Self::Wrapper(Wrapper { name: "mvnw", .. }) | Self::Named("mvn") => {
                 ["JAVA_HOME", "MAVEN_USER_HOME"].map(str::to_owned).to_vec()
             }
+            // Where uv keeps what it fetched, its Pythons and a project's environment.
+            Self::Named("uv") => [
+                "UV_CACHE_DIR",
+                "UV_PYTHON_INSTALL_DIR",
+                "UV_PROJECT_ENVIRONMENT",
+                "XDG_CACHE_HOME",
+                "XDG_CONFIG_HOME",
+                "XDG_DATA_HOME",
+            ]
+            .map(str::to_owned)
+            .to_vec(),
+            Self::Named("poetry") => [
+                "POETRY_CACHE_DIR",
+                "POETRY_CONFIG_DIR",
+                "POETRY_DATA_DIR",
+                "POETRY_VIRTUALENVS_IN_PROJECT",
+                "POETRY_VIRTUALENVS_PATH",
+                "XDG_CACHE_HOME",
+                "XDG_CONFIG_HOME",
+                "XDG_DATA_HOME",
+            ]
+            .map(str::to_owned)
+            .to_vec(),
             // Where dune keeps what it built before, and the person's own settings of it.
             Self::Dune | Self::Named("dune") => ["XDG_CACHE_HOME", "XDG_CONFIG_HOME"]
                 .map(str::to_owned)

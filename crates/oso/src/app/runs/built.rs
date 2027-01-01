@@ -1,5 +1,5 @@
 //! What `cargo build` or `cargo test --no-run` with `--message-format=json-render-diagnostics` wrote (ADR 0371): which programs it built,
-//! told in lines of JSON between the lines for a person.
+//! told in lines of JSON between the lines for a person. And what a tool of Python's wrote last: where its Python is.
 //!
 //! Must not depend on: the editor, the file system, threads or processes.
 //!
@@ -24,6 +24,8 @@ pub(in crate::app) enum Builds {
     ByCargo(String),
     /// Go's, which is told where to put the program.
     ByGo,
+    /// None: uv or Poetry makes the environment of a Python program ready, and the last line is its Python's path.
+    OfTool,
 }
 
 /// A program that a build made, or found made.
@@ -41,11 +43,28 @@ pub(crate) struct Built {
     pub package: PathBuf,
 }
 
+/// The longest line taken for the path of a Python.
+const MAX_PATH: usize = 4 * 1024;
+
 /// Reads the output of one build.
-#[derive(Debug, Default)]
-pub(in crate::app) struct Reader(Vec<Built>);
+#[derive(Debug)]
+pub(in crate::app) enum Reader {
+    /// Of cargo's, with what it built so far.
+    Cargo(Vec<Built>),
+    /// Of a tool of Python's, with the last line that is not empty.
+    Tool(String),
+}
 
 impl Reader {
+    /// What reads the output of the build that `builds` says, if it is read.
+    pub(in crate::app) fn of(builds: &Builds) -> Option<Self> {
+        match builds {
+            Builds::ByCargo(_) => Some(Self::Cargo(Vec::new())),
+            Builds::ByGo => None,
+            Builds::OfTool => Some(Self::Tool(String::new())),
+        }
+    }
+
     /// Reads `text`, whole cleaned lines; those of them to show.
     pub(in crate::app) fn shown(&mut self, text: &str) -> String {
         (text.split_inclusive('\n'))
@@ -55,6 +74,16 @@ impl Reader {
 
     /// Reads `line`; whether it is one to show.
     fn line(&mut self, line: &str) -> bool {
+        let all = match self {
+            Self::Cargo(all) => all,
+            Self::Tool(last) => {
+                if !line.is_empty() {
+                    last.clear();
+                    last.push_str(if line.len() <= MAX_PATH { line } else { "" });
+                }
+                return true;
+            }
+        };
         if !line.starts_with(MESSAGE) {
             return true;
         }
@@ -63,15 +92,27 @@ impl Reader {
         };
         if message["reason"] == "compiler-artifact"
             && let Some(built) = built(&message)
-            && self.0.len() < MAX_BUILT
+            && all.len() < MAX_BUILT
         {
-            self.0.push(built);
+            all.push(built);
         }
         false
     }
 
     pub(in crate::app) fn finish(self) -> Vec<Built> {
-        self.0
+        match self {
+            Self::Cargo(all) => all,
+            // Only a path from the top is one; whether it is a program is looked at by who takes it.
+            Self::Tool(last) if Path::new(&last).is_absolute() => vec![Built {
+                name: String::new(),
+                path: last.into(),
+                compiled: false,
+                tests: false,
+                from: PathBuf::new(),
+                package: PathBuf::new(),
+            }],
+            Self::Tool(_) => Vec::new(),
+        }
     }
 }
 

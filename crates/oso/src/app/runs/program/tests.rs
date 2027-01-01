@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 
 use oso_platform::process::Executable;
 
-use super::{Dart, Package, Program, Python, SdkTool, Wrapper, outside};
+use super::{Dart, Package, Program, Python, SdkTool, Wrapper, in_home, installed, outside};
 use crate::config::Flutter;
 
 /// A main repository and a worktree of it, as git leaves them.
@@ -315,4 +315,29 @@ fn a_program_of_the_person_s_own_is_never_in_the_project() {
             path.display()
         );
     }
+}
+
+#[test]
+fn uv_is_found_where_its_own_installer_puts_it_but_never_in_the_project() {
+    let trees = Trees::new("uv");
+    let (home, project) = (trees.base.join("home"), &trees.main);
+    for home in [&home, project] {
+        let bin = home.join(".local/bin");
+        fs::create_dir_all(&bin).unwrap();
+        fs::write(bin.join("uv"), "#!/bin/sh\n").unwrap();
+        mode(&bin.join("uv"), 0o755);
+    }
+    let found = in_home("uv", project, Some(&home)).unwrap();
+    assert_eq!(found.path(), home.join(".local/bin/uv"));
+    // A home that is the project itself, one without the tool, and none.
+    for not in [Some(&**project), Some(&*trees.tree), None] {
+        let why = in_home("uv", project, not).unwrap_err();
+        assert!(
+            why.contains("PATH") && why.contains("~/.local/bin"),
+            "{why}"
+        );
+    }
+    // Any other name is looked for on PATH alone.
+    let why = installed("oso-no-such-tool", project).unwrap_err();
+    assert!(!why.contains(".local"), "{why}");
 }
