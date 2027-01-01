@@ -104,7 +104,7 @@ const BIN: &str = "node_modules/.bin";
 impl Python {
     /// The one for the project at `root`, `trusted` being the roots that the person trusts now; or
     /// why none may run, for a person.
-    pub(super) fn of(root: &Path, trusted: &[PathBuf]) -> Result<Self, String> {
+    pub(in crate::app) fn of(root: &Path, trusted: &[PathBuf]) -> Result<Self, String> {
         Self::found(root, trusted).map(|(python, _)| python)
     }
 

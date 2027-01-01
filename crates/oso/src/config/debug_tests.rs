@@ -19,6 +19,7 @@ fn an_adapter_and_projects_are_read() {
 [debug]
 lldb-dap = "~/llvm/bin/lldb-dap"
 dlv = "~/go/bin/dlv"
+debugpy = "/opt/debugpy-adapter"
 [debug.projects."~/src/shop"]
 env = ["DATABASE_URL", "RUST_LOG"]
 real-types = true
@@ -28,6 +29,7 @@ real-types = true
     assert_eq!(said, Vec::<String>::new());
     assert_eq!(debug.lldb_dap, OwnAdapter::At("~/llvm/bin/lldb-dap".into()));
     assert_eq!(debug.dlv, OwnAdapter::At("~/go/bin/dlv".into()));
+    assert_eq!(debug.debugpy, OwnAdapter::At("/opt/debugpy-adapter".into()));
     let project = |root: &str, env: &[&str], real_types| DebugProject {
         root: root.into(),
         env: env.iter().map(|&name| name.into()).collect(),

@@ -339,3 +339,35 @@ fn delve_gets_no_look_that_could_run_code_and_no_command_of_its_own() {
         assert!(!refuses(By::Lldb, text, How::WorkOut), "{text}");
     }
 }
+
+#[test]
+fn a_python_program_is_started_by_its_own_python_and_gets_no_variable_by_the_message() {
+    let [python, file, cwd] = ["/w/.venv/bin/python", "/w/main.py", "/w"].map(absolute);
+    let (python, file, cwd) = (python.unwrap(), file.unwrap(), cwd.unwrap());
+    let flags = ["-X".to_owned(), "dev".to_owned()];
+    let said = |target| {
+        let launch = Launch::debugpy((&python, &flags), target, &["-p".into()], &cwd).unwrap();
+        Ask::Launch(launch).arguments().unwrap()
+    };
+    let mut wanted = json!({
+        "python": [python], "pythonArgs": ["-X", "dev"], "program": file, "args": ["-p"],
+        "cwd": cwd, "console": "internalConsole", "subProcess": false
+    });
+    assert_eq!(said(PythonTarget::File(&file)), wanted);
+    wanted.as_object_mut().unwrap().remove("program");
+    wanted["module"] = json!("shop.cli");
+    assert_eq!(said(PythonTarget::Module("shop.cli")), wanted);
+    let near = PythonTarget::File(Path::new("main.py"));
+    assert!(Launch::debugpy((&python, &[]), near, &[], &cwd).is_err());
+}
+
+#[test]
+fn a_look_in_a_python_program_is_a_way_to_a_value() {
+    let refuses = |text: &str, how| {
+        let text = Expression::new(text).unwrap();
+        By::Debugpy.refuses(&text, how).is_some()
+    };
+    assert!(!refuses("cart.items[0]", How::Look));
+    assert!(refuses("cart.total()", How::Look));
+    assert!(!refuses("cart.total()", How::WorkOut));
+}

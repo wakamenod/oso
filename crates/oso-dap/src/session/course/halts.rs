@@ -1,5 +1,5 @@
-//! What a program stops at besides its breakpoints (ADR 0371): a panic of Rust, a failure of Go, and an exception
-//! where it is thrown. What an adapter is asked for, and which stop is by one of them.
+//! What a program stops at besides its breakpoints (ADR 0371): a panic of Rust, a failure of Go, an exception
+//! where it is thrown, and one of Python's that nothing catches. What an adapter is asked for, and which stop is by one of them.
 //!
 //! Must not depend on: threads, pipes or processes.
 //!
@@ -14,7 +14,7 @@ use std::time::Instant;
 use serde_json::Value;
 
 use super::{Asked, Course};
-use crate::answer::{self, Able, GoFailure, Stopped, Throw, Why};
+use crate::answer::{self, Able, GoFailure, PYTHON_UNCAUGHT, Stopped, Throw, Why};
 use crate::ask::Ask;
 use crate::session::{News, StopsAt};
 
@@ -35,6 +35,8 @@ pub(super) struct Halts {
     filters: Option<Vec<&'static str>>,
     /// Whether the adapter says of a stop that it is a failure of Go's.
     go: bool,
+    /// Whether an exception that it says a stop is by is one of Python's.
+    python: bool,
     panics: Vec<i64>,
 }
 
@@ -65,6 +67,12 @@ impl Halts {
         } else if self.wanted.go_failures {
             cannot.push(NO_PANIC);
         }
+        self.python = able.python_uncaught;
+        if self.wanted.python_uncaught && able.python_uncaught {
+            filters.push(PYTHON_UNCAUGHT);
+        } else if self.wanted.python_uncaught {
+            cannot.push(NO_THROW);
+        }
         let told = self.filters.as_deref();
         let same = told.map_or(filters.is_empty() && !able.go_failures, |told| {
             told == filters
@@ -94,6 +102,7 @@ impl Halts {
             Why::Exception if stopped.words.as_deref().is_some_and(thrown) => Why::Thrown,
             Why::Exception if self.go && is(GoFailure::Panic) => Why::Panic,
             Why::Exception if self.go && is(GoFailure::Fatal) => Why::Fatal,
+            Why::Exception if self.python => Why::Uncaught,
             why => why,
         }
     }

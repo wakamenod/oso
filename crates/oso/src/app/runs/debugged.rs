@@ -30,6 +30,17 @@ impl Asked {
         }
     }
 
+    /// Nothing, for the debugging session that starts as `start`: it waits for the files of `root` alone.
+    pub(in crate::app) fn no_build(root: &Path, start: u64) -> Self {
+        Self::build(root, "", start)
+    }
+
+    /// The start that waits for its files alone, if `self` is of one.
+    pub(super) fn only_files(&self) -> Option<u64> {
+        self.debug
+            .filter(|_| self.row.is_none() && self.command.is_empty())
+    }
+
     /// The build of cargo's with `words`, run `below` `root` with `variable` set, of the debugging session
     /// that starts as `start`: with no shell, and only while the project is trusted.
     pub(in crate::app) fn build_by_cargo(
@@ -255,7 +266,12 @@ fn go_line(line: &str, results: &mut Results, open: &mut bool) -> bool {
 impl App {
     /// Runs the build `asked` of a program to be debugged (ADR 0371), as [`Self::compile`] does.
     pub(in crate::app) fn compile_for_debugger(&mut self, asked: Asked) {
-        self.compile(asked);
+        if asked.only_files().is_some() {
+            // What runs there may go on.
+            self.run_with_files(asked);
+        } else {
+            self.compile(asked);
+        }
         self.step_held();
     }
 

@@ -2424,8 +2424,8 @@ all = ["just", "test"]
 ## Debugging a program
 
 oso runs a program under a debugger, stops it at your breakpoints and steps through it: Rust, C, C++, Swift,
-Objective-C and Go, on macOS and Linux. It uses the `lldb-dap` that comes with Xcode, its Command Line Tools or LLDB, for Go
-`dlv`, and installs nothing. It was tried with a real debugger on macOS only; on Linux its tests use a stand-in.
+Objective-C, Go and Python, on macOS and Linux. It uses the `lldb-dap` that comes with Xcode, its Command Line Tools or LLDB, for Go
+`dlv`, for Python debugpy, and installs nothing. It was tried with a real debugger on macOS only; on Linux its tests use a stand-in.
 
 - `C-c b` opens the debugger's menu. `d` asks for the program, such as `target/debug/shop --port 80`, and then for the command
   that builds it. The last command you ran for the project is filled in. The program starts once the build passed.
@@ -2438,6 +2438,14 @@ Objective-C and Go, on macOS and Linux. It uses the `lldb-dap` that comes with X
   - `C-c b e` looks at names, fields and indexes. `C-c b x` can call a function, with `call` before it: `call total(items)`. Go leaves a function out of the program that nothing in it calls, and then it cannot be called here either.
   - The threads of `t` are Go's goroutines, about 1,000 of them at most.
   - Delve makes a small settings file in your home the first time, `~/.dlv/config.yml` on a Mac, and counts its use in Go's telemetry folder there, as `go` does. Nothing of that is sent unless you turned it on with `go telemetry on`.
+- **For a Python program, type `python` as in a shell,** such as `python main.py --port 80` or `python -m shop`, or `cd tools/x && python main.py` for another directory. Nothing is built.
+  - It needs debugpy, the program `debugpy-adapter`: `pipx install debugpy` or `uv tool install debugpy`. oso installs none. It takes the one of `[debug] debugpy` (below), of `PATH` or of `~/.local/bin`, and never one in the project's environment. Your project needs none.
+  - The project's own Python runs it: its `.venv`, else `python3` on your `PATH`.
+  - Before the file `-X dev`, `-W`, `-B`, `-O`, `-OO`, `-u` and `-b` can stand.
+  - **Showing values runs code of your program.** A value of a class of yours shows by its `__repr__`, at every stop, and opening one runs its properties. A `__repr__` that prints or changes something does so then. If one hangs, `C-c b k` ends the program after about 10 seconds.
+  - `C-c b e` looks at names, fields and indexes, such as `cart.items[0].price`. For anything else, as a call, there is `C-c b x`.
+  - An exception that nothing catches stops the program, and the window shows it. `C-c b p` turns that off.
+  - Programs that yours starts run as ever, and stop at no breakpoint.
 - **For a Rust program, type `cargo run` as in a shell,** such as `cargo run --bin shop -- --port 80`. oso builds it with full debug
   information and debugs what cargo built, and asks for no command. It takes `--bin`, `--example`, `-p`, `--features`, `--all-features`,
   `--no-default-features`, `--release`, `--profile`, `--locked`, `--offline` and `--frozen`. For a package further down, type `cd tools/x &&` before it. If the package has
@@ -2474,7 +2482,7 @@ Objective-C and Go, on macOS and Linux. It uses the `lldb-dap` that comes with X
   They are those of the call you look at, and nothing of the program runs for them. A value that has no text of its own, as a struct has, shows in the debugger's window alone, and lines further down show none, as a variable not set yet can hold anything.
   `C-c b h` turns them off, and on again.
 - **`C-c b e` shows the value of the name under the cursor,** or of what you selected: with the cursor on `price` in `cart.price`, that of
-  `cart.price`. It only looks and runs nothing of the program. The value gets a row below the variables and is looked at again at each stop.
+  `cart.price`. It only looks and runs nothing of the program, but for a property in Python. The value gets a row below the variables and is looked at again at each stop.
   If the debugger's window is not on the screen, it shows at the bottom. In that window `e` does the same for the variable of the line.
 - **`C-c b x` works out an expression that you type,** such as `total * 2`. This can run the program's code and change what it holds, so it happens
   only when you press the key. At the next stop its row is dim: `g` on it works it out again. Until the answer is there, the program takes no step;
@@ -2507,14 +2515,15 @@ In `config.toml`, from the next start of a program:
 [debug]
 lldb-dap = "~/llvm/bin/lldb-dap"      # in place of the one that oso finds
 dlv = "~/go/bin/dlv"                  # the same for Go programs
+debugpy = "~/py/bin/debugpy-adapter"  # the same for Python programs
 
 [debug.projects."~/src/shop"]         # one project and its worktrees
 env = ["DATABASE_URL"]                # variables of your shell that its programs get, by name
 real-types = true                     # LLDB looks for the real type of values
 ```
 
-- **`lldb-dap`** and **`dlv`** must lie outside the project. If oso cannot take the one it needs, nothing starts, and oso takes no other instead. Of `lldb-dap` only the one of Apple's tools was tried with oso, and of `dlv` 1.28.0.
-- **`env`** takes names, not values. Code in the project can read them, also what an agent wrote there. The output says which ones the program got. `PATH`, `LD_…` and `DYLD_…` are not passed.
+- **`lldb-dap`**, **`dlv`** and **`debugpy`** must lie outside the project. If oso cannot take the one it needs, nothing starts, and oso takes no other instead. Of `lldb-dap` only the one of Apple's tools was tried with oso, of `dlv` 1.28.0 and of `debugpy` 1.8.23.
+- **`env`** takes names, not values. Code in the project can read them, also what an agent wrote there. The output says which ones the program got. `PATH`, `LD_…` and `DYLD_…` are not passed. With a Python program its debugger gets them too, so a `PYTHONPATH` counts for both.
 - **`real-types`** can leave the program hanging once you open another thread's variables. Without it a value shows as the type that the code declares.
 
 ## Breakpoints
@@ -2527,7 +2536,7 @@ real-types = true                     # LLDB looks for the real type of values
 - If a file was changed while oso did not have it open, a breakpoint goes along with its line. If oso does not find the line nearby, the
   breakpoint stays at its line number as a ring, and no program stops there. `C-c b b` takes it away, and once more sets it on the line as it is now.
 - **A Rust program stops at a panic,** before anything is unwound, so you can look at the calls and the values that led to it. It stops at one that the program would catch too, as in a `#[should_panic]` test. The panic's message is in the program's output.
-  `C-c b p` asks for a kind and turns it on or off: Rust panics, Go panics, C++ exceptions, Objective-C exceptions or Swift errors. The last three stop the program where they are thrown, and are off when oso starts, as many programs throw and catch as they work. The choice is for every project, counts at once in a program that runs, and is not kept when oso ends.
+  `C-c b p` asks for a kind and turns it on or off: Rust panics, Go panics, Python exceptions, C++ exceptions, Objective-C exceptions or Swift errors. The last three stop the program where they are thrown, and are off when oso starts, as many programs throw and catch as they work. The choice is for every project, counts at once in a program that runs, and is not kept when oso ends.
 - **`C-c b i` stops there only if a condition holds,** such as `i == 5`. The line gets a breakpoint if it has none, and shows `if i == 5`, dim, at its end. The same key changes the condition; an empty one
   takes it away and leaves the breakpoint. In a program that runs, the change counts at once.
   - The debugger works it out in the program each time it passes there. That can run the program's code, and it takes time: 4 to 8 ms a pass in our trials, so about a minute for 10,000 passes. One that calls a function that hangs, hangs the program: `C-c b k` ends it.

@@ -83,5 +83,37 @@ fn the_person_s_own_is_the_only_one_and_lies_outside_the_project() {
     );
     let said = delve(&root, &OwnAdapter::Mistake).unwrap_err();
     assert!(said.contains("[debug] dlv in config.toml"), "{said}");
+    assert_eq!(debugpy(&root, &named(&own)).unwrap().path(), own);
+    let said = debugpy(&root, &named(&inside)).unwrap_err();
+    assert!(
+        said.starts_with("[debug] debugpy lies in the project"),
+        "{said}"
+    );
+    // What a person installed is taken from its place, but not if that is in the project.
+    let name = "oso-no-such-adapter";
+    let place = dir.join("programs");
+    for at in [&place, &root.join("programs")] {
+        fs::create_dir_all(at).unwrap();
+        fs::copy(&own, at.join(name)).unwrap();
+        let found = installed(&root, name, "OSO_NO_SUCH", Some(at.clone()));
+        let wanted = (at == &place).then(|| place.join(name));
+        assert_eq!(found.map(|found| found.path().to_owned()), wanted);
+    }
+    assert!(installed(&root, name, "OSO_NO_SUCH", None).is_none());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_project_s_own_python_runs_its_programs_and_a_broken_one_is_not_passed_over() {
+    let dir = std::env::temp_dir().canonicalize().unwrap();
+    let dir = dir.join(format!("oso-debug-python-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    let bin = dir.join(".venv/bin");
+    fs::create_dir_all(&bin).unwrap();
+    assert!(python(&dir, &[]).is_err(), "an environment with no Python");
+    fs::write(dir.join(".venv/pyvenv.cfg"), "home = /usr/bin\n").unwrap();
+    std::os::unix::fs::symlink("/bin/sh", bin.join("python")).unwrap();
+    let found = python(&dir, &[]).unwrap();
+    assert!(found.path().starts_with(&dir), "{}", found.path().display());
     fs::remove_dir_all(&dir).unwrap();
 }

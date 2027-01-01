@@ -51,7 +51,7 @@ design: it starts the program, can work out expressions in it, and may ask the e
 - **oso says that it runs nothing for an adapter:** neither a command in a terminal nor a further session. Every
   request from an adapter is refused. A step that needs one changes this, in this ADR.
 - **oso sends no expression by itself,** and none as a command for the debugger, which could be a shell's. The one thing it asks for by itself is a
-  look at a value that the person asked for before (Values asked for by a key, below), which runs nothing of the program.
+  look at a value that the person asked for before (Values asked for by a key, below), which runs nothing of the program, but in Python (below).
 - LLDB is told to take no script from a program's debug information. The person's own `~/.lldbinit` is read.
 - **LLDB is told to show a value as its declared type** and not to look for its real one (the author, 2026-12-29). With that
   look, opening another thread's variables could leave the program hanging, as the third trial below says. A project's `real-types` turns the look on (Settings, below).
@@ -143,7 +143,7 @@ design: it starts the program, can work out expressions in it, and may ask the e
 The author, 2026-12-31, chose the two keys, the rows, what goes by itself at a stop, and what a session gets.
 
 - **`C-c b e` looks, and `C-c b x` works out.** The two are never mixed: `oso-dap` has these two ways to send a text and no third.
-  - **A look** follows the way to a value that is there and runs nothing of the program. Its text is what is selected, or the name under the cursor
+  - **A look** follows the way to a value that is there and runs nothing of the program, but in Python (below). Its text is what is selected, or the name under the cursor
     with the names, signs and indexes that lead to it, read from the line alone. With a call in it nothing is sent, and oso names the other key.
     If an adapter does not say that it can look (`supportsEvaluateForHovers`), the look is refused, and not worked out instead.
   - **An expression** is typed. It can call the program's functions and change what it holds, so after it oso asks anew for all that the window shows.
@@ -365,6 +365,30 @@ Delve, Go's debugger, speaks over a socket alone. It can be told to connect to i
   another goroutine's calls, a running program stopped by `z` and going on by `c`, and the end by `k`. When oso itself was killed, delve,
   `debugserver` and the program ended by themselves within half a second, and the next start removed the directory. The test that passes and the one that fails were told so. Delve listed 1,019 of 1,500 goroutines. No password was asked for.
   At first oso showed nothing at the deadlock, as delve names no thread for it. That was mended, and a second run the same day showed it. On Linux only stand-ins ran.
+
+### Python, by debugpy
+
+- **A Python program is named as in a shell:** `python main.py --port 80` or `python -m shop`, also as `python3` and with `cd DIRECTORY &&` before it. Nothing is built, and no command is asked for. Files that are not saved are asked about first, as before a run.
+- **The project's own Python runs it,** found as for its tests ([ADR 0361](0361-running-builds-and-tests.md)): its `.venv`, for a worktree with none the main repository's, else `python3` on `PATH`. One in `.venv` that fails a check is a reason why nothing starts, and no other takes its place.
+- **Python's own flags:** `-X dev`, `-W` with a filter, `-B`, `-O`, `-OO`, `-u` and `-b`. Any other is refused by name: `-c` holds a program, `-i` waits for keys. The file is a `.py` below the root, links followed, and a module a dotted name.
+- **debugpy speaks over its standard streams,** as LLDB's adapter does, so oso opens nothing for it. It opens two ports of its own on 127.0.0.1, one for its launcher until that connected, and one for the program as long as it runs. These are between debugpy's own processes. oso neither sees nor
+  checks them.
+- **Showing values runs code of the program** (the author, 2027-01-01), as with every debugger of Python's. debugpy is in the program itself and asks its Python: a value of a class shows by its `__repr__`, at each stop, and opening one reads its attributes and so runs its properties. The user's page says so. Numbers, texts and
+  lists of them run nothing.
+- **A look is a way of names, fields and indexes and nothing else** (the author, 2027-01-01: no call). debugpy would work out any text, and a call can hide in one, as in `f"{f()}"`. So oso says what may go and not what may not. A field can still be a property. `C-c b x` may call, as before.
+- **It stops from the start at an exception that nothing catches** (the author, 2027-01-01), and `C-c b p` turns that off. The window shows its class and its text, `KeyError: 'tea'`. It does not stop at one that is only raised, as Python raises many as it works.
+- **The variables of `[debug.projects] env` go with the adapter's environment** (the author, 2027-01-01), which the program gets, and in no message. So the adapter has them too.
+- **Two time limits of debugpy's own are set** by variables that it alone reads. Without the first, opening a value that takes over 3 s lets the program's other threads run on while it seems to stand; oso turns that off. An expression by `C-c b x` is broken off after 10 s, where Python can be.
+- **Programs that it starts are not debugged** and run as ever: oso takes no further session.
+- **Where debugpy is:** `[debug] debugpy`, the program `debugpy-adapter`, else `PATH` without the project, else `~/.local/bin`. One in the project's own environment is not taken, as no adapter is a file of a project. The program's Python needs no debugpy. oso installs none.
+- **Values stand behind the line where the program stands alone,** as debugpy does not say where a name is set.
+- **The test at the cursor, `uv run` and `poetry run`** come next, each on its own.
+- **Tried with debugpy 1.8.23 and Python 3.14.6 on a Mac** (2027-01-01), by oso's own keys with small programs of our own. Seen: the flags and arguments as typed; values, their parts and another thread's calls; a stop in `-m shop` and by `z`; the stop at the `KeyError` that nothing catches, and none at one that is caught; a variable of `env`, whose value stood in no message and not in oso's log.
+  - **Code that ran to show values:** at one stop, with its values opened and a few looks and expressions, a class's `__repr__` ran 4 times and its property 8 times.
+  - No look with a call went out. An expression that takes for ever was broken off after 10 s.
+  - **A `__repr__` that never ends** left oso's keys working. `C-c b k` ended the program then after 10 s, as debugpy did not answer and oso waits before it ends both itself.
+  - Nothing was left running after `C-c b k`, nor after oso itself was killed.
+  - Not tried: Linux, other versions, and programs that start others.
 
 **After Go** (the author, 2026-12-31) a formatter of oso's own shows what an Objective-C list's items hold. It needs a trial of its own first.
 

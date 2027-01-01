@@ -73,6 +73,7 @@ fn capabilities_are_taken_in_and_changed_by_name() {
             functions: false,
             throws: [false; 3],
             go_failures: false,
+            python_uncaught: false,
         }
     );
     able.take(

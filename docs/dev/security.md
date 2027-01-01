@@ -919,13 +919,19 @@ features beyond the browser (T11).
     - **On a Mac delve opens a port on 127.0.0.1** as a program starts, for Apple's `debugserver` to connect back to it, and closes it at the first connection. oso opens none. That connection is delve's to guard: oso neither sees nor checks it.
     - **Delve would call a function of the program for a look that says so,** and take a text that begins with `dlv` as a command to itself. oso sends no such command in any way, and as a look nothing that begins with `call`, holds a comment, or has
       a `(` after a name, a `]`, a `)` or a `}`. By its source delve also refuses a call without `call` before it.
+  - **For a line that begins with `python`** oso runs no command of its own: the adapter starts the program, with the project's `.venv/bin/python` if it passes the checks that a run of its tests makes, else with `python3` on `PATH`, never the project's. Both are looked at again just before, and so is
+    trust. The file is a `.py` below the root, links followed. A few of Python's flags go on, each checked. Any other is refused, as `-c` holds a program.
+  - **The adapter for Python is debugpy,** `debugpy-adapter`: the one that `[debug] debugpy` names, looked at as the one of `[debug] lldb-dap` is (below), else from `PATH` without the project, else from `~/.local/bin`, if that lies outside the project. One in the project's environment is not taken.
+    - **It opens two ports on 127.0.0.1,** one for its launcher until that connected, and one for the program as long as it runs. oso opens none. Those connections are debugpy's to guard: oso neither sees nor checks them.
+    - **Showing a value runs code of the program:** a class's `__repr__` at each stop, and its properties as it is opened. It runs in the program, with the rights that the program has anyway. It is Python's exception from what is said of LLDB below.
+    - **debugpy works any text out,** also one that is only looked at. As a look oso sends nothing but names, their fields and indexes that are names, numbers or plain texts. An expression goes only by the person's key, as ever.
   - **An adapter that speaks over a socket alone connects to oso,** and oso opens no port. Delve, for Go, does. The socket, `<pid>-debug-<n>.sock`, is there in the private directory only until the adapter is in, 60 s at most.
     Its path is no secret: it is an argument of the adapter, which every program of the person can read in the process list. **What counts is the check:** as soon as a connection is taken, the system says which user and process
     is at the other end, and only the adapter that oso started, or a process below it, is spoken to. One that is gone by then, or that the system does not name, is refused. A refused one is closed unread and learns nothing, but a
     program of the person's can hold up such a start by knocking, or by removing the file, as with oso's other sockets. On Windows such an adapter does not start.
   - **Neither gets a variable of the person's shell, of oso or of an agent's session,** but those that `[debug.projects."ROOT"] env` names for the
     programs of that project and its trusted worktrees: **a secret too,** and what an agent wrote in the program can read it. `PATH` and the loader's variables cannot be named. The values are read just before the
-    start and go to the adapter in the message that starts the program, not in the adapter's environment, a command line or the log. oso says the names alone. A program can print the values, and
+    start and go to the adapter in the message that starts the program, not in the adapter's environment, a command line or the log. For a Python program they go with the adapter's environment instead, which the program gets, and in no message. oso says the names alone. A program can print the values, and
     then they stand in its output, which is withheld from agents. Else the process module's list and
     `DEVELOPER_DIR` are all there is, and for a Rust program `PYTHONDONTWRITEBYTECODE=1`, so that Python writes no file into the toolchain, and `CARGO_MANIFEST_DIR`,
     the directory of its package as cargo names it.

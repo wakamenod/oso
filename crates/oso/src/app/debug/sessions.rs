@@ -22,7 +22,7 @@ use oso_dap::session::{Answer, News, Order, Over, Report, Session, Stand, State,
 
 use super::Done;
 use super::chosen::Chosen;
-use super::look::{self, By};
+use super::look::{self, By, Language};
 use super::program::{Named, Program};
 use super::shown::Fates;
 use super::stack::Head;
@@ -66,10 +66,7 @@ pub(super) struct Live {
     /// The one taken for the thread that stopped, where the debugger names none.
     taken: Option<i64>,
     ending: bool,
-    /// Whether its program is Rust's.
-    is_rust: bool,
-    /// Whether it is a Go one.
-    is_go: bool,
+    language: Language,
     text: Decoder,
     /// What reads how its tests did, if it runs some.
     tested: Option<Tested>,
@@ -98,9 +95,8 @@ impl Live {
         &self.name
     }
 
-    /// Whether it is a Go one.
-    pub(super) fn is_go(&self) -> bool {
-        self.is_go
+    pub(super) fn language(&self) -> Language {
+        self.language
     }
 
     pub(super) fn number(&self) -> u64 {
@@ -191,12 +187,11 @@ impl App {
         let called = named.tests.as_ref().or(named.called.as_ref());
         let name = called.unwrap_or(&named.program);
         let name = oso_dap::limits::shown(name, MAX_NAME);
-        let is_go = matches!(by, By::Delve(_));
-        let tested = named.tests.as_ref().map(|_| Tested::new(is_go));
+        let language = by.language();
+        let tested = (named.tests.as_ref()).map(|_| Tested::new(language == Language::Go));
         let stops = tested.is_none() || self.editor.has_breakpoint(&root);
         let said = chosen.said(|name| std::env::var_os(name));
         let adapter_at = adapter.to_owned();
-        let is_rust = matches!(by, By::Lldb { is_rust: true, .. });
         let gate = look::gate(trust.clone(), named, program, (adapter_at, by), chosen);
         let waker = self.waker.clone();
         let wake = Box::new(move || {
@@ -243,8 +238,7 @@ impl App {
             chosen: None,
             taken: None,
             ending: false,
-            is_rust,
-            is_go,
+            language,
             text: Decoder::default(),
             tested,
             sent: HashMap::new(),
@@ -282,9 +276,11 @@ impl App {
         ];
         let throws = throws.into_iter().filter(|(kind, _)| stops.has(*kind));
         live.session.stops_at(StopsAt {
-            rust_panics: live.is_rust && stops.has(DebugStop::RustPanics),
+            rust_panics: live.language == Language::Rust && stops.has(DebugStop::RustPanics),
             throws: throws.map(|(_, throw)| throw).collect(),
-            go_failures: live.is_go && stops.has(DebugStop::GoPanics),
+            go_failures: live.language == Language::Go && stops.has(DebugStop::GoPanics),
+            python_uncaught: live.language == Language::Python
+                && stops.has(DebugStop::PythonExceptions),
         });
     }
 

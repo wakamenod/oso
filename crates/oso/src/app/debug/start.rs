@@ -7,24 +7,24 @@
 //! - The open files' texts are kept, and then looked at on the disk with the program, right before the
 //!   build's process starts, and looked at again once it ended.
 //! - For a `cargo run` oso runs the build itself, and cargo tells the program (`cargo`). For a `go run` it does
-//!   too, and tells Go where to put the program (`go`, `place`).
+//!   too, and tells Go where to put the program (`go`, `place`). Nothing builds a Python program: only its files are
+//!   saved first.
 //! - The program starts only if the build passed.
 //! - The texts are used only if that build made the program (`made`), as cargo says of its own, or the
 //!   person says that it was built from the files as they are. Else no breakpoint is sent.
 //! - A question left with `C-g` gives the start up. One start waits at a time: another takes its place.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use oso_core::buffer::{BufferId, DiskState};
 use oso_core::editor::{BuiltFile, ClosedFile};
 use oso_core::minibuffer::PromptId;
 
-use super::cargo::{self, CargoRun};
+use super::cargo;
 use super::chosen::{Chosen, Settings};
-use super::go::GoRun;
+use super::line::Line;
 use super::look::{self, By, Looked, Wanted};
 use super::made::NoBuild;
-use super::place::Place;
 use super::program::{Named, Program};
 use super::rust::Formatters;
 use super::{Done, MAX_SESSIONS};
@@ -46,26 +46,6 @@ pub(super) struct Starting {
     /// Whether the program was compiled in this start's build, once that is known.
     compiled: Option<bool>,
     stage: Stage,
-}
-
-/// How the line that was typed names a program.
-enum Line {
-    /// As a file that is there, or that the person's own build makes.
-    Program,
-    Cargo(CargoRun),
-    /// With the place that Go puts it in, and its path there.
-    Go(GoRun, Place, PathBuf),
-}
-
-impl Line {
-    /// Where the build and the program run, from the root.
-    fn below(&self) -> &str {
-        match self {
-            Self::Program => "",
-            Self::Cargo(run) => &run.below,
-            Self::Go(run, ..) => &run.below,
-        }
-    }
 }
 
 /// What a start waits for.
@@ -114,20 +94,12 @@ impl App {
         if cfg!(windows) {
             return self.editor.echo("oso does not debug on Windows yet");
         }
-        let read = |line| -> Result<_, String> {
-            if let Some(run) = CargoRun::of(line)? {
-                return Ok((None, Some(run), None));
-            }
-            if let Some(run) = GoRun::of(line)? {
-                return Ok((None, None, Some(run)));
-            }
-            Ok((Some(Named::of(line)?), None, None))
-        };
-        let (named, cargo, go) = match read(line) {
+        let number = self.debugger.last + 1;
+        let root = self.debug_root(buffer);
+        let (named, line) = match Line::of(line, &root, number) {
             Ok(read) => read,
             Err(why) => return self.editor.echo_withheld_text(why),
         };
-        let root = self.debug_root(buffer);
         let Some(trust) = self.run_trust(&root) else {
             return (self.editor)
                 .echo("The project is not trusted: nothing is debugged (M-x trust-project)");
@@ -140,20 +112,7 @@ impl App {
         if let Some(test) = &test {
             self.test_begins(&root, test.clone());
         }
-        self.debugger.last += 1;
-        let number = self.debugger.last;
-        let line = match (cargo, go) {
-            (Some(run), _) => Line::Cargo(run),
-            (None, None) => Line::Program,
-            (None, Some(run)) => {
-                let Some(state) = oso_platform::privacy::state_dir() else {
-                    return (self.editor).echo("oso has no directory of its own to build in");
-                };
-                let place = Place::of(&state, number);
-                let program = place.path().join(run.name(&root));
-                Line::Go(run, place, program)
-            }
-        };
+        self.debugger.last = number;
         let stage = match question {
             None => Stage::Ending,
             Some(question) => match self.editor.ask(question, REPLACE) {
@@ -227,6 +186,11 @@ impl App {
                 let build = (&*run.below, run.build(program));
                 Asked::build_by_go(of.trust.path(), build, of.number)
             }
+            Line::Python(_) => {
+                // It reads its files itself, so there is nothing that they could be newer than.
+                of.compiled = Some(true);
+                Asked::no_build(of.trust.path(), of.number)
+            }
         };
         of.stage = Stage::Before;
         self.compile_for_debugger(asked);
@@ -253,6 +217,15 @@ impl App {
         }
         if let Some(starting) = &mut self.debugger.starting {
             starting.stage = Stage::Build(prompt);
+        }
+    }
+
+    /// The files that the start `number` waited for are on the disk, and nothing is built.
+    pub(in crate::app) fn debug_files_saved(&mut self, number: u64) {
+        let starting = self.debugger.starting.as_mut();
+        if let Some(of) = starting.filter(|of| of.number == number) {
+            of.stage = Stage::After(None);
+            self.look_for_debugger();
         }
     }
 
@@ -381,11 +354,7 @@ impl App {
         let wanted = Wanted {
             program: starting.named.as_ref().map(|named| named.program.clone()),
             below: starting.line.below().to_owned(),
-            by_cargo: matches!(starting.line, Line::Cargo(_)),
-            place: match &starting.line {
-                Line::Go(_, place, _) => Some(place.path().to_owned()),
-                _ => None,
-            },
+            kind: starting.line.kind(),
             settings: Settings {
                 debug: self.configuration.debug().clone(),
                 trusted: self.trusted_roots(),
@@ -545,6 +514,7 @@ impl App {
         });
         let by = match starting.line {
             Line::Go(_, place, _) => By::Delve(place),
+            Line::Python(run) => By::Debugpy(run, self.trusted_roots()),
             _ => By::Lldb { rust, is_rust },
         };
         let found = (program, &*adapter, chosen);

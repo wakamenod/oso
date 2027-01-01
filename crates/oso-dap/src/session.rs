@@ -312,6 +312,8 @@ pub struct StopsAt {
     pub throws: Vec<Throw>,
     /// Where a Go program fails.
     pub go_failures: bool,
+    /// At an exception that nothing in a Python program catches.
+    pub python_uncaught: bool,
 }
 
 /// What reaches the session's thread: the UI's asks, and the pipes' news.

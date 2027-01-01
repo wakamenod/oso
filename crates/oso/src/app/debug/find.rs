@@ -1,6 +1,7 @@
 //! Which adapter a debugging session starts (ADR 0371): the `lldb-dap` that the person's `[debug]` names, else the
 //! first there is of the developer directory chosen, the Command Line Tools and `PATH`. For Go the `dlv` that
-//! it names, else that of `PATH`, else that of Go's directory for programs.
+//! it names, else that of `PATH`, else that of Go's directory for programs. For Python `debugpy-adapter` in the same
+//! way, the last place being `~/.local/bin`.
 //!
 //! Must not depend on: the editor's state, or a process: nothing is run to find one.
 //!
@@ -12,12 +13,56 @@ use std::path::{Path, PathBuf};
 
 use oso_platform::process::Executable;
 
+use crate::app::runs::program::{PYTHON, Python};
 use crate::app::servers::go_bin;
-use crate::config::{OwnAdapter, expand};
+use crate::config::{DebugSettings, OwnAdapter, expand};
 
 /// The adapter's name, in a directory of programs.
 const NAME: &str = "lldb-dap";
 const DELVE: &str = "dlv";
+const DEBUGPY: &str = "debugpy-adapter";
+
+/// The adapters that oso knows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Adapter {
+    Lldb,
+    Delve,
+    Debugpy,
+}
+
+impl Adapter {
+    /// Its name in `[debug]`.
+    pub(super) const fn setting(self) -> &'static str {
+        match self {
+            Self::Lldb => NAME,
+            Self::Delve => DELVE,
+            Self::Debugpy => "debugpy",
+        }
+    }
+
+    /// What `debug`, the person's `[debug]`, says of it.
+    pub(super) const fn own(self, debug: &DebugSettings) -> &OwnAdapter {
+        match self {
+            Self::Lldb => &debug.lldb_dap,
+            Self::Delve => &debug.dlv,
+            Self::Debugpy => &debug.debugpy,
+        }
+    }
+
+    /// The one for a project at `root`.
+    ///
+    /// # Errors
+    ///
+    /// For a person, if there is none.
+    pub(super) fn find(self, root: &Path, debug: &DebugSettings) -> Result<Executable, String> {
+        let find = match self {
+            Self::Lldb => adapter,
+            Self::Delve => delve,
+            Self::Debugpy => debugpy,
+        };
+        find(root, self.own(debug))
+    }
+}
 
 /// The adapter for a project at `root`, `own` being what `[debug]` says.
 ///
@@ -41,18 +86,57 @@ pub(super) fn delve(root: &Path, own: &OwnAdapter) -> Result<Executable, String>
     if let Some(own) = own_adapter(root, own, DELVE)? {
         return Ok(own);
     }
-    let on_path = Executable::from_path(DELVE, Some(root)).ok();
-    let in_go = || {
-        let place = go_bin()?.join(DELVE);
-        lies_outside(&place, root).then(|| Executable::absolute(place).ok())?
-    };
-    match stand_in("OSO_DEV_DLV") {
-        Some(only) => Executable::absolute(only).ok(),
-        None => on_path.or_else(in_go),
-    }
-    .ok_or_else(|| {
+    installed(root, DELVE, "OSO_DEV_DLV", go_bin()).ok_or_else(|| {
         "There is no dlv, Go's debugger: go install github.com/go-delve/delve/cmd/dlv@latest".into()
     })
+}
+
+/// Python's adapter for a project at `root`, `own` being what `[debug]` says. One that the project's own
+/// environment has is not taken, as no adapter is a file of a project.
+///
+/// # Errors
+///
+/// For a person, if there is none.
+pub(super) fn debugpy(root: &Path, own: &OwnAdapter) -> Result<Executable, String> {
+    if let Some(own) = own_adapter(root, own, Adapter::Debugpy.setting())? {
+        return Ok(own);
+    }
+    let place = oso_platform::privacy::home().map(|home| home.join(".local/bin"));
+    installed(root, DEBUGPY, "OSO_DEV_DEBUGPY", place).ok_or_else(|| {
+        "There is no debugpy-adapter, Python's debugger: pipx install debugpy, or uv tool install debugpy"
+            .into()
+    })
+}
+
+/// The Python that runs the programs of the project at `root`, `trusted` being the roots that the person trusts now:
+/// the project's own as for its tests, else `python3` on `PATH`.
+///
+/// # Errors
+///
+/// For a person, if there is none, or the project's own may not run.
+pub(super) fn python(root: &Path, trusted: &[PathBuf]) -> Result<Executable, String> {
+    match Python::of(root, trusted)?.executable(root, trusted)? {
+        Some(own) => Ok(own),
+        None => Executable::from_path(PYTHON, Some(root)).map_err(|error| error.to_string()),
+    }
+}
+
+/// The adapter `name` that the person installed: a flow's stand-in if `variable` names one, else the one of
+/// `PATH` without the project at `root`, else the one in `place` if that lies outside the project.
+fn installed(
+    root: &Path,
+    name: &str,
+    variable: &str,
+    place: Option<PathBuf>,
+) -> Option<Executable> {
+    if let Some(only) = stand_in(variable) {
+        return Executable::absolute(only).ok();
+    }
+    let in_place = || {
+        let program = place?.join(name);
+        lies_outside(&program, root).then(|| Executable::absolute(program).ok())?
+    };
+    (Executable::from_path(name, Some(root)).ok()).or_else(in_place)
 }
 
 /// The adapter `name` that the person's `[debug]` names, if it names one.

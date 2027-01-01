@@ -10,7 +10,7 @@ fn panics(throws: &[Throw]) -> StopsAt {
     StopsAt {
         rust_panics: true,
         throws: throws.to_vec(),
-        go_failures: false,
+        ..StopsAt::default()
     }
 }
 
@@ -166,4 +166,35 @@ fn a_go_program_stops_where_it_fails_only_if_that_is_wanted() {
         "{:?}",
         talk.news
     );
+}
+
+#[test]
+fn a_python_program_stops_at_an_exception_that_nothing_catches_only_if_that_is_wanted() {
+    let offered = json!({"exceptionBreakpointFilters": [
+        {"filter": "raised"}, {"filter": "uncaught", "default": true}, {"filter": "userUnhandled"}
+    ]});
+    let wanted = |python_uncaught| StopsAt {
+        python_uncaught,
+        ..StopsAt::default()
+    };
+    let mut talk = Talk::new();
+    wants(&mut talk, wanted(true));
+    talk.answer("initialize", offered);
+    talk.answer("launch", Value::Null);
+    talk.event("initialized", Value::Null);
+    let filters = |talk: &Talk| args(talk, "setExceptionBreakpoints")["filters"].clone();
+    assert_eq!(filters(&talk), json!(["uncaught"]));
+    talk.answer("setExceptionBreakpoints", Value::Null);
+    let fails = json!({"reason": "exception", "description": "'tea'", "text": "KeyError"});
+    assert_eq!(why(&mut talk, fails), Why::Uncaught);
+    wants(&mut talk, wanted(false));
+    assert_eq!(filters(&talk), json!([]));
+    // One that offers no such filter is not asked, and the person hears it.
+    let mut talk = Talk::new();
+    wants(&mut talk, wanted(true));
+    talk.answer("initialize", able());
+    talk.answer("launch", Value::Null);
+    talk.event("initialized", Value::Null);
+    assert!(!talk.waits_for().contains(&"setExceptionBreakpoints"));
+    assert!(matches!(&talk.news[..], [News::NoStop(_)]));
 }

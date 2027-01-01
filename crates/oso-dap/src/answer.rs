@@ -81,6 +81,9 @@ impl GoFailure {
     }
 }
 
+/// The filter by which debugpy is asked to stop a Python program at an exception that nothing catches.
+pub const PYTHON_UNCAUGHT: &str = "uncaught";
+
 /// What an adapter said it can do, of what oso asks about.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Able {
@@ -98,6 +101,8 @@ pub struct Able {
     pub throws: [bool; Throw::ALL.len()],
     /// It can stop where a Go program fails, by each of [`GoFailure::ALL`].
     pub go_failures: bool,
+    /// It can stop where a Python program raises an exception that nothing catches.
+    pub python_uncaught: bool,
 }
 
 impl Able {
@@ -124,6 +129,7 @@ impl Able {
             };
             self.throws = Throw::ALL.map(|throw| offers(throw.filter()));
             self.go_failures = GoFailure::ALL.iter().all(|of| offers(of.filter()));
+            self.python_uncaught = offers(PYTHON_UNCAUGHT);
         }
     }
 }
@@ -410,6 +416,8 @@ pub enum Why {
     Fatal,
     /// An exception where it is thrown, as the person asked for.
     Thrown,
+    /// An exception of Python's that nothing catches: [`Stopped::words`] is its class, and [`Stopped::kind`] its text.
+    Uncaught,
     Other,
 }
 

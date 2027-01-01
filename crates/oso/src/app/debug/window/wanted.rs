@@ -21,6 +21,7 @@ use super::variables::{GONE, failed};
 use super::{Calls, showing};
 use crate::app::App;
 use crate::app::debug::at_point::{NO_NAME, name_at};
+use crate::app::debug::look::Language;
 use crate::app::debug::sessions::Live;
 use crate::app::debug::stack::Row;
 use crate::app::debug::values::{Of, Place};
@@ -62,13 +63,14 @@ impl Calls {
         }
     }
 
-    /// The name of the value on the row `row`, with the way to it from its call. In a `go` program it is the one
-    /// that delve gave: what an interface holds is `shape.(data)`, and what a pointer leads to has no name of its own.
-    fn name_on(&self, row: usize, go: bool) -> Result<String, &'static str> {
+    /// The name of the value on the row `row`, with the way to it from its call. If the adapter
+    /// names the parts of its `language` itself it is that name: in Go what an interface holds is `shape.(data)`, and what
+    /// a pointer leads to has no name of its own; in Python an index is `prices['tea']`.
+    fn name_on(&self, row: usize, language: Language) -> Result<String, &'static str> {
         let Some(Row::Value(at)) = self.rows.get(row) else {
             return Err(NO_NAME);
         };
-        if go {
+        if matches!(language, Language::Go | Language::Python) {
             return self.values.path(*at).map(str::to_owned).ok_or(NO_NAME);
         }
         // The first is its scope.
@@ -128,7 +130,7 @@ impl App {
             let calls = (self.debugger.windows.iter()).find(|calls| calls.buffer == buffer);
             let calls = calls.ok_or(NO_NAME)?;
             let live = (self.debugger.live.iter()).find(|live| live.root() == calls.root);
-            return calls.name_on(row, live.is_some_and(Live::is_go));
+            return calls.name_on(row, live.map_or(Language::Other, Live::language));
         }
         let window = self.editor.window();
         if window.buffer() != buffer {

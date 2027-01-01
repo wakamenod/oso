@@ -1,9 +1,9 @@
-//! `[debug]`: the person's own `lldb-dap` and `dlv`, and what the programs of a project get under the debugger
+//! `[debug]`: the person's own `lldb-dap`, `dlv` and `debugpy`, and what the programs of a project get under the debugger
 //! (ADR 0371, step 4).
 //!
 //! Must not depend on: `app` or the file system; nothing is looked for on disk here.
 //!
-//! - A bad path of either is kept as one, so that no program starts by another adapter instead.
+//! - A bad path of any is kept as one, so that no program starts by another adapter instead.
 //! - Variables are only named here, never their values.
 
 use toml::Spanned;
@@ -25,11 +25,13 @@ pub struct DebugSettings {
     pub lldb_dap: OwnAdapter,
     /// Delve, for Go programs.
     pub dlv: OwnAdapter,
+    /// `debugpy-adapter`, for Python programs.
+    pub debugpy: OwnAdapter,
     /// `[debug.projects."ROOT"]`, in the order of the file.
     pub projects: Vec<DebugProject>,
 }
 
-/// Which `lldb-dap` or `dlv` starts a program.
+/// Which adapter of a kind starts a program.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub enum OwnAdapter {
     /// The one that oso finds.
@@ -65,6 +67,16 @@ pub(super) fn debug(value: &Spanned<DeValue<'_>>, found: &mut Found) -> DebugSet
             "dlv" => {
                 let path = user_path(value, "[debug] dlv", "dlv's", MAX_PATH, found);
                 debug.dlv = path.map_or(OwnAdapter::Mistake, OwnAdapter::At);
+            }
+            "debugpy" => {
+                let path = user_path(
+                    value,
+                    "[debug] debugpy",
+                    "debugpy-adapter's",
+                    MAX_PATH,
+                    found,
+                );
+                debug.debugpy = path.map_or(OwnAdapter::Mistake, OwnAdapter::At);
             }
             "projects" => debug.projects = projects(value, found),
             other => unknown(found, name.span().start, other, TABLE),
