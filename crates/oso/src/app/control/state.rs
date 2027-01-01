@@ -51,6 +51,8 @@ impl App {
         self.images.add_to_state(&self.editor, &mut state);
         // What the host hides until it is set up (ADR 0191).
         state["hidden_commands"] = json!(&self.editor.hidden_commands()[..]);
+        // Whether enghi's lists are on their way, in which no change is taken: never what they hold (ADR 0193).
+        state["enghi"] = json!({ "loading": self.enghi_lists_loading() });
         // An `M-v` held while a dictation's text is due (ADR 0175).
         state["paste_held"] = json!(self.dispatcher.checks_paste());
         // The dictation fixes under way (ADR 0175, step 2), and the dictations watched (step 3).

@@ -126,7 +126,7 @@ fn schedule(app: &mut App, fake: &Fake, float: &Value) {
         "nothing sent until the last answer"
     );
     app.send_keys("RET");
-    wait_for_loads(fake, 2);
+    wait_for_loads(app, fake, 2);
     let requests = fake.requests();
     let patch = asked(&requests, "PATCH", "/api/tasks/1");
     assert_eq!(patch.len(), 1, "{requests:?}");
@@ -147,7 +147,7 @@ fn someday(app: &mut App, fake: &Fake, float: &Value) {
     app.send_keys("S-TAB m");
     wait_for_prompt(app, "Set a review date?");
     app.send_keys("n");
-    wait_for_loads(fake, 3);
+    wait_for_loads(app, fake, 3);
     let requests = fake.requests();
     let patch = asked(&requests, "PATCH", "/api/projects/8");
     assert_eq!(patch.len(), 1, "{requests:?}");
@@ -162,7 +162,7 @@ fn someday(app: &mut App, fake: &Fake, float: &Value) {
     wait_for_prompt(app, "Review on: ");
     assert_eq!(calendar(&app.state())["default"], REVIEW);
     app.send_keys("RET");
-    wait_for_loads(fake, 4);
+    wait_for_loads(app, fake, 4);
     let requests = fake.requests();
     let patch = asked(&requests, "PATCH", "/api/projects/8");
     assert_eq!(patch.len(), 2, "{requests:?}");

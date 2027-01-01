@@ -15,9 +15,9 @@ use oso_core::syntax::Highlight::{
 use oso_core::syntax::{OrgClass, OrgLooks, Splice};
 use proptest::prelude::*;
 
-use super::super::highlight_tests::{assert_runs, highlighted, runs};
+use super::super::highlight_tests::{assert_runs, highlighted, in_time, runs};
 use super::super::tests::{LONG, apply, cases};
-use super::super::{Document, Failure, Highlighted, wall};
+use super::super::{Document, Highlighted, wall};
 use super::Table as Lines;
 use crate::language::Language;
 use crate::queries::Queries;
@@ -466,11 +466,7 @@ fn crafted_texts_read_each_line_once_a_pass() {
                 }
             }
         };
-        // Its limits are on the wall clock here, and a busy machine may hold up one piece past them. A text
-        // that is too slow by itself is so in every try.
-        let too_slow = Highlighted::Failed(Failure::TooSlow);
-        let done = (0..5).map(|_| highlight()).find(|done| *done != too_slow);
-        assert_eq!(done, Some(Highlighted::Done), "{}", &text[..20]);
+        assert_eq!(in_time(highlight), Highlighted::Done, "{}", &text[..20]);
     }
 }
 

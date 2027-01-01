@@ -135,10 +135,12 @@ fn a_boot_is_told_twice_and_the_other_jobs_go_on_meanwhile() {
     let mut fake = Fake::new("boot");
     fake.does(
         "bootstatus",
-        r#"while [ ! -f "$at/up" ]; do sleep 0.05; done"#,
+        r#"touch "$at/waiting"; while [ ! -f "$at/up" ]; do sleep 0.05; done"#,
     );
     fake.send(Job::Boot(phone()));
     assert!(matches!(fake.told(), Told::TurnedOn(id, None) if id == phone()));
+    // Each call is a process that notes itself as it starts: `list` could be there first.
+    fake.waits_for("waiting");
     fake.send(Job::List(Asked::All(Whose::Pane, None)));
     assert!(
         matches!(fake.told(), Told::Listed { whose: Whose::Pane, simulators: Some(Ok(list)), emulators: Some(Ok(none)) } if list.len() == 1 && none.is_empty())

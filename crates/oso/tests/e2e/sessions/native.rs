@@ -44,6 +44,17 @@ while [ ! -f "$dir/go" ]; do sleep 0.1; done
 exit "$(cat "$dir/go")"
 "#;
 
+/// In a fake, `FIRST_MESSAGE`: reads the person's first message into `first`. A request of oso's that comes
+/// before it, as `initialize` does, is refused at once. A fake that took that for the message would begin its
+/// turn too early, and the message would wait for the turn's end.
+const FIRST_MESSAGE: &str = r#"refuse() {
+  printf '{"type":"control_response","response":{"subtype":"error","request_id":"%s","error":"unsupported"}}\n' \
+    "$(printf '%s\n' "$1" | sed 's/.*"request_id":"\([^"]*\)".*/\1/')"
+}
+while IFS= read -r first; do
+  case "$first" in *'"control_request"'*) refuse "$first" ;; *) break ;; esac
+done"#;
+
 /// What the person writes as the first message.
 const MESSAGE: &str = "hello there";
 
@@ -106,6 +117,7 @@ impl Flow {
         let fake = scratch.write(
             "fake-claude",
             (fake.replace("READ_ANSWERS", READ_ANSWERS))
+                .replace("FIRST_MESSAGE", FIRST_MESSAGE)
                 .replace("DIR", &scratch.path().display().to_string())
                 .as_bytes(),
         );

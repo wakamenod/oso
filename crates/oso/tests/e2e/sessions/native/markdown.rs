@@ -20,7 +20,7 @@ use super::{Flow, MESSAGE, in_composer, text};
 /// then the exit the flow writes to `go`.
 const MARKDOWN_FAKE: &str = r#"#!/bin/sh
 dir='DIR'
-IFS= read -r first
+FIRST_MESSAGE
 cat "$dir/stream.jsonl"
 while [ ! -f "$dir/whole" ]; do sleep 0.1; done
 cat "$dir/after.jsonl"

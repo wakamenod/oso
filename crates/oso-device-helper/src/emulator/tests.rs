@@ -271,6 +271,8 @@ impl Test {
         until(&format!("picture of {size:?}"), || {
             self.size() == Some(size)
         });
+        // As oso looks again at the news of each picture: the run before may be there until then.
+        self.size();
     }
 }
 

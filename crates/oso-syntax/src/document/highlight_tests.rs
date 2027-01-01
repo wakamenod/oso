@@ -11,7 +11,7 @@ use oso_core::syntax::Splice;
 
 use super::inline::MAX_INLINE_BYTES;
 use super::tests::LONG;
-use super::{Document, Highlighted, wall};
+use super::{Document, Failure, Highlighted, wall};
 use crate::language::Language;
 use crate::queries::Queries;
 
@@ -22,14 +22,25 @@ pub(super) fn highlighted(language: Language, text: &str) -> Document {
 
 /// As [`highlighted`], a new document read from nothing, for a test that reads many texts:
 /// `queries` are compiled at their first use and kept, as the worker keeps them. Compiling a
-/// large grammar's takes far longer than reading a short text.
+/// large grammar's takes far longer than reading a short text. On a busy machine it can outlast
+/// a call, which is paused then and called again, as the worker does.
 pub(super) fn highlighted_with(queries: &mut Queries, language: Language, text: &str) -> Document {
     let mut document = Document::with_long_lines(language, Rope::from(text));
-    assert_eq!(
-        document.highlight(queries, &[], LONG, wall),
-        Highlighted::Done
-    );
+    let mut done = Highlighted::Paused;
+    while done == Highlighted::Paused {
+        done = document.highlight(queries, &[], LONG, wall);
+    }
+    assert_eq!(done, Highlighted::Done);
     document
+}
+
+/// What `highlight`, a new document each time, comes to within its limits. They are on the wall clock in
+/// tests, where the worker counts its own time (ADR 0172), so a busy machine may hold up one try past them:
+/// only such a one is tried again. A text that is too slow by itself is so in every try.
+pub(super) fn in_time(highlight: impl Fn() -> Highlighted) -> Highlighted {
+    let too_slow = Highlighted::Failed(Failure::TooSlow);
+    let done = (0..5).map(|_| highlight()).find(|done| *done != too_slow);
+    done.unwrap_or(too_slow)
 }
 
 /// Each highlighted run's text, with what it is.

@@ -16,7 +16,7 @@ use super::{Flow, MESSAGE, in_composer, text, untimed};
 /// The fake: the stream the flow wrote, then the exit the flow writes to `go`.
 const PEER_FAKE: &str = r#"#!/bin/sh
 dir='DIR'
-IFS= read -r first
+FIRST_MESSAGE
 cat "$dir/stream.jsonl"
 while [ ! -f "$dir/go" ]; do sleep 0.1; done
 exit "$(cat "$dir/go")"

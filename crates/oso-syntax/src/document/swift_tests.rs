@@ -12,9 +12,10 @@ use tree_sitter::Parser;
 
 use super::Document;
 use super::fence::MAX_FENCE_BYTES;
-use super::highlight_tests::{assert_runs, highlighted, runs};
+use super::highlight_tests::{assert_runs, highlighted, highlighted_with, runs};
 use super::lisp_lua_tests::bytes_read;
 use crate::language::Language;
+use crate::queries::Queries;
 
 /// Every byte of the first `part` of `text` is `highlight`, or plain.
 #[track_caller]
@@ -275,8 +276,9 @@ fn crafted_swift_is_read_a_bounded_number_of_times() {
 /// Text that ends in a directive, which 0.7.4 as published read past the end of a string constant.
 #[test]
 fn text_may_end_in_a_directive() {
+    let mut queries = Queries::new();
     for end in ["#if", "#elseif", "#else", "#endif", "#", "#i"] {
-        highlighted(Language::Swift, &format!("let a = 1\n{end}"));
+        highlighted_with(&mut queries, Language::Swift, &format!("let a = 1\n{end}"));
     }
 }
 
