@@ -6,6 +6,8 @@
 //!
 //! - A request made from such a file waits, and goes to the host once the project is known, or known to be
 //!   none. It goes only if the person is still in that file: else it is dropped, and the echo area says so.
+//! - It waits for the record of trusted projects too, which is read as oso starts: until then every project counts as
+//!   not trusted. Waiting trusts nothing: the host checks trust itself, when it gets the request.
 //! - `C-g` with nothing else to quit drops what waits.
 //! - A prompt opened meanwhile names the wrong place: [`Editor::take_early_prompts`] gives it to be put right.
 
@@ -34,6 +36,8 @@ pub(in crate::editor) struct Early {
     runs: Vec<RunRequest>,
     debugs: Vec<DebugRequest>,
     prompts: Vec<EarlyPrompt>,
+    /// The host still reads the record of trusted projects for the first time.
+    record_unread: bool,
 }
 
 impl RunRequest {
@@ -73,6 +77,28 @@ impl DebugRequest {
 }
 
 impl Editor {
+    /// Says whether the host still reads the record of trusted projects for the first time, as it does when oso starts.
+    pub fn set_trust_record_unread(&mut self, unread: bool) {
+        self.runs.early.record_unread = unread;
+    }
+
+    /// Whether what a run from `id` needs is not known yet: the file's project, or whether that is trusted. A worktree
+    /// counts as trusted only once its main repository was checked, which the host does after it read the record.
+    pub fn run_place_looked_for(&self, id: BufferId) -> bool {
+        let project = (self.buffer(id)).and_then(|buffer| self.project(buffer.project()?));
+        let Some(project) = project else {
+            return self.project_looked_for(id);
+        };
+        let found = project.found();
+        let unchecked = found.worktree_of.is_some() && found.checked_main.is_none();
+        self.runs.early.record_unread
+            || (unchecked
+                && self
+                    .projects_sought
+                    .iter()
+                    .any(|sought| sought.buffer == id))
+    }
+
     /// Asks the host to carry out `request`.
     pub fn request_run(&mut self, request: RunRequest) {
         self.say_if_early(request.from());
@@ -104,7 +130,7 @@ impl Editor {
     }
 
     fn say_if_early(&mut self, from: Option<BufferId>) {
-        if from.is_some_and(|buffer| self.project_looked_for(buffer)) {
+        if from.is_some_and(|buffer| self.run_place_looked_for(buffer)) {
             self.echo(FINDING);
         }
     }
@@ -123,7 +149,7 @@ impl Editor {
             (held.into_iter().map(|of| (of, true))).chain(new.into_iter().map(|of| (of, false)))
         {
             match from(&request) {
-                Some(buffer) if self.project_looked_for(buffer) => wait.push(request),
+                Some(buffer) if self.run_place_looked_for(buffer) => wait.push(request),
                 Some(buffer) if waited && buffer != here => went_on = true,
                 _ => go.push(request),
             }
@@ -147,7 +173,7 @@ impl Editor {
     /// `prefix` or none, if the file's project is not known yet.
     pub fn note_early_prompt(&mut self, prompt: PromptId, prefix: bool, debug: bool) {
         let buffer = self.tiled().0.buffer();
-        if self.project_looked_for(buffer) {
+        if self.run_place_looked_for(buffer) {
             self.runs.early.prompts.push(EarlyPrompt {
                 prompt,
                 prefix,
@@ -161,7 +187,7 @@ impl Editor {
     pub fn take_early_prompts(&mut self) -> Vec<EarlyPrompt> {
         let early = std::mem::take(&mut self.runs.early.prompts);
         let (wait, known): (Vec<_>, Vec<_>) =
-            (early.into_iter()).partition(|of| self.project_looked_for(of.buffer));
+            (early.into_iter()).partition(|of| self.run_place_looked_for(of.buffer));
         self.runs.early.prompts = wait;
         let here = self.tiled().0.buffer();
         let open = |of: &EarlyPrompt| self.prompts().iter().any(|open| open.id() == of.prompt);

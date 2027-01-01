@@ -67,6 +67,7 @@ impl App {
                 let _ = waker.send(UserEvent::Trust);
             });
         }
+        (self.editor).set_trust_record_unread(trust_file.is_some());
         self.trust_file = trust_file;
     }
 
@@ -172,6 +173,8 @@ impl App {
                 Record::Refused => None,
             });
             self.starting.trust_read = true;
+            self.editor.set_trust_record_unread(false);
+            crate::commands::projects_found(&mut self.editor);
         }
         for said in look.said {
             self.editor.message(said);

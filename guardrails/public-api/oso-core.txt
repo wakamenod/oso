@@ -6446,6 +6446,8 @@ pub fn oso_core::editor::Editor::drop_early(&mut self) -> bool
 pub fn oso_core::editor::Editor::note_early_prompt(&mut self, oso_core::minibuffer::PromptId, bool, bool)
 pub fn oso_core::editor::Editor::request_debug(&mut self, oso_core::editor::DebugRequest)
 pub fn oso_core::editor::Editor::request_run(&mut self, oso_core::editor::RunRequest)
+pub fn oso_core::editor::Editor::run_place_looked_for(&self, oso_core::buffer::BufferId) -> bool
+pub fn oso_core::editor::Editor::set_trust_record_unread(&mut self, bool)
 pub fn oso_core::editor::Editor::take_debug_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::DebugRequest>
 pub fn oso_core::editor::Editor::take_early_prompts(&mut self) -> alloc::vec::Vec<oso_core::editor::EarlyPrompt>
 pub fn oso_core::editor::Editor::take_run_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::RunRequest>

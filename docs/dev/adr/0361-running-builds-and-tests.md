@@ -818,6 +818,8 @@ not trusted. On a local disk the moment is short, so this was seldom met: as oso
 - **A command that is for the file's project waits for it,** also an answer given too early, so it runs in the place that the prompt names once it is right. It runs only if the person is
   still in that file: else the echo area says `Not run, as you went on; ask again`. `C-g` drops it.
 - **In no project** all of it goes on as soon as that is known, in the file's directory.
+- **The record of trusted projects** is read as oso starts, and until then every project counts as not trusted. All of this waits for that too, with the same words, and in
+  a worktree until its main repository was checked. Nothing runs before.
 - **Trust is asked as before,** once the project is known. Nothing runs that did not run before.
 
 ## Changes to accepted ADRs
