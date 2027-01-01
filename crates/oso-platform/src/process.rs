@@ -294,12 +294,44 @@ impl fmt::Debug for Spawn<'_> {
     }
 }
 
+/// The `PATH` of a child that finds no program: a directory that is empty, or is not there, as on some Linux. It is under
+/// `/var`, which is root's, so nobody else can make it or put a program in it.
+const NO_PROGRAMS: &str = "/var/empty";
+
 /// Starts a process. It reads the file system to build the child's `PATH`, so it never runs on
 /// the UI thread.
 pub fn spawn(request: &Spawn<'_>) -> io::Result<Child> {
+    spawn_with(request, true)
+}
+
+/// As [`spawn`], but the child finds no program by its name: its `PATH` is one fixed directory that holds none. For one
+/// that would start a program oso does not want started (ADR 0387).
+///
+/// The promise is for macOS and Linux, and for names looked up on `PATH`. A child may still start a program by its whole
+/// path, or look in directories it knows itself.
+///
+/// # Errors
+///
+/// As [`spawn`]; and always on Windows, where nothing is started: a program there is also found in the current directory
+/// and in the system's own ones, whatever `PATH` says.
+pub fn spawn_finding_no_programs(request: &Spawn<'_>) -> io::Result<Child> {
+    if cfg!(not(unix)) {
+        return Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "a child that finds no programs is not to be had on this system",
+        ));
+    }
+    spawn_with(request, false)
+}
+
+fn spawn_with(request: &Spawn<'_>, finds_programs: bool) -> io::Result<Child> {
     check(request)?;
-    let first = request.executable.first_directory();
-    let path = path_of_child(first, request.project)?;
+    let first = (request.executable.first_directory()).filter(|_| finds_programs);
+    let path = if finds_programs {
+        path_of_child(first, request.project)?
+    } else {
+        NO_PROGRAMS.into()
+    };
     let variables = allowed_env(env::vars_os(), request.inherit);
     log::info!(
         "{SPAWN_MARKER}: {} {:?} in {:?}{}{}{} with PATH{} and {:?}",
@@ -321,7 +353,9 @@ pub fn spawn(request: &Spawn<'_>) -> io::Result<Child> {
         } else {
             ""
         },
-        if first.is_some() {
+        if !finds_programs {
+            " of no programs"
+        } else if first.is_some() {
             ", its own directory first,"
         } else {
             ""
@@ -1003,6 +1037,57 @@ mod tests {
             );
         }
         fs::remove_dir_all(cwd).unwrap();
+    }
+
+    /// A child finds `env` by its name, and none does that is started to find no programs. A caller's `PATH` is refused by
+    /// both.
+    #[cfg(unix)]
+    #[test]
+    fn a_child_that_finds_no_programs_runs_none_by_its_name() {
+        use super::{Child, NO_PROGRAMS, Sink, Source, Spawn, spawn, spawn_finding_no_programs};
+        use std::ffi::OsStr;
+        use std::io::{self, Read};
+
+        type Start = fn(&Spawn<'_>) -> io::Result<Child>;
+        let shell = Executable::absolute("/bin/sh").unwrap();
+        // `env` is no command of the shell's own. By its whole path it runs in both.
+        let args = ["-c", "env >/dev/null && echo found; /usr/bin/env"].map(OsString::from);
+        let run = |start: Start, set: &[(&str, &OsStr)]| -> io::Result<String> {
+            let mut child = start(&Spawn {
+                executable: &shell,
+                args: &args,
+                cwd: None,
+                project: None,
+                inherit: &[],
+                stdin: Source::Closed,
+                stdout: Sink::Piped,
+                stderr: Sink::Null,
+                own_process_group: false,
+                own_session: false,
+                set,
+                terminal: None,
+                pass_fd: None,
+                args_logged: true,
+            })?;
+            let mut said = String::new();
+            child.stdout.take().unwrap().read_to_string(&mut said)?;
+            child.wait()?;
+            Ok(said)
+        };
+        assert!(run(spawn, &[]).unwrap().starts_with("found\n"));
+        let said = run(spawn_finding_no_programs, &[("A", OsStr::new("1"))]).unwrap();
+        assert!(!said.contains("found"), "{said}");
+        let paths: Vec<_> = (said.lines())
+            .filter(|line| line.starts_with("PATH=") || line.starts_with("A="))
+            .collect();
+        assert_eq!(paths.len(), 2, "{said}");
+        assert!(paths.contains(&format!("PATH={NO_PROGRAMS}").as_str()) && paths.contains(&"A=1"));
+        for start in [spawn as Start, spawn_finding_no_programs] {
+            for path in ["/bin", NO_PROGRAMS, ""] {
+                let refused = run(start, &[("PATH", OsStr::new(path))]).unwrap_err();
+                assert_eq!(refused.kind(), io::ErrorKind::InvalidInput);
+            }
+        }
     }
 
     /// The `PATH` that `program`, which prints it, is started with for `project`.

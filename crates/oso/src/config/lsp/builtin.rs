@@ -65,6 +65,9 @@ pub(super) fn entry(name: &str, modes: &[Mode], command: &[&str]) -> Entry {
         imports_by: None,
         shows_classes: None,
         snippets: false,
+        root_alone: false,
+        withholds: None,
+        set: &[],
         beside: false,
         needs: None,
         leaves_out: Vec::new(),
@@ -72,7 +75,7 @@ pub(super) fn entry(name: &str, modes: &[Mode], command: &[&str]) -> Entry {
 }
 
 /// `entry`, told that oso takes snippets (ADR 0379).
-fn told(mut entry: Entry) -> Entry {
+pub(super) fn told(mut entry: Entry) -> Entry {
     entry.snippets = true;
     entry
 }
@@ -157,8 +160,9 @@ pub(super) fn builtin() -> Vec<Entry> {
         ty(),
         ruff(),
         sql_language_server(),
-        just_lsp(),
-        docker_langserver(),
+        super::project_files::just_lsp(),
+        super::terraform::terraform_ls(),
+        super::project_files::docker_langserver(),
         jdtls(),
         kotlin_lsp(),
         haskell_language_server(),
@@ -498,29 +502,6 @@ fn sql_language_server() -> Entry {
             &["sql-language-server", "--stdio"],
         )
     }
-}
-
-/// just-lsp for Justfiles (ADR 0349). Its command that runs a recipe is never sent: oso asks the
-/// person and runs `just` itself.
-fn just_lsp() -> Entry {
-    Entry {
-        // Where `cargo install` puts it.
-        also_in: AlsoIn::CargoBin,
-        // It reads the files a justfile imports, and its settings, again only once told.
-        watches: true,
-        snippets: true,
-        ..entry("just-lsp", &[Mode::Just], &["just-lsp"])
-    }
-}
-
-/// docker-langserver for Dockerfiles (ADR 0349). It is never asked for completions in a `FROM`, where
-/// it would look the image up on the network: the app holds that for every server.
-fn docker_langserver() -> Entry {
-    told(entry(
-        "docker-langserver",
-        &[Mode::Dockerfile],
-        &["docker-langserver", "--stdio"],
-    ))
 }
 
 /// ruff for Python, beside ty: it lints, fixes and formats (ADR 0347, step 6).

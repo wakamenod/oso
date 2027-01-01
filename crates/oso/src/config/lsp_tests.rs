@@ -19,6 +19,7 @@ mod php;
 mod snippets;
 mod sql;
 mod swift_python;
+mod terraform;
 mod vue;
 mod xml;
 
@@ -267,6 +268,7 @@ fn bad_values_are_reported_and_left_out() {
             "ruff",
             "sql-language-server",
             "just-lsp",
+            "terraform-ls",
             "docker-langserver",
             "jdtls",
             "kotlin-lsp",

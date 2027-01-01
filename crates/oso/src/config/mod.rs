@@ -96,7 +96,7 @@ pub use jejeje::{Jejeje, RunCommand};
 pub use key_list::{DELAY as KEY_LIST_DELAY, KeyList};
 pub use launch_only::{AgentStarts, LaunchOnly, next_launch};
 pub use lsp::{
-    AlsoIn, Entry as LspEntry, Helper, InProject, Keeps, Lsp, Needs, StartWhen, WhenThere,
+    AlsoIn, Entry as LspEntry, Helper, InProject, Keeps, Lsp, Needs, StartWhen, WhenThere, Withheld,
 };
 pub use modes::{MODE_COUNT, MODES};
 pub use outcome::{group_writes_note, outcome};

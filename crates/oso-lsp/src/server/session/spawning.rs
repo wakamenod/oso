@@ -12,7 +12,7 @@ use super::super::Start;
 
 /// Starts the server's process at `start`'s root, with its pipes and in a process group of its
 /// own, where Unix has one, with the variables of `set` over those it inherits, and `lock` as its
-/// descriptor 3.
+/// descriptor 3. If `start` says so it finds no program by its name.
 pub(super) fn spawn_server(
     start: &Start,
     executable: &Executable,
@@ -29,7 +29,12 @@ pub(super) fn spawn_server(
     let set: Vec<(&str, &OsStr)> = (set.iter())
         .map(|(name, value)| (name.as_str(), value.as_os_str()))
         .collect();
-    process::spawn(&Spawn {
+    let spawn = if start.finds_no_programs {
+        process::spawn_finding_no_programs
+    } else {
+        process::spawn
+    };
+    spawn(&Spawn {
         executable,
         args,
         cwd: Some(&start.root),

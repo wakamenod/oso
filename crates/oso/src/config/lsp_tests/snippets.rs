@@ -30,6 +30,7 @@ fn only_a_server_seen_or_named_by_the_person_is_told_of_snippets() {
         "rust-analyzer",
         "sourcekit-lsp",
         "taplo",
+        "terraform-ls",
         "texlab",
     ]);
     assert_eq!(told(&Lsp::default()), seen);

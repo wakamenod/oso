@@ -1231,6 +1231,20 @@ features beyond the browser (T11).
 
   A run goes on until it ends, its buffer is killed, the person stops it, or oso ends or restarts, which name it first. A
   program that made a session of its own is not reached, as with `M-&`.
+- terraform-ls ([ADR 0387](adr/0387-terraform.md)), Terraform's server, starts for a trusted project alone, as every
+  server does, from `PATH`, never from the project, with the base variables and `CHECKPOINT_DISABLE=1`, which keeps Terraform
+  from looking for a newer version of itself. **It gets no `terraform`:** it is started by
+  `process::spawn_finding_no_programs`, with a fixed `PATH` that holds no program and that no caller chooses. On Windows, where a program is found in
+  other places too, that promise cannot be made, so it does not start there without the setting below. Nor does it start through a program
+  that stands in for it, a script or a link to one of another name: mise's shim, by its source, adds folders of the configured tools to the server's `PATH`. Each of these was seen when 0.39.1 was tried with `terraform` 1.17.3, as soon as a
+  file was open, and none without it:
+  - `terraform providers schema` asks the project's remote backend for the state, which with a real one takes the person's credentials.
+  - It starts the providers in the project's `.terraform/`.
+  - It prints lines of a broken `.tfvars`, values included, which the server writes into its log, and oso into `*LSP*`.
+
+  `runs_terraform = true` under `[lsp.servers.terraform-ls]` gives it one. It is read from the person's configuration, so a project
+  cannot set it. The server reads the project's `.tfvars` files by itself either way, and gives places in them: oso shows such a place
+  without its line, tells agents the place alone, and drops what the server reports of such a file.
 - docker-langserver ([ADR 0349](adr/0349-makefile-dockerfile-and-justfile.md)), Dockerfiles' server, starts
   for a trusted project alone, as every server does, from `PATH`, never from the project, with the base
   variables alone. When 0.15.0 was tried, it started no process.

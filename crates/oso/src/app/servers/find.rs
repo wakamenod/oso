@@ -16,6 +16,7 @@
 use std::env;
 use std::ffi::OsString;
 use std::fs;
+use std::io::Read as _;
 use std::path::{Path, PathBuf};
 
 use oso_platform::privacy::Writers;
@@ -408,6 +409,20 @@ pub(super) fn on_path(name: &str, root: &Path) -> Option<PathBuf> {
 pub(super) fn is_npms(path: &Path) -> bool {
     fs::canonicalize(path)
         .is_ok_and(|real| (real.components()).any(|part| part.as_os_str() == "node_modules"))
+}
+
+/// What the program at `path` is, if it only stands in for the server it is named after, as a version manager's does: a
+/// script, or a link to a program of another name. Such a one may start the server with a `PATH` of its own making, as
+/// mise's does for the configured tools, so what oso keeps from the server would reach it (ADR 0387).
+pub(super) fn stand_in(path: &Path) -> Option<String> {
+    let real = fs::canonicalize(path).ok()?;
+    let (named, leads_to) = (path.file_stem()?, real.file_name()?);
+    if !(leads_to.to_string_lossy()).contains(&*named.to_string_lossy()) {
+        return Some(format!("leads to {}", real.display()));
+    }
+    let mut start = [0; 2];
+    let read = fs::File::open(&real).and_then(|mut file| file.read_exact(&mut start));
+    (read.is_ok() && start == *b"#!").then(|| "is a script".to_owned())
 }
 
 /// What a start says when none of `files`, under `root`, is a file, as their metadata says

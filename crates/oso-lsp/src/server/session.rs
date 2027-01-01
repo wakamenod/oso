@@ -386,6 +386,7 @@ impl Session {
             trigger_file: start.trigger_file.as_deref(),
             shows_classes: start.shows_classes == Some(ClassText::Contents),
             snippets: start.snippets,
+            root_alone: start.root_alone,
         });
         self.say_codes_left_out();
         // A queue that is empty takes it.

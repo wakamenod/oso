@@ -234,6 +234,8 @@ pub struct Initialize<'a> {
     pub shows_classes: bool,
     /// It is told that oso takes snippets (ADR 0379).
     pub snippets: bool,
+    /// The root is named with no list of folders ([`crate::server::Start::root_alone`]).
+    pub root_alone: bool,
 }
 
 /// `initialize`'s parameters: oso's process, the root as the one workspace folder, the entry's
@@ -317,6 +319,11 @@ pub fn initialize_params(start: &Initialize<'_>) -> Value {
             None => options.clone(),
         };
         fields.insert("initializationOptions".into(), options);
+    }
+    if start.root_alone
+        && let Some(params) = params.as_object_mut()
+    {
+        params.remove("workspaceFolders");
     }
     params
 }

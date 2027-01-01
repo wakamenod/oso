@@ -129,6 +129,11 @@ pub struct Start {
     pub shows_classes: Option<ClassText>,
     /// It is told that oso takes snippets, and the stops of those it sends are kept (ADR 0379).
     pub snippets: bool,
+    /// It is told the root alone, with no list of folders: terraform-ls warns the person of the list at each start, as
+    /// oso does not say that it follows folders (ADR 0387).
+    pub root_alone: bool,
+    /// It finds no program by its name ([`oso_platform::process::spawn_finding_no_programs`]), which Windows cannot give.
+    pub finds_no_programs: bool,
     /// How it imports the project's build when asked ([`Server::import_again`]).
     pub imports_by: Option<Import>,
     /// The language that only some of the servers it may be read.
