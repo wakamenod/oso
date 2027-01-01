@@ -252,7 +252,8 @@ features beyond the browser (T11).
   and 4 MiB in all. No file of a project is one, trusted or not. A snippet is text with places to fill in: nothing in it runs or
   is looked up, and it goes into a buffer only when the person takes it from the list, never by an agent's ask. A program that
   can write there, as a session's own tools can write any file of the person's, can offer them a text under a word of its choice,
-  and no more. The person's save of one makes `snippets/` and one language's folder in it, 0700, if they are not there; an agent's
+  and no more. The person's save of one makes `snippets/` and one language's folder in it, 0700, if they are not there, and
+  `config.toml`'s own folder, but none above it; an agent's
   save makes none, and is refused there ([ADR 0383](adr/0383-a-persons-own-snippets.md)).
 - Migemo's dictionary is a file only `[search] migemo-dictionary` in the user configuration
   names, by an absolute path or `~/` and a relative one from an absolute home directory,

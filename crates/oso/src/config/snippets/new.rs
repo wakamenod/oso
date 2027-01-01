@@ -35,21 +35,20 @@ pub fn place(config_file: &Path, mode: Mode, word: &str) -> Result<(PathBuf, Str
     Ok((beside.join(FOLDER).join(language).join(word), name))
 }
 
-/// The folders that the save of `file` may make if they are not there, the outer one first: the one for
-/// snippets beside `config_file`, and one language's directly in it. None for any other file.
+/// The folders that the save of `file` may make if they are not there, the outer one first: the one
+/// `config_file` is in, the one for snippets in it, and one language's directly in that. None for any
+/// other file.
 pub fn folders(config_file: &Path, file: &Path) -> Vec<PathBuf> {
-    let Some(all) = config_file.parent().map(|beside| beside.join(FOLDER)) else {
+    let (Some(beside), Some(holds)) = (config_file.parent(), file.parent()) else {
         return Vec::new();
     };
-    let Some(holds) = file.parent() else {
-        return Vec::new();
-    };
+    let all = beside.join(FOLDER);
     if holds == all {
-        return vec![all];
+        return vec![beside.to_path_buf(), all];
     }
     let language = holds.file_name().and_then(|name| name.to_str());
     if holds.parent() == Some(all.as_path()) && language.and_then(mode_named).is_some() {
-        return vec![all, holds.to_path_buf()];
+        return vec![beside.to_path_buf(), all, holds.to_path_buf()];
     }
     Vec::new()
 }

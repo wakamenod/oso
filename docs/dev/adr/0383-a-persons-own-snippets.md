@@ -95,8 +95,9 @@ the text
   file system takes the two as one.
 - **The person's save makes the missing folder without a question** (the author, 2026-12-31): `snippets/` beside `config.toml` and one language's
   folder directly in it, for this user alone (0700), and no other. Any save of the person's to such a file does, never one of the agent channel's.
+- **`config.toml`'s own folder** is made so too if it is missing, that one folder alone and never one above it (the author, 2027-01-01).
 - **Links** are followed. Where `config.toml`'s folder is reached by one, or `snippets` leads to a folder elsewhere, the new folder is made there. If
-  `snippets` leads nowhere, nothing is made, and the message says so. `config.toml`'s own folder is not made either.
+  `snippets` or `config.toml`'s folder is a link that leads nowhere, nothing is made, and the message says so.
 - **In a folder that is not there yet** oso cannot tell where the file leads, so its buffer counts as one that may hold secrets
   ([ADR 0044](0044-control-socket-trust-and-secret-buffers.md)), as any new file's there: agents see nothing of it until it is opened again.
 

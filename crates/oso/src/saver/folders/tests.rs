@@ -13,7 +13,8 @@ use super::super::{SaveError, SaveReport, run_making};
 fn save(config: &Path) -> SaveReport {
     let all = config.join("snippets");
     let file = all.join("rust/tfn");
-    run_making(job(&file, "text\n"), &[all.clone(), all.join("rust")])
+    let folders = [config.to_path_buf(), all.clone(), all.join("rust")];
+    run_making(job(&file, "text\n"), &folders)
 }
 
 fn scratch(test: &str) -> (Scratch, PathBuf) {
@@ -79,15 +80,33 @@ fn a_link_that_leads_nowhere_makes_nothing_and_says_so() {
         "snippets is a link that leads nowhere"
     );
     assert!(!gone.exists());
+
+    let linked = scratch.path().join("linked");
+    symlink(&gone, &linked).unwrap();
+    assert_eq!(
+        refused(&save(&linked)),
+        "linked is a link that leads nowhere"
+    );
+    assert!(!gone.exists());
 }
 
 #[test]
-fn neither_config_toml_s_folder_nor_one_in_place_of_a_file_is_made() {
-    let (scratch, config) = scratch("folders-missing");
+fn config_toml_s_folder_is_made_and_none_above_it() {
+    let (scratch, _) = scratch("folders-missing");
     let missing = scratch.path().join("missing");
-    let said = refused(&save(&missing));
-    assert_eq!(said, "the folder that snippets goes in does not exist");
-    assert!(!missing.exists());
+    assert!(save(&missing).wrote());
+    assert_eq!(mode(&missing), 0o700);
+    assert!(missing.join("snippets/rust/tfn").is_file());
+
+    let above = scratch.path().join("above");
+    let said = refused(&save(&above.join("oso")));
+    assert_eq!(said, "the folder that oso goes in does not exist");
+    assert!(!above.exists());
+}
+
+#[test]
+fn none_is_made_in_place_of_a_file() {
+    let (_scratch, config) = scratch("folders-file");
     fs::write(config.join("snippets"), "a file").unwrap();
     assert_eq!(refused(&save(&config)), "snippets is no folder");
 }
