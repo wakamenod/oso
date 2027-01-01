@@ -154,8 +154,8 @@ impl Dispatcher {
         invocation: Invocation<'_>,
     ) -> (Effects, Result<(), ExecuteError>) {
         let id = self.in_place_of(editor, id);
-        if let Some(refused) = self.spaces_refused(editor, id) {
-            return (Effects::default(), Err(refused));
+        if let Some(stopped) = self.stopped_first(editor, (id, args), invocation) {
+            return stopped;
         }
         let spec = self.registry.get(id).map(|command| command.args);
         if let Some(ArgSpec::Replace { regexp }) = spec {

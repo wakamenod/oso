@@ -822,13 +822,29 @@ not trusted. On a local disk the moment is short, so this was seldom met: as oso
   a worktree until its main repository was checked. Nothing runs before.
 - **Trust is asked as before,** once the project is known. Nothing runs that did not run before.
 
+### Every command that looks at the trust waits so
+
+Built on 2027-01-02 (the author, 2027-01-01). Until the record of trusted projects was read, git's status, a graph, an annotation, a review, a pull request,
+`flutter-run`, a preview, `swift-bind-xcode` and the worktree commands said in a trusted project that it was not trusted, and did nothing later. A new session, a
+fork and an adoption started in a terminal where they should have been native.
+
+- **The dispatcher holds such a command before it opens any prompt,** with the words, the keys after it and the `C-g` of above, and runs it once the file's project
+  and the record are known. If the person went to another window or file meanwhile, it does not run and says so.
+- **Which commands:** those in `commands/needs_trust.rs`. A command that needs no trust is not there and never waits. A test runs every command in a trusted and
+  in an untrusted project and fails if one that looks at the trust is missing there, or one is there that does not.
+- **The review menu's keys** wait for the record too, not for the repository alone ([ADR 0117](0117-menus.md)).
+- **A fork and an adoption** wait as the other starts do, within their five seconds ([ADR 0165](0165-native-claude-sessions-the-route.md), part 4a).
+- **An agent's call** to a session tool is refused at once, as before, but is told that oso still reads which projects are trusted, and to ask again.
+- **Waiting trusts nothing.** Each command looks at the trust itself when it runs, and a record that cannot be read trusts nothing.
+
 ## Changes to accepted ADRs
 
 Each holds from the step that builds it.
 
 - **ADR 0076** (step 4d): in the first prompt for a project's tests, and in that for debugging one (ADR 0371), the selected row may
   take several lines, not one alone (the author, 2026-12-31).
-- **ADR 0117** (before the project is known): the menus on `C-c c` and `C-c b` hold keys as the review menu does.
+- **ADR 0117** (before the project is known): the menus on `C-c c` and `C-c b` hold keys as the review menu does, and all three wait for the record of trusted
+  projects.
 - **ADR 0118** (step 9c): one more kind of what a save starts, the tests, which run a program.
 - **ADR 0138** (step 2): `M-g n` and `M-g p` go by a failed run's errors until it passes or `M-g d` is used (A).
 - **ADR 0374** (step 12): what waits for the next message in a composer is a command's output from there, or a run that the person handed over.

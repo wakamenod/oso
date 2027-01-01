@@ -5,7 +5,7 @@
 //!
 //! Must not depend on: `app` or winit; key sequences stay testable without a window.
 
-use oso_core::command::{CommandError, CommandId, ExecuteError};
+use oso_core::command::{Args, CommandError, CommandId, ExecuteError, Invocation};
 use oso_core::editor::Editor;
 
 use super::{Dispatcher, Effects};
@@ -51,6 +51,25 @@ impl Dispatcher {
             command: name,
             error: CommandError::new(SPACES_OFF),
         })
+    }
+
+    /// What the command `id` comes to where it does not run now, before any prompt opens: refused while spaces are
+    /// off, or held until it is known whether its file's project is trusted.
+    pub(super) fn stopped_first(
+        &mut self,
+        editor: &mut Editor,
+        (id, args): (CommandId, Args),
+        invocation: Invocation<'_>,
+    ) -> Option<(Effects, Result<(), ExecuteError>)> {
+        if let Some(refused) = self.spaces_refused(editor, id) {
+            return Some((Effects::default(), Err(refused)));
+        }
+        let held = invocation.answer.is_none() && self.hold_command(editor, id, args);
+        let redraw = Effects {
+            redraw: true,
+            ..Effects::default()
+        };
+        held.then_some((redraw, Ok(())))
     }
 
     /// Whether the key handled next is the repeat of one held down, as the host was told.

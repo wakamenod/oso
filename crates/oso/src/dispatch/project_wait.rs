@@ -1,7 +1,9 @@
 //! Keys typed in a menu that is for the file's project before that is known (ADR 0117, "Live content",
 //! as amended): the review menu, and those of runs and of the debugger (ADR 0361). A file just opened is in no
 //! project until the host's thread has looked, so they are held, in order, and go on once it answered, as input behind a yank that waits for the
-//! clipboard does (ADR 0074). Those of runs and of the debugger wait for the record of trusted projects too.
+//! clipboard does (ADR 0074). They wait for the record of trusted projects too, which oso reads as it
+//! starts. So does a command given otherwise that needs a trusted project (`commands::needs_trust`), itself and
+//! the keys after it.
 //!
 //! Must not depend on: `app` or winit; the host asks for the held keys to run before each wait.
 //!
@@ -13,7 +15,7 @@
 
 use std::collections::VecDeque;
 
-use oso_core::command::Effects;
+use oso_core::command::{Args, CommandId, Effects, Invocation};
 use oso_core::editor::Editor;
 use oso_core::key::KeyPress;
 use oso_core::keymap::is_cancel;
@@ -25,10 +27,20 @@ use super::macros::asking;
 /// The menus whose keys are for the file's project.
 const MENUS: [&str; 3] = [REVIEW, "run", "debug"];
 const REVIEW: &str = "review";
+/// As `oso_core` says it of a run that waited.
+const WENT_ON: &str = "Not run, as you went on; ask again";
 
-/// Input held until the project of the file that the menu `menu` is for is known.
+/// What waits with the keys behind it.
+#[derive(Clone, Copy)]
+enum What {
+    /// The open menu of this name, whose first key waits.
+    Menu(&'static str),
+    Command(CommandId, Args),
+}
+
+/// Input held until the project of the file that `what` is for is known, and whether it is trusted.
 pub(super) struct ProjectWait {
-    menu: &'static str,
+    what: What,
     place: Place,
     pub(super) held: VecDeque<Held>,
 }
@@ -39,7 +51,7 @@ impl Dispatcher {
         let name = self.menu_name()?;
         let menu = MENUS.into_iter().find(|menu| *menu == name)?;
         let waits = match menu {
-            REVIEW => crate::commands::review::project_looked_for(editor),
+            REVIEW if crate::commands::review::project_looked_for(editor) => true,
             _ => editor.run_place_looked_for(editor.tiled().0.buffer()),
         };
         waits.then_some(menu)
@@ -74,7 +86,7 @@ impl Dispatcher {
             return None;
         }
         self.project_wait = Some(ProjectWait {
-            menu,
+            what: What::Menu(menu),
             place: Place::of(editor),
             held: VecDeque::new(),
         });
@@ -85,6 +97,32 @@ impl Dispatcher {
             "Finding the file's project\u{2026}"
         });
         Some(redraw)
+    }
+
+    /// Holds the command `id`, and the keys typed after it, if it needs a trusted project and it is not known yet
+    /// whether the file's is one. Whether it does.
+    pub(super) fn hold_command(&mut self, editor: &mut Editor, id: CommandId, args: Args) -> bool {
+        let name = self.registry.get(id).map(|command| command.name);
+        if self.project_wait.is_some()
+            || !name.is_some_and(|name| crate::commands::needs_trust::waits(editor, name))
+        {
+            return false;
+        }
+        self.project_wait = Some(ProjectWait {
+            what: What::Command(id, args),
+            place: Place::of(editor),
+            held: VecDeque::new(),
+        });
+        editor.echo("Finding the file's project\u{2026}");
+        true
+    }
+
+    /// Whether what `what` needs is not known yet.
+    fn still_waits(&self, editor: &Editor, what: What) -> bool {
+        match what {
+            What::Menu(_) => self.menu_waits(editor).is_some(),
+            What::Command(..) => editor.run_place_looked_for(editor.tiled().0.buffer()),
+        }
     }
 
     /// Whether keys are held until a project is known.
@@ -98,24 +136,37 @@ impl Dispatcher {
         let Some(wait) = &self.project_wait else {
             return Effects::default();
         };
-        let here = wait.place == Place::of(editor) && self.menu_name() == Some(wait.menu);
-        if here && self.menu_waits(editor).is_some() {
+        let what = wait.what;
+        let here = wait.place == Place::of(editor)
+            && match what {
+                What::Menu(menu) => self.menu_name() == Some(menu),
+                What::Command(..) => true,
+            };
+        if here && self.still_waits(editor, what) {
             return Effects::default();
         }
         let Some(wait) = self.project_wait.take() else {
             return Effects::default();
         };
         if !here {
-            let menu = wait.menu;
-            editor.message(format!(
-                "The {menu} menu's keys were dropped: the window changed"
-            ));
+            editor.message(match what {
+                What::Menu(menu) => {
+                    format!("The {menu} menu's keys were dropped: the window changed")
+                }
+                What::Command(..) => WENT_ON.to_owned(),
+            });
             return Effects {
                 redraw: true,
                 ..Effects::default()
             };
         }
         let mut effects = Effects::default();
+        if let What::Command(id, args) = what {
+            effects = self.as_input(editor, |this, editor| {
+                let ran = this.run_or_read(editor, id, args, Invocation::default()).0;
+                ran.union(this.after_prompts(editor))
+            });
+        }
         for input in wait.held {
             if asking(editor) {
                 editor.prompt_says("what was typed before this question was dropped");

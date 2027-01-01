@@ -312,10 +312,10 @@ impl App {
         let trusted = member
             .and_then(|member| self.member_trust(member))
             .ok_or_else(|| {
-                format!(
+                self.not_trusted_for(format!(
                     "{} is not trusted in oso; the person trusts it with trust-project",
                     quoted_path(root)
-                )
+                ))
             })?;
         Ok(acting(caller, trusted))
     }

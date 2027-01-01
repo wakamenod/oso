@@ -1893,7 +1893,8 @@ The author's Q4-10 (a), part 2b's follow-up:
   spelled so would. A trusted one decides nothing: the record judges the root, so that the
   start thread checks the identity where the session runs. Windows has no identity to pair.
 - **A record not read yet** waits, as ADR 0173's held starts do: a resume makes its buffer and
-  is marked starting at once, and its order waits; a fork waits whole. Each goes once the
+  is marked starting at once, and its order waits; a fork waits whole, also with a buffer of its project
+  open, as no project is trusted until the record is read (the author, 2027-01-01). Each goes once the
   record's thread has reported, unless what waits still waits for the configuration, and is
   judged again then. Within the held starts' one bound, five seconds after the first start
   that waited (one kept again as the configuration's look lets it go keeps that deadline), it

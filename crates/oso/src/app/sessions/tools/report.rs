@@ -136,7 +136,7 @@ impl App {
                 let directory = caller.runs_in.clone();
                 self.worktree_jobs().see(token, trust, directory);
             }
-            Err(_) => self.report_answered(asked, Err(NOT_TRUSTED)),
+            Err(_) => self.report_answered(asked, Err(self.trust_unread().unwrap_or(NOT_TRUSTED))),
         }
     }
 
@@ -205,7 +205,9 @@ impl App {
             (None, _) => {
                 self.report_answered(asked, Err(unseen.unwrap_or("oso kept too little of it")))
             }
-            (Some(_), Err(_)) => self.report_answered(asked, Err(NOT_TRUSTED)),
+            (Some(_), Err(_)) => {
+                self.report_answered(asked, Err(self.trust_unread().unwrap_or(NOT_TRUSTED)))
+            }
         }
     }
 

@@ -104,9 +104,17 @@ impl Dispatcher {
             ended_search | (!self.replace_commands.contains(&id) && editor.replace_exit());
         // And one a jump's keys do not run ends the jump, with nothing moved (ADR 0116).
         let ended_search = ended_search | (!self.jump_commands.contains(&id) && editor.jump_end());
+        let reads_clipboard = command.args == ArgSpec::CountAndClipboard;
+        // One that needs a trusted project waits until that is known, as it does from `M-x`, and replies at once.
+        if invocation.answer.is_none() && self.hold_command(editor, id, args) {
+            let redraw = Effects {
+                redraw: true,
+                ..Effects::default()
+            };
+            return (redraw, Ok(()));
+        }
         // A yank waits for the clipboard as it does from a key, and replies at once.
         // The dev socket's command is no key of the person's: it lets no mark go (ADR 0118).
-        let reads_clipboard = command.args == ArgSpec::CountAndClipboard;
         let (effects, result) = self.not_as_input(|this| {
             if reads_clipboard {
                 this.run_or_read(editor, id, args, invocation)
