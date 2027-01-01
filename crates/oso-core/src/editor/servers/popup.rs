@@ -499,10 +499,20 @@ fn popup_of(
     let buffer_id = answer.at.buffer;
     let text = buffer.text();
     let ident = word_start(text, cursor);
-    let ranges = ranges_now(buffer, cursor, &answer);
+    let mut ranges = ranges_now(buffer, cursor, &answer);
     let start = (ranges.iter().flatten().next())
         .map_or(ident, |(start, _)| *start)
         .min(ident);
+    let line = text.line_start(text.offset_to_point(ident).row);
+    let before = text_of(text, line.max(ident.saturating_sub(WORD_BYTES_MAX))..ident);
+    if before.ends_with('-') {
+        for (item, range) in answer.items.iter().zip(&mut ranges) {
+            let typed = typed_before(&item.label, &before);
+            if range.is_none() && typed > 0 {
+                *range = Some((ident - typed, cursor));
+            }
+        }
+    }
     let mut followed: Vec<usize> = [ident, start]
         .into_iter()
         .chain(
@@ -569,7 +579,7 @@ mod typed;
 mod value;
 
 use insert::Insert;
-use text::{moved_to, others_with_word, shown_text, text_holds, text_of, word_start};
+use text::{moved_to, others_with_word, shown_text, text_holds, text_of, typed_before, word_start};
 
 pub(in crate::editor) use extra::Inserted;
 pub(in crate::editor) use history::CompletionHistories;

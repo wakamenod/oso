@@ -702,6 +702,10 @@ they go. In Rust and Go some rows stand after a value, such as `match` after `ca
 with several cursors they go in only at the one the list is at. `M-RET` puts such a row in whole, as the name alone would lose the value. In Rust and Java a call that gives nothing back brings its `;`. Where the server adds a `;` or a `,` after the call, `TAB` goes past that too, and a typed `)` stops before it. `snippets = false` under `[lsp.servers.clangd]` turns it off; `snippets = true` under
 another server's name tries it there.
 
+More is filled in this way where a server offers it. In XML an element comes with the attributes it must have, and the values an attribute can have open in the list.
+Bash has templates such as `if-else` and `for-range`, a Dockerfile its instructions with their arguments, a justfile its functions. In TOML a key
+comes with its `=`, if the file has a schema, and in LaTeX `\begin` with its `\end`. An argument of a justfile's function that you need not give is selected with its comma: `DEL` takes it out.
+
 **Your own snippets** are files in `~/.config/oso/snippets/`, one for each. `snippets/rust/tfn` with this text gives Rust the word `tfn`:
 
 ```

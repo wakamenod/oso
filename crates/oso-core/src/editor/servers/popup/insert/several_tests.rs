@@ -53,6 +53,24 @@ fn put_in(marked: &str, item: CompletionPopupItem) -> Editor {
     editor
 }
 
+/// A server's range may start before the word, as at an element's `<`.
+#[test]
+fn what_an_item_replaces_before_the_word_goes_at_each_cursor() {
+    let element = |range| CompletionPopupItem {
+        range: Some(range),
+        filter: Some("<item".into()),
+        ..item("item", "<item>«x»</item>")
+    };
+    for (marked, after) in [
+        ("<it|\n  <it|", "<item>[x|</item>\n  <item>[x|</item>"),
+        // None there, so only the word.
+        ("<it|\nit|", "<item>[x|</item>\n<item>[x|</item>"),
+        ("<it|\n-it|", "<item>[x|</item>\n-<item>[x|</item>"),
+    ] {
+        assert_eq!(shown(&put_in(marked, element(0..3))), after, "{marked}");
+    }
+}
+
 #[test]
 fn a_call_at_each_cursor_is_filled_in_at_once() {
     let mut editor = put_in("ad|;\n  ad|;", call());
