@@ -29,6 +29,7 @@ pub mod editor;
 pub mod editorconfig;
 pub mod frame;
 pub mod groovy;
+pub mod hcl;
 pub mod indent;
 pub mod jump;
 pub mod key;

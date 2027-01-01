@@ -236,6 +236,7 @@ fn language(name: &str) -> Option<(Language, bool)> {
         "dune" => (Language::Dune, false),
         "opam" => (Language::Opam, false),
         "scss" => (Language::Scss, false),
+        "terraform" => (Language::Terraform, false),
         "mll" => (Language::Ocamllex, false),
         "mly" => (Language::Menhir, false),
         "vue" => (Language::Vue, false),

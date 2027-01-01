@@ -109,6 +109,7 @@ fn language_id(mode: Mode, path: &std::path::Path) -> &'static str {
         Mode::Opam => "opam",
         Mode::Dotenv => "dotenv",
         Mode::Scss => "scss",
+        Mode::Terraform => "terraform",
         Mode::Ocamllex => "ocaml.ocamllex",
         Mode::Menhir => "ocaml.menhir",
         Mode::ObjectiveC if is("m") => "objective-c",

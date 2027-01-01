@@ -892,6 +892,10 @@ A literate Haskell file (`.lhs`) has Haskell's colours, outline and keys in its 
 between `\begin{code}` and `\end{code}`. The text around it is plain. `RET` on a line with a `>` starts another with a
 `>`; to go back to text, delete it. `TAB`, `DEL` and `M-;` count from behind the `>`.
 
+Terraform's files (`.tf`), OpenTofu's (`.tofu`) and others in HCL (`.hcl`, as Packer's) have colours for blocks, labels, arguments, functions, strings
+and the code in them, and `M-g i` lists the outer blocks with their labels. `M-;` writes `#`. A `.tfvars` file is in the same mode but has no colours, as it may
+hold secrets. A `.tfstate` file is plain text, for the same reason.
+
 A `.scss` file has colours for its selectors, properties, variables (`$x`), mixins, functions and `#{…}`, and `M-g i` lists the mixins, the
 functions and the rules of the two outer levels. `M-;` writes `//`. A `;` that is missing spoils the colours of the statement after it. `.sass` and `.less` files stay plain.
 

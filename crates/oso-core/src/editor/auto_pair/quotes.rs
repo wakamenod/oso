@@ -108,6 +108,8 @@ pub(super) fn quotes(mode: Mode) -> Option<Quotes> {
             Some(prose)
         }
         // Lisp's `'` and `` ` `` quote what follows them, and close nothing (ADR 0228).
+        // `"` alone quotes in HCL (ADR 0387).
+        Mode::Terraform => Some(prose),
         Mode::EmacsLisp | Mode::Dune | Mode::Opam => Some(prose),
         // A name may end in `'`, a type variable's promotion starts with one, and `` `div` `` is an
         // operator (ADR 0375).

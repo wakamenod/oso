@@ -63,6 +63,8 @@ pub enum Table {
     Dotenv,
     /// SCSS (ADR 0386).
     Scss,
+    /// HCL (ADR 0387).
+    Terraform,
     /// Makefiles (ADR 0349).
     Makefile,
     /// Dockerfiles (ADR 0349).
@@ -122,6 +124,7 @@ impl Table {
             Mode::Opam => Self::Opam,
             Mode::Dotenv => Self::Dotenv,
             Mode::Scss => Self::Scss,
+            Mode::Terraform => Self::Terraform,
             Mode::Makefile => Self::Makefile,
             Mode::Dockerfile => Self::Dockerfile,
             Mode::Just => Self::Just,

@@ -25,6 +25,7 @@ impl Mode {
             | Self::Vue
             | Self::Css
             | Self::Scss
+            | Self::Terraform
             | Self::Json
             | Self::Yaml
             | Self::JavaScript
@@ -215,6 +216,7 @@ impl Mode {
             | Self::Latex
             | Self::Dotenv
             | Self::Scss
+            | Self::Terraform
             | Self::Makefile
             | Self::EmacsLisp
             | Self::Lua

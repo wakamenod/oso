@@ -30,7 +30,7 @@ use std::ops::ControlFlow;
 use std::time::{Duration, Instant};
 
 use oso_core::rope::Rope;
-use oso_core::syntax::{Defuns, Highlights, MAX_CSV_BYTES, MAX_MARKDOWN_BYTES, Splice, compose};
+use oso_core::syntax::{Defuns, Highlights, Splice, compose};
 use tree_sitter::{ParseOptions, ParseState, Parser, Tree};
 
 pub(crate) use self::clock::Clock;
@@ -326,7 +326,7 @@ impl Document {
                 }
                 continue;
             }
-            if self.text.len() > self.most_bytes() {
+            if self.text.len() > limits::most_bytes(self.language) {
                 return self.fail(Failure::TooLarge);
             }
             // Once, before the first parse; a trusted edit checks the lines it touched.
@@ -450,61 +450,6 @@ impl Document {
         self.pending.add(changed.ranges().iter().cloned());
     }
 
-    /// The largest text it parses: [`MAX_BYTES`]; for Markdown, whose highlighting costs far more,
-    /// [`MAX_MARKDOWN_BYTES`] (ADR 0111, as amended 2026-12-18); and for a document of Markdown's inline grammar the
-    /// inline cap, as that grammar overflows a stack on deeply nested inline links.
-    fn most_bytes(&self) -> usize {
-        match self.language {
-            Language::MarkdownInline => inline::MAX_INLINE_BYTES,
-            Language::Markdown => MAX_MARKDOWN_BYTES,
-            Language::Rust
-            | Language::Toml
-            | Language::Go
-            | Language::JavaScript
-            | Language::TypeScript
-            | Language::Tsx
-            | Language::Html
-            | Language::Css
-            | Language::Json
-            | Language::Yaml
-            | Language::C
-            | Language::Cpp
-            | Language::Ruby
-            | Language::Bash
-            | Language::Elisp
-            | Language::Lua
-            | Language::Dart
-            | Language::Swift
-            | Language::Python
-            | Language::Dockerfile
-            | Language::Make
-            | Language::Just
-            | Language::Java
-            | Language::Kotlin
-            | Language::Php
-            | Language::PhpOnly
-            | Language::Haskell
-            | Language::Ocaml
-            | Language::OcamlInterface
-            | Language::Org
-            | Language::Diff
-            | Language::Sql
-            | Language::Xml
-            | Language::Groovy
-            | Language::Cabal
-            | Language::Dune
-            | Language::Opam
-            | Language::Scss
-            | Language::Ocamllex
-            | Language::Menhir
-            | Language::Vue
-            | Language::Blade
-            | Language::Literate
-            | Language::ObjectiveC => MAX_BYTES,
-            Language::Csv(_) => MAX_CSV_BYTES,
-        }
-    }
-
     /// Stops for good, and frees the tree; the text is plain.
     fn fail(&mut self, failure: Failure) -> Parsed {
         self.failed = Some(failure);
@@ -583,6 +528,7 @@ mod heredoc;
 mod highlight;
 mod inline;
 mod lexyacc;
+mod limits;
 mod line_reader;
 mod literate;
 mod long_line;
@@ -596,6 +542,7 @@ mod scss;
 mod shell;
 mod slow;
 mod sql;
+mod terraform;
 mod vue;
 mod xml;
 

@@ -92,6 +92,8 @@ pub enum Mode {
     Dotenv,
     /// SCSS, Sass in braces (ADR 0386).
     Scss,
+    /// Terraform's files, and others in HCL (ADR 0387).
+    Terraform,
     /// A lexer for ocamllex, `.mll` (ADR 0378, step 7).
     Ocamllex,
     /// A parser for menhir or ocamlyacc, `.mly` (ADR 0378, step 7).
@@ -341,6 +343,7 @@ impl Mode {
             Self::Opam => "opam",
             Self::Dotenv => "Dotenv",
             Self::Scss => "SCSS",
+            Self::Terraform => "Terraform",
             Self::Ocamllex => "ocamllex",
             Self::Menhir => "Menhir",
             Self::Makefile => "Makefile",
@@ -749,6 +752,24 @@ mod tests {
         assert_eq!(Mode::Ocamllex.name(), "ocamllex");
         assert_eq!(Mode::Menhir.name(), "Menhir");
         assert_eq!(Mode::Menhir.default_indent().indent_size(), 2);
+    }
+
+    #[test]
+    fn terraforms_files_have_their_mode() {
+        for (path, mode) in [
+            ("/p/main.tf", Mode::Terraform),
+            ("/p/MAIN.TF", Mode::Terraform),
+            ("/p/main.tofu", Mode::Terraform),
+            ("/p/prod.tfvars", Mode::Terraform),
+            ("/p/build.pkr.hcl", Mode::Terraform),
+            ("/p/.terraform.lock.hcl", Mode::Terraform),
+            ("/p/main.tf.json", Mode::Json),
+            ("/p/terraform.tfstate", Mode::Fundamental),
+        ] {
+            assert_eq!(Mode::for_path(Path::new(path)), mode, "{path}");
+        }
+        assert_eq!(Mode::Terraform.name(), "Terraform");
+        assert_eq!(Mode::Terraform.default_indent().indent_size(), 2);
     }
 
     /// By the name alone: what a file that may hold secrets has in it must not show by its mode.

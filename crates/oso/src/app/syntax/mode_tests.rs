@@ -67,6 +67,7 @@ every_mode!(
     Opam,
     Dotenv,
     Scss,
+    Terraform,
     Ocamllex,
     Menhir,
     CopyList,

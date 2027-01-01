@@ -61,6 +61,7 @@ pub(in crate::app) fn of_file(path: &str) -> (Icon, Face) {
         Mode::Php | Mode::Blade => (Icon::Php, Face::IconMagenta),
         Mode::Css => (Icon::Css, Face::IconBlue),
         Mode::Scss => (Icon::Css, Face::IconMagenta),
+        Mode::Terraform => (Icon::Terraform, Face::IconMagenta),
         Mode::C => (Icon::C, Face::IconBlue),
         Mode::Cpp => (Icon::Cpp, Face::IconBlue),
         Mode::Ruby => (Icon::Ruby, Face::IconRed),
@@ -121,6 +122,8 @@ mod tests {
             (".env.local", Icon::Dotenv, Face::IconYellow),
             ("prod.env", Icon::Dotenv, Face::IconYellow),
             ("a.scss", Icon::Css, Face::IconMagenta),
+            ("main.tf", Icon::Terraform, Face::IconMagenta),
+            ("prod.tfvars", Icon::Terraform, Face::IconMagenta),
         ] {
             assert_eq!(of_file(name), (icon, face), "{name}");
         }

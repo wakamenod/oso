@@ -443,6 +443,7 @@ pub oso_render::Icon::Swift
 pub oso_render::Icon::Table
 pub oso_render::Icon::Tasks
 pub oso_render::Icon::Terminal
+pub oso_render::Icon::Terraform
 pub oso_render::Icon::Toml
 pub oso_render::Icon::Tool
 pub oso_render::Icon::TypeScript

@@ -120,10 +120,12 @@ pub enum Icon {
     Dotenv,
     /// Rows and columns, as of a CSV file.
     Table,
+    /// Terraform.
+    Terraform,
 }
 
 /// Each icon with its character and its SVG, in the order of [`Icon`].
-pub(super) const ICONS: [(Icon, &str, &[u8]); 54] = [
+pub(super) const ICONS: [(Icon, &str, &[u8]); 55] = [
     (Icon::Folder, "\u{E000}", include_bytes!("oso/folder.svg")),
     (Icon::WebPage, "\u{E001}", include_bytes!("oso/web.svg")),
     (
@@ -322,6 +324,11 @@ pub(super) const ICONS: [(Icon, &str, &[u8]); 54] = [
     ),
     (Icon::Dotenv, "\u{E034}", include_bytes!("oso/dotenv.svg")),
     (Icon::Table, "\u{E035}", include_bytes!("oso/table.svg")),
+    (
+        Icon::Terraform,
+        "\u{E036}",
+        include_bytes!("devicon/terraform-plain.svg"),
+    ),
 ];
 
 impl Icon {
