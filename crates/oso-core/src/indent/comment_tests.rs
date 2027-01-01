@@ -5,12 +5,12 @@
 use super::tests::{Rules, new_lines, reindented};
 use super::{
     Answer, Budget, Line, Settings, c, cpp, css, dart, go, groovy, html, java, javascript, json,
-    kotlin, objc, rust, sql, swift, typescript,
+    kotlin, objc, rust, scss, sql, swift, typescript,
 };
 use crate::rope::Rope;
 
 /// The modes with a `/* */` comment.
-const MODES: [(&str, Rules); 16] = [
+const MODES: [(&str, Rules); 17] = [
     ("rust", rust),
     ("dart", dart),
     ("swift", swift),
@@ -18,6 +18,7 @@ const MODES: [(&str, Rules); 16] = [
     ("kotlin", kotlin),
     ("groovy", groovy),
     ("css", css),
+    ("scss", scss),
     ("json", json),
     ("javascript", javascript),
     ("typescript", typescript),
@@ -92,7 +93,7 @@ fn put(rules: Rules, text: &str, rows: std::ops::Range<usize>) -> String {
 }
 
 /// A mode, and code that opens a block and closes it, around a comment one level in.
-const BLOCKS: [(&str, Rules, &str, &str); 15] = [
+const BLOCKS: [(&str, Rules, &str, &str); 16] = [
     ("rust", rust, "fn f() {", "}"),
     ("dart", dart, "void f() {", "}"),
     ("swift", swift, "func f() {", "}"),
@@ -100,6 +101,7 @@ const BLOCKS: [(&str, Rules, &str, &str); 15] = [
     ("kotlin", kotlin, "class A {", "}"),
     ("groovy", groovy, "class A {", "}"),
     ("css", css, "a {", "}"),
+    ("scss", scss, "a {", "}"),
     ("json", json, "{", "}"),
     ("javascript", javascript, "f(() => {", "})"),
     ("typescript", typescript, "f(() => {", "})"),

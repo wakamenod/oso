@@ -160,6 +160,8 @@ impl Mode {
             Self::Markdown | Self::Plan => Some(indent::markdown),
             // ADR 0164.
             Self::Css => Some(indent::css),
+            // ADR 0386.
+            Self::Scss => Some(indent::scss),
             Self::Json => Some(indent::json),
             Self::Html => Some(indent::html),
             // ADR 0366.
@@ -215,7 +217,6 @@ impl Mode {
             | Self::ReviewMessage
             | Self::Latex
             | Self::Dotenv
-            | Self::Scss
             | Self::Terraform
             | Self::Makefile
             | Self::EmacsLisp

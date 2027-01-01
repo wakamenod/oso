@@ -495,7 +495,7 @@ indent = true      # only the lines edited since the file was read or saved
 # indent = false   # nothing (the default)
 ```
 
-It works in the modes `TAB` reindents in (Rust, TOML, CSS, JSON, HTML, XML, JavaScript, TypeScript,
+It works in the modes `TAB` reindents in (Rust, TOML, CSS, SCSS, JSON, HTML, XML, JavaScript, TypeScript,
 Go, Ruby, C, C++, Dart, Swift, Java, Kotlin, Groovy, Objective-C, Vue, PHP, Blade, SQL and shell scripts), never in Markdown, YAML or plain text. Lines inside a string
 or a heredoc stay as they are, and so does a blank line with the cursor on it. In a PHP file the HTML around the PHP stays too. It reindents first,
 then cleans whitespace, and one `C-z` puts back both (in a file past 256 KB, where the cleanup
@@ -897,7 +897,8 @@ and the code in them, and `M-g i` lists the outer blocks with their labels. `M-;
 hold secrets. A `.tfstate` file is plain text, for the same reason.
 
 A `.scss` file has colours for its selectors, properties, variables (`$x`), mixins, functions and `#{…}`, and `M-g i` lists the mixins, the
-functions and the rules of the two outer levels. `M-;` writes `//`. A `;` that is missing spoils the colours of the statement after it. `.sass` and `.less` files stay plain.
+functions and the rules of the two outer levels. `M-;` writes `//`. `TAB` and `RET` indent by two columns; a value over several lines
+goes one level in from its first. A `;` that is missing spoils the colours and the indentation of the statement after it. `.sass` and `.less` files stay plain.
 
 A `.env` file (`.env`, `.env.local` and the like, and `*.env`) has colours for its names, values and comments, `M-;` and pairs of quotes. oso
 takes it to hold secrets: no agent, server or log gets its text, and the colours are made as it is drawn and kept nowhere. A value is

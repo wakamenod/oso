@@ -81,6 +81,21 @@ enum Place {
     Value,
 }
 
+/// How the next line goes on with what is before it, as far as its indentation cares.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum GoesOn {
+    /// It starts a statement.
+    No,
+    /// With what a statement has in its brackets.
+    Brackets,
+    /// With a list of selectors.
+    Selector,
+    /// With a value or an at-rule's head.
+    Statement,
+    Comment,
+    String,
+}
+
 /// The most `#{…}`, one in another, that are followed: a further one is text.
 const MAX_HOLES: usize = 4;
 
@@ -116,6 +131,19 @@ impl State {
     fn starts(&mut self) {
         self.place = Place::Start;
         self.brackets = 0;
+    }
+
+    pub(crate) fn goes_on(&self) -> GoesOn {
+        let in_string = self.holes.iter().flatten().any(|hole| hole.quote.is_some());
+        match (self.inside, self.place) {
+            (Inside::Comment, _) => GoesOn::Comment,
+            (Inside::String(_), _) => GoesOn::String,
+            _ if in_string => GoesOn::String,
+            _ if self.is_in_hole() || self.brackets > 0 => GoesOn::Brackets,
+            (_, Place::Start) => GoesOn::No,
+            (_, Place::Selector) => GoesOn::Selector,
+            _ => GoesOn::Statement,
+        }
     }
 
     fn is_in_hole(&self) -> bool {

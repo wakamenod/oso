@@ -249,7 +249,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "scss-mode",
-        doc: "Set the current buffer's major mode to SCSS.\n\nSelectors, properties, variables, mixins and functions are coloured, and `M-g i` lists the mixins, the functions and the rules of the two outer levels. The comment, pair, expression and defun commands know the language. `RET` keeps the column of the line above.",
+        doc: "Set the current buffer's major mode to SCSS.\n\nSelectors, properties, variables, mixins and functions are coloured, and `M-g i` lists the mixins, the functions and the rules of the two outer levels. The comment, pair, expression and defun commands know the language; `TAB` and `RET` indent.",
         args: ArgSpec::None,
         reach: Reach::Look,
         run: scss_mode,
