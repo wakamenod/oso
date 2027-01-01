@@ -5,18 +5,21 @@
 //! for here and made elsewhere.
 //!
 //! - The padding is in the drawn view alone ([`Buffer::drawn`]). The text, and all that reads it, has none.
-//! - A column is as wide as its widest field, and no wider than [`MOST_CELLS`]: a wider field pushes the rest
-//!   of its own row along.
+//! - A column is as wide as its widest field, and no wider than [`MOST_CELLS`]: a wider field is cut there,
+//!   and while it holds a cursor it is whole and pushes the rest of its own row along ([`cuts`]).
 //! - **Columns do not jump.** Until the whole text is measured they have the widths of the lines that were
 //!   lined up, which a few milliseconds end. From then on a column only grows, when a line to line up has a
 //!   wider field, and a column of numbers stays one. Only a text read anew, another way to read it or the
 //!   table shown again measure it afresh.
 
+mod cuts;
+
 use std::ops::Range;
 
+use self::cuts::{Cut, Long, cut_between, cut_on};
 use super::Buffer;
 use crate::csv::{Cell, Form, GUESS_BYTES, Place, Separator, is_number};
-use crate::display_map::{Clusters, DisplaySnapshot, MAX_HINT_BYTES, Pad, TabWidth};
+use crate::display_map::{Clusters, DisplaySnapshot, MAX_HINT_BYTES, Pad, TabPoint, TabWidth};
 use crate::rope::Rope;
 use crate::selection::OffsetEdit;
 use crate::syntax::MAX_CSV_BYTES;
@@ -83,6 +86,11 @@ pub(super) struct Table {
     lines: Vec<Range<usize>>,
     revision: u64,
     layout: Vec<Laid>,
+    /// Where the cursors are, in order, the fields on those lines that are too wide, and which of them hold a
+    /// cursor.
+    cursors: Vec<usize>,
+    long: Vec<Long>,
+    open: Vec<Long>,
 }
 
 /// Where a column ends, and whether its fields are at the right.
@@ -92,7 +100,7 @@ struct Laid {
     right: bool,
 }
 
-/// A field, and the cells it takes on its first line and on its last.
+/// A field, and the cells it takes on its first line and on its last, as it shows.
 #[derive(Clone, Debug)]
 struct Sized {
     cell: Cell,
@@ -100,6 +108,8 @@ struct Sized {
     last: usize,
     /// Whether it has more than one line.
     lines: bool,
+    /// What is hidden of it, a line each.
+    cuts: Vec<Cut>,
 }
 
 impl Buffer {
@@ -174,8 +184,9 @@ impl Buffer {
 
     /// Lines the fields of `lines` up, buffer lines in order and apart, or shows none lined up if it is no
     /// table. Whether what shows changed. Only the lines that are not lined up yet are read, unless one of
-    /// them makes a column wider.
-    pub(crate) fn line_up(&mut self, lines: &[Range<usize>]) -> bool {
+    /// them makes a column wider. A field too wide for a column is cut, unless one of `cursors`, those whose
+    /// fields are open, is in it.
+    pub(crate) fn line_up(&mut self, lines: &[Range<usize>], cursors: &[usize]) -> bool {
         let Some(form) = self.columns().filter(|_| self.shows_table()) else {
             self.table.lines.clear();
             return self.display.has_padding() && self.display.set_padding(0..usize::MAX, &[]);
@@ -184,7 +195,9 @@ impl Buffer {
         if self.table.revision != self.revision {
             self.table.revision = self.revision;
             self.table.lines.clear();
+            self.table.long.clear();
         }
+        self.table.set_cursors(&self.text, cursors);
         let new = without(lines, &self.table.lines);
         if new.is_empty() {
             return false;
@@ -214,6 +227,7 @@ impl Buffer {
             true => rows,
             false => self.take_in(&display, form, lines),
         };
+        self.table.keep_long(lines);
         self.table.layout = self::layout(&self.table.columns, form, self.tab_width());
         let pads = self.padding(form, &self.table.layout, &rows);
         self.table.lines = lines.to_vec();
@@ -245,7 +259,10 @@ impl Buffer {
             }
             touched.push(row..row + 1);
         }
-        self.table.lines = without(&self.table.lines, &touched);
+        // A long field that goes on in other lines may be cut anew in all.
+        for lines in self.table.forget_long(&touched) {
+            self.table.lines = without(&self.table.lines, &[lines]);
+        }
         self.table.revision = self.revision;
     }
 
@@ -265,7 +282,7 @@ impl Buffer {
         lines: &[Range<usize>],
     ) -> Vec<Vec<Sized>> {
         let rows: Vec<Vec<Sized>> = (lines.iter())
-            .map(|lines| self.sized(display, form, self.cells_on(lines)))
+            .map(|lines| self.sized(display, form, (self.cells_on(lines), lines)))
             .collect();
         // The row that names the columns: the first that is no blank line. Once all was measured a value
         // turns no column.
@@ -273,7 +290,14 @@ impl Buffer {
             .then(|| self.cells(self.first_row(), GUESS_BYTES)?.next())
             .flatten()
             .map(|cell| cell.row);
-        for Sized { cell, first, .. } in rows.iter().flatten() {
+        let mut long = Vec::new();
+        for Sized {
+            cell, first, cuts, ..
+        } in rows.iter().flatten()
+        {
+            if !cuts.is_empty() {
+                long.push(Long::of(&self.text, &cell.range));
+            }
             if cell.column >= MOST_COLUMNS {
                 continue;
             }
@@ -285,6 +309,7 @@ impl Buffer {
             }
             columns[cell.column].take(*first, number);
         }
+        self.table.set_long(&self.text, lines, long);
         rows
     }
 
@@ -305,8 +330,13 @@ impl Buffer {
             .collect()
     }
 
-    /// `cells`, which follow one another, with the cells each takes.
-    fn sized(&self, display: &DisplaySnapshot, form: Form, cells: Vec<Cell>) -> Vec<Sized> {
+    /// `cells`, which follow one another and are on `on`, with the cells each takes.
+    fn sized(
+        &self,
+        display: &DisplaySnapshot,
+        form: Form,
+        (cells, on): (Vec<Cell>, &Range<usize>),
+    ) -> Vec<Sized> {
         // Where the field before ends, and the row it is in: the next starts past what parts them.
         let mut before: Option<(usize, usize, usize)> = None;
         (cells.into_iter())
@@ -331,11 +361,21 @@ impl Buffer {
                     let cells = end.column.saturating_sub(start.1);
                     (cells, cells)
                 };
+                let cuts = if lines {
+                    let rows = start.0.max(on.start)..(end.row + 1).min(on.end);
+                    rows.filter_map(|row| cut_on((&self.text, display), &cell.range, row))
+                        .collect()
+                } else {
+                    let from = TabPoint::new(start.0, start.1);
+                    (cut_between(display, cell.range.clone(), from, end.column).into_iter())
+                        .collect()
+                };
                 Sized {
                     cell,
                     first,
                     last,
                     lines,
+                    cuts,
                 }
             })
             .collect()
@@ -357,6 +397,13 @@ impl Buffer {
             let mut column = 0;
             for (index, sized) in cells.iter().enumerate() {
                 let Sized { cell, last, .. } = sized;
+                let cuts = match self.table.is_open(&cell.range) {
+                    true => &[][..],
+                    false => &sized.cuts[..],
+                };
+                // Its last line's, if that one is cut.
+                let ends = cuts.last().filter(|_| *last > MOST_CELLS);
+                let last = ends.map_or(*last, |cut| cut.cells);
                 if cell.column == 0 {
                     column = 0;
                 }
@@ -380,13 +427,16 @@ impl Buffer {
                         offset: cell.range.start,
                         cells: blanks,
                         separator: false,
+                        hides: 0,
                     });
                 }
+                pads.extend(cuts.iter().map(|cut| cut.pad()));
                 if parted {
                     pads.push(Pad {
                         offset: cell.range.end,
                         cells: if before { 0 } else { blanks },
                         separator: true,
+                        hides: 0,
                     });
                 }
                 column = end + 1;

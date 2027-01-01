@@ -354,7 +354,7 @@ fn line_breaks(ctx: &mut Ctx<'_>, count: isize, indent: bool) -> Result<(), Comm
     Ok(())
 }
 
-fn newline(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
+pub(super) fn newline(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
     super::edit::org_check_edit(ctx, OrgEdit::Insert)?;
     let indent = ctx.editor.electric_indent();
     line_breaks(ctx, args.count(), indent)

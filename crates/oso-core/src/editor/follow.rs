@@ -29,6 +29,7 @@ impl Editor {
         self.dictation_spans_follow(buffer, steps);
         self.brought_closers.follow(buffer, steps);
         self.chosen.follow(buffer, steps);
+        self.open_fields_follow(buffer, steps);
     }
 
     /// `buffer` was read again, its offsets moved through `map`: servers' answers move or go,

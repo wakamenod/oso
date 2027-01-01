@@ -372,6 +372,7 @@ impl Editor {
         let buffer = self.current().1;
         let cursor = motion::cluster_start(&buffer.display(), offset);
         self.windows[self.selected].selections.move_primary(cursor);
+        self.open_field_for(&range);
         if recount {
             self.isearch_count(None);
         }
@@ -417,6 +418,9 @@ impl Editor {
         let buffer = self.current().1;
         let cursor = motion::cluster_start(&buffer.display(), step.cursor);
         self.windows[self.selected].selections.move_primary(cursor);
+        if let Some(range) = &current {
+            self.open_field_for(range);
+        }
         if recount {
             self.isearch_count(None);
         }

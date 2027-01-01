@@ -12,7 +12,7 @@
 use std::ops::Range;
 
 use super::CellRect;
-use crate::display_map::{DisplayPoint, DisplaySnapshot};
+use crate::display_map::{DisplayPoint, DisplaySnapshot, Points};
 use crate::motion;
 use crate::selection::{Selection, SelectionSet};
 use crate::sum_tree::Bias;
@@ -134,7 +134,8 @@ pub fn region_cells(
     }
     // While the regions show, none overlap, so their ends are in order too.
     let (rows, all) = (0..screen.rows().len(), selections.as_slice());
-    let ends = |item: &Selection| converted(display, item.range());
+    let mut points = Points::new(display);
+    let ends = |item: &Selection| converted(display, &mut points, item.range());
     range_cells(
         (text, screen, display),
         rows,
@@ -155,7 +156,8 @@ pub fn match_cells(
     out: &mut Vec<CellRect>,
 ) {
     let rows = 0..screen.rows().len();
-    let ends = |range: &Range<usize>| converted(display, range.clone());
+    let mut points = Points::new(display);
+    let ends = |range: &Range<usize>| converted(display, &mut points, range.clone());
     range_cells(
         (text, screen, display),
         rows,
@@ -202,8 +204,13 @@ pub(crate) fn match_cells_at(
 
 /// The display points of `range`'s ends. An end inside folded text goes past the
 /// placeholder, so that a range that holds some of a fold's text marks all its cells
-/// (ADR 0229). A hint at its end is not in it (ADR 0369).
-fn converted(display: &DisplaySnapshot, range: Range<usize>) -> (DisplayPoint, DisplayPoint) {
+/// (ADR 0229), and so for a table's field that is cut, whose `…` stands for what it hides (ADR 0384). A
+/// hint at its end is not in it (ADR 0369).
+fn converted(
+    display: &DisplaySnapshot,
+    points: &mut Points<'_>,
+    range: Range<usize>,
+) -> (DisplayPoint, DisplayPoint) {
     let mut end = range.end;
     while end > range.start && display.is_folded(end) && display.is_folded(end - 1) {
         match display.folds_in(end..end).next() {
@@ -211,10 +218,13 @@ fn converted(display: &DisplaySnapshot, range: Range<usize>) -> (DisplayPoint, D
             _ => break,
         }
     }
-    (
-        display.offset_to_display_point(range.start),
-        display.offset_to_end_point(end),
-    )
+    if let Some(cut) = (end > range.start)
+        .then(|| display.cut_at(end - 1))
+        .flatten()
+    {
+        end = cut.end;
+    }
+    (points.of(range.start, false), points.of(end, true))
 }
 
 /// [`match_cells`] on the screen's row `row` alone, for a range known to end there, as a line's
@@ -227,7 +237,8 @@ pub(crate) fn match_cells_on_row(
     out: &mut Vec<CellRect>,
 ) {
     let one = std::slice::from_ref(range);
-    let ends = |range: &Range<usize>| converted(display, range.clone());
+    let mut points = Points::new(display);
+    let ends = |range: &Range<usize>| converted(display, &mut points, range.clone());
     range_cells(
         (text, screen, display),
         row..row + 1,
@@ -244,9 +255,9 @@ fn range_cells<T>(
     (text, screen, display): (CellRect, &Screen, &DisplaySnapshot),
     rows: Range<usize>,
     all: &[T],
-    (range_of, ends_of): (
+    (range_of, mut ends_of): (
         impl Fn(&T) -> Range<usize>,
-        impl Fn(&T) -> (DisplayPoint, DisplayPoint),
+        impl FnMut(&T) -> (DisplayPoint, DisplayPoint),
     ),
     out: &mut Vec<CellRect>,
 ) {

@@ -1822,6 +1822,7 @@ pub mod oso_core::display_map
 pub mod oso_core::display_map::cell
 pub enum oso_core::display_map::cell::CellKind
 pub oso_core::display_map::cell::CellKind::Control(char)
+pub oso_core::display_map::cell::CellKind::Cut
 pub oso_core::display_map::cell::CellKind::Glyph
 pub oso_core::display_map::cell::CellKind::Glyph::faced_at: usize
 pub oso_core::display_map::cell::CellKind::Hint
@@ -2025,6 +2026,7 @@ pub const oso_core::display_map::wrap_map::COMMAND_BUDGET: usize
 pub const oso_core::display_map::wrap_map::MIN_COLUMNS: usize
 pub enum oso_core::display_map::CellKind
 pub oso_core::display_map::CellKind::Control(char)
+pub oso_core::display_map::CellKind::Cut
 pub oso_core::display_map::CellKind::Glyph
 pub oso_core::display_map::CellKind::Glyph::faced_at: usize
 pub oso_core::display_map::CellKind::Hint
@@ -2184,13 +2186,16 @@ pub fn oso_core::display_map::DisplaySnapshot::conceal_revision(&self) -> u64
 pub fn oso_core::display_map::DisplaySnapshot::folds_in(&self, core::ops::range::Range<usize>) -> impl core::iter::traits::iterator::Iterator<Item = oso_core::display_map::Fold<'_>> + '_
 pub fn oso_core::display_map::DisplaySnapshot::is_folded(&self, usize) -> bool
 impl oso_core::display_map::DisplaySnapshot
+pub fn oso_core::display_map::DisplaySnapshot::cut_at(&self, usize) -> core::option::Option<core::ops::range::Range<usize>>
 pub fn oso_core::display_map::DisplaySnapshot::has_padding(&self) -> bool
-pub fn oso_core::display_map::DisplaySnapshot::hint_revision(&self) -> u64
 pub fn oso_core::display_map::DisplaySnapshot::offset_to_cursor_point(&self, usize) -> oso_core::display_map::DisplayPoint
 pub fn oso_core::display_map::DisplaySnapshot::separator_at(&self, usize) -> core::option::Option<char>
+pub fn oso_core::display_map::DisplaySnapshot::undrawn(&self) -> Self
 impl oso_core::display_map::DisplaySnapshot
 pub fn oso_core::display_map::DisplaySnapshot::has_scaled_lines(&self) -> bool
 pub fn oso_core::display_map::DisplaySnapshot::line_scaled(&self, usize) -> bool
+impl oso_core::display_map::DisplaySnapshot
+pub fn oso_core::display_map::DisplaySnapshot::hint_revision(&self) -> u64
 impl core::clone::Clone for oso_core::display_map::DisplaySnapshot
 pub fn oso_core::display_map::DisplaySnapshot::clone(&self) -> oso_core::display_map::DisplaySnapshot
 pub struct oso_core::display_map::Escape
@@ -6775,6 +6780,7 @@ pub fn oso_core::editor::Editor::line_up_tables(&mut self) -> bool
 pub fn oso_core::editor::Editor::names_cells(&self, oso_core::window::WindowId, &oso_core::window::Screen) -> core::option::Option<oso_core::frame::CellRect>
 pub fn oso_core::editor::Editor::names_screen(&self, oso_core::window::WindowId, &mut oso_core::window::Screen) -> core::option::Option<usize>
 pub fn oso_core::editor::Editor::table_to_move_in(&mut self, isize) -> core::option::Option<oso_core::display_map::DisplaySnapshot>
+pub fn oso_core::editor::Editor::toggle_field(&mut self) -> bool
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::list_search_results(&mut self) -> core::result::Result<(), &'static str>
 pub fn oso_core::editor::Editor::move_by_result_files(&mut self, isize) -> core::result::Result<(), &'static str>
@@ -11818,6 +11824,9 @@ pub mod oso_core::selection
 pub enum oso_core::selection::Goal
 pub oso_core::selection::Goal::Column(usize)
 pub oso_core::selection::Goal::LineEnd
+pub oso_core::selection::Goal::PastCut
+pub oso_core::selection::Goal::PastCut::column: usize
+pub oso_core::selection::Goal::PastCut::past: usize
 pub oso_core::selection::Goal::Scaled(usize)
 impl core::clone::Clone for oso_core::selection::Goal
 pub fn oso_core::selection::Goal::clone(&self) -> oso_core::selection::Goal

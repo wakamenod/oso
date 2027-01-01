@@ -85,6 +85,14 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
+        name: "csv-toggle-field",
+        doc: "Show the whole of the field at point that is cut at its column's width, or cut it again.\n\nIt is cut again as point leaves it, too. Typing in a field that is cut opens it, and so does a search that finds something in what is hidden. At a field that is not cut, and with several cursors, it is `newline`, N times; `electric-newline-and-maybe-indent` breaks a line in any field.",
+        args: ArgSpec::Count,
+        reach: Reach::Change,
+        run: toggle_field,
+        state: None,
+    },
+    Command {
         name: "csv-copy-column",
         doc: "Copy the values of the column at point to the kill ring and the clipboard, a line each.\n\nThey come without the quotes around them, and the column's name is left out where the first row names the columns. A row that does not reach the column gives none. It reads files of at most 4 MiB.",
         args: ArgSpec::None,
@@ -195,3 +203,11 @@ fn copy_column(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 
 #[cfg(test)]
 mod tests;
+
+fn toggle_field(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
+    if !ctx.editor.toggle_field() {
+        return super::indent::newline(ctx, args);
+    }
+    ctx.request_redraw();
+    Ok(())
+}

@@ -89,6 +89,9 @@ impl Rows {
                 Face::FoldPlaceholder
             } else if cluster.kind == CellKind::Pad {
                 Face::Text
+            } else if cluster.kind == CellKind::Cut {
+                // As what parts the fields.
+                Face::SyntaxMarkup
             } else if cluster.kind == CellKind::Hint {
                 self.looks.hinted = true;
                 Face::InlayHint

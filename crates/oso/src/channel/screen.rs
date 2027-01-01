@@ -13,7 +13,7 @@ use std::fmt::Write;
 use std::ops::ControlFlow;
 
 use oso_core::buffer::Buffer;
-use oso_core::display_map::{DisplayPoint, DisplaySnapshot, Preedit, row_clusters};
+use oso_core::display_map::{CellKind, DisplayPoint, DisplaySnapshot, Preedit, row_clusters};
 use oso_core::editor::{Editor, Gutter, Status};
 use oso_core::frame::{CellRect, WindowRegions};
 use oso_core::window::{Screen, ScreenRow, Window, WindowId};
@@ -26,10 +26,20 @@ use super::text::{ScreenAsk, ScreenOf};
 /// escaped.
 pub const MAX_SCREEN: usize = 256 * 1024;
 
+/// The most bytes of what one cut field of a table hides that an agent is given with a row (ADR 0384); the
+/// `text` tool gives all.
+const MOST_OF_CUT: usize = 4 * 1024;
+
+/// The most of it in one `screen`, all windows together, from the top row on, so that long fields leave room
+/// for the rows, windows and prompts after them.
+const MOST_OF_CUTS: usize = 16 * 1024;
+
 /// The text being made, which stops at [`MAX_SCREEN`] at a line's end.
 struct Out {
     text: String,
     budget: usize,
+    /// What is left of [`MOST_OF_CUTS`].
+    cuts: usize,
     truncated: bool,
 }
 
@@ -38,6 +48,7 @@ impl Out {
         Self {
             text: String::new(),
             budget,
+            cuts: MOST_OF_CUTS,
             truncated: false,
         }
     }
@@ -257,7 +268,7 @@ fn text_rows(
                     .zip(splice_at)
                     .filter(|(_, at)| at.row == row.line)
                     .map(|(preedit, at)| (at.column, preedit));
-                row_text(&display, screen, row, columns, spliced)
+                row_text(&display, (screen, row, columns), spliced, &mut out.cuts)
             }
         };
         out.line(&format!("  {gutter}│{text}"));
@@ -290,17 +301,38 @@ fn gutter_rows(gutter: &Gutter, columns: usize, served: bool) -> Vec<String> {
         .collect()
 }
 
+/// What a table's cut field hides from `offset` on, drawn as the rest of a row is: `most` bytes of it, or a
+/// character more, and `…` if there is more.
+fn hidden_text(display: &DisplaySnapshot, offset: usize, most: usize) -> String {
+    let mut text = String::new();
+    let Some(cut) = display.cut_at(offset) else {
+        return text;
+    };
+    let whole = display.undrawn();
+    for cluster in whole.clusters(whole.offset_to_display_point(cut.start)) {
+        if cluster.offset >= cut.end {
+            break;
+        }
+        if text.len() >= most {
+            text.push('…');
+            break;
+        }
+        cluster.for_each_run(|run| text.push_str(run.text));
+    }
+    text
+}
+
 /// The text one row of `screen` draws in an area `columns` wide, as the renderer draws it: its
 /// lead, its clusters with a tab as spaces, a fold's placeholder, and `↩` where its line goes on
 /// in the next row. A wide character cut by an edge is a blank. `preedit` goes in at its column.
 /// An inlay hint and the padding of a table are left out, and what follows them moves left, as they are no
-/// text of the buffer (ADR 0369, ADR 0384); what parts a table's fields is as the file has it.
-pub fn row_text(
+/// text of the buffer (ADR 0369, ADR 0384); what parts a table's fields is as the file has it, and a field
+/// that is cut on the screen is whole, but for what goes past [`MOST_OF_CUT`] or `cuts`, which it takes from.
+fn row_text(
     display: &DisplaySnapshot,
-    screen: &Screen,
-    row: &ScreenRow,
-    columns: usize,
+    (screen, row, columns): (&Screen, &ScreenRow, usize),
     preedit: Option<(usize, &Preedit)>,
+    cuts: &mut usize,
 ) -> String {
     let origin = screen.origin(row);
     let (view_start, view_end) = (origin, origin + columns);
@@ -321,6 +353,13 @@ pub fn row_text(
             if cluster.kind.adds_cells() {
                 blanks(&mut text, cluster.column.saturating_sub(drawn));
                 drawn = drawn.max((cluster.column + cluster.cells).min(view_end));
+                return ControlFlow::Continue(());
+            }
+            if cluster.kind == CellKind::Cut {
+                let hidden = hidden_text(display, cluster.offset, MOST_OF_CUT.min(*cuts));
+                *cuts = cuts.saturating_sub(hidden.len());
+                text.push_str(&hidden);
+                drawn = (cluster.column + cluster.cells).min(view_end);
                 return ControlFlow::Continue(());
             }
             cluster.for_each_run(|run| {

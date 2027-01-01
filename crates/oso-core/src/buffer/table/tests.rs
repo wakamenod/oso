@@ -32,7 +32,7 @@ fn measure_now(buffer: &mut Buffer) {
 /// The lines as they are drawn, all lined up.
 fn drawn(buffer: &mut Buffer) -> Vec<String> {
     let lines = buffer.text().line_count();
-    buffer.line_up(&one(0..lines));
+    buffer.line_up(&one(0..lines), &[]);
     rows(buffer)
 }
 
@@ -109,13 +109,105 @@ fn a_tab_takes_one_cell_after_every_field() {
     assert_eq!(bars(&rows[2]), [7, 31]);
 }
 
+/// The lines as drawn with cursors at `cursors`.
+fn drawn_with(buffer: &mut Buffer, cursors: &[usize]) -> Vec<String> {
+    let lines = buffer.text().line_count();
+    buffer.line_up(&one(0..lines), cursors);
+    rows(buffer)
+}
+
 #[test]
-fn a_field_wider_than_a_column_may_be_pushes_its_own_row_alone() {
+fn a_field_too_wide_is_cut_and_whole_while_it_holds_a_cursor() {
     let long = "x".repeat(MOST_CELLS + 7);
-    let mut buffer = measured(&format!("a,b\n{long},1\nc,2\n"), Separator::Comma);
+    let text = format!("a,b\n{long},1\nc,2\n{},3\n", "y".repeat(MOST_CELLS));
+    let mut buffer = measured(&text, Separator::Comma);
+    let cut = format!("{}…│1", "x".repeat(MOST_CELLS - 1));
     let rows = drawn(&mut buffer);
-    assert_eq!(rows[1], format!("{long}│1"));
+    assert_eq!(rows[1], cut);
     assert_eq!(rows[2], format!("c{}│2", " ".repeat(MOST_CELLS - 1)));
+    assert_eq!(
+        rows[3],
+        format!("{}│3", "y".repeat(MOST_CELLS)),
+        "just fits"
+    );
+    let end = 4 + long.len();
+    for (cursor, open) in [
+        (3, false),
+        (4, true),
+        (30, true),
+        (end, true),
+        (end + 1, false),
+    ] {
+        let rows = drawn_with(&mut buffer, &[cursor]);
+        let whole = format!("{long}│1");
+        assert_eq!(rows[1], if open { &whole } else { &cut }[..], "{cursor}");
+        assert_eq!(rows[2], format!("c{}│2", " ".repeat(MOST_CELLS - 1)));
+    }
+    // What reads the text has all of it.
+    assert_eq!(buffer.text().to_string(), text);
+    assert_eq!(
+        buffer.display().offset_to_display_point(end).column,
+        long.len()
+    );
+}
+
+#[test]
+fn a_cut_keeps_its_column_where_a_wide_character_does_not_fit() {
+    let long = "茶".repeat(30);
+    let mut buffer = measured(&format!("a,b\n{long},1\n{long}\n"), Separator::Comma);
+    let rows = drawn(&mut buffer);
+    assert_eq!(rows[1], format!("{}… │1", "茶".repeat(19)));
+    assert_eq!(rows[2], format!("{}…", "茶".repeat(19)));
+}
+
+#[test]
+fn each_line_of_a_field_is_cut_by_itself_and_all_open_together() {
+    let (one, two) = ("x".repeat(60), "y".repeat(50));
+    let text = format!("a,b\n1,\"{one}\n{two}\nz\n{two}\",3\n");
+    let mut buffer = measured(&text, Separator::Comma);
+    let cut = |c: &str| format!("{}…", c.repeat(MOST_CELLS - 1));
+    let closed = [
+        format!("1│\"{}…", "x".repeat(MOST_CELLS - 2)),
+        cut("y"),
+        "z".to_owned(),
+        // Its end is where the column's is.
+        format!("{}  │3", cut("y")),
+    ];
+    assert_eq!(drawn(&mut buffer)[1..5], closed);
+    let z = text.find("\nz").unwrap() + 1;
+    let open = drawn_with(&mut buffer, &[z]);
+    assert_eq!(
+        open[1..4],
+        [format!("1│\"{one}"), two.clone(), "z".to_owned()]
+    );
+    assert_eq!(open[4], format!("{two}\"│3"));
+    assert_eq!(drawn_with(&mut buffer, &[0])[1..5], closed);
+}
+
+/// What an edit wrote in a cut is never hidden by it, before the line is lined up again either.
+#[test]
+fn an_edit_in_what_is_hidden_drops_the_cut() {
+    let long = "x".repeat(60);
+    for (range, put) in [
+        (50..50, "n"),
+        (50..52, ""),
+        (63..64, "\n"),
+        (43..44, "q"),
+        (60..70, ""),
+    ] {
+        let text = format!("a,b\n{long},1\nc,2\n{long},3\n");
+        let mut buffer = measured(&text, Separator::Comma);
+        let _ = drawn(&mut buffer);
+        change(&mut buffer, range.clone(), put);
+        let display = buffer.drawn();
+        let kept = (0..display.row_count())
+            .flat_map(|row| display.clusters(DisplayPoint::new(row, 0)))
+            .filter(|cluster| cluster.kind == crate::display_map::CellKind::Cut);
+        assert_eq!(kept.count(), 1, "the other row's alone: {range:?} {put:?}");
+        let after = drawn(&mut buffer);
+        buffer.table.lines.clear();
+        assert_eq!(after, drawn(&mut buffer));
+    }
 }
 
 #[test]
@@ -160,10 +252,10 @@ fn a_key_lines_up_its_own_row_alone_and_a_line_break_all() {
     let text = format!("a,b\n{}", "xx,1\n".repeat(30));
     let mut buffer = measured(&text, Separator::Comma);
     let all = one(0..31);
-    buffer.line_up(&all);
+    buffer.line_up(&all, &[]);
     change(&mut buffer, 24..24, "y");
     assert_eq!(buffer.table.lines, [0..5, 6..31]);
-    buffer.line_up(&all);
+    buffer.line_up(&all, &[]);
     assert_eq!(rows(&buffer)[5], "yxx│1");
     assert_eq!(
         rows(&buffer)[6],
@@ -172,7 +264,7 @@ fn a_key_lines_up_its_own_row_alone_and_a_line_break_all() {
     );
     // A quote or a line break changes how the lines after are read, and the first line how all are.
     for (at, put) in [(24, "\""), (24, "\n"), (1, "z")] {
-        buffer.line_up(&all);
+        buffer.line_up(&all, &[]);
         change(&mut buffer, at..at, put);
         assert_ne!(buffer.table.revision, buffer.revision, "{put:?}");
     }
@@ -205,7 +297,7 @@ fn a_key_before_a_quote_lines_up_the_lines_after_it_too() {
 fn a_key_in_a_quoted_field_lines_up_its_own_row_alone() {
     let text = format!("a,b\n{}", "\"xx\",1\n".repeat(30));
     let mut buffer = measured(&text, Separator::Comma);
-    buffer.line_up(&one(0..31));
+    buffer.line_up(&one(0..31), &[]);
     change(&mut buffer, 21..21, "y");
     assert_eq!(buffer.table.lines, [0..3, 4..31]);
 }
@@ -214,10 +306,10 @@ fn a_key_in_a_quoted_field_lines_up_its_own_row_alone() {
 fn before_the_measure_the_lines_in_view_say_how_wide_and_the_rest_may_widen_once() {
     let text = "a,b\n1,x\n20000,y\n";
     let mut buffer = buffer(text, Separator::Comma);
-    buffer.line_up(&one(0..2));
+    buffer.line_up(&one(0..2), &[]);
     assert_eq!(rows(&buffer)[..3], ["a│b", "1│x", "20000,y"]);
     measure_now(&mut buffer);
-    buffer.line_up(&one(0..2));
+    buffer.line_up(&one(0..2), &[]);
     assert_eq!(rows(&buffer)[..2], ["    a│b", "    1│x"]);
 }
 
@@ -246,7 +338,7 @@ proptest! {
             return Ok(());
         };
         let lines = by_lines.text().line_count();
-        by_lines.line_up(&one(0..lines));
+        by_lines.line_up(&one(0..lines), &[]);
         let mut columns = measure(&unmeasured);
         let most = columns.len().max(by_lines.table.columns.len());
         columns.resize(most, Column::default());
@@ -269,6 +361,60 @@ proptest! {
         }
     }
 
+    /// As the next one, with fields that are cut and cursors that go in and out of them.
+    #[test]
+    fn cut_bit_by_bit_a_text_shows_as_one_cut_at_once(
+        parts in prop::collection::vec(0usize..9, 4..30),
+        steps in prop::collection::vec(
+            (0usize..12, 1usize..6, 0usize..400, 0usize..60, 0usize..10, 0usize..400),
+            1..8,
+        ),
+    ) {
+        let (long, wide) = ("x".repeat(45), "茶".repeat(23));
+        let part = |k: usize| ["a", "1", "茶", ",", ",", "\"", "\n", &long, &wide, ""][k];
+        let text: String = parts.iter().map(|&k| part(k)).collect();
+        let mut buffer = measured(&format!("a,b\n{text}"), Separator::Comma);
+        let clip = |buffer: &Buffer, at: usize| {
+            let text = buffer.text();
+            text.clip_offset(at.min(text.len()), crate::sum_tree::Bias::Left)
+        };
+        let mut cursor = 0;
+        for (start, len, at, taken, put, next) in steps {
+            let count = buffer.text().line_count();
+            let start = start.min(count - 1);
+            cursor = clip(&buffer, cursor);
+            buffer.line_up(&one(start..(start + len).min(count)), &[cursor]);
+            let taken = clip(&buffer, at)..clip(&buffer, at + taken);
+            if !(taken.is_empty() && part(put).is_empty()) {
+                change(&mut buffer, taken, part(put));
+            }
+            cursor = next;
+        }
+        cursor = clip(&buffer, cursor);
+        let bit_by_bit = drawn_with(&mut buffer, &[cursor]);
+        let display = buffer.drawn();
+        for (at, _) in buffer.text().to_string().char_indices() {
+            let point = display.offset_to_display_point(at);
+            let found = display.display_point_to_offset(point, crate::sum_tree::Bias::Left);
+            prop_assert!(found <= at);
+            prop_assert_eq!(display.offset_to_display_point(found), point);
+        }
+        // Asked for one after another they are where each is by itself, also going back.
+        let mut points = crate::display_map::Points::new(&display);
+        let asked = (0..=display.len()).chain([parts.len(), 0, 9]);
+        for (k, at) in asked.enumerate() {
+            let at = buffer.text().clip_offset(at.min(display.len()), crate::sum_tree::Bias::Left);
+            let end = k % 2 == 1;
+            let alone = match end {
+                true => display.offset_to_end_point(at),
+                false => display.offset_to_display_point(at),
+            };
+            prop_assert_eq!(points.of(at, end), alone, "{} {}", at, end);
+        }
+        buffer.table.lines.clear();
+        prop_assert_eq!(&bit_by_bit, &drawn_with(&mut buffer, &[cursor]));
+    }
+
     /// Lined up bit by bit, with edits between, a text shows as one lined up at once whose columns are as
     /// wide. The texts and the edits are rich in what parts fields and rows, as what an edit changes for the
     /// lines after it hangs on that.
@@ -284,7 +430,7 @@ proptest! {
         for (start, len, at, taken, put) in steps {
             let count = buffer.text().line_count();
             let start = start.min(count - 1);
-            buffer.line_up(&one(start..(start + len).min(count)));
+            buffer.line_up(&one(start..(start + len).min(count)), &[]);
             let clip = |at: usize| {
                 let text = buffer.text();
                 text.clip_offset(at.min(text.len()), crate::sum_tree::Bias::Left)

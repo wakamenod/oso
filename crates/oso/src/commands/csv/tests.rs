@@ -153,3 +153,22 @@ fn next_line_goes_down_a_column() {
     assert_eq!(cursor(&editor), text.find("3\n").unwrap());
     let _ = run(&mut editor, "csv-toggle-table", Args::NONE);
 }
+
+/// At a field that is cut it opens and cuts it, and elsewhere it breaks the line.
+#[test]
+fn the_field_at_point_opens_or_the_line_breaks() {
+    let text = format!("name,n\n{},12\n", "x".repeat(60));
+    let mut editor = editor(&text);
+    let _ = run(&mut editor, "csv-mode", Args::NONE);
+    let _ = run(&mut editor, "csv-next-field", Args::numeric(2));
+    for cells in [63, 43] {
+        assert_eq!(run(&mut editor, "csv-toggle-field", Args::NONE).0, Ok(()));
+        editor.line_up_tables();
+        assert_eq!(editor.current().1.drawn().row_cells(1), cells);
+    }
+    assert_eq!(editor.current().1.text().to_string(), text);
+    let _ = run(&mut editor, "csv-next-field", Args::NONE);
+    assert_eq!(run(&mut editor, "csv-toggle-field", Args::NONE).0, Ok(()));
+    let broken = text.replace(",12", ",\n12");
+    assert_eq!(editor.current().1.text().to_string(), broken);
+}

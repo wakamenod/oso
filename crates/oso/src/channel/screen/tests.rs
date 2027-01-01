@@ -15,7 +15,7 @@ use oso_core::selection::{MarkActive, Selection, SelectionSet};
 use oso_core::window::DockSlot;
 
 use super::super::text::{ScreenAsk, TerminalScreen};
-use super::{Out, screen, write};
+use super::{MOST_OF_CUTS, Out, screen, write};
 
 /// A file its name says may hold secrets, judged.
 fn secret() -> Buffer {
@@ -114,6 +114,7 @@ fn a_table_s_rows_are_the_file_s_with_no_padding() {
     for (name, rows) in [
         ("a.csv", "name,n\ntea,12\n\"a, b\",3\n"),
         ("a.csv", "n;x\n1;y\n200;z\n"),
+        ("a.csv", &format!("name,n\n{},12\n", "紅茶 ".repeat(12))),
     ] {
         let id = editor.add_buffer(Buffer::from_text(name, rows));
         editor.show(id);
@@ -124,6 +125,35 @@ fn a_table_s_rows_are_the_file_s_with_no_padding() {
             assert!(shown.contains(&format!("│{row}\n")), "{row:?} in {shown}");
         }
     }
+}
+
+/// Long fields give what they hide from the top row on, up to a bound for the whole, so that the rows, the
+/// windows and the echo area after them are all there.
+#[test]
+fn many_long_fields_leave_room_for_what_is_after_them() {
+    let long = format!("{}hidden{}", "x".repeat(100), "y".repeat(5000));
+    let rows: String = (1..=38)
+        .map(|k| format!("row{k},{long},{long}\n"))
+        .collect();
+    let mut editor = beside(|editor| editor.add_buffer(Buffer::from_text("b.txt", "beside")));
+    editor.set_frame_size(FrameSize {
+        rows: 44,
+        columns: 240,
+    });
+    let id = editor.add_buffer(Buffer::from_text("a.csv", &format!("name,one,two\n{rows}")));
+    editor.show(id);
+    assert!(editor.set_buffer_mode(id, Mode::Csv));
+    editor.done("said");
+    editor.follow_cursor();
+    let shown = text(&editor);
+    // Two fields of 4 KiB a row, and 16 KiB in all.
+    assert_eq!(shown.matches("hidden").count(), 4);
+    assert!(shown.len() < MOST_OF_CUTS + 16 * 1024, "{}", shown.len());
+    for after in ["row2,", "row38,", "beside", "echo: \"said\""] {
+        assert!(shown.contains(after), "{after}");
+    }
+    let last = shown.lines().find(|line| line.contains("row38,")).unwrap();
+    assert!(last.contains(&format!("{}…,{}…", "x".repeat(39), "x".repeat(39))));
 }
 
 #[test]

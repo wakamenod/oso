@@ -6,7 +6,7 @@
 use super::*;
 use crate::buffer::{Buffer, Mode, Replacement};
 use crate::editor::MatchCells;
-use crate::editor::edit_tests::set_at;
+use crate::editor::edit_tests::{plain_edit, set_at};
 use crate::frame::{CellRect, FrameSize, Way};
 use crate::kill::Direction;
 use crate::selection::{MarkActive, Selection, SelectionSet};
@@ -42,6 +42,172 @@ fn shown_at(editor: &Editor) -> (usize, usize) {
     let (window, buffer) = editor.current();
     let point = window.cursor_point(&buffer.drawn());
     (point.row, point.column)
+}
+
+/// A table with three long fields, and how the line `row` of it is drawn.
+fn long_table() -> (Editor, String) {
+    let long = |c: &str| c.repeat(70);
+    let text = format!(
+        "name,n\n{},1\n{},2\nshort,3\n{},4\n",
+        long("x"),
+        long("y"),
+        long("z")
+    );
+    (editor(&text), text)
+}
+
+fn is_open(editor: &mut Editor, row: usize) -> bool {
+    editor.line_up_tables();
+    let display = editor.current().1.drawn();
+    let cells = display.row_cells(row);
+    assert!(cells == 42 || cells == 72, "{cells}");
+    cells == 72
+}
+
+fn put_cursor(editor: &mut Editor, at: usize) {
+    editor.current_mut().0.selections = SelectionSet::new(at);
+    editor.follow_cursor();
+}
+
+#[test]
+fn a_cut_field_opens_by_the_command_and_closes_by_it_or_as_the_cursor_leaves() {
+    let (mut editor, text) = long_table();
+    let (x, y, short) = (
+        text.find('x').unwrap(),
+        text.find('y').unwrap(),
+        text.find("short").unwrap(),
+    );
+    // A cursor alone opens none, and past the cut it shows there.
+    put_cursor(&mut editor, x + 60);
+    assert!(!is_open(&mut editor, 1));
+    assert_eq!(shown_at(&editor), (1, 39));
+    assert!(editor.toggle_field());
+    assert!(is_open(&mut editor, 1));
+    assert_eq!(shown_at(&editor), (1, 60));
+    // Anywhere in the field, its end too.
+    for at in [x, x + 70] {
+        put_cursor(&mut editor, at);
+        assert!(is_open(&mut editor, 1), "{at}");
+    }
+    assert!(editor.toggle_field());
+    assert!(!is_open(&mut editor, 1));
+    assert!(editor.toggle_field());
+    put_cursor(&mut editor, y);
+    assert!(!is_open(&mut editor, 1) && !is_open(&mut editor, 2));
+    put_cursor(&mut editor, x);
+    assert!(!is_open(&mut editor, 1), "it does not open again by itself");
+    // None at a short field, or with two cursors.
+    put_cursor(&mut editor, short);
+    assert!(!editor.toggle_field());
+    let two = vec![Selection::at(x), Selection::at(y)];
+    editor.current_mut().0.selections = SelectionSet::from_parts(two, 0).unwrap();
+    assert!(!editor.toggle_field());
+}
+
+#[test]
+fn what_is_written_in_a_cut_field_opens_it_and_what_is_written_elsewhere_does_not() {
+    let (mut editor, text) = long_table();
+    let (x, y) = (text.find('x').unwrap(), text.find('y').unwrap());
+    put_cursor(&mut editor, y + 50);
+    let id = editor.window().buffer();
+    let write = |editor: &mut Editor, at: usize, text: &str| {
+        plain_edit(editor, id, at..at, text);
+        editor.follow_cursor();
+    };
+    write(&mut editor, x + 3, "a");
+    assert!(!is_open(&mut editor, 1) && !is_open(&mut editor, 2));
+    write(&mut editor, y + 51, "b");
+    assert!(!is_open(&mut editor, 1));
+    editor.line_up_tables();
+    assert_eq!(editor.current().1.drawn().row_cells(2), 73);
+    // And it stays open as what is before it is written.
+    write(&mut editor, 1, "name");
+    write(&mut editor, x + 9, "\n");
+    editor.line_up_tables();
+    assert_eq!(editor.current().1.drawn().row_cells(3), 73);
+}
+
+#[test]
+fn a_search_opens_the_field_that_hides_what_it_found() {
+    let hidden = format!("{}needle", "x".repeat(60));
+    let text = format!("name,n\nneedle {hidden},1\n{hidden},2\n");
+    let mut editor = editor(&text);
+    editor.isearch_begin(false, false);
+    editor.isearch_add("needle");
+    editor.follow_cursor();
+    let cells = |editor: &Editor, row| editor.current().1.drawn().row_cells(row);
+    assert_eq!(cells(&editor, 1), 42, "it is in what shows");
+    editor.isearch_repeat(false);
+    editor.follow_cursor();
+    assert_eq!(cells(&editor, 1), 75);
+    editor.isearch_repeat(false);
+    editor.follow_cursor();
+    assert_eq!((cells(&editor, 1), cells(&editor, 2)), (42, 68));
+    editor.isearch_exit();
+    editor.follow_cursor();
+    assert_eq!(cells(&editor, 2), 68);
+}
+
+/// Up and down the table, a cursor keeps to its column, and in what is hidden to its place there.
+#[test]
+fn going_down_keeps_the_place_past_a_cut() {
+    let (mut editor, text) = long_table();
+    let [x, y, short, z] = ["x", "y", "short", "z"].map(|it| text.find(it).unwrap());
+    for open in [false, true] {
+        put_cursor(&mut editor, x + 60);
+        if open {
+            assert!(editor.toggle_field());
+            editor.follow_cursor();
+        }
+        let mut go = |n: isize| {
+            let shown = editor.table_to_move_in(n).unwrap();
+            let selections = &mut editor.current_mut().0.selections;
+            let _ = selections.update(|s| crate::motion::move_lines(&shown, s, n, [1, 1]));
+            editor.follow_cursor();
+            assert!(!is_open(&mut editor, 1) && !is_open(&mut editor, 2));
+            cursor(&editor)
+        };
+        let places = [1, 1, 1, -1, -1, -1].map(&mut go);
+        let end = short + "short".len();
+        assert_eq!(places, [y + 60, end, z + 60, end, y + 60, x + 60], "{open}");
+    }
+}
+
+/// A field that is cut: what reads the text has all of it, and its `…` is marked for what it hides.
+#[test]
+fn what_is_hidden_is_found_marked_and_copied() {
+    let long = format!("{}needle{}", "x".repeat(60), "y".repeat(10));
+    let text = format!("name,n\nneedle,1\n{long},2\n");
+    let mut editor = editor(&text);
+    let mut cells = MatchCells::default();
+    editor.isearch_begin(false, false);
+    editor.isearch_add("needle");
+    let id = editor.tiled().0.id();
+    editor.isearch_cells(id, &editor.screen_now(), &mut cells);
+    assert_eq!(cells.current, [cell(1, 0, 6)]);
+    assert_eq!(cells.others, [cell(2, 39, 1)], "the cut's one cell");
+    // Going on to it, the cursor is there.
+    editor.isearch_repeat(false);
+    assert_eq!(cursor(&editor), text.rfind("needle").unwrap() + 6);
+    editor.isearch_exit();
+    // A region that ends in what is hidden covers the cut, and its text is all copied.
+    let start = text.find(&long).unwrap();
+    editor.current_mut().0.selections = SelectionSet::new(0);
+    editor.line_up_tables();
+    let selection = Selection {
+        mark: Some(start + 62),
+        ..Selection::at(0)
+    };
+    let selections = &mut editor.current_mut().0.selections;
+    *selections = SelectionSet::from_parts(vec![selection], 0).unwrap();
+    selections.set_mark_active(MarkActive::Active);
+    let mut region = Vec::new();
+    editor.region_cells(id, &editor.screen_now(), &mut region);
+    assert_eq!(region.last(), Some(&cell(2, 0, 40)));
+    let field = start..start + long.len();
+    (editor.kill(std::iter::once(field), Direction::Forward, true)).unwrap();
+    let copied = editor.kill_ring().get(0).unwrap().joined();
+    assert_eq!(copied.to_string(), long);
 }
 
 #[test]

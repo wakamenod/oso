@@ -384,6 +384,7 @@ fn clean_display_once(raw: &str) -> String {
             | CellKind::Placeholder
             | CellKind::Hint
             | CellKind::Pad
+            | CellKind::Cut
             | CellKind::Glyph { .. } => {}
         }
     }

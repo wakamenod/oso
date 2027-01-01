@@ -33,6 +33,14 @@ pub enum Goal {
     /// A display column taken on a line drawn at a scale, in its own wider cells (ADR 0246):
     /// on such a line it is that column, and on another the cell under its pixels.
     Scaled(usize),
+    /// A display column at the `…` of a table's field that is cut, and how many cells past it the cursor is in
+    /// what is hidden (ADR 0384): on a line cut there too it is as many past that cut.
+    PastCut {
+        /// The display column.
+        column: usize,
+        /// The cells past it.
+        past: usize,
+    },
     /// The end of each line: vertical motion started at a line end
     /// (`track-eol`, ADR 0030).
     LineEnd,

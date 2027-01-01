@@ -501,6 +501,7 @@ impl TabMap {
             | CellKind::Placeholder
             | CellKind::Hint
             | CellKind::Pad
+            | CellKind::Cut
             | CellKind::Glyph { .. } => {
                 point.column = point.column.saturating_add(cells);
             }

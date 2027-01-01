@@ -43,6 +43,10 @@ pub struct MatchCells {
     pub(in crate::editor) preview_key: Option<crate::editor::project_search::PreviewCellsKey>,
 }
 
+/// The most text a frame searches of what one field of a table hides, as its `…` marks a match there
+/// (ADR 0384): a long one leaves room for the rows after it.
+const CUT_BUDGET: usize = 16 * 1024;
+
 /// What [`Editor::match_cells`] looks for: a query, the current match, and a scope.
 pub(in crate::editor) type MatchQuery<'a> = (
     &'a search::Needle,
@@ -112,12 +116,19 @@ impl Editor {
                 display.display_point_to_offset(DisplayPoint::new(row.line, column), Bias::Left)
             };
             let drawn = screen.drawn(row);
-            let start = offset(drawn.start).saturating_sub(reach);
-            let end = offset(drawn.end).saturating_add(reach).min(text.len());
-            match spans.last_mut() {
+            let (first, past) = (offset(drawn.start), offset(drawn.end));
+            let mut start = first.saturating_sub(reach);
+            let mut add = |start: usize, end: usize| match spans.last_mut() {
                 Some(last) if start <= last.end => last.end = last.end.max(end),
                 _ => spans.push(start..end),
+            };
+            for cut in display.cuts_in(first..past) {
+                if cut.len() > CUT_BUDGET + 2 * reach {
+                    add(start, cut.start + CUT_BUDGET);
+                    start = cut.end - reach;
+                }
             }
+            add(start, past.saturating_add(reach).min(text.len()));
         }
         if let Some(scope) = scope {
             // Only what is in both, so a match outside the scope shows nothing.
@@ -134,6 +145,17 @@ impl Editor {
         let limits = (MAX_MATCHES_SHOWN, FRAME_BUDGET);
         let until = Instant::now() + search::FRAME_TIME;
         query.matches_in((text, invalid), spans, limits, (Some(until), line), found);
+        // Of those one cut field hides, its `…` marks them all: the first does.
+        let mut hidden = 0..0;
+        if display.has_padding() {
+            found.retain(|found| {
+                let again = hidden.start <= found.start && found.end <= hidden.end;
+                if !again {
+                    hidden = display.cut_at(found.start).unwrap_or_default();
+                }
+                !again
+            });
+        }
         // The current one alone, and the rest without what overlaps it.
         if let Some(range) = current {
             found.retain(|other| other.end <= range.start || other.start >= range.end);
