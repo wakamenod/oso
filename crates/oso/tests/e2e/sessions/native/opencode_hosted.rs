@@ -152,6 +152,18 @@ fn opencode(flow: &Flow) -> u32 {
     pids.lines().next().unwrap().parse().unwrap()
 }
 
+/// Waits until the record of sessions names opencode's conversation, which oso writes a moment after opencode opened
+/// it: what an oso after a crash knows of the session. Where the record is, and how it names it.
+fn conversation_recorded(flow: &Flow, app: &mut App) -> (PathBuf, String) {
+    let state = emergency_dir(&flow.project);
+    let record = state.parent().unwrap().join("sessions");
+    let named = format!(r#""conversation":"{CONVERSATION}","#);
+    app.wait_for("the record written", |_| {
+        fs::read_to_string(&record).is_ok_and(|text| text.contains(&named))
+    });
+    (record, named)
+}
+
 /// What the command that waits over a restart shows (ADR 0374).
 const KEPT: &str = "! echo kept";
 
@@ -489,12 +501,7 @@ fn a_session_whose_old_name_is_taken_resumes_where_only_the_hosts_log_names_its_
     shows(&mut old, "Done.");
     says(&flow, 1, CONVERSATION, "succeeded");
     fs::remove_file(flow.scratch.path().join("running")).unwrap();
-    let state = emergency_dir(&flow.project);
-    let record = state.parent().unwrap().join("sessions");
-    let named = format!(r#""conversation":"{CONVERSATION}","#);
-    old.wait_for("the record written", |_| {
-        fs::read_to_string(&record).is_ok_and(|text| text.contains(&named))
-    });
+    let (record, named) = conversation_recorded(&flow, &mut old);
     let named_before = old.pid();
     let dir = ControlDir::at(flow.runtime.path().join("oso")).unwrap();
     old.crash();
@@ -584,6 +591,7 @@ fn a_host_that_does_not_answer_holds_a_resume_on_opencode_back() {
     );
     shows(&mut old, "Done.");
     let host = host(&flow);
+    conversation_recorded(&flow, &mut old);
     old.crash();
     let silent = Silent::of(&host);
     let mut new = another(&flow);

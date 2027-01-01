@@ -82,13 +82,27 @@ fn run_ends(flow: &Flow, app: &mut App, name: &str, text: &str) {
     compiles(app, ("C-c c c", &keys(&format!("./{name}"))), &ended);
 }
 
-/// Presses `keys` from `notes.md` until the prompt for the session opens: a run that ended just now may still
-/// be said to go on.
+/// Presses `keys` from `notes.md` until the prompt for the session opens and offers it: a run that ended just now
+/// may still be said to go on, and a prompt keeps the list it opened with, which has no session that oso did not
+/// list yet.
 fn asks_for_session(flow: &Flow, app: &mut App, pressed: &str) {
     to_notes(flow, app);
-    until_said(app, pressed, |state| {
-        asks(state).is_some_and(|prompt| prompt.starts_with("Send run to session"))
-    });
+    let began = Instant::now();
+    loop {
+        until_said(app, pressed, |state| {
+            asks(state).is_some_and(|prompt| prompt.starts_with("Send run to session"))
+        });
+        let state = app.wait_for("the prompt's list", |state| {
+            state["prompts"][0]["completion"]["pending"] == false
+        });
+        let rows = state["prompts"][0]["completion"]["rows"].as_array();
+        if rows.is_some_and(|rows| rows.iter().any(|row| row == "*claude: proj*")) {
+            return;
+        }
+        assert!(began.elapsed() < Duration::from_secs(20), "{state}");
+        app.send_keys("C-g");
+        std::thread::sleep(Duration::from_millis(100));
+    }
 }
 
 /// Presses `pressed` until `done`, as long as the run is said to go on.

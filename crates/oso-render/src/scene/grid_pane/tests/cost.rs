@@ -2,7 +2,8 @@
 //! (ADR 0120). Run with `cargo test --release -p oso-render
 //! -- --ignored a_full_grids_frame --nocapture`: it writes the times to stderr. The three grids
 //! take turns frame by frame, so a busy machine slows all three alike, and their order is
-//! judged by each one's fastest frame: being preempted only adds time.
+//! judged turn by turn, by most of the turns: one frame that was held up, or that ran while the
+//! machine was faster for a moment, decides nothing.
 //!
 //! Must not depend on: `capture` or `paint`. It shapes with the OS's font where there is one,
 //! and with the fake text system where there is none; no GPU is touched.
@@ -175,6 +176,13 @@ fn a_full_grids_frame() {
             times.push(grid.frame(&mut *system, n));
         }
     }
+    // In how many turns one grid's frame took less than another's.
+    let cheaper = |less: usize, more: usize| {
+        let turns = times[less].iter().zip(&times[more]);
+        turns.filter(|(less, more)| less < more).count()
+    };
+    let most = FRAMES as usize / 2;
+    let ordered = [cheaper(2, 0), cheaper(0, 1)];
     let [words, cells, none] = times.map(median_and_fastest);
     let mut err = std::io::stderr();
     let _ = writeln!(
@@ -183,7 +191,10 @@ fn a_full_grids_frame() {
          (a colour a word), {:?} ({:?}) (a colour a cell); none changed {:?} ({:?})",
         words.0, words.1, cells.0, cells.1, none.0, none.1
     );
-    assert!(none.1 < words.1 && words.1 < cells.1);
+    assert!(
+        ordered.iter().all(|turns| *turns > most),
+        "none changed below a colour a word, and that below a colour a cell, in {ordered:?} of {FRAMES} turns"
+    );
 }
 
 /// The same for a grid of nothing but box drawing and block elements, beside one of letters that
