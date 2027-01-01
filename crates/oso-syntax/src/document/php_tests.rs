@@ -17,7 +17,7 @@ use proptest::prelude::*;
 use super::highlight_tests::{assert_runs, highlighted, highlighted_with, runs};
 use super::lisp_lua_tests::bytes_read;
 use super::tests::{LONG, apply, cases};
-use super::vue_tests::{found, splices};
+use super::vue_tests::{assert_follows_in, found, splices};
 use super::{Document, Highlighted, Parsed, wall};
 use crate::language::Language;
 use crate::queries::Queries;
@@ -238,6 +238,19 @@ fn the_html_around_the_code_is_one_text() {
     assert_runs(&runs(&page), &[("p", Function), ("id", Property)]);
     let code = highlighted(Language::Php, "<?php\n$a < $b;\n");
     assert_eq!(code.parts.as_ref().unwrap().trees().count(), 0);
+}
+
+/// A comment that is not closed takes the rest of the HTML, also where an edit ends the code further on.
+#[test]
+fn an_open_comment_goes_on_into_html_that_an_edit_adds() {
+    let text = "<!-- a\n<?php\nb();\nd\n";
+    let colours = [None, Some(Comment)];
+    assert_follows_in(Language::Php, text, "b();\n", "b();\n?>\n", "d", colours);
+    // What the test of random edits below found once.
+    let (page, _) = EDITED.split_once("-->").unwrap();
+    let text = format!("{page}->\n<?php\nfunctio");
+    let (old, new) = ("<?php\nf", "<?ph ?>p\nf");
+    assert_follows_in(Language::Php, &text, old, new, "functio", colours);
 }
 
 /// PHP's tree says what ends the code: a `?>` in a comment does, and one in a string or a heredoc

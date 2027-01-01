@@ -25,6 +25,7 @@ use super::blade::Template;
 use super::highlight::{Piece, lines, run};
 use super::nested::included;
 use super::{Document, Parsed, Spent, Stopwatch, reader, until};
+use crate::edit::point;
 use crate::language::Language;
 use crate::paint::{Capture, paint};
 use crate::pending::Pending;
@@ -154,8 +155,9 @@ impl Trees {
                     &mut self.parts[last]
                 }
             };
-            self.changed
-                .add(differences(part.ranges.ranges(), ranges.ranges()));
+            let changes = differences(part.ranges.ranges(), ranges.ranges());
+            part.read_ends_again(text, &changes);
+            self.changed.add(changes);
             let points: Vec<_> = (ranges.ranges().iter())
                 .flat_map(|range| included(text, range.clone()))
                 .collect();
@@ -229,6 +231,28 @@ impl Part {
         self.too_slow = true;
         self.tree = None;
         self.parser.reset();
+    }
+
+    /// Has the next parse read again what stopped at the end of a range and goes on into one of `changes`, in order,
+    /// where its new ranges differ: an unclosed comment takes in text that is a part only now, however far on.
+    ///
+    /// tree-sitter keeps a token unless a change is within what it read, and the gap before the change is not. So it
+    /// is told of an edit that changes nothing, where the range ended.
+    fn read_ends_again(&mut self, text: &Rope, changes: &[Range<usize>]) {
+        let Some(tree) = &mut self.tree else {
+            return;
+        };
+        for at in ends_before(self.ranges.ranges(), changes) {
+            let position = point(text.offset_to_point(at));
+            tree.edit(&InputEdit {
+                start_byte: at,
+                old_end_byte: at,
+                new_end_byte: at,
+                start_position: position,
+                old_end_position: position,
+                new_end_position: position,
+            });
+        }
     }
 
     /// Parses `text` in its ranges until `deadline`, going on from where the last call stopped.
@@ -435,6 +459,26 @@ fn differences(a: &[Range<usize>], b: &[Range<usize>]) -> Vec<Range<usize>> {
     found
 }
 
+/// Where each of `ranges` ends that stays to its end and has one of `changes` next, after a gap. Without the gap, or
+/// with its end changed too, the change itself says what to read again: so an edit that turns all ranges into others
+/// gives next to none.
+fn ends_before(ranges: &[Range<usize>], changes: &[Range<usize>]) -> Vec<usize> {
+    let mut found = Vec::new();
+    let mut changed = 0;
+    for change in changes {
+        let next = ranges.partition_point(|range| range.start < change.start);
+        let before = next.checked_sub(1).and_then(|at| ranges.get(at));
+        if let Some(before) = before
+            && changed < before.end
+            && before.end < change.start
+        {
+            found.push(before.end);
+        }
+        changed = change.end;
+    }
+    found
+}
+
 /// Those of `ranges`, in order and apart, that meet `piece`.
 pub(super) fn meeting<'a>(ranges: &'a [Range<usize>], piece: &Range<usize>) -> &'a [Range<usize>] {
     let first = ranges.partition_point(|range| range.end <= piece.start);
@@ -521,4 +565,33 @@ fn within(mut defun: Defun, ranges: &[Range<usize>], joined: bool) -> Option<Def
     defun.range = defun.range.start.max(first.start)..defun.range.end.min(last.end);
     let named = defun.range.start <= defun.name.start && defun.name.end <= defun.range.end;
     named.then_some(defun)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{differences, ends_before};
+
+    /// [`ends_before`] with `old` ranges, each as its start and its end, and `new` ones.
+    fn ends(old: &[(usize, usize)], new: &[(usize, usize)]) -> Vec<usize> {
+        let ranges = |of: &[(usize, usize)]| of.iter().map(|&(start, end)| start..end).collect();
+        let (old, new): (Vec<_>, Vec<_>) = (ranges(old), ranges(new));
+        ends_before(&old, &differences(&old, &new))
+    }
+
+    #[test]
+    fn only_ranges_that_stay_end_before_a_change() {
+        // One more after a gap, two more, one in the middle, and one gone.
+        assert_eq!(ends(&[(0, 2), (4, 6)], &[(0, 2), (4, 6), (8, 9)]), [6]);
+        assert_eq!(ends(&[(0, 2)], &[(0, 2), (4, 6), (8, 9)]), [2]);
+        assert_eq!(ends(&[(0, 2), (8, 9)], &[(0, 2), (4, 6), (8, 9)]), [2]);
+        assert_eq!(ends(&[(0, 2), (4, 6)], &[(0, 2)]), [2]);
+        // Longer, shorter, the first one, all gone, one of many, and many of one.
+        let many: Vec<_> = (0..9).map(|at| (4 * at, 4 * at + 2)).collect();
+        assert_eq!(ends(&[(0, 2)], &[(0, 5)]), []);
+        assert_eq!(ends(&[(0, 5)], &[(0, 2)]), []);
+        assert_eq!(ends(&[], &[(3, 5)]), []);
+        assert_eq!(ends(&many, &[]), []);
+        assert_eq!(ends(&many, &[(0, 40)]), []);
+        assert_eq!(ends(&[(0, 40)], &many), []);
+    }
 }
