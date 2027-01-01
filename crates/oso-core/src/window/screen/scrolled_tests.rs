@@ -47,7 +47,13 @@ fn a_screen_into_a_block_starts_at_its_row() {
         // Counted from the window's top: the row 10 px above it.
         assert_eq!(shown.span_px(0..1), Some((-10, 42)), "wraps {wraps}");
         assert_eq!(places(&shown), [(0, 42, true)], "wraps {wraps}");
-        assert_eq!(shown.rows()[0].block, Some(ScreenBlock { key: 10 }));
+        assert_eq!(
+            shown.rows()[0].block,
+            Some(ScreenBlock {
+                key: 10,
+                of_field: false
+            })
+        );
         assert_eq!(shown.in_view(3).len(), 1, "one row in three rows' pixels");
         // The window's pixel 0 is the block's 10th; its pixel 31, the block's last.
         let at = |y| shown.row_at(y);

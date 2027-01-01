@@ -149,7 +149,7 @@ pub use breakpoints::ChangedBreakpoints;
 pub use browser::{BrowserRequest, PageEdit, PageListAct, PageScroll, PageZoom, ThemeFontRequest};
 pub use buffer_float::FloatRefused;
 pub use built::{BuiltFile, ClosedFile};
-pub use cells::NoColumn;
+pub use cells::{FieldBox, NoColumn};
 pub use code_block::CodeBlockError;
 pub use completion::CompletionStyle;
 pub use copies::RecoveryAction;

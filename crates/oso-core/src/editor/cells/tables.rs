@@ -7,9 +7,6 @@
 //! - The names of the columns stay over a view that is past them: the first row of its text is theirs then,
 //!   and the text starts under it, so that all that counts rows from the text counts right.
 //! - Going up or down a table goes by what shows, so that a cursor stays in its column.
-//! - A field too wide for its column is cut until it is opened: by [`Editor::toggle_field`], by what is
-//!   written in it, or by a search that finds something in what is hidden. Each window has one open at most,
-//!   and closes it as its first cursor leaves it.
 
 use std::ops::Range;
 
@@ -18,9 +15,9 @@ use crate::display_map::{DisplayPoint, DisplaySnapshot};
 use crate::editor::Editor;
 use crate::editor::aids::line_band;
 use crate::frame::CellRect;
-use crate::selection::{OffsetEdit, SelectionSet};
+use crate::selection::SelectionSet;
 use crate::sum_tree::Bias;
-use crate::window::{OpenField, Screen, Scroll, ViewSize, Window, WindowId};
+use crate::window::{Screen, Scroll, ViewSize, Window, WindowId};
 
 /// How many lines are lined up above and below those in view.
 const AROUND: usize = 4;
@@ -111,8 +108,7 @@ impl Editor {
 
     /// As [`Self::line_up_tables`], with the lines `away` lines from the selected window's cursors too.
     fn line_up_and(&mut self, away: Option<isize>) -> bool {
-        self.keep_open_fields();
-        let mut wanted: Vec<(BufferId, Vec<Range<usize>>, Vec<usize>)> = Vec::new();
+        let mut wanted: Vec<(BufferId, Vec<Range<usize>>)> = Vec::new();
         let selected = self.window().id();
         for window in &self.windows {
             let id = window.buffer();
@@ -136,109 +132,40 @@ impl Editor {
             let mut lines = Vec::from([in_view]);
             lines.extend(buffer.names_line().map(|line| line..line + 1));
             let cursors = window.selections.iter().take(MOST_CURSORS);
-            let cursors: Vec<usize> = cursors.map(|selection| selection.cursor).collect();
-            // The first cursor names the field that is open.
-            let open = window.open_field().start;
-            let open = open.map(|_| window.selections.primary().cursor);
-            for row in cursors.iter().map(|&at| text.offset_to_point(at).row) {
+            for row in cursors.map(|selection| text.offset_to_point(selection.cursor).row) {
                 lines.push(row..row + 1);
                 if let Some(away) = away.filter(|_| window.id() == selected) {
                     let to = row.saturating_add_signed(away).min(text.line_count() - 1);
                     lines.push(to..to + 1);
                 }
             }
-            match wanted.iter_mut().find(|(seen, ..)| *seen == id) {
-                Some((_, all, others)) => {
-                    all.extend(lines);
-                    others.extend(open);
-                }
-                None => wanted.push((id, lines, open.into_iter().collect())),
+            match wanted.iter_mut().find(|(seen, _)| *seen == id) {
+                Some((_, all)) => all.extend(lines),
+                None => wanted.push((id, lines)),
             }
         }
         let mut changed = false;
-        for (id, lines, open) in wanted {
+        for (id, lines) in wanted {
             let lines = merged(lines);
             let all = lines.first().map_or(0, |first| first.start)
                 ..lines.last().map_or(0, |last| last.end);
-            changed |= self.change_hints(id, all, |buffer| buffer.line_up(&lines, &open));
+            changed |= self.change_hints(id, all, |buffer| buffer.line_up(&lines));
         }
-        changed
+        // Once the columns are where they show.
+        changed | self.lay_out_open_fields()
     }
 
     /// The selected window's buffer as it is drawn, if it shows as a table, with the lines `n` lines from
     /// each cursor lined up: what going up and down reads, so that it keeps to a column.
     pub fn table_to_move_in(&mut self, n: isize) -> Option<DisplaySnapshot> {
         self.current().1.shows_table().then(|| {
-            // It goes out of an open field, and by the columns as the others have them.
+            // It goes out of an open field.
             if n != 0 {
                 self.windows[self.selected].open_field_mut().start = None;
             }
             self.line_up_and(Some(n));
             self.current().1.drawn()
         })
-    }
-
-    /// Opens the field at the selected window's cursor if it is too wide for its column, so that the window
-    /// shows all of it, or closes it. Whether there was one to open or close: not with several cursors.
-    pub fn toggle_field(&mut self) -> bool {
-        let (window, buffer) = self.current_mut();
-        let cursor = window.selections.primary().cursor;
-        let one = window.selections.len() == 1;
-        let Some(field) = one.then(|| buffer.long_field(cursor)).flatten() else {
-            return false;
-        };
-        let open = window.open_field_mut();
-        open.start = match open.start {
-            Some(_) => None,
-            None => Some(field.start),
-        };
-        true
-    }
-
-    /// Opens the field that `found`, a match in the selected window that its cursor went to, is in, if that
-    /// is cut before the match's end.
-    pub(in crate::editor) fn open_field_for(&mut self, found: &Range<usize>) {
-        let (window, buffer) = self.current_mut();
-        if buffer.is_cut_off(found) {
-            let field = buffer.long_field(window.selections.primary().cursor);
-            window.open_field_mut().start = field.map(|field| field.start);
-        }
-    }
-
-    pub(in crate::editor) fn open_fields_follow(
-        &mut self,
-        id: BufferId,
-        steps: &[Vec<OffsetEdit>],
-    ) {
-        for window in self.windows.iter_mut().filter(|it| it.buffer() == id) {
-            for edits in steps {
-                window.open_field_mut().follow(edits);
-            }
-        }
-    }
-
-    /// Closes each window's open field that its cursor left, and opens the one the selected window's cursor
-    /// is in if something was written there.
-    fn keep_open_fields(&mut self) {
-        for index in 0..self.windows.len() {
-            let window = &self.windows[index];
-            let OpenField { start, written } = window.open_field().clone();
-            if start.is_none() && written.is_none() {
-                continue;
-            }
-            let cursor = window.selections.primary().cursor;
-            let field = (self.buffer(window.buffer())).and_then(|buffer| buffer.long_field(cursor));
-            let written = written.filter(|_| index == self.selected);
-            let open = field.map(|field| {
-                let wrote =
-                    written.is_some_and(|at| at.start <= field.end && field.start <= at.end);
-                (wrote || start == Some(field.start)).then_some(field.start)
-            });
-            *self.windows[index].open_field_mut() = OpenField {
-                start: open.flatten(),
-                written: None,
-            };
-        }
     }
 }
 
@@ -267,4 +194,4 @@ fn merged(mut lines: Vec<Range<usize>>) -> Vec<Range<usize>> {
 }
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;

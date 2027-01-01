@@ -36,6 +36,7 @@ mod worker;
 mod yank;
 
 pub use cells::MatchCells;
+pub(in crate::editor) use cells::Over;
 pub use state::Isearch;
 pub(super) use state::Tally;
 

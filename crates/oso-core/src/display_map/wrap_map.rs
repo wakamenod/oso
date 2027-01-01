@@ -26,6 +26,7 @@
 //! buffer that may hold secrets.
 
 mod ahead;
+mod alone;
 mod breaks;
 mod builder;
 mod edit;
@@ -43,6 +44,7 @@ mod ys;
 use std::fmt;
 use std::sync::Arc;
 
+pub(crate) use self::alone::LineAlone;
 use self::builder::Builder;
 use self::fit::Fit;
 pub(crate) use self::fit::{Columns, WrapRule};

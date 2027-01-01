@@ -3,7 +3,10 @@
 //!
 //! Must not depend on: `command` or `keymap`; the commands call this.
 
+mod open;
 pub(super) mod tables;
+
+pub use open::FieldBox;
 
 use super::Editor;
 use crate::buffer::{MOST_READ, Reading};

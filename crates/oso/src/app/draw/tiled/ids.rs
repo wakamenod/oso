@@ -44,6 +44,10 @@ pub(in crate::app::draw) enum Part {
     /// The names of a table's columns, which stay over its text, and their line's number (ADR 0384).
     Names = 17,
     NamesNumber = 18,
+    /// A table's field that is shown whole, and the lines between the columns beside it (ADR 0384).
+    Field = 19,
+    FieldLeft = 20,
+    FieldRight = 21,
 }
 
 /// The id of a window's pane, from the window's id, so that a window keeps its shaped rows

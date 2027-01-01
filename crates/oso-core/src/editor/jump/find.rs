@@ -25,6 +25,8 @@ pub(super) struct Place<'a> {
     pub(super) screen: &'a Screen,
     pub(super) rows: usize,
     pub(super) cursor: DisplayPoint,
+    /// The text of the field that the window shows whole over its rows, where a label would be hidden.
+    pub(super) open: Option<Range<usize>>,
 }
 
 /// The rows of `count` from the cursor's row `at` outward: it, then one below and one above,
@@ -190,8 +192,10 @@ fn run_matches(
             row = bounds(at);
         }
         // A match must start within its row's columns in view, though it may reach past them.
-        // Nor in what a table's field that is cut hides, whose matches have no place of their own.
-        if row.contains(&range.start) && display.cut_at(range.start).is_none() {
+        // Nor in what a table's field that is cut hides, whose matches have no place of their own, nor in
+        // one that is open, which is drawn over its row (ADR 0384).
+        let open = (place.open.as_ref()).is_some_and(|open| open.contains(&range.start));
+        if row.contains(&range.start) && !open && display.cut_at(range.start).is_none() {
             let index = run.rows.start + at;
             found.push(near(place, range, index.abs_diff(run.cursor_row)));
         }

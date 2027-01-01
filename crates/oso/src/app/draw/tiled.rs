@@ -41,6 +41,7 @@ pub(super) mod copy_float;
 mod copy_looks;
 pub(super) mod edges;
 mod env_lines;
+mod field;
 pub(super) mod footer;
 mod header;
 mod ids;
@@ -113,6 +114,8 @@ pub(super) struct WindowCells {
     pub(super) copy: copy_looks::CopyLooks,
     /// The names of a table's columns (ADR 0384).
     names: names::Names,
+    /// Its field that is open.
+    field: field::Field,
 }
 
 impl WindowCells {
@@ -168,6 +171,7 @@ impl WindowCells {
         self.band.extend(editor.current_line_cells(id, screen));
         self.pane
             .fill((editor, bands), (id, screen), &mut self.band);
+        self.field.fill(editor, (id, screen), &self.band);
         self.env.fill(editor, (id, screen));
         self.transcript.fill(editor, (id, screen));
         self.request.fill(editor, (id, screen), &mut self.band);
@@ -243,6 +247,8 @@ pub(super) fn spans_of<'a>(
     for window in cells {
         numbers::rows_into(window.names.gutter.rows(), &[], &mut numbers);
     }
+    // And what is beside its open field in the rows that adds.
+    numbers.extend(cells.iter().flat_map(|window| window.field.bars()));
     let mut behind: Vec<Behind<'a>> = super::reuse(std::mem::take(&mut room.behind));
     behind.extend(cells.iter().map(Behind::of));
     let mut labels: Vec<(CellRect, Span<'a>)> = super::reuse(std::mem::take(&mut room.labels));
@@ -402,6 +408,7 @@ pub(super) fn panes<'a>(editor: &'a Editor, drawn: &Drawn<'a>, list: &mut Vec<Pa
     list.extend(hints.map(|(row, line)| placeholder::pane(row, line, layers_of(editor, row.0)[1])));
     numbers::panes(editor, drawn, &docked, list);
     names::panes(editor, drawn, list);
+    field::panes(editor, drawn, list);
     // The composer's float (ADR 0308), but that of the window `C-x b` previews behind.
     (docked.iter())
         .filter(|id| !docked_behind(editor, **id))
@@ -475,6 +482,9 @@ fn text<'a>(
         cursor,
         // `*Spaces*` in the side window marks point's row with the band (ADR 0131).
         cursor_style: if editor.side_window() == Some(id) && buffer.mode() == Mode::Sessions {
+            CursorStyle::None
+        } else if cells.field.is_open() {
+            // It is in the field.
             CursorStyle::None
         } else if selected {
             CursorStyle::Box

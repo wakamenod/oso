@@ -39,7 +39,7 @@ mod vscroll;
 
 pub use dock::DockSlot;
 pub use jumps::{JUMPS_MAX, Jumps};
-pub(crate) use open_field::OpenField;
+pub(crate) use open_field::{OpenField, OpenLines};
 pub use places::Place;
 pub(crate) use places::{Places, Walk};
 pub(crate) use quit_restore::{Came, QuitRestore};
@@ -378,6 +378,7 @@ impl Window {
             display,
             self.wrap.as_ref().map(|wrap| (wrap, self.wrap_revision)),
         )
+        .with_open(self.open_field.lines.as_ref())
     }
 
     /// How many view rows its buffer has.

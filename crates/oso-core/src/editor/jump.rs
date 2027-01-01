@@ -481,6 +481,7 @@ impl Editor {
                 screen,
                 rows,
                 cursor,
+                open: self.open_field_of(id),
             };
             let room = (&mut *ranges, &mut *line);
             left -= candidates_in(&place, (kind, needle.as_ref()), within, found, room);

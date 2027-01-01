@@ -6543,6 +6543,11 @@ pub fn oso_core::editor::Editor::reference_preview(&self, u64, usize, usize) -> 
 pub fn oso_core::editor::Editor::reference_refused(&self, usize) -> core::option::Option<bool>
 pub fn oso_core::editor::Editor::typed_reference(&self) -> core::option::Option<(alloc::string::String, bool)>
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::field_box(&self, oso_core::window::WindowId, &mut oso_core::window::Screen) -> core::option::Option<oso_core::editor::FieldBox>
+pub fn oso_core::editor::Editor::field_match_cells(&self, oso_core::window::WindowId, (&oso_core::editor::FieldBox, &oso_core::window::Screen), &mut oso_core::editor::MatchCells)
+pub fn oso_core::editor::Editor::field_region_cells(&self, oso_core::window::WindowId, (&oso_core::editor::FieldBox, &oso_core::window::Screen), &mut alloc::vec::Vec<oso_core::frame::CellRect>)
+pub fn oso_core::editor::Editor::toggle_field(&mut self) -> bool
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::file_directory(&self) -> core::option::Option<&std::path::Path>
 pub fn oso_core::editor::Editor::file_listed(&mut self, std::path::PathBuf, core::option::Option<alloc::sync::Arc<[oso_core::complete::Name]>>, bool)
 pub fn oso_core::editor::Editor::file_looked(&mut self, &std::path::Path, alloc::vec::Vec<(alloc::string::String, oso_core::editor::Looked)>)
@@ -6781,7 +6786,6 @@ pub fn oso_core::editor::Editor::line_up_tables(&mut self) -> bool
 pub fn oso_core::editor::Editor::names_cells(&self, oso_core::window::WindowId, &oso_core::window::Screen) -> core::option::Option<oso_core::frame::CellRect>
 pub fn oso_core::editor::Editor::names_screen(&self, oso_core::window::WindowId, &mut oso_core::window::Screen) -> core::option::Option<usize>
 pub fn oso_core::editor::Editor::table_to_move_in(&mut self, isize) -> core::option::Option<oso_core::display_map::DisplaySnapshot>
-pub fn oso_core::editor::Editor::toggle_field(&mut self) -> bool
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::list_search_results(&mut self) -> core::result::Result<(), &'static str>
 pub fn oso_core::editor::Editor::move_by_result_files(&mut self, isize) -> core::result::Result<(), &'static str>
@@ -7088,6 +7092,9 @@ impl core::fmt::Display for oso_core::editor::ExitRefused
 pub fn oso_core::editor::ExitRefused::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::ExitRefused
 impl core::marker::StructuralPartialEq for oso_core::editor::ExitRefused
+pub struct oso_core::editor::FieldBox
+pub oso_core::editor::FieldBox::area: oso_core::frame::CellRect
+pub oso_core::editor::FieldBox::text: oso_core::display_map::DisplaySnapshot
 pub struct oso_core::editor::FilePreviewRequest
 pub oso_core::editor::FilePreviewRequest::at: oso_core::editor::PreviewAt
 pub oso_core::editor::FilePreviewRequest::generation: u64
@@ -12749,6 +12756,7 @@ impl core::fmt::Debug for oso_core::window::Screen
 pub fn oso_core::window::Screen::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct oso_core::window::ScreenBlock
 pub oso_core::window::ScreenBlock::key: u64
+pub oso_core::window::ScreenBlock::of_field: bool
 impl core::clone::Clone for oso_core::window::ScreenBlock
 pub fn oso_core::window::ScreenBlock::clone(&self) -> oso_core::window::ScreenBlock
 impl core::cmp::Eq for oso_core::window::ScreenBlock

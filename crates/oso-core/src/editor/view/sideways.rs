@@ -77,7 +77,7 @@ impl Editor {
                 let line = match rows.has_blocks() {
                     true if rows.text_row(row, false) != row => continue,
                     true => display.offset_to_display_point(rows.start(row)).row,
-                    false => row,
+                    false => rows.line_at(row).0,
                 };
                 let cells = display.row_cells(line);
                 let cells = match display.line_scaled(line) {

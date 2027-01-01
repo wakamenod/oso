@@ -79,7 +79,6 @@ impl<'a> LineIndent<'a> {
     }
 
     /// No prefix, at `width` cells a row.
-    #[cfg(test)]
     pub(super) fn none(width: usize) -> Self {
         Self {
             fit: Fit {

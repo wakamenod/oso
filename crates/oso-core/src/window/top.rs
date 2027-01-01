@@ -69,7 +69,8 @@ impl Window {
         let rows = Rows::new(
             display,
             self.wrap.as_ref().map(|wrap| (wrap, self.wrap_revision)),
-        );
+        )
+        .with_open(self.open_field.lines.as_ref());
         let row_count = rows.count();
         let was = rows.row_of(self.scroll.start);
         // Never on a block's row, which holds no text (ADR 0250).
@@ -192,7 +193,8 @@ impl Window {
         let rows = Rows::new(
             display,
             self.wrap.as_ref().map(|wrap| (wrap, self.wrap_revision)),
-        );
+        )
+        .with_open(self.open_field.lines.as_ref());
         let px = PxRows::new(rows, heights, self.size.rows).seen(self.seen);
         let primary = self.selections.primary().cursor;
         self.selections.update(|selection| {

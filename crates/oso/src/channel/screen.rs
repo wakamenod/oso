@@ -262,6 +262,8 @@ fn text_rows(
     for (index, row) in screen.rows().iter().enumerate() {
         let gutter = gutters.get(index).map_or("", String::as_str);
         let text = match row.block {
+            // Its table's row gives the field whole.
+            Some(block) if block.of_field => continue,
             Some(_) => format!("[block, {} px]", row.height),
             None => {
                 let spliced = preedit

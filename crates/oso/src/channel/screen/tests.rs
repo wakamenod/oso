@@ -12,7 +12,7 @@ use oso_core::editor::{Editor, RunState, VisualAids};
 use oso_core::frame::{FrameSize, Way, WindowLine};
 use oso_core::minibuffer::Kind;
 use oso_core::selection::{MarkActive, Selection, SelectionSet};
-use oso_core::window::DockSlot;
+use oso_core::window::{DockSlot, Screen};
 
 use super::super::text::{ScreenAsk, TerminalScreen};
 use super::{MOST_OF_CUTS, Out, screen, write};
@@ -125,6 +125,33 @@ fn a_table_s_rows_are_the_file_s_with_no_padding() {
             assert!(shown.contains(&format!("│{row}\n")), "{row:?} in {shown}");
         }
     }
+}
+
+/// The rows that an open field adds are in no agent's screen, as its table's row gives the field whole.
+#[test]
+fn an_open_field_is_given_once_with_its_row() {
+    let mut editor = editor();
+    let long = "a field of many words ".repeat(5);
+    let text_of = format!("name,n\n{long},1\nshort,2\n");
+    let id = editor.add_buffer(Buffer::from_text("a.csv", &text_of));
+    editor.show(id);
+    assert!(editor.set_buffer_mode(id, Mode::Csv));
+    editor.current_mut().0.selections = SelectionSet::new(text_of.find("many").unwrap());
+    let closed = text(&editor);
+    assert!(editor.toggle_field());
+    editor.follow_cursor();
+    assert!(
+        editor
+            .field_box(editor.tiled().0.id(), &mut Screen::default())
+            .is_some()
+    );
+    let shown = text(&editor);
+    assert_eq!(shown.matches(long.trim_end()).count(), 1, "{shown}");
+    assert!(
+        shown.contains("│short,2\n") && !shown.contains("block"),
+        "{shown}"
+    );
+    assert_eq!(shown.lines().count(), closed.lines().count());
 }
 
 /// Long fields give what they hide from the top row on, up to a bound for the whole, so that the rows, the

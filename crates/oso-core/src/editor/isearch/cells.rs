@@ -12,7 +12,7 @@ use std::ops::Range;
 use std::time::Instant;
 
 use crate::buffer::BufferId;
-use crate::display_map::DisplayPoint;
+use crate::display_map::{DisplayPoint, DisplaySnapshot};
 use crate::editor::Editor;
 use crate::frame::{self, CellRect};
 use crate::search;
@@ -54,11 +54,25 @@ pub(in crate::editor) type MatchQuery<'a> = (
     Option<&'a [Range<usize>]>,
 );
 
+/// An area drawn over a window's text, and the view of the text it shows.
+pub(in crate::editor) type Over<'a> = (CellRect, &'a DisplaySnapshot);
+
 impl Editor {
     /// The cells the matches in view take in the text area of the tiled window `id`, as
     /// `screen` shows it ([`Editor::screen_of`]), into `cells`, emptied first. isearch runs in
     /// the selected window, and only it shows them (ADR 0112).
     pub fn isearch_cells(&self, id: WindowId, screen: &Screen, cells: &mut MatchCells) {
+        self.isearch_cells_over(id, screen, None, cells);
+    }
+
+    /// [`Self::isearch_cells`], or those in an area `over` the text that shows a view of it.
+    pub(in crate::editor) fn isearch_cells_over(
+        &self,
+        id: WindowId,
+        screen: &Screen,
+        over: Option<Over<'_>>,
+        cells: &mut MatchCells,
+    ) {
         cells.current.clear();
         cells.others.clear();
         let Some(state) = &self.isearch else {
@@ -68,7 +82,8 @@ impl Editor {
             return;
         };
         let current = state.current.as_ref().filter(|_| !state.failing);
-        self.match_cells(id, state.buffer, screen, (needle, current, None), cells);
+        let shown = (state.buffer, screen, over);
+        self.match_cells(id, shown, (needle, current, None), cells);
     }
 
     /// What isearch looks for: what its highlights show, and what `avy-isearch` labels, its
@@ -83,8 +98,7 @@ impl Editor {
     pub(in crate::editor) fn match_cells(
         &self,
         id: WindowId,
-        buffer: BufferId,
-        screen: &Screen,
+        (buffer, screen, over): (BufferId, &Screen, Option<Over<'_>>),
         (query, current, scope): MatchQuery<'_>,
         cells: &mut MatchCells,
     ) {
@@ -106,9 +120,11 @@ impl Editor {
         if window.buffer() != buffer {
             return;
         }
-        let display = shown.drawn();
+        let (area, display) = match over {
+            Some((area, display)) => (area, display.clone()),
+            None => (regions.text, shown.drawn()),
+        };
         let (text, invalid) = (shown.text(), shown.invalid_bytes());
-        let area = regions.text;
         let reach = query.reach();
         // Each view row's columns in view, widened, and joined where they meet.
         for row in screen.rows().iter().take(area.rows) {

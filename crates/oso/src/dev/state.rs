@@ -496,11 +496,35 @@ fn visible_text(editor: &Editor, text: &Rope, display: &DisplaySnapshot) -> Valu
         text["glyphs"] = json!(glyphs);
     }
     add_names(&mut text, (editor, display), screen.left());
+    add_field(&mut text, editor);
     // Only where a row hides text, as in an Org buffer that hides its markup.
     if shown.iter().any(Option::is_some) {
         text["shown"] = json!(shown);
     }
     text
+}
+
+/// Adds the lines of a table's open field that are in view to `text` as `field`, each as drawn (ADR 0384), with
+/// the row of the text area and the column they start at, only while it has one.
+fn add_field(text: &mut Value, editor: &Editor) {
+    let mut lines = Screen::default();
+    let Some(place) = editor.field_box(editor.tiled().0.id(), &mut lines) else {
+        return;
+    };
+    let rows: Vec<String> = (lines.rows().iter())
+        .map(|row| {
+            let drawn = lines.drawn(row);
+            let clusters = (place.text).clusters(DisplayPoint::new(row.line, drawn.start));
+            let clusters = clusters.take_while(|cluster| cluster.column < drawn.end);
+            clusters.map(|cluster| cluster.text).collect()
+        })
+        .collect();
+    let area = editor.tiled_regions().text;
+    text["field"] = json!({
+        "row": place.area.row - area.row,
+        "column": place.area.column - area.column,
+        "rows": rows,
+    });
 }
 
 /// Adds the names of a table's columns to `text` as `names`, only while they stay over it (ADR 0384), from

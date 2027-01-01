@@ -5,6 +5,7 @@
 use oso_core::command::{Args, Ctx, ExecuteError, Invocation};
 use oso_core::csv::{Form, Separator};
 use oso_core::editor::Editor;
+use oso_core::window::Screen;
 
 use crate::commands::messages::kept_messages;
 use crate::commands::registry;
@@ -161,10 +162,11 @@ fn the_field_at_point_opens_or_the_line_breaks() {
     let mut editor = editor(&text);
     let _ = run(&mut editor, "csv-mode", Args::NONE);
     let _ = run(&mut editor, "csv-next-field", Args::numeric(2));
-    for cells in [63, 43] {
+    for open in [true, false] {
         assert_eq!(run(&mut editor, "csv-toggle-field", Args::NONE).0, Ok(()));
         editor.line_up_tables();
-        assert_eq!(editor.current().1.drawn().row_cells(1), cells);
+        let id = editor.tiled().0.id();
+        assert_eq!(editor.field_box(id, &mut Screen::default()).is_some(), open);
     }
     assert_eq!(editor.current().1.text().to_string(), text);
     let _ = run(&mut editor, "csv-next-field", Args::NONE);

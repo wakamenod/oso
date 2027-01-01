@@ -16,7 +16,7 @@ use crate::frame::{
 };
 use crate::motion;
 use crate::selection::{MarkActive, SelectionSet};
-use crate::window::{self, Screen, Scroll, ViewSize, ViewTop, Window, WindowId};
+use crate::window::{self, OpenLines, Screen, Scroll, ViewSize, ViewTop, Window, WindowId};
 
 #[cfg(test)]
 mod anchor_tests;
@@ -465,7 +465,9 @@ impl Editor {
         // The cursor's row, then the rows in view once there, wrapped if provisional
         // (ADR 0103); a top they moved is found again, while the budget lasts.
         window.realize(&display, window.selections.primary().cursor, 0);
-        let shown = preedit.as_ref().or(preview.as_ref());
+        // What is composed in an open field does not push the text beside it (ADR 0384).
+        let field = window.rows(&display).open().map(OpenLines::columns);
+        let shown = (preedit.as_ref().or(preview.as_ref())).filter(|_| field.is_none());
         if answer {
             sideways::back_to_the_end(window, &display, shown);
         }
@@ -474,6 +476,14 @@ impl Editor {
             follow_in(window, (&display, heights), shown);
         }
         window.set_size(size);
+        if let Some(field) = field {
+            // Sideways it goes by the field and not by the cursor's column in the row, where the field is cut:
+            // as little as shows all of its width, if the window has room for it.
+            let scroll = window.scroll();
+            let least = field.end.saturating_sub(size.columns).min(field.start);
+            let left = (before.0.left).clamp(least, field.start.max(least));
+            window.set_scroll(Scroll { left, ..scroll });
+        }
         let moved = (window.scroll(), window.vscroll()) != before;
         if preedit.is_some() {
             self.preedit = preedit;
@@ -547,8 +557,9 @@ pub(super) fn follow_in(
             .unwrap_or_else(|| window.cursor_row(display));
         (DisplayPoint::new(row, 0), 1)
     } else {
-        // Unwrapped, a view row is a line, but where blocks' rows come between (ADR 0250).
-        let row = match blocks {
+        // Unwrapped, a view row is a line, but where blocks' rows come between (ADR 0250), or those of an
+        // open field (ADR 0384).
+        let row = match blocks || rows.open().is_some() {
             true => window.cursor_row(display),
             false => point.row,
         };

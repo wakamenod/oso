@@ -30,14 +30,16 @@
 use std::fmt;
 use std::ops::Range;
 
-use super::{Rows, Scroll, ViewSize, Window};
+use super::{OpenLines, Rows, Scroll, ViewSize, Window};
 use crate::display_map::wrap_map::{RowHeights, SplicedRow};
 use crate::display_map::{DisplayPoint, DisplaySnapshot, Preedit};
 use crate::motion;
 
 pub use blocks::ScreenBlock;
 use blocks::text_row;
-use pushed::{indent_at, next_line_start, origin_lead, push_rows, push_spliced, spliced_from};
+use pushed::{
+    indent_at, next_line_start, origin_lead, push_lines, push_rows, push_spliced, spliced_from,
+};
 
 /// How many rows the preedit's line is laid out for past a screen: those an edit's rewrap
 /// steps back over before the cursor's row, and one more, so that each row shown knows where
@@ -302,8 +304,17 @@ impl Window {
         }
         // A window too narrow to wrap scrolls sideways as one that does not wrap (ADR 0104).
         let Some(wrap) = rows.wrap().filter(|wrap| wrap.wraps()) else {
-            let line = display.offset_to_display_point(cursor).row;
-            let (origin, lead) = origin_lead(0, self.scroll.left, display.first_line_prefix(line));
+            let point = display.offset_to_cursor_point(cursor);
+            let (origin, lead) =
+                origin_lead(0, self.scroll.left, display.first_line_prefix(point.row));
+            // In an open field it is where that is drawn, so that `point`'s column is there.
+            if let Some((line, column)) =
+                (rows.open()).and_then(|open| open.place(cursor, preedit, display))
+            {
+                let row = (open_row(&rows)? + line).checked_sub(top)?;
+                let lead = column.saturating_sub(self.scroll.left);
+                return (row < shown).then_some((row, point.column, lead));
+            }
             return Some((row - top, origin, lead));
         };
         let Some(preedit) = preedit else {
@@ -334,6 +345,11 @@ impl Window {
         let (origin, lead) = origin_lead(start.column, 0, indent_at(wrap, display, start));
         (index < shown).then_some((index, origin, lead))
     }
+}
+
+/// The row of the line of the open field.
+fn open_row(rows: &Rows<'_>) -> Option<usize> {
+    rows.open().map(OpenLines::line)
 }
 
 /// What a screen shows rows of: view rows from a top, in a view of a size, with a cursor
@@ -381,37 +397,10 @@ fn fill(
         (DisplayPoint::new(point.row, start), preedit.cells())
     });
     // A window too narrow to wrap shows a line a row, scrolled sideways (ADR 0104).
-    // The rows of blocks below lines, if any (ADR 0250); unwrapped, the wrap's rows are lines.
-    let blocks = rows.wrap().filter(|wrap| wrap.block_rows() > 0);
     let Some(wrap) = rows.wrap().filter(|wrap| wrap.wraps()) else {
         out.width = usize::MAX;
         out.scaled_width = usize::MAX;
-        let first = blocks.map_or(out.top, |wrap| text_row(wrap, out.top));
-        // Each line's start is the one before's end: one seek a row.
-        let mut start = motion::line_start(display, first);
-        for line in first..display.row_count() {
-            if out.full(wanted) {
-                break;
-            }
-            let next = next_line_start(display, line);
-            out.push(ScreenRow {
-                line,
-                column: 0,
-                end_column: usize::MAX,
-                continues: false,
-                start,
-                end: next,
-                indent: display.line_prefix(line).first,
-                block: None,
-                top: 0,
-                height: 0,
-                scaled: display.line_scaled(line),
-            });
-            if blocks.is_some() {
-                out.push_block(display, (line, next), wanted);
-            }
-            start = next;
-        }
+        push_lines(out, (rows, display), wanted);
         return;
     };
     (out.width, out.scaled_width) = (wrap.width(), wrap.scaled_width());
@@ -450,6 +439,7 @@ mod blocks;
 mod columns;
 #[cfg(test)]
 mod cursor_px_tests;
+mod field;
 mod place;
 #[cfg(test)]
 mod place_tests;
