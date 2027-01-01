@@ -93,8 +93,10 @@ impl Flow {
             &self.config,
             &env,
         );
-        app.visual_aids_off();
+        // First, so that the file is judged: what a command says before is withheld, and hides the
+        // modeline from the state until the next key.
         app.wait_until_ready();
+        app.visual_aids_off();
         app.wait_for("the project", |state| {
             (state["modeline"].as_str()).is_some_and(|line| line.contains(modeline))
         });
