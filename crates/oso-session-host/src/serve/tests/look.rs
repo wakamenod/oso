@@ -32,6 +32,10 @@ fn detach(owner: &mut ControlStream) {
 
 /// A look in versions without looks is refused, before its peer is judged.
 #[test]
+#[cfg_attr(
+    target_os = "macos",
+    ignore = "run in a copy, by the_tests_with_a_host_pass_from_a_small_folder"
+)]
 fn a_look_in_a_version_without_looks_is_refused() {
     let mut started = start_cat();
     hello(&mut started.owner);
@@ -57,6 +61,10 @@ fn a_look_in_a_version_without_looks_is_refused() {
 
 /// The owner may make the orphan timeout shorter, never longer.
 #[test]
+#[cfg_attr(
+    target_os = "macos",
+    ignore = "run in a copy, by the_tests_with_a_host_pass_from_a_small_folder"
+)]
 fn an_owner_shortens_the_orphan_timeout_and_never_lengthens_it() {
     let mut shortened = start_cat();
     hello(&mut shortened.owner);
@@ -96,6 +104,7 @@ mod proven {
     /// A look at an owned host says what it is and who owns it, and the owner goes on as
     /// before, told nothing of the look.
     #[test]
+    #[ignore = "run in a copy, by the_tests_with_a_host_pass_from_a_small_folder"]
     fn a_look_at_an_owned_host_says_what_it_is_and_leaves_the_owner_be() {
         let mut started = start_cat();
         let first = hello(&mut started.owner);
@@ -117,6 +126,7 @@ mod proven {
     /// A look at an orphaned host says how long it has had no owner, and never starts its
     /// orphan timeout again: looked at all the time, it still ends on time.
     #[test]
+    #[ignore = "run in a copy, by the_tests_with_a_host_pass_from_a_small_folder"]
     fn a_look_never_holds_an_orphaned_host_past_its_timeout() {
         // Long enough for the first look: on macOS its proof can take over a second while
         // the crate's tests run in parallel.
@@ -149,6 +159,7 @@ mod proven {
 
     /// oso's own look (`attach::look`) at a real host.
     #[test]
+    #[ignore = "run in a copy, by the_tests_with_a_host_pass_from_a_small_folder"]
     fn oso_looks_at_a_real_host() {
         let mut started = start_cat();
         hello(&mut started.owner);
@@ -203,6 +214,7 @@ mod proven {
     /// is proven from there; with another program written over its file, or the file gone, it
     /// is not, and oso is told that apart from a process that is no host.
     #[test]
+    #[ignore = "run in a copy, by the_tests_with_a_host_pass_from_a_small_folder"]
     fn a_host_is_proven_only_while_its_own_file_is_on_disk() {
         let bundle = scratch();
         let (file, aside) = (bundle.join("host"), bundle.join("aside"));
