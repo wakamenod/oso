@@ -1,4 +1,4 @@
-//! Scenario tests of keys typed in the review menu before the file's repository is known, through
+//! Scenario tests of keys typed in the review menu, or in those of runs and of the debugger, before the file's project is known, through
 //! the [`Dispatcher`] (ADR 0037, ADR 0117): they wait in order, text among them, a macro's replay
 //! too, `C-g` or another window drops them, and none answers a question one of them asked.
 //!
@@ -7,7 +7,7 @@
 use std::time::{Duration, Instant};
 
 use oso_core::buffer::{Baseline, Buffer};
-use oso_core::editor::{Editor, ProjectRequest, ReviewRequest, ScopeKind};
+use oso_core::editor::{Editor, ProjectRequest, ReviewRequest, RunRequest, ScopeKind};
 use oso_core::project::{Found, TrustList};
 
 use super::Dispatcher;
@@ -243,4 +243,155 @@ fn a_macro_s_replay_ends_where_there_is_no_repository() {
     editor.project_found(&request, None);
     d.replay(&mut editor, soon());
     assert!(!editor.macro_replaying());
+}
+
+/// As [`just_opened`], with the keys `menu` pressed in place of the review menu's.
+fn just_opened_in(menu: &str, name: &str) -> (Dispatcher, Editor, (ProjectRequest, Found)) {
+    let (mut editor, _) = in_project(true);
+    let known = repository();
+    let request = open_new(&mut editor, "src/b.rs");
+    let mut d = Dispatcher::new();
+    send(&mut d, &mut editor, menu);
+    assert_eq!(d.menu_name(), Some(name));
+    (d, editor, (request, known))
+}
+
+fn label(editor: &Editor) -> String {
+    (editor.prompt()).map_or_else(String::new, |prompt| prompt.label().to_owned())
+}
+
+#[test]
+fn the_keys_of_the_menus_of_runs_and_of_the_debugger_wait_for_the_project() {
+    for (menu, name, key, says) in [
+        ("C-c c", "run", "c", "Run in "),
+        ("C-c b", "debug", "d", "Debug in "),
+    ] {
+        let (mut d, mut editor, (request, known)) = just_opened_in(menu, name);
+        send(&mut d, &mut editor, key);
+        assert!(editor.prompt().is_none(), "held: {menu}");
+        assert_eq!(echo(&editor), "Finding the file's project\u{2026}");
+        editor.project_found(&request, Some(known));
+        let _ = d.run_held_for_project(&mut editor);
+        let label = label(&editor);
+        assert!(
+            label.starts_with(says) && label.ends_with("src/oso: "),
+            "{label}"
+        );
+    }
+}
+
+#[test]
+fn what_follows_such_a_key_is_typed_in_its_prompt() {
+    let (mut d, mut editor, (request, known)) = just_opened_in("C-c c", "run");
+    send(&mut d, &mut editor, "c l s RET");
+    assert!(editor.take_run_requests().is_empty(), "held");
+    editor.project_found(&request, Some(known));
+    let _ = d.run_held_for_project(&mut editor);
+    let asked = editor.take_run_requests();
+    let compiles =
+        |of: &RunRequest| matches!(of, RunRequest::Compile { command, .. } if command == "ls");
+    assert!(asked.iter().any(compiles), "{asked:?}");
+}
+
+#[test]
+fn c_g_or_another_window_drops_a_key_of_the_runs_menu() {
+    let (mut d, mut editor, (request, known)) = just_opened_in("C-c c", "run");
+    send(&mut d, &mut editor, "t C-g");
+    editor.project_found(&request, Some(known));
+    let _ = d.run_held_for_project(&mut editor);
+    assert!(editor.take_run_requests().is_empty(), "dropped");
+
+    let (mut d, mut editor, (request, known)) = just_opened_in("C-c c", "run");
+    send(&mut d, &mut editor, "t");
+    let other = editor.add_buffer(Buffer::new("other"));
+    editor.show(other);
+    editor.project_found(&request, Some(known));
+    let _ = d.run_held_for_project(&mut editor);
+    assert!(editor.take_run_requests().is_empty(), "not run elsewhere");
+    assert_eq!(
+        echo(&editor),
+        "The run menu's keys were dropped: the window changed"
+    );
+}
+
+/// A prompt that opened by another way than the menu before the project was known.
+#[test]
+fn a_prompt_opened_early_gets_the_right_place_and_rows_and_keeps_what_was_typed() {
+    let (mut editor, _) = in_project(true);
+    let known = repository();
+    let root = known.root.path.clone();
+    editor.begin_run(&root, &root, "just ci", false);
+    let request = open_new(&mut editor, "src/b.rs");
+    let mut d = Dispatcher::new();
+    send(&mut d, &mut editor, "C-x p c m a");
+    assert!(
+        label(&editor).ends_with("src/oso/src: "),
+        "{}",
+        label(&editor)
+    );
+    assert!(
+        editor.take_run_requests().is_empty(),
+        "nothing is offered yet"
+    );
+    crate::commands::projects_found(&mut editor);
+    assert!(label(&editor).ends_with("src/oso/src: "), "not known yet");
+
+    editor.project_found(&request, Some(known));
+    crate::commands::projects_found(&mut editor);
+    assert!(label(&editor).ends_with("src/oso: "), "{}", label(&editor));
+    let prompt = editor.prompt().unwrap();
+    assert_eq!(
+        editor.buffer(prompt.buffer()).unwrap().text().to_string(),
+        "ma"
+    );
+    let offers = |of: &RunRequest| matches!(of, RunRequest::Offer { .. });
+    assert!(
+        editor.take_run_requests().iter().any(offers),
+        "its files' commands"
+    );
+    // What was typed runs, and no row in its place.
+    send(&mut d, &mut editor, "k e RET");
+    let asked = editor.take_run_requests();
+    assert!(
+        matches!(&asked[..], [RunRequest::Compile { command, row: false, .. }] if command == "make"),
+        "{asked:?}"
+    );
+}
+
+#[test]
+fn an_empty_answer_to_a_prompt_that_was_put_right_runs_the_project_s_last_command() {
+    let (mut editor, _) = in_project(true);
+    let known = repository();
+    let root = known.root.path.clone();
+    editor.begin_run(&root, &root, "just ci", false);
+    let request = open_new(&mut editor, "src/b.rs");
+    let mut d = Dispatcher::new();
+    send(&mut d, &mut editor, "C-x p c");
+    editor.project_found(&request, Some(known));
+    crate::commands::projects_found(&mut editor);
+    let _ = editor.take_run_requests();
+    send(&mut d, &mut editor, "RET");
+    let asked = editor.take_run_requests();
+    assert!(
+        matches!(&asked[..], [RunRequest::Compile { command, .. }] if command == "just ci"),
+        "{asked:?}"
+    );
+}
+
+/// An answer given before the project is known waits, and runs where the project is.
+#[test]
+fn an_answer_given_too_early_waits_and_c_g_drops_it() {
+    for quits in [false, true] {
+        let (mut editor, _) = in_project(true);
+        let request = open_new(&mut editor, "src/b.rs");
+        let mut d = Dispatcher::new();
+        send(&mut d, &mut editor, "C-x p c l s RET");
+        assert!(editor.take_run_requests().is_empty(), "it waits");
+        assert_eq!(echo(&editor), "Finding the file's project\u{2026}");
+        if quits {
+            send(&mut d, &mut editor, "C-g");
+        }
+        editor.project_found(&request, Some(repository()));
+        assert_eq!(editor.take_run_requests().is_empty(), quits);
+    }
 }

@@ -805,12 +805,28 @@ the words, the keys, and that a session in a terminal is refused.
 - **Over `oso-restart`** a run that waits goes as an output does. The run itself is not handed over, so it cannot be sent again there.
 - **The check for a secret misses some,** and does not know the values of the variables that `[run] env` names.
 
+## Before the project is known, as built
+
+Built on 2027-01-01 (the author, 2027-01-01). A file just opened is in no project until oso's thread has looked. A prompt opened in that moment named the file's
+directory and kept saying so, though the command then ran in the project; an answer given in it ran in the file's directory; and a test said that the project is
+not trusted. On a local disk the moment is short, so this was seldom met: as oso starts, on a busy Mac or with a slow disk.
+
+- **In the menus on `C-c c` and `C-c b` a key waits for the project,** and what is typed after it, as in the review menu
+  ([ADR 0117](0117-menus.md)). The echo area says `Finding the file's project…`. `C-g` drops them and leaves the menu open.
+- **A prompt of `compile` or `debug` that opened otherwise,** as by `C-x p c`, puts itself right once the project is known: where it runs, the commands that ran
+  before, the last one for an empty answer, and what the project's files offer. What was typed or moved to stays.
+- **A command that is for the file's project waits for it,** also an answer given too early, so it runs in the place that the prompt names once it is right. It runs only if the person is
+  still in that file: else the echo area says `Not run, as you went on; ask again`. `C-g` drops it.
+- **In no project** all of it goes on as soon as that is known, in the file's directory.
+- **Trust is asked as before,** once the project is known. Nothing runs that did not run before.
+
 ## Changes to accepted ADRs
 
 Each holds from the step that builds it.
 
 - **ADR 0076** (step 4d): in the first prompt for a project's tests, and in that for debugging one (ADR 0371), the selected row may
   take several lines, not one alone (the author, 2026-12-31).
+- **ADR 0117** (before the project is known): the menus on `C-c c` and `C-c b` hold keys as the review menu does.
 - **ADR 0118** (step 9c): one more kind of what a save starts, the tests, which run a program.
 - **ADR 0138** (step 2): `M-g n` and `M-g p` go by a failed run's errors until it passes or `M-g d` is used (A).
 - **ADR 0374** (step 12): what waits for the next message in a composer is a command's output from there, or a run that the person handed over.

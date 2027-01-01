@@ -316,7 +316,7 @@ impl Dispatcher {
             || editor.cursor_search_waits()
             || editor.current().1.loading().is_some()
             || self.project_wait.is_some()
-            || self.review_menu_waits(editor)
+            || self.menu_waits(editor).is_some()
     }
 
     /// Why the replay stops after an event, if it does: a command failed or a key was

@@ -43,6 +43,22 @@ const NAMED: usize = 3;
 /// The most characters of a command a question names.
 const MAX_NAMED_COMMAND: usize = 60;
 
+/// `C-g` with nothing else to quit: drops a run asked for before its file's project was known (ADR 0361), else stops
+/// an `M-!` that runs (ADR 0261). Whether it did either.
+fn stops_a_command(ctx: &mut Ctx<'_>) -> bool {
+    let output = (ctx.editor).shell_output_named(super::shell_command::OUTPUT_NAME);
+    if ctx.editor.drop_early() {
+        ctx.editor.echo("Quit");
+    } else if output.is_some_and(|output| ctx.editor.shell_runs().any(|id| id == output)) {
+        ctx.editor
+            .request_shell_command(oso_core::editor::ShellCommandRequest::Stop);
+    } else {
+        return false;
+    }
+    ctx.request_redraw();
+    true
+}
+
 fn keyboard_quit(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
     // Whatever else it does, a person's `C-g` drops a search for cursors (ADR 0091).
     ctx.editor.drop_cursor_search();
@@ -96,13 +112,7 @@ fn keyboard_quit(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
             ctx.editor.request_git(GitRequest::Stop { buffer });
         }
         // Else it stops an `M-!` that runs, which the host says (ADR 0261).
-        let output = ctx
-            .editor
-            .shell_output_named(super::shell_command::OUTPUT_NAME);
-        if output.is_some_and(|output| ctx.editor.shell_runs().any(|id| id == output)) {
-            ctx.editor
-                .request_shell_command(oso_core::editor::ShellCommandRequest::Stop);
-            ctx.request_redraw();
+        if stops_a_command(ctx) {
             return Ok(());
         }
     }
