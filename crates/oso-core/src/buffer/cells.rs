@@ -21,6 +21,9 @@ pub(crate) const MOST_READ: usize = 4 << 20;
 /// Of a column's name, the most characters that the header is given.
 const NAME_CHARS: usize = 64;
 
+/// The most read for the field at a cursor.
+const MOST_OF_FIELD: usize = 1 << 20;
+
 /// What a command read so far.
 #[derive(Debug)]
 pub(crate) struct Reading {
@@ -158,6 +161,15 @@ impl Buffer {
     /// Where a cursor goes in a field at `range`: past the quote that opens it.
     fn inside(&self, range: &Range<usize>) -> usize {
         range.start + usize::from(!range.is_empty() && self.text.byte_at(range.start) == Some(b'"'))
+    }
+
+    /// Where the field that holds a cursor at `offset` is, its end in it.
+    pub(super) fn field_at(&self, offset: usize) -> Option<Range<usize>> {
+        let mut reading = Reading {
+            row: 0,
+            left: MOST_OF_FIELD,
+        };
+        Some(self.around(offset, &mut reading)?.1?.range)
     }
 
     /// The column of the field at `offset`, for the header: none outside a field, in a first row too long

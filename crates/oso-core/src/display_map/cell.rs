@@ -77,6 +77,9 @@ pub enum CellKind {
     /// A blank that lines up the fields of a table (ADR 0384): in no buffer, as a hint, and its offset
     /// that of the text it shows before.
     Pad,
+    /// The `…` of a table's field that is too wide for its column (ADR 0384). As a placeholder, it stands
+    /// for the text from its offset to the next cluster's.
+    Cut,
     /// A character drawn as text in place of the buffer's in the same cells, as Org's stars and
     /// bullets are (ADR 0240). Its text is the glyph's; it takes the face of the text at
     /// `faced_at`, its own offset or, for a heading's level bullet, its title's. Only
@@ -244,32 +247,6 @@ fn classify_ascii(byte: u8) -> (CellKind, usize) {
     }
 }
 
-impl CellKind {
-    /// Whether its cells show in the line with no text of the buffer behind them, as a hint's and
-    /// padding's do.
-    pub fn adds_cells(self) -> bool {
-        matches!(self, Self::Hint | Self::Pad)
-    }
-
-    /// The escape this cluster is drawn as, instead of its text: for
-    /// control and invisible characters, characters past a cluster's limits
-    /// and invalid bytes.
-    pub fn escape(self) -> Option<Escape> {
-        match self {
-            Self::Control(c) | Self::Invisible(c) => escape(c),
-            Self::PastLimit(c) => Some(Escape::code_point(c)),
-            Self::InvalidByte(byte) => Some(Escape::byte(byte)),
-            Self::Text
-            | Self::Tab
-            | Self::LineBreak
-            | Self::Placeholder
-            | Self::Hint
-            | Self::Pad
-            | Self::Glyph { .. } => None,
-        }
-    }
-}
-
 /// The cells an invalid byte takes: `\xNN`.
 pub(crate) const INVALID_BYTE_CELLS: usize = 4;
 
@@ -312,7 +289,7 @@ pub struct Escape {
 
 impl Escape {
     /// The code point of `c`: `U+0301`, up to `U+10FFFF`.
-    fn code_point(c: char) -> Self {
+    pub(super) fn code_point(c: char) -> Self {
         let code = u32::from(c);
         let digits = match code {
             0..=0xffff => 4,

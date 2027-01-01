@@ -661,6 +661,9 @@ its text. `C-c C-c` shows the text as it is written, and lined up again. Where l
 
 The row with the names stays at the top as you scroll down.
 
+A column is at most 40 cells wide, and a longer field ends in `…` there. `RET` shows all of it, and cuts it again; so does leaving it. It also opens as you type in it, and as a search finds something in the part that is
+hidden. In a field that is not cut, `RET` breaks the line as elsewhere, and `C-j` does in any field.
+
 `TAB` and `S-TAB` go to the next field and the one before, over the rows' ends. The header says which column the cursor is in, as `売上 (5/6)`.
 `C-c M-w` copies the column's values, a line each, without its name and the quotes around them (files of up to 4 MiB).
 

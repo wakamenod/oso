@@ -215,6 +215,7 @@ impl Kind {
             | CellKind::Placeholder
             | CellKind::Hint
             | CellKind::Pad
+            | CellKind::Cut
             | CellKind::Glyph { .. } => Self::NOT_WORD,
         }
     }

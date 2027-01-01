@@ -77,6 +77,7 @@ impl DisplayCluster<'_> {
             | CellKind::Placeholder
             | CellKind::Hint
             | CellKind::Pad
+            | CellKind::Cut
             | CellKind::Glyph { .. } => self.text,
             // A space keeps ligatures from forming across the tab, and
             // draws nothing.
@@ -166,4 +167,31 @@ pub fn text_clusters(text: &str, mut column: usize) -> impl Iterator<Item = Disp
         column = column.saturating_add(cells);
         Some(cluster)
     })
+}
+
+impl CellKind {
+    /// Whether its cells show in the line with no text of the buffer behind them, as a hint's and
+    /// padding's do.
+    pub fn adds_cells(self) -> bool {
+        matches!(self, Self::Hint | Self::Pad)
+    }
+
+    /// The escape this cluster is drawn as, instead of its text: for
+    /// control and invisible characters, characters past a cluster's limits
+    /// and invalid bytes.
+    pub fn escape(self) -> Option<Escape> {
+        match self {
+            Self::Control(c) | Self::Invisible(c) => escape(c),
+            Self::PastLimit(c) => Some(Escape::code_point(c)),
+            Self::InvalidByte(byte) => Some(Escape::byte(byte)),
+            Self::Text
+            | Self::Tab
+            | Self::LineBreak
+            | Self::Placeholder
+            | Self::Hint
+            | Self::Pad
+            | Self::Cut
+            | Self::Glyph { .. } => None,
+        }
+    }
 }

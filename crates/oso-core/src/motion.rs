@@ -499,6 +499,9 @@ pub fn move_lines(
             Goal::LineEnd
         } else if display.line_scaled(point.row) {
             Goal::Scaled(point.column)
+        } else if let Some(past) = display.cells_past_cut(selection.cursor) {
+            let column = point.column;
+            Goal::PastCut { column, past }
         } else {
             Goal::Column(point.column)
         }
@@ -518,7 +521,11 @@ pub fn move_lines(
         Goal::LineEnd => line_end(display, target),
         goal => {
             let column = goal_column(goal, display.line_scaled(target), widths);
-            display.display_point_to_offset(DisplayPoint::new(target, column), Bias::Left)
+            let at = display.display_point_to_offset(DisplayPoint::new(target, column), Bias::Left);
+            match goal {
+                Goal::PastCut { past, .. } => display.past_cut(at, past),
+                _ => at,
+            }
         }
     };
     Ok(())
@@ -531,8 +538,11 @@ pub(crate) fn goal_column(goal: Goal, scaled: bool, [base, wide]: [u32; 2]) -> u
     let (base, wide) = (base.max(1) as usize, wide.max(1) as usize);
     match (goal, scaled) {
         (Goal::LineEnd, _) => usize::MAX,
-        (Goal::Column(column), false) | (Goal::Scaled(column), true) => column,
-        (Goal::Column(column), true) => column.saturating_mul(base) / wide,
+        (Goal::Column(column) | Goal::PastCut { column, .. }, false)
+        | (Goal::Scaled(column), true) => column,
+        (Goal::Column(column) | Goal::PastCut { column, .. }, true) => {
+            column.saturating_mul(base) / wide
+        }
         (Goal::Scaled(column), false) => column.saturating_mul(wide) / base,
     }
 }

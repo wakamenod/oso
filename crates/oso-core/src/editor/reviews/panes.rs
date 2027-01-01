@@ -464,7 +464,9 @@ impl Editor {
             // `to` is a buffer line, folded or not (ADR 0229).
             let column = match selection.goal {
                 Some(Goal::LineEnd) => usize::MAX,
-                Some(Goal::Column(column) | Goal::Scaled(column)) => column,
+                Some(
+                    Goal::Column(column) | Goal::Scaled(column) | Goal::PastCut { column, .. },
+                ) => column,
                 None => 0,
             };
             selection.cursor =

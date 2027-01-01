@@ -117,15 +117,22 @@ impl DisplaySnapshot {
             })
             .map(|(_, (anchor, entry))| {
                 let start = self.tab_map.cluster_at(anchor).0;
+                let (end, kind) = match entry.hides() {
+                    0 if entry.is_pad() => (start, CellKind::Pad),
+                    0 => (start, CellKind::Hint),
+                    // Never past its line.
+                    hides => {
+                        let line = TabPoint::new(line, usize::MAX);
+                        let most = self.tab_map.to_offset(line, Bias::Left);
+                        let end = self.tab_map.cluster_at((anchor + hides).min(most)).0;
+                        (end.max(start), CellKind::Cut)
+                    }
+                };
                 Run {
-                    range: start..start,
+                    range: start..end,
                     placeholder: entry.text(),
                     cells: entry.cells,
-                    kind: if entry.is_pad() {
-                        CellKind::Pad
-                    } else {
-                        CellKind::Hint
-                    },
+                    kind,
                 }
             })
     }
@@ -134,6 +141,9 @@ impl DisplaySnapshot {
     /// starts on `at`'s buffer line `line`: a fold's, or a conceal's, which ends where a fold
     /// starts. A conceal that holds `at`, after a fold that ended inside it, runs from `at`.
     fn hidden_run_after(&self, at: usize, line: usize) -> Option<Run<'_>> {
+        if self.folds.count() == 0 && self.conceals.count() == 0 {
+            return None;
+        }
         let fold = self.fold_run_after(at, line);
         let conceal = self
             .conceals
@@ -280,15 +290,28 @@ impl DisplaySnapshot {
     pub(super) fn folded_point(&self, offset: usize, before_hint: bool) -> DisplayPoint {
         let offset = offset.min(self.len());
         let line = self.folded_line_of(offset);
-        let mut segment = self.first_segment(line);
+        self.point_from(self.first_segment(line), (line, offset), before_hint)
+            .0
+    }
+
+    /// [`Self::folded_point`] on display line `line`, read from `segment` on, which starts at the offset or
+    /// before it. With the segment it is in.
+    fn point_from<'a>(
+        &'a self,
+        mut segment: Segment<'a>,
+        (line, offset): (usize, usize),
+        before_hint: bool,
+    ) -> (DisplayPoint, Segment<'a>) {
         loop {
             let Some(run) = segment.run.as_ref().filter(|_| offset >= segment.end) else {
                 let at = self.tab_map.cluster_at(offset).0.min(segment.end);
-                return DisplayPoint::new(line, self.column_in(&segment, at));
+                let point = DisplayPoint::new(line, self.column_in(&segment, at));
+                return (point, segment);
             };
             let at_hint = before_hint && run.kind.adds_cells() && offset == run.range.start;
             if offset < run.range.end || at_hint {
-                return DisplayPoint::new(line, self.column_in(&segment, run.range.start));
+                let point = DisplayPoint::new(line, self.column_in(&segment, run.range.start));
+                return (point, segment);
             }
             match self.next_segment(&segment) {
                 Some(next) => segment = next,
@@ -356,6 +379,41 @@ impl DisplaySnapshot {
             }
             segment = self.segment_after(&run, column + run.cells);
         }
+    }
+}
+
+/// The display points of offsets asked for in order, for less than each by itself: one on the line of the
+/// last is read from where that was, and not from the line's start, as a table's line has a run a field.
+pub(crate) struct Points<'a> {
+    display: &'a DisplaySnapshot,
+    last: Option<(usize, Segment<'a>)>,
+}
+
+impl<'a> Points<'a> {
+    pub(crate) fn new(display: &'a DisplaySnapshot) -> Self {
+        Self {
+            display,
+            last: None,
+        }
+    }
+
+    /// [`DisplaySnapshot::offset_to_display_point`], or [`DisplaySnapshot::offset_to_end_point`] for an `end`.
+    pub(crate) fn of(&mut self, offset: usize, end: bool) -> DisplayPoint {
+        let display = self.display;
+        if !display.has_hidden() {
+            return display.offset_to_display_point(offset);
+        }
+        let offset = offset.min(display.len());
+        let line = display.folded_line_of(offset);
+        let near = self.last.take();
+        // One that starts at the offset may be past a hint there, which an end is before.
+        let near = near.filter(|(last, segment)| {
+            *last == line && segment.start <= offset && !(end && segment.start == offset)
+        });
+        let from = near.map_or_else(|| display.first_segment(line), |(_, segment)| segment);
+        let (point, segment) = display.point_from(from, (line, offset), end);
+        self.last = Some((line, segment));
+        point
     }
 }
 

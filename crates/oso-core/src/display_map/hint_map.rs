@@ -16,7 +16,8 @@
 //!   line starts, which wrapping and motion read.
 //! - Padding (ADR 0384) is kept with them: blank cells that line up the fields of a table, on a line
 //!   that holds a cursor too, and at a line's start, as such a buffer's lines do not wrap. What sets, keeps
-//!   or hides hints leaves it alone.
+//!   or hides hints leaves it alone. One kind of it hides text: the rest of a field that is cut, for which
+//!   it shows [`CUT`]. An edit that touches what it hides drops it.
 //!
 //! No `Debug` here prints a hint's text or where it is: a server may quote any file in one.
 
@@ -26,7 +27,7 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use super::cell::{Clusters, is_invisible};
-use super::{DisplayMap, DisplayPoint, DisplaySnapshot, TabPoint};
+use super::{DisplayMap, DisplaySnapshot, TabPoint};
 use crate::sum_tree::{Bias, Dimension, Item, SumTree, Summary};
 
 /// The most bytes the hints at one anchor hold together. What sets them cuts them first. A view
@@ -42,6 +43,9 @@ const BLANKS: &str = match std::str::from_utf8(&[b' '; MAX_HINT_BYTES]) {
     Err(_) => "",
 };
 
+/// What shows for the rest of a field that is cut, in one cell.
+const CUT: &str = "…";
+
 /// Blank cells to show at a buffer offset, to line up the fields of a table (ADR 0384).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Pad {
@@ -52,13 +56,39 @@ pub(crate) struct Pad {
     /// Whether the text there is a separator, which is drawn as a line between two columns. A cursor
     /// there is at the end of the field before it, so it shows before the blanks.
     pub(crate) separator: bool,
+    /// How many bytes from there are hidden, all on one line, behind a `…` and no blanks; 0 if none.
+    pub(crate) hides: usize,
+}
+
+impl Pad {
+    /// A `…` at `offset` for the `hides` bytes from there.
+    pub(crate) fn cut(offset: usize, hides: usize) -> Self {
+        Self {
+            offset,
+            cells: 1,
+            separator: false,
+            hides,
+        }
+    }
 }
 
 /// What shows at an anchor.
 #[derive(Clone, PartialEq, Eq)]
 pub(super) enum Shown {
     Hint(Arc<str>),
-    Pad { separator: bool },
+    Pad {
+        separator: bool,
+    },
+    /// The `…` of a table's field that is cut, and the bytes it hides from its anchor on.
+    Cut {
+        hides: usize,
+    },
+}
+
+impl Shown {
+    fn is_pad(&self) -> bool {
+        matches!(self, Self::Pad { .. } | Self::Cut { .. })
+    }
 }
 
 /// Text to show at a buffer offset (ADR 0369), its blank cells included.
@@ -104,7 +134,15 @@ pub(super) struct Entry {
 
 impl Entry {
     pub(super) fn is_pad(&self) -> bool {
-        matches!(self.what, Shown::Pad { .. })
+        self.what.is_pad()
+    }
+
+    /// The bytes it hides from its anchor on.
+    pub(super) fn hides(&self) -> usize {
+        match self.what {
+            Shown::Cut { hides } => hides,
+            _ => 0,
+        }
     }
 
     /// What its cells show.
@@ -112,6 +150,7 @@ impl Entry {
         match &self.what {
             Shown::Hint(text) => text,
             Shown::Pad { .. } => &BLANKS[..self.cells.min(BLANKS.len())],
+            Shown::Cut { .. } => CUT,
         }
     }
 }
@@ -226,8 +265,20 @@ impl HintMap {
     pub(super) fn edit(&mut self, replaced: Range<usize>, inserted: usize) {
         if self.count() > 0 {
             let delta = inserted as isize - replaced.len() as isize;
+            if let Some(cut) = self.cut_over(replaced.start) {
+                self.rewrite(cut..cut + 1, 0, |_| Vec::new());
+            }
             self.rewrite(replaced, delta, |_| Vec::new());
         }
+    }
+
+    /// The anchor of the run before `at` if it hides what is there, or up to there.
+    fn cut_over(&self, at: usize) -> Option<usize> {
+        let mut cursor = self.tree.cursor::<Bytes>();
+        cursor.seek(&Bytes(at), Bias::Left);
+        let entry = cursor.prev().then(|| cursor.item()).flatten()?;
+        let anchor = cursor.start().0 + entry.gap;
+        (entry.hides() > 0 && anchor + entry.hides() >= at).then_some(anchor)
     }
 
     /// Puts what `with` makes of the hints whose anchors are in `range`, in order and each in it,
@@ -362,7 +413,7 @@ impl DisplayMap {
         let range = self.anchors_of(&lines);
         self.rewrite_hints(range, |hints| {
             let hints = hints.iter().cloned();
-            let pad = |hint: &Placed| matches!(hint.what, Shown::Pad { .. });
+            let pad = |hint: &Placed| hint.what.is_pad();
             hints
                 .map(|hint| Placed {
                     shown: shown || pad(&hint),
@@ -419,8 +470,11 @@ impl DisplayMap {
             if after && range.contains(&anchor) {
                 placed.push(Placed {
                     anchor,
-                    what: Shown::Pad {
-                        separator: pad.separator,
+                    what: match pad.hides {
+                        0 => Shown::Pad {
+                            separator: pad.separator,
+                        },
+                        hides => Shown::Cut { hides },
                     },
                     cells: pad.cells.min(MAX_HINT_BYTES),
                     shown: true,
@@ -469,44 +523,6 @@ impl DisplaySnapshot {
                 .any(|(_, entry)| entry.shown && entry.cells > 0)
     }
 
-    /// Whether it lines up the fields of a table (ADR 0384).
-    pub fn has_padding(&self) -> bool {
-        self.hints.pads() > 0
-    }
-
-    /// Where a cursor at `offset` shows: as [`Self::offset_to_display_point`], but at the end of a
-    /// table's field right after its text, before the blanks that line up the next one (ADR 0384).
-    pub fn offset_to_cursor_point(&self, offset: usize) -> DisplayPoint {
-        let ends_field = self.has_padding()
-            && (self.hints.from(offset).next()).is_some_and(|(anchor, entry)| {
-                anchor == offset && matches!(entry.what, Shown::Pad { separator: true })
-            });
-        if ends_field {
-            self.offset_to_end_point(offset)
-        } else {
-            self.offset_to_display_point(offset)
-        }
-    }
-
-    /// The separator of a table's fields at `offset`, if it is one that is drawn as a line: as the text has
-    /// it, a tab as a space.
-    pub fn separator_at(&self, offset: usize) -> Option<char> {
-        if !self.has_padding() || self.separators(offset, offset + 1).is_empty() {
-            return None;
-        }
-        let text = self.text_in(offset..offset + 1).next()?;
-        text.chars().next().map(|c| if c == '\t' { ' ' } else { c })
-    }
-
-    /// The separators from `start` up to `end`, which are drawn as lines between columns.
-    pub(super) fn separators(&self, start: usize, end: usize) -> Vec<(usize, &'static str)> {
-        (self.hints.from(start))
-            .take_while(|(anchor, _)| *anchor < end)
-            .filter(|(_, entry)| matches!(entry.what, Shown::Pad { separator: true }))
-            .map(|(anchor, _)| (anchor, "│"))
-            .collect()
-    }
-
     /// Whether it came from [`DisplayMap::drawn`], as what a window's rows are read with must.
     pub(crate) fn is_drawn(&self) -> bool {
         self.drawn
@@ -520,5 +536,6 @@ impl DisplaySnapshot {
     }
 }
 
+mod padding;
 #[cfg(test)]
 pub(crate) mod tests;

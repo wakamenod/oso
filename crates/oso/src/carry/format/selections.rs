@@ -14,6 +14,8 @@ pub(crate) fn goal_state(goal: Option<Goal>) -> Value {
         None => Value::Null,
         Some(Goal::Column(column)) => json!({ "column": column }),
         Some(Goal::Scaled(column)) => json!({ "column": column, "scaled": true }),
+        // The cells past a cut are left out: the column is what an older build reads too.
+        Some(Goal::PastCut { column, .. }) => json!({ "column": column }),
         Some(Goal::LineEnd) => json!("line-end"),
     }
 }

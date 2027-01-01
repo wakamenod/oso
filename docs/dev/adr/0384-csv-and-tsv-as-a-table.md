@@ -25,7 +25,8 @@ work on the file's text as they are. **No byte of a file changes by showing it.*
 
 - The first row names the columns. It is bold, and stays at the window's top as the rows scroll.
 - Numbers go to the right of their column.
-- **A field wider than 40 cells is cut with `…`, and shown whole while a cursor is in it** (Q2, the author).
+- **A field wider than 40 cells is cut with `…`** (Q2, the author). It opens by `RET`, and as one types in it or a search goes to what is hidden in it. It then goes on below itself in
+  its own 40 cells, and the rows beneath move down (the author, 2027-01-01, in place of "whole at the cursor", by which a row would move at each step of the cursor).
 - The same display serves any text in columns, such as a command's output.
 
 ### The mode
@@ -35,7 +36,7 @@ work on the file's text as they are. **No byte of a file changes by showing it.*
   line, whatever `[save]` says. So does a write under a new name that gives CSV mode. A blank is the field's, and a tab at a line's end parts an empty one;
   so none is marked as stray either.
 - **The icon** is a table with its row of names filled, drawn for oso, in green (the author, 2027-01-01, from four shapes).
-- **`RET`** neither drops the blanks at the cursor nor indents.
+- **`RET`** opens or cuts the field at the cursor where it is too wide. Elsewhere it breaks the line, and neither drops the blanks at the cursor nor indents. `C-j` breaks a line in any field.
 - **`TAB` and `S-TAB`** go to the next field and the one before, over the rows' ends, to where its text starts, inside its quotes. They never change the text. Where no
   separator is known `TAB` indents, as in Fundamental mode.
 - **A tab is typed** with `M-i` (`tab-to-tab-stop`) where tabs part the fields.
@@ -104,7 +105,7 @@ Each is one pull request, with its docs.
 | 2 | Moving by cell, the column's name in the header, copying a column |
 | 3 | The columns aligned, numbers to the right, `C-n` in a column, `C-c C-c` for the text as written |
 | 4 | The row of names stays at the top |
-| 5 | Long fields cut |
+| 5 | Long fields cut: first the cut, and then the open field in its own 40 cells |
 | 6 | `C-c '` edits one field, and puts its quotes right |
 | 7 | Sorting and filtering, in a read-only buffer of their own: the file keeps its order |
 | 8 | Shift_JIS and EUC-JP read, in every file |
@@ -117,7 +118,7 @@ Each by the author, 2027-01-01, through the coordinator.
 | Question | Chosen |
 |---|---|
 | Q1: the look? | Aligned on the screen alone |
-| Q2: long fields? | Cut at 40 cells, whole at the cursor |
+| Q2: long fields? | Cut at 40 cells, whole at the cursor; then, the same day: open by `RET`, broken over lines in the field's own width |
 | Q3: Shift_JIS? | Read first, saved later |
 
 Not chosen: a colour for each column with nothing aligned, and a separate read-only table (Q1); fields never cut (Q2); reading and saving at once, or
@@ -184,7 +185,7 @@ neither for now (Q3).
   59 ms for 12 MiB and 306 for 64. Until then the lines in view say it.
 - **Columns do not jump:** after the measure a column only gets wider, when a line that shows has a wider field, and a column of numbers stays one. A text read anew, another
   separator, and `C-c C-c` twice measure afresh. A column first filled after the measure is at the left until then.
-- **A column is at most 40 cells wide.** Until step 5 cuts them, a wider field pushes the rest of its own row along.
+- **A column is at most 40 cells wide.** Step 5 cuts a wider field.
 - **A cursor at a field's end** shows right after its text, before the blanks. `C-n` and `C-p` go by the column as it shows.
 - **Files do not wrap unless asked to,** so a CSV opens as a table. Where its lines wrap, by `C-x x t`, the text shows as written. `C-c C-c` switches between the two.
 - **Inlay hints never show in CSV mode.**
@@ -205,3 +206,14 @@ neither for now (Q3).
 - **The cursor never hides under them:** where it goes to their line, the view does.
 - **They are that row of the buffer, drawn again** in its colours, its padding and its place sideways, with its line's number. A click on them does nothing, and no region or copy takes
   them in. Agents are given the rows of the text alone.
+
+### Step 5, first part
+
+- **The `…` is in the drawn view alone,** as the padding is: a third kind of run there, which hides the field's text from its 40th cell on, or from the 39th where a wide character does not fit. A
+  field of 40 cells is whole. What reads the text has all of it: search, the region, copying, saving and agents, who are given what a cut hides with its row, up to 4 KiB of one field and 16 KiB in one answer of the screen, from its top row on. An edit that touches what
+  a cut hides drops the cut at once, so that nothing written is hidden before the row is lined up again.
+- **Each line of a field is cut by itself.** Numbers are cut at their end like the rest, and so is a name, in the row that stays too.
+- **A cursor stands in a cut field without opening it,** at the `…` for a place past it. `C-n` and `C-p` go on from there by the cells past the cut, so that the way back ends where it began.
+- **Each window has one open field at most,** the one that holds its first cursor. It closes as that cursor leaves it, and `C-n` and `C-p` leave it. With several cursors `RET` breaks the lines.
+- **A hit in what is hidden** gives its colour to the `…`, and so does the region. A frame looks through 16 KiB of what one cut hides. Jump labels are given to what shows alone.
+- **Until the second part** an open field pushes the rest of its own row along, and a second window on the buffer shows it open too.

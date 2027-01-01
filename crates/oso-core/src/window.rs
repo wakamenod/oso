@@ -28,6 +28,7 @@ use crate::selection::SelectionSet;
 
 mod dock;
 mod jumps;
+mod open_field;
 mod places;
 mod quit_restore;
 mod row_map;
@@ -38,6 +39,7 @@ mod vscroll;
 
 pub use dock::DockSlot;
 pub use jumps::{JUMPS_MAX, Jumps};
+pub(crate) use open_field::OpenField;
 pub use places::Place;
 pub(crate) use places::{Places, Walk};
 pub(crate) use quit_restore::{Came, QuitRestore};
@@ -125,6 +127,8 @@ pub struct Window {
     vscroll: Option<(usize, u32)>,
     /// The names of its table's columns stay over its text (ADR 0384).
     names_stay: bool,
+    /// Its table's field that is open, and what was last typed (ADR 0384).
+    open_field: OpenField,
     size: ViewSize,
     /// How many of its rows the person sees at most: those above what its composer's float
     /// keeps, as the last layout gave it (ADR 0308).
@@ -188,6 +192,7 @@ impl Window {
             scroll: Scroll::default(),
             vscroll: None,
             names_stay: false,
+            open_field: OpenField::default(),
             size: ViewSize::default(),
             seen: usize::MAX,
             places: Places::default(),
@@ -217,6 +222,7 @@ impl Window {
             scroll: self.scroll,
             vscroll: self.vscroll,
             names_stay: self.names_stay,
+            open_field: OpenField::default(),
             size: self.size,
             seen: self.seen,
             places: self.places.clone(),
@@ -278,6 +284,15 @@ impl Window {
 
     pub(crate) fn set_names_stay(&mut self, stay: bool) {
         self.names_stay = stay;
+    }
+
+    /// Which of its table's fields is open (ADR 0384).
+    pub(crate) fn open_field(&self) -> &OpenField {
+        &self.open_field
+    }
+
+    pub(crate) fn open_field_mut(&mut self) -> &mut OpenField {
+        &mut self.open_field
     }
 
     /// Notes how many of its rows the person sees at most.

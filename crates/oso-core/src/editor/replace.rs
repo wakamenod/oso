@@ -335,6 +335,7 @@ impl Editor {
         let display = self.current().1.display();
         let cursor = motion::cluster_start(&display, range.end);
         self.windows[self.selected].selections.move_primary(cursor);
+        self.open_field_for(&range);
         self.follow_cursor();
         self.replace_run_pending();
     }

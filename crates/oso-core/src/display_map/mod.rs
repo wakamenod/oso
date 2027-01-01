@@ -71,6 +71,7 @@ use conceal_map::{ConcealMap, ConcealWatch};
 pub(crate) use fold_map::EditKind;
 use fold_map::FoldMap;
 pub use fold_map::{Fold, MAX_PLACEHOLDER_BYTES};
+pub(crate) use folded::Points;
 use hint_map::HintMap;
 pub(crate) use hint_map::Pad;
 pub use hint_map::{Hint, MAX_HINT_BYTES, MAX_LINE_HINTS};

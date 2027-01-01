@@ -190,7 +190,8 @@ fn run_matches(
             row = bounds(at);
         }
         // A match must start within its row's columns in view, though it may reach past them.
-        if row.contains(&range.start) {
+        // Nor in what a table's field that is cut hides, whose matches have no place of their own.
+        if row.contains(&range.start) && display.cut_at(range.start).is_none() {
             let index = run.rows.start + at;
             found.push(near(place, range, index.abs_diff(run.cursor_row)));
         }

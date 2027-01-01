@@ -166,5 +166,19 @@ proptest! {
         // The text's view has none of them.
         check(&text, &map.snapshot())?;
         prop_assert_eq!(map.drawn().row_count(), map.snapshot().row_count());
+        // Asked for one after another, places are where each is by itself, also going back.
+        for display in [map.drawn(), map.snapshot()] {
+            let mut points = crate::display_map::Points::new(&display);
+            let back = bounds(&text).into_iter().rev().step_by(3);
+            for (k, at) in bounds(&text).into_iter().chain(back).enumerate() {
+                for end in [k % 2 == 0, k % 3 == 0] {
+                    let alone = match end {
+                        true => display.offset_to_end_point(at),
+                        false => display.offset_to_display_point(at),
+                    };
+                    prop_assert_eq!(points.of(at, end), alone);
+                }
+            }
+        }
     }
 }
