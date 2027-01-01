@@ -3645,7 +3645,8 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   The time is the thread's, at most the wall clock's: on a loaded machine the wall time crafted
   text takes to fail grows with the load. A buffer that may hold secrets, including one
   not judged yet, gets no job, and one that turns secret is dropped from the worker after the
-  event that made it so: what waited for it never runs. Its
+  event that made it so: what waited for it never runs. A `.env` file's rows in view have colours all the same, made as they are
+  drawn by a function over one line, and kept nowhere ([ADR 0385](adr/0385-names-of-files-that-may-hold-secrets.md)). The worker's
   queries are oso's own, compiled in, with a match limit; nothing is loaded at run time
   ([ADR 0111](adr/0111-tree-sitter-highlighting.md)).
 - Opening a review parses text the person never opened: both sides of each changed file, the

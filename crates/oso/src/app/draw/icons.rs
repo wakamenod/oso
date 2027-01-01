@@ -74,6 +74,7 @@ pub(in crate::app) fn of_file(path: &str) -> (Icon, Face) {
         Mode::Ocaml | Mode::Dune | Mode::Opam | Mode::Ocamllex | Mode::Menhir => {
             (Icon::Ocaml, Face::IconOrange)
         }
+        Mode::Dotenv => (Icon::Dotenv, Face::IconYellow),
         Mode::Dockerfile => (Icon::Docker, Face::IconSky),
         Mode::EmacsLisp => (Icon::Emacs, Face::IconMagenta),
         Mode::Lua => (Icon::Lua, Face::IconBlue),
@@ -127,6 +128,9 @@ mod tests {
         assert_eq!(icon("Main.lhs"), Icon::Haskell);
         assert_eq!(icon("weather.cabal"), Icon::Haskell);
         assert_eq!(icon("cabal.project"), Icon::Haskell);
+        for name in [".env", ".env.local", "prod.env"] {
+            assert_eq!(of_file(name), (Icon::Dotenv, Face::IconYellow), "{name}");
+        }
         for name in ["tide.ml", "tide.mli", "dune", "dune-project", "tide.opam"] {
             assert_eq!(icon(name), Icon::Ocaml, "{name}");
         }

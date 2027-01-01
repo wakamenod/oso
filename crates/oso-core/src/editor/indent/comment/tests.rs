@@ -100,6 +100,7 @@ fn each_mode_comments_with_its_markers() {
         (Mode::Cabal, "-- a\n"),
         (Mode::Dune, "; a\n"),
         (Mode::Opam, "# a\n"),
+        (Mode::Dotenv, "# a\n"),
         (Mode::ObjectiveC, "// a\n"),
         (Mode::Ruby, "# a\n"),
         (Mode::Python, "# a\n"),

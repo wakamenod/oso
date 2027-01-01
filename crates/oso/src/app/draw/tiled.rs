@@ -40,6 +40,7 @@ pub(super) mod composer;
 pub(super) mod copy_float;
 mod copy_looks;
 pub(super) mod edges;
+mod env_lines;
 pub(super) mod footer;
 mod header;
 mod ids;
@@ -84,14 +85,14 @@ pub(super) struct WindowCells {
     matches: MatchCells,
     jump: JumpCells,
     band: Vec<CellRect>,
-    /// The band behind an Org buffer's blocks (ADR 0228, step 13) and Markdown's fenced code
-    /// (ADR 0351).
+    /// The band behind an Org buffer's blocks (ADR 0228) and Markdown's fenced code (ADR 0351).
     code_blocks: Vec<CellRect>,
     trailing: Vec<CellRect>,
     provisional: Vec<CellRect>,
     review: ReviewCells,
     /// `*Spaces*`' fills and bar, in the side window (ADR 0140).
     pane: SpacesFills,
+    env: env_lines::EnvLines,
     transcript: TranscriptFills,
     request: RequestFills,
     /// The changed lines of a list of search results being edited (ADR 0368).
@@ -102,7 +103,6 @@ pub(super) struct WindowCells {
     bands: Vec<Option<numbers::Band>>,
     diagnostics: DiagnosticCells,
     signs: column::SignColumn,
-    /// What the debugger shows behind lines (ADR 0371).
     line_ends: LineEndCells,
     /// Where a composer's `!` is in its colour (ADR 0374).
     sign: Option<CellRect>,
@@ -164,6 +164,7 @@ impl WindowCells {
         self.band.extend(editor.current_line_cells(id, screen));
         self.pane
             .fill((editor, bands), (id, screen), &mut self.band);
+        self.env.fill(editor, (id, screen));
         self.transcript.fill(editor, (id, screen));
         self.request.fill(editor, (id, screen), &mut self.band);
         editor.results_changed_cells(id, screen, &mut self.results);
@@ -547,8 +548,8 @@ fn text<'a>(
             || (drawn.natives.filter(|_| buffer.is_native_session()))
                 .is_some_and(|natives| natives.shows_block(window.buffer())),
         flash,
-        // None while font-lock is off, and in a buffer that may hold secrets (ADR 0111).
-        highlights: cells.pane.faces(buffer),
+        // None while font-lock is off, and, but for a `.env` file, where secrets may be (ADR 0111).
+        highlights: cells.env.or(cells.pane.faces(buffer)),
         styled: super::transcript::styled(buffer),
         bold: false,
         marks: TextMarks {

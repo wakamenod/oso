@@ -2053,7 +2053,7 @@ As Emacs's `newcomment.el` ([ADR 0224](adr/0224-comment-commands.md)):
   shown, its lines, and point stays. `M-x comment-region` and `M-x uncomment-region` always
   comment or uncomment.
 - The markers are the mode's: `//` (Rust, Go, JavaScript, TypeScript, TSX, C, C++, Swift,
-  Dart, Java, Kotlin, Groovy, Objective-C, PHP), `#` (Ruby, Bash, Python, TOML, YAML, Makefile, Dockerfile, Just, opam), `%` (LaTeX), `;;` (Emacs Lisp), `;` (dune), `--` (Lua, SQL, Haskell, Cabal), or around each line `/* */` (CSS), `(* *)` (OCaml, ocamllex, Menhir)
+  Dart, Java, Kotlin, Groovy, Objective-C, PHP), `#` (Ruby, Bash, Python, TOML, YAML, Makefile, Dockerfile, Just, opam, Dotenv), `%` (LaTeX), `;;` (Emacs Lisp), `;` (dune), `--` (Lua, SQL, Haskell, Cabal), or around each line `/* */` (CSS), `(* *)` (OCaml, ocamllex, Menhir)
   and `<!-- -->` (HTML, XML, Markdown). In a Vue file each line takes those of its part, a script's, a style's or the template's, and a region its
   first line's ([ADR 0367](adr/0367-vue.md)). The HTML around PHP takes `<!-- -->` too, and there each line of a
   region goes by what is on it: `//` goes after a `<?php` that its line does not end, and a tag alone stays
@@ -2071,7 +2071,7 @@ As Emacs's `electric-pair-mode`, on by default
 
 - `(`, `[` and `{` bring their closer, the cursor between, but not before a letter, digit or
   `_`, nor after `\`. `"` pairs in every mode that pairs but LaTeX; `'` only in TOML, CSS,
-  HTML, XML, Vue, PHP, Blade, YAML, C, C++, Objective-C, Go, Java, Kotlin, Groovy, JavaScript, TypeScript, Ruby, Bash, Lua, Dart, Python, Makefile, Dockerfile, Just and SQL, never after a
+  HTML, XML, Vue, PHP, Blade, YAML, C, C++, Objective-C, Go, Java, Kotlin, Groovy, JavaScript, TypeScript, Ruby, Bash, Lua, Dart, Python, Makefile, Dockerfile, Just, SQL and Dotenv, never after a
   letter or in a comment; `` ` `` in Markdown, Go, JavaScript, TypeScript, Ruby, Bash, Makefile, Dockerfile, Just and Haskell, in a Vue file's scripts, in PHP, a Blade template's too, but not the HTML around it, and in a commit's,
   a pull request's and a review's message, a session's composer and a brief. No quote pairs
   inside a string, next to the same quote, or before a letter.
@@ -2560,7 +2560,7 @@ highlights. A buffer's language is its major mode, from the file's name
 on a visit and on `C-x C-w`, and set by hand with `rust-mode`, `markdown-mode`, `toml-mode`,
 `go-mode`, `typescript-mode`, `tsx-mode`, `javascript-mode`, `html-mode`, `css-mode`,
 `json-mode`, `yaml-mode`, `c-mode`, `cpp-mode`, `ruby-mode`, `bash-mode`, `dart-mode`, `python-mode`, `makefile-mode`,
-`dockerfile-mode`, `just-mode`, `java-mode`, `kotlin-mode`, `groovy-mode`, `objc-mode`, `haskell-mode`, `literate-haskell-mode`, `ocaml-mode`, `dune-mode`, `opam-mode`, `ocamllex-mode`, `menhir-mode`, `cabal-mode`, `xml-mode`, `vue-mode`, `php-mode`, `blade-mode`, `latex-mode`,
+`dockerfile-mode`, `just-mode`, `java-mode`, `kotlin-mode`, `groovy-mode`, `objc-mode`, `haskell-mode`, `literate-haskell-mode`, `ocaml-mode`, `dune-mode`, `opam-mode`, `dotenv-mode`, `ocamllex-mode`, `menhir-mode`, `cabal-mode`, `xml-mode`, `vue-mode`, `php-mode`, `blade-mode`, `latex-mode`,
 `swift-mode` and `fundamental-mode` (`M-x`, no keys),
 which refuse an internal buffer. Go, TypeScript, TSX and JavaScript are highlighted too (ADR
 0147), and HTML, CSS, JSON and YAML (ADR 0157): an HTML page's `<script>` is JavaScript, or

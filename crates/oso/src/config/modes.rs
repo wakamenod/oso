@@ -7,7 +7,7 @@
 use oso_core::buffer::Mode;
 
 /// The modes the configuration names, by name, Fundamental last.
-pub const MODES: [(&str, Mode); 40] = [
+pub const MODES: [(&str, Mode); 41] = [
     ("rust", Mode::Rust),
     ("markdown", Mode::Markdown),
     ("toml", Mode::Toml),
@@ -40,6 +40,7 @@ pub const MODES: [(&str, Mode); 40] = [
     ("cabal", Mode::Cabal),
     ("dune", Mode::Dune),
     ("opam", Mode::Opam),
+    ("dotenv", Mode::Dotenv),
     ("ocamllex", Mode::Ocamllex),
     ("menhir", Mode::Menhir),
     ("makefile", Mode::Makefile),

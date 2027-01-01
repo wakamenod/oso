@@ -112,6 +112,7 @@ fn rules(table: Table) -> Rules {
         // `"""` reads as Python's, and a comment in a comment as ending at the first `*)`: the highlights know better
         // (ADR 0378).
         Table::Opam => (&[(b'"', true)], HASH, OPAM_BLOCK),
+        Table::Dotenv => (&[(b'"', true), (b'\'', false)], HASH, None),
         // A comment is a line of its own: `comment_starts`.
         Table::Cabal => (&[(b'"', true)], DASHES, None),
         // A long string, `[[…]]`, is code here: it is rare on one line.
@@ -129,14 +130,14 @@ pub(super) fn lexes(table: Table) -> bool {
     table != Table::Fundamental
 }
 
-/// Whether a line comment's marker at `at` starts one: YAML's `#` only at the line's start or
+/// Whether a line comment's marker at `at` starts one: YAML's and a `.env` file's `#` only at the line's start or
 /// after a blank, the shell's only where a word starts (not in `$#` or `a#b`), LaTeX's `%`
 /// unless an odd run of backslashes escapes it, and Lisp's `;` unless it is a character (`?;`)
 /// or escaped.
 fn comment_starts(table: Table, line: &[u8], at: usize) -> bool {
     match table {
         Table::Lisp => literal_in_lisp(line, at),
-        Table::Yaml => at == 0 || matches!(line[at - 1], b' ' | b'\t'),
+        Table::Yaml | Table::Dotenv => at == 0 || matches!(line[at - 1], b' ' | b'\t'),
         Table::Shell | Table::Makefile | Table::Dockerfile | Table::Just => {
             at == 0
                 || matches!(

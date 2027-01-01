@@ -57,6 +57,7 @@ impl Mode {
             | Self::Markdown
             | Self::Toml
             | Self::Latex
+            | Self::Dotenv
             | Self::Swift
             | Self::Python
             | Self::Java
@@ -209,6 +210,7 @@ impl Mode {
             | Self::GitPrMessage
             | Self::ReviewMessage
             | Self::Latex
+            | Self::Dotenv
             | Self::Makefile
             | Self::EmacsLisp
             | Self::Lua
