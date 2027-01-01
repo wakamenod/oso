@@ -714,6 +714,9 @@ fmt-check:
 # Each run is built first, so that the time it prints leaves out compiling. With TEST_LIMIT_S set,
 # as in CI on Linux and by `test-time`, a longer time warns, and never fails (ADR 0050).
 # `passes` is for CI's Windows job, which runs in two parts (just-ci.yml): `plain`, `dev` or both.
+# Both run at once (`test-both`), as most of a run's time is waiting. What each says is kept apart
+# and comes at the end, a failed one's last. On CI (`CI` set) they run one after the other, as its
+# machines were not measured so (ADR 0050).
 # Run tests, with and without dev features (the control socket)
 test passes="plain dev": snapshots-pending
     set -e; \
@@ -727,24 +730,40 @@ test passes="plain dev": snapshots-pending
         PATH="$git_dir/bin:$PATH"; export PATH; \
     fi; \
     export INSTA_UPDATE=no INSTA_FORCE_PASS=0; \
-    took=0; \
-    run() { \
-        cargo test --locked --workspace "$@" --no-run; from=$(date +%s); \
-        cargo test --locked --workspace "$@"; took=$((took + $(date +%s) - from)); \
-    }; \
     [ -n "{{passes}}" ] || { echo "error: no pass named: plain, dev or both"; exit 1; }; \
-    for pass in {{passes}}; do \
-        case "$pass" in \
-            plain) run;; \
-            dev) run --all-features --exclude oso-core --exclude oso-syntax;; \
-            *) echo "error: no such pass: $pass (plain or dev)"; exit 1;; \
-        esac; \
-    done; \
+    for pass in {{passes}}; do {{just_executable()}} test-pass "$pass" --no-run; done; \
+    from=$(date +%s); \
+    case "${CI:+CI} {{passes}} " in \
+        " plain dev "|" dev plain ") \
+            logs=$(mktemp -d); echo "both runs at once: what they say comes at the end"; \
+            TEST_LOGS="$logs" {{just_executable()}} test-both && failed=0 || failed=$?; \
+            for log in "$logs"/*.ok "$logs"/*.log; do [ ! -f "$log" ] || cat "$log"; done; \
+            rm -rf "$logs"; [ "$failed" = 0 ] || exit "$failed";; \
+        *) for pass in {{passes}}; do {{just_executable()}} test-pass "$pass"; done;; \
+    esac; \
+    took=$(($(date +%s) - from)); \
     echo "test time: $took s, without the builds; the budget is {{test_budget_s}} s on the author's Mac (ADR 0037)"; \
     if [ -n "${TEST_LIMIT_S:-}" ] && [ "$took" -gt "$TEST_LIMIT_S" ]; then \
         message="the test runs took $took s, past the limit of $TEST_LIMIT_S s (ADR 0037)"; \
         if [ -n "${GITHUB_ACTIONS:-}" ]; then echo "::warning::$message"; else echo "warning: $message"; fi; \
     fi
+
+# `just` starts them, not a shell's `&`, whose children ignore SIGINT, which a test needs.
+[parallel]
+[private]
+test-both: (test-pass "plain") (test-pass "dev")
+
+# With TEST_LOGS set, what it says goes to a file there, which ends in `.ok` once it passed.
+[private]
+test-pass pass *args:
+    @case "{{pass}}" in \
+        plain) set --;; \
+        dev) set -- --all-features --exclude oso-core --exclude oso-syntax;; \
+        *) echo "error: no such pass: {{pass}} (plain or dev)"; exit 1;; \
+    esac; \
+    [ -n "${TEST_LOGS:-}" ] || exec cargo test --locked --workspace "$@" {{args}}; \
+    log="$TEST_LOGS/{{pass}}"; \
+    cargo test --locked --workspace "$@" {{args}} >"$log.log" 2>&1 && mv "$log.log" "$log.ok"
 
 # Fail if a snapshot is waiting for review. git also lists ignored files here.
 snapshots-pending:

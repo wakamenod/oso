@@ -59,18 +59,30 @@ mod unix {
             (Some(udid), Some(xcode)) if xcode.starts_with('/') => helper(udid, xcode),
             (Some(word), Some(udid)) if word == IS_OSO => is_oso(udid),
             (Some(word), _) if !word.starts_with('-') => {}
-            _ => {
-                a_picture_that_moves_ends_with_its_last_one();
-                a_device_that_turns_shows_its_new_size();
-                off_and_missing_reach_oso();
-                the_helper_goes_with_the_last_who_wants_it();
-                the_helper_goes_with_oso_also_while_its_screen_hangs();
-                the_helper_goes_when_oso_itself_is_killed();
-                a_thread_that_panics_ends_the_helper_with_a_reason();
-                a_finger_comes_up_before_the_helper_goes();
-                a_finger_comes_up_when_oso_is_killed_however_much_waits();
-            }
+            _ => all_at_once(&[
+                a_picture_that_moves_ends_with_its_last_one,
+                a_device_that_turns_shows_its_new_size,
+                off_and_missing_reach_oso,
+                the_helper_goes_with_the_last_who_wants_it,
+                || the_helper_goes_with_oso_also_while_its_screen_hangs("still"),
+                || the_helper_goes_with_oso_also_while_its_screen_hangs("hangs"),
+                || the_helper_goes_with_oso_also_while_its_screen_hangs("hangs at its end"),
+                the_helper_goes_when_oso_itself_is_killed,
+                a_thread_that_panics_ends_the_helper_with_a_reason,
+                a_finger_comes_up_before_the_helper_goes,
+                a_finger_comes_up_when_oso_is_killed_however_much_waits,
+            ]),
         }
+    }
+
+    /// Each in a thread of its own, as most of their time is a helper's real limits. One that fails says so,
+    /// and this program then ends badly, once all are done.
+    fn all_at_once(checks: &[fn()]) {
+        std::thread::scope(|all| {
+            for check in checks {
+                all.spawn(check);
+            }
+        });
     }
 
     // --- The helper ---
@@ -341,24 +353,22 @@ mod unix {
     }
 
     /// oso is killed: its end of the channel closes, and nobody is left to end the helper.
-    fn the_helper_goes_with_oso_also_while_its_screen_hangs() {
-        for udid in ["still", "hangs", "hangs at its end"] {
-            let (mut child, oso) = alone(udid);
-            if udid != "hangs" {
-                assert_eq!(told(&oso), Told::Size(phone()));
-            }
-            // What oso asked last waits for the screen, which may never answer.
-            oso.free(0).unwrap();
-            std::thread::sleep(Duration::from_millis(100));
-            assert!(!child.exited().unwrap(), "{udid}: it waits for oso");
-            drop(oso);
-            let (took, good) = ends(&mut child, udid);
-            let ms = took.as_millis();
-            let _ = writeln!(std::io::stderr(), "{udid}: gone {ms} ms after oso");
-            assert!(good, "{udid}");
-            // 3 s at most, and room for a loaded machine.
-            assert!(took < Duration::from_secs(10), "{udid}: {took:?}");
+    fn the_helper_goes_with_oso_also_while_its_screen_hangs(udid: &str) {
+        let (mut child, oso) = alone(udid);
+        if udid != "hangs" {
+            assert_eq!(told(&oso), Told::Size(phone()));
         }
+        // What oso asked last waits for the screen, which may never answer.
+        oso.free(0).unwrap();
+        std::thread::sleep(Duration::from_millis(100));
+        assert!(!child.exited().unwrap(), "{udid}: it waits for oso");
+        drop(oso);
+        let (took, good) = ends(&mut child, udid);
+        let ms = took.as_millis();
+        let _ = writeln!(std::io::stderr(), "{udid}: gone {ms} ms after oso");
+        assert!(good, "{udid}");
+        // 3 s at most, and room for a loaded machine.
+        assert!(took < Duration::from_secs(10), "{udid}: {took:?}");
     }
 
     /// Shows `udid` with the real client, and says the number of the helper's process.
@@ -420,7 +430,8 @@ mod unix {
 
     fn a_finger_comes_up_before_the_helper_goes() {
         let mut oso = Oso::new();
-        let log = Path::new(env!("CARGO_TARGET_TMPDIR")).join("touched");
+        let log =
+            Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("touched-{}", std::process::id()));
         let comes_to = |whole: &str| {
             let until = Instant::now() + PATIENCE;
             while std::fs::read_to_string(&log).unwrap_or_default() != whole {
@@ -442,12 +453,14 @@ mod unix {
             drop(live);
             comes_to("Down 7\nUp 7\n");
         }
+        std::fs::remove_file(&log).unwrap();
     }
 
     /// oso is killed with the finger down, and more moves wait than the device takes in the time
     /// the helper has left. What would begin after them never does.
     fn a_finger_comes_up_when_oso_is_killed_however_much_waits() {
-        let log = Path::new(env!("CARGO_TARGET_TMPDIR")).join("killed");
+        let log =
+            Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("killed-{}", std::process::id()));
         for more in [false, true] {
             let _ = std::fs::remove_file(&log);
             let (mut child, oso) = alone(&format!("{TOUCHED}{}", log.display()));
@@ -477,5 +490,6 @@ mod unix {
             assert!(touched.ends_with(&format!("\nUp {MOVES}\n")), "{touched}");
             assert!(!touched.contains("Home") && !touched.contains("Down 7"));
         }
+        std::fs::remove_file(&log).unwrap();
     }
 }
