@@ -2551,7 +2551,7 @@ env = ["DATABASE_URL"]                # variables of your shell that its program
 real-types = true                     # LLDB looks for the real type of values
 ```
 
-- **`lldb-dap`**, **`dlv`** and **`debugpy`** must lie outside the project. If oso cannot take the one it needs, nothing starts, and oso takes no other instead. Of `lldb-dap` only the one of Apple's tools was tried with oso, of `dlv` 1.28.0 and of `debugpy` 1.8.23.
+- **`lldb-dap`**, **`dlv`** and **`debugpy`** must lie outside the project. If oso cannot take the one it needs, nothing starts, and oso takes no other instead. Of `lldb-dap` only the one of Apple's tools was tried with oso, of `dlv` 1.28.0 and of `debugpy` 1.8.23, with programs of Python 3.14.6 and 3.15.2.
 - **`env`** takes names, not values. Code in the project can read them, also what an agent wrote there. The output says which ones the program got. `PATH`, `LD_…` and `DYLD_…` are not passed. With a Python program its debugger gets them too, so a `PYTHONPATH` counts for both.
 - **`real-types`** can leave the program hanging once you open another thread's variables. Without it a value shows as the type that the code declares.
 
