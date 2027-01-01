@@ -97,6 +97,9 @@ sends its output with the person's next message** (the author). It is the same f
   - A queued message refuses a restart, so its outputs are not lost.
   - An output whose session does not come back is lost, and the new oso says so.
 
+- **A run of a project's build or tests goes the same way** once the person hands it to the session ([ADR 0361](0361-running-builds-and-tests.md),
+  step 12; the author, 2027-01-01): it has a row here, and the rules above hold for it. Its row has `run` for the `!`, and shows the first lines of what goes.
+
 ### 5. What an agent can learn beside the message
 
 - **Nothing through the agent channel.** The conversation, the composer and a command's buffer are withheld from every agent, that

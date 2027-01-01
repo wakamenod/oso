@@ -219,7 +219,7 @@ fn column(place: &RunPlace) -> VisitColumn {
 
 /// What the run whose output is `text` said of `place`, on one line; nothing once that text is
 /// gone.
-fn said(text: &Rope, place: &RunPlace) -> String {
+pub(super) fn said(text: &Rope, place: &RunPlace) -> String {
     let Some(range) = place.range.clone().filter(|range| range.end <= text.len()) else {
         return String::new();
     };

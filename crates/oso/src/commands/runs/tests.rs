@@ -124,6 +124,24 @@ fn the_other_commands_ask_the_host() {
     }
 }
 
+/// The command that reads the session does nothing of its own: only its prompt gives it an answer.
+#[test]
+fn a_run_is_sent_by_its_key_and_not_from_the_minibuffer() {
+    let mut editor = editor("text");
+    let buffer = editor.window().buffer();
+    for (args, whole) in [(Args::NONE, false), (Args::numeric(4), true)] {
+        assert_eq!(run(&mut editor, "run-send", args).0, Ok(()));
+        let asked = RunRequest::Send { buffer, whole };
+        assert_eq!(editor.take_run_requests(), [asked]);
+    }
+    assert!(run(&mut editor, SEND_TO, Args::NONE).0.is_err());
+    editor.ask("Sure?", REPLACE).unwrap();
+    for name in ["run-send", SEND_TO] {
+        assert!(run(&mut editor, name, Args::NONE).0.is_err(), "{name}");
+    }
+    assert!(editor.take_run_requests().is_empty());
+}
+
 #[test]
 fn the_prompt_names_the_root_and_offers_the_last_command_but_no_secret_one() {
     let mut editor = editor("text");

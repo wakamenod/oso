@@ -21,6 +21,7 @@ pub const RUN: &[(&str, &str)] = &[
     ("p", "compilation-previous-error"),
     ("RET", "compile-goto-error"),
     ("o", "run-toggle-output"),
+    ("m", "run-send"),
     ("g", "recompile"),
     ("C-c C-k", "kill-compilation"),
     ("q", "quit-window"),

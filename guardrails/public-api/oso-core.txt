@@ -4386,6 +4386,10 @@ pub oso_core::editor::RunRequest::OnSave::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::RunRequest::OnSave::on: bool
 pub oso_core::editor::RunRequest::Pick(alloc::string::String)
 pub oso_core::editor::RunRequest::Replace
+pub oso_core::editor::RunRequest::Send
+pub oso_core::editor::RunRequest::Send::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::RunRequest::Send::whole: bool
+pub oso_core::editor::RunRequest::SendTo(alloc::string::String)
 pub oso_core::editor::RunRequest::Show
 pub oso_core::editor::RunRequest::Show::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::RunRequest::Step

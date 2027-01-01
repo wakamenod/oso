@@ -42,7 +42,7 @@ native_drafts[]: hidden id item name point
 # native_outputs and native_outputs_held, with no bump: they guard no security property, as a command's
 # output is withheld on both sides, one that may hold a secret is never carried, and only a reader that
 # said `native_outputs` in its hello is sent them (ADR 0374).
-native_outputs[]: id item lengths millis more well
+native_outputs[]: id item lengths millis more run well
 # `driver` came with no bump (ADR 0341, step 4): Claude's sessions name none, and no build names
 # another before a release that leaves alone one it does not know.
 native_resumes[]: driver effort id mode model remote

@@ -77,6 +77,7 @@ pub(super) mod read;
 mod recipe_at;
 pub(super) mod results;
 mod ruby;
+mod send;
 mod shown;
 mod swift;
 mod test_command;
@@ -135,6 +136,7 @@ pub(super) struct Runs {
     /// Which of the commands that ran were rows of the project's files.
     ran: Ran,
     testing: Testing,
+    sending: send::Sending,
     /// The test that the cursor was at last in the view of those that failed.
     at_failure: Option<AtFailure>,
 }
@@ -257,6 +259,8 @@ impl App {
                 RunRequest::List { buffer } => self.list_errors(buffer),
                 RunRequest::Listed => self.go_to_listed(),
                 RunRequest::Pick(picked) => self.run_file_picked(&picked),
+                RunRequest::Send { buffer, whole } => self.ask_send(buffer, whole),
+                RunRequest::SendTo(session) => self.send_picked(&session),
                 RunRequest::Show { buffer } => match self.last_run(buffer) {
                     Some(run) => self.show_run(run),
                     None => self.no_run(),
@@ -271,7 +275,15 @@ impl App {
             }
             self.request_redraw();
         }
-        // `n`, or `C-g`, closed the question with no answer.
+        self.drop_run_prompts(answered);
+        self.step_held();
+        self.follow_failure();
+    }
+
+    /// Lets go of what waited for a question or a prompt that closed with no answer; the question about another
+    /// run was `answered` if so.
+    fn drop_run_prompts(&mut self, answered: bool) {
+        // `n`, or `C-g`.
         if !answered
             && let Some((_, question)) = &self.runs.waiting
             && !self.is_open(*question)
@@ -279,8 +291,7 @@ impl App {
             self.runs.waiting = None;
         }
         self.drop_test_command();
-        self.step_held();
-        self.follow_failure();
+        self.drop_send();
     }
 
     /// The buffer of the run that goes on for `root`, and what is kept of it.
@@ -460,7 +471,8 @@ impl App {
             text.text.push_str(said);
             text.text.push('\n');
         }
-        text.text.push_str(&async_end_line(end));
+        let line = async_end_line(end);
+        text.text.push_str(&line);
         self.editor.append_run_text(run.buffer, text);
         self.editor.run_told(run.buffer, SystemTime::now());
         let failed = match end {
@@ -478,6 +490,7 @@ impl App {
         });
         self.editor.set_run_state(run.buffer, state);
         let passed = matches!(end, End::Code(0)) && !no_good;
+        self.note_ended(run.buffer, (end, passed), of.started.elapsed(), line);
         let not_debugged = (of.asked.debug)
             .and_then(|start| self.debug_build_ended(start, passed.then_some(built)).err());
         // A buffer the person killed ends its run, and what was to follow it.

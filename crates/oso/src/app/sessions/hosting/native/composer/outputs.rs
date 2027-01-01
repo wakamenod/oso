@@ -34,6 +34,13 @@ pub(super) struct Waiting {
     stands: Goes,
 }
 
+impl Waiting {
+    /// Whether it goes.
+    pub(super) fn stands(&self) -> Goes {
+        self.stands
+    }
+}
+
 impl Commands {
     /// Command `number` ended, and `output` is what goes of it to `driver`'s session. Whether it does now.
     pub(super) fn output_waits(&mut self, number: u64, output: &Output, driver: Driver) -> Goes {

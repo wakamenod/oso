@@ -628,6 +628,7 @@ mod doing;
 mod follow;
 // Hosts run on macOS only for now (ADR 0312, step 8).
 mod front;
+mod handed_run;
 #[cfg(target_os = "macos")]
 mod hosted;
 #[cfg(target_os = "macos")]

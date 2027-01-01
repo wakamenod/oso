@@ -24,6 +24,7 @@
 //! - Which window carries it, and going there and back, is `windows`'.
 
 mod composed;
+mod handed;
 mod held;
 mod hidden;
 mod outputs;
@@ -41,6 +42,7 @@ pub(in crate::app) use placeholder::Placeholder;
 use references::Stood;
 pub(in crate::app) use says::Says;
 pub(super) use says::run_of;
+pub(in crate::app) use shell::Handed;
 pub(in crate::app) use steering::Way;
 pub(super) use steering::next_turn_comes;
 

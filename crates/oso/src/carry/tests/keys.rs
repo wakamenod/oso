@@ -456,6 +456,7 @@ fn add_native_output(state: &mut Value) {
     let output = native_outputs::CarriedOutput {
         id: SESSION.to_owned(),
         command: "ls".to_owned(),
+        run: true,
         said: "done".to_owned(),
         well: true,
         millis: 3,

@@ -23,7 +23,8 @@ pub(super) use conversations::conversations;
 #[cfg(unix)]
 pub(crate) use hosting::NameAsked;
 pub(super) use hosting::{
-    CarriedNative, Hosting, NativeSessions, Placeholder, RequestWaits, Says, with_transcripts_shown,
+    CarriedNative, Handed, Hosting, NativeSessions, Placeholder, RequestWaits, Says,
+    with_transcripts_shown,
 };
 pub(crate) use hosting::{Probed, PromptHistoryEvent, RemoteLooked, VisitDone};
 #[cfg(unix)]

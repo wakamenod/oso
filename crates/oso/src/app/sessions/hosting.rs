@@ -59,7 +59,7 @@ pub(in crate::app) use moving::{Moves, Moving};
 #[cfg(unix)]
 pub(crate) use native::NameAsked;
 pub(in crate::app) use native::{
-    CarriedNative, NativeSessions, Placeholder, RequestWaits, Says, with_transcripts_shown,
+    CarriedNative, Handed, NativeSessions, Placeholder, RequestWaits, Says, with_transcripts_shown,
 };
 pub(crate) use native::{Looked as RemoteLooked, Probed, PromptHistoryEvent, VisitDone};
 pub(in crate::app::sessions) use unsent::Briefs;
