@@ -73,7 +73,7 @@ impl Editor {
     /// [`Editor::notice_said`] gave it: its while is over.
     pub fn notice_over(&mut self, count: u64) {
         if self.notice_said() == Some(count) {
-            self.echo.line = None;
+            self.drop_shown_echo();
         }
     }
 
@@ -103,7 +103,7 @@ impl Editor {
 
     /// Which line of the echo area its line is, while that was said as `said`.
     fn said_as(&self, said: Said) -> Option<u64> {
-        let echo = self.echo.line.as_ref()?;
+        let echo = self.shown_echo()?;
         (self.echo_line_said(self.echo_text()) == Some(said)).then_some(echo.count)
     }
 }

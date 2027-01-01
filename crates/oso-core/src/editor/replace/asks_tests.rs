@@ -34,8 +34,12 @@ fn the_line_asks_until_a_message_the_keys_or_the_rest_take_it() {
     assert!(asks(&editor));
     answer(&mut editor, Replace);
     assert!(asks(&editor), "the next match");
+    editor.message("Saved elsewhere");
+    assert!(asks(&editor), "news waits for the answers");
+    editor.begin_command();
     editor.message("Query replacing foo with baz:");
-    assert!(!asks(&editor), "a message has the row");
+    editor.end_command();
+    assert!(!asks(&editor), "a command's message has the row");
     editor.set_toasts(true);
     assert!(asks(&editor), "the search card keeps its line");
     answer(&mut editor, Help);

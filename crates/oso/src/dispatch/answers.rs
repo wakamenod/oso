@@ -58,6 +58,14 @@ impl Dispatcher {
         self.presses.repeats = repeats;
     }
 
+    /// Runs `work` with what it runs taken as no input of the person's: it lets no mark go.
+    pub(crate) fn not_as_input<R>(&mut self, work: impl FnOnce(&mut Self) -> R) -> R {
+        let outer = std::mem::replace(&mut self.not_input, true);
+        let out = work(self);
+        self.not_input = outer;
+        out
+    }
+
     /// Runs `run`, which handles input held until now.
     pub(super) fn as_held(
         &mut self,

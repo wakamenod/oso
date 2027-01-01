@@ -15,11 +15,14 @@
 //! the person looks there (ADR 0072). The echo area keeps its text until the next key. What was echoed around such a buffer,
 //! or a file not yet judged, goes when the window moves on. A file judged ordinary keeps
 //! it until the next key, as no text of it had arrived. What arrives behind keys in
-//! progress waits for them to end, since they show in its place.
+//! progress waits for them to end, since they show in its place. So does news while oso reads
+//! keys with words of its own there, such as a jump's (`behind`).
 
 use super::follow::Selected;
 use super::{Editor, Isearch};
 use crate::buffer::{BufferId, Replacement};
+
+mod behind;
 
 /// The name of the internal buffer that keeps every message.
 pub(crate) const MESSAGES: &str = "*Messages*";
@@ -88,6 +91,12 @@ pub(super) struct Echo {
 #[derive(Default)]
 pub(super) struct EchoArea {
     pub(super) line: Option<Echo>,
+    /// News that waits until oso reads no keys with words of its own (`behind`).
+    pub(super) news: Option<Echo>,
+    /// The letters of a page's or a device's hints are read.
+    letters: bool,
+    /// An input of the person's is being handled, so what is said answers it.
+    answers: bool,
     count: u64,
 }
 
@@ -288,7 +297,8 @@ impl Editor {
     /// [`Editor::echo`]'s rule, the echo `withheld` from the socket whatever it is around,
     /// `said` the kind of line it is.
     pub(super) fn echo_alone(&mut self, text: String, withheld: bool, said: Said) {
-        let waiting = !self.keys_in_progress.is_empty() && self.echo.line.is_some();
+        let keys = !self.keys_in_progress.is_empty() && self.shown_echo().is_some();
+        let waiting = keys || self.news_is_shown();
         if !waiting && self.command_left_secret != Some(true) {
             self.set_echo_as(text, withheld, said);
         }
@@ -320,7 +330,7 @@ impl Editor {
     /// Whether the echo area's line was said by a command that got a passphrase, so the
     /// control socket leaves it out (ADR 0072).
     pub fn echo_withheld(&self) -> bool {
-        self.echo.line.as_ref().is_some_and(|echo| echo.withheld)
+        self.shown_echo().is_some_and(|echo| echo.withheld)
     }
 
     /// Shows `echo` in the echo area, or in the innermost prompt if a command run there said
@@ -331,7 +341,7 @@ impl Editor {
         } else {
             self.echo.count += 1;
             let count = self.echo.count;
-            self.echo.line = Some(Echo { count, ..echo });
+            self.take_echo(Echo { count, ..echo });
         }
     }
 
@@ -348,26 +358,9 @@ impl Editor {
         (text, withheld): (String, bool),
         said: Said,
     ) {
-        let quiet = self
-            .echo
-            .line
-            .as_ref()
-            .is_none_or(|echo| echo.text == before);
+        let quiet = self.shown_echo().is_none_or(|echo| echo.text == before);
         if quiet && self.keys_in_progress.is_empty() && self.prompts.is_empty() {
             self.echo_alone(text, withheld, said);
-        }
-    }
-
-    /// Empties the echo area if it still says `text`, for what said it was only until something
-    /// ended, as anything said since is news.
-    pub fn clear_echo_saying(&mut self, text: &str) {
-        if self
-            .echo
-            .line
-            .as_ref()
-            .is_some_and(|echo| echo.text == text)
-        {
-            self.echo.line = None;
         }
     }
 
@@ -376,7 +369,7 @@ impl Editor {
     /// been seen, so it stays for when they end.
     pub fn clear_echo(&mut self) {
         if self.keys_in_progress.is_empty() {
-            self.echo.line = None;
+            self.drop_shown_echo();
         }
         self.clear_prompt_message();
     }
@@ -385,8 +378,8 @@ impl Editor {
     /// secrets goes, and does not come back with the next such buffer, and a command
     /// running then has left it.
     pub(super) fn window_moves_on(&mut self) {
-        if (self.echo.line.as_ref()).is_some_and(|echo| echo.goes_with_the_window) {
-            self.echo.line = None;
+        for line in [&mut self.echo.line, &mut self.echo.news] {
+            line.take_if(|echo| echo.goes_with_the_window);
         }
         if self.command_left_secret.is_some() && self.shows_secret() {
             self.command_left_secret = Some(true);
@@ -457,17 +450,17 @@ impl Editor {
                 .is_some_and(crate::jump::Jump::around_secret)
     }
 
-    /// What the echo area shows.
     /// Whether the echo area shows keys in progress: a prefix key or argument being typed.
     pub fn shows_keys_in_progress(&self) -> bool {
         !self.keys_in_progress.is_empty()
     }
 
+    /// What the echo area shows.
     pub(super) fn echo_text(&self) -> &str {
         if !self.keys_in_progress.is_empty() {
             return &self.keys_in_progress;
         }
-        self.echo.line.as_ref().map_or("", |echo| &echo.text)
+        self.shown_echo().map_or("", |echo| &echo.text)
     }
 
     /// Whether `line`, what the echo row says, is a message that says something failed
@@ -481,7 +474,7 @@ impl Editor {
     /// [`Editor::echo_line_is_message`] says.
     pub(super) fn echo_line_said(&self, line: &str) -> Option<Said> {
         (self.echo_line_is_message(line))
-            .then(|| self.echo.line.as_ref().map(|echo| echo.said))
+            .then(|| self.shown_echo().map(|echo| echo.said))
             .flatten()
     }
 
@@ -490,14 +483,17 @@ impl Editor {
     pub(super) fn echo_line_is_message(&self, line: &str) -> bool {
         !line.is_empty()
             && self.keys_in_progress.is_empty()
-            && (self.echo.line.as_ref())
+            && self
+                .shown_echo()
                 .is_some_and(|echo| echo.text == line && echo.said != Said::Tell)
     }
 
     /// Whether the echo line is a message said as a tell, [`Editor::echo_as_tell`].
     pub(super) fn echo_said_as_tell(&self) -> bool {
         self.keys_in_progress.is_empty()
-            && (self.echo.line.as_ref()).is_some_and(|echo| echo.said == Said::Tell)
+            && self
+                .shown_echo()
+                .is_some_and(|echo| echo.said == Said::Tell)
     }
 
     /// The internal buffer that keeps every message, one per row, oldest first, as the

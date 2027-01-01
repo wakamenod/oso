@@ -6027,7 +6027,6 @@ impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::around_secret(&self) -> bool
 pub fn oso_core::editor::Editor::begin_command(&mut self)
 pub fn oso_core::editor::Editor::clear_echo(&mut self)
-pub fn oso_core::editor::Editor::clear_echo_saying(&mut self, &str)
 pub fn oso_core::editor::Editor::echo(&mut self, impl core::convert::Into<alloc::string::String>)
 pub fn oso_core::editor::Editor::echo_as_tell(&mut self, impl core::convert::Into<alloc::string::String>)
 pub fn oso_core::editor::Editor::echo_as_withheld_tell(&mut self, impl core::convert::Into<alloc::string::String>)
@@ -6209,6 +6208,10 @@ impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::choose_sql_dialect(&mut self, oso_core::buffer::BufferId, core::option::Option<oso_core::buffer::SqlDialect>) -> bool
 pub fn oso_core::editor::Editor::set_sql_dialects(&mut self, oso_core::buffer::SqlDialects)
 pub fn oso_core::editor::Editor::sql_dialect(&self, &oso_core::buffer::Buffer) -> core::option::Option<oso_core::buffer::SqlDialect>
+impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::clear_echo_saying(&mut self, &str)
+pub fn oso_core::editor::Editor::set_answers_input(&mut self, bool) -> bool
+pub fn oso_core::editor::Editor::set_reads_letters(&mut self, bool)
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::click_point(&mut self, oso_core::window::WindowId, u32, u32) -> bool
 pub fn oso_core::editor::Editor::drag_point(&mut self, oso_core::window::WindowId, u32, u32) -> bool
@@ -7309,7 +7312,7 @@ impl core::default::Default for oso_core::editor::JumpCells
 pub fn oso_core::editor::JumpCells::default() -> oso_core::editor::JumpCells
 impl core::fmt::Debug for oso_core::editor::JumpCells
 pub fn oso_core::editor::JumpCells::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub struct oso_core::editor::KeptEcho(_)
+pub struct oso_core::editor::KeptEcho(_, _)
 impl core::fmt::Debug for oso_core::editor::KeptEcho
 pub fn oso_core::editor::KeptEcho::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct oso_core::editor::KnownPreviews
