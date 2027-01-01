@@ -1837,6 +1837,15 @@ By oso's own rules, as `dune format` writes ([ADR 0378](adr/0378-ocaml.md)):
 - Strings that start with `"\|` or `"\>`, one a line, stand under the first of them, and so does a `)` below them.
 - A line inside a string keeps its indentation.
 
+## Indentation in SCSS
+
+By oso's own rules ([ADR 0386](adr/0386-scss.md)):
+
+- A line in brackets, those of a map among them, goes one level, two columns, in from the line that opened the innermost one; a closer goes back to that line.
+- A value or an at-rule's head that goes on past its line goes one level in from the line it starts on, and so does the value of a map's key that ends its line.
+- The lines of a list of selectors stand together.
+- A line inside a string keeps its indentation, and one inside a comment follows the comment's.
+
 ## Indentation in opam's files
 
 By oso's own rules ([ADR 0378](adr/0378-ocaml.md)):

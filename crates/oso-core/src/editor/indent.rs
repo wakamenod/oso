@@ -131,6 +131,7 @@ fn reindenting(buffer: &Buffer) -> Option<Rules> {
         Mode::Rust
             | Mode::Toml
             | Mode::Css
+            | Mode::Scss
             | Mode::Json
             | Mode::Html
             | Mode::Vue
