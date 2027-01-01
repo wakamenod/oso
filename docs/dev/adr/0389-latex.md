@@ -1,6 +1,6 @@
 # 0389. LaTeX's colours, outline and indentation
 
-- Status: Accepted (the author, 2027-01-01). Step 1 is built.
+- Status: Accepted (the author, 2027-01-01 and 2027-01-02). Steps 1 and 2 are built.
 - Date: 2027-01-01
 
 ## Context
@@ -28,15 +28,33 @@
 ### Steps
 
 1. Colours, outline, fences and the icon.
-2. Indentation: two columns a level in an environment, and none in `document` (the author, 2027-01-01). Until then `RET` keeps the column of the line above.
+2. Indentation: two columns a level in an environment, and none in `document` (the author, 2027-01-01).
+
+### Indentation, as built
+
+LaTeX's authors indent by habit, as no formatter is usual, and a save may reindent a whole file. So the rules move a line only where what the file itself does leaves no doubt (`oso_core::indent::latex`):
+
+- **An environment adds one level,** and its `\end` goes back to the line of its `\begin`. Text outside every environment stays where it is written, and what `document` holds is such text (the author, 2027-01-01 and 2027-01-02).
+- **An environment whose first line stands flush with its `\begin` keeps its lines flush** (the author, 2027-01-01). The first line is the first that is neither blank nor a comment, whatever it starts with: an `\item` and a `\label` are one.
+- **A line deeper than the first one stays as much deeper** (the author, 2027-01-02), so that a drawing and a command's arguments keep their shape. An `\item` stands with the first line. The cost: `TAB` does not pull back a line that stands too deep.
+- **These stay as they are written** (the author, 2027-01-01): text as it stands with the line of its `\end`, as blanks there are text; lines in math over several lines; lines in braces or a `[` at a line's end that an earlier line left open; and an
+  `\end` with no `\begin`. A new line there goes where the line before is.
+- **A save leaves `.sty` and `.cls` files alone** (the author, 2027-01-01): they are program code laid out by hand, and a save would have moved three of four lines of LaTeX's own. `TAB`, `RET` and `C-M-\` indent there. `.tex` and `.ltx` files are reindented.
+- **A second save moves nothing.** A test holds that for random files of these lines.
+- **A pass starts at a sectioning command at column 0,** or at the text's start, as a save does. One that starts at a section first reads the text before it from the start, up to 64 KB, by the same rules. So `TAB` and `RET` put a line where a save does: they know
+  what the document defined, what is open, and whether the section is but text as it stands. At a section past those 64 KB they know only what was defined within them. There a `\section` at column 0 in text as it stands is taken for a section: the lines after it still
+  stay, as text outside every environment does, but one after a `\begin` in that text may move by `TAB`. A save does not move it.
+- **Environments of text as it stands that a file defines itself** by `listings`, `fancyvrb`, `minted` or `tcolorbox` are known from there on, up to 32 in a file, in the colours too; by `TAB` and `RET` past 64 KB, if they are defined within the first 64 KB. One past that number is read as ordinary text, and a save may move its lines.
 
 ## Consequences
 
 - **Tried on public code,** 1,066 files and 8.4 MB of the textbook OpenLogic, LaTeX's own sources and Awesome-CV, none of them in the repository: no file ends inside a formula or a title. Of 21,467 blank lines 15 cut a formula short; 13 of them stand in
   diagrams within formulas, where the drawing's package allows them.
-- The reader knows the environments of math and of text as it stands by name, so one that a document defines is read as ordinary text.
-- `oso_core::latex`, `Language::Latex`, `DefunKind::Section` and `Icon::Latex` join the public API, and `latex` the layer of `cabal` in `guardrails/layers.txt`.
+- **Reindenting the same files,** the `.tex` ones: it moves 2.0 % of the 71,631 lines of OpenLogic, 7.2 % of Awesome-CV's 1,452 and 0.6 % of the 93,691 of LaTeX's own, and none a second time. With a level in every environment it would be 39.6 %, 43.5 % and 59.4 %, roughly
+  counted.
+- The reader knows the environments of math by name, so one that a document defines is read as ordinary text, and so is one of text as it stands that it defines through a macro of its own.
+- `oso_core::latex`, `oso_core::indent::latex`, `Language::Latex`, `DefunKind::Section` and `Icon::Latex` join the public API, and `latex` the layer of `cabal` in `guardrails/layers.txt`.
 
 ## Alternatives considered
 
-- **`codebook-tree-sitter-latex`:** above. A tree of the whole document, for about ten times the size of any other grammar oso has.
+- **`codebook-tree-sitter-latex`:** above. A tree of the whole document, for about 6 MB in the program.

@@ -11,7 +11,7 @@ use super::Token::*;
 use super::*;
 use crate::test_time::costs_its_length;
 
-/// Each piece of `text` with what it is.
+/// Each piece of `text`, but braces, with what it is.
 fn pieces(text: &str) -> Vec<(&str, Token)> {
     let mut state = State::default();
     let mut out = Vec::new();
@@ -23,6 +23,7 @@ fn pieces(text: &str) -> Vec<(&str, Token)> {
             out.push((&line[range], token));
         });
     }
+    out.retain(|(_, token)| !matches!(token, Open | Close));
     out
 }
 
@@ -152,6 +153,36 @@ fn packages_and_their_names() {
             ("\\x", Command),
         ]
     );
+}
+
+/// An environment of text as it stands that the document defines is one from there on.
+#[test]
+fn a_document_may_define_text_as_it_stands() {
+    let text = "\\begin{rust}\n$\n\\end{rust}\n\n\\lstnewenvironment{rust}[1][]{\\lstset{#1}}{}\n\\newminted{python}{x}\n\\newminted[c]{cpp}{}\n\\begin{rust}\n$%\n\\end{rust}\n\\begin{pythoncode}\n\\x\n\\end{pythoncode}\n\\begin{c}\n{\n\\end{c}\n";
+    let found: Vec<_> = (pieces(text).into_iter())
+        .filter(|(_, token)| matches!(token, Verbatim | Math))
+        .collect();
+    assert_eq!(
+        found,
+        [
+            ("$", Math),
+            ("$%", Verbatim),
+            ("\\x", Verbatim),
+            ("{", Verbatim)
+        ]
+    );
+}
+
+/// So are 32 of them; a further one is ordinary text.
+#[test]
+fn a_document_may_define_32_of_them() {
+    let names: String = (0..33)
+        .map(|at| format!("\\lstnewenvironment{{e{at}}}{{}}{{}}\n"))
+        .collect();
+    for (at, found) in [(0, Verbatim), (31, Verbatim), (32, Command)] {
+        let text = format!("{names}\\begin{{e{at}}}\n\\x\n");
+        assert_eq!(pieces(&text).last(), Some(&("\\x", found)), "{at}");
+    }
 }
 
 /// The braces that math stands in end it, as where a macro holds half of it.

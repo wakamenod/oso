@@ -27,6 +27,7 @@ mod haskell;
 mod java;
 mod just;
 mod kotlin;
+mod latex;
 mod literate;
 mod makefile;
 mod markdown;
@@ -416,6 +417,12 @@ pub fn graphql(
     pass::answers::<braces::Rules<braces::Graphql>>(rope, settings, lines, budget)
 }
 
+/// The answers for `lines` of a LaTeX file, as [`rust`] (ADR 0389): what an environment holds one level in from its
+/// `\begin`, or flush with it as its first line is, and nothing in `document`; text as it stands and math are kept.
+pub fn latex(rope: &Rope, settings: Settings, lines: &[Line], budget: &mut Budget) -> Vec<Answer> {
+    pass::answers::<latex::Latex>(rope, settings, lines, budget)
+}
+
 /// The answers of a Dockerfile's rules for `lines`, as [`rust`] (ADR 0349): an instruction at
 /// column 0, the first line it goes on over one level in and each new one after it as the line
 /// before; an existing one moves only from column 0, and a heredoc's text is kept.
@@ -531,6 +538,8 @@ mod graphql_tests;
 #[cfg(test)]
 mod hcl_tests;
 #[cfg(test)]
+mod latex_tests;
+#[cfg(test)]
 mod nesting_tests;
 #[cfg(test)]
 mod ocaml_tests;
@@ -555,6 +564,7 @@ mod xml_tests;
 pub(crate) use bash::starts_with_closing_word as bash_starts_with_closing_word;
 pub(crate) use blade::starts_with_closing_word as blade_starts_with_closing_word;
 pub(crate) use just::Place as JustPlace;
+pub(crate) use latex::starts_with_end as latex_starts_with_end;
 pub(crate) use makefile::{
     MakeLine, MakePlace, is_rule as is_make_rule, places as makefile_places,
     untabbed as untabbed_recipe_lines,

@@ -134,6 +134,7 @@ fn reindenting(buffer: &Buffer) -> Option<Rules> {
             | Mode::Scss
             | Mode::Terraform
             | Mode::Graphql
+            | Mode::Latex
             | Mode::Json
             | Mode::Html
             | Mode::Vue
@@ -180,7 +181,8 @@ fn org_rules(buffer: &Buffer) -> Option<Rules> {
 /// reindents it; in Python with `else`, `case` or their kin (ADR 0347); in SQL
 /// with a clause's word such as `FROM`, or a block's (ADR 0348);
 /// in OCaml with `|`, `end`, `in` or their kin (ADR 0378);
-/// in Blade with an `@endif`, an `@else` or their kin (ADR 0372).
+/// in Blade with an `@endif`, an `@else` or their kin (ADR 0372);
+/// in LaTeX with an `\end{` (ADR 0389).
 fn closing_words(mode: Mode) -> Option<fn(&[u8]) -> bool> {
     match mode {
         Mode::Ruby => Some(indent::ruby_starts_with_closing_word),
@@ -189,6 +191,7 @@ fn closing_words(mode: Mode) -> Option<fn(&[u8]) -> bool> {
         Mode::Sql => Some(indent::sql_starts_with_closing_word),
         Mode::Ocaml => Some(indent::ocaml_starts_with_closing_word),
         Mode::Blade => Some(indent::blade_starts_with_closing_word),
+        Mode::Latex => Some(indent::latex_starts_with_end),
         _ => None,
     }
 }
@@ -546,6 +549,8 @@ mod java_tests;
 mod kotlin_tests;
 #[cfg(test)]
 mod languages_tests;
+#[cfg(test)]
+mod latex_tests;
 #[cfg(test)]
 mod objc_tests;
 #[cfg(test)]

@@ -495,9 +495,10 @@ indent = true      # only the lines edited since the file was read or saved
 # indent = false   # nothing (the default)
 ```
 
-It works in the modes `TAB` reindents in (Rust, TOML, CSS, SCSS, Terraform, GraphQL, JSON, HTML, XML, JavaScript, TypeScript,
+It works in the modes `TAB` reindents in (Rust, TOML, CSS, SCSS, Terraform, GraphQL, LaTeX, JSON, HTML, XML, JavaScript, TypeScript,
 Go, Ruby, C, C++, Dart, Swift, Java, Kotlin, Groovy, Objective-C, Vue, PHP, Blade, SQL and shell scripts), never in Markdown, YAML or plain text. Lines inside a string
-or a heredoc stay as they are, and so does a blank line with the cursor on it. In a PHP file the HTML around the PHP stays too. It reindents first,
+or a heredoc stay as they are, and so does a blank line with the cursor on it. In a PHP file the HTML around the PHP stays too, and a
+LaTeX package or class (`.sty`, `.cls`) stays whole. It reindents first,
 then cleans whitespace, and one `C-z` puts back both (in a file past 256 KB, where the cleanup
 waits, an edit made while it waits keeps them apart). An `.editorconfig`'s `indent_style` and
 `indent_size` apply. `C-x C-w` reindents by the mode the buffer had before it. In a file past
@@ -909,6 +910,16 @@ queries, and `M-g i` lists the definitions. `M-;` writes `#`. `TAB` and `RET` in
 
 A LaTeX file (`.tex`, `.sty`, `.cls`, `.ltx`) has colours for commands, environments, math, comments, and text as it stands, as in `verbatim` and `\verb|…|`.
 `M-g i` lists the parts, chapters and sections by their titles. `M-;` writes `%`. A formula being typed colours its own paragraph at most.
+
+`TAB` and `RET` indent what stands in an environment by two columns; text outside environments and in `document` stays where it is. An environment whose first line stands
+below its `\begin` with no blanks before it keeps its lines that way; a comment does not count as the first line. Formulas over several lines, text as it stands and what
+stands in braces over several lines stay as you wrote them. A line that stands deeper than its environment's first one stays as much deeper, so `TAB` does not pull back a line that stands too
+deep: take its blanks away yourself.
+
+With `indent = "all"` under `[save]`, the first save of a file that somebody else wrote can move many lines; the next one moves none. `indent = true` reindents only the lines you
+edited, and an `.editorconfig` with the file's own `indent_size` leaves more of them in place. A save never moves the lines of a `.sty` or a `.cls` file; `TAB` and `RET` indent there too.
+oso learns the environments of text as it stands that a file defines itself, as by `\lstnewenvironment`, up to 32 in a file. It reads those past that as ordinary text, so a save may move their lines.
+In a long file, `TAB` knows those defined in the first 64 KB, as in a preamble; a save knows them all.
 
 A `.scss` file has colours for its selectors, properties, variables (`$x`), mixins, functions and `#{…}`, and `M-g i` lists the mixins, the
 functions and the rules of the two outer levels. `M-;` writes `//`. `TAB` and `RET` indent by two columns; a value over several lines

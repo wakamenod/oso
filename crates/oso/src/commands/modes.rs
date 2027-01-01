@@ -1,6 +1,6 @@
 //! Commands that set a buffer's major mode, which names its language, and turn highlighting on
 //! and off for every buffer (ADR 0111). Of the modes of ADR 0138, Go, TypeScript, TSX and
-//! JavaScript have a grammar (ADR 0147); LaTeX and OCaml (ADR 0378) have none yet; PHP (ADR 0366) and Haskell (ADR 0375) have one; XML has a reader of its own (ADR 0362), and a Vue file's parts have their languages' (ADR 0367). HTML, CSS, JSON and YAML
+//! JavaScript have a grammar (ADR 0147); OCaml (ADR 0378) has none yet, and LaTeX a reader of its own (ADR 0389); PHP (ADR 0366) and Haskell (ADR 0375) have one; XML has a reader of its own (ADR 0362), and a Vue file's parts have their languages' (ADR 0367). HTML, CSS, JSON and YAML
 //! have theirs (ADR 0157), and C, C++, Ruby and Bash (ADR 0192), Dart (ADR 0343), Swift (ADR
 //! 0346), Python (ADR 0347), Java (ADR 0356), Kotlin (ADR 0359), Groovy (ADR 0363), Objective-C (ADR 0364), and Dockerfiles, Makefiles and Justfiles (ADR 0349).
 //!
@@ -289,7 +289,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "latex-mode",
-        doc: "Set the current buffer's major mode to LaTeX, that of `.tex`, `.sty`, `.cls` and `.ltx` files.\n\nCommands, environments, math, comments and verbatim text are coloured, and `M-g i` lists the sections. In a trusted project its language server follows it once the buffer is visited again or `lsp-start` runs.",
+        doc: "Set the current buffer's major mode to LaTeX, that of `.tex`, `.sty`, `.cls` and `.ltx` files.\n\nCommands, environments, math, comments and verbatim text are coloured, and `M-g i` lists the sections. `TAB` and `RET` indent what an environment holds by two columns. In a trusted project its language server follows it once the buffer is visited again or `lsp-start` runs.",
         args: ArgSpec::None,
         reach: Reach::Look,
         run: latex_mode,

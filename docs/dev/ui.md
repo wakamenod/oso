@@ -1854,6 +1854,16 @@ By oso's own rules, as Prettier writes ([ADR 0388](adr/0388-graphql.md)):
 - A line that starts with `|`, `&` or `@` goes one level in from what it adds to.
 - A description's lines keep their indentation.
 
+## Indentation in LaTeX
+
+By oso's own rules ([ADR 0389](adr/0389-latex.md)):
+
+- What an environment holds goes one level, two columns, in from its `\begin`, and the `\end` back to it. Text outside every environment stays where it is, and `document` counts as none.
+- An environment whose first line stands flush with its `\begin` keeps its lines flush. The first line is the first that is neither blank nor a comment.
+- A line deeper than the first one stays as much deeper; an `\item` stands with the first one.
+- Text as it stands with its `\end`, lines in a formula over several lines, and lines in braces or a `[` that an earlier line left open keep their indentation.
+- A save leaves `.sty` and `.cls` files alone; `TAB` and `RET` do not.
+
 ## Indentation in Terraform's files
 
 By oso's own rules, as `terraform fmt` writes ([ADR 0387](adr/0387-terraform.md)):

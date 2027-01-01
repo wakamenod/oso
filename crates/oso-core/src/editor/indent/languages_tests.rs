@@ -146,18 +146,13 @@ fn each_mode_has_its_default() {
         Mode::JavaScript,
         Mode::TypeScript,
         Mode::Tsx,
+        Mode::Latex,
     ] {
         assert_eq!(editor.mode_indent(mode), two(), "{mode:?}");
         assert_eq!(mode.default_indent(), two(), "{mode:?}");
     }
     assert_eq!(editor.mode_indent(Mode::Go), tab);
-    for mode in [
-        Mode::Rust,
-        Mode::Toml,
-        Mode::Markdown,
-        Mode::Latex,
-        Mode::Fundamental,
-    ] {
+    for mode in [Mode::Rust, Mode::Toml, Mode::Markdown, Mode::Fundamental] {
         assert_eq!(editor.mode_indent(mode), Settings::default(), "{mode:?}");
     }
 }

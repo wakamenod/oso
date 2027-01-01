@@ -46,6 +46,8 @@ impl Mode {
             Self::Dune => Settings::new(1, Style::Spaces, 8),
             // As opam's own packages have them (ADR 0378).
             Self::Opam => Settings::new(2, Style::Spaces, 8),
+            // The author's choice (ADR 0389).
+            Self::Latex => Settings::new(2, Style::Spaces, 8),
             // What `ocamlformat` writes (ADR 0378).
             Self::Ocaml | Self::Ocamllex | Self::Menhir => Settings::new(2, Style::Spaces, 8),
             // The author's usual style, Stroustrup at two spaces (ADR 0215).
@@ -59,7 +61,6 @@ impl Mode {
             | Self::Rust
             | Self::Markdown
             | Self::Toml
-            | Self::Latex
             | Self::Dotenv
             | Self::Swift
             | Self::Python
@@ -165,6 +166,7 @@ impl Mode {
             Self::Scss => Some(indent::scss),
             Self::Terraform => Some(indent::terraform),
             Self::Graphql => Some(indent::graphql),
+            Self::Latex => Some(indent::latex),
             Self::Json => Some(indent::json),
             Self::Html => Some(indent::html),
             // ADR 0366.
@@ -208,7 +210,7 @@ impl Mode {
             Self::Blade => Some(indent::blade),
             Self::Dockerfile => Some(indent::dockerfile),
             Self::Just => Some(indent::just),
-            // LaTeX, Emacs Lisp, Lua, `.cabal`, `.mll` and `.mly` files have no rules of their own yet: lines keep the one
+            // Emacs Lisp, Lua, `.cabal`, `.mll` and `.mly` files have no rules of their own yet: lines keep the one
             // before's, as Makefiles' do but for a recipe's TAB (ADR 0349), which the editor's commands keep and put back.
             Self::Fundamental
             | Self::Csv
@@ -218,7 +220,6 @@ impl Mode {
             | Self::GitCommit
             | Self::GitPrMessage
             | Self::ReviewMessage
-            | Self::Latex
             | Self::Dotenv
             | Self::Makefile
             | Self::EmacsLisp
