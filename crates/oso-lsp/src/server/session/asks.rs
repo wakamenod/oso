@@ -101,6 +101,8 @@ impl Session {
                 return Ok(());
             }
         };
+        // Typing on may go past the texts kept of a document before its answer comes (ADR 0379).
+        let asked_in = (ask.kind == AskKind::Resolve).then(|| text.clone());
         // The older of its kind for the document is moot.
         self.cancel_ask(run, (ask.document, ask.kind))?;
         self.reporter.log(format!(
@@ -108,6 +110,9 @@ impl Session {
             ask.kind.method(),
             run.next_id
         ));
+        if let Some(text) = asked_in {
+            run.resolving = Some((run.next_id, text));
+        }
         // What its edits are placed against (step 13).
         if matches!(
             ask.kind,
@@ -427,17 +432,20 @@ impl Session {
     /// ranges placed in the text the server has of the document.
     fn resolved(
         &mut self,
-        run: &Run,
+        run: &mut Run,
         (id, ask): (i64, Ask),
         result: &serde_json::Value,
         took: u128,
     ) {
+        let asked_in = run.resolving.take_if(|(asked, _)| *asked == id);
         let AskContext::Item { answer, index } = ask.context else {
             self.fail(ask, "a resolve names no item".to_owned());
             return;
         };
         // Placed against the text the resolve was asked in, which the server's ranges are of.
-        let Some(text) = self.documents.given_text(ask.document, ask.revision) else {
+        let asked_in = asked_in.as_ref().map(|(_, text)| text);
+        let Some(text) = asked_in.or_else(|| self.documents.given_text(ask.document, ask.revision))
+        else {
             self.fail(ask, "the text it was asked in is gone".to_owned());
             return;
         };

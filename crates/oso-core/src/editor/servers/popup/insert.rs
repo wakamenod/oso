@@ -13,6 +13,8 @@
 //! - An item that takes in the value it stands on goes in whole, at the primary cursor only
 //!   ([`super::value`]).
 //! - Its lines after the first go in with the indentation of where it goes ([`super::lines`]).
+//! - Its last `;` stays out where one is right after it already, at each cursor by itself. Not of the
+//!   person's own.
 //! - The closer after its last stop is one that typing it steps over (ADR 0218).
 
 use std::collections::BTreeMap;
@@ -113,10 +115,27 @@ impl Insert {
         let opener = (self.text.get(self.name().len()..)).and_then(|rest| rest.chars().next());
         next == Some('(') || (matches!(next, Some('<' | '{')) && opener == next)
     }
+
+    /// Whether its last character is a `;` that `next`, the text after it, starts with already. Not
+    /// of a `;;`, which is a sign of its own, nor of the person's own (ADR 0383).
+    pub(super) fn ended_by(&self, next: Option<char>) -> bool {
+        let before = self.text.strip_suffix(';').unwrap_or_default();
+        next == Some(';') && !self.own && !before.is_empty() && !before.ends_with(';')
+    }
+}
+
+/// `text` without its last character, a `;`, and its stops, none past its end.
+fn unended((mut text, mut stops): (String, Places)) -> (String, Places) {
+    text.pop();
+    for place in stops.iter_mut().flatten() {
+        place.end = place.end.min(text.len());
+        place.start = place.start.min(place.end);
+    }
+    (text, stops)
 }
 
 /// The character at `offset`.
-fn char_at(text: &Rope, offset: usize) -> Option<char> {
+pub(super) fn char_at(text: &Rope, offset: usize) -> Option<char> {
     text_of(text, offset..text.len().min(offset + 4))
         .chars()
         .next()
@@ -191,7 +210,8 @@ impl Editor {
         let item = popup.matched.selected_item()?;
         let insert = popup.inserts.get(item)?;
         let (window, buffer) = self.current();
-        let extra = popup.extras.get(item).is_some_and(Option::is_some);
+        let extra = (popup.extras.get(item).and_then(Option::as_ref))
+            .is_some_and(|(_, extra)| !extra.is_empty());
         let own = self.replaced(popup, item)?;
         let (new, fills) = self.going_in(insert, Part::Whole, &own);
         let ranges = own.ranges;
@@ -274,21 +294,31 @@ impl Editor {
         }
     }
 
-    /// The text of `insert` with its lines indented as where it goes, at each range of `own`, with its
-    /// stops: an index into the texts for each. One line, or all more than a bound, goes in as it is.
-    fn lines_at(&self, insert: &Insert, own: &Own) -> (Vec<(String, Places)>, Vec<Option<usize>>) {
+    /// The text of `insert` as it goes in at each range of `own`, with its stops: an index into the
+    /// texts for each, or none where it goes in as it is. Its lines are indented as where it goes, if
+    /// it has more than one and all are within a bound, and its last `;` stays out before another.
+    fn texts_at(&self, insert: &Insert, own: &Own) -> (Vec<(String, Places)>, Vec<Option<usize>>) {
         let ranges = &own.ranges[..];
         let bytes = insert.text.len().saturating_mul(ranges.len());
-        if insert.as_is || !insert.text.contains('\n') || bytes > INDENTED_BYTES_MAX {
-            return (Vec::new(), vec![None; ranges.len()]);
-        }
+        let lines = !insert.as_is && insert.text.contains('\n') && bytes <= INDENTED_BYTES_MAX;
+        let text = self.current().1.text();
         let mut texts = Vec::new();
         // Many cursors are often at one column.
-        let mut known: BTreeMap<usize, Option<usize>> = BTreeMap::new();
+        let mut known: BTreeMap<(usize, bool), Option<usize>> = BTreeMap::new();
         let at = (ranges.iter()).map(|range| {
-            let indentation = self.indentation_at(own.value.unwrap_or(range.start));
-            *known.entry(indentation.0).or_insert_with(|| {
-                texts.push(indented(&insert.text, &insert.stops, indentation)?);
+            let indentation = lines.then(|| self.indentation_at(own.value.unwrap_or(range.start)));
+            let column = indentation.as_ref().map_or(0, |(column, ..)| *column);
+            let ended = insert.ended_by(char_at(text, range.end));
+            *known.entry((column, ended)).or_insert_with(|| {
+                let lined = indentation
+                    .and_then(|indentation| indented(&insert.text, &insert.stops, indentation));
+                let made = if ended {
+                    let whole = || (insert.text.to_string(), insert.stops.to_vec());
+                    unended(lined.unwrap_or_else(whole))
+                } else {
+                    lined?
+                };
+                texts.push(made);
                 Some(texts.len() - 1)
             })
         });
@@ -306,7 +336,7 @@ impl Editor {
         let own = self.replaced(popup, item).ok_or(None)?;
         let (new, fills) = self.going_in(insert, part, &own);
         let (texts, at) = if new.len() == insert.text.len() {
-            self.lines_at(insert, &own)
+            self.texts_at(insert, &own)
         } else {
             (Vec::new(), vec![None; own.ranges.len()])
         };
@@ -420,6 +450,8 @@ impl Editor {
     }
 }
 
+#[cfg(test)]
+mod ended_tests;
 #[cfg(test)]
 mod own_tests;
 #[cfg(test)]

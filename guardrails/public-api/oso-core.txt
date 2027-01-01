@@ -6147,7 +6147,9 @@ impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::completion_popup_insert_name(&mut self) -> core::result::Result<(), core::option::Option<oso_core::buffer::EditError>>
 pub fn oso_core::editor::Editor::completion_popup_names(&self) -> bool
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::completion_resolve_awaited(&self, oso_core::buffer::BufferId) -> bool
 pub fn oso_core::editor::Editor::completion_resolved(&mut self, (u64, usize), u64, alloc::vec::Vec<(core::ops::range::Range<usize>, alloc::string::String)>) -> bool
+pub fn oso_core::editor::Editor::completion_unresolved(&mut self, oso_core::buffer::BufferId)
 pub fn oso_core::editor::Editor::take_completion_resolve(&mut self) -> core::option::Option<(u64, usize)>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::completion_typed(&self, oso_core::editor::AskAt) -> core::option::Option<oso_core::editor::CompletionTyped>

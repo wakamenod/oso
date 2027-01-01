@@ -2423,6 +2423,72 @@ fn an_item_is_resolved_as_the_server_gave_it_and_its_edits_placed_in_the_open_te
     seen.server.shut_down();
 }
 
+/// More is typed before the answer than texts are kept of a document (ADR 0379).
+#[test]
+fn a_late_resolve_is_placed_in_the_text_it_was_asked_in() {
+    use oso_core::rope::Rope;
+    use oso_lsp::server::{Answered, AskContext, AskKind, Change};
+    let at = |line: u32, character: u32| json!({"line": line, "character": character});
+    let script = json!({
+        "rules": [
+            {"method": "initialize", "do": [{"reply": {"capabilities": {
+                "positionEncoding": "utf-16",
+                "textDocumentSync": {"openClose": true, "change": 2, "save": true},
+                "completionProvider": {"resolveProvider": true},
+            }}}]},
+            {"method": "textDocument/completion", "do": [{"reply": [{"label": "fmt"}]}]},
+            {"method": "completionItem/resolve", "do": [{"wait_for": "typed"}, {"reply": {
+                "label": "fmt",
+                "additionalTextEdits": [{"range": {"start": at(1, 0), "end": at(1, 0)}, "newText": "use a;\n"}],
+            }}]},
+            {"method": "shutdown", "do": [{"reply": null}]},
+        ],
+        "log_documents": true,
+        "log_answers": false,
+        "encoding": "utf-16",
+    });
+    let mut seen = started("resolve-late", &script, open());
+    opened(&mut seen, 1, "file:///w/p/a.rs", "é\nf");
+    ask(&seen, AskKind::Completion, 4);
+    seen.until(LIMIT, |seen| !seen.answers.is_empty());
+    let answer = seen.answers.pop().unwrap().serial;
+    seen.server.ask(oso_lsp::server::Ask {
+        serial: 99,
+        document: 1,
+        kind: AskKind::Resolve,
+        revision: 7,
+        offset: 4,
+        context: AskContext::Item { answer, index: 0 },
+    });
+    let text = |typed: usize| Rope::from(format!("é{}\nf", "x".repeat(typed)).as_str());
+    let typed = oso_lsp::limits::KEPT_VERSIONS_MAX + 4;
+    for one in 0..typed {
+        seen.server.change(Change {
+            id: 1,
+            before: text(one),
+            after: text(one + 1),
+            splices: Some(vec![oso_core::syntax::Splice {
+                start: 2,
+                old_len: 0,
+                new_len: 1,
+            }]),
+            revision: 8 + one as u64,
+        });
+    }
+    // The session takes what it is told in order: once it refused this, it has the changes.
+    ask(&seen, AskKind::Implementation, 0);
+    seen.until(LIMIT, |seen| !seen.answers.is_empty());
+    assert!(seen.answers.pop().unwrap().outcome.is_err());
+    fs::write(seen.dir.join("typed"), "").unwrap();
+    seen.until(LIMIT, |seen| !seen.answers.is_empty());
+    let Ok(Answered::Resolved(resolved)) = seen.answers.pop().unwrap().outcome else {
+        panic!("resolved")
+    };
+    assert_eq!(resolved.revision, 7);
+    assert_eq!(resolved.extra, [(3..3, "use a;\n".to_owned())]);
+    seen.server.shut_down();
+}
+
 #[test]
 fn a_newer_ask_cancels_the_older_and_only_it_is_answered() {
     use oso_lsp::server::AskKind;

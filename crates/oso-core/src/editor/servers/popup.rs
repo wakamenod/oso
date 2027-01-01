@@ -229,7 +229,7 @@ impl Editor {
     ) -> Result<(), Option<&'static str>> {
         let was_open = self.servers.popup.is_some();
         self.close_completion_popup();
-        self.servers.resolve_inserted = None;
+        self.drop_unasked();
         let invoked = answer.invoked;
         let (window, buffer) = self.current();
         let cursor = window.selections.primary().cursor;

@@ -130,21 +130,25 @@ impl App {
         {
             self.editor.message(why);
         }
-        self.ask_resolve(index);
+        // The resolve is asked for after the event, once the server has what `C-M-i` put in: about a
+        // text it does not have yet it is not asked.
         self.request_redraw();
     }
 
     /// After the event's edits went to the servers: what the person typed asks for
-    /// completions at once, or once it rests, and the selected item's resolve is asked for.
+    /// completions at once, or once it rests, and the selected item's resolve is asked for, or that of
+    /// one inserted before it could be.
     pub(super) fn complete_as_typed(&mut self) {
         if let Some(at) = self.editor.take_completion_typed() {
             self.typed(at);
         }
-        let selected = self
-            .editor
-            .completion_popup()
-            .map(|_| self.editor.ask_at().buffer);
-        if let Some(index) = selected.and_then(|buffer| self.completing_server(buffer)) {
+        let buffer = self.editor.ask_at().buffer;
+        let asks = self.editor.completion_popup().is_some()
+            || self.editor.completion_resolve_awaited(buffer);
+        if let Some(index) = asks
+            .then_some(buffer)
+            .and_then(|buffer| self.completing_server(buffer))
+        {
             self.ask_resolve(index);
         }
     }
@@ -277,13 +281,23 @@ impl App {
         true
     }
 
-    /// Asks server `index` to resolve the popup's selected item, if it resolves and the item
-    /// has not been asked about.
+    /// Asks server `index` to resolve the popup's selected item, or one inserted before it could be, if
+    /// it resolves and the item has not been asked about. Not while the resolve of one inserted is
+    /// waited for, as a new ask takes an old one's place, and its `use` line would be lost (ADR 0379).
     fn ask_resolve(&mut self, index: usize) {
         let resolves = (self.servers.running.get(index))
             .and_then(|running| running.completing.as_ref())
             .is_some_and(|completing| completing.resolves);
-        if !resolves {
+        let buffer = self.editor.ask_at().buffer;
+        let waits = resolves
+            && self.editor.completion_resolve_awaited(buffer)
+            && (self.servers.running[index].asked).contains_key(&(buffer, AskKind::Resolve));
+        if !resolves && self.editor.completion_resolve_awaited(buffer) {
+            // None of its edits will come, so none are waited for.
+            self.editor.take_completion_resolve();
+            self.editor.completion_unresolved(buffer);
+        }
+        if !resolves || waits {
             return;
         }
         let Some((answer, item)) = self.editor.take_completion_resolve() else {
@@ -297,8 +311,8 @@ impl App {
         self.send_ask(index, (at, AskKind::Resolve, context), Who::Host);
     }
 
-    /// An item's resolve came: its edits besides its own go with it, or in its insert's undo
-    /// step.
+    /// An item's resolve came: its edits besides its own go with it, or in after it. The next is asked
+    /// for after the event.
     pub(super) fn resolved(&mut self, resolved: Resolved) {
         let Resolved {
             answer,
@@ -306,11 +320,24 @@ impl App {
             revision,
             extra,
         } = resolved;
-        if self
-            .editor
-            .completion_resolved((answer, index), revision, extra)
-        {
+        let before = self.editor.ask_at();
+        if (self.editor).completion_resolved((answer, index), revision, extra) {
+            // Typing that rests still asks, as the person moved nothing.
+            let now = self.editor.ask_at();
+            if let Some((at, _)) = &mut self.servers.typing_rest
+                && *at == before
+            {
+                *at = now;
+            }
             self.request_redraw();
+        }
+    }
+
+    /// The resolve that `taken` asked for failed: none of its edits come. The next is asked for after
+    /// the event.
+    pub(super) fn unresolved(&mut self, taken: Option<(BufferId, Asker)>) {
+        if let Some((asked, _)) = taken {
+            self.editor.completion_unresolved(asked);
         }
     }
 
