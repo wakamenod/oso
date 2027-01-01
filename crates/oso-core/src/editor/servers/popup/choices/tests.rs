@@ -8,6 +8,7 @@ use std::ops::Range;
 use crate::buffer::{Buffer, Replacement};
 use crate::editor::Editor;
 use crate::selection::SelectionSet;
+use crate::window::ViewSize;
 
 const VALUES: [&str; 3] = ["public", "private", "protected"];
 
@@ -211,4 +212,27 @@ fn each_copy_gets_the_value_and_leaving_the_stop_closes_the_list() {
     editor.current_mut().0.selections = SelectionSet::new(25);
     after(&mut editor);
     assert!(rows(&editor).is_empty());
+}
+
+/// Its preview is then shorter than the text it is drawn over, and the cursor's box before its place.
+#[test]
+fn a_value_shorter_than_the_one_there_is_previewed_where_the_view_shows_it() {
+    for columns in [40, 7] {
+        let mut editor = Editor::with_buffer(Buffer::from_text("a.sh", "env bash"));
+        editor.set_view_size(ViewSize::new(3, columns));
+        editor.current_mut().0.selections = SelectionSet::new(8);
+        let values = ["bash", "sh"].map(str::to_owned).to_vec();
+        editor.start_snippet_with(&[(0..8, &[one(4..8), one(8..8)])], &[(0, values)]);
+        assert!(editor.offer_choices());
+        editor.follow_cursor();
+        editor.completion_popup_move(1);
+        assert!(editor.completion_preview().is_some());
+        editor.follow_cursor();
+        let left = editor.window().scroll().left;
+        assert!((left..left + columns).contains(&6), "{columns}: {left}");
+        editor.completion_popup_insert_or_next().unwrap();
+        editor.follow_cursor();
+        assert_eq!(text(&editor), "env sh");
+        assert_eq!(editor.window().selections.primary().cursor, 6);
+    }
 }
