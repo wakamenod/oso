@@ -136,8 +136,8 @@ pub struct Status {
     pub flutter_failed: bool,
     /// [`ON_SAVE`] while a save runs the project's tests again, or nothing (ADR 0361). The agent channel is not told.
     pub on_save: &'static str,
-    /// How the run of the project's build or tests does, `run 0:42` or `✗ 3 errors`, or nothing
-    /// (ADR 0361). The agent channel is not told.
+    /// How the run of the project's build or tests does, `run 0:42`, `run 12:42, no output for 5 min` or `✗ 3 errors`, or nothing
+    /// (ADR 0361). A comma stands only before what a narrow header drops first. The agent channel is not told.
     pub run: String,
     /// That run failed, so the host draws [`Self::run`] as an error.
     pub run_failed: bool,

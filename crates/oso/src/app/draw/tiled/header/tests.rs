@@ -582,7 +582,10 @@ fn a_runs_time_drops_from_a_narrow_row_and_its_failure_stays() {
             .map(|(text, face)| (text.to_owned(), face))
             .collect::<Vec<_>>()
     };
-    let goes = RunState::Goes { seconds: 42 };
+    let goes = RunState::Goes {
+        seconds: 42,
+        quiet: 0,
+    };
     let failed = RunState::Failed { errors: 3 };
     let time = ("run 0:42".to_owned(), Face::SessionWorking);
     let errors = ("✗ 3 errors".to_owned(), Face::EchoError);

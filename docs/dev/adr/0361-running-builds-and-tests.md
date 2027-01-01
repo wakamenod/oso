@@ -183,6 +183,10 @@ Built on 2026-12-27, from pictures (the author, 2026-12-27).
 
 - **While a run goes on,** the header of the selected window says `run 0:42`, in the green of what runs. oso wakes for it once
   a second, only then, and only while its window is in sight.
+- **Once it wrote nothing for 5 minutes** the header says `run 12:42, no output for 5 min`, by the minute, until something comes
+  (the author, 2027-01-01). One that hangs looked like one that works. The words are faint, from pictures (the author, 2027-01-01),
+  as a build that is silent on purpose says it too. All that the command writes counts, also what oso reads and does not show, as Go's
+  lines of JSON. Nothing is stopped and nothing pops up. A narrow header drops these words first, with the bar of an update.
 - **Once it failed,** the header says `✗ 3 errors`, or `✗ failed` where it named none, in an error's red, until a window shows
   the run's output or a new run starts. One that ends with its output in view says nothing there, until something that oso
   shows by itself takes that window, as the log of a Flutter app's failed reload does (2027-01-01). Nor does one that passed,

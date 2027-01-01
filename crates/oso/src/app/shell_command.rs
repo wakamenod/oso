@@ -74,7 +74,7 @@ pub(super) struct Job {
 pub(super) struct Run {
     id: u64,
     controls: Sender<Control>,
-    shared: Arc<Shared>,
+    pub(super) shared: Arc<Shared>,
     /// The buffer it writes in.
     pub(super) buffer: BufferId,
     /// What the echo area calls it as it ends.

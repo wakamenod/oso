@@ -22,6 +22,8 @@ use crate::terminal::shell;
 mod dune;
 #[path = "quit_tests.rs"]
 mod quit;
+#[path = "wrote_tests.rs"]
+mod wrote;
 
 fn step(program: &'static str, words: &[&str]) -> Box<Step> {
     let words = words.iter().map(|word| (*word).to_owned()).collect();

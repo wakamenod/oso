@@ -1,4 +1,5 @@
-//! Tests of a header's right group: a language server that starts, a device not selected, and the tests at each save.
+//! Tests of a header's right group: a language server that starts, a device not selected, a run that writes nothing, and the
+//! tests at each save.
 //!
 //! Must not depend on: the window or the renderer; a status's layout is read.
 
@@ -87,7 +88,13 @@ fn that_a_save_runs_tests_stays_in_a_narrow_row() {
         editor.set_buffer_directory(here, root.to_path_buf());
         editor.set_tests_on_save(root, true);
         let run = editor.begin_run(root, root, "make", false);
-        editor.set_run_state(run, Some(RunState::Goes { seconds: 42 }));
+        editor.set_run_state(
+            run,
+            Some(RunState::Goes {
+                seconds: 42,
+                quiet: 0,
+            }),
+        );
         let mut status = Status::default();
         editor.drawn_status_into(editor.window().id(), &mut status);
         let laid = header(&status, (None, false, None), (columns, None, None));
@@ -98,4 +105,32 @@ fn that_a_save_runs_tests_stays_in_a_narrow_row() {
         );
         assert!(!said.contains("run 0:42"), "{columns}: {said:?}");
     }
+}
+
+/// That a run writes nothing is faint beside its time, and goes from a narrow row before it (ADR 0361, step 2e).
+#[test]
+fn that_a_run_writes_nothing_is_faint_and_goes_before_its_time() {
+    let mut editor = Editor::with_buffer(Buffer::from_text("main.txt", "x\n"));
+    editor.set_frame_size(FrameSize {
+        rows: 10,
+        columns: 80,
+    });
+    let root = std::path::Path::new("/w/a");
+    let run = editor.begin_run(root, root, "make", false);
+    let silent = RunState::Goes {
+        seconds: 762,
+        quiet: 5,
+    };
+    editor.set_run_state(run, Some(silent));
+    let mut status = Status::default();
+    editor.drawn_status_into(editor.window().id(), &mut status);
+    let face_of = |text: &str, columns| {
+        let laid = header(&status, (None, false, None), (columns, None, None));
+        (laid.spans.iter().find(|span| span.text == text)).map(|span| span.face)
+    };
+    let (time, quiet) = ("run 12:42", ", no output for 5 min");
+    assert_eq!(face_of(time, 80), Some(Face::SessionWorking));
+    assert_eq!(face_of(quiet, 80), Some(Face::HeaderFaint));
+    assert_eq!(face_of(time, 40), Some(Face::SessionWorking));
+    assert_eq!(face_of(quiet, 40), None);
 }

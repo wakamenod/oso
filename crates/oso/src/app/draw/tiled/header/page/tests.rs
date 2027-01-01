@@ -546,7 +546,13 @@ fn a_run_s_failure_outlasts_all_but_whether_the_page_is_secure() {
     editor.set_wait_sign(WaitSign::new("fix", "plan", 2));
     let root = std::path::Path::new("/w/a");
     let run = editor.begin_run(root, root, "make", false);
-    editor.set_run_state(run, Some(RunState::Goes { seconds: 42 }));
+    editor.set_run_state(
+        run,
+        Some(RunState::Goes {
+            seconds: 42,
+            quiet: 0,
+        }),
+    );
     let goes = status_of(&editor);
     assert!(!said(&goes, &line, 200).contains("run"));
     editor.set_run_state(run, Some(RunState::Failed { errors: 3 }));
