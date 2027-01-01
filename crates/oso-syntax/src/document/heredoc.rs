@@ -55,9 +55,13 @@ pub(super) fn found<'tree>(text: &Rope, node: Node<'tree>) -> Found<'tree> {
 }
 
 /// Takes the colours of a string from `captures`, the host's, where `code` is read by another grammar,
-/// if the host is PHP: they would show under what that grammar leaves plain.
+/// if the host is PHP, or a script with GraphQL in it: they would show under what that grammar leaves plain.
 pub(super) fn uncover(host: Language, code: &[NestedText], captures: &mut Vec<Capture>) {
-    if host != Language::Php || code.is_empty() {
+    let strings = matches!(
+        host,
+        Language::Php | Language::JavaScript | Language::TypeScript | Language::Tsx
+    );
+    if !strings || code.is_empty() {
         return;
     }
     // In order, and none overlaps another.

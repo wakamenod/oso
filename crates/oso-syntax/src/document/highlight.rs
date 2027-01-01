@@ -33,7 +33,7 @@ use tree_sitter::{
     StreamingIterator, Tree,
 };
 
-use super::nested::{Nested, own_ranges, widen};
+use super::nested::{Nested, own_ranges};
 use super::{Clock, Document, Failure, Parsed, Spent, Stopwatch, defuns, first_screen, until, vue};
 use crate::language::Language;
 use crate::paint::{Capture, paint_around};
@@ -283,7 +283,8 @@ impl Document {
         let mut kinds = vec![Kind::Highlights(self.language)];
         // The queries of a host's code wait for code of theirs (`highlight_piece`): a fence's,
         // or an HTML element's. Markdown's inline grammar is part of Markdown's.
-        if let Some(host) = Host::of(self.language) {
+        // So does a script's own, which most scripts never need.
+        if let Some(host) = Host::of(self.language).filter(|host| !host.is_script()) {
             kinds.push(Kind::Injections(host));
         }
         if self.language == Language::Markdown {
@@ -391,13 +392,7 @@ impl Document {
         piece: Range<usize>,
         deadline: Instant,
     ) -> (Range<usize>, Piece) {
-        let found = match Host::of(self.language) {
-            Some(host) => {
-                let at = (host, piece.clone(), &mut self.slow);
-                widen(&self.text, queries, tree, at, deadline)
-            }
-            None => Ok((piece.clone(), Nested::default())),
-        };
+        let found = self.nested_in(queries, tree, piece.clone(), deadline);
         let (piece, nested) = match found {
             Ok((widened, found)) => {
                 // A fence's grammar's query, or an embedded element's, is compiled when one of

@@ -19,18 +19,31 @@ pub(crate) enum Host {
     Just,
     /// Heredocs named for a language (ADR 0366).
     Php,
+    /// Template strings in GraphQL (ADR 0388), here and in the two below.
+    JavaScript,
+    TypeScript,
+    Tsx,
 }
 
 impl Host {
     /// Every host, once each.
-    pub(super) const ALL: [Self; 6] = [
+    pub(super) const ALL: [Self; 9] = [
         Self::Markdown,
         Self::Html,
         Self::Dockerfile,
         Self::Make,
         Self::Just,
         Self::Php,
+        Self::JavaScript,
+        Self::TypeScript,
+        Self::Tsx,
     ];
+
+    /// Whether it is a script, in which such text is rare, so that it is looked for only where words say so
+    /// (`document::template`).
+    pub(crate) fn is_script(self) -> bool {
+        matches!(self, Self::JavaScript | Self::TypeScript | Self::Tsx)
+    }
 
     /// The host `language` is, if its tree holds text other grammars parse.
     pub(crate) fn of(language: Language) -> Option<Self> {
@@ -41,13 +54,13 @@ impl Host {
             Language::Make => Some(Self::Make),
             Language::Just => Some(Self::Just),
             Language::Php => Some(Self::Php),
+            Language::JavaScript => Some(Self::JavaScript),
+            Language::TypeScript => Some(Self::TypeScript),
+            Language::Tsx => Some(Self::Tsx),
             Language::Rust
             | Language::MarkdownInline
             | Language::Toml
             | Language::Go
-            | Language::JavaScript
-            | Language::TypeScript
-            | Language::Tsx
             | Language::Css
             | Language::Json
             | Language::Yaml

@@ -1,6 +1,6 @@
 # 0388. GraphQL
 
-- Status: Accepted (the author, 2027-01-01). Step 1 is built.
+- Status: Accepted (the author, 2027-01-01). Step 1 is built, and of step 2 the colours.
 - Date: 2027-01-01
 
 ## Context
@@ -28,7 +28,17 @@ The author asked on 2027-01-01 for GraphQL, among six other kinds of files. A `.
 ### Steps
 
 1. All of the above.
-2. Later: GraphQL in JavaScript and TypeScript, as in `` gql`…` ``.
+2. GraphQL in JavaScript, TypeScript and TSX: its colours.
+
+### In a script, as built (step 2, 2027-01-02)
+
+- **Which template strings are in GraphQL:** `` gql`…` `` and `` graphql`…` ``, `` gql(`…`) `` and `` graphql(`…`) ``, and one after a comment `/* GraphQL */`. These are what the usual clients and code generators write. A name that the file gives to `gql` is not followed.
+- **The colours are those of a `.graphql` file,** by the same reader, as a PHP heredoc's are of its language ([ADR 0366](0366-php.md)). The backquotes stay a string's. What a `${…}` holds keeps the script's colours.
+- **One longer than 16 KB,** a fence's limit, stays a string.
+- **A script with no GraphQL pays next to nothing.** The query that finds these strings would cost every script 14.6 % more work, counted in instructions over 117 files. So it runs only where `gql`, `graphql` or `GraphQL` stands in the piece or a little over 16 KB before it, and is
+  compiled only then: 0.2 % is left. So a tag must start within 256 bytes before its string.
+- **In `.js`, `.ts` and `.tsx` files and their kin alone.** In a Vue component's script, in HTML's and in a fence such text stays a string: what is nested there is read with no further nesting.
+- Comments, moves, indentation and the outline are the script's own there.
 
 ## Consequences
 

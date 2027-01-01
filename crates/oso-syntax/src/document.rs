@@ -545,6 +545,7 @@ mod scss;
 mod shell;
 mod slow;
 mod sql;
+mod template;
 mod terraform;
 mod vue;
 mod xml;

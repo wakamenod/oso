@@ -907,6 +907,7 @@ hold secrets. A `.tfstate` file is plain text, for the same reason.
 
 GraphQL's files (`.graphql`, `.graphqls`, `.gql`) have colours for types, fields, arguments, variables (`$x`), directives (`@x`) and values, in schemas and in
 queries, and `M-g i` lists the definitions. `M-;` writes `#`. `TAB` and `RET` indent by two columns. oso has no server for them.
+GraphQL in a JavaScript or TypeScript file has its colours too: in `` gql`…` `` and `` graphql`…` ``, in `` gql(`…`) ``, and after a comment `/* GraphQL */`.
 
 Perl's files (`.pl`, `.pm`, `.psgi`, a `cpanfile`, and a script whose first line runs `perl`) have colours for code, strings, patterns, heredocs and POD, and `M-g i` lists the
 packages, the `sub`s and POD's headings. `M-;` writes `#`. A `.t` file is Perl only if its text says so, and a `.pl` file with a line that starts with `:-` is Prolog's and stays plain. oso runs no
