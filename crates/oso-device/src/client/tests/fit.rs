@@ -35,7 +35,8 @@ fn each_helper_is_told_the_newest_size_after_its_hello() {
         live.fit(size.0, size.1);
     }
     let told = || asked.recv_timeout(PATIENCE).unwrap();
-    assert_eq!(told(), (0, 300, 600), "once");
+    assert_eq!(told(), (0, 300, 600));
+    assert_eq!(told(), (0, 300, 600), "the same again is asked for afresh");
     assert_eq!(told(), (0, MAX_SIDE, 1));
     assert_eq!(told(), (1, MAX_SIDE, 1));
     fakes.over(live);

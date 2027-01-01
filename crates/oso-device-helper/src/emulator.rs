@@ -9,6 +9,8 @@
 //! - The pictures come from one run of curl, at the size that oso asks for. For another size a second
 //!   one starts, and the first ends once the second gave a picture, so that there is always one to show.
 //!   A size asked for meanwhile waits, the newest alone: there is never a third for pictures.
+//! - The emulator sends one as Android draws, and so none for a turn of a still screen. A new run begins with the
+//!   picture as the device lies now, so oso asks for the same size again then.
 //! - A thread for each run reads the pictures. Of each run one is being read, and one whole one is
 //!   kept for all: three at most, of [`wire::MAX_PICTURE`] bytes each.
 //! - A thread is told to go by the end of its run, and never waited for: it may wait for the lock of
@@ -94,8 +96,6 @@ struct Emulator {
     last: u64,
     /// The size asked for last, if it waits.
     waits: Option<(u32, u32)>,
-    /// The size that was asked for before.
-    asked: (u32, u32),
 }
 
 /// Shows the emulator whose device's ID is `id` over `channel`, until that closes or the emulator ends.
@@ -145,7 +145,6 @@ impl Emulator {
             comes: None,
             last: 1,
             waits: None,
-            asked: FIRST,
         })
     }
 
@@ -222,18 +221,15 @@ impl Screen for Emulator {
     }
 
     fn fit(&mut self, width: u32, height: u32) {
-        if self.asked != (width, height) {
-            self.asked = (width, height);
-            let waited = self.waits.replace(self.asked).is_some();
-            self.settle();
-            if self.waits.is_some() && !waited {
-                // The screen is looked at when there is news. A run that stays silent gives none.
-                let news = Arc::clone(&self.news);
-                let _ = std::thread::Builder::new().spawn(move || {
-                    std::thread::sleep(PATIENCE);
-                    news();
-                });
-            }
+        let waited = self.waits.replace((width, height)).is_some();
+        self.settle();
+        if self.waits.is_some() && !waited {
+            // The screen is looked at when there is news. A run that stays silent gives none.
+            let news = Arc::clone(&self.news);
+            let _ = std::thread::Builder::new().spawn(move || {
+                std::thread::sleep(PATIENCE);
+                news();
+            });
         }
     }
 

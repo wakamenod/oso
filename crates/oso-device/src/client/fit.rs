@@ -4,6 +4,8 @@
 //!
 //! - The size is read with the writes held, so that of two asked for at once the newer is sent last,
 //!   also as a helper says its hello.
+//! - The same size again is told too: an emulator gives a picture only as the device draws one, and this asks
+//!   for one of how it is now.
 
 use std::sync::PoisonError;
 
@@ -17,9 +19,8 @@ impl Live {
     /// [`Self::touch`], not for the UI thread.
     pub fn fit(&self, width: u32, height: u32) {
         let size = (width.clamp(1, MAX_SIDE), height.clamp(1, MAX_SIDE));
-        if self.0.0.seen().fits.replace(size) != Some(size) {
-            self.0.0.tells_size();
-        }
+        self.0.0.seen().fits = Some(size);
+        self.0.0.tells_size();
     }
 }
 

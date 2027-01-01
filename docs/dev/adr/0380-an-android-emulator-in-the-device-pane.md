@@ -138,7 +138,10 @@ This is the one exception to "No port" of ADR 0357. ADR 0010 stays as it is: oso
   Before it comes up after the wheel it rests for 0.1 s, still: it does not stir as on a simulator, which changed nothing here in a trial. The
   smallest turn may move a list some pixels the wrong way. Why is not known.
 - **Back and Recents** are new: `device-back` (`b`) and `device-recents` (`t`), both `Person`. A device without them says so.
-- **`o` turns the device** through the interface, which sets the angle of the device's own sensor. The picture turns with it. An app
+- **`o` turns the device** through the interface, which sets the angle of the device's own sensor. The picture turns with it. The
+  emulator sends a picture only as Android draws one, and a still screen that is turned back draws nothing: in a trial the pane kept the
+  one from before. So oso asks for a picture afresh after each turn, and on `g`. That is enough, as all else that changes the picture is
+  drawn, and as a stream begins with the device as it lies then. One turned by another program shows with its next drawing, or after `g`. An app
   turns only if auto-rotate is on in the device; otherwise it lies on its side, as on a real phone. Nothing tells oso which it is.
 - **Keys** are ADR 0357's whole presses of a US keyboard, behind touches and buttons in the same call. The key with ` and ~ goes by
   the names of its signs, as its code did not arrive in a trial. Nothing follows a key sooner than 20 ms: of 60 presses

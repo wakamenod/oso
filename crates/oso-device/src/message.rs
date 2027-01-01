@@ -34,7 +34,8 @@
 //!   back the one before. It answers with one [`Told::TextOver`], also when [`Asked::StopTyping`] or
 //!   anything the person does on the device ended it.
 //! - [`Asked::Fit`] says how large oso shows the picture. A device whose picture can come in other sizes
-//!   then gives one that fits, with [`Told::Size`]; a simulator's stays as it is (ADR 0380).
+//!   then gives one that fits, with [`Told::Size`]; a simulator's stays as it is (ADR 0380). The same size
+//!   again asks for a picture of how the device is now.
 //! - Reading takes any bytes: what is not a whole, known message is an error, never a panic.
 
 use crate::limits::{Layout, MAX_SIDE, MAX_WORDS};

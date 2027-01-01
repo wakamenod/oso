@@ -340,29 +340,25 @@ mod macos {
         let mut grey = 0;
         let mut hands = None;
         let mut searches = Searches::default();
+        let mut silence = Silence::default();
         loop {
             searches.answer(&channel, does)?;
             let word = std::fs::read_to_string(does).unwrap_or_default();
+            let word = silence.says(word.trim()).to_owned();
             let takes = word.trim() != "no-touch";
             if word.trim() != "touch-late" && hands.replace(takes) != Some(takes) {
                 channel.tell(&Told::Hands(takes))?;
             }
             let (layout, colour) = match word.trim() {
                 "dies-once" if first => return Ok(()),
-                "red" | "no-touch" | "touch-late" | "dies-once" | "never-done" => {
-                    (Layout::new(300, 650, 1216), [0, 0, 255, 255])
-                }
-                "blue" => (Layout::new(300, 650, 1216), [255, 0, 0, 255]),
-                "turned" => (Layout::new(650, 300, 2624), [0, 255, 0, 255]),
-                "moves" => {
-                    grey = (grey + 1) % 200;
-                    (Layout::new(300, 650, 1216), [grey, grey, grey, 255])
-                }
                 "off" => return last(&channel, &Told::Off, &news),
                 "missing" => {
                     return last(&channel, &Told::Missing(Words::new("SimScreen")), &news);
                 }
-                _ => return Ok(()),
+                other => match picture(other, &mut grey) {
+                    Some(picture) => picture,
+                    None => return Ok(()),
+                },
             };
             let layout = layout.ok_or_else(|| std::io::Error::other("a size"))?;
             if memory.as_ref().is_none_or(|(of, _)| *of != layout) {
@@ -373,7 +369,10 @@ mod macos {
                             break SharedMapWriter::open(fd, len as usize)?;
                         }
                         // A place of the memory before, or a touch.
-                        (asked, _) => note(&asked, touched)?,
+                        (asked, _) => {
+                            silence.hears(&asked);
+                            note(&asked, touched)?;
+                        }
                     }
                 };
                 memory = Some((layout, map));
@@ -399,6 +398,7 @@ mod macos {
                 Ok((Asked::Handed { number }, _)) => hands_on(&channel, number, does)?,
                 Ok((Asked::Touch { .. }, _)) if handed(does) == "dies" => return Ok(()),
                 Ok((asked, _)) => {
+                    silence.hears(&asked);
                     searches.notes(&asked, does, touched)?;
                     if matches!(asked, Asked::Key(_)) && word.trim() != "never-done" {
                         channel.tell(&Told::Typed)?;
@@ -406,6 +406,49 @@ mod macos {
                 }
                 Err(RecvTimeoutError::Timeout) => {}
                 Err(RecvTimeoutError::Disconnected) => return Ok(()),
+            }
+        }
+    }
+
+    /// The size and the colour of the picture that this word is for. Each of one that `moves` is another.
+    fn picture(word: &str, grey: &mut u8) -> Option<(Option<Layout>, [u8; 4])> {
+        Some(match word {
+            "red" | "no-touch" | "touch-late" | "dies-once" | "never-done" => {
+                (Layout::new(300, 650, 1216), [0, 0, 255, 255])
+            }
+            "blue" => (Layout::new(300, 650, 1216), [255, 0, 0, 255]),
+            "turned" => (Layout::new(650, 300, 2624), [0, 255, 0, 255]),
+            "moves" => {
+                *grey = (*grey + 1) % 200;
+                (Layout::new(300, 650, 1216), [*grey, *grey, *grey, 255])
+            }
+            _ => return None,
+        })
+    }
+
+    /// What the device does, as an emulator tells it: one that draws nothing as it is turned sends nothing.
+    /// After `silent` a word counts only once a size was asked for, be it the same.
+    #[derive(Default)]
+    struct Silence {
+        does: String,
+        waits: Option<String>,
+    }
+
+    impl Silence {
+        fn says(&mut self, word: &str) -> &str {
+            match word.strip_prefix("silent ") {
+                Some(new) if new != self.does => self.waits = Some(new.to_owned()),
+                Some(_) => {}
+                None => (self.does, self.waits) = (word.to_owned(), None),
+            }
+            &self.does
+        }
+
+        fn hears(&mut self, asked: &Asked) {
+            if matches!(asked, Asked::Fit { .. })
+                && let Some(new) = self.waits.take()
+            {
+                self.does = new;
             }
         }
     }

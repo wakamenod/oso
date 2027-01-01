@@ -234,6 +234,8 @@ impl App {
             let said = format!("{} was not turned: {why}", shown.name);
             self.editor.echo(said);
         }
+        // An emulator's picture is asked for as a frame is drawn.
+        self.request_redraw();
     }
 
     /// The finger comes up if it may not stay down, and does what is due while it rests.
