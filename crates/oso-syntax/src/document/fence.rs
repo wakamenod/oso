@@ -101,6 +101,7 @@ fn named(text: &Rope, node: Node) -> Option<Language> {
         b"html" | b"htm" | b"xhtml" => Some(Language::Html),
         b"vue" => Some(Language::Vue),
         b"css" => Some(Language::Css),
+        b"scss" => Some(Language::Scss),
         b"json" | b"jsonc" => Some(Language::Json),
         b"yaml" | b"yml" => Some(Language::Yaml),
         b"c" | b"h" => Some(Language::C),

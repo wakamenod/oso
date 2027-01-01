@@ -53,6 +53,7 @@ fn rules(table: Table) -> Rules {
             C_BLOCK,
         ),
         Table::Css => (&[(b'"', true), (b'\'', true)], None, C_BLOCK),
+        Table::Scss => (&[(b'"', true), (b'\'', true)], SLASHES, C_BLOCK),
         Table::Json => (&[(b'"', true)], SLASHES, C_BLOCK),
         // A component is read by the table of its part (ADR 0367).
         Table::Html | Table::Vue => (&[], None, HTML_BLOCK),

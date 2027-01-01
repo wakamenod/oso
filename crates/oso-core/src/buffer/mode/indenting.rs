@@ -24,6 +24,7 @@ impl Mode {
             | Self::Xml
             | Self::Vue
             | Self::Css
+            | Self::Scss
             | Self::Json
             | Self::Yaml
             | Self::JavaScript
@@ -213,6 +214,7 @@ impl Mode {
             | Self::ReviewMessage
             | Self::Latex
             | Self::Dotenv
+            | Self::Scss
             | Self::Makefile
             | Self::EmacsLisp
             | Self::Lua

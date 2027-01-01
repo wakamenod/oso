@@ -101,6 +101,7 @@ fn each_mode_comments_with_its_markers() {
         (Mode::Dune, "; a\n"),
         (Mode::Opam, "# a\n"),
         (Mode::Dotenv, "# a\n"),
+        (Mode::Scss, "// a\n"),
         (Mode::ObjectiveC, "// a\n"),
         (Mode::Ruby, "# a\n"),
         (Mode::Python, "# a\n"),

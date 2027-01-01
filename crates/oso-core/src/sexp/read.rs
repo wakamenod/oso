@@ -78,6 +78,7 @@ fn is_symbol(table: Table, c: char) -> bool {
         || match table {
             Table::Script | Table::Dart | Table::Java | Table::Groovy | Table::Php => c == '$',
             Table::Css
+            | Table::Scss
             | Table::Html
             | Table::Blade
             | Table::BladeHtml

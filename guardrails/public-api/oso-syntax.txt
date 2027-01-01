@@ -65,6 +65,7 @@ pub oso_syntax::Language::PhpOnly
 pub oso_syntax::Language::Python
 pub oso_syntax::Language::Ruby
 pub oso_syntax::Language::Rust
+pub oso_syntax::Language::Scss
 pub oso_syntax::Language::Sql
 pub oso_syntax::Language::Swift
 pub oso_syntax::Language::Toml

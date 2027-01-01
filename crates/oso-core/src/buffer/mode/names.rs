@@ -201,6 +201,8 @@ impl Mode {
             mode
         } else if is("css") {
             Self::Css
+        } else if is("scss") {
+            Self::Scss
         } else if is("json") || is("jsonc") {
             Self::Json
         } else if is("yaml") || is("yml") {

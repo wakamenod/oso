@@ -90,6 +90,8 @@ pub enum Mode {
     Opam,
     /// A `.env` file (ADR 0385): names and values, which may be secrets.
     Dotenv,
+    /// SCSS, Sass in braces (ADR 0386).
+    Scss,
     /// A lexer for ocamllex, `.mll` (ADR 0378, step 7).
     Ocamllex,
     /// A parser for menhir or ocamlyacc, `.mly` (ADR 0378, step 7).
@@ -338,6 +340,7 @@ impl Mode {
             Self::Dune => "Dune",
             Self::Opam => "opam",
             Self::Dotenv => "Dotenv",
+            Self::Scss => "SCSS",
             Self::Ocamllex => "ocamllex",
             Self::Menhir => "Menhir",
             Self::Makefile => "Makefile",
@@ -455,7 +458,8 @@ mod tests {
             ("/p/tsconfig.jsonc", Mode::Json),
             ("/p/ci.yml", Mode::Yaml),
             ("/p/compose.yaml", Mode::Yaml),
-            ("/p/a.scss", Mode::Fundamental),
+            ("/p/a.scss", Mode::Scss),
+            ("/p/a.sass", Mode::Fundamental),
             ("/p/go", Mode::Fundamental),
         ] {
             assert_eq!(mode(path), expected, "{path}");

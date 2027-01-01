@@ -47,6 +47,7 @@ pub(in crate::editor) fn src_mode(word: Option<&str>) -> Mode {
         "cabal" => Mode::Cabal,
         "dune" => Mode::Dune,
         "opam" => Mode::Opam,
+        "scss" => Mode::Scss,
         "dockerfile" | "docker" | "containerfile" => Mode::Dockerfile,
         "make" | "makefile" => Mode::Makefile,
         "just" | "justfile" => Mode::Just,

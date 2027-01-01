@@ -278,6 +278,14 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
+        name: "scss-mode",
+        doc: "Set the current buffer's major mode to SCSS.\n\nSelectors, properties, variables, mixins and functions are coloured, and `M-g i` lists the mixins, the functions and the rules of the two outer levels. The comment, pair, expression and defun commands know the language. `RET` keeps the column of the line above.",
+        args: ArgSpec::None,
+        reach: Reach::Look,
+        run: scss_mode,
+        state: None,
+    },
+    Command {
         name: "ocamllex-mode",
         doc: "Set the current buffer's major mode to ocamllex, that of a lexer in a `.mll` file.\n\nThe OCaml in its braces has OCaml's colours, each piece read by itself, and `M-g i` lists the rules and the named patterns. The comment, pair and expression commands know the language. `RET` keeps the column of the line above. Setting it again in a buffer whose highlighting stopped starts it afresh, even in a read-only one.",
         args: ArgSpec::None,
@@ -501,6 +509,10 @@ fn opam_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 
 fn dotenv_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     set_mode(ctx, Mode::Dotenv)
+}
+
+fn scss_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    set_mode(ctx, Mode::Scss)
 }
 
 fn ocamllex_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {

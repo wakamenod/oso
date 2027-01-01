@@ -494,6 +494,7 @@ impl Document {
             | Language::Cabal
             | Language::Dune
             | Language::Opam
+            | Language::Scss
             | Language::Ocamllex
             | Language::Menhir
             | Language::Vue
@@ -591,6 +592,7 @@ mod opam;
 mod org;
 mod parts;
 mod php;
+mod scss;
 mod shell;
 mod slow;
 mod sql;

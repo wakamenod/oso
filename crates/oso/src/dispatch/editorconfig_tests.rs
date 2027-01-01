@@ -108,6 +108,7 @@ fn configure_two_spaces(editor: &mut Editor) {
         Mode::Dune,
         Mode::Opam,
         Mode::Dotenv,
+        Mode::Scss,
         Mode::Ocamllex,
         Mode::Menhir,
         Mode::Makefile,
