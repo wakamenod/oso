@@ -13,6 +13,7 @@ use std::ops::Range;
 use super::Buffer;
 use crate::csv::{Cell, Cells, GUESS_BYTES, named_separator, value, without_break};
 use crate::display_map::cell::is_invisible;
+use crate::rope::Rope;
 
 /// The most text one command reads to find fields, across all its cursors.
 pub(crate) const MOST_READ: usize = 4 << 20;
@@ -51,7 +52,7 @@ pub(crate) struct ColumnHere {
 
 impl Buffer {
     /// The fields from the row's start `from` on, as far as `most` bytes go: the last may be cut there.
-    fn cells(&self, from: usize, most: usize) -> Option<impl Iterator<Item = Cell>> {
+    pub(super) fn cells(&self, from: usize, most: usize) -> Option<impl Iterator<Item = Cell>> {
         let separator = self.columns()?.separator;
         let end = from.saturating_add(most).min(self.text.len());
         let chunks = self.text.chunks_in_range(from..end);
@@ -59,19 +60,13 @@ impl Buffer {
     }
 
     /// Where the first row may start: after a line that names the separator.
-    fn first_row(&self) -> usize {
-        let first = self.text.line_start(1);
-        // `sep=;` and a line break.
-        let names = (1..=7).contains(&first) && {
-            let line: String = self.text.chunks_in_range(0..first).collect();
-            named_separator(without_break(&line)).is_some()
-        };
-        if names { first } else { 0 }
+    pub(super) fn first_row(&self) -> usize {
+        first_row_of(&self.text)
     }
 
     /// The start of the row that holds `offset`, or of one before it; of the first one from a line that
     /// names the separator.
-    fn row_before(&self, offset: usize) -> usize {
+    pub(super) fn row_before(&self, offset: usize) -> usize {
         if offset <= GUESS_BYTES {
             return self.first_row();
         }
@@ -235,6 +230,17 @@ impl Buffer {
             .collect();
         Some((column + 1, values))
     }
+}
+
+/// Where the first row of `text` may start: after a line that names the separator.
+pub(super) fn first_row_of(text: &Rope) -> usize {
+    let first = text.line_start(1);
+    // `sep=;` and a line break.
+    let names = (1..=7).contains(&first) && {
+        let line: String = text.chunks_in_range(0..first).collect();
+        named_separator(without_break(&line)).is_some()
+    };
+    if names { first } else { 0 }
 }
 
 #[cfg(test)]

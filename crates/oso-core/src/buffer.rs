@@ -58,6 +58,7 @@ mod copy_marks;
 mod sliced;
 mod splice;
 mod starts;
+mod table;
 mod terminal;
 mod trim;
 mod view;
@@ -88,6 +89,7 @@ pub(crate) use sliced::{Budget, FOLLOW_WORK, PIECE, SPLICE_WORK};
 use splice::normalized;
 pub(crate) use starts::Waits;
 pub use starts::{Acted, Runs, Start, Starts};
+pub use table::{Column, MOST_CELLS, Unmeasured, measure};
 
 /// Identifies a buffer in its [`Editor`](crate::editor::Editor).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -291,6 +293,8 @@ pub struct Buffer {
     pub(crate) chosen_dialect: Option<Option<SqlDialect>>,
     /// How its text is read in columns (ADR 0384).
     columns: columns::Columns,
+    /// How it shows as a table (ADR 0384).
+    table: table::Table,
 }
 
 impl Buffer {
@@ -374,6 +378,7 @@ impl Buffer {
             conflicts: conflicts::Conflicts::default(),
             chosen_dialect: None,
             columns: columns::Columns::default(),
+            table: table::Table::default(),
         }
     }
 

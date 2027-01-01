@@ -9,7 +9,8 @@ use oso_core::buffer::BufferId;
 use super::browser;
 use super::{
     clipboard, conflicts, debug, dictation, diff_visits, enghi, flutter, images, jejeje, migemo,
-    org, previews, reviews, runs, servers, sessions, shell_command, syntax, terminals, vcs, xcode,
+    org, previews, reviews, runs, servers, sessions, shell_command, syntax, tables, terminals, vcs,
+    xcode,
 };
 #[cfg(feature = "dev")]
 use crate::dev;
@@ -62,6 +63,8 @@ pub enum UserEvent {
     DiffVisit(diff_visits::Done),
     /// A scan for a buffer's conflicts ended (ADR 0335).
     ConflictScan(conflicts::Done),
+    /// The columns of a CSV buffer were measured (ADR 0384).
+    TableMeasured(tables::Measured),
     /// jejeje's thread looked for `je` or carried out a command's request (ADR 0191).
     Jejeje(jejeje::Done),
     /// Flutter's threads did something (ADR 0343).

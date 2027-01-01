@@ -13,7 +13,7 @@ use std::fmt::Write;
 use std::ops::ControlFlow;
 
 use oso_core::buffer::Buffer;
-use oso_core::display_map::{CellKind, DisplayPoint, DisplaySnapshot, Preedit, row_clusters};
+use oso_core::display_map::{DisplayPoint, DisplaySnapshot, Preedit, row_clusters};
 use oso_core::editor::{Editor, Gutter, Status};
 use oso_core::frame::{CellRect, WindowRegions};
 use oso_core::window::{Screen, ScreenRow, Window, WindowId};
@@ -293,8 +293,8 @@ fn gutter_rows(gutter: &Gutter, columns: usize, served: bool) -> Vec<String> {
 /// The text one row of `screen` draws in an area `columns` wide, as the renderer draws it: its
 /// lead, its clusters with a tab as spaces, a fold's placeholder, and `↩` where its line goes on
 /// in the next row. A wide character cut by an edge is a blank. `preedit` goes in at its column.
-/// An inlay hint is left out, and what follows it moves left, as it is no text of the buffer
-/// (ADR 0369).
+/// An inlay hint and the padding of a table are left out, and what follows them moves left, as they are no
+/// text of the buffer (ADR 0369, ADR 0384); what parts a table's fields is as the file has it.
 pub fn row_text(
     display: &DisplaySnapshot,
     screen: &Screen,
@@ -318,7 +318,7 @@ pub fn row_text(
             if cluster.column >= end {
                 return ControlFlow::Break(());
             }
-            if cluster.kind == CellKind::Hint {
+            if cluster.kind.adds_cells() {
                 blanks(&mut text, cluster.column.saturating_sub(drawn));
                 drawn = drawn.max((cluster.column + cluster.cells).min(view_end));
                 return ControlFlow::Continue(());
@@ -330,7 +330,9 @@ pub fn row_text(
                     return;
                 }
                 blanks(&mut text, from.saturating_sub(drawn));
-                if run.text != " " && run.cells == to - from {
+                if let Some(separator) = display.separator_at(cluster.offset) {
+                    text.push(separator);
+                } else if run.text != " " && run.cells == to - from {
                     text.push_str(run.text);
                 } else {
                     blanks(&mut text, to - from);

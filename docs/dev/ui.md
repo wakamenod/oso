@@ -2642,7 +2642,7 @@ CSV and TSV (`.csv`, `.tsv`, `.tab`; [ADR 0384](adr/0384-csv-and-tsv-as-a-table.
 `tsv`: the first row, which names the columns, is bold, a field that is a number a constant, and separators and the quotes around a field are faint.
 What parts the fields is a tab in `.tsv` and `.tab` files, and else the one of comma, semicolon, tab and bar that the first rows agree on; the header says
 it where it is no comma, `CSV[semicolon]`, or `CSV[no separator]`, where the text stays plain. `csv-set-separator` and `csv-toggle-header` (`M-x`, no keys) say otherwise for
-the buffer. After the mode the header says the column at the cursor, as `売上 (5/6)`. `TAB` and `S-TAB` go by fields, and `C-c M-w` copies the column. Only what windows show is coloured, and 64 KiB around it. A save cleans no whitespace there, and `RET` keeps the blanks at the cursor and does not indent.
+the buffer. Its columns are lined up by blanks that are in the drawn view alone, with numbers at the right and `│` for what parts the fields, unless its lines wrap or `C-c C-c` shows the text as written. After the mode the header says the column at the cursor, as `売上 (5/6)`. `TAB` and `S-TAB` go by fields, and `C-c M-w` copies the column. Only what windows show is coloured, and 64 KiB around it. A save cleans no whitespace there, and `RET` keeps the blanks at the cursor and does not indent.
 Setting a mode again, the same one too, gives a
 buffer whose highlighting stopped another try. A file over 12 MiB, a Markdown file over 2 MiB
 (ADR 0111, as amended 2026-12-18), a CSV file over 64 MiB, or a file with a line longer than 16 KiB (minified code),

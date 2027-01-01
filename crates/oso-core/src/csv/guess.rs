@@ -10,6 +10,11 @@ pub const GUESS_BYTES: usize = 64 << 10;
 /// How many rows a guess reads.
 const ROWS: usize = 20;
 
+/// Where commas are written as in a sentence, how many of the first rows have to have as many fields as the
+/// first: so many of so many. Elsewhere it is more than half, as a short table with notes below it, or one
+/// that leaves empty last fields out, has no more.
+const AGREE_IN_PROSE: (usize, usize) = (3, 4);
+
 /// The separators in the order that decides where two fit as well: a comma is the one that other
 /// files have inside their fields, in numbers and in sentences.
 const ORDER: [Separator; 4] = [
@@ -37,8 +42,8 @@ pub fn guess(start: &str, whole: bool) -> Option<Separator> {
     best.map(|(_, separator)| separator)
 }
 
-/// How many of the first rows have as many fields as the first, if most do and it has two or more; else
-/// none.
+/// How many of the first rows have as many fields as the first, if most do, or
+/// [`AGREE_IN_PROSE`] where its commas read as a sentence's, and it has two or more; else none.
 fn agreeing(start: &str, separator: Separator, whole: bool) -> usize {
     let (mut first, mut same, mut all) = (0, 0, 0);
     let mut lines = start.split_inclusive('\n');
@@ -56,7 +61,22 @@ fn agreeing(start: &str, separator: Separator, whole: bool) -> usize {
         all += 1;
         same += usize::from(fields == first);
     }
-    if first > 1 && same * 2 > all { same } else { 0 }
+    let agree = if separator == Separator::Comma && reads_as_prose(start) {
+        same * AGREE_IN_PROSE.1 >= all * AGREE_IN_PROSE.0
+    } else {
+        same * 2 > all
+    };
+    if first > 1 && agree { same } else { 0 }
+}
+
+/// Whether most commas of the first lines have a blank or a line's end after them, as in sentences.
+fn reads_as_prose(start: &str) -> bool {
+    let (mut commas, mut spaced) = (0, 0);
+    for line in start.lines().take(ROWS) {
+        commas += line.matches(',').count();
+        spaced += line.matches(", ").count() + usize::from(line.ends_with(','));
+    }
+    spaced * 2 > commas
 }
 
 /// Reads a row off `lines` and gives how many fields it has, 0 for a blank line, and 1 where more text

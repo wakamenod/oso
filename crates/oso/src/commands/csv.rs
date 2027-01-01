@@ -77,6 +77,14 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
+        name: "csv-toggle-table",
+        doc: "Show the text of the current CSV buffer as it is written, or its columns lined up again.\n\nLining them up changes only what shows, never the text, and its columns are then measured afresh. It needs lines that do not wrap: `toggle-truncate-lines` changes that.",
+        args: ArgSpec::None,
+        reach: Reach::Look,
+        run: toggle_table,
+        state: None,
+    },
+    Command {
         name: "csv-copy-column",
         doc: "Copy the values of the column at point to the kill ring and the clipboard, a line each.\n\nThey come without the quotes around them, and the column's name is left out where the first row names the columns. A row that does not reach the column gives none. It reads files of at most 4 MiB.",
         args: ArgSpec::None,
@@ -149,6 +157,27 @@ fn moved(ctx: &mut Ctx<'_>, n: isize, all: bool) -> Result<(), CommandError> {
         (false, false) => Err(CommandError::new("No field after this one")),
         (false, true) => Err(CommandError::new("No field before this one")),
     }
+}
+
+fn toggle_table(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    let id = ctx.editor.window().buffer();
+    let Some(buffer) = ctx.editor.buffer_mut(id) else {
+        return Err(CommandError::new(NO_COLUMNS));
+    };
+    let table = !buffer.shows_table();
+    if table && !buffer.can_show_table() {
+        return Err(CommandError::new(match buffer.wraps() {
+            true if buffer.columns().is_some() => "Long lines wrap here, and a table's do not",
+            _ => NO_COLUMNS,
+        }));
+    }
+    buffer.show_as_table(table);
+    ctx.editor.done(match table {
+        true => "The columns are lined up",
+        false => "The text shows as it is written",
+    });
+    ctx.request_redraw();
+    Ok(())
 }
 
 fn copy_column(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {

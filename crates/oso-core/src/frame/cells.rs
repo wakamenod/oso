@@ -81,7 +81,7 @@ pub fn other_cursor_cells(
             if index == selections.primary_index() {
                 continue;
             }
-            let point = display.offset_to_display_point(selection.cursor);
+            let point = display.offset_to_cursor_point(selection.cursor);
             let (point, cells) = motion::cursor_box(display, point, None);
             let point = pushed(screen, point, true);
             out.extend(cursor_rect(text, screen, point, cells));

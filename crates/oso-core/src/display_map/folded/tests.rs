@@ -44,7 +44,8 @@ fn runs(snapshot: &DisplaySnapshot, len: usize) -> Vec<Shown> {
         .map(|(range, placeholder)| (range, placeholder, CellKind::Placeholder))
         .collect();
     let mut hints: Vec<Shown> = Vec::new();
-    for (at, text, _, _) in snapshot.hints.from(0).filter(|(.., shown)| *shown) {
+    for (at, entry) in snapshot.hints.from(0).filter(|(_, entry)| entry.shown) {
+        let text = entry.text();
         let starts_line = snapshot.buffer_point(at).column == 0;
         if !starts_line && !runs.iter().any(|(run, ..)| run.start < at && at < run.end) {
             hints.push((at..at, text.to_string(), CellKind::Hint));

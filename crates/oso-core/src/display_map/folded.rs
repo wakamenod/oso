@@ -98,7 +98,7 @@ impl DisplaySnapshot {
 
     /// The first hint that shows at or after `at`, or after the cluster at `at` if `past_hint`,
     /// on buffer line `line`. A hint an edit left inside a cluster shows at its start, the first
-    /// of several there; one at the line's start does not show. O(log h + log n), plus the hints the
+    /// of several there; one at the line's start does not show, but padding does. O(log h + log n), plus the hints the
     /// line keeps and does not show.
     fn hint_run_after(&self, at: usize, line: usize, past_hint: bool) -> Option<Run<'_>> {
         if self.hints.count() == 0 || (past_hint && at >= self.len()) {
@@ -112,14 +112,20 @@ impl DisplaySnapshot {
             .from(from)
             .map(|hint| (self.tab_map.to_tab_point(hint.0), hint))
             .take_while(|(point, _)| point.row == line)
-            .find(|(point, (.., shown))| *shown && point.column > 0)
-            .map(|(_, (anchor, text, cells, _))| {
+            .find(|(point, (_, entry))| {
+                entry.shown && entry.cells > 0 && (point.column > 0 || entry.is_pad())
+            })
+            .map(|(_, (anchor, entry))| {
                 let start = self.tab_map.cluster_at(anchor).0;
                 Run {
                     range: start..start,
-                    placeholder: text,
-                    cells,
-                    kind: CellKind::Hint,
+                    placeholder: entry.text(),
+                    cells: entry.cells,
+                    kind: if entry.is_pad() {
+                        CellKind::Pad
+                    } else {
+                        CellKind::Hint
+                    },
                 }
             })
     }
@@ -191,7 +197,7 @@ impl DisplaySnapshot {
 
     /// The segment after `run`, which ends at display column `column`.
     fn segment_after(&self, run: &Run<'_>, column: usize) -> Segment<'_> {
-        self.segment_from(run.range.end, column, run.kind == CellKind::Hint)
+        self.segment_from(run.range.end, column, run.kind.adds_cells())
     }
 
     fn segment_from(&self, start: usize, column: usize, past_hint: bool) -> Segment<'_> {
@@ -280,7 +286,7 @@ impl DisplaySnapshot {
                 let at = self.tab_map.cluster_at(offset).0.min(segment.end);
                 return DisplayPoint::new(line, self.column_in(&segment, at));
             };
-            let at_hint = before_hint && run.kind == CellKind::Hint && offset == run.range.start;
+            let at_hint = before_hint && run.kind.adds_cells() && offset == run.range.start;
             if offset < run.range.end || at_hint {
                 return DisplayPoint::new(line, self.column_in(&segment, run.range.start));
             }

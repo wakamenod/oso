@@ -388,6 +388,8 @@ impl Editor {
     }
 
     fn follow_windows(&mut self, command_end: bool) -> bool {
+        // A table's cursor is where its fields are lined up to (ADR 0384).
+        self.line_up_tables();
         // So does the preview's wrap, which a command may have moved (ADR 0100), and a
         // description's (ADR 0138).
         self.fit_preview();

@@ -107,6 +107,25 @@ fn a_header_s_name_of_a_column_is_left_out_of_what_oso_says() {
     assert_eq!(shown.matches("obey me").count(), 1, "{shown}");
 }
 
+/// A table's rows are the text's for an agent, whatever lines its fields up on the screen (ADR 0384).
+#[test]
+fn a_table_s_rows_are_the_file_s_with_no_padding() {
+    let mut editor = editor();
+    for (name, rows) in [
+        ("a.csv", "name,n\ntea,12\n\"a, b\",3\n"),
+        ("a.csv", "n;x\n1;y\n200;z\n"),
+    ] {
+        let id = editor.add_buffer(Buffer::from_text(name, rows));
+        editor.show(id);
+        assert!(editor.set_buffer_mode(id, Mode::Csv));
+        assert!(editor.line_up_tables());
+        let shown = text(&editor);
+        for row in rows.lines() {
+            assert!(shown.contains(&format!("│{row}\n")), "{row:?} in {shown}");
+        }
+    }
+}
+
 #[test]
 fn a_long_line_wraps_as_on_screen_with_the_mark() {
     let editor = beside(|editor| editor.add_buffer(Buffer::from_text("b.txt", "b")));

@@ -119,3 +119,37 @@ fn a_copied_column_has_a_line_a_value() {
     let said = "Copied 2 values of column 2".to_owned();
     assert_eq!(kept_messages(&editor).last(), Some(&said));
 }
+
+#[test]
+fn the_table_goes_off_and_on_and_says_why_it_cannot() {
+    let mut editor = editor("a,b\n1,2\n");
+    let _ = run(&mut editor, "csv-mode", Args::NONE);
+    assert!(editor.current().1.shows_table(), "on by itself");
+    for shows in [false, true] {
+        assert_eq!(run(&mut editor, "csv-toggle-table", Args::NONE).0, Ok(()));
+        assert_eq!(editor.current().1.shows_table(), shows);
+    }
+    let id = editor.window().buffer();
+    editor.set_wraps(id, true);
+    let wraps = Err("Long lines wrap here, and a table's do not".to_owned());
+    assert_eq!(run(&mut editor, "csv-toggle-table", Args::NONE).0, wraps);
+    editor.set_wraps(id, false);
+    assert_eq!(choose(&mut editor, "none"), Ok(()));
+    let none = Err("This buffer is read in no columns".to_owned());
+    assert_eq!(run(&mut editor, "csv-toggle-table", Args::NONE).0, none);
+}
+
+/// `next-line` keeps to the column as the table shows it.
+#[test]
+fn next_line_goes_down_a_column() {
+    let text = "name,n\nlonger,12\nx,3\n";
+    let mut editor = editor(text);
+    let _ = run(&mut editor, "csv-mode", Args::NONE);
+    editor.line_up_tables();
+    let _ = run(&mut editor, "csv-next-field", Args::numeric(3));
+    assert_eq!(cursor(&editor), text.find("12").unwrap());
+    let _ = run(&mut editor, "forward-char", Args::NONE);
+    assert_eq!(run(&mut editor, "next-line", Args::NONE).0, Ok(()));
+    assert_eq!(cursor(&editor), text.find("3\n").unwrap());
+    let _ = run(&mut editor, "csv-toggle-table", Args::NONE);
+}

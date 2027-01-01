@@ -383,6 +383,7 @@ fn clean_display_once(raw: &str) -> String {
             | CellKind::InvalidByte(_)
             | CellKind::Placeholder
             | CellKind::Hint
+            | CellKind::Pad
             | CellKind::Glyph { .. } => {}
         }
     }

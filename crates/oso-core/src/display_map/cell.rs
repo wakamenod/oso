@@ -74,6 +74,9 @@ pub enum CellKind {
     /// A character of an inlay hint (ADR 0369): text that is not in the buffer and hides none
     /// of it. Its text is the hint's, and its offset that of the text the hint shows before.
     Hint,
+    /// A blank that lines up the fields of a table (ADR 0384): in no buffer, as a hint, and its offset
+    /// that of the text it shows before.
+    Pad,
     /// A character drawn as text in place of the buffer's in the same cells, as Org's stars and
     /// bullets are (ADR 0240). Its text is the glyph's; it takes the face of the text at
     /// `faced_at`, its own offset or, for a heading's level bullet, its title's. Only
@@ -242,6 +245,12 @@ fn classify_ascii(byte: u8) -> (CellKind, usize) {
 }
 
 impl CellKind {
+    /// Whether its cells show in the line with no text of the buffer behind them, as a hint's and
+    /// padding's do.
+    pub fn adds_cells(self) -> bool {
+        matches!(self, Self::Hint | Self::Pad)
+    }
+
     /// The escape this cluster is drawn as, instead of its text: for
     /// control and invisible characters, characters past a cluster's limits
     /// and invalid bytes.
@@ -255,6 +264,7 @@ impl CellKind {
             | Self::LineBreak
             | Self::Placeholder
             | Self::Hint
+            | Self::Pad
             | Self::Glyph { .. } => None,
         }
     }
