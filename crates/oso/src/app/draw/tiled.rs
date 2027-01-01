@@ -49,6 +49,7 @@ mod labels;
 pub(super) mod listed;
 mod looks;
 pub(super) mod modeline;
+mod names;
 mod numbers;
 pub(super) mod placeholder;
 mod preview;
@@ -110,6 +111,8 @@ pub(super) struct WindowCells {
     marks: Vec<usize>,
     status: changes::Shown,
     pub(super) copy: copy_looks::CopyLooks,
+    /// The names of a table's columns (ADR 0384).
+    names: names::Names,
 }
 
 impl WindowCells {
@@ -157,6 +160,7 @@ impl WindowCells {
         // A conflict's markers are faded, as unnecessary code is (ADR 0335).
         (self.diagnostics.unnecessary).extend_from_slice(&self.review.markers);
         self.copy.fill((editor, terms), (id, screen));
+        self.names.fill(editor, (id, screen));
         let stopped = editor.stopped_line_cells(id, screen);
         (self.signs).fill(&self.gutter, stopped, editor.caller_line_cells(id, screen));
         editor.line_end_cells(id, screen, &mut self.line_ends);
@@ -234,6 +238,10 @@ pub(super) fn spans_of<'a>(
     let mut numbers: Vec<[Span<'a>; 2]> = super::reuse(std::mem::take(&mut room.numbers));
     for window in cells {
         numbers::rows_into(window.gutter.rows(), &window.bands, &mut numbers);
+    }
+    // After all of theirs, the numbers of the names that stay over a table's text (ADR 0384).
+    for window in cells {
+        numbers::rows_into(window.names.gutter.rows(), &[], &mut numbers);
     }
     let mut behind: Vec<Behind<'a>> = super::reuse(std::mem::take(&mut room.behind));
     behind.extend(cells.iter().map(Behind::of));
@@ -392,7 +400,8 @@ pub(super) fn panes<'a>(editor: &'a Editor, drawn: &Drawn<'a>, list: &mut Vec<Pa
     let hints = rows.iter().zip(lines);
     let hints = hints.filter(|(row, _)| !docked_behind(editor, row.0));
     list.extend(hints.map(|(row, line)| placeholder::pane(row, line, layers_of(editor, row.0)[1])));
-    gutter_panes(editor, drawn, &docked, list);
+    numbers::panes(editor, drawn, &docked, list);
+    names::panes(editor, drawn, list);
     // The composer's float (ADR 0308), but that of the window `C-x b` previews behind.
     (docked.iter())
         .filter(|id| !docked_behind(editor, **id))
@@ -421,67 +430,6 @@ pub(super) fn panes<'a>(editor: &'a Editor, drawn: &Drawn<'a>, list: &mut Vec<Pa
     // With cards, side by side windows are parted by their edges instead (ADR 0298).
     for (id, regions) in windows.iter().filter(|_| !drawn.looks.pane_cards) {
         edges::divider(*id, regions, list);
-    }
-}
-
-/// Pushes every tiled window's sign column and gutter onto `list`, but those of the docks of the
-/// window `C-x b` previews behind (ADR 0232).
-fn gutter_panes<'a>(
-    editor: &'a Editor,
-    drawn: &Drawn<'a>,
-    docked: &[WindowId],
-    list: &mut Vec<Pane<'a>>,
-) {
-    // Each row where the window's screen places its text's row (ADR 0246).
-    let pane = |(id, layer), (region, screen), background, content| Pane {
-        id,
-        region,
-        layer,
-        origin: None,
-        background,
-        panel: None,
-        bands: Bands::NONE,
-        rules: Rules::NONE,
-        rows: PaneRows::Screen(screen),
-        content,
-        dim: 0.0,
-        lift: Lift::NONE,
-    };
-    let mut at = 0;
-    for ((id, regions), cells) in editor.frame().windows().iter().zip(drawn.cells) {
-        let rows = cells.gutter.rows().count();
-        let gutter = drawn.gutters.get(at..at + rows).unwrap_or_default();
-        at += rows;
-        if docked_behind(editor, *id) {
-            continue;
-        }
-        let regions = &drawn_regions(editor, *id, regions);
-        // The sign column at the gutter's left, while a server follows the buffer (ADR 0138)
-        // or it has a breakpoint (ADR 0371).
-        let (signs, numbers) = numbers::split_gutter(regions.gutter, !cells.signs.is_empty());
-        if let Some(signs) = signs {
-            let its = (pane_id(*id, Part::Signs), layers_of(editor, *id)[0]);
-            list.push(pane(
-                its,
-                (signs, &cells.screen),
-                None,
-                cells.signs.content(),
-            ));
-        }
-        // `*Spaces*`' bar, over the text, as the pane has no gutter, and so no sign column.
-        if let Some((edge, bars)) = cells.pane.bar(regions.text) {
-            let its = (pane_id(*id, Part::Signs), layers_of(editor, *id)[1]);
-            let content = PaneContent::Signs(bars);
-            list.push(pane(its, (edge, &cells.screen), None, content));
-        }
-        // No band: the current line's number marks the line there. A composer's is on its float's
-        // panel, or on its text's background while it is carved.
-        let content = PaneContent::Lines(gutter);
-        let its = (pane_id(*id, Part::Gutter), layers_of(editor, *id)[0]);
-        let composer = docked.contains(id) && composer::is_composer(editor, *id);
-        let floats = composer::float_of(editor, *id).is_some();
-        let background = super::request::dock_face(editor, *id).filter(|_| composer && !floats);
-        list.push(pane(its, (numbers, &cells.screen), background, content));
     }
 }
 

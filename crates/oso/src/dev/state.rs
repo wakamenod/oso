@@ -414,7 +414,8 @@ fn mark_state(mark: Option<usize>, display: &DisplaySnapshot) -> Value {
 /// (ADR 0244). The row of a block below a line is one entry, `{ "block": height }`, its height in
 /// physical pixels (ADR 0246), with no lead,
 /// glyphs or shown row (ADR 0250); `start_row` counts them, as scrolling does: the first that
-/// shows. `tops` and `heights` place each entry in pixels from the first's top (ADR 0246).
+/// shows. `names`, only while it stays over the text, is the row of the names of a table's columns as drawn
+/// (ADR 0384). `tops` and `heights` place each entry in pixels from the first's top (ADR 0246).
 fn visible_text(editor: &Editor, text: &Rope, display: &DisplaySnapshot) -> Value {
     let mut screen = Screen::default();
     editor.text_screen(&mut screen);
@@ -494,11 +495,22 @@ fn visible_text(editor: &Editor, text: &Rope, display: &DisplaySnapshot) -> Valu
     if glyphs.iter().any(Option::is_some) {
         text["glyphs"] = json!(glyphs);
     }
+    add_names(&mut text, (editor, display), screen.left());
     // Only where a row hides text, as in an Org buffer that hides its markup.
     if shown.iter().any(Option::is_some) {
         text["shown"] = json!(shown);
     }
     text
+}
+
+/// Adds the names of a table's columns to `text` as `names`, only while they stay over it (ADR 0384), from
+/// the column `left`.
+fn add_names(text: &mut Value, (editor, display): (&Editor, &DisplaySnapshot), left: usize) {
+    let mut names = Screen::default();
+    if let Some(line) = editor.names_screen(editor.tiled().0.id(), &mut names) {
+        let right = left + editor.tiled_regions().text.columns;
+        text["names"] = json!(glyph_row(display, DisplayPoint::new(line, left), right));
+    }
 }
 
 /// The row from `from` to column `right` as a frame draws it, if a glyph is on it (ADR 0240).

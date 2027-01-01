@@ -82,6 +82,8 @@ fn fills_of(cells: &WindowCells) -> [(Face, &[CellRect]); FILLS] {
         (Face::SessionPrompt, &cells.transcript.said[..]),
         // The band of a reply's fenced code (ADR 0351), as Org's.
         (Face::OrgBlock, &cells.transcript.code[..]),
+        // The band of the names of a table's columns, under the current line's (ADR 0384).
+        (super::names::BAND, &cells.names.band[..]),
         // A changed line of a list of search results, over the current line's, which would hide
         // it as it is typed (ADR 0368).
         (Face::CurrentLine, &cells.band[..]),
@@ -126,7 +128,7 @@ fn fills_of(cells: &WindowCells) -> [(Face, &[CellRect]); FILLS] {
 }
 
 /// How many lists of cells a window fills behind its text.
-const FILLS: usize = 55;
+const FILLS: usize = 56;
 
 #[cfg(test)]
 mod tests {

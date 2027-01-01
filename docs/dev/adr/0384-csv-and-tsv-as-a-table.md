@@ -1,6 +1,6 @@
 # 0384. CSV and TSV as a table
 
-- Status: Accepted (the author, 2027-01-01), with the answers to Q1 to Q3 below. Steps 1 to 3 built.
+- Status: Accepted (the author, 2027-01-01), with the answers to Q1 to Q3 below. Steps 1 to 4 built.
 - Date: 2027-01-01
 
 ## Context
@@ -129,6 +129,7 @@ neither for now (Q3).
 - **[ADR 0113](0113-query-replace-keyboard-macros-and-whitespace-cleanup.md):** a save cleans no whitespace in CSV mode. `delete-trailing-whitespace` does, as the person asks for it.
 - **[ADR 0030](0030-m2-editing-commands.md), [ADR 0216](0216-reindent-on-save.md) and [ADR 0343](0343-dart-and-flutter.md):** nor does it add a final newline, reindent or format there.
 - **[ADR 0369](0369-inlay-hints.md):** a third kind of run, padding, beside its hints.
+- **[ADR 0057](0057-frame-layout.md) and [ADR 0300](0300-a-pane-header-in-place-of-the-modeline.md):** the names of a table's columns may take the first row of a window's text.
 - **[ADR 0097](0097-visual-aids.md):** blanks at a line's end get no fill there.
 - **[ADR 0218](0218-brackets-and-quotes-typed-in-pairs.md):** a `"` pairs there only at a field's start.
 
@@ -190,3 +191,17 @@ neither for now (Q3).
 - **A guess is harder on prose** than in step 1, as a wrong one now draws lines in place of commas. Three rules were tried on 18 made texts and the 23 CSV files that came with
   the system and with packages on one Mac. Three in four everywhere lost 7 of 14 made tables and 3 of the 23 files: short tables with notes below, and exports that leave
   empty last fields out. Three in four only where commas are written as in sentences lost 1 and none, and took the same prose for none.
+
+### Step 4
+
+- **The names stay over the rows** once a window's view is past them: they take the first row of its text area, which starts a row lower then and is a row shorter. So what counts
+  rows from the text area, as clicks, search marks, the region, paging and docks do, goes on as it is.
+- **The names are the first row that is no blank line,** past a line that names the separator. They stay only once that row is past the top, in a table whose first row names
+  the columns, and in a window with four rows of text at least. Each window has its own. Of a name with a line break the first line stays.
+- **The names are on a faint band,** the ground of oso's own headers (the author, 2027-01-01, from pictures of three looks). It is behind them in the text too, so nothing changes as
+  they begin to stay. Where the cursor is on their line, the band of the cursor's line covers it.
+- **What shows moves by as many rows as asked:** where a scroll crosses the names, a row more goes by, as they take one from then on, and a row less on the way back. A top is always a
+  whole row, as a table's rows are all one cell high.
+- **The cursor never hides under them:** where it goes to their line, the view does.
+- **They are that row of the buffer, drawn again** in its colours, its padding and its place sideways, with its line's number. A click on them does nothing, and no region or copy takes
+  them in. Agents are given the rows of the text alone.

@@ -1,6 +1,6 @@
 # 0057. The layout of a frame into regions
 
-- Status: Accepted, amended by 0097, 0112, 0170, 0298, 0300 and 0301
+- Status: Accepted, amended by 0097, 0112, 0170, 0298, 0300, 0301 and 0384 (a row of a table's names over the text)
 - Date: 2026-11-05
 
 ## Context

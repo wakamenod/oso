@@ -1,11 +1,13 @@
 //! A TSV in the running app (ADR 0384): the header names its separator and the column at the cursor, `TAB` goes from field to field, `M-i` types
 //! a tab, and a save
-//! writes the text as it is, whatever `[save]` cleans.
+//! writes the text as it is, whatever `[save]` cleans. Its columns are lined up once the app has measured it, and their names stay as it scrolls.
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test.
 
+use serde_json::Value;
+
 use super::config::{wait_for_file, with_config};
-use super::harness::App;
+use super::harness::{App, Scratch};
 use super::lsp::modeline_has;
 
 #[test]
@@ -37,4 +39,41 @@ fn a_tsv_typed_in_is_saved_as_it_is_with_trim_whitespace_all() {
     modeline_has(&mut app, "the third column", "CSV[tab] 備考 (3/3)");
     app.send_keys("M-> M-i x M-i C-x C-s");
     wait_for_file(&file, format!("{text}\tx\t").as_bytes());
+}
+
+/// The widest field is far under what the window shows: the rows in view have its width only once the whole
+/// text was measured, off the UI thread, and a frame was drawn of it.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_csv_is_lined_up_once_measured_and_its_names_stay_over_its_rows() {
+    let scratch = Scratch::new("csv-table");
+    let rows: String = (1..=100).map(|k| format!("tea {k},{k}\n")).collect();
+    let file = scratch.write("tea.csv", format!("name,n\n{rows}").as_bytes());
+    let mut app = App::start(Some(&file), scratch.path());
+    app.wait_until_ready();
+    let lined_up = |state: &Value| {
+        state["text"]["glyphs"][0] == "name   │  n" && state["text"]["glyphs"][1] == "tea 1  │  1"
+    };
+    app.wait_for("the columns, lined up", lined_up);
+
+    app.send_keys("C-c C-c");
+    let state = app.wait_for("the text as written", |state| {
+        state["text"].get("glyphs").is_none()
+    });
+    assert_eq!(state["text"]["rows"][0], "name,n");
+    app.send_keys("C-c C-c");
+    let state = app.wait_for("the columns again", lined_up);
+    assert!(state["text"].get("names").is_none());
+
+    app.send_keys("C-v");
+    let state = app.wait_for("the names over the rows", |state| {
+        state["text"]["names"] == "name   │  n"
+    });
+    let top = state["text"]["rows"][0].as_str().unwrap_or_default();
+    assert!(top.starts_with("tea ") && top != "tea 1,1", "{top}");
+    app.send_keys("M-<");
+    let state = app.wait_for("the names in the text", |state| {
+        state["text"].get("names").is_none()
+    });
+    assert_eq!(state["text"]["rows"][0], "name,n");
 }

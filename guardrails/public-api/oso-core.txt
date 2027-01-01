@@ -6768,6 +6768,8 @@ impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::line_end_cells(&self, oso_core::window::WindowId, &oso_core::window::Screen, &mut oso_core::editor::LineEndCells)
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::line_up_tables(&mut self) -> bool
+pub fn oso_core::editor::Editor::names_cells(&self, oso_core::window::WindowId, &oso_core::window::Screen) -> core::option::Option<oso_core::frame::CellRect>
+pub fn oso_core::editor::Editor::names_screen(&self, oso_core::window::WindowId, &mut oso_core::window::Screen) -> core::option::Option<usize>
 pub fn oso_core::editor::Editor::table_to_move_in(&mut self, isize) -> core::option::Option<oso_core::display_map::DisplaySnapshot>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::list_search_results(&mut self) -> core::result::Result<(), &'static str>
@@ -8884,6 +8886,7 @@ pub struct oso_core::frame::WindowRegions
 pub oso_core::frame::WindowRegions::divider: core::option::Option<oso_core::frame::CellRect>
 pub oso_core::frame::WindowRegions::gutter: oso_core::frame::CellRect
 pub oso_core::frame::WindowRegions::header: oso_core::frame::CellRect
+pub oso_core::frame::WindowRegions::names: oso_core::frame::CellRect
 pub oso_core::frame::WindowRegions::text: oso_core::frame::CellRect
 impl oso_core::frame::WindowRegions
 pub fn oso_core::frame::WindowRegions::area(&self) -> oso_core::frame::CellRect

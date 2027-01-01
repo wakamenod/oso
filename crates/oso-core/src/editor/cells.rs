@@ -3,7 +3,7 @@
 //!
 //! Must not depend on: `command` or `keymap`; the commands call this.
 
-mod tables;
+pub(super) mod tables;
 
 use super::Editor;
 use crate::buffer::{MOST_READ, Reading};

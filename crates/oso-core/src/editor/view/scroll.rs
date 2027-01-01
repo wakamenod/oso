@@ -9,6 +9,7 @@
 use crate::display_map::DisplaySnapshot;
 use crate::display_map::wrap_map::RowHeights;
 use crate::editor::Editor;
+use crate::editor::cells::tables::past_names;
 use crate::motion::Edge;
 use crate::window::{self, PxRows, Recenter, TopPx, ViewTop, Window, WindowId};
 
@@ -84,6 +85,7 @@ impl Editor {
     /// staying where they are if `cursors_stay`. Returns whether it moved.
     fn wheel_view(&mut self, index: usize, rows: isize, cursors_stay: bool) -> bool {
         let heights = self.row_heights();
+        let names = self.names_of(index);
         let (window, buffer) = self.window_mut(index);
         let display = buffer.drawn();
         let before = (window.scroll(), window.vscroll());
@@ -100,6 +102,7 @@ impl Editor {
         } else {
             let top = window.top_row(&display);
             let next = window::wheel(top, window.size(), window.row_count(&display), rows);
+            let next = past_names(names, top, next);
             if cursors_stay {
                 let left = before.0.left;
                 window.set_view_top(ViewTop { row: next, left }, &display);
@@ -197,6 +200,7 @@ impl Editor {
         }
         // Cursors it leaves go to the rows above the composer's float (ADR 0308, as amended).
         let moved = self.above_float(index, |editor| {
+            let names = editor.names_of(index);
             let (window, buffer) = editor.window_mut(index);
             let display = buffer.drawn();
             realize_lines(window, &display, lines);
@@ -207,7 +211,7 @@ impl Editor {
             } else {
                 window::scroll_down(top, count)
             }?;
-            let moved = window.set_top(next, &display);
+            let moved = window.set_top(past_names(names, top, next), &display);
             window.realize_view(&display);
             Ok::<bool, Edge>(moved)
         })?;

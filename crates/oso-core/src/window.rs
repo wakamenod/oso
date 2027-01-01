@@ -123,6 +123,8 @@ pub struct Window {
     /// the window (ADR 0246), and the start of the top row it is of: none while the top is any
     /// other, so that whatever moves the top leaves it.
     vscroll: Option<(usize, u32)>,
+    /// The names of its table's columns stay over its text (ADR 0384).
+    names_stay: bool,
     size: ViewSize,
     /// How many of its rows the person sees at most: those above what its composer's float
     /// keeps, as the last layout gave it (ADR 0308).
@@ -185,6 +187,7 @@ impl Window {
             selections: SelectionSet::default(),
             scroll: Scroll::default(),
             vscroll: None,
+            names_stay: false,
             size: ViewSize::default(),
             seen: usize::MAX,
             places: Places::default(),
@@ -213,6 +216,7 @@ impl Window {
             selections,
             scroll: self.scroll,
             vscroll: self.vscroll,
+            names_stay: self.names_stay,
             size: self.size,
             seen: self.seen,
             places: self.places.clone(),
@@ -265,6 +269,15 @@ impl Window {
 
     pub(crate) fn set_size(&mut self, size: ViewSize) {
         self.size = size;
+    }
+
+    /// Whether the names of its table's columns stay over its text (ADR 0384).
+    pub(crate) fn names_stay(&self) -> bool {
+        self.names_stay
+    }
+
+    pub(crate) fn set_names_stay(&mut self, stay: bool) {
+        self.names_stay = stay;
     }
 
     /// Notes how many of its rows the person sees at most.

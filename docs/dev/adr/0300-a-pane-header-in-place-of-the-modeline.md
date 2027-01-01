@@ -5,7 +5,7 @@
   not selected and a terminal show; floats under the headers), 0140 (the spaces pane's pill,
   2026-12-19), 0326 (the right group's order, and an inactive name's colour), 0328 (a page's
   window has a header row, and no chip says its state), 0354 (a bold name, and the right group's
-  strengths) and 0355 (icons in the header); "A roomier header with a larger name, as amended"
+  strengths), 0355 (icons in the header) and 0384 (a row of a table's names under it); "A roomier header with a larger name, as amended"
   (2026-12-25), and its room lowered in "A lower header, as amended" (2026-12-27)
 - Date: 2026-12-13
 
