@@ -19,7 +19,7 @@ use oso_render::DeviceFrame;
 
 use super::shown::{Shown, State};
 use super::touch::{Sent, Target, on_screen, point};
-use super::which::DeviceId;
+use super::which::{DeviceId, Folded};
 use super::worker::Job;
 use super::{App, Devices};
 use crate::app::cards::text_grid;
@@ -235,6 +235,52 @@ impl App {
             self.editor.echo(said);
         }
         // An emulator's picture is asked for as a frame is drawn.
+        self.request_redraw();
+    }
+
+    /// Closes the device `buffer` shows if it is open, or opens it, or sets it `half` open.
+    pub(super) fn fold_device(&mut self, buffer: BufferId, half: bool) {
+        self.end_device_hints(None);
+        let Some(shown) = self.devices.of_buffer(buffer) else {
+            return;
+        };
+        if !matches!(shown.state, State::On(_)) {
+            let said = format!("{} is not on, so it cannot be folded", shown.name);
+            return self.editor.echo(said);
+        }
+        let id = shown.id.clone();
+        self.lift_finger();
+        self.person_touches(buffer);
+        let sdk = self.configuration.device().android_sdk.clone();
+        self.send_device(Job::Fold { id, half, sdk });
+    }
+
+    /// `id` is folded so now, or does not fold, or why it was not.
+    pub(super) fn device_folded(
+        &mut self,
+        id: &DeviceId,
+        folded: Result<Option<Folded>, String>,
+        now: Instant,
+    ) {
+        let Some(shown) = self.devices.of_id(id) else {
+            return;
+        };
+        match folded {
+            Ok(Some(folded)) => {
+                shown.fold.becomes(folded, now);
+                shown.fit.again();
+            }
+            Ok(None) => {
+                let said = format!("{} does not fold", shown.name);
+                self.editor.echo(said);
+            }
+            Err(why) => {
+                shown.fit.again();
+                let said = format!("{} was not folded: {why}", shown.name);
+                self.editor.echo(said);
+            }
+        }
+        // Its picture is asked for as a frame is drawn.
         self.request_redraw();
     }
 

@@ -156,6 +156,29 @@ pub(super) fn angles_set(angles: [f32; 3]) -> Vec<u8> {
 
 /// The angles in `message`, the answer to [`angles_asked`].
 pub(super) fn angles(message: &[u8]) -> Option<[f32; 3]> {
+    values(message)?.try_into().ok()
+}
+
+/// The device's first hinge, as the interface numbers what a person can do to it.
+const HINGE: u32 = 10;
+
+/// Asks how far that hinge is open.
+pub(super) fn hinge_asked() -> Vec<u8> {
+    number(1, HINGE)
+}
+
+/// Opens it so far, in degrees. 0 is closed.
+pub(super) fn hinge_set(angle: f32) -> Vec<u8> {
+    [number(1, HINGE), bytes(3, &bytes(1, &angle.to_le_bytes()))].concat()
+}
+
+/// The angle in `message`, the answer to [`hinge_asked`].
+pub(super) fn hinge(message: &[u8]) -> Option<f32> {
+    values(message)?.first().copied()
+}
+
+/// The numbers in `message`, an answer about one thing of the device's body.
+fn values(message: &[u8]) -> Option<Vec<f32>> {
     let part = |of: &'_ [u8], wanted: u64| {
         let (mut found, mut fields) = (None, Fields(of));
         while let Some((field, value)) = fields.next()? {
@@ -169,12 +192,11 @@ pub(super) fn angles(message: &[u8]) -> Option<[f32; 3]> {
     let (floats, []) = floats.as_chunks::<4>() else {
         return None;
     };
-    let angles: [[u8; 4]; 3] = floats.try_into().ok()?;
-    let angles = angles.map(f32::from_le_bytes);
-    angles
+    let values: Vec<f32> = floats.iter().copied().map(f32::from_le_bytes).collect();
+    values
         .iter()
-        .all(|angle| angle.is_finite())
-        .then_some(angles)
+        .all(|value| value.is_finite())
+        .then_some(values)
 }
 
 /// The width and height of a PNG, which its first part says.
@@ -200,22 +222,64 @@ pub(super) fn has_started(status: &[u8]) -> Option<bool> {
     Some(started)
 }
 
+/// The width and height of the whole screen, which `status`, what the emulator says of itself, lists with its hardware;
+/// `None` if it does not.
+pub(super) fn whole_screen(status: &[u8]) -> Option<(u32, u32)> {
+    let (mut size, mut fields) = ([None; 2], Fields(status));
+    while let Some((field, value)) = fields.next()? {
+        let (5, Value::Bytes(entries)) = (field, value) else {
+            continue;
+        };
+        let mut entries = Fields(entries);
+        while let Some((_, entry)) = entries.next()? {
+            let Value::Bytes(entry) = entry else {
+                continue;
+            };
+            let (mut key, mut said, mut fields) = (&[][..], &[][..], Fields(entry));
+            while let Some((field, value)) = fields.next()? {
+                match (field, value) {
+                    (1, Value::Bytes(name)) => key = name,
+                    (2, Value::Bytes(value)) => said = value,
+                    _ => {}
+                }
+            }
+            let side = match key {
+                b"hw.lcd.width" => 0,
+                b"hw.lcd.height" => 1,
+                _ => continue,
+            };
+            let said: u32 = std::str::from_utf8(said).ok()?.parse().ok()?;
+            size[side] = Some(said).filter(|side| (1..=MAX_SIDE).contains(side));
+        }
+    }
+    size[0].zip(size[1])
+}
+
 /// A picture's size, how the screen is turned to be seen so, and where its pixels are in its message.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Picture {
     pub(super) width: usize,
     pub(super) height: usize,
     pub(super) turn: Turn,
+    /// The part of the screen that it shows while the device is folded.
+    pub(super) part: Option<Part>,
     pub(super) pixels: Range<usize>,
+}
+
+/// A part of the screen as it is not turned, in its own pixels.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Part {
+    pub(super) at: (u32, u32),
+    pub(super) size: (u32, u32),
 }
 
 /// The picture in `message`, if there is a whole one.
 pub(super) fn picture(message: &[u8]) -> Option<Picture> {
-    let (mut size, mut turn, mut pixels) = ((0, 0), Turn::None, 0..0);
+    let (mut size, mut turn, mut part, mut pixels) = ((0, 0), Turn::None, None, 0..0);
     let mut fields = Fields(message);
     while let Some((field, value)) = fields.next()? {
         match (field, value) {
-            (1, Value::Bytes(format)) => (size, turn) = size_of(format)?,
+            (1, Value::Bytes(format)) => (size, turn, part) = size_of(format)?,
             (4, Value::Bytes(bytes)) => {
                 let end = message.len() - fields.0.len();
                 pixels = end - bytes.len()..end;
@@ -233,23 +297,54 @@ pub(super) fn picture(message: &[u8]) -> Option<Picture> {
         width,
         height,
         turn,
+        part,
         pixels,
     })
 }
 
-/// The width and height that a picture's format names, and how the screen is turned.
-fn size_of(format: &[u8]) -> Option<((u64, u64), Turn)> {
-    let (mut size, mut turn) = ((0, 0), Turn::None);
+/// Whether the one picture in `message`, the answer to a call for it, is of a folded device.
+pub(super) fn is_folded(message: &[u8]) -> bool {
+    let mut fields = Fields(message);
+    while let Some(Some((field, value))) = fields.next() {
+        if let (1, Value::Bytes(format)) = (field, value) {
+            return size_of(format).is_some_and(|(_, _, part)| part.is_some());
+        }
+    }
+    false
+}
+
+/// The part of the screen that a folded device shows, if `folded` names one.
+fn part_of(folded: &[u8]) -> Option<Part> {
+    let (mut numbers, mut fields) = ([0; 4], Fields(folded));
+    while let Some((field, value)) = fields.next()? {
+        if let (field @ 1..=4, Value::Number(number)) = (field, value) {
+            numbers[usize::try_from(field).ok()? - 1] = u32::try_from(number)
+                .ok()
+                .filter(|&number| number <= MAX_SIDE)?;
+        }
+    }
+    let [width, height, x, y] = numbers;
+    (width > 0 && height > 0).then_some(Part {
+        at: (x, y),
+        size: (width, height),
+    })
+}
+
+/// The width and height that a picture's format names, how the screen is turned, and the part of it that a folded
+/// device shows.
+fn size_of(format: &[u8]) -> Option<((u64, u64), Turn, Option<Part>)> {
+    let (mut size, mut turn, mut part) = ((0, 0), Turn::None, None);
     let mut fields = Fields(format);
     while let Some((field, value)) = fields.next()? {
         match (field, value) {
             (2, Value::Bytes(rotation)) => turn = turn_of(rotation)?,
             (3, Value::Number(width)) => size.0 = width,
             (4, Value::Number(height)) => size.1 = height,
+            (7, Value::Bytes(folded)) => part = part_of(folded),
             _ => {}
         }
     }
-    Some((size, turn))
+    Some((size, turn, part))
 }
 
 /// How the screen was turned for a picture whose format has this `rotation`, as a trial showed it.

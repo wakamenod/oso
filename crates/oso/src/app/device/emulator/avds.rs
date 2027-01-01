@@ -4,7 +4,7 @@
 //! Must not depend on: processes; the list is given, and nothing is written.
 
 use std::io::Read;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use oso_device::limits::MAX_SIDE;
 use oso_platform::file_meta::open_regular_here;
@@ -40,21 +40,88 @@ pub(super) fn folder(places: &Places) -> Option<PathBuf> {
 /// What a device's settings say: its name, its system and its screen's width and height.
 type Said = (String, String, Option<(u32, u32)>);
 
+/// The settings of `id`, if they can be read.
+fn settings(folder: Option<&Path>, id: &AvdId) -> Option<String> {
+    let its = folder?.join(format!("{}.avd", id.as_str()));
+    read(&its.join("config.ini"))
+}
+
+/// The value of `key` in them, without what is around it.
+fn value<'a>(settings: Option<&'a str>, key: &str) -> Option<&'a str> {
+    let mut pairs = settings?.lines().filter_map(|line| line.split_once('='));
+    pairs.find_map(|(name, value)| (name.trim() == key).then(|| value.trim()))
+}
+
+/// The angles of the hinge of a device that folds, in degrees.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Folds {
+    pub(super) closed: u16,
+    pub(super) half: Option<u16>,
+    pub(super) open: u16,
+}
+
+/// How the emulator numbers closed, half open and open.
+const CLOSED: &str = "1";
+const HALF: &str = "2";
+const OPEN: &str = "3";
+
+/// How `id` folds by its settings: with one hinge, closed and open. None if it does not.
+pub(super) fn folds(folder: Option<&Path>, id: &AvdId) -> Option<Folds> {
+    let settings = settings(folder, id);
+    let of = |key: &str| value(settings.as_deref(), key);
+    if of("hw.sensor.hinge.count") != Some("1") {
+        return None;
+    }
+    let postures = of("hw.sensor.posture_list")?.split(',').map(str::trim);
+    let angles = of("hw.sensor.hinge_angles_posture_definitions")?.split(',');
+    let of_each: Vec<(&str, (u16, u16))> = (postures.zip(angles))
+        .filter_map(|(posture, angles)| Some((posture, range(angles)?)))
+        .collect();
+    let range = |posture: &str| {
+        let its = of_each.iter().find(|(of, _)| *of == posture);
+        its.map(|(_, range)| *range)
+    };
+    Some(Folds {
+        closed: range(CLOSED)?.0,
+        half: range(HALF).map(|(from, to)| from.midpoint(to)),
+        open: range(OPEN)?.1,
+    })
+}
+
+/// Whether Android follows a fold of `id`, as the emulator itself decides it: by `fold` in the name of its kind, and
+/// by what its image in the SDK at `sdk` can. Any other foldable's Android is told only by an emulator with a window.
+pub(super) fn follows(folder: Option<&Path>, id: &AvdId, sdk: &Path) -> bool {
+    let settings = settings(folder, id);
+    let of = |key: &str| value(settings.as_deref(), key);
+    if !of("hw.device.name").is_some_and(|name| name.contains("fold")) {
+        return false;
+    }
+    let Some(image) = of("image.sysdir.1").map(Path::new) else {
+        return false;
+    };
+    // Inside the SDK alone, whatever the settings say.
+    if !(image.components()).all(|part| matches!(part, Component::Normal(_))) {
+        return false;
+    }
+    let features = read(&sdk.join(image).join("advancedFeatures.ini"));
+    value(features.as_deref(), "SupportPixelFold") == Some("on")
+}
+
+/// The first and the last angle of a posture, as `30-150`. A third number, its usual one, may follow.
+fn range(text: &str) -> Option<(u16, u16)> {
+    let mut angles = text.trim().split('-').map(|angle| {
+        let angle: u16 = angle.trim().parse().ok()?;
+        (angle <= 360).then_some(angle)
+    });
+    let (from, to) = (angles.next()??, angles.next()??);
+    (from <= to).then_some((from, to))
+}
+
 /// What the settings of `id` say, cleaned: its ID and `Android` where they do not say. A size that no
 /// picture could have is none.
 pub(super) fn said(folder: Option<&Path>, id: &AvdId) -> Said {
-    let settings = folder.and_then(|folder| {
-        read(
-            &folder
-                .join(format!("{}.avd", id.as_str()))
-                .join("config.ini"),
-        )
-    });
-    let of = |key: &str| {
-        let lines = settings.iter().flat_map(|text| text.lines());
-        let mut pairs = lines.filter_map(|line| line.split_once('='));
-        pairs.find_map(|(name, value)| (name.trim() == key).then(|| value.trim().to_owned()))
-    };
+    let settings = settings(folder, id);
+    let of = |key: &str| value(settings.as_deref(), key).map(str::to_owned);
     let name = of("avd.ini.displayname").filter(|name| !name.is_empty());
     let name = name.unwrap_or_else(|| id.as_str().to_owned());
     let image = of("image.sysdir.1");

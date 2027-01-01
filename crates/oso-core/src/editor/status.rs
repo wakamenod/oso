@@ -157,8 +157,8 @@ pub struct Status {
     pub still: &'static str,
     /// What is typed goes to the device the window shows (ADR 0357, step 4).
     pub device_keys: bool,
-    /// What the name says of a device lent to an agent, with the blanks after it, or nothing. No cut
-    /// takes it (ADR 0357, step 8).
+    /// What the name says first of a device that is lent to an agent or folded, with the blanks after it, or
+    /// nothing. No cut takes it (ADR 0357, step 8; ADR 0380, step 10).
     pub lent: &'static str,
     /// Loading progress, the position, the major mode, the encoding and line endings.
     pub state: String,

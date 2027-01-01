@@ -18,6 +18,85 @@ pub(in crate::emulator) fn shot(width: u32, height: u32) -> Vec<u8> {
     bytes(4, &[b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR", &sides[..]].concat())
 }
 
+/// A picture's format, of a folded device that shows this part.
+pub(in crate::emulator) fn folded(part: Part) -> Vec<u8> {
+    let (size, at) = (part.size, part.at);
+    let numbers = [(1, size.0), (2, size.1), (3, at.0), (4, at.1)];
+    let folded = numbers.map(|(field, of)| number(field, of)).concat();
+    bytes(1, &bytes(7, &folded))
+}
+
+/// What an emulator says of its hardware, whose whole screen is so large.
+pub(in crate::emulator) fn hardware((width, height): (u32, u32)) -> Vec<u8> {
+    let entries = [
+        ("hw.lcd.width", width.to_string()),
+        ("hw.gpu.mode", "host".into()),
+        ("hw.lcd.height", height.to_string()),
+    ];
+    let entries = entries.map(|(key, value)| {
+        bytes(
+            1,
+            &[bytes(1, key.as_bytes()), bytes(2, value.as_bytes())].concat(),
+        )
+    });
+    bytes(5, &entries.concat())
+}
+
+#[test]
+fn the_whole_screen_is_what_the_emulator_lists_with_its_hardware() {
+    let status = [number(3, 1), hardware((2208, 1840))].concat();
+    assert_eq!(whole_screen(&status), Some((2208, 1840)));
+    assert_eq!(has_started(&status), Some(true));
+    for none in [
+        number(3, 1),
+        hardware((0, 1840)),
+        hardware((2208, MAX_SIDE + 1)),
+        vec![0xff],
+    ] {
+        assert_eq!(whole_screen(&none), None);
+    }
+}
+
+#[test]
+fn a_folded_devices_picture_names_its_part_and_any_other_none() {
+    let part = Part {
+        at: (0, 40),
+        size: (884, 2208),
+    };
+    assert!(is_folded(&folded(part)));
+    assert!(!is_folded(&sent((2, 1), &[0; 6])));
+    assert!(!is_folded(b"\xff\xff"));
+    let format = [
+        number(3, 2),
+        number(4, 1),
+        bytes(
+            7,
+            &[number(1, 884), number(2, 2208), number(4, 40)].concat(),
+        ),
+    ];
+    let message = [bytes(1, &format.concat()), bytes(4, &[0; 6])].concat();
+    assert_eq!(picture(&message).unwrap().part, Some(part));
+    let plain = picture(&sent((2, 1), &[0; 6])).unwrap();
+    assert_eq!(plain.part, None);
+    // One with no size, or a size that no screen has, is no part.
+    for none in [&[number(3, 9)][..], &[number(1, 9), number(2, 1 << 30)]] {
+        assert_eq!(part_of(&none.concat()), None);
+    }
+}
+
+#[test]
+fn a_hinges_angle_is_set_and_read_as_one_number() {
+    assert_eq!(hinge_asked(), [8, 10]);
+    let set = hinge_set(180.0);
+    assert_eq!(set, [8, 10, 26, 6, 10, 4, 0, 0, 0x34, 0x43]);
+    // An answer has the same shape, with more in it.
+    assert_eq!(hinge(&set), Some(180.0));
+    assert_eq!(hinge(&angles_set([7.0, 0.0, 0.0])), Some(7.0));
+    for none in [&[][..], &[8, 10], &hinge_set(f32::NAN)] {
+        assert_eq!(hinge(none), None);
+    }
+}
+
 #[test]
 fn a_finger_and_a_press_have_the_interfaces_bytes() {
     let down = [18, 11, 10, 9, 8, 0x9c, 4, 16, 0xb0, 9, 32, 0x80, 8];

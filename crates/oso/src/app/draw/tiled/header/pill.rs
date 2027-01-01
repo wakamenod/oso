@@ -10,6 +10,9 @@ use oso_render::Face;
 
 use super::MIN_NAME_CELLS;
 
+/// The word that no cut of a name takes.
+const LENT: &str = "lent";
+
 /// The faces of a header's pill, its name and the rest. A window not selected has its name as quiet
 /// as the rest (ADR 0326).
 pub(super) fn faces(status: &Status) -> (Face, Face, Face) {
@@ -40,16 +43,18 @@ pub(super) fn quieter(on_pill: Face) -> Face {
 }
 
 /// `name` in `held` cells: whole, or its start and its end, between which it is cut (ADR 0300). What it
-/// says of a device that is `lent` to an agent stays whole where that alone has room: what is before it
-/// goes first, then the cut takes the device's own name, then goes what it is lent for, and never that it is lent.
+/// says of a device that is `lent` to an agent or folded stays whole where that alone has room: what is before it
+/// goes first, then the cut takes the device's own name, and then how it is folded goes, then what it is
+/// lent for, and never that it is lent.
 pub(super) fn cut_name<'a>(name: &'a str, lent: &str, held: usize) -> (&'a str, Option<&'a str>) {
     if cells_of(name) <= held {
         return (name, None);
     }
-    // A name that was cut before may have no blanks after these words.
+    // A name that was cut before may have the first of these words alone, or no blanks after them.
     let said = lent.trim_end();
+    let first = said.split("  ").next().unwrap_or(said);
     if !said.is_empty()
-        && let Some(at) = name.find(said)
+        && let Some(at) = name.find(said).or_else(|| name.find(first))
     {
         let name = &name[at..];
         if cells_of(name) <= held {
@@ -61,9 +66,9 @@ pub(super) fn cut_name<'a>(name: &'a str, lent: &str, held: usize) -> (&'a str, 
         {
             return (&name[..lent.len() + head.len()], Some(end));
         }
-        // `lent` of `lent to act`.
-        let least = said.split(' ').next().unwrap_or(said);
-        if let Some(one) = [said, least].into_iter().find(|one| held >= one.len()) {
+        let least = if said.starts_with(LENT) { LENT } else { first };
+        let fits = |one: &&str| name.starts_with(one) && held >= one.len();
+        if let Some(one) = [said, first, least].into_iter().find(fits) {
             return (&name[..one.len()], None);
         }
     }

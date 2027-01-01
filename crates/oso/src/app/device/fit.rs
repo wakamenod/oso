@@ -14,7 +14,7 @@ use std::time::Instant;
 use crate::app::images::REFIT_AFTER;
 
 /// A width and a height, in pixels.
-type Size = (u32, u32);
+pub(super) type Size = (u32, u32);
 
 /// The size a picture was asked for in.
 #[derive(Debug, Default)]
@@ -65,7 +65,7 @@ impl Fit {
 }
 
 /// Whether two shapes differ by less than a twentieth, as whole pixels make of one.
-fn are_alike(one: Size, other: Size) -> bool {
+pub(super) fn are_alike(one: Size, other: Size) -> bool {
     let across = u64::from(one.0) * u64::from(other.1);
     let down = u64::from(other.0) * u64::from(one.1);
     across.abs_diff(down) * 20 < across.max(down)

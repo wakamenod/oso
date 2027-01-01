@@ -45,11 +45,11 @@ fn all_goes_through_one_call_in_order_and_the_finger_comes_up_as_it_goes() {
     let config = curl.read("config");
     assert!(config.contains("/streamInputEvent\""), "{config}");
     // No finger is down: these say nothing.
-    hands.touch(Finger::Moves, MIDDLE);
-    hands.touch(Finger::Up, MIDDLE);
-    hands.touch(Finger::Down, MIDDLE);
+    hands.touch(Finger::Moves, MIDDLE, None);
+    hands.touch(Finger::Up, MIDDLE, None);
+    hands.touch(Finger::Down, MIDDLE, None);
     hands.press(Button::Back);
-    hands.touch(Finger::Moves, CORNER);
+    hands.touch(Finger::Moves, CORNER, None);
     drop(hands);
     let wanted = said(&[
         wire::finger((0, 0), false),
@@ -83,8 +83,8 @@ fn keys_go_behind_the_finger_in_their_order() {
     until("hands", || hands.takes() == Some(true));
     let keys = [(4, 0), (25, CONTROL), (53, SHIFT)];
     let keys = keys.map(|(code, held)| Typed::new(code, held).unwrap());
-    hands.touch(Finger::Down, MIDDLE);
-    hands.touch(Finger::Up, MIDDLE);
+    hands.touch(Finger::Down, MIDDLE, None);
+    hands.touch(Finger::Up, MIDDLE, None);
     for key in keys {
         hands.key(key);
     }
@@ -135,8 +135,8 @@ fn after_a_lost_call_the_next_lifts_the_finger_where_it_was_and_it_stays_out() {
     let curl = takes("lost");
     let hands = hands(&curl);
     until("hands", || hands.takes() == Some(true));
-    hands.touch(Finger::Down, CORNER);
-    hands.touch(Finger::Moves, MIDDLE);
+    hands.touch(Finger::Down, CORNER, None);
+    hands.touch(Finger::Moves, MIDDLE, None);
     let whole = said(&[
         wire::finger((0, 0), false),
         wire::finger((1079, 2399), true),
@@ -146,9 +146,9 @@ fn after_a_lost_call_the_next_lifts_the_finger_where_it_was_and_it_stays_out() {
     let started = start_time(running).unwrap().unwrap();
     Carried::new(running, started).signal(Signal::Kill).unwrap();
     until("its loss", || hands.takes() == Some(false));
-    hands.touch(Finger::Moves, CORNER);
+    hands.touch(Finger::Moves, CORNER, None);
     until("hands again", || hands.takes() == Some(true));
-    hands.touch(Finger::Moves, CORNER);
+    hands.touch(Finger::Moves, CORNER, None);
     hands.press(Button::Home);
     drop(hands);
     let wanted = said(&[wire::finger((539, 1199), false), wire::pressed("GoHome")]);
@@ -176,9 +176,9 @@ fn a_press_went_on_if_its_call_took_it_and_goes_on() {
     let asked = Instant::now();
     assert_eq!(asks(&hands).recv_timeout(ANSWERS), Ok(true));
     assert!(asked.elapsed() >= LASTS, "it was seen to go on");
-    hands.touch(Finger::Down, MIDDLE);
+    hands.touch(Finger::Down, MIDDLE, None);
     assert_eq!(asks(&hands).recv_timeout(ANSWERS), Ok(false), "it is down");
-    hands.touch(Finger::Up, MIDDLE);
+    hands.touch(Finger::Up, MIDDLE, None);
     assert_eq!(asks(&hands).recv_timeout(ANSWERS), Ok(true));
     // Whoever still waits as it goes is told no.
     hands.press(Button::Home);
@@ -216,7 +216,7 @@ fn nobody_is_touched_where_another_program_listens() {
     curl.listens("[::1]:8554");
     let hands = hands(&curl);
     until("an answer", || hands.takes() == Some(false));
-    hands.touch(Finger::Down, MIDDLE);
+    hands.touch(Finger::Down, MIDDLE, None);
     drop(hands);
     assert!(!curl.has("config"), "curl was started");
 }
@@ -241,13 +241,88 @@ fn while_many_wait_only_moves_are_left_out() {
         gone,
     };
     for _ in 0..1000 {
-        hands.touch(Finger::Moves, MIDDLE);
+        hands.touch(Finger::Moves, MIDDLE, None);
     }
-    hands.touch(Finger::Up, MIDDLE);
+    hands.touch(Finger::Up, MIDDLE, None);
     hands.press(Button::Home);
     let came: Vec<What> = from.try_iter().collect();
     assert_eq!(came.len(), MOST_WAIT + 2);
-    let [.., What::Finger(Finger::Up, _), What::Press(Button::Home)] = came[..] else {
+    let [.., What::Finger(Finger::Up, ..), What::Press(Button::Home)] = came[..] else {
         panic!("the last two")
     };
+}
+
+/// What a picture of a closed device has that shows this `part`, and what its emulator says of its whole screen.
+fn closed(part: Part, whole: (u32, u32)) -> Vec<u8> {
+    let (width, height) = part.size;
+    [
+        shot(width, height),
+        wire::tests::folded(part),
+        wire::tests::hardware(whole),
+    ]
+    .concat()
+}
+
+#[test]
+fn a_finger_on_a_folded_device_is_in_the_part_that_shows_and_on_the_whole_screen_once_it_opens() {
+    let curl = takes("folded");
+    let part = Part {
+        at: (100, 40),
+        size: (884, 2168),
+    };
+    // Closed as the hands came: the one picture is of the part.
+    curl.answers(&[&closed(part, (1768, 2208))]);
+    let hands = hands(&curl);
+    until("hands", || hands.takes() == Some(true));
+    for part in [Some(part), None] {
+        hands.touch(Finger::Down, CORNER, part);
+        hands.touch(Finger::Up, CORNER, part);
+    }
+    curl.until_heard(&said(&[
+        wire::finger((0, 0), false),
+        wire::finger((983, 2207), true),
+        wire::finger((983, 2207), false),
+        wire::finger((1767, 2207), true),
+        wire::finger((1767, 2207), false),
+    ]));
+}
+
+/// A trial's: 1094 of the 2092 pixels of the outer screen came to lie at 1244, as the emulator measured them by the
+/// 1840 of the inner one.
+#[test]
+fn a_finger_on_the_outer_screen_of_a_closed_pixel_fold_is_measured_by_the_inner_one() {
+    let curl = takes("outer");
+    let outer = Part {
+        at: (0, 0),
+        size: (1080, 2092),
+    };
+    curl.answers(&[&closed(outer, (2208, 1840))]);
+    let hands = hands(&curl);
+    until("hands", || hands.takes() == Some(true));
+    for at in [CORNER, MIDDLE] {
+        hands.touch(Finger::Down, at, Some(outer));
+        hands.touch(Finger::Up, at, Some(outer));
+    }
+    curl.until_heard(&said(&[
+        wire::finger((0, 0), false),
+        wire::finger((2207, 1839), true),
+        wire::finger((2207, 1839), false),
+        wire::finger((1103, 919), true),
+        wire::finger((1103, 919), false),
+    ]));
+}
+
+#[test]
+fn a_closed_device_whose_whole_screen_is_not_known_takes_no_touch_until_it_is_open() {
+    let curl = takes("unknown");
+    let outer = Part {
+        at: (0, 0),
+        size: (1080, 2092),
+    };
+    let format = wire::tests::folded(outer);
+    curl.answers(&[&[shot(1080, 2092), format].concat()]);
+    let hands = hands(&curl);
+    until("an answer", || hands.takes() == Some(false));
+    curl.answers(&[&shot(2208, 1840)]);
+    until("hands", || hands.takes() == Some(true));
 }

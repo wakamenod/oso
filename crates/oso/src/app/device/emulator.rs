@@ -19,7 +19,7 @@ use oso_platform::process::{Carried, Child, Executable, Sink, Source, Spawn, spa
 
 use super::call::to_its_end;
 use super::simctl::{Failed, Handle};
-use super::which::{AvdId, Device, DeviceId, Power};
+use super::which::{AvdId, Device, DeviceId, Folded, Power};
 use sdk::{Places, Sdk};
 
 mod avds;
@@ -170,6 +170,23 @@ impl Calls {
         }
     }
 
+    /// Sets the hinge of `id` to the first of `angles` that it is not near, or to the last, and gives which that is.
+    fn fold(&self, id: &AvdId, angles: &[u16], handle: &Handle) -> Result<usize, String> {
+        let angles: Vec<String> = angles.iter().map(u16::to_string).collect();
+        let mut args = vec!["fold", id.as_str()];
+        args.extend(angles.iter().map(String::as_str));
+        match self.run(&args, (TURN, MAX_LIST), (handle, &mut || true)) {
+            Ok((Some(DONE), wrote)) => (String::from_utf8_lossy(&wrote).trim().parse().ok())
+                .filter(|&which| which < angles.len())
+                .ok_or_else(|| "the device helper did not say how".into()),
+            Ok((Some(NOT_THERE), _)) => Err("the emulator is not on".into()),
+            Ok((Some(TOO_LONG), _)) => Err("its hinge did not follow in time".into()),
+            Ok((Some(NO_WAY), _)) => Err("oso cannot reach it".into()),
+            Ok(_) => Err("the emulator refused".into()),
+            Err(failed) => Err(said(&failed)),
+        }
+    }
+
     /// Asks `id` to shut down and lets that go on by itself, as oso exits: nothing waits for it.
     ///
     /// # Errors
@@ -210,6 +227,45 @@ pub(super) struct Emulators {
 }
 
 impl Emulators {
+    /// Closes `id` if it is open, or opens it, or sets it `half` open: how it is then. None if it does not fold
+    /// so, by its settings. `written` is the setting that names the SDK.
+    ///
+    /// # Errors
+    ///
+    /// Why it was not folded.
+    pub(super) fn fold(
+        &self,
+        id: &AvdId,
+        half: bool,
+        written: Option<&str>,
+        handle: &Handle,
+    ) -> Result<Option<Folded>, String> {
+        let folder = avds::folder(&self.places);
+        let folds = avds::folds(folder.as_deref(), id);
+        let ways = match folds {
+            None => return Ok(None),
+            Some(folds) if half => vec![(folds.half, Folded::Half)],
+            Some(folds) => vec![
+                (Some(folds.closed), Folded::Closed),
+                (Some(folds.open), Folded::Open),
+            ],
+        };
+        let Some(angles) = ways
+            .iter()
+            .map(|(angle, _)| *angle)
+            .collect::<Option<Vec<_>>>()
+        else {
+            return Ok(None);
+        };
+        // Looked for each time, as after a restart nothing was listed yet.
+        let sdk = sdk::find(written, &self.places)?;
+        if !sdk.is_some_and(|sdk| avds::follows(folder.as_deref(), id, &sdk.directory)) {
+            return Err(UNTOLD.into());
+        }
+        let which = self.calls.fold(id, &angles, handle)?;
+        Ok(ways.get(which).map(|(_, folded)| *folded))
+    }
+
     /// Those of the SDK that `places` lead to, spoken to by `helper`.
     pub(super) fn new(helper: Option<Executable>, places: Places) -> Self {
         Self {
@@ -404,6 +460,9 @@ impl Emulators {
 pub(super) fn still_runs(process: Option<Carried>) -> bool {
     process.is_some_and(|process| process.runs().unwrap_or(false))
 }
+
+/// Why a foldable that is not of the Pixel Fold's kind is not folded.
+const UNTOLD: &str = "the emulator tells its Android of that only from a window of its own";
 
 /// One whose interface is not where the helper would call it, as when another program has its port.
 pub(super) const NO_WAY_IN: &str = "It runs, but oso cannot reach it. Quit it in Activity Monitor, where its name \

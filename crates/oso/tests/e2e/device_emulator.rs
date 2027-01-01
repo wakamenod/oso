@@ -44,6 +44,14 @@ case $2 in
   show|watch) while [ -e "$at/holds" ]; do sleep 0.05; done; exec "$at/fake" "$@" ;;
   list) [ ! -e "$at/running" ] || cat "$at/running" ;;
   turn) echo "$3" >> "$at/turns" ;;
+  fold) shift 2; echo "$*" >> "$at/folds"
+       case "$* $(cat "$at/hinge" 2>/dev/null)" in
+         *' 90 '*) echo 0; echo half > "$at/hinge"; echo "silent open" > "$at/device-does" ;;
+         *' closed') echo 1; echo open > "$at/hinge"; echo "silent open" > "$at/device-does" ;;
+         *) echo 0; echo closed > "$at/hinge"; echo "silent red" > "$at/device-does" ;;
+       esac
+       # The hinge takes a moment, in which the picture's helper hears of it.
+       sleep 0.5 ;;
   paste) echo "$*" >> "$at/pastes"; cat > "$at/pasted" ;;
   up) while [ ! -e "$at/is-up" ]; do sleep 0.05; done ;;
   off) [ ! -e "$at/stays" ] || exit 4
@@ -269,6 +277,8 @@ fn an_emulator_is_started_shown_and_shut_down_from_the_pane() {
     assert_eq!(sizes.matches("fit ").count(), 1, "{sizes}");
     flow.app.send_keys("f");
     flow.echoes("An Android emulator has no hint letters: click what you want to press");
+    flow.app.send_keys("z");
+    flow.echoes("Pixel 9 does not fold");
 
     flow.is_pressed_and_turned();
     flow.is_typed_at_and_pasted_into();
@@ -453,4 +463,58 @@ fn a_turn_that_the_device_does_not_draw_is_shown_all_the_same() {
     while !wide(&mut flow) {
         assert!(started.elapsed() < PATIENCE, "`g` brings no new picture");
     }
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_foldable_closes_opens_and_stands_half_open_and_its_header_says_so() {
+    let hinge = "hw.sensor.hinge.count=1\nhw.sensor.posture_list=1, 2, 3\n\
+                 hw.sensor.hinge_angles_posture_definitions=0-30, 30-150, 150-180\n\
+                 hw.device.name=pixel_fold\n";
+    let mut flow = Flow::with("emulator-folds", hinge);
+    flow.scratch.write("device-does", b"open");
+    flow.has("is-up");
+    flow.app.send_keys("RET");
+    flow.app.wait_for("the device's window", |state| {
+        state["windows"]
+            .as_array()
+            .is_some_and(|all| all.len() == 2)
+    });
+    flow.app.send_keys("C-x o C-x 1");
+    flow.says("Pixel 9 is live.");
+    flow.app.send_keys("z");
+    flow.echoes(
+        "Pixel 9 was not folded: the emulator tells its Android of that only from a window of its own",
+    );
+    let image = "sdk/system-images/android-36/a/b";
+    fs::create_dir_all(flow.scratch.path().join(image)).unwrap();
+    let features = format!("{image}/advancedFeatures.ini");
+    (flow.scratch).write(&features, b"SupportPixelFold = on\n");
+    for (keys, word, colour) in [
+        ("z", "-- device  closed  Pixel 9", RED),
+        ("C-u z", "-- device  half open  Pixel 9", GREEN),
+        ("z", "-- device  closed  Pixel 9", RED),
+        ("z", "-- device  Pixel 9", GREEN),
+    ] {
+        flow.app.send_keys(keys);
+        flow.app.wait_for(word, |state| {
+            (state["modeline"].as_str()).is_some_and(|header| header.contains(word))
+        });
+        let started = Instant::now();
+        loop {
+            let [left, top, right, bottom] = device::edges(&flow.app.screenshot(), colour);
+            if right > left {
+                // Closed it is a phone, open almost square.
+                let narrow = (right - left) * 2 < bottom - top + 9;
+                assert_eq!(narrow, colour == RED, "{word}");
+                break;
+            }
+            assert!(started.elapsed() < PATIENCE, "no picture of {word}");
+        }
+    }
+    let folds = fs::read_to_string(flow.scratch.path().join("folds")).unwrap();
+    assert_eq!(
+        folds,
+        "Pixel_9 0 180\nPixel_9 90\nPixel_9 0 180\nPixel_9 0 180\n"
+    );
 }

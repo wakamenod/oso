@@ -769,6 +769,8 @@ mod tests {
         #[cfg(target_os = "macos")]
         "device-exit-shut-down",
         #[cfg(target_os = "macos")]
+        "device-fold",
+        #[cfg(target_os = "macos")]
         "device-hand-over",
         #[cfg(target_os = "macos")]
         "device-hints",

@@ -15,6 +15,8 @@ use super::super::which::Way;
 use super::super::worker::{Asked, Job, Told, Whose, Worker};
 use super::*;
 
+mod folds;
+
 const LONG: Duration = Duration::from_secs(60);
 
 /// It notes its words and lists the devices in the file `ids`. A start does what the file `starts` says, or

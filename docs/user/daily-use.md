@@ -1180,8 +1180,7 @@ finger is. A click on the black frame only selects the window.
 `live · no touch` in the header means that the simulator does not take touches from oso.
 
 `device-open` lists your Android emulators too, if you have an SDK with the emulator. oso starts one that is off without
-a window of its own, and shows it live. The mouse touches it, and the keys below work; `f` and `a`
-do not go there yet. Turned with `o`, an app lies on its side unless auto-rotate is on in the device: switch that on
+a window of its own, and shows it live. The mouse touches it, and the keys below work but for `f`. Turned with `o`, an app lies on its side unless auto-rotate is on in the device: switch that on
 there, in its quick settings, or click the small round button that Android shows in a corner after a turn, which turns the app. oso takes the SDK that `ANDROID_HOME` or `ANDROID_SDK_ROOT` names, or the one in `~/Library/Android/sdk`, or yours:
 
 ```toml
@@ -1191,6 +1190,10 @@ android-sdk = "~/android-sdk"
 
 An emulator that was started elsewhere often cannot be shown: close it there and open it here.
 
+`z` folds an emulator of a Pixel Fold, a Pixel 9 Pro Fold or the like, and the header says `closed` or `half open`. Its image must be one with
+Google APIs or Google Play. Other foldables stay open: their Android follows a fold only in an emulator with a
+window of its own. As the device closes, Android may show its lock screen: drag up to go on.
+
 | Key | Does | Command |
 |---|---|---|
 | `g` | take a new picture now | `device-refresh` |
@@ -1199,6 +1202,7 @@ An emulator that was started elsewhere often cannot be shown: close it there and
 | `t` | show the apps used last, on an Android emulator | `device-recents` |
 | `l` | press the lock button: the screen goes off, or dims, or comes on again | `device-lock` |
 | `o` | turn it on its side, or upright again | `device-rotate` |
+| `z` | close a Pixel Fold's emulator, or open it; `C-u z` sets it half open | `device-fold` |
 | `s` | save a picture as a new PNG file, without the frame | `device-save-picture` |
 | `f` | put letters on what can be pressed, and tap by them; not on an Android emulator | `device-hints` |
 | `a` | lend the device to an agent, after a question, or end the loan | `device-lend` |

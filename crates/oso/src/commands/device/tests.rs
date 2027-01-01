@@ -2,7 +2,7 @@
 //!
 //! Must not depend on: the host, or a device.
 
-use oso_core::command::{Args, Ctx, Invocation};
+use oso_core::command::{Args, Ctx, Invocation, Prefix};
 use oso_core::editor::{DeviceRequest, Editor};
 use oso_core::minibuffer::Kind;
 
@@ -34,6 +34,9 @@ fn a_devices_commands_ask_for_the_device_the_window_shows() {
     run(&mut editor, "device-back", Args::NONE).0.unwrap();
     run(&mut editor, "device-recents", Args::NONE).0.unwrap();
     run(&mut editor, "device-rotate", Args::NONE).0.unwrap();
+    run(&mut editor, "device-fold", Args::NONE).0.unwrap();
+    let half = Args::with_prefix(Some(Prefix::Universal(4)));
+    run(&mut editor, "device-fold", half).0.unwrap();
     run(&mut editor, "device-lend", Args::NONE).0.unwrap();
     run(&mut editor, "device-lend-end", Args::NONE).0.unwrap();
     // Only the question's own keys lend.
@@ -50,6 +53,14 @@ fn a_devices_commands_ask_for_the_device_the_window_shows() {
             DeviceRequest::Back(id),
             DeviceRequest::Recents(id),
             DeviceRequest::Rotate(id),
+            DeviceRequest::Fold {
+                buffer: id,
+                half: false
+            },
+            DeviceRequest::Fold {
+                buffer: id,
+                half: true
+            },
             DeviceRequest::Lend(id),
             DeviceRequest::EndLoan(id),
             DeviceRequest::ShutDown(id),

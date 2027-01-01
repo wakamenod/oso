@@ -2831,6 +2831,18 @@ impl core::fmt::Debug for oso_core::editor::DeviceAnswer
 pub fn oso_core::editor::DeviceAnswer::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::DeviceAnswer
 impl core::marker::StructuralPartialEq for oso_core::editor::DeviceAnswer
+pub enum oso_core::editor::DeviceFolded
+pub oso_core::editor::DeviceFolded::Closed
+pub oso_core::editor::DeviceFolded::Half
+impl core::clone::Clone for oso_core::editor::DeviceFolded
+pub fn oso_core::editor::DeviceFolded::clone(&self) -> oso_core::editor::DeviceFolded
+impl core::cmp::Eq for oso_core::editor::DeviceFolded
+impl core::cmp::PartialEq for oso_core::editor::DeviceFolded
+pub fn oso_core::editor::DeviceFolded::eq(&self, &oso_core::editor::DeviceFolded) -> bool
+impl core::fmt::Debug for oso_core::editor::DeviceFolded
+pub fn oso_core::editor::DeviceFolded::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::editor::DeviceFolded
+impl core::marker::StructuralPartialEq for oso_core::editor::DeviceFolded
 pub enum oso_core::editor::DeviceLent
 pub oso_core::editor::DeviceLent::Act
 pub oso_core::editor::DeviceLent::Look
@@ -2851,6 +2863,9 @@ pub oso_core::editor::DeviceRequest::Choose(alloc::string::String)
 pub oso_core::editor::DeviceRequest::ConfirmLend(oso_core::editor::DeviceLent)
 pub oso_core::editor::DeviceRequest::ConfirmShutDown
 pub oso_core::editor::DeviceRequest::EndLoan(oso_core::buffer::BufferId)
+pub oso_core::editor::DeviceRequest::Fold
+pub oso_core::editor::DeviceRequest::Fold::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::DeviceRequest::Fold::half: bool
 pub oso_core::editor::DeviceRequest::HandOver(oso_core::buffer::BufferId)
 pub oso_core::editor::DeviceRequest::Hints(oso_core::buffer::BufferId)
 pub oso_core::editor::DeviceRequest::Home(oso_core::buffer::BufferId)
@@ -5745,6 +5760,7 @@ pub fn oso_core::editor::Editor::give_device_keys(&mut self) -> bool
 pub fn oso_core::editor::Editor::hint_device(&mut self, bool) -> bool
 pub fn oso_core::editor::Editor::quote_device_key(&mut self, bool)
 pub fn oso_core::editor::Editor::request_device(&mut self, oso_core::editor::DeviceRequest)
+pub fn oso_core::editor::Editor::set_device_folded(&mut self, oso_core::buffer::BufferId, core::option::Option<oso_core::editor::DeviceFolded>) -> bool
 pub fn oso_core::editor::Editor::set_device_lent(&mut self, oso_core::buffer::BufferId, core::option::Option<oso_core::editor::DeviceLent>)
 pub fn oso_core::editor::Editor::set_device_typed_by_agent(&mut self, oso_core::buffer::BufferId, bool)
 pub fn oso_core::editor::Editor::set_device_waits(&mut self, bool)

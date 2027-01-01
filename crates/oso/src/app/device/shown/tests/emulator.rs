@@ -6,7 +6,7 @@ use oso_device::client::Why;
 use oso_device::message::Words;
 use oso_platform::process::start_time;
 
-use super::super::super::which::AvdId;
+use super::super::super::which::{AvdId, Folded};
 use super::super::super::words::laid_out;
 use super::*;
 
@@ -257,4 +257,13 @@ fn g_after_a_wait_that_was_stopped_looks_and_starts_nothing() {
     shown.takes();
     shown.runs(false);
     assert_eq!(drawn(&shown, now).0, "off");
+}
+
+#[test]
+fn one_that_is_turned_on_again_is_not_called_closed_any_more() {
+    let (now, mut shown) = (Instant::now(), pixel());
+    shown.fold.becomes(Folded::Closed, now);
+    assert!(shown.fold.said().is_some());
+    shown.boots(Arc::new(Handle::default()), now);
+    assert_eq!(shown.fold.said(), None);
 }

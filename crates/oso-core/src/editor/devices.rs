@@ -35,10 +35,40 @@ pub const OSO_KEYS: &str = "live · keys: oso";
 /// What it says while its screen is searched for what can be pressed.
 pub const DEVICE_LOOKING: &str = "live · looking";
 
-/// What the header of a device lent to an agent says before its name, as a page's does.
-pub(super) const LENT: &str = "lent  ";
-/// The same of one lent to act on (step 8).
-pub(super) const LENT_TO_ACT: &str = "lent to act  ";
+/// All that [`before`] gives but nothing, as a lent page's header has the last: none begins with one after it.
+pub(super) const BEFORE: [&str; 8] = [
+    "lent to act  half open  ",
+    "lent to act  closed  ",
+    "lent to act  ",
+    "lent  half open  ",
+    "lent  closed  ",
+    "half open  ",
+    "closed  ",
+    "lent  ",
+];
+
+/// What a device's header says before its name, with the blanks after it, which no cut takes: that it is lent, and
+/// for what (step 8), and how it is folded (ADR 0380, step 10).
+fn before(lent: Option<DeviceLent>, folded: Option<DeviceFolded>) -> &'static str {
+    match (lent, folded) {
+        (None, None) => "",
+        (None, Some(DeviceFolded::Closed)) => "closed  ",
+        (None, Some(DeviceFolded::Half)) => "half open  ",
+        (Some(DeviceLent::Look), None) => "lent  ",
+        (Some(DeviceLent::Look), Some(DeviceFolded::Closed)) => "lent  closed  ",
+        (Some(DeviceLent::Look), Some(DeviceFolded::Half)) => "lent  half open  ",
+        (Some(DeviceLent::Act), None) => "lent to act  ",
+        (Some(DeviceLent::Act), Some(DeviceFolded::Closed)) => "lent to act  closed  ",
+        (Some(DeviceLent::Act), Some(DeviceFolded::Half)) => "lent to act  half open  ",
+    }
+}
+
+/// How a device that folds stands, if not open.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DeviceFolded {
+    Closed,
+    Half,
+}
 
 /// What a device is lent to an agent for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -81,6 +111,8 @@ pub enum DeviceRequest {
     Recents(BufferId),
     /// Turn the device `buffer` shows on its side, or upright again.
     Rotate(BufferId),
+    /// Close the device `buffer` shows, or open it if it is closed, or set it `half` open.
+    Fold { buffer: BufferId, half: bool },
     /// Take a still of the device `buffer` shows, and write it to the new file at `path`.
     SavePicture { buffer: BufferId, path: String },
     /// Ask whether to shut the device `buffer` shows down.
@@ -141,10 +173,19 @@ impl fmt::Debug for Paste {
 /// What a device's header says of it.
 #[derive(Debug)]
 struct Label {
-    /// Whether it is lent, and then its name and system.
+    /// What [`before`] gives, and then its name and system.
     says: String,
-    /// What it says first of one that is lent, or nothing.
-    lent: &'static str,
+    before: &'static str,
+    lent: Option<DeviceLent>,
+    folded: Option<DeviceFolded>,
+}
+
+impl Label {
+    fn is(&mut self, lent: Option<DeviceLent>, folded: Option<DeviceFolded>) {
+        let before = before(lent, folded);
+        self.says.replace_range(..self.before.len(), before);
+        (self.before, self.lent, self.folded) = (before, lent, folded);
+    }
 }
 
 /// What the editor knows of the devices.
@@ -191,7 +232,9 @@ impl Editor {
         let label = label.into();
         let label = Label {
             says: label,
-            lent: "",
+            before: "",
+            lent: None,
+            folded: None,
         };
         self.devices.labels.push((id, label));
         id
@@ -209,21 +252,27 @@ impl Editor {
     pub fn set_device_lent(&mut self, buffer: BufferId, lent: Option<DeviceLent>) {
         let label = (self.devices.labels.iter_mut()).find(|(id, _)| *id == buffer);
         if let Some((_, label)) = label {
-            let before = match lent {
-                None => "",
-                Some(DeviceLent::Look) => LENT,
-                Some(DeviceLent::Act) => LENT_TO_ACT,
-            };
-            label.says.replace_range(..label.lent.len(), before);
-            label.lent = before;
+            label.is(lent, label.folded);
         }
     }
 
-    /// What the header of `buffer` says first of a device that is lent to an agent, or nothing.
+    /// Notes how the device `buffer` shows is folded, which its header says; `None` for one that is open or does not
+    /// fold. Whether that is new.
+    pub fn set_device_folded(&mut self, buffer: BufferId, folded: Option<DeviceFolded>) -> bool {
+        let label = (self.devices.labels.iter_mut()).find(|(id, _)| *id == buffer);
+        let label = label.filter(|(_, label)| label.folded != folded);
+        if let Some((_, label)) = label {
+            label.is(label.lent, folded);
+            return true;
+        }
+        false
+    }
+
+    /// What the header of `buffer` says before a device's name that no cut takes, or nothing.
     pub(super) fn device_lent(&self, buffer: BufferId) -> &'static str {
         (self.devices.labels.iter())
             .find(|(id, _)| *id == buffer)
-            .map_or("", |(_, label)| label.lent)
+            .map_or("", |(_, label)| label.before)
     }
 
     /// Adds a row to `*Device log*`, which is made the first time, withheld from agents. It keeps as
@@ -411,8 +460,8 @@ pub(super) fn still_of(buffer: &Buffer) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::{
-        DEVICE_KEYS, DEVICE_LOG, DEVICE_STILL, DeviceLent, DeviceRequest, MAX_AGENT_LOG, OSO_KEYS,
-        Paste, TypedKey,
+        BEFORE, DEVICE_KEYS, DEVICE_LOG, DEVICE_STILL, DeviceFolded, DeviceLent, DeviceRequest,
+        MAX_AGENT_LOG, OSO_KEYS, Paste, TypedKey,
     };
     use std::str::FromStr;
 
@@ -647,6 +696,36 @@ mod tests {
                     editor.set_device_lent(id, lent);
                     assert_eq!(said(&editor), format!("device  {says}{name}"));
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn its_header_says_how_it_is_folded_before_its_name_and_after_that_it_is_lent() {
+        let mut editor = Editor::default();
+        let id = editor.add_device("*device: a*", "Fold · Android 16");
+        let says = |editor: &Editor| editor.device_label(id).unwrap().to_owned();
+        let all = [
+            (None, ""),
+            (Some(DeviceLent::Look), "lent  "),
+            (Some(DeviceLent::Act), "lent to act  "),
+        ];
+        for (lent, is_lent) in all {
+            editor.set_device_lent(id, lent);
+            for (folded, is_folded) in [
+                (Some(DeviceFolded::Closed), "closed  "),
+                (Some(DeviceFolded::Half), "half open  "),
+                (None, ""),
+            ] {
+                assert!(editor.set_device_folded(id, folded));
+                assert!(!editor.set_device_folded(id, folded), "nothing new");
+                let wanted = format!("{is_lent}{is_folded}Fold · Android 16");
+                assert_eq!(says(&editor), wanted);
+                let before = editor.device_lent(id);
+                assert_eq!(before, format!("{is_lent}{is_folded}"));
+                // A narrow header looks for it there, the longer one first.
+                let found = BEFORE.into_iter().find(|one| wanted.starts_with(one));
+                assert_eq!(found.unwrap_or_default(), before);
             }
         }
     }
