@@ -1,6 +1,6 @@
 # 0387. Terraform
 
-- Status: Accepted (the author, 2027-01-01). Step 1 is built.
+- Status: Accepted (the author, 2027-01-01). Steps 1 and 2 are built.
 - Date: 2027-01-01
 
 ## Context
@@ -20,7 +20,7 @@ large policy in a heredoc would take far more memory than its text. Nothing was 
   - **A block's word** is a name that starts its line with labels and a `{` after it, so `resource "a" "b" {` needs no list of words. Its labels are drawn as strings.
   - **An argument** is a name before a `=`, or before a `:` in braces.
   - **Code in a string,** `${…}` and `%{…}`, is read as code, up to six deep, in heredocs too. What is referred to, as `var.region`, is plain.
-  - **A `"…"` ends with its line,** so one being typed spoils nothing below. A heredoc goes on to the line that is its word alone; `<<` with a word past 32 bytes starts none.
+  - **A `"…"` ends with its line,** so one being typed spoils nothing below. A heredoc goes on to the line that is its word alone. A word may be of any length.
   - **The outline** has the outer blocks with their labels: `resource "aws_instance" "web"`.
 - **Fences and Org blocks** tagged `terraform`, `hcl` or `tf`.
 - **The icon** is Terraform's logo in magenta (the author, 2027-01-01, by pictures; [ADR 0355](0355-marks-and-icons.md)), from Devicon.
@@ -32,6 +32,14 @@ large policy in a heredoc would take far more memory than its text. Nothing was 
 3. The server, `terraform-ls`, after a trial (the author, 2027-01-01).
 
 **oso offers no `plan`, `apply`, `destroy`, `import` nor `init`, and no key for them.**
+
+### Indentation, as built (step 2, 2027-01-01)
+
+- **By brackets alone,** with the rules in `indent/braces.rs` that SCSS has too ([ADR 0386](0386-scss.md)). A heredoc's lines keep their indentation, as they are data: a save, which reads from the file's first line, changes none.
+- **A pass may start only at an outer block of Terraform's** (`resource`, `variable` and the like) at column 0: any other word with a `{` may stand there in a heredoc, as `server {` does.
+- **The `=` of arguments below each other are not lined up;** that is left to `terraform fmt`.
+- **Tried on the same public code:** 5 of 24,076 lines move, all closers of brackets that were opened on one line and are closed on two. A second run moves none.
+- `oso_core::indent::terraform` joins the public API.
 
 ## Consequences
 

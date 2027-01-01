@@ -12,7 +12,7 @@ use crate::display_map::TabWidth;
 use crate::editor::TRIM_ON_THE_UI_THREAD;
 use crate::editor::trim_tests::{edit, put_cursor, save, stamp, text, visiting};
 use crate::editor::{Editor, IndentOnSave, SaveRefused, TrimOnSave};
-use crate::indent::{Settings, Style};
+use crate::indent::{LINE_LOOKBACK, Settings, Style};
 use crate::load::decode_all;
 use crate::rope::Rope;
 
@@ -106,6 +106,47 @@ fn the_lines_the_rules_keep_do_not_move() {
         text(&editor),
         "\nf() {\n  cat <<EOF\n  body\n      more\nEOF\n}\n"
     );
+}
+
+/// A heredoc's text is data. A save reads from the first line, so a line in one that looks like an outer block, with
+/// more before it than the rules look back, starts nothing; nor does a long word or the code in it end one.
+#[test]
+fn no_line_in_a_terraform_heredoc_moves_on_a_save() {
+    let long = "W".repeat(40);
+    for (word, filler) in [("EOT", 0), ("EOT", 30_000), (long.as_str(), 0)] {
+        let data = format!(
+            "{}resource \"a\" \"b\" {{\n c {{\n       d = [\n   \n}}\n ${{f(\n       g\n)}}\n{}   {word}x\n",
+            "   x {\n".repeat(filler),
+            " y }\n".repeat(filler),
+        );
+        assert!(filler == 0 || data.len() > 4 * LINE_LOOKBACK);
+        let file = |lead: &str, data: &str, last: &str| {
+            format!(
+                "module \"m\" {{\n{lead}a = f(<<-{word}\n{data}   {word}\n{lead})\n{lead}{last} = 1\n}}\n"
+            )
+        };
+        let crooked = file("     ", &data, "b");
+        // Every line.
+        let mut editor = visiting_with("main.tf", &crooked, IndentOnSave::All);
+        put_cursor(&mut editor, 0);
+        edit(&mut editor, 0..0, "\n");
+        save(&mut editor).unwrap();
+        let wanted = format!("\n{}", file("  ", &data, "b"));
+        assert!(text(&editor) == wanted, "all, {filler}, {word}");
+        // Those typed on alone: two in the heredoc, past the line that looks like a block, and the last argument.
+        let mut editor = visiting_with("main.tf", &crooked, IndentOnSave::Edited);
+        put_cursor(&mut editor, 0);
+        for end in ["b = 1", "       g\n", "       d = ["] {
+            let at = crooked.rfind(end).unwrap() + end.trim_end().len();
+            edit(&mut editor, at..at, "z");
+        }
+        save(&mut editor).unwrap();
+        let typed =
+            (data.replace("       g\n", "       gz\n")).replace("       d = [", "       d = [z");
+        let (head, _) = crooked.split_once("<<-").unwrap();
+        let wanted = format!("{head}<<-{word}\n{typed}   {word}\n     )\n  b = 1z\n}}\n");
+        assert!(text(&editor) == wanted, "edited, {filler}, {word}");
+    }
 }
 
 #[test]

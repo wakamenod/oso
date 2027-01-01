@@ -193,6 +193,21 @@ fn heredocs_and_comments() {
     );
 }
 
+/// One longer than what is kept of it ends at itself, and at no other line that starts as it does.
+#[test]
+fn a_heredocs_word_may_be_long() {
+    let word = "W".repeat(40);
+    let text = format!(
+        "a = <<{word}\n{word}W\n{}X\nb {{\n{word}\nc = 1\n",
+        &word[1..]
+    );
+    let strings = (pieces(&text).iter())
+        .filter(|piece| piece.1 == String)
+        .count();
+    assert_eq!(strings, 3);
+    assert_eq!(pieces(&text).last(), Some(&("1", Number)));
+}
+
 #[test]
 fn an_outline_has_the_outer_blocks() {
     let text = "terraform {\n  backend \"s3\" {}\n}\nvariable \"region\" { default = \"x\" }\nlocals {\n  a = 1\n}\noutput \"o\" {\n  value = 1\n";

@@ -54,14 +54,16 @@ pub enum Token {
     Sign,
 }
 
-/// The most bytes of a heredoc's word: what starts with a longer one is no heredoc.
+/// The most bytes kept of a heredoc's word.
 const MAX_WORD: usize = 32;
 
-/// The word that ends a heredoc.
+/// The word that ends a heredoc. Of a longer one than is kept, the rest is told by its hash, so that no text of a
+/// heredoc is taken for code for its word's length.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Word {
     bytes: [u8; MAX_WORD],
-    len: u8,
+    rest: u64,
+    len: usize,
 }
 
 /// What a line starts inside of.
@@ -72,6 +74,16 @@ enum Inside {
     Comment,
     Quoted,
     Heredoc(Word),
+}
+
+/// How the next line goes on with what is before it, as far as its indentation cares.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum GoesOn {
+    /// In no string or comment.
+    No,
+    Comment,
+    /// With a heredoc, or the code in one.
+    String,
 }
 
 /// The most `${…}`, one in another's string, that are followed: a further one is its string's text.
@@ -100,6 +112,14 @@ impl State {
     /// next line's. Gives each piece's bytes in the line, ascending and apart, and what it is.
     pub fn read(&mut self, line: &str, piece: impl FnMut(Range<usize>, Token)) {
         Reader::new(self, line, piece).line();
+    }
+
+    pub(crate) fn goes_on(&self) -> GoesOn {
+        match self.inside {
+            Inside::Comment => GoesOn::Comment,
+            Inside::Code if !self.is_in_hole() => GoesOn::No,
+            _ => GoesOn::String,
+        }
     }
 
     fn is_in_hole(&self) -> bool {

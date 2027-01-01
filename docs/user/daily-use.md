@@ -495,7 +495,7 @@ indent = true      # only the lines edited since the file was read or saved
 # indent = false   # nothing (the default)
 ```
 
-It works in the modes `TAB` reindents in (Rust, TOML, CSS, SCSS, JSON, HTML, XML, JavaScript, TypeScript,
+It works in the modes `TAB` reindents in (Rust, TOML, CSS, SCSS, Terraform, JSON, HTML, XML, JavaScript, TypeScript,
 Go, Ruby, C, C++, Dart, Swift, Java, Kotlin, Groovy, Objective-C, Vue, PHP, Blade, SQL and shell scripts), never in Markdown, YAML or plain text. Lines inside a string
 or a heredoc stay as they are, and so does a blank line with the cursor on it. In a PHP file the HTML around the PHP stays too. It reindents first,
 then cleans whitespace, and one `C-z` puts back both (in a file past 256 KB, where the cleanup
@@ -893,7 +893,7 @@ between `\begin{code}` and `\end{code}`. The text around it is plain. `RET` on a
 `>`; to go back to text, delete it. `TAB`, `DEL` and `M-;` count from behind the `>`.
 
 Terraform's files (`.tf`), OpenTofu's (`.tofu`) and others in HCL (`.hcl`, as Packer's) have colours for blocks, labels, arguments, functions, strings
-and the code in them, and `M-g i` lists the outer blocks with their labels. `M-;` writes `#`. A `.tfvars` file is in the same mode but has no colours, as it may
+and the code in them, and `M-g i` lists the outer blocks with their labels. `M-;` writes `#`. `TAB` and `RET` indent by two columns. A `.tfvars` file is in the same mode but has no colours, as it may
 hold secrets. A `.tfstate` file is plain text, for the same reason.
 
 A `.scss` file has colours for its selectors, properties, variables (`$x`), mixins, functions and `#{…}`, and `M-g i` lists the mixins, the
