@@ -41,26 +41,30 @@ pub(super) fn quieter(on_pill: Face) -> Face {
 
 /// `name` in `held` cells: whole, or its start and its end, between which it is cut (ADR 0300). What it
 /// says of a device that is `lent` to an agent stays whole where that alone has room: what is before it
-/// goes first, then the cut takes the device's own name.
+/// goes first, then the cut takes the device's own name, then goes what it is lent for, and never that it is lent.
 pub(super) fn cut_name<'a>(name: &'a str, lent: &str, held: usize) -> (&'a str, Option<&'a str>) {
     if cells_of(name) <= held {
         return (name, None);
     }
-    if !lent.is_empty()
-        && let Some(at) = name.find(lent)
+    // A name that was cut before may have no blanks after these words.
+    let said = lent.trim_end();
+    if !said.is_empty()
+        && let Some(at) = name.find(said)
     {
         let name = &name[at..];
-        let (said, of) = (lent.trim_end().len(), &name[lent.len()..]);
         if cells_of(name) <= held {
             return (name, None);
         }
         if held > lent.len()
+            && let Some(of) = name.strip_prefix(lent)
             && let Some((head, end)) = cut_middle(of, held - lent.len())
         {
             return (&name[..lent.len() + head.len()], Some(end));
         }
-        if held >= said {
-            return (&name[..said], None);
+        // `lent` of `lent to act`.
+        let least = said.split(' ').next().unwrap_or(said);
+        if let Some(one) = [said, least].into_iter().find(|one| held >= one.len()) {
+            return (&name[..one.len()], None);
         }
     }
     let cut = cut_middle(name, held.max(MIN_NAME_CELLS));
