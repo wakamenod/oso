@@ -111,6 +111,7 @@ fn configure_two_spaces(editor: &mut Editor) {
         Mode::Scss,
         Mode::Terraform,
         Mode::Graphql,
+        Mode::Perl,
         Mode::Ocamllex,
         Mode::Menhir,
         Mode::Makefile,

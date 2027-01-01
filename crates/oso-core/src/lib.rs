@@ -47,6 +47,7 @@ pub mod motion;
 pub mod objc;
 pub mod opam;
 pub mod org;
+pub mod perl;
 pub mod project;
 pub mod review;
 pub mod rope;

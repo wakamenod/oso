@@ -126,10 +126,12 @@ pub enum Icon {
     Graphql,
     /// A sigma: LaTeX.
     Latex,
+    /// Perl.
+    Perl,
 }
 
 /// Each icon with its character and its SVG, in the order of [`Icon`].
-pub(super) const ICONS: [(Icon, &str, &[u8]); 57] = [
+pub(super) const ICONS: [(Icon, &str, &[u8]); 58] = [
     (Icon::Folder, "\u{E000}", include_bytes!("oso/folder.svg")),
     (Icon::WebPage, "\u{E001}", include_bytes!("oso/web.svg")),
     (
@@ -335,6 +337,11 @@ pub(super) const ICONS: [(Icon, &str, &[u8]); 57] = [
     ),
     (Icon::Graphql, "\u{E037}", include_bytes!("oso/graphql.svg")),
     (Icon::Latex, "\u{E038}", include_bytes!("oso/latex.svg")),
+    (
+        Icon::Perl,
+        "\u{E039}",
+        include_bytes!("devicon/perl-plain.svg"),
+    ),
 ];
 
 impl Icon {

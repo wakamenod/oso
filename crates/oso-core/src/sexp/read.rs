@@ -76,7 +76,12 @@ fn is_symbol(table: Table, c: char) -> bool {
     c.is_alphanumeric()
         || c == '_'
         || match table {
-            Table::Script | Table::Dart | Table::Java | Table::Groovy | Table::Php => c == '$',
+            Table::Script
+            | Table::Dart
+            | Table::Java
+            | Table::Groovy
+            | Table::Php
+            | Table::Perl => c == '$',
             Table::Css
             | Table::Scss
             | Table::Terraform

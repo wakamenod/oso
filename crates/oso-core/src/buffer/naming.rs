@@ -6,7 +6,7 @@
 
 use std::path::{Path, PathBuf};
 
-use super::mode::objc;
+use super::mode::by_text;
 use super::{Buffer, ImageFormat, Mode};
 use crate::project::ProjectId;
 use crate::sum_tree::Bias;
@@ -59,7 +59,8 @@ impl Buffer {
     /// PNG, JPEG, GIF or WebP, read when its text was all in and judged ordinary (ADR 0231), and
     /// diff mode when its first lines say a unified diff, read so too (ADR 0334), and XML mode
     /// when it starts with an XML declaration (ADR 0362). A `.m` file whose start says another language
-    /// than Objective-C is Fundamental, and a `.h` file whose start is Objective-C's is that (ADR 0364).
+    /// than Objective-C is Fundamental, and a `.h` file whose start is Objective-C's is that (ADR 0364); a `.pl` file whose start is
+    /// Prolog's is Fundamental, and a `.t` file whose start is Perl's is that (ADR 0391).
     /// A buffer that may hold secrets shows no hint of its text in its mode, which agents see; and an edit of
     /// the line, which an agent can make, changes nothing until a write under a new name.
     /// Fundamental with no file.
@@ -72,7 +73,7 @@ impl Buffer {
             .map_or_else(|| Mode::for_path(path), super::mode::mode_of_interpreter);
         match self.leading {
             Some(leading)
-                if (mode == Mode::Fundamental || objc::head_max(path).is_some())
+                if (mode == Mode::Fundamental || by_text::head_max(path).is_some())
                     && self.is_ordinary() =>
             {
                 leading
@@ -121,7 +122,7 @@ impl Buffer {
 
     /// Reads which interpreter its first line names, once its text is all in, where a shebang
     /// may give its mode, and which picture its leading bytes say, for a file judged ordinary;
-    /// otherwise forgets them. At most 129 bytes of the text are read, and of a `.m` file
+    /// otherwise forgets them. At most 129 bytes of the text are read, and of a `.m`, a `.pl` or a `.t` file
     /// 4 KiB, of a `.h` file 16 KiB.
     pub(crate) fn read_shebang(&mut self) {
         let mut line = [0; super::mode::FIRST_LINE_MAX + 1];
@@ -136,8 +137,8 @@ impl Buffer {
             Vec::new()
         };
         let path = self.path.as_deref().filter(|_| judged);
-        if let Some((path, max)) = path.and_then(|path| Some((path, objc::head_max(path)?))) {
-            self.leading = objc::mode_of_head(path, &self.start_of_text(max));
+        if let Some((path, max)) = path.and_then(|path| Some((path, by_text::head_max(path)?))) {
+            self.leading = by_text::mode_of_head(path, &self.start_of_text(max));
             return;
         }
         self.leading = match ImageFormat::of_leading_bytes(&leading) {
@@ -505,7 +506,7 @@ mod tests {
             Mode::Python
         );
         assert_eq!(
-            loaded("/p/bin/run", "#!/usr/bin/env perl\n", true).file_mode(),
+            loaded("/p/bin/run", "#!/usr/bin/env awk\n", true).file_mode(),
             Mode::Fundamental
         );
         assert_eq!(
@@ -547,12 +548,12 @@ mod tests {
             "secret"
         );
         assert_eq!(
-            loaded("/p/bin/run", "#!/usr/bin/perl\n", true).interpreter(),
+            loaded("/p/bin/run", "#!/usr/bin/awk\n", true).interpreter(),
             None
         );
         // A name with an extension goes by its name alone, one oso knows or not (the author's
         // choice).
-        for name in ["/p/notes.txt", "/p/x.pl", "/p/a.conf", "/p/run.sh-old"] {
+        for name in ["/p/notes.txt", "/p/x.awk", "/p/a.conf", "/p/run.sh-old"] {
             let script = loaded(name, zsh, true);
             assert_eq!(script.interpreter(), None, "{name}");
             assert_eq!(script.file_mode(), Mode::Fundamental, "{name}");

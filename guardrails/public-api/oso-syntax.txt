@@ -62,6 +62,7 @@ pub oso_syntax::Language::OcamlInterface
 pub oso_syntax::Language::Ocamllex
 pub oso_syntax::Language::Opam
 pub oso_syntax::Language::Org
+pub oso_syntax::Language::Perl
 pub oso_syntax::Language::Php
 pub oso_syntax::Language::PhpOnly
 pub oso_syntax::Language::Python

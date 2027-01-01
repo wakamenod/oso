@@ -56,6 +56,8 @@ fn rules(table: Table) -> Rules {
         // `//` starts a comment too, which the highlights know.
         Table::Terraform => (&[(b'"', true)], HASH, C_BLOCK),
         Table::Graphql => (&[(b'"', true)], HASH, None),
+        // A `#` in `$#x` and in a pattern, and a quote in `q{…}`, are what the highlights know better (ADR 0391).
+        Table::Perl => (&[(b'"', true), (b'\'', true)], HASH, None),
         Table::Scss => (&[(b'"', true), (b'\'', true)], SLASHES, C_BLOCK),
         Table::Json => (&[(b'"', true)], SLASHES, C_BLOCK),
         // A component is read by the table of its part (ADR 0367).

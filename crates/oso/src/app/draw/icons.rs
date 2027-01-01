@@ -63,6 +63,7 @@ pub(in crate::app) fn of_file(path: &str) -> (Icon, Face) {
         Mode::Scss => (Icon::Css, Face::IconMagenta),
         Mode::Terraform => (Icon::Terraform, Face::IconMagenta),
         Mode::Graphql => (Icon::Graphql, Face::IconMagenta),
+        Mode::Perl => (Icon::Perl, Face::IconBlue),
         Mode::C => (Icon::C, Face::IconBlue),
         Mode::Cpp => (Icon::Cpp, Face::IconBlue),
         Mode::Ruby => (Icon::Ruby, Face::IconRed),
@@ -126,6 +127,7 @@ mod tests {
             ("a.scss", Icon::Css, Face::IconMagenta),
             ("main.tf", Icon::Terraform, Face::IconMagenta),
             ("a.graphql", Icon::Graphql, Face::IconMagenta),
+            ("a.pl", Icon::Perl, Face::IconBlue),
             ("a.tex", Icon::Latex, Face::IconGreen),
             ("prod.tfvars", Icon::Terraform, Face::IconMagenta),
         ] {

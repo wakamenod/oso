@@ -184,6 +184,14 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
+        name: "perl-mode",
+        doc: "Set the current buffer's major mode to Perl, that of `.pl`, `.pm` and `.psgi` files, a `cpanfile`, and `.t` files with Perl in them.\n\nCode, strings, patterns, heredocs and POD are coloured, and `M-g i` lists the packages, subs and POD headings. oso runs no Perl, so what depends on code that runs is a guess.\n\nA file whose name has no extension and gives no mode is visited in it when its first line runs `perl`, unless it may hold secrets.",
+        args: ArgSpec::None,
+        reach: Reach::Look,
+        run: perl_mode,
+        state: None,
+    },
+    Command {
         name: "python-mode",
         doc: "Set the current buffer's major mode to Python.\n\nIts text is highlighted as Python. Setting it again in a buffer whose highlighting stopped tries again.\n\nA file whose name has no extension and gives no mode is visited in it when its first line runs `python`, as `#!/usr/bin/env python3` does, unless it may hold secrets.",
         args: ArgSpec::None,
@@ -411,6 +419,10 @@ fn bash_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 
 fn dart_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     set_mode(ctx, Mode::Dart)
+}
+
+fn perl_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    set_mode(ctx, Mode::Perl)
 }
 
 fn python_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {

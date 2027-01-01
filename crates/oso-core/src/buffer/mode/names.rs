@@ -122,6 +122,9 @@ const OCAML_EXTENSIONS: [&str; 2] = ["ml", "mli"];
 /// What OCaml's toplevel runs as it starts, by its whole name (ADR 0378).
 const OCAML_INIT_NAME: &str = ".ocamlinit";
 
+/// What a Perl project needs, by its whole name (ADR 0391).
+const PERL_NAME: &str = "cpanfile";
+
 /// The file that is a Jenkinsfile by its whole name, or by its start before a dot (ADR 0363).
 const JENKINSFILE_NAME: &str = "Jenkinsfile";
 
@@ -310,6 +313,8 @@ impl Mode {
             Some(Self::Terraform)
         } else if any(&["graphql", "gql", "graphqls"]) {
             Some(Self::Graphql)
+        } else if any(&["pl", "pm", "psgi"]) {
+            Some(Self::Perl)
         } else if any(&["env"]) {
             Some(Self::Dotenv)
         } else if any(&["mll"]) {
@@ -388,6 +393,8 @@ impl Mode {
             Some(Self::Cabal)
         } else if name == OCAML_INIT_NAME {
             Some(Self::Ocaml)
+        } else if name == PERL_NAME {
+            Some(Self::Perl)
         } else if JUST_NAMES
             .iter()
             .any(|just| name.eq_ignore_ascii_case(just))

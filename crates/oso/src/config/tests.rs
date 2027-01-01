@@ -547,7 +547,7 @@ indent-style = "tabs"
 tab-width = 33
 wrap = true
 
-[modes.perl]
+[modes.cobol]
 indent-size = 4
 [modes.dune]
 indent-size = 2
@@ -560,7 +560,7 @@ indent-size = 2
             "12:16: [modes.markdown] indent-style takes \"space\" or \"tab\", not \"tabs\"",
             "13:13: [modes.markdown] tab-width takes a number from 1 to 32, not 33",
             "14:1: unknown name \"wrap\" in [modes.markdown], skipped",
-            "16:8: unknown name \"perl\" in [modes], skipped",
+            "16:8: unknown name \"cobol\" in [modes], skipped",
             "19:1: [modes.dune] takes no indent-size: it is one column, as `dune format` writes, skipped",
         ]
     );

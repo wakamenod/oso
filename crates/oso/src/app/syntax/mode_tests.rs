@@ -69,6 +69,7 @@ every_mode!(
     Scss,
     Terraform,
     Graphql,
+    Perl,
     Ocamllex,
     Menhir,
     CopyList,

@@ -67,6 +67,8 @@ pub enum Table {
     Terraform,
     /// GraphQL (ADR 0388).
     Graphql,
+    /// Perl (ADR 0391).
+    Perl,
     /// Makefiles (ADR 0349).
     Makefile,
     /// Dockerfiles (ADR 0349).
@@ -128,6 +130,7 @@ impl Table {
             Mode::Scss => Self::Scss,
             Mode::Terraform => Self::Terraform,
             Mode::Graphql => Self::Graphql,
+            Mode::Perl => Self::Perl,
             Mode::Makefile => Self::Makefile,
             Mode::Dockerfile => Self::Dockerfile,
             Mode::Just => Self::Just,

@@ -908,6 +908,10 @@ hold secrets. A `.tfstate` file is plain text, for the same reason.
 GraphQL's files (`.graphql`, `.graphqls`, `.gql`) have colours for types, fields, arguments, variables (`$x`), directives (`@x`) and values, in schemas and in
 queries, and `M-g i` lists the definitions. `M-;` writes `#`. `TAB` and `RET` indent by two columns. oso has no server for them.
 
+Perl's files (`.pl`, `.pm`, `.psgi`, a `cpanfile`, and a script whose first line runs `perl`) have colours for code, strings, patterns, heredocs and POD, and `M-g i` lists the
+packages, the `sub`s and POD's headings. `M-;` writes `#`. A `.t` file is Perl only if its text says so, and a `.pl` file with a line that starts with `:-` is Prolog's and stays plain. oso runs no
+Perl, so it guesses what a `/` is where only running the code would tell; a wrong guess ends with the line, or at the next `sub`. oso has no server for it.
+
 A LaTeX file (`.tex`, `.sty`, `.cls`, `.ltx`) has colours for commands, environments, math, comments, and text as it stands, as in `verbatim` and `\verb|…|`.
 `M-g i` lists the parts, chapters and sections by their titles. `M-;` writes `%`. A formula being typed colours its own paragraph at most.
 

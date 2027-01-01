@@ -16,7 +16,7 @@ const HEADER_MAX: usize = 16 << 10;
 
 /// How many bytes of the start of the file at `path` may say that its name's mode is wrong; none
 /// when its name alone tells.
-pub(in crate::buffer) fn head_max(path: &Path) -> Option<usize> {
+pub(super) fn head_max(path: &Path) -> Option<usize> {
     let is = |known: &str| {
         path.extension()
             .is_some_and(|extension| extension.eq_ignore_ascii_case(known))
@@ -29,7 +29,7 @@ pub(in crate::buffer) fn head_max(path: &Path) -> Option<usize> {
 }
 
 /// The mode that `head`, the start of the text of the file at `path`, gives in place of its name's.
-pub(in crate::buffer) fn mode_of_head(path: &Path, head: &str) -> Option<Mode> {
+pub(super) fn mode_of_head(path: &Path, head: &str) -> Option<Mode> {
     match head_max(path)? {
         HEADER_MAX => is_header(head).then_some(Mode::ObjectiveC),
         _ => is_anothers(head).then_some(Mode::Fundamental),
