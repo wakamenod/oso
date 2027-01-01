@@ -36,6 +36,8 @@ use crate::sessions::send::output::Output;
 use crate::sessions::send::shell::{Press, SIGN, command, hides, spelled};
 use crate::sessions::worker::SessionKey;
 
+/// The most runs remembered that were handed over.
+const MAX_RUNS: usize = 64;
 /// The most buffers of a session's commands that ended kept.
 const MAX_KEPT: usize = 8;
 /// The most bytes they hold together.
@@ -62,6 +64,17 @@ pub(super) struct Commands {
     places: Vec<(u64, Range<usize>)>,
     /// What they wrote, on its way to the session.
     pub(super) outputs: Vec<Waiting>,
+    /// The runs of projects that the person handed over (ADR 0361, step 12), each by its number here.
+    runs: Vec<(u64, Handed)>,
+}
+
+/// A run that was handed over: the buffer of its output, which run that was then, and whether all that it
+/// wrote went.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::app) struct Handed {
+    pub(in crate::app) buffer: BufferId,
+    pub(in crate::app) number: u64,
+    pub(in crate::app) whole: bool,
 }
 
 #[derive(Debug)]
@@ -98,6 +111,29 @@ impl Commands {
         self.live.push(Live { shown, began });
         (self.stale, self.before_past) = (true, true);
         self.next
+    }
+
+    /// Takes `shown`, a run that ended and that `handed` tells, as its newest, and gives its number. It gets its
+    /// row as a command that ended does.
+    pub(super) fn takes_run(&mut self, shown: Shelled, handed: Handed) -> u64 {
+        self.next += 1;
+        let shown = Shelled {
+            number: self.next,
+            ..shown
+        };
+        let began = Instant::now();
+        self.live.push(Live { shown, began });
+        if self.runs.len() == MAX_RUNS {
+            self.runs.remove(0);
+        }
+        self.runs.push((self.next, handed));
+        self.stale = true;
+        self.next
+    }
+
+    /// The numbers that the run `handed` has here.
+    pub(super) fn numbers_of(&self, handed: Handed) -> impl Iterator<Item = u64> + '_ {
+        (self.runs.iter()).filter_map(move |(number, it)| (*it == handed).then_some(*number))
     }
 
     /// The session's earlier turns are in, or will not be: rows can stand below them.
@@ -451,6 +487,16 @@ impl App {
             return false;
         };
         let shell = (self.hosting.natives.map.get(&key)).map(|native| &native.composing.shell);
+        let run = shell.and_then(|shell| shell.runs.iter().find(|(of, _)| *of == number));
+        if let Some(&(_, run)) = run {
+            let kept = self.editor.buffer(run.buffer).is_some();
+            if kept && self.editor.run_number(run.buffer) == Some(run.number) {
+                self.show_run(run.buffer);
+            } else {
+                (self.editor).message("The run is no longer kept");
+            }
+            return true;
+        }
         let output = (shell.and_then(|shell| shell.buffer(number)))
             .filter(|id| self.editor.buffer(*id).is_some());
         match output {

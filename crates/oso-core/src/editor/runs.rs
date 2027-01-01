@@ -87,6 +87,11 @@ pub enum RunRequest {
     Kill { buffer: BufferId },
     /// `run-show`: show the last run of the root of `buffer`.
     Show { buffer: BufferId },
+    /// `run-send`: give the last run of the root of `buffer` to a session that the person picks, with `whole` all that it
+    /// wrote and not its tests or errors alone.
+    Send { buffer: BufferId, whole: bool },
+    /// The session, by its name, that the person picked for it.
+    SendTo(String),
     /// Go `count` errors on, or back if it is negative, in the last run of the root of `buffer`.
     Step { buffer: BufferId, count: isize },
     /// Go to that run's first error.

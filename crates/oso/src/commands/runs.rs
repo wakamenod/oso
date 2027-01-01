@@ -18,6 +18,7 @@ use oso_core::editor::{Editor, RunRequest, TestsAsked};
 use oso_core::minibuffer::{KeyAnswer, PromptId};
 use oso_core::selection::SelectionSet;
 
+use super::agent_sessions::SEND_LIST;
 use super::shell_command::{PLACE_CELLS, read};
 
 /// The command that runs the tests at each save.
@@ -47,6 +48,8 @@ pub(crate) const UNSAVED_ANSWERS: &[KeyAnswer] = &[
 pub(crate) const PICK: &str = "compile-pick-file";
 /// The command the list of a run's errors runs.
 pub(crate) const LISTED: &str = "run-go-to-listed";
+/// The command that reads which session gets a run, whose prompt the host opens for `run-send`.
+pub(crate) const SEND_TO: &str = "run-send-to";
 
 pub const COMMANDS: &[Command] = &[
     Command {
@@ -146,6 +149,26 @@ pub const COMMANDS: &[Command] = &[
         args: ArgSpec::None,
         reach: Reach::Person,
         run: toggle,
+        state: None,
+    },
+    Command {
+        name: "run-send",
+        doc: "Give the last run of this buffer's project to a session, with your next message there.\n\nIt asks which session, shows it, and the run stands in its conversation: after tests how many failed and passed, and those that failed, after another run its errors, and if it named none what it wrote. Nothing is sent by itself. The row under your text says that the run goes, `d` on its lines takes it out, and `+` puts it in. One that may hold a secret waits for that `+`. Of a long output the first 4 KiB and the last 20 KiB go.\n\nA run that goes on cannot be sent, nor one whose command a secret was yanked into. A session in a terminal is refused, as a run waits only in a composer of oso's. Agents never ask for a run.\n\nWith a prefix argument, such as `C-u`, all that the run wrote goes.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: send,
+        state: None,
+    },
+    Command {
+        name: SEND_TO,
+        doc: "Give the run that waits to a session, read with completion.\n\nWhat `run-send` asks. Run otherwise, it does nothing.",
+        args: ArgSpec::Listed {
+            list: SEND_LIST,
+            prompt: "Send run to session:",
+            history: "session",
+        },
+        reach: Reach::Person,
+        run: send_to,
         state: None,
     },
     Command {
@@ -373,6 +396,21 @@ fn kill(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 
 fn show(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     ask(ctx, |buffer| RunRequest::Show { buffer })
+}
+
+fn send(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
+    let whole = args.raw().is_some();
+    ask(ctx, |buffer| RunRequest::Send { buffer, whole })
+}
+
+fn send_to(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    super::not_in_prompt(ctx)?;
+    let session = match ctx.answer() {
+        Some(session) if !session.is_empty() => session.to_owned(),
+        _ => return Err(CommandError::new("No session")),
+    };
+    ctx.editor.request_run(RunRequest::SendTo(session));
+    Ok(())
 }
 
 fn toggle(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {

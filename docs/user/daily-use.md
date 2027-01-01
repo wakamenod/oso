@@ -2280,6 +2280,7 @@ session's worktree, so you can check what an agent wrote. `C-c c` opens a menu o
 | `C-c c r` | Run the last command again; with `C-u`, edit it first |
 | `C-c c k` | Stop the run; asked twice, kill it at once |
 | `C-c c v` | Show what the run wrote, or the tests that failed in it |
+| `C-c c m` | Give the last run to an agent session, with your next message there; `m` in the run's buffers does the same |
 | `` C-x ` ``, `C-c c n` | Go to the next error |
 | `C-c c p`, `C-c c 1` | Go to the previous error, or to the first |
 | `C-u RET` in `*run: NAME*` | Choose again between files of one name |
@@ -2358,6 +2359,10 @@ session's worktree, so you can check what an agent wrote. `C-c c` opens a menu o
   it may hang, or work without a word, and oso stops nothing. If it fails, the header says `✗ 3 errors`, or
   `✗ 2 failed` of tests, until you look at the output or run again; a web page's header says that too, without the time. A
   pass is only said once, as it ends.
+- **To have an agent mend what failed,** press `m` in `*run: NAME*` or `*tests: NAME*`, or `C-c c m` anywhere, and pick a session. The run
+  stands in its conversation: how many tests failed and passed and those that failed, or a build's errors; with `C-u` all that it wrote. Write your message,
+  and it goes along. The row under your text says so, `d` on the run's lines takes it out, and `+` puts it in. One that may hold a secret
+  waits for that `+`; some secrets do not look like one, so read before you send. Agents cannot ask for a run, and a session in a terminal cannot take one.
 - An error is a place such as `src/a.rs:12:5`. `` C-x ` `` passes over warnings, notes, and files that are not in the project;
   `RET` opens those too. `M-,` goes back.
 - The calls that led to one failure, such as a Python traceback, are one error: `` C-x ` `` goes to the call in your project

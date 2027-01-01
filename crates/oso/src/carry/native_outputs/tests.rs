@@ -14,6 +14,7 @@ fn output(command: &str, lines: &[&str]) -> CarriedOutput {
     CarriedOutput {
         id: ID.to_owned(),
         command: command.to_owned(),
+        run: lines.is_empty(),
         said: "exit 1".to_owned(),
         well: false,
         millis: 7,

@@ -32,6 +32,8 @@ pub struct CarriedOutput {
     /// Its session's id: 36 ASCII hexadecimal digits and dashes.
     pub id: String,
     pub command: String,
+    /// It is a run of a project's that the person handed over (ADR 0361, step 12).
+    pub run: bool,
     /// What is said of how it ended, whether well, and after how long.
     pub said: String,
     pub well: bool,
@@ -58,6 +60,7 @@ pub struct NativeOutput {
     pub item: usize,
     /// The bytes of each: the command, how it ended, what goes, and the row's lines.
     pub lengths: Vec<usize>,
+    run: bool,
     well: bool,
     millis: u64,
     more: bool,
@@ -72,6 +75,7 @@ impl NativeOutput {
         Some(CarriedOutput {
             id: self.id,
             command: command.to_string(),
+            run: self.run,
             said: said.to_string(),
             well: self.well,
             millis: self.millis,
@@ -115,14 +119,19 @@ pub(super) fn entries(
         }
         let whole: String = texts.into_iter().map(String::as_str).collect();
         items.push(Item(vec![Rope::from(whole.as_str())]));
-        entries.push(json!({
+        let mut entry = json!({
             "id": output.id,
             "item": items.len() - 1,
             "lengths": lengths,
             "well": output.well,
             "millis": output.millis,
             "more": output.more,
-        }));
+        });
+        // An oso that does not know it shows the run as a `!` command: what goes is the same.
+        if output.run {
+            entry["run"] = json!(true);
+        }
+        entries.push(entry);
     }
     Ok(entries)
 }
@@ -189,6 +198,7 @@ fn parse_entry(entry: &Map<String, Value>) -> Option<NativeOutput> {
         id: super::natives::session_id(entry.get("id")?)?,
         item: 0,
         lengths: lengths.iter().map(length).collect::<Option<_>>()?,
+        run: entry.get("run").map_or(Some(false), Value::as_bool)?,
         well: entry.get("well")?.as_bool()?,
         millis: entry.get("millis")?.as_u64()?,
         more: entry.get("more")?.as_bool()?,

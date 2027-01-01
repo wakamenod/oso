@@ -603,6 +603,8 @@ mod tests {
         "previous-error",
         "recompile",
         "run-on-save-mode",
+        "run-send",
+        "run-send-to",
         "run-show",
         "run-test-all",
         "run-test-at-point",

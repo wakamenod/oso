@@ -70,7 +70,7 @@ use changes::{ends, grow};
 pub use joined::Unread;
 pub use sent::Sending;
 use sent::Sent;
-pub use shelled::{Goes, How, Shelled};
+pub use shelled::{Goes, How, MAX_LINES, Shelled};
 pub use turns::{TurnPictures, Worked};
 
 /// The width a session's rows are drawn for before a window shows it, in cells.

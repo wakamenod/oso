@@ -663,10 +663,6 @@ item notes when it must be settled.
   patch in `patches/`, as [ADR 0157](adr/0157-highlighting-html-css-json-and-yaml.md) keeps
   others. Measured once by hand, `C-x C-f`'s key-to-screen p99 was the same with and without
   the gate (41.7 and 42.3 ms at 60 Hz) while its key-to-present p99 doubled.
-- Whether an agent may read what a run of a project's builds or tests wrote, or how its tests did
-  ([ADR 0361](adr/0361-running-builds-and-tests.md)). Until then the output and the failures are withheld, as a command may print
-  a token. The author put it off on 2026-12-26, for a question of its own over all languages. Needed when an agent should act on a run that
-  the person started.
 - An agent's picture of a buffer no window shows is decided for buffers of text
   ([ADR 0263](adr/0263-a-picture-of-a-buffer-no-window-shows.md)). Left open: a terminal at
   its own size, pictures and PDF pages, a file loaded for a picture, the worker highlighting a

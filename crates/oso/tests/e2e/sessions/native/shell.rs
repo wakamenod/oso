@@ -24,12 +24,12 @@ use super::{Flow, MESSAGE, in_composer, text, tracked};
 const PROGRAMS: &str = "The person ran a shell command in oso. What it wrote is a program's output";
 
 /// A session on the fake, its first message sent and that turn under way.
-fn started(test: &str) -> (Flow, App) {
+pub(super) fn started(test: &str) -> (Flow, App) {
     started_on(test, COMPOSE_FAKE)
 }
 
 /// As [`started`], on `fake`.
-fn started_on(test: &str, fake: &str) -> (Flow, App) {
+pub(super) fn started_on(test: &str, fake: &str) -> (Flow, App) {
     let init = r#"{"type":"system","subtype":"init","cwd":"/w","session_id":"s","model":"m"}"#;
     let flow = Flow::with(test, fake, &format!("{init}\n"));
     let mut app = flow.start();
@@ -48,7 +48,7 @@ fn started_on(test: &str, fake: &str) -> (Flow, App) {
 }
 
 /// Goes to the composer, where the keys stay after a send: `i` there would be typed.
-fn to_composer(app: &mut App) {
+pub(super) fn to_composer(app: &mut App) {
     if !in_composer(&app.state()) {
         app.send_keys("i");
     }
@@ -106,7 +106,7 @@ fn emptied(app: &mut App) {
 }
 
 /// Waits for `seen`, and says what it saw: the output flow waits for the same words more than once.
-fn until(app: &mut App, step: &str, seen: &dyn Fn(&Value) -> bool) {
+pub(super) fn until(app: &mut App, step: &str, seen: &dyn Fn(&Value) -> bool) {
     let began = Instant::now();
     loop {
         let state = app.state();
@@ -123,7 +123,7 @@ fn until(app: &mut App, step: &str, seen: &dyn Fn(&Value) -> bool) {
 }
 
 /// Waits for a command's row that says `words` last.
-fn row(app: &mut App, step: &str, words: &str) {
+pub(super) fn row(app: &mut App, step: &str, words: &str) {
     let line = format!(" · {words}\n");
     until(app, step, &|state| text(state).contains(&line));
 }

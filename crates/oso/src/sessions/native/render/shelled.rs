@@ -11,19 +11,22 @@ use crate::sessions::native::rows::{Goes, How, Shelled};
 
 /// Puts `shelled`'s lines.
 pub(super) fn shelled_row(out: &mut Rendered, shelled: &Shelled) {
-    let mut mark = "! ";
+    let mut mark = if shelled.run { "run " } else { "! " };
     for line in shelled.command.lines() {
         out.put(blank_mark(mark, line.is_empty()), Some(Face::Dim));
         out.put(line, Some(Face::Target));
         out.put("\n", None);
         mark = "  ";
     }
-    if shelled.more {
+    if shelled.more && !shelled.run {
         out.put("  … RET shows all it wrote\n", Some(Face::Dim));
     }
     for line in &shelled.lines {
         let before = if line.is_empty() { "" } else { "  " };
         out.put(&format!("{before}{line}\n"), Some(Face::Dim));
+    }
+    if shelled.more && shelled.run {
+        out.put("  … more goes, RET shows the run\n", Some(Face::Dim));
     }
     let (said, face) = match &shelled.how {
         How::Running => (
@@ -95,6 +98,27 @@ mod tests {
             "\n! cargo test\n  no\n  exit 101 · 3.2 s\n"
         );
         assert_eq!((places[0].0, places[1].0), (1, 2));
+    }
+
+    #[test]
+    fn a_run_shows_the_first_lines_of_what_goes() {
+        let how = || How::Ended {
+            well: false,
+            said: "exit 101".into(),
+            millis: 3200,
+        };
+        let lines = |count| (1..=count).map(|n: usize| n.to_string());
+        let mut run = Shelled::of_run("cargo test".into(), lines(2), how());
+        run.goes = Goes::Next;
+        let drawn = |run| shelled_rows([run].into_iter(), false).0.text;
+        assert_eq!(
+            drawn(&run),
+            "run cargo test\n  1\n  2\n  exit 101 · 3.2 s · goes next · d takes it out\n"
+        );
+        let long = drawn(&Shelled::of_run("make".into(), lines(40), how()));
+        assert!(long.starts_with("run make\n  1\n  2\n"), "{long}");
+        let end = "\n  12\n  … more goes, RET shows the run\n  exit 101 · 3.2 s\n";
+        assert!(long.ends_with(end), "{long}");
     }
 
     #[test]

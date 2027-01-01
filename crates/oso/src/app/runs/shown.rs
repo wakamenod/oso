@@ -56,7 +56,7 @@ impl App {
     }
 
     /// `run-show`: the view of the run in `run` if it has one, else its output.
-    pub(super) fn show_run(&mut self, run: BufferId) {
+    pub(in crate::app) fn show_run(&mut self, run: BufferId) {
         let shown = self.editor.run_view(run).unwrap_or(run);
         // In the output's own window it stands in for it, and `q` closes that as before.
         if let Some((window, _)) = self.windows_of(run).first() {

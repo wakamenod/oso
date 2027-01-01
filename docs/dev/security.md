@@ -3554,6 +3554,16 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   - Over `oso-restart` an output that goes with the next message is in the restart's state, with its command, which goes only over the
     restart's pair or the dev socket, never to a file, the log or the agent channel (`carry/native_outputs.rs`). One that may hold a
     secret and that the person did not let go is not in it; its number is.
+- **A run of a project's build or tests goes to a session only by the person's hand** (`run-send`,
+  [ADR 0361](adr/0361-running-builds-and-tests.md), step 12). The command is `Person`, as is the one that reads which session, and the agent
+  channel has no tool for a run: `*run: NAME*` and `*tests: NAME*` stay withheld from agents, and none learns that a run was handed to another.
+  - It sends nothing. The run stands in the conversation of the native session that the person picked, and goes with their next message under the rules
+    for a `!` command's output above: named in the composer's row first, held for their `+` if it may hold a secret, in a fence under a line of
+    oso's that says whose words they are, and over `oso-restart` as such an output. A session in a terminal is refused, as nothing could wait there.
+  - How its tests did and those that failed go, or the errors of one that failed, each with its place and what the run said of it; all that it
+    wrote where there is neither, or by a prefix argument. **A test's message can print any value,** and the check misses secrets under a plain name.
+  - A run whose command a secret was yanked into never goes, nor what it wrote. Nor does one that goes on.
+  - The session may be of another project: the person picks it. The message then names the directory that the run was in.
 - The agent channel's `diagnostics` (ADR 0138, step 11) gives the servers' text to the agent
   escaped as above, the messages, sources and codes and the paths a server names alike, at most
   500 entries and 40 KiB, made off the UI thread. It refuses a buffer that may hold secrets or

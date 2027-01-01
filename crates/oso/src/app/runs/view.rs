@@ -20,7 +20,8 @@ use super::results::{Failure, Results, is_from_the_top};
 const MAX_LINES: usize = 8;
 /// The most characters shown of one of them.
 const MAX_WIDTH: usize = 400;
-const KEYS: &str = "n p next, RET go there, o whole output";
+/// Its last line.
+pub(super) const KEYS: &str = "n p next, RET go there, o whole output";
 
 /// A view being written.
 #[derive(Default)]

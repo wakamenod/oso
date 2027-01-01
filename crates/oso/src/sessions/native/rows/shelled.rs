@@ -1,5 +1,6 @@
 //! The row of a shell command the person ran from the composer (ADR 0374): the command, the last
-//! lines it wrote and how it ended.
+//! lines it wrote and how it ended. And that of a project's run that they handed over (ADR 0361, step 12),
+//! with the first lines of what goes, as the counts of its tests come first.
 //!
 //! Must not depend on: the UI, or what runs the command; the host says what it wrote.
 
@@ -17,7 +18,9 @@ pub struct Shelled {
     /// Which of its session's commands it is.
     pub number: u64,
     pub command: String,
-    /// The last lines of what it wrote.
+    /// It is a run of a project's, handed over.
+    pub run: bool,
+    /// The last lines of what it wrote, or of a run the first of what goes.
     pub lines: Vec<String>,
     /// Whether it wrote more than those.
     pub more: bool,
@@ -59,10 +62,24 @@ impl Shelled {
         Self {
             number,
             command,
+            run: false,
             lines: Vec::new(),
             more: false,
             how: How::Running,
             goes: Goes::No,
+        }
+    }
+
+    /// A run of `command` that ended as `how`, of which `text` goes.
+    pub fn of_run(command: String, text: impl Iterator<Item = String>, how: How) -> Self {
+        let mut run = Self::new(0, command);
+        // As the last lines are taken, the newest first, and then put in order.
+        run.wrote(text);
+        run.lines.reverse();
+        Self {
+            run: true,
+            how,
+            ..run
         }
     }
 

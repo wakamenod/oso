@@ -17,6 +17,7 @@ pub(super) const RUN: BuiltInMenu = BuiltInMenu {
                 exit("r", "recompile", "again"),
                 exit("k", "kill-compilation", "stop"),
                 exit("v", "run-show", "show"),
+                exit("m", "run-send", "send\u{2026}"),
             ],
         ),
         (

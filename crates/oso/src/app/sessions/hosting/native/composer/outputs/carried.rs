@@ -37,6 +37,7 @@ fn carried(native: &Native, id: &str, waiting: &Waiting) -> Option<CarriedOutput
     Some(CarriedOutput {
         id: id.to_owned(),
         command: row.command.clone(),
+        run: row.run,
         said: said.clone(),
         well: *well,
         millis: *millis,
@@ -103,6 +104,7 @@ impl App {
                 continue;
             };
             let mut row = Shelled::new(0, output.command);
+            row.run = output.run;
             row.lines = output.lines;
             row.more = output.more;
             row.goes = Goes::Next;
@@ -111,7 +113,7 @@ impl App {
                 said: output.said,
                 millis: output.millis,
             };
-            let name = named(&row.command);
+            let name = named(&row.command, row.run);
             let shell = &mut native.composing.shell;
             let number = shell.comes_back(row);
             shell.outputs.push(Waiting {

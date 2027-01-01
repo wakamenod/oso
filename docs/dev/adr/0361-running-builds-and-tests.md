@@ -54,7 +54,7 @@ The author chose the recommended answer to each of the eight questions on 2026-1
   author, 2026-12-27).
 - The process, its environment, its end and the cleaning of its output are `M-&`'s. The output keeps its last 8 MiB. At most
   1,000 errors, 1,000 other places and 1,000 tests are kept apart from it.
-- **The buffer is withheld from agents,** and no agent starts a run. Whether they may read one is a later question.
+- **The buffer is withheld from agents,** and no agent starts a run. They read one only as the person hands it over (step 12).
 
 ### Errors
 
@@ -782,6 +782,26 @@ Built on 2027-01-01. The author chose on that day that the key runs what is at t
 - **What is at the cursor is read in the buffer.** The question about unsaved files (step 3a) comes before the run, as `just` and `make` read the disk.
 - **`run-test-file` and `run-test-all`** do there what they did.
 
+## Step 12, as built: handing a run to a session
+
+Built on 2027-01-01, from pictures. The author chose on that day that the person hands a run over with a key and that agents get no tool for it, the look and
+the words, the keys, and that a session in a terminal is refused.
+
+- **`run-send`** is on `m` in `*run: NAME*` and `*tests: NAME*`, and on `C-c c m`. It asks which session gets the last run of the buffer's project, with
+  `session-send`'s list, and shows that session with the cursor in its composer. Nothing is sent, and the draft there stays.
+- **The run goes with the person's next message, once,** as the output of a command from the composer does
+  ([ADR 0374](0374-a-shell-command-from-the-composer.md), section 4): `d` takes it out, `+` puts it in, one that may hold a secret waits for `+`, and it goes
+  back to waiting with a message that did not go. Its row in the conversation has `run` in place of the `!`, and the composer's row says
+  `the run of cargo test goes with it`.
+- **What goes:** after tests the counts and those that failed, as `*tests: NAME*` has them; after another run that failed its errors, each with its place, at
+  most 200; all that it wrote if there is neither, as of one that did well, or with `C-u`. Of a long text the first 4 KiB and the last 20 KiB, as there.
+- **The row shows the first 12 lines** of that, not the last, as the counts come first. `RET` on it shows the run, until another one began or its buffer was killed.
+- **The message says that it was a command for a project,** how it ended and, if the session is in another directory, where it ran: the paths are from there.
+- **Refused before a session is asked for:** with no run yet, while the run goes on, and where a secret was yanked into its command. Refused after:
+  a session in a terminal, another run that began meanwhile, and a run that waits there already.
+- **Over `oso-restart`** a run that waits goes as an output does. The run itself is not handed over, so it cannot be sent again there.
+- **The check for a secret misses some,** and does not know the values of the variables that `[run] env` names.
+
 ## Changes to accepted ADRs
 
 Each holds from the step that builds it.
@@ -790,6 +810,7 @@ Each holds from the step that builds it.
   take several lines, not one alone (the author, 2026-12-31).
 - **ADR 0118** (step 9c): one more kind of what a save starts, the tests, which run a program.
 - **ADR 0138** (step 2): `M-g n` and `M-g p` go by a failed run's errors until it passes or `M-g d` is used (A).
+- **ADR 0374** (step 12): what waits for the next message in a composer is a command's output from there, or a run that the person handed over.
 - **ADR 0343, step 9** (step 6): Flutter's tests are run and shown by this feature, and its Q9 no longer lets agents read
   their results (A). The test at the cursor runs by its whole name, not by its line, and files in `integration_test/` run nothing, not
   on the chosen device (the author, 2026-12-29).

@@ -18,6 +18,7 @@ use oso_core::editor::SendExcerpt;
 use oso_core::minibuffer::cells_of;
 
 use crate::commands::agent_sessions::{Reference, Standing, counted};
+use crate::sessions::send::output::{RUN_OF, what_of};
 use crate::sessions::send::{To, escaped, place};
 use crate::sessions::stream::MAX_MESSAGE;
 
@@ -311,11 +312,12 @@ pub fn with_outputs(row: Option<Attaches>, names: &[String], bytes: usize) -> Op
     } else {
         ("outputs", "go")
     };
-    let whole = format!("{what} of {} {verb} with it", names.join(", "));
+    let of = what_of(names);
+    let the = if of.starts_with(RUN_OF) { "the " } else { "" };
+    let whole = format!("{the}{of} {verb} with it");
     if bytes > MAX_MESSAGE {
         return Some(Attaches::warning(&format!(
-            "Over 64 KiB with the {what} of {}: d on a command's row takes one out",
-            names.join(", ")
+            "Over 64 KiB with the {of}: d on a command's row takes one out"
         )));
     }
     // Each command's own row says that it goes, so their number tells it.
@@ -736,6 +738,15 @@ mod tests {
         assert_eq!(one.whole(), "output of ! ls goes with it");
         assert_eq!(one.at(20), "1 output goes with it");
         assert!(one.tells(21) && !one.tells(20));
+        // A run that was handed over (ADR 0361, step 12).
+        let run = with_outputs(None, &["run of cargo test".to_owned()], 10).unwrap();
+        assert_eq!(run.whole(), "the run of cargo test goes with it");
+        let both = ["! ls".to_owned(), "run of cargo test".to_owned()];
+        let both = with_outputs(None, &both, 10).unwrap();
+        assert_eq!(
+            both.whole(),
+            "outputs of ! ls, run of cargo test go with it"
+        );
         let two = with_outputs(None, &names(2), 10).unwrap();
         assert_eq!(two.whole(), "outputs of ! ls, ! ls go with it");
         let named = attaches(&vec![lines("/w/src/a.rs", &[(3, 5)])], &plain()).unwrap();
