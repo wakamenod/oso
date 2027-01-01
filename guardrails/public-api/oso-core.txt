@@ -12527,6 +12527,7 @@ pub oso_core::vue::Code::Css
 pub oso_core::vue::Code::Html
 pub oso_core::vue::Code::JavaScript
 pub oso_core::vue::Code::Other
+pub oso_core::vue::Code::Scss
 pub oso_core::vue::Code::Tsx
 pub oso_core::vue::Code::TypeScript
 impl core::clone::Clone for oso_core::vue::Code
@@ -12557,6 +12558,7 @@ pub const oso_core::vue::MOST_TAGS: usize
 pub fn oso_core::vue::attributes(&str) -> impl core::iter::traits::iterator::Iterator<Item = (core::ops::range::Range<usize>, core::option::Option<core::ops::range::Range<usize>>)> + '_
 pub fn oso_core::vue::ends_on_its_line(&[u8]) -> core::option::Option<usize>
 pub fn oso_core::vue::read(&str) -> oso_core::vue::Parts
+pub fn oso_core::vue::starts_scss(&str) -> bool
 pub fn oso_core::vue::tag_at(&[u8]) -> core::option::Option<(oso_core::vue::Block, bool)>
 pub mod oso_core::window
 pub enum oso_core::window::DockSlot

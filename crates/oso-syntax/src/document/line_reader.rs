@@ -91,7 +91,7 @@ type Nested = fn(&Rope, &[tree_sitter::Range], (&Range<usize>, u8), &mut Vec<Cap
 /// A language's reader.
 pub(super) struct Lines {
     /// Nothing read yet of a text of so many bytes.
-    table: fn(usize) -> Box<dyn Kept>,
+    pub(super) table: fn(usize) -> Box<dyn Kept>,
     pub(super) nested: Nested,
 }
 

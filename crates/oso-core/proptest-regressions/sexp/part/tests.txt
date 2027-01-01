@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 918bc592578707da5dcaaefed38dfc6342af5599414146cd5a874a426b00d88d # shrinks to lines = ["<style lang='scss'", "a"]

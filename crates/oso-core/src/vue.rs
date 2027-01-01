@@ -43,8 +43,9 @@ pub enum Code {
     JavaScript,
     TypeScript,
     Tsx,
-    /// CSS, and SCSS, Less and `PostCSS`, which are read as it.
+    /// CSS, and Less and `PostCSS`, which are read as it.
     Css,
+    Scss,
     /// A language oso does not read, as Pug or Stylus.
     Other,
 }
@@ -99,6 +100,19 @@ pub fn ends_on_its_line(line: &[u8]) -> Option<usize> {
         Block::Template => b"</template",
     };
     Some(end + find(&line[end..], name)?)
+}
+
+/// Whether `text`, which starts with a part's start tag, starts with a style's in SCSS. No more than [`MOST_LINE`] bytes
+/// tell.
+#[must_use]
+pub fn starts_scss(text: &str) -> bool {
+    let bytes = &text.as_bytes()[..text.len().min(MOST_LINE)];
+    let style = (bytes.strip_prefix(b"<")).and_then(tag_at) == Some((Block::Style, false));
+    // As [`read`] has it: one with no end is its line.
+    let whole = &bytes[..tags(bytes).nth(1).map_or(bytes.len(), |(next, ..)| next)];
+    let end = tag_end(whole).or_else(|| find(whole, b"\n"));
+    let tag = text.get(..end.unwrap_or(whole.len()));
+    style && tag.is_some_and(|tag| code_of(Block::Style, tag) == Code::Scss)
 }
 
 /// The names and values of the attributes of `tag`, a start tag, in order; a value is without its
@@ -284,7 +298,8 @@ fn code_of(block: Block, tag: &str) -> Code {
         (Block::Script, "" | "js" | "jsx" | "javascript") => Code::JavaScript,
         (Block::Script, "ts" | "typescript") => Code::TypeScript,
         (Block::Script, "tsx") => Code::Tsx,
-        (Block::Style, "" | "css" | "scss" | "less" | "postcss") => Code::Css,
+        (Block::Style, "" | "css" | "less" | "postcss") => Code::Css,
+        (Block::Style, "scss") => Code::Scss,
         _ => Code::Other,
     }
 }

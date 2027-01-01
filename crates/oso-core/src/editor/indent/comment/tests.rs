@@ -463,6 +463,11 @@ fn a_vue_components_parts_comment_with_their_own_markers() {
         text(&editor, id),
         "<script setup>\n// let a\n</script>\n<template>\n  <!-- <p/> -->\n</template>\n<style>\n/* p {} */\n</style>\n"
     );
+    // One in SCSS has its own.
+    let scss = "<style scoped lang=\"scss\">\np| {}\n</style>\n";
+    let (mut editor, id) = shown_in(Mode::Vue, scss, false);
+    editor.comment_line(1, LIMIT).unwrap();
+    assert_eq!(text(&editor, id), scss.replace("p|", "// p"));
     // A tag of the parts is the template's, and the comment that is there is found.
     let (mut editor, id) = shown_in(Mode::Vue, "<script>|\nlet a // b\n</script>\n", false);
     editor.comment_dwim(LIMIT).unwrap();

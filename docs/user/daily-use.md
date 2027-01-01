@@ -924,6 +924,7 @@ In a long file, `TAB` knows those defined in the first 64 KB, as in a preamble; 
 A `.scss` file has colours for its selectors, properties, variables (`$x`), mixins, functions and `#{…}`, and `M-g i` lists the mixins, the
 functions and the rules of the two outer levels. `M-;` writes `//`. `TAB` and `RET` indent by two columns; a value over several lines
 goes one level in from its first. A `;` that is missing spoils the colours and the indentation of the statement after it. `.sass` and `.less` files stay plain.
+A `<style lang="scss">` in a Vue file has the same colours, comments and indentation.
 
 A `.env` file (`.env`, `.env.local` and the like, and `*.env`) has colours for its names, values and comments, `M-;` and pairs of quotes. oso
 takes it to hold secrets: no agent, server or log gets its text, and the colours are made as it is drawn and kept nowhere. A value is
