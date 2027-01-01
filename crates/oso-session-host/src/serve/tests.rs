@@ -6,6 +6,8 @@
 //! Must not depend on: the person's own private directory or state: every path is a scratch
 //! one, removed at the end.
 
+#[cfg(target_os = "macos")]
+use std::io::Read as _;
 use std::os::fd::AsFd as _;
 use std::os::unix::ffi::OsStrExt as _;
 use std::os::unix::fs::{DirBuilderExt as _, MetadataExt as _};
@@ -38,6 +40,53 @@ fn session_host_role() {
     if std::env::var(ROLE).as_deref() == Ok("host") {
         std::process::exit(i32::from(super::run()));
     }
+}
+
+/// The tests that start a host, in a copy of this binary in a folder that holds nothing else. macOS
+/// lists the whole folder of a program each time its signature is read, and cargo's folder grows by
+/// thousands of files a day, until a proof takes longer than a host waits. A copy, as an ad hoc build
+/// is judged by its path, and a hard link has two; and one for all, as macOS checks each new program
+/// at its first start.
+#[cfg(target_os = "macos")]
+#[test]
+fn the_tests_with_a_host_pass_from_a_small_folder() {
+    /// Removed at the end, also of a red test.
+    struct Folder(PathBuf);
+    impl Drop for Folder {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+    let folder = Folder(scratch());
+    let program = folder.0.join("osh");
+    std::fs::copy(this(), &program).unwrap();
+    let mut tests = spawn(&Spawn {
+        executable: &Executable::absolute(&program).unwrap(),
+        args: &[
+            "serve::tests::".into(),
+            "--ignored".into(),
+            "--skip".into(),
+            "session_host_role".into(),
+        ],
+        cwd: None,
+        project: None,
+        inherit: &[],
+        stdin: Source::Closed,
+        stdout: Sink::Piped,
+        stderr: Sink::Inherit,
+        own_process_group: false,
+        own_session: false,
+        set: &[],
+        terminal: None,
+        pass_fd: None,
+        args_logged: true,
+    })
+    .unwrap();
+    let mut said = String::new();
+    let mut stdout = tests.stdout.take().unwrap();
+    stdout.read_to_string(&mut said).unwrap();
+    assert!(tests.wait().unwrap().success(), "{said}");
+    assert!(!said.contains("running 0 tests"), "{said}");
 }
 
 /// A host started for one test, with its scratch directory, and the first owner's connection.
@@ -196,6 +245,10 @@ fn written_and_echoed(lines: &[Line], text: &[u8]) -> bool {
 }
 
 #[test]
+#[cfg_attr(
+    target_os = "macos",
+    ignore = "run in a copy, by the_tests_with_a_host_pass_from_a_small_folder"
+)]
 fn a_host_starts_claude_and_moves_whole_lines_both_ways() {
     let mut started = start_cat();
     let first = hello(&mut started.owner);
@@ -213,6 +266,10 @@ fn a_host_starts_claude_and_moves_whole_lines_both_ways() {
 }
 
 #[test]
+#[cfg_attr(
+    target_os = "macos",
+    ignore = "run in a copy, by the_tests_with_a_host_pass_from_a_small_folder"
+)]
 fn a_stop_ends_claude_and_the_host_ends_once_the_end_is_acked() {
     // Not `cat`: a stop closes the input before its `SIGTERM`, and `cat` may end by that first.
     let mut started = start_with("/bin/sleep", &["60"], &[]);
@@ -228,6 +285,10 @@ fn a_stop_ends_claude_and_the_host_ends_once_the_end_is_acked() {
 }
 
 #[test]
+#[cfg_attr(
+    target_os = "macos",
+    ignore = "run in a copy, by the_tests_with_a_host_pass_from_a_small_folder"
+)]
 fn claude_ending_by_itself_is_logged_with_its_code() {
     let mut started = start_with("/bin/sh", &["-c", "echo out; echo err >&2; exit 3"], &[]);
     hello(&mut started.owner);
@@ -249,6 +310,10 @@ fn claude_ending_by_itself_is_logged_with_its_code() {
 }
 
 #[test]
+#[cfg_attr(
+    target_os = "macos",
+    ignore = "run in a copy, by the_tests_with_a_host_pass_from_a_small_folder"
+)]
 fn an_orphaned_host_ends_claude_after_its_timeout_and_exits() {
     let mut started = start_with("/bin/cat", &[], &[(ORPHAN_MS, "300")]);
     hello(&mut started.owner);
@@ -381,6 +446,7 @@ fn attach_hello(state_dir: StateDir) -> ToHost {
 /// A detached host keeps its lines, and the next owner gets the hello and every line kept.
 #[cfg(target_os = "macos")]
 #[test]
+#[ignore = "run in a copy, by the_tests_with_a_host_pass_from_a_small_folder"]
 fn a_new_owner_gets_what_the_last_one_left() {
     let mut started = start_cat();
     hello(&mut started.owner);
@@ -412,6 +478,7 @@ fn a_new_owner_gets_what_the_last_one_left() {
 /// read, and its replay next on the connection.
 #[cfg(target_os = "macos")]
 #[test]
+#[ignore = "run in a copy, by the_tests_with_a_host_pass_from_a_small_folder"]
 fn oso_attaches_a_host_its_first_owner_left() {
     use crate::attach::attach_in;
     use crate::wire::Attach;
@@ -445,6 +512,10 @@ fn oso_attaches_a_host_its_first_owner_left() {
 /// On Linux no peer is proven yet (ADR 0312, step 8): one that would be busy on macOS is
 /// unverified there.
 #[test]
+#[cfg_attr(
+    target_os = "macos",
+    ignore = "run in a copy, by the_tests_with_a_host_pass_from_a_small_folder"
+)]
 fn a_second_peer_another_state_directory_and_another_version_are_refused() {
     use crate::wire::Refusal;
     let mut started = start_cat();
