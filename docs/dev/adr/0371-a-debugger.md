@@ -346,6 +346,8 @@ Delve, Go's debugger, speaks over a socket alone. It can be told to connect to i
   program, if its process is gone. Only files in a directory of exactly that name are removed, no directory in it.
 - **Flags before the package:** `-race`, `-tags` with letters, digits, `_` and `.`, and `-mod=mod`, `readonly` or `vendor`. Any other is refused by name, as `-exec`, `-toolexec` and `-ldflags` can name programs to run, and `-overlay` and `-modfile`
   other files. The package is `.` or one below, or the files of one directory. One of another module would be fetched, so it is refused.
+- **The test at the cursor** goes as in Rust: its line, `go test -run '^TestAdd$' ./cart`, shows the first time in a project and can be typed too. `go test -c -o FILE` builds it, and the program runs with `-test.v` in the directory of its package, as
+  `go test` has it. How it did is read from Go's own words, or from the code it ended with where what the test printed hides them. `-run` and `-v` may stand there too, also after the package, and `-args` before the program's own. Several packages are refused.
 - **What Go's own settings say holds,** as with cargo's: `go env -w` writes the person's own file, which the project cannot. The shell's `GOFLAGS` does not reach the build, unless the person names it in `[terminal] env`. A build may fetch
   modules, and a newer Go that `go.mod` asks for, as in the terminal.
 - **It stops at a panic from the start** (the author, 2026-12-31), and `C-c b p` turns that off. Only one that ends the program counts, as delve has no filter for one that the program recovers from. Fatal errors of the runtime count too, as where
@@ -361,7 +363,7 @@ Delve, Go's debugger, speaks over a socket alone. It can be told to connect to i
 - **Delve names no thread for a fatal error,** as the protocol allows. Then oso takes the one that the adapter marks in its list, else the first. Where an adapter gives no calls at all, the window says all the same that the program stands, and why.
 - **Tried with delve 1.28.0 and Go 1.27.1 on a Mac** (2027-01-01, twelve starts). Seen: values and their parts, a look at `form.(data).side`, a function called by `C-c b x` with `call` and refused without, a stop at the panic that ends the program with its words and none at one that it recovers from, a deadlock with its words and its line,
   another goroutine's calls, a running program stopped by `z` and going on by `c`, and the end by `k`. When oso itself was killed, delve,
-  `debugserver` and the program ended by themselves within half a second, and the next start removed the directory. Delve listed 1,019 of 1,500 goroutines. No password was asked for.
+  `debugserver` and the program ended by themselves within half a second, and the next start removed the directory. The test that passes and the one that fails were told so. Delve listed 1,019 of 1,500 goroutines. No password was asked for.
   At first oso showed nothing at the deadlock, as delve names no thread for it. That was mended, and a second run the same day showed it. On Linux only stand-ins ran.
 
 **After Go** (the author, 2026-12-31) a formatter of oso's own shows what an Objective-C list's items hold. It needs a trial of its own first.

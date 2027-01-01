@@ -83,11 +83,11 @@ pub(super) fn look(root: &Path, named: &str) -> Result<Program, String> {
 /// As [`look`].
 pub(super) fn look_at_built(place: &Path, path: &str) -> Result<Program, String> {
     let gone = |_| "The place that the program was built in is not there".to_owned();
-    look_in(
-        &fs::canonicalize(place).map_err(gone)?,
-        path,
-        "is not where it was built",
-    )
+    let place = fs::canonicalize(place).map_err(gone)?;
+    if !Path::new(path).exists() {
+        return Err("Go built no program of it: a package needs a main, or tests".to_owned());
+    }
+    look_in(&place, path, "is not where it was built")
 }
 
 /// Looks at `named` below `top`, whose links are followed already, or says `outside` of it.

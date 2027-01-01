@@ -191,12 +191,12 @@ impl App {
         let called = named.tests.as_ref().or(named.called.as_ref());
         let name = called.unwrap_or(&named.program);
         let name = oso_dap::limits::shown(name, MAX_NAME);
-        let tested = named.tests.as_ref().map(|_| Tested::default());
+        let is_go = matches!(by, By::Delve(_));
+        let tested = named.tests.as_ref().map(|_| Tested::new(is_go));
         let stops = tested.is_none() || self.editor.has_breakpoint(&root);
         let said = chosen.said(|name| std::env::var_os(name));
         let adapter_at = adapter.to_owned();
         let is_rust = matches!(by, By::Lldb { is_rust: true, .. });
-        let is_go = matches!(by, By::Delve(_));
         let gate = look::gate(trust.clone(), named, program, (adapter_at, by), chosen);
         let waker = self.waker.clone();
         let wake = Box::new(move || {

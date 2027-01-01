@@ -1,6 +1,6 @@
 //! A Go program in the running app (ADR 0371): `go run` is built by a stand-in for `go` into oso's own directory,
 //! and started by a stand-in for delve that connects to oso; what both get, a stop at a panic, and that nothing
-//! is left. No Go and no delve is started.
+//! is left; and the test at the cursor of a Go file. No Go and no delve is started.
 //!
 //! Must not depend on: the app's internals, or what the tests of the line, the place and the client check.
 
@@ -38,13 +38,14 @@ fn stand_ins(flow: &Flow) -> (PathBuf, PathBuf) {
         ]),
     );
     let at = flow.scratch.path().display();
-    // Its third word is the file to write.
+    // The word after `-o` is the file to write.
     let go = write_script(
         &flow.scratch,
         "bin/go",
         &format!(
             "echo \"$(/bin/pwd) $*\" >> '{at}/built'\n/usr/bin/env > '{at}/go-env'\n\
-             printf '#!/bin/sh\\n' > \"$3\" && chmod 755 \"$3\"\n"
+             while [ \"$1\" != -o ]; do shift; done\n\
+             printf '#!/bin/sh\\n' > \"$2\" && chmod 755 \"$2\"\n"
         ),
     );
     let fake = bin(env!("CARGO_BIN_EXE_fake-debug-adapter"));
@@ -259,4 +260,66 @@ fn a_stop_with_no_thread_and_no_call_is_shown_too() {
         app.send_keys("C-c b k");
         is_gone(adapter);
     }
+}
+
+/// The test at the cursor of a Go file: its line shows the first time, and it is run alone where its package is.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn the_test_at_the_cursor_of_a_go_file_is_built_and_debugged() {
+    const LINE: &str = "go test -run '^TestAdd$' ./cart";
+    let mut flow = Flow::new("debug-go-test");
+    let source =
+        "package cart\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tt.Log(1)\n}\n";
+    (flow.scratch).write("proj-debug/go.mod", b"module shop\n");
+    (flow.scratch).write("proj-debug/cart/cart_test.go", source.as_bytes());
+    let (go, dlv) = stand_ins(&flow);
+    let said = "=== RUN   TestAdd\n--- PASS: TestAdd (0.00s)\nPASS";
+    script(
+        &flow,
+        json!([{"on": "configurationDone", "do": [
+            {"reply": null}, {"stdout": said}, {"sleep_ms": 300},
+            {"event": "exited", "body": {"exitCode": 0}}, {"event": "terminated"}
+        ]}]),
+    );
+    // No language server is asked for the source.
+    fs::write(&flow.config, "[lsp]\nstart = \"manual\"\n").unwrap();
+    flow.file = "cart/cart_test.go";
+    let more = [
+        ("OSO_DEV_GO", go.as_os_str()),
+        ("OSO_DEV_DLV", dlv.as_os_str()),
+    ];
+    let mut app = flow.start_with(&more);
+    app.send_keys("M-< C-n C-n C-n C-n C-n");
+    // The tests are known once the file was read by its grammar.
+    let started = Instant::now();
+    loop {
+        app.send_keys(&format!("M-x {} RET", typing("debug-test-at-point")));
+        std::thread::sleep(Duration::from_millis(300));
+        let state = app.state();
+        if state["prompts"][0]["completion"]["rows"] == json!([LINE]) {
+            break;
+        }
+        assert!(started.elapsed() < Duration::from_secs(20), "{state}");
+    }
+    assert!(!flow.at("built").exists(), "nothing runs before the answer");
+    app.send_keys("RET");
+    starts(&flow, 1);
+    is_gone(flow.adapter());
+    app.send_keys("C-c b o");
+    beside_is(&mut app, "*debug output: proj-debug*");
+    app.send_keys("C-x o");
+    app.wait_for("how the test did", |state| {
+        let mut rows = state["text"]["rows"].as_array().into_iter().flatten();
+        rows.any(|row| row == "TestAdd passed")
+    });
+    let built = flow.read("built");
+    let start = format!("{} test -c -o ", flow.root.display());
+    assert!(built.starts_with(&start), "{built}");
+    assert!(
+        built.ends_with(" -gcflags=all=-N -l -buildvcs=false ./cart\n"),
+        "{built}"
+    );
+    let launch = &flow.asked("launch")[0];
+    assert_eq!(launch["args"], json!(["-test.v", "-test.run=^TestAdd$"]));
+    assert_eq!(launch["cwd"], json!(flow.root.join("cart")));
 }

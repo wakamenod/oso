@@ -314,13 +314,15 @@ impl App {
             return Ok(());
         };
         if let Line::Go(run, _, program) = &of.line {
+            let name = program.file_name().unwrap_or_default();
+            let name = name.to_string_lossy().into_owned();
             of.named = Some(Named {
                 program: program.display().to_string(),
                 args: run.args.clone(),
-                below: run.below.clone(),
-                tests: None,
+                below: run.runs_in(),
+                tests: (run.tests).then(|| run.one.clone().unwrap_or_else(|| name.clone())),
                 package: None,
-                called: (program.file_name()).map(|name| name.to_string_lossy().into()),
+                called: Some(name),
             });
             // It was not there before.
             of.compiled = Some(true);

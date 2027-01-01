@@ -63,7 +63,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "debug-test-at-point",
-        doc: "Debug the test at the cursor of a Rust file.\n\nIt is the test that `run-test-at-point` would run: with the cursor in none, the one above it, and with none above, the test debugged last in this project. `cargo test --no-run` builds it with full debug information, and the program that has it runs that test alone. It stops at the breakpoints that `debug-toggle-breakpoint` set, and nowhere else. A test marked `#[ignore]` runs too. As it ends, oso says whether it passed.\n\nOnly in a project you trust. The first time in a project the line shows in `debug`'s prompt, and `RET` debugs it. With a prefix argument, such as `C-u`, it always shows first.",
+        doc: "Debug the test at the cursor of a Rust or Go file.\n\nIt is the test that `run-test-at-point` would run: with the cursor in none, the one above it, and with none above, the test debugged last in this project. `cargo test --no-run`, or `go test -c`, builds it with full debug information, and the program that has it runs that test alone. It stops at the breakpoints that `debug-toggle-breakpoint` set, and nowhere else. A test marked `#[ignore]` runs too. As it ends, oso says whether it passed.\n\nOnly in a project you trust. The first time in a project the line shows in `debug`'s prompt, and `RET` debugs it. With a prefix argument, such as `C-u`, it always shows first.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: test,
