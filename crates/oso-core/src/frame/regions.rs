@@ -28,6 +28,9 @@ pub struct WindowRegions {
     /// [`WindowLine::Header`], its last under [`WindowLine::Modeline`] (ADR 0300). None for a
     /// docked window, or one too short for it.
     pub header: CellRect,
+    /// The row over its gutter and text where the names of a table's columns stay while the rows under
+    /// them scroll (ADR 0384): none while they are in the text. Its text then starts a row lower.
+    pub names: CellRect,
     /// Its right column, its status row's too, while a window is to its right (ADR 0112).
     pub divider: Option<CellRect>,
     /// All its cells, as [`Self::outer`] says.
@@ -53,6 +56,7 @@ impl WindowRegions {
         gutter: CellRect::EMPTY,
         text: CellRect::EMPTY,
         header: CellRect::EMPTY,
+        names: CellRect::EMPTY,
         divider: None,
         outer: CellRect::EMPTY,
         origin: MARGIN,
@@ -65,6 +69,7 @@ impl WindowRegions {
             gutter,
             text,
             header: CellRect::EMPTY,
+            names: CellRect::EMPTY,
             divider: None,
             outer: CellRect {
                 column: gutter.column,
@@ -98,6 +103,7 @@ impl WindowRegions {
     /// its status row and divider.
     pub fn body(&self) -> CellRect {
         let outer = self.outer;
+        let top = self.text.row - self.names.rows;
         let below = self.header.rows > 0 && self.header.row >= self.text.row;
         let bottom = if below {
             self.header.row
@@ -105,10 +111,42 @@ impl WindowRegions {
             outer.row + outer.rows
         };
         CellRect {
-            row: self.text.row,
+            row: top,
             column: self.gutter.column,
-            rows: bottom.saturating_sub(self.text.row),
+            rows: bottom.saturating_sub(top),
             columns: self.gutter.columns + self.text.columns,
+        }
+    }
+
+    /// The same regions with the first row of its gutter and text for the names of a table's columns, or
+    /// with that row given back (ADR 0384).
+    pub(crate) fn with_names(self, names: bool) -> Self {
+        if names == (self.names.rows > 0) {
+            return self;
+        }
+        let moved = |rect: CellRect| match names {
+            true => CellRect {
+                row: rect.row + 1,
+                rows: rect.rows.saturating_sub(1),
+                ..rect
+            },
+            false => CellRect {
+                row: rect.row - 1,
+                rows: rect.rows + 1,
+                ..rect
+            },
+        };
+        Self {
+            gutter: moved(self.gutter),
+            text: moved(self.text),
+            names: match names {
+                true => CellRect {
+                    rows: 1,
+                    ..self.area()
+                },
+                false => CellRect::EMPTY,
+            },
+            ..self
         }
     }
 
@@ -139,6 +177,8 @@ pub(crate) enum Part {
     Gutter,
     /// Its status row: its header, or its modeline (ADR 0300).
     Header,
+    /// The names of a table's columns, which stay over its text (ADR 0384).
+    Names,
     Divider,
     /// A floating docked window's cells around its text: its edges (ADR 0308).
     Padding,

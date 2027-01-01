@@ -216,6 +216,17 @@ impl FrameLayout {
             .map(|(_, regions)| regions)
     }
 
+    /// Gives the first row of `window`'s text to the names of its table's columns, or takes it back
+    /// (ADR 0384). Whether that changed its regions.
+    pub(crate) fn set_names(&mut self, window: WindowId, names: bool) -> bool {
+        let found = self.windows.iter_mut().find(|(id, _)| *id == window);
+        found.is_some_and(|(_, regions)| {
+            let before = *regions;
+            *regions = regions.with_names(names);
+            *regions != before
+        })
+    }
+
     /// Where floats go: the tiled area but the status rows on its edge, the modelines on its
     /// bottom row or the headers on its top one (ADR 0300), so they centre as they did on the
     /// one window's gutter and text, whatever the layout (ADR 0112), and leave those rows in view.
@@ -259,6 +270,7 @@ impl FrameLayout {
                     (Part::Text, Some(regions.text)),
                     (Part::Gutter, Some(regions.gutter)),
                     (Part::Header, Some(regions.header)),
+                    (Part::Names, Some(regions.names)),
                     (Part::Divider, regions.divider),
                 ]
                 .into_iter()

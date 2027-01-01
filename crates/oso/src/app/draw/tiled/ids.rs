@@ -41,6 +41,9 @@ pub(in crate::app::draw) enum Part {
     Chip = 15,
     /// What goes with a composer's draft, in its float above its footer (ADR 0373).
     Attached = 16,
+    /// The names of a table's columns, which stay over its text, and their line's number (ADR 0384).
+    Names = 17,
+    NamesNumber = 18,
 }
 
 /// The id of a window's pane, from the window's id, so that a window keeps its shaped rows

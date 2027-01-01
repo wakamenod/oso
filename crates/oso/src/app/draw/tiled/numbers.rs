@@ -8,7 +8,11 @@
 use oso_core::editor::{Editor, ReviewCells};
 use oso_core::frame::CellRect;
 use oso_core::window::WindowId;
-use oso_render::{Face, Span};
+use oso_render::{Bands, Face, Lift, Pane, PaneContent, PaneRows, Rules, Span};
+
+use super::composer::{self, layers_of};
+use super::preview::{docked_behind, drawn_regions};
+use super::{Drawn, Part, pane_id};
 
 /// The most cells of a gutter's filler row the shade covers.
 const SHADE_CELLS: usize = 32;
@@ -168,6 +172,68 @@ pub(super) fn split_gutter(gutter: CellRect, signs: bool) -> (Option<CellRect>, 
         ..gutter
     };
     (Some(column), rest)
+}
+
+/// Pushes every tiled window's sign column and gutter onto `list`, but those of the docks of the
+/// window `C-x b` previews behind (ADR 0232).
+pub(super) fn panes<'a>(
+    editor: &'a Editor,
+    drawn: &Drawn<'a>,
+    docked: &[WindowId],
+    list: &mut Vec<Pane<'a>>,
+) {
+    // Each row where the window's screen places its text's row (ADR 0246).
+    let pane = |(id, layer), (region, screen), background, content| Pane {
+        id,
+        region,
+        layer,
+        origin: None,
+        background,
+        panel: None,
+        bands: Bands::NONE,
+        rules: Rules::NONE,
+        rows: PaneRows::Screen(screen),
+        content,
+        dim: 0.0,
+        lift: Lift::NONE,
+    };
+    let mut at = 0;
+    for ((id, regions), cells) in editor.frame().windows().iter().zip(drawn.cells) {
+        let rows = cells.gutter.rows().count();
+        let gutter = drawn.gutters.get(at..at + rows).unwrap_or_default();
+        at += rows;
+        if docked_behind(editor, *id) {
+            continue;
+        }
+        let regions = &drawn_regions(editor, *id, regions);
+        // The sign column at the gutter's left, while a server follows the buffer (ADR 0138)
+        // or it has a breakpoint (ADR 0371).
+        let (signs, numbers) = split_gutter(regions.gutter, !cells.signs.is_empty());
+        if let Some(signs) = signs {
+            let its = (pane_id(*id, Part::Signs), layers_of(editor, *id)[0]);
+            list.push(pane(
+                its,
+                (signs, &cells.screen),
+                None,
+                cells.signs.content(),
+            ));
+        }
+        // `*Spaces*`' bar, over the text, as the pane has no gutter, and so no sign column.
+        if let Some((edge, bars)) = cells.pane.bar(regions.text) {
+            let its = (pane_id(*id, Part::Signs), layers_of(editor, *id)[1]);
+            let content = PaneContent::Signs(bars);
+            list.push(pane(its, (edge, &cells.screen), None, content));
+        }
+        // No band: the current line's number marks the line there. A composer's is on its float's
+        // panel, or on its text's background while it is carved.
+        let content = PaneContent::Lines(gutter);
+        let its = (pane_id(*id, Part::Gutter), layers_of(editor, *id)[0]);
+        let composer = docked.contains(id) && composer::is_composer(editor, *id);
+        let floats = composer::float_of(editor, *id).is_some();
+        let background =
+            super::super::request::dock_face(editor, *id).filter(|_| composer && !floats);
+        list.push(pane(its, (numbers, &cells.screen), background, content));
+    }
 }
 
 #[cfg(test)]

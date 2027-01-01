@@ -101,6 +101,8 @@ impl Editor {
         }
         // Docked windows take their rows from the windows they are docked in (ADR 0170).
         self.lay_out_docks();
+        // The names of a table's columns that stayed over its text stay (ADR 0384).
+        self.lay_out_names();
         // The selected window always has cells: the side window gives them up first.
         if !self
             .frame
@@ -432,7 +434,22 @@ impl Editor {
     /// While it follows a transcript's end under the composer's float, it shows its last row
     /// above the float (ADR 0308), and otherwise its cursor on a row above the float (ADR 0308,
     /// as amended).
+    ///
+    /// Once a table's view goes past the names of its columns they stay over it, which takes a row of it,
+    /// and so the cursor is followed again (ADR 0384).
     pub(super) fn follow_window(&mut self, index: usize) -> bool {
+        let mut moved = self.follow_window_once(index);
+        // Twice at most: a view a row shorter never goes back to the names by being followed.
+        for _ in 0..2 {
+            if !self.keep_names(index) {
+                break;
+            }
+            moved |= self.follow_window_once(index);
+        }
+        moved
+    }
+
+    fn follow_window_once(&mut self, index: usize) -> bool {
         self.sync_wrap(index);
         let room = self.end_room(index).max(self.float_rows(index));
         // The window is borrowed from the whole editor, so the preedit steps out.

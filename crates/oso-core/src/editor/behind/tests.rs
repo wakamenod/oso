@@ -272,6 +272,29 @@ fn the_stand_in_takes_the_gutter_its_buffer_needs_in_the_windows_area() {
 }
 
 #[test]
+fn a_stand_in_has_the_row_that_a_tables_names_take_in_the_window() {
+    let (mut editor, a, _) = editor();
+    let rows: String = (1..=60).map(|k| format!("tea,{k}\n")).collect();
+    let mut table = Buffer::from_text("a.csv", &format!("name,n\n{rows}"));
+    assert!(table.set_mode(crate::buffer::Mode::Csv));
+    let table = editor.add_buffer(table);
+    editor.show(table);
+    let end = editor.current().1.text().len();
+    editor.current_mut().0.selections = SelectionSet::new(end);
+    editor.follow_cursor();
+    editor.line_up_tables();
+    let id = editor.tiled().0.id();
+    assert_eq!(editor.regions(id).unwrap().names.rows, 1);
+    switch(&mut editor, &["a"]);
+    let own = *editor.regions(id).unwrap();
+    let (window, _, regions) = editor.drawn_window(id).unwrap();
+    assert_eq!(window.buffer(), a);
+    assert_eq!((own.names.rows, regions.names.rows), (1, 0));
+    assert_eq!(regions.text.rows, own.text.rows + 1);
+    assert_eq!(window.size().rows, regions.text.rows);
+}
+
+#[test]
 fn the_selected_buffer_shows_behind_as_the_prompt_opens() {
     // A reader opens its prompt after its command ended, with no command end after it.
     let (mut editor, a, _) = editor();

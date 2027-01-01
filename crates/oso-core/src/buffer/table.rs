@@ -113,6 +113,14 @@ impl Buffer {
         !self.wraps && !self.is_internal() && self.columns().is_some()
     }
 
+    /// The line of the row that names the columns of a table: the first that is no blank line, past one that
+    /// names the separator. None where the first row is one of the others.
+    pub(crate) fn names_line(&self) -> Option<usize> {
+        let header = self.shows_table() && self.columns().is_some_and(|form| form.header);
+        let first = header.then(|| self.cells(self.first_row(), GUESS_BYTES)?.next())??;
+        Some(self.text.offset_to_point(first.row).row)
+    }
+
     /// Shows it as a table, its columns measured afresh, or as written.
     pub fn show_as_table(&mut self, table: bool) {
         self.table = Table {

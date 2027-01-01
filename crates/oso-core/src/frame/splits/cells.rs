@@ -51,6 +51,7 @@ pub(in crate::frame) fn window_regions(
             columns,
             ..area
         },
+        names: CellRect::EMPTY,
         divider,
         outer: area,
         origin: MARGIN,

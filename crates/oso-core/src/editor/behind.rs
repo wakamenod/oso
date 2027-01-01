@@ -284,6 +284,8 @@ impl Editor {
     /// `under`'s area, with the gutter `window` takes there at its left, as the layout gives
     /// a window its own (ADR 0097, ADR 0112).
     fn regions_for(&self, window: &Window, under: WindowRegions) -> WindowRegions {
+        // A stand-in's text has no names of a table over it (ADR 0384).
+        let under = under.with_names(false);
         let area = under.area();
         let room = FrameSize {
             rows: self.frame.size().rows,

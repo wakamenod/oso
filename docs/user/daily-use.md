@@ -659,6 +659,8 @@ hand, for the buffer you are in:
 The columns are lined up on the screen, with numbers at the right and a line between two columns. The file has none of that: it stays as it is, and search and copying go by
 its text. `C-c C-c` shows the text as it is written, and lined up again. Where long lines wrap (`C-x x t`), it shows as written.
 
+The row with the names stays at the top as you scroll down.
+
 `TAB` and `S-TAB` go to the next field and the one before, over the rows' ends. The header says which column the cursor is in, as `売上 (5/6)`.
 `C-c M-w` copies the column's values, a line each, without its name and the quotes around them (files of up to 4 MiB).
 
