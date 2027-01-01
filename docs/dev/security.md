@@ -909,8 +909,8 @@ features beyond the browser (T11).
     is taken. **Who can write `config.toml` can name a program here,** as with the language servers. The adapter is found by metadata, and nothing is run to find it. It runs in an empty directory of oso's, made private and
     refused if it is a link, another's or holds anything; the program runs in the root, or in the directory under it that `cd` names before `cargo run`, and a program of tests in the directory of its package, which must be under the root too. The program is a regular file under the
     root, links followed, looked at just before the start. Its words are split with no shell.
-  - **For a line that begins with `go run`** oso runs the `go` on `PATH`, never the project's, with no shell, and trust is looked at just before.
-    `-race`, `-tags` and `-mod` go on, each checked and in one word. Any other flag is refused, as some name a program to run. The package is one below the root, never one to fetch. Go may fetch modules, or a newer Go that `go.mod` asks for, as any
+  - **For a line that begins with `go run` or `go test`** oso runs the `go` on `PATH`, never the project's, with no shell, and trust is looked at just before.
+    `-race`, `-tags` and `-mod` go on, each checked and in one word. What `-run` says goes to the program of tests alone. Any other flag is refused, as some name a program to run. The package is one below the root, never one to fetch. Go may fetch modules, or a newer Go that `go.mod` asks for, as any
     build of it does. The shell's `GOFLAGS`, which can name a program too, does not reach it unless the person names it in `[terminal] env`; what they set with `go env -w` does, as it is their own file outside the project.
     - The program is written to a private directory of oso's, `debug/go/<pid>-<n>`, and debugged only from there. It is removed as the session ends. At a start oso also removes such a directory whose process is gone: only one with exactly that form
       of name, never through a link, and only the files in it.

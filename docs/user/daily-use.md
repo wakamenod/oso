@@ -2416,6 +2416,7 @@ Objective-C and Go, on macOS and Linux. It uses the `lldb-dap` that comes with X
   that builds it. The last command you ran for the project is filled in. The program starts once the build passed.
 - **For a Go program, type `go run` as in a shell,** such as `go run ./cmd/shop --port 80`, or `cd tools/x && go run .` for another directory. oso builds it and debugs the program. This was tried with delve 1.28.0 on a Mac, and on Linux with a stand-in only.
   - It needs `dlv`, delve: `go install github.com/go-delve/delve/cmd/dlv@latest`. oso installs none. It takes the one of `[debug] dlv` (below), of `PATH` or of `~/go/bin`.
+  - `C-c b t` debugs the test at the cursor, by `go test -run '^TestAdd$' ./cart`, and oso says how it did as it ends. You can type such a line too, for the tests of one package.
   - Before the package `-race`, `-tags` and `-mod` can stand. For anything else build the program with a command and name it.
   - **The first build takes longer,** as Go builds the parts of its library that the program uses anew without optimizing them. It keeps them in its cache: about 30 MB for a small program and 55 MB with its tests, and more for a large one. `go clean -cache` empties it.
   - A panic that ends the program stops it, and the window shows the panic's words. `C-c b p` turns that off. One that the program recovers from does not stop it.

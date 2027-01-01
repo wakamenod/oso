@@ -12,7 +12,7 @@ use super::{App, Asked, ended};
 use crate::app::shell_command::text::End;
 
 /// Said of a test of another language's.
-pub(super) const ONLY_RUST: &str = "oso debugs only Rust's tests so far";
+pub(super) const ONLY_THESE: &str = "oso debugs only Rust's and Go's tests so far";
 
 /// The longest line kept of a program of tests that has not ended.
 const MAX_LINE: usize = 64 * 1024;
@@ -66,6 +66,8 @@ impl Asked {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(in crate::app) struct TestLine {
     pub line: String,
+    /// The program that builds it, and the file that says how.
+    pub by: (&'static str, &'static str),
     /// The file, from its package, in which the program that has the test begins, where the line leaves
     /// several.
     pub from: Option<&'static str>,
@@ -78,14 +80,25 @@ pub(in crate::app) struct TestLine {
 ///
 /// # Errors
 ///
-/// For a person, if it is no test of cargo's.
+/// For a person, if it is no test of cargo's or Go's.
 pub(super) fn test_line(
     (root, real): (&Path, &Path),
     file: &Path,
     row: &Row,
 ) -> Result<TestLine, String> {
+    if row.program == Program::Named("go") {
+        // What it writes is for a person here.
+        let words = row.words.iter().filter(|word| *word != "-json");
+        let words: Vec<String> = words.cloned().collect();
+        return Ok(TestLine {
+            line: row.text_with("go", &words),
+            by: ("go", "go.mod"),
+            from: None,
+            note: None,
+        });
+    }
     if row.program != Program::Named("cargo") {
-        return Err(ONLY_RUST.to_owned());
+        return Err(ONLY_THESE.to_owned());
     }
     let mut words = row.words.clone();
     let of = |word: &str| row.words.iter().any(|of| of == word);
@@ -111,7 +124,12 @@ pub(super) fn test_line(
     words.push("--include-ignored".to_owned());
     let from = (words.iter().any(|word| word == "--bins")).then_some("src/main.rs");
     let line = row.text_with("cargo", &words);
-    Ok(TestLine { line, from, note })
+    Ok(TestLine {
+        line,
+        by: ("cargo", "Cargo.toml"),
+        from,
+        note,
+    })
 }
 
 /// The module that the file `below` `src` is, or is in, in the program's own file.
@@ -135,32 +153,53 @@ fn declares(text: &str, module: &str) -> bool {
 /// Reads what a program of tests prints as it is debugged, for how they did.
 #[derive(Debug)]
 pub(in crate::app) struct Tested {
-    reader: results::Reader,
+    reader: Harness,
     /// The line that has not ended.
     line: String,
     /// Whether a line of the harness's came.
     began: bool,
 }
 
-impl Default for Tested {
-    fn default() -> Self {
+/// Whose words tell how the tests did.
+#[derive(Debug)]
+enum Harness {
+    /// Rust's.
+    Cargo(results::Reader),
+    /// Go's, as `-test.v` has it, with whether a test began that did not end.
+    Go(Results, bool),
+}
+
+impl Tested {
+    /// For a program of Go's tests if `go`, else for one of Rust's.
+    pub(in crate::app) fn new(go: bool) -> Self {
         Self {
-            reader: TestTool::Cargo.reader(),
+            reader: if go {
+                Harness::Go(Results::default(), false)
+            } else {
+                Harness::Cargo(TestTool::Cargo.reader())
+            },
             line: String::new(),
             began: false,
         }
     }
-}
 
-impl Tested {
     /// Reads `text`, cleaned, as it came.
     pub(in crate::app) fn read(&mut self, text: &str) {
         self.line.push_str(text);
         if let Some(end) = self.line.rfind('\n') {
             let rest = self.line.split_off(end + 1);
             let lines = std::mem::replace(&mut self.line, rest);
-            self.began |= (lines.lines()).any(|line| line.starts_with("test result: "));
-            self.reader.read(&lines, &mut |_, _| {});
+            match &mut self.reader {
+                Harness::Cargo(reader) => {
+                    self.began |= (lines.lines()).any(|line| line.starts_with("test result: "));
+                    reader.read(&lines, &mut |_, _| {});
+                }
+                Harness::Go(results, open) => {
+                    for line in lines.lines() {
+                        self.began |= go_line(line, results, open);
+                    }
+                }
+            }
         } else if self.line.len() > MAX_LINE {
             // None that tells of tests is as long.
             self.line.clear();
@@ -171,7 +210,18 @@ impl Tested {
     /// where its words do not tell, as of a harness of the project's own.
     pub(in crate::app) fn end(mut self, code: i64, name: &str) -> Option<String> {
         self.read("\n");
-        let (results, _) = self.reader.finish();
+        let results = match self.reader {
+            Harness::Cargo(reader) => reader.finish().0,
+            Harness::Go(mut results, open) => {
+                // What a test prints with no line's end stands before how it did, which is not read then.
+                match code {
+                    0 if open => results.passed += 1,
+                    _ if open => results.failed += 1,
+                    _ => {}
+                }
+                results
+            }
+        };
         if results == Results::default() && !self.began {
             return None;
         }
@@ -179,6 +229,27 @@ impl Tested {
         let results = results.of_one(Some(name));
         ended::tested(&results, &End::Code(i32::try_from(code).ok()?))
     }
+}
+
+/// Reads a line of a program of Go's tests; whether it is one of the harness's. A test in another one is counted
+/// with that.
+fn go_line(line: &str, results: &mut Results, open: &mut bool) -> bool {
+    if let Some(name) = line.strip_prefix("=== RUN   ") {
+        *open |= !name.contains('/');
+        return true;
+    }
+    for (begins, count) in [
+        ("--- PASS: ", &mut results.passed),
+        ("--- FAIL: ", &mut results.failed),
+        ("--- SKIP: ", &mut results.ignored),
+    ] {
+        if line.starts_with(begins) {
+            *count += 1;
+            *open = false;
+            return true;
+        }
+    }
+    line == "testing: warning: no tests to run"
 }
 
 impl App {
@@ -215,7 +286,7 @@ impl App {
 
 #[cfg(test)]
 mod tests {
-    use super::{Tested, declares, module};
+    use super::*;
 
     #[test]
     fn a_module_is_found_where_it_is_declared() {
@@ -232,7 +303,7 @@ mod tests {
 
     /// What is said of `text`, which came in pieces of `size` bytes, and the end with `code`.
     fn said(text: &str, size: usize, code: i64) -> Option<String> {
-        let mut tested = Tested::default();
+        let mut tested = Tested::new(false);
         for piece in text.as_bytes().chunks(size) {
             tested.read(std::str::from_utf8(piece).unwrap());
         }
@@ -288,5 +359,74 @@ mod tests {
         // It counted as passed, and the program failed after it.
         let end = said(ONE, 64, 3);
         assert!(!end.is_some_and(|end| end.contains("passed")));
+    }
+
+    fn go_told(printed: &str, code: i64) -> Option<String> {
+        let mut tested = Tested::new(true);
+        // As it may come.
+        for piece in printed.split_inclusive(' ') {
+            tested.read(piece);
+        }
+        tested.end(code, "TestAdd")
+    }
+
+    #[test]
+    fn go_s_own_words_tell_how_a_test_did() {
+        let run = "=== RUN   TestAdd\n";
+        for (printed, code, wanted) in [
+            ("--- PASS: TestAdd (0.00s)\nPASS\n", 0, "TestAdd passed"),
+            (
+                "    a_test.go:4: no\n--- FAIL: TestAdd (0.00s)\nFAIL\n",
+                1,
+                "TestAdd failed",
+            ),
+            (
+                "--- SKIP: TestAdd (0.00s)\nPASS\n",
+                0,
+                "No test ran: 1 ignored",
+            ),
+            // One in it is not another one.
+            (
+                "=== RUN   TestAdd/two\n--- PASS: TestAdd (0.00s)\n    --- PASS: TestAdd/two (0.00s)\nPASS\n",
+                0,
+                "TestAdd passed",
+            ),
+            // What it prints may leave no line of its own for the end, or it may have none.
+            (
+                "hello--- PASS: TestAdd (0.00s)\nPASS\n",
+                0,
+                "TestAdd passed",
+            ),
+            ("panic: no\n", 2, "TestAdd failed"),
+            (
+                "--- PASS: TestAdd (0.00s)\n=== RUN   TestSub\n--- FAIL: TestSub (0.00s)\nFAIL\n",
+                1,
+                "1 failed, 1 passed",
+            ),
+        ] {
+            assert_eq!(
+                go_told(&(run.to_owned() + printed), code).as_deref(),
+                Some(wanted),
+                "{printed}"
+            );
+        }
+        let none = "testing: warning: no tests to run\nPASS\n";
+        assert_eq!(go_told(none, 0).as_deref(), Some("No test ran"));
+        // A `TestMain` of the project's own may run none, and say what it likes.
+        assert_eq!(go_told("hello\n", 0), None);
+    }
+
+    #[test]
+    fn a_go_test_s_line_is_one_that_a_person_could_type() {
+        let words = ["test", "-json", "-run", "^TestAdd$", "./cart"];
+        let mut row = Row::of_go_build("tools/x", words.map(str::to_owned).to_vec());
+        let root = Path::new("/w");
+        let line = |row: &Row| test_line((root, root), Path::new("/w/a_test.go"), row).unwrap();
+        let found = line(&row);
+        assert_eq!(found.line, "cd tools/x && go test -run '^TestAdd$' ./cart");
+        assert_eq!((found.by, found.from), (("go", "go.mod"), None));
+        row.program = Program::Named("swift");
+        let said = test_line((root, root), Path::new("/w/a.swift"), &row).unwrap_err();
+        assert_eq!(said, ONLY_THESE);
     }
 }

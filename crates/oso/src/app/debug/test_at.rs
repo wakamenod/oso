@@ -49,7 +49,7 @@ impl App {
         let Some(prompt) = self.open_host_prompt(DEBUG) else {
             return;
         };
-        if (self.editor).list_under_text(prompt, listed(&test.line), true) {
+        if (self.editor).list_under_text(prompt, listed(&test.line, test.by.1), true) {
             self.debugger.shown = Some((prompt, test));
         }
     }
@@ -71,7 +71,7 @@ impl App {
 
     /// Notes that `test` is debugged in the project at `root`.
     pub(super) fn test_begins(&mut self, root: &Path, test: TestLine) {
-        self.agree_to_cargo_tests(root);
+        self.agree_to_tests_of(test.by.0, root);
         self.debugger.last_tests.insert(root.to_owned(), test);
     }
 
@@ -84,9 +84,9 @@ impl App {
     }
 }
 
-/// The list of the prompt that shows `line` the first time.
-fn listed(line: &str) -> Arc<[Candidate]> {
-    [Candidate::new(line, "", "Cargo.toml").whole_when_selected()].into()
+/// The list of the prompt that shows `line`, which comes of `file`, the first time.
+fn listed(line: &str, file: &'static str) -> Arc<[Candidate]> {
+    [Candidate::new(line, "", file).whole_when_selected()].into()
 }
 
 #[cfg(all(test, unix))]
@@ -103,7 +103,7 @@ mod tests {
                 "cd crates/shop && cargo test -p shop --lib -- {deep}adds --exact --include-ignored"
             ),
         ] {
-            is_drawn_whole(&listed(&line), (&line, "Cargo.toml"));
+            is_drawn_whole(&listed(&line, "Cargo.toml"), (&line, "Cargo.toml"));
         }
     }
 }

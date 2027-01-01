@@ -1,10 +1,11 @@
-//! A line that begins with `go run`, typed to debug a Go program (ADR 0371): the command of Go's that builds the
-//! program, and the program's own arguments.
+//! A line that begins with `go run` or `go test`, typed to debug a Go program or its tests (ADR 0371): the command
+//! of Go's that builds the program, and the program's own arguments.
 //!
 //! Must not depend on: the editor's state, the file system or a process.
 //!
 //! - No shell reads the line. `cd DIRECTORY &&` before it is read as words, as for cargo.
-//! - Go's own order holds: flags, then one package or its files, then the program's arguments.
+//! - Go's own order holds: flags, then one package or its files, then the program's arguments. For tests flags may
+//!   also follow the package, and the arguments stand after `-args`.
 //! - A flag that is not known is refused, never dropped: `-exec` and `-toolexec` name programs to run, and
 //!   `-overlay` and `-modfile` other files than those that the person sees.
 //! - Only a package below the directory is one: any other would be fetched.
@@ -15,17 +16,19 @@ use super::cargo::is_below;
 use crate::app::flutter::split;
 
 /// What has the program built for a debugger, as delve builds one itself: nothing is optimized away. And no git is
-/// started in the project for a stamp of its version, as `go run` starts none but `go build` does.
+/// started in the project for a stamp of its version, as `go run` and `go test` start none but `go build` does.
 const FOR_DEBUGGING: [&str; 2] = ["-gcflags=all=-N -l", "-buildvcs=false"];
+/// What stands before the arguments of a program of tests.
+const ARGS: &str = "-args";
 /// What `-mod` takes.
 const MODES: [&str; 3] = ["mod", "readonly", "vendor"];
 /// The name of a program whose directory has none.
 const NO_NAME: &str = "program";
 
-/// What a line that begins with `go run` asks for.
+/// What a line that begins with `go run` or `go test` asks for.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct GoRun {
-    /// Where Go runs, and then the program, from the root; empty for the root itself.
+    /// Where Go runs, from the root; empty for the root itself.
     pub below: String,
     /// The flags that the person gave.
     flags: Vec<String>,
@@ -33,6 +36,10 @@ pub(super) struct GoRun {
     package: Vec<String>,
     /// The program's arguments.
     pub args: Vec<String>,
+    /// Whether it is `go test`, and so a program of tests.
+    pub tests: bool,
+    /// The one test that it runs, if it is one by its whole name.
+    pub one: Option<String>,
 }
 
 impl GoRun {
@@ -55,18 +62,24 @@ impl GoRun {
             directory.clone_into(&mut below);
             words = rest;
         }
-        let [go, run, words @ ..] = words else {
+        let [go, what, words @ ..] = words else {
             return Ok(None);
         };
-        if go != "go" || run != "run" {
-            return Ok(None);
-        }
+        let tests = match what.as_str() {
+            _ if go != "go" => return Ok(None),
+            "run" => false,
+            "test" => true,
+            _ => return Ok(None),
+        };
         if !below.is_empty() && !is_below(&below) {
             return Err(format!(
                 "{below} is not a directory below the project's root"
             ));
         }
-        let (flags, words) = flags(words)?;
+        if tests {
+            return Self::of_tests(below, words).map(Some);
+        }
+        let (flags, words) = flags(words, None)?;
         let files = (words.iter())
             .take_while(|word| word.ends_with(".go"))
             .count();
@@ -81,7 +94,60 @@ impl GoRun {
             flags,
             package: package.to_vec(),
             args: args.to_vec(),
+            tests,
+            one: None,
         }))
+    }
+
+    /// What `words`, after `go test`, ask for, run `below` the root.
+    fn of_tests(below: String, words: &[String]) -> Result<Self, String> {
+        let mut only = None;
+        let (mut given, mut words) = flags(words, Some(&mut only))?;
+        let mut package = ".".to_owned();
+        if let [first, rest @ ..] = words
+            && first != ARGS
+        {
+            is_package(std::slice::from_ref(first))?;
+            package.clone_from(first);
+            let (more, rest) = flags(rest, Some(&mut only))?;
+            given.extend(more);
+            words = rest;
+        }
+        let mut args = vec!["-test.v".to_owned()];
+        args.extend(only.as_ref().map(|only| format!("-test.run={only}")));
+        match words {
+            [] => {}
+            [word, rest @ ..] if word == ARGS => args.extend(rest.iter().cloned()),
+            [word, ..] => {
+                return Err(format!(
+                    "One package of tests is debugged, and {word} comes after it"
+                ));
+            }
+        }
+        let one = only.as_deref().and_then(whole_name).map(str::to_owned);
+        Ok(Self {
+            below,
+            flags: given,
+            package: vec![package],
+            args,
+            tests: true,
+            one,
+        })
+    }
+
+    /// Where the program runs, from the root: where Go does, or for tests where their package is.
+    pub(super) fn runs_in(&self) -> String {
+        let place = Path::new(&self.below);
+        let place = if self.tests {
+            place.join(&self.package[0])
+        } else {
+            place.to_owned()
+        };
+        let parts = place.components().filter_map(|part| match part {
+            Component::Normal(name) => name.to_str(),
+            _ => None,
+        });
+        parts.collect::<Vec<_>>().join("/")
     }
 
     /// What the program is called, in the project at `root`: by its directory, or by its first file.
@@ -100,8 +166,13 @@ impl GoRun {
 
     /// The words of `go` that build it into the file `to`.
     pub(super) fn build(&self, to: &str) -> Vec<String> {
-        ["build", "-o", to]
-            .into_iter()
+        let verb: &[&str] = if self.tests {
+            &["test", "-c"]
+        } else {
+            &["build"]
+        };
+        (verb.iter().copied())
+            .chain(["-o", to])
             .chain(FOR_DEBUGGING)
             .map(str::to_owned)
             .chain(self.flags.iter().cloned())
@@ -111,10 +182,15 @@ impl GoRun {
 }
 
 /// The flags that `words` begin with, each in one word, so that no value is taken for another, and the rest.
-fn flags(mut words: &[String]) -> Result<(Vec<String>, &[String]), String> {
+/// Those of `go test` alone count with `only`, which takes what `-run` says.
+fn flags<'a>(
+    mut words: &'a [String],
+    mut only: Option<&mut Option<String>>,
+) -> Result<(Vec<String>, &'a [String]), String> {
     let mut flags = Vec::new();
     while let [word, rest @ ..] = words
         && word.starts_with('-')
+        && !(only.is_some() && word == ARGS)
     {
         words = rest;
         // Go takes two dashes for one.
@@ -128,7 +204,12 @@ fn flags(mut words: &[String]) -> Result<(Vec<String>, &[String]), String> {
             flags.push("-race".to_owned());
             continue;
         }
-        if name != "tags" && name != "mod" {
+        // It is so anyway.
+        if name == "v" && joined.is_none() && only.is_some() {
+            continue;
+        }
+        let is_run = name == "run" && only.is_some();
+        if name != "tags" && name != "mod" && !is_run {
             return Err(format!(
                 "{word} is not understood here: build it with a command, and name the program"
             ));
@@ -141,6 +222,13 @@ fn flags(mut words: &[String]) -> Result<(Vec<String>, &[String]), String> {
             }
             (None, []) => "",
         };
+        if let Some(only) = only.as_deref_mut().filter(|_| is_run) {
+            if value.is_empty() {
+                return Err("-run needs the name of a test".to_owned());
+            }
+            *only = Some(value.to_owned());
+            continue;
+        }
         let good = if name == "mod" {
             MODES.contains(&value)
         } else {
@@ -152,6 +240,13 @@ fn flags(mut words: &[String]) -> Result<(Vec<String>, &[String]), String> {
         flags.push(format!("-{name}={value}"));
     }
     Ok((flags, words))
+}
+
+/// The test that `only` names, if it is one by its whole name: `^TestAdd$`.
+fn whole_name(only: &str) -> Option<&str> {
+    let name = only.strip_prefix('^')?.strip_suffix('$')?;
+    let is_name = name.chars().all(|c| c.is_alphanumeric() || c == '_');
+    (is_name && !name.is_empty()).then_some(name)
 }
 
 /// Whether `value` is a list of build tags: words of letters, digits, `_` and `.`, with commas between them.
