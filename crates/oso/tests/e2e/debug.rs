@@ -276,27 +276,40 @@ fn is_gone(pid: u32) {
     }
 }
 
-/// Whether the other window shows the programs' output. `state` lists no buffer of oso's own, so the flow
-/// goes there and back.
-fn shows_output(app: &mut App) -> bool {
+/// The name of the buffer in the window after the selected one. `state` lists no buffer of oso's own, so the flow goes there
+/// and back: back by name, as the debugger's window can open meanwhile, and one key more would then end in that.
+#[track_caller]
+fn beside(app: &mut App) -> String {
+    let name = |app: &mut App| {
+        let state = app.state();
+        (state["buffer"]["name"].as_str().unwrap_or_default()).to_owned()
+    };
+    let here = name(app);
     app.send_keys("C-x o");
-    let shows = app.state()["buffer"]["name"] == "*debug output: proj-debug*";
-    app.send_keys("C-x o");
-    shows
+    let there = name(app);
+    for _ in 0..4 {
+        if name(app) == here {
+            return there;
+        }
+        app.send_keys("C-x o");
+    }
+    panic!("no window shows {here}");
 }
 
-/// Waits until the other window shows the buffer `name`, going there and back as [`shows_output`] does.
+/// Whether the other window shows the programs' output.
+fn shows_output(app: &mut App) -> bool {
+    beside(app) == "*debug output: proj-debug*"
+}
+
+/// Waits until the other window shows the buffer `name`.
 #[track_caller]
 fn beside_is(app: &mut App, name: &str) {
     let started = Instant::now();
     loop {
-        app.send_keys("C-x o");
-        let state = app.state();
-        app.send_keys("C-x o");
-        if state["buffer"]["name"] == name {
+        let shown = beside(app);
+        if shown == name {
             return;
         }
-        let shown = &state["buffer"]["name"];
         assert!(started.elapsed() < Duration::from_secs(20), "{shown}");
         std::thread::sleep(Duration::from_millis(100));
     }
@@ -518,6 +531,11 @@ fn a_step_refused_late_leaves_the_window_as_it_was() {
     for nth in [1, 2] {
         script.insert(0, json!({"on": "next", "nth": nth, "do": late}));
     }
+    // The parts of `cart`, the second values asked for, come a second late, so after the step is asked for on a busy
+    // machine too. With them there oso has nothing to ask for again.
+    let parts = json!([{"name": "a", "value": "1", "type": "int", "variablesReference": 0}]);
+    let slowly = json!([{"sleep_ms": 1000}, {"reply": {"variables": parts}}]);
+    script.insert(0, json!({"on": "variables", "nth": 2, "do": slowly}));
     let script = Value::from(script).to_string();
     flow.scratch.write("script.json", script.as_bytes());
     let mut app = flow.start();
