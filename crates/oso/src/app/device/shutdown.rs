@@ -7,7 +7,7 @@
 //!   take half a minute, or stay on.
 
 use super::emulator::{Emulators, sdk::Places, still_runs};
-use super::shown::State;
+use super::shown::{Shown, State};
 use super::simctl::Simctl;
 use super::which::DeviceId;
 use super::worker::Job;
@@ -16,6 +16,16 @@ use crate::app::App;
 use crate::commands::device::SHUT_DOWN_COMMAND;
 use oso_core::buffer::BufferId;
 use oso_core::editor::DeviceRequest;
+
+impl Shown {
+    /// Whether the emulator that oso started for it ended, before it could be shown or after. Another program's may
+    /// run.
+    pub(super) fn has_ended(&self) -> bool {
+        matches!(self.state, State::Failed(_))
+            && self.process.is_some()
+            && !still_runs(self.process)
+    }
+}
 
 impl App {
     pub(super) fn device_down(&mut self, id: &DeviceId, down: Result<(), String>) {
@@ -49,6 +59,10 @@ impl App {
         if shown.state == State::GoingOff {
             let said = format!("{} is shutting down", shown.name);
             return self.editor.echo(said);
+        }
+        if shown.has_ended() {
+            return (self.editor)
+                .echo("Nothing to shut down: the emulator that oso started has ended");
         }
         let id = shown.id.clone();
         self.ask_about_device(id);

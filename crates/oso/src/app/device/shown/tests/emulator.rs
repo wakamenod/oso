@@ -129,6 +129,28 @@ fn a_start_that_failed_keeps_its_reason_and_is_not_asked_about() {
     assert!(!shown.turned_on, "nothing is asked about it");
 }
 
+/// `k` has nothing to shut down then. One that somebody else started may run, so about that it asks.
+#[test]
+fn only_an_emulator_that_oso_started_has_ended_once_its_process_is_gone() {
+    let now = Instant::now();
+    let me = std::process::id();
+    let began = start_time(me).unwrap().unwrap();
+    // No process with this number began then.
+    let gone = Carried::new(me, began - std::time::Duration::from_secs(60));
+    for (process, ended) in [
+        (Some(gone), true),
+        (Some(a_running_one()), false),
+        (None, false),
+    ] {
+        let mut shown = pixel();
+        shown.process = process;
+        shown.boots(Arc::default(), now);
+        assert!(!shown.has_ended(), "its start is waited for");
+        shown.booted(Err("The emulator ended by itself.".into()), now);
+        assert_eq!(shown.has_ended(), ended);
+    }
+}
+
 /// The process of this test, which runs.
 fn a_running_one() -> Carried {
     let me = std::process::id();
@@ -148,6 +170,7 @@ fn one_that_cannot_be_reached_is_not_called_off_while_its_process_runs() {
     shown.boots(Arc::default(), now);
     shown.booted(Err(NO_WAY_IN.into()), now);
     is_told(&shown);
+    assert!(!shown.has_ended(), "`k` shuts it down");
     // `g`, and as well the first look after a restart.
     shown.wanted_again(now);
     shown.watched(1, now);

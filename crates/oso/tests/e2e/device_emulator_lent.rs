@@ -178,6 +178,9 @@ fn an_agent_sees_a_lent_emulator_and_does_only_what_needs_no_element() {
 
 /// The device turned and drew nothing, so the window's picture is from before.
 fn sees_a_turn_that_the_window_does_not_show(flow: &mut Flow, agent: &mut Agent) {
+    // Its helper can read the file while it is being written.
+    flow.scratch.write("device-does", b"");
+    std::thread::sleep(PACE);
     flow.scratch.write("device-does", b"silent turned");
     std::thread::sleep(PACE);
     let png = picture(&look(agent, "picture").unwrap());

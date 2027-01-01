@@ -382,6 +382,8 @@ fn an_emulator_that_ends_early_says_what_to_do() {
     flow.app.send_keys("C-x o C-x 1");
     flow.says("The emulator ended by itself.");
     assert_eq!(flow.starts().len(), 1, "it is not tried again by itself");
+    flow.app.send_keys("k");
+    flow.echoes("Nothing to shut down: the emulator that oso started has ended");
 }
 
 #[test]

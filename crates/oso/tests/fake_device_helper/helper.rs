@@ -436,6 +436,10 @@ mod macos {
 
     impl Silence {
         fn says(&mut self, word: &str) -> &str {
+            if word.is_empty() {
+                // The flow is just writing the file.
+                return &self.does;
+            }
             match word.strip_prefix("silent ") {
                 // A helper that only comes now sees it as it is.
                 Some(new) if self.does.is_empty() => self.does = new.to_owned(),
