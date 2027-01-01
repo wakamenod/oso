@@ -7,6 +7,8 @@
 //! - A panic is a breakpoint on a function of Rust's library, so its stop comes as any breakpoint's: it is told
 //!   by the numbers that the adapter gave those breakpoints.
 //! - Nothing is asked for as long as nothing is wanted. What is wanted no more is taken back.
+//! - A test of Python's that is skipped, or expected to fail, says so by an exception. debugpy cannot leave these out, so
+//!   the program goes on at once (the author, 2027-01-01), and nobody is told that it stood.
 //! - Delve stops at a failure of Go's unless it is told not to, so it is always told what is wanted.
 
 use std::time::Instant;
@@ -14,9 +16,9 @@ use std::time::Instant;
 use serde_json::Value;
 
 use super::{Asked, Course};
-use crate::answer::{self, Able, GoFailure, PYTHON_UNCAUGHT, Stopped, Throw, Why};
+use crate::answer::{self, Able, GoFailure, PYTHON_ESCAPES, PYTHON_UNCAUGHT, Stopped, Throw, Why};
 use crate::ask::Ask;
-use crate::session::{News, StopsAt};
+use crate::session::{News, Order, State, StopsAt};
 
 /// The functions of Rust's library that every panic goes through, one that is caught too, once its message is
 /// printed. They are there for a debugger's breakpoint.
@@ -25,6 +27,10 @@ const PANICS: &[&str] = &["rust_panic"];
 /// Said of what an adapter cannot do.
 const NO_PANIC: &str = "this debugger cannot stop at a panic";
 const NO_THROW: &str = "this debugger cannot stop at such an exception";
+
+/// The exceptions by which a test says that it is skipped or expected to fail: pytest's two and unittest's. debugpy gives
+/// a class's name alone, so one of the project's own with such a name is taken for it.
+const NO_FAILURES: &[&str] = &["Skipped", "XFailed", "SkipTest"];
 
 /// What was wanted, what the adapter was asked for, and the numbers of its breakpoints for a panic.
 #[derive(Debug, Default)]
@@ -68,10 +74,23 @@ impl Halts {
             cannot.push(NO_PANIC);
         }
         self.python = able.python_uncaught;
-        if self.wanted.python_uncaught && able.python_uncaught {
-            filters.push(PYTHON_UNCAUGHT);
-        } else if self.wanted.python_uncaught {
-            cannot.push(NO_THROW);
+        for (wanted, able, filter) in [
+            (
+                self.wanted.python_uncaught,
+                able.python_uncaught,
+                PYTHON_UNCAUGHT,
+            ),
+            (
+                self.wanted.python_escapes,
+                able.python_escapes,
+                PYTHON_ESCAPES,
+            ),
+        ] {
+            if wanted && able {
+                filters.push(filter);
+            } else if wanted {
+                cannot.push(NO_THROW);
+            }
         }
         let told = self.filters.as_deref();
         let same = told.map_or(filters.is_empty() && !able.go_failures, |told| {
@@ -106,6 +125,14 @@ impl Halts {
             why => why,
         }
     }
+
+    /// Whether a program of tests stands only because one is skipped or expected to fail.
+    fn is_no_failure(&self, stopped: &Stopped) -> bool {
+        self.wanted.python_escapes
+            && stopped.why == Why::Uncaught
+            && stopped.hit.is_empty()
+            && (stopped.words.as_deref()).is_some_and(|class| NO_FAILURES.contains(&class))
+    }
 }
 
 impl Course {
@@ -128,6 +155,21 @@ impl Course {
         }
         for why in cannot {
             self.tell(News::NoStop(why.into()));
+        }
+    }
+
+    /// Lets the program go on if it stands where no test failed, as if the person had said so. If that is refused it
+    /// stands there again. One that the person just asked to pause stays.
+    pub(super) fn pass_by(&mut self, now: Instant) {
+        let State::Standing(stand) = &self.state else {
+            return;
+        };
+        let (stop, thread) = (stand.number, stand.stopped.thread);
+        if let Some(thread) = thread
+            && self.halts.is_no_failure(&stand.stopped)
+            && !self.asks(&Order::Pause)
+        {
+            self.order(stop, Order::Continue { thread }, now);
         }
     }
 

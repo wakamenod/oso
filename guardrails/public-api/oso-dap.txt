@@ -97,6 +97,7 @@ pub oso_dap::answer::Able::configuration_done: bool
 pub oso_dap::answer::Able::functions: bool
 pub oso_dap::answer::Able::go_failures: bool
 pub oso_dap::answer::Able::looks: bool
+pub oso_dap::answer::Able::python_escapes: bool
 pub oso_dap::answer::Able::python_uncaught: bool
 pub oso_dap::answer::Able::stack_in_parts: bool
 pub oso_dap::answer::Able::throws: [bool; 3]
@@ -236,6 +237,7 @@ pub fn oso_dap::answer::Variables::eq(&self, &oso_dap::answer::Variables) -> boo
 impl core::fmt::Debug for oso_dap::answer::Variables
 pub fn oso_dap::answer::Variables::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_dap::answer::Variables
+pub const oso_dap::answer::PYTHON_ESCAPES: &str
 pub const oso_dap::answer::PYTHON_UNCAUGHT: &str
 pub fn oso_dap::answer::evaluated(&str, &serde_json::value::Value) -> core::result::Result<oso_dap::answer::Variable, oso_dap::answer::NoList>
 pub fn oso_dap::answer::event(&str, &serde_json::value::Value) -> oso_dap::answer::Event
@@ -607,6 +609,7 @@ pub fn oso_dap::session::Stand::fmt(&self, &mut core::fmt::Formatter<'_>) -> cor
 impl core::marker::StructuralPartialEq for oso_dap::session::Stand
 pub struct oso_dap::session::StopsAt
 pub oso_dap::session::StopsAt::go_failures: bool
+pub oso_dap::session::StopsAt::python_escapes: bool
 pub oso_dap::session::StopsAt::python_uncaught: bool
 pub oso_dap::session::StopsAt::rust_panics: bool
 pub oso_dap::session::StopsAt::throws: alloc::vec::Vec<oso_dap::answer::Throw>

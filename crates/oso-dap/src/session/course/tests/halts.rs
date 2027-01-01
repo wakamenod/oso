@@ -189,6 +189,13 @@ fn a_python_program_stops_at_an_exception_that_nothing_catches_only_if_that_is_w
     assert_eq!(why(&mut talk, fails), Why::Uncaught);
     wants(&mut talk, wanted(false));
     assert_eq!(filters(&talk), json!([]));
+    talk.answer("setExceptionBreakpoints", Value::Null);
+    let of_tests = StopsAt {
+        python_escapes: true,
+        ..wanted(true)
+    };
+    wants(&mut talk, of_tests);
+    assert_eq!(filters(&talk), json!(["uncaught", "userUnhandled"]));
     // One that offers no such filter is not asked, and the person hears it.
     let mut talk = Talk::new();
     wants(&mut talk, wanted(true));
@@ -197,4 +204,97 @@ fn a_python_program_stops_at_an_exception_that_nothing_catches_only_if_that_is_w
     talk.event("initialized", Value::Null);
     assert!(!talk.waits_for().contains(&"setExceptionBreakpoints"));
     assert!(matches!(&talk.news[..], [News::NoStop(_)]));
+}
+
+/// Up to a program of Python's tests that runs, as `wanted` says.
+fn tests_run(wanted: StopsAt) -> Talk {
+    let mut talk = Talk::new();
+    wants(&mut talk, wanted);
+    talk.answer(
+        "initialize",
+        json!({"exceptionBreakpointFilters": [{"filter": "uncaught"}, {"filter": "userUnhandled"}]}),
+    );
+    talk.answer("launch", Value::Null);
+    talk.event("initialized", Value::Null);
+    talk.answer("setExceptionBreakpoints", Value::Null);
+    assert_eq!(*talk.course.state(), State::Running);
+    talk
+}
+
+fn raised(class: &str) -> Value {
+    json!({"reason": "exception", "description": "not today", "text": class, "threadId": 1})
+}
+
+#[test]
+fn a_program_of_tests_goes_on_where_one_is_skipped_or_expected_to_fail() {
+    let of_tests = || StopsAt {
+        python_uncaught: true,
+        python_escapes: true,
+        ..StopsAt::default()
+    };
+    let note =
+        "Skipped       (note: full exception trace is shown but execution is paused at: test_a)";
+    for class in ["Skipped", "XFailed", "SkipTest", note] {
+        let mut talk = tests_run(of_tests());
+        talk.event("stopped", raised(class));
+        assert_eq!(*talk.course.state(), State::Running, "{class}");
+        assert_eq!(talk.waits_for(), ["continue"], "{class}");
+        assert_eq!(args(&talk, "continue"), &json!({"threadId": 1}));
+        assert!(talk.news.is_empty(), "nobody is told: {:?}", talk.news);
+        // The next one that fails is stood at.
+        talk.answer("continue", json!({"allThreadsContinued": true}));
+        talk.event("stopped", raised("AssertionError"));
+        assert!(matches!(talk.course.state(), State::Standing(stand) if stand.number == 2));
+    }
+
+    // A class that only has the word in it, a breakpoint, a crash's words, and a stop with no thread to go on with.
+    let hit =
+        json!({"reason": "breakpoint", "text": "Skipped", "threadId": 1, "hitBreakpointIds": [3]});
+    let also =
+        json!({"reason": "exception", "text": "Skipped", "threadId": 1, "hitBreakpointIds": [3]});
+    let threadless = json!({"reason": "exception", "text": "Skipped"});
+    for body in [
+        raised("NotSkipped"),
+        raised("shop.Skipped"),
+        raised("Failed"),
+        raised("skipped"),
+        hit,
+        also,
+        threadless,
+    ] {
+        let mut talk = tests_run(of_tests());
+        talk.event("stopped", body.clone());
+        assert!(matches!(talk.course.state(), State::Standing(_)), "{body}");
+        assert!(talk.waits_for().is_empty(), "{body}");
+    }
+
+    // A program that is no test stands at each that nothing catches.
+    let mut talk = tests_run(StopsAt {
+        python_escapes: false,
+        ..of_tests()
+    });
+    talk.event("stopped", raised("Skipped"));
+    assert!(matches!(talk.course.state(), State::Standing(_)));
+}
+
+#[test]
+fn a_skipped_test_is_stood_at_if_the_person_pauses_or_the_program_cannot_go_on() {
+    let of_tests = StopsAt {
+        python_escapes: true,
+        ..StopsAt::default()
+    };
+    let mut talk = tests_run(of_tests.clone());
+    talk.event("stopped", raised("AssertionError"));
+    talk.order(1, Order::Continue { thread: 1 });
+    talk.answer("continue", Value::Null);
+    talk.order(1, Order::Pause);
+    talk.event("stopped", raised("Skipped"));
+    assert!(matches!(talk.course.state(), State::Standing(_)));
+    assert_eq!(talk.waits_for(), ["pause"]);
+
+    let mut talk = tests_run(of_tests);
+    talk.event("stopped", raised("Skipped"));
+    talk.refuse("continue");
+    assert!(matches!(talk.course.state(), State::Standing(stand) if stand.number == 1));
+    assert!(matches!(&talk.news[..], [News::Told(_)]), "{:?}", talk.news);
 }

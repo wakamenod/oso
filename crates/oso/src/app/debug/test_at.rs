@@ -71,7 +71,7 @@ impl App {
 
     /// Notes that `test` is debugged in the project at `root`.
     pub(super) fn test_begins(&mut self, root: &Path, test: TestLine) {
-        self.agree_to_tests_of(test.by.0, root);
+        self.agree_to_tests_of(test.by.0.clone(), root);
         self.debugger.last_tests.insert(root.to_owned(), test);
     }
 

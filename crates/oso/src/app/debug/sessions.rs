@@ -157,6 +157,20 @@ fn no_stop(why: &str) -> String {
     format!("The program does not stop at every failure: {why}\n")
 }
 
+/// Gives `tested` what a program of tests said, if that is the stream on which it tells how they did.
+fn hear(tested: Option<&mut Tested>, kind: OutputKind, said: &str) {
+    if let Some(tested) = tested {
+        let told = if tested.is_told_as_errors() {
+            OutputKind::ProgramErrors
+        } else {
+            OutputKind::Program
+        };
+        if kind == told {
+            tested.read(said);
+        }
+    }
+}
+
 /// The line that says what oso refused the adapter.
 fn not_done(what: &str) -> String {
     let what = oso_dap::limits::shown(what, MAX_NAME);
@@ -188,7 +202,7 @@ impl App {
         let name = called.unwrap_or(&named.program);
         let name = oso_dap::limits::shown(name, MAX_NAME);
         let language = by.language();
-        let tested = (named.tests.as_ref()).map(|_| Tested::new(language == Language::Go));
+        let tested = (named.tests.as_ref()).map(|_| Tested::new(by.tests()));
         let stops = tested.is_none() || self.editor.has_breakpoint(&root);
         let said = chosen.said(|name| std::env::var_os(name));
         let adapter_at = adapter.to_owned();
@@ -275,12 +289,13 @@ impl App {
             (DebugStop::SwiftErrors, Throw::Swift),
         ];
         let throws = throws.into_iter().filter(|(kind, _)| stops.has(*kind));
+        let python = live.language == Language::Python && stops.has(DebugStop::PythonExceptions);
         live.session.stops_at(StopsAt {
             rust_panics: live.language == Language::Rust && stops.has(DebugStop::RustPanics),
             throws: throws.map(|(_, throw)| throw).collect(),
             go_failures: live.language == Language::Go && stops.has(DebugStop::GoPanics),
-            python_uncaught: live.language == Language::Python
-                && stops.has(DebugStop::PythonExceptions),
+            python_uncaught: python,
+            python_escapes: python && live.tested.is_some(),
         });
     }
 
@@ -452,9 +467,7 @@ impl App {
                         wrong.extend(conditions::wrong(&said));
                     }
                     let said = live.text.feed(said.as_bytes());
-                    if let (Some(tested), OutputKind::Program) = (&mut live.tested, kind) {
-                        tested.read(&said);
-                    }
+                    hear(live.tested.as_mut(), kind, &said);
                     text += &said;
                 }
                 News::Refused(what) => text += &not_done(&what),

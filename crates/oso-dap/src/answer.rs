@@ -84,6 +84,14 @@ impl GoFailure {
 /// The filter by which debugpy is asked to stop a Python program at an exception that nothing catches.
 pub const PYTHON_UNCAUGHT: &str = "uncaught";
 
+/// The one at an exception that leaves the project's code for a library's, as the one that fails a test does.
+pub const PYTHON_ESCAPES: &str = "userUnhandled";
+
+/// What debugpy writes behind an exception's class, and behind a call's name, where the program stands at an exception
+/// that leaves the project's code.
+const PYTHON_NOTE: &str = "       (note: full exception trace is shown";
+const PYTHON_STANDS: &str = " (Current frame)";
+
 /// What an adapter said it can do, of what oso asks about.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Able {
@@ -103,6 +111,8 @@ pub struct Able {
     pub go_failures: bool,
     /// It can stop where a Python program raises an exception that nothing catches.
     pub python_uncaught: bool,
+    /// It can stop at one that leaves the project's code.
+    pub python_escapes: bool,
 }
 
 impl Able {
@@ -130,6 +140,7 @@ impl Able {
             self.throws = Throw::ALL.map(|throw| offers(throw.filter()));
             self.go_failures = GoFailure::ALL.iter().all(|of| offers(of.filter()));
             self.python_uncaught = offers(PYTHON_UNCAUGHT);
+            self.python_escapes = offers(PYTHON_ESCAPES);
         }
     }
 }
@@ -227,7 +238,8 @@ pub fn frames(body: &Value) -> Result<Frames, NoList> {
                 let path = path(&frame["source"]);
                 Some(Frame {
                     id: frame["id"].as_i64()?,
-                    name: words(&frame["name"], NAME_BYTES_MAX).unwrap_or_default(),
+                    name: words_before(&frame["name"], PYTHON_STANDS, NAME_BYTES_MAX)
+                        .unwrap_or_default(),
                     row: path.as_ref().and_then(|_| row(&frame["line"])),
                     path,
                 })
@@ -416,7 +428,7 @@ pub enum Why {
     Fatal,
     /// An exception where it is thrown, as the person asked for.
     Thrown,
-    /// An exception of Python's that nothing catches: [`Stopped::words`] is its class, and [`Stopped::kind`] its text.
+    /// An exception of Python's that nothing catches, or none of the project's code: [`Stopped::words`] is its class, and [`Stopped::kind`] its text.
     Uncaught,
     Other,
 }
@@ -447,7 +459,7 @@ pub fn event(name: &str, body: &Value) -> Event {
                 Some("exception") => Why::Exception,
                 _ => Why::Other,
             },
-            words: words(&body["text"], WORDS_BYTES_MAX)
+            words: words_before(&body["text"], PYTHON_NOTE, WORDS_BYTES_MAX)
                 .or_else(|| words(&body["description"], WORDS_BYTES_MAX)),
             kind: words(&body["description"], WORDS_BYTES_MAX),
             thread: body["threadId"].as_i64(),
@@ -499,6 +511,14 @@ fn whole(value: &Value, max: usize) -> Option<String> {
 fn words(value: &Value, max: usize) -> Option<String> {
     let text = value.as_str().filter(|text| !text.is_empty())?;
     Some(shown(text, max))
+}
+
+/// As [`words`], without `note` and what follows it: an adapter's remark to its own person, which would push what
+/// matters out of the row.
+fn words_before(value: &Value, note: &str, max: usize) -> Option<String> {
+    let text = value.as_str()?;
+    let text = text.split_once(note).map_or(text, |(before, _)| before);
+    (!text.is_empty()).then(|| shown(text, max))
 }
 
 fn row(line: &Value) -> Option<u32> {

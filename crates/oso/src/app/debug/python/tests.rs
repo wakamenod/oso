@@ -95,3 +95,36 @@ fn any_other_line_is_not_python_s() {
         assert_eq!(PythonRun::of(line), Ok(None), "{line}");
     }
 }
+
+#[test]
+fn a_run_of_tests_is_known_and_the_one_test_by_its_whole_name() {
+    for (line, tests, one) in [
+        (
+            "python -m pytest -s t/test_a.py::Adds::test_b",
+            Some(TestsOf::Pytest),
+            Some("Adds::test_b"),
+        ),
+        (
+            "python -m pytest t/test_a.py::test_b",
+            Some(TestsOf::Pytest),
+            Some("test_b"),
+        ),
+        ("python -m pytest t/test_a.py", Some(TestsOf::Pytest), None),
+        (
+            "python -m pytest -k b t/test_a.py::test_b",
+            Some(TestsOf::Pytest),
+            None,
+        ),
+        (
+            "python -m unittest -v t.test_a.Adds.test_b",
+            Some(TestsOf::Unittest),
+            Some("t.test_a.Adds.test_b"),
+        ),
+        ("python -m unittest t.test_a", Some(TestsOf::Unittest), None),
+        ("python -m shop t.A.test_a", None, None),
+        ("python pytest.py", None, None),
+    ] {
+        let run = run(line);
+        assert_eq!((run.tests(), run.one()), (tests, one), "{line}");
+    }
+}

@@ -90,14 +90,16 @@ impl Live {
         match self.stood_at.as_ref().filter(|of| of.stop == stand.number) {
             Some(of) if of.wrong => Reason::WrongCondition,
             Some(of) => Reason::Condition(of.condition.clone()),
-            None => failure(&stand.stopped).unwrap_or_else(|| words(stand.stopped.why).into()),
+            None => failure(&stand.stopped, self.tested.is_some())
+                .unwrap_or_else(|| words(stand.stopped.why).into()),
         }
     }
 }
 
 /// The failure that the program stands at with what it says of it, which Go prints only as the program goes on, and
-/// Python as it ends.
-fn failure(stopped: &Stopped) -> Option<Reason> {
+/// Python as it ends. In a program of `tests` what runs them catches every exception, so there it is one that the
+/// project's own code lets go.
+fn failure(stopped: &Stopped, tests: bool) -> Option<Reason> {
     if stopped.why == Why::Uncaught {
         let class = stopped.words.as_ref()?;
         let said = match &stopped.kind {
@@ -105,7 +107,12 @@ fn failure(stopped: &Stopped) -> Option<Reason> {
             _ => class.clone(),
         };
         let said = oso_dap::limits::shown(&said, MAX_FAILURE);
-        return Some(Reason::Failure(words(stopped.why), said));
+        let word = if tests {
+            "an exception that leaves your code"
+        } else {
+            words(stopped.why)
+        };
+        return Some(Reason::Failure(word, said));
     }
     let fails = matches!(stopped.why, Why::Panic | Why::Fatal);
     let said =

@@ -10,6 +10,7 @@
 
 use super::cargo::is_below;
 use crate::app::flutter::split;
+use crate::app::runs::TestsOf;
 
 /// Python's flags that go on and take no value.
 const ALONE: [&str; 5] = ["-B", "-O", "-OO", "-u", "-b"];
@@ -94,6 +95,37 @@ impl PythonRun {
             target,
             args: args.to_vec(),
         }))
+    }
+
+    /// Whose tests it runs, if it does.
+    pub(super) fn tests(&self) -> Option<TestsOf> {
+        match &self.target {
+            Target::Module(name) if name == "pytest" => Some(TestsOf::Pytest),
+            Target::Module(name) if name == "unittest" => Some(TestsOf::Unittest),
+            _ => None,
+        }
+    }
+
+    /// The one test that it runs, if it is one by its whole name, `Adds::test_b` or `t.test_a.Adds.test_b`.
+    pub(super) fn one(&self) -> Option<&str> {
+        let mut named = self.args.iter().filter(|word| !word.starts_with('-'));
+        let (Some(only), None) = (named.next(), named.next()) else {
+            return None;
+        };
+        let (name, last) = match self.tests()? {
+            TestsOf::Pytest => {
+                let (_, name) = only.split_once("::")?;
+                (name, name.rsplit("::").next()?)
+            }
+            _ => {
+                // A module of tests may be named as a test is, so a class is to stand before it.
+                let (class, last) = only.rsplit_once('.')?;
+                let class = class.rsplit('.').next()?;
+                class.starts_with(char::is_uppercase).then_some(())?;
+                (only.as_str(), last)
+            }
+        };
+        last.starts_with("test").then_some(name)
     }
 
     /// What the program is called.

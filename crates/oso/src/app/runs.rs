@@ -89,7 +89,7 @@ mod visit;
 pub(super) use built::Built;
 use choose::Choosing;
 pub(super) use clock::LastWrote;
-pub(super) use debugged::{TestLine, Tested};
+pub(super) use debugged::{TestLine, Tested, TestsOf};
 use ended::{counted, failures, is_no_good, is_notice, tested};
 use list::Listing;
 pub(crate) use list::RunListed;

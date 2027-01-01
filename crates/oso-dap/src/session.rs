@@ -314,6 +314,8 @@ pub struct StopsAt {
     pub go_failures: bool,
     /// At an exception that nothing in a Python program catches.
     pub python_uncaught: bool,
+    /// At one that nothing of the project's own code catches, as it fails a test.
+    pub python_escapes: bool,
 }
 
 /// What reaches the session's thread: the UI's asks, and the pipes' news.

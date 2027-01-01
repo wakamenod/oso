@@ -525,7 +525,7 @@ impl Course {
                 self.takes = true;
                 self.go_on(now);
             }
-            Event::Stopped(stopped) => self.stopped(stopped),
+            Event::Stopped(stopped) => self.stopped(stopped, now),
             Event::Continued { thread } => {
                 let stands = match &self.state {
                     State::Standing(stand) => stand.stopped.thread,
@@ -560,7 +560,7 @@ impl Course {
         }
     }
 
-    fn stopped(&mut self, mut stopped: Stopped) {
+    fn stopped(&mut self, mut stopped: Stopped, now: Instant) {
         // Another thread that stops while the program stands does not take the person elsewhere, and
         // before `initialize` is answered there is no program.
         if !self.met || matches!(self.state, State::Standing(_)) {
@@ -575,6 +575,7 @@ impl Course {
             stopped,
         });
         self.todo.push(Do::Look);
+        self.pass_by(now);
     }
 
     /// Tells an answer, unless it is about a stop that is over.

@@ -12,7 +12,7 @@ use super::{App, Asked, ended};
 use crate::app::shell_command::text::End;
 
 /// Said of a test of another language's.
-pub(super) const ONLY_THESE: &str = "oso debugs only Rust's and Go's tests so far";
+pub(super) const ONLY_THESE: &str = "oso debugs only Rust's, Go's and Python's tests so far";
 
 /// The longest line kept of a program of tests that has not ended.
 const MAX_LINE: usize = 64 * 1024;
@@ -77,8 +77,8 @@ impl Asked {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(in crate::app) struct TestLine {
     pub line: String,
-    /// The program that builds it, and the file that says how.
-    pub by: (&'static str, &'static str),
+    /// The program that builds or runs it, and what the prompt says beside it: the file that says how, or the tool.
+    pub by: (Program, &'static str),
     /// The file, from its package, in which the program that has the test begins, where the line leaves
     /// several.
     pub from: Option<&'static str>,
@@ -91,7 +91,7 @@ pub(in crate::app) struct TestLine {
 ///
 /// # Errors
 ///
-/// For a person, if it is no test of cargo's or Go's.
+/// For a person, if it is no test of cargo's, Go's or Python's.
 pub(super) fn test_line(
     (root, real): (&Path, &Path),
     file: &Path,
@@ -103,7 +103,24 @@ pub(super) fn test_line(
         let words: Vec<String> = words.cloned().collect();
         return Ok(TestLine {
             line: row.text_with("go", &words),
-            by: ("go", "go.mod"),
+            by: (row.program.clone(), "go.mod"),
+            from: None,
+            note: None,
+        });
+    }
+    if let Program::Python(_) = row.program {
+        let mut words = row.words.clone();
+        let of_pytest = row.tests == Some(TestTool::Pytest);
+        if of_pytest {
+            // What the test prints comes at once, and not only once it failed.
+            words.insert(2, "-s".to_owned());
+        }
+        return Ok(TestLine {
+            line: row.text_with("python", &words),
+            by: (
+                row.program.clone(),
+                if of_pytest { "pytest" } else { "unittest" },
+            ),
             from: None,
             note: None,
         });
@@ -137,7 +154,7 @@ pub(super) fn test_line(
     let line = row.text_with("cargo", &words);
     Ok(TestLine {
         line,
-        by: ("cargo", "Cargo.toml"),
+        by: (row.program.clone(), "Cargo.toml"),
         from,
         note,
     })
@@ -161,6 +178,15 @@ fn declares(text: &str, module: &str) -> bool {
         .any(|line| line.is_empty() || line.ends_with(char::is_whitespace))
 }
 
+/// Whose tests a debugged program runs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::app) enum TestsOf {
+    Cargo,
+    Go,
+    Pytest,
+    Unittest,
+}
+
 /// Reads what a program of tests prints as it is debugged, for how they did.
 #[derive(Debug)]
 pub(in crate::app) struct Tested {
@@ -178,20 +204,27 @@ enum Harness {
     Cargo(results::Reader),
     /// Go's, as `-test.v` has it, with whether a test began that did not end.
     Go(Results, bool),
+    /// pytest's or unittest's, and what begins a line that only it writes.
+    Python(results::Reader, &'static str),
 }
 
 impl Tested {
-    /// For a program of Go's tests if `go`, else for one of Rust's.
-    pub(in crate::app) fn new(go: bool) -> Self {
+    pub(in crate::app) fn new(of: TestsOf) -> Self {
         Self {
-            reader: if go {
-                Harness::Go(Results::default(), false)
-            } else {
-                Harness::Cargo(TestTool::Cargo.reader())
+            reader: match of {
+                TestsOf::Cargo => Harness::Cargo(TestTool::Cargo.reader()),
+                TestsOf::Go => Harness::Go(Results::default(), false),
+                TestsOf::Pytest => Harness::Python(TestTool::Pytest.reader(), "collected "),
+                TestsOf::Unittest => Harness::Python(TestTool::Unittest.reader(), "Ran "),
             },
             line: String::new(),
             began: false,
         }
+    }
+
+    /// Whether what it tells comes on the program's error stream, as unittest's does.
+    pub(in crate::app) fn is_told_as_errors(&self) -> bool {
+        matches!(self.reader, Harness::Python(_, "Ran "))
     }
 
     /// Reads `text`, cleaned, as it came.
@@ -210,6 +243,10 @@ impl Tested {
                         self.began |= go_line(line, results, open);
                     }
                 }
+                Harness::Python(reader, own) => {
+                    self.began |= (lines.lines()).any(|line| line.starts_with(*own));
+                    reader.read(&lines, &mut |_, _| {});
+                }
             }
         } else if self.line.len() > MAX_LINE {
             // None that tells of tests is as long.
@@ -222,7 +259,7 @@ impl Tested {
     pub(in crate::app) fn end(mut self, code: i64, name: &str) -> Option<String> {
         self.read("\n");
         let results = match self.reader {
-            Harness::Cargo(reader) => reader.finish().0,
+            Harness::Cargo(reader) | Harness::Python(reader, _) => reader.finish().0,
             Harness::Go(mut results, open) => {
                 // What a test prints with no line's end stands before how it did, which is not read then.
                 match code {
@@ -319,7 +356,7 @@ mod tests {
 
     /// What is said of `text`, which came in pieces of `size` bytes, and the end with `code`.
     fn said(text: &str, size: usize, code: i64) -> Option<String> {
-        let mut tested = Tested::new(false);
+        let mut tested = Tested::new(TestsOf::Cargo);
         for piece in text.as_bytes().chunks(size) {
             tested.read(std::str::from_utf8(piece).unwrap());
         }
@@ -378,7 +415,7 @@ mod tests {
     }
 
     fn go_told(printed: &str, code: i64) -> Option<String> {
-        let mut tested = Tested::new(true);
+        let mut tested = Tested::new(TestsOf::Go);
         // As it may come.
         for piece in printed.split_inclusive(' ') {
             tested.read(piece);
@@ -433,6 +470,68 @@ mod tests {
     }
 
     #[test]
+    fn python_s_tools_tell_how_a_test_did() {
+        let told = |of, text: &str, code| {
+            let mut tested = Tested::new(of);
+            tested.read(text);
+            tested.end(code, "test_adds")
+        };
+        let pytest = |end: &str| {
+            format!(
+                "==== test session starts ====\ncollected 1 item\n\nt/test_a.py hello\n.\n\n{end}\n"
+            )
+        };
+        let (pass, fail) = ("==== 1 passed in 0.01s ====", "==== 1 failed in 0.02s ====");
+        let said = told(TestsOf::Pytest, &pytest(pass), 0);
+        assert_eq!(said.as_deref(), Some("test_adds passed"));
+        let said = told(TestsOf::Pytest, &pytest(fail), 1);
+        assert_eq!(said.as_deref(), Some("test_adds failed"));
+        let rule = "-".repeat(70);
+        let unittest = |end: &str| {
+            format!(
+                "test_adds (t.test_a.Adds.test_adds) ... ok\n\n{rule}\nRan 1 test in 0.000s\n\n{end}\n"
+            )
+        };
+        let said = told(TestsOf::Unittest, &unittest("OK"), 0);
+        assert_eq!(said.as_deref(), Some("t.test_a.Adds.test_adds passed"));
+        let said = told(TestsOf::Unittest, &unittest("FAILED (failures=1)"), 1);
+        assert!(said.is_some_and(|said| said.contains("failed")));
+        // Neither began, as where pytest is not there.
+        assert_eq!(told(TestsOf::Pytest, "No module named pytest\n", 1), None);
+        assert!(Tested::new(TestsOf::Unittest).is_told_as_errors());
+        assert!(!Tested::new(TestsOf::Pytest).is_told_as_errors());
+    }
+
+    #[test]
+    fn a_python_test_s_line_is_one_that_a_person_could_type() {
+        let root = Path::new("/w");
+        let line = |tests: TestTool, words: &[&str]| {
+            let command = super::super::test_command::TestCommand {
+                program: Program::Python(super::super::program::Python::Own),
+                words: words.iter().map(|&word| word.to_owned()).collect(),
+                directory: root.join("tools"),
+            };
+            let row = Row::of_tests(root, command, tests).unwrap();
+            test_line((root, root), Path::new("/w/tools/t/test_a.py"), &row).unwrap()
+        };
+        let found = line(
+            TestTool::Pytest,
+            &["-m", "pytest", "t/test_a.py::Adds::test_b"],
+        );
+        assert_eq!(
+            found.line,
+            "cd tools && python -m pytest -s t/test_a.py::Adds::test_b"
+        );
+        assert_eq!(found.by.1, "pytest");
+        let words = ["-m", "unittest", "-v", "t.test_a.Adds.test_b"];
+        let found = line(TestTool::Unittest, &words);
+        assert_eq!(
+            found.line,
+            "cd tools && python -m unittest -v t.test_a.Adds.test_b"
+        );
+    }
+
+    #[test]
     fn a_go_test_s_line_is_one_that_a_person_could_type() {
         let words = ["test", "-json", "-run", "^TestAdd$", "./cart"];
         let mut row = Row::of_go_build("tools/x", words.map(str::to_owned).to_vec());
@@ -440,7 +539,8 @@ mod tests {
         let line = |row: &Row| test_line((root, root), Path::new("/w/a_test.go"), row).unwrap();
         let found = line(&row);
         assert_eq!(found.line, "cd tools/x && go test -run '^TestAdd$' ./cart");
-        assert_eq!((found.by, found.from), (("go", "go.mod"), None));
+        assert_eq!(found.by, (Program::Named("go"), "go.mod"));
+        assert_eq!(found.from, None);
         row.program = Program::Named("swift");
         let said = test_line((root, root), Path::new("/w/a.swift"), &row).unwrap_err();
         assert_eq!(said, ONLY_THESE);
