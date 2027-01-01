@@ -24,7 +24,7 @@ use std::ops::Range;
 use std::time::Instant;
 
 use oso_core::rope::Rope;
-use tree_sitter::{Node, ParseOptions, ParseState, Parser, Tree};
+use tree_sitter::{InputEdit, Node, ParseOptions, ParseState, Parser, Tree};
 
 use super::highlight::{Piece, lines, run};
 use super::shell::{just, recipe};
@@ -272,7 +272,9 @@ impl Document {
     }
 
     /// Parses one nested text, in `ranges`, with `language` until `deadline`; `None` if it did
-    /// not finish, or its ranges could not be set.
+    /// not finish, or its ranges could not be set. It is read as if the text began with its first line: an error's
+    /// repair is weighed by how far it is from the start of what is read, so the same code would else get another tree
+    /// further down.
     pub(super) fn parse_nested(
         &mut self,
         language: Language,
@@ -281,8 +283,22 @@ impl Document {
     ) -> Option<Tree> {
         // Before the parser, which borrows the document.
         let text = self.text.clone();
+        // From the line's start, as some scanners ask for a token's column.
+        let (base, row) = ranges.first().map_or((0, 0), |first| {
+            let point = first.start_point;
+            (first.start_byte - point.column, point.row)
+        });
+        let own: Vec<_> = (ranges.iter().copied())
+            .map(|mut range| {
+                range.start_byte -= base;
+                range.end_byte -= base;
+                range.start_point.row -= row;
+                range.end_point.row -= row;
+                range
+            })
+            .collect();
         let parser = self.nested_parser(language)?;
-        parser.set_included_ranges(ranges).ok()?;
+        parser.set_included_ranges(&own).ok()?;
         let stopped = Cell::new(false);
         let mut progress = until::<ParseState>(deadline, &stopped);
         let stand_ins = match language {
@@ -290,13 +306,26 @@ impl Document {
             _ => Vec::new(),
         };
         let mut read = inline::reader(&text, language.tail(), &stand_ins);
+        let mut read = |byte, point| read(base + byte, point);
         let options = ParseOptions::new().progress_callback(&mut progress);
-        let tree = parser.parse_with_options(&mut read, None, Some(options));
-        if tree.is_none() {
+        let Some(mut tree) = parser.parse_with_options(&mut read, None, Some(options)) else {
             // The next node is another text: nothing of this parse is wanted.
             parser.reset();
+            return None;
+        };
+        if base > 0 {
+            // Its nodes go to where they are in the document.
+            let start = tree_sitter::Point::new(0, 0);
+            tree.edit(&InputEdit {
+                start_byte: 0,
+                old_end_byte: 0,
+                new_end_byte: base,
+                start_position: start,
+                old_end_position: start,
+                new_end_position: tree_sitter::Point::new(row, 0),
+            });
         }
-        tree
+        Some(tree)
     }
 
     /// The parser of nested texts in `language`, made when first met.
@@ -404,3 +433,6 @@ pub(super) fn own_ranges(node: Node) -> Vec<tree_sitter::Range> {
     }
     ranges
 }
+
+#[cfg(test)]
+mod tests;

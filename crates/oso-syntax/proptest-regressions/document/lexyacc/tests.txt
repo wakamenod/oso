@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc a86515cf0a15af561e55309d3729027c9edba451082ccbd650c743ba47252d65 # shrinks to lexer = true, batches = [([(640, 26, 33), (111, 0, 29)], false), ([(113, 24, 17)], false), ([(689, 0, 31)], true), ([(0, 9, 15)], false)]
