@@ -308,6 +308,8 @@ impl Mode {
             Some(Self::Opam)
         } else if any(&TERRAFORM_EXTENSIONS) {
             Some(Self::Terraform)
+        } else if any(&["graphql", "gql", "graphqls"]) {
+            Some(Self::Graphql)
         } else if any(&["env"]) {
             Some(Self::Dotenv)
         } else if any(&["mll"]) {

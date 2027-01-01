@@ -68,6 +68,7 @@ every_mode!(
     Dotenv,
     Scss,
     Terraform,
+    Graphql,
     Ocamllex,
     Menhir,
     CopyList,

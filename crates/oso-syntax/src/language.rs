@@ -107,6 +107,8 @@ pub enum Language {
     Scss,
     /// HCL (ADR 0387): read by `oso_core::hcl`'s reader, with no tree-sitter grammar.
     Terraform,
+    /// GraphQL (ADR 0388): read by `oso_core::graphql`'s reader, with no tree-sitter grammar.
+    Graphql,
     /// ocamllex's files (ADR 0378): OCaml read with its grammar, and the rest by `oso_core::lexyacc`.
     Ocamllex,
     /// menhir's and ocamlyacc's files (ADR 0378), read as [`Self::Ocamllex`].
@@ -122,7 +124,7 @@ pub enum Language {
 
 impl Language {
     /// Every language with a tree-sitter grammar, once each: all but [`Self::Org`],
-    /// [`Self::Diff`], [`Self::Sql`], [`Self::Xml`], [`Self::Groovy`], [`Self::Cabal`], [`Self::Dune`], [`Self::Opam`], [`Self::Scss`], [`Self::Terraform`], [`Self::Ocamllex`],
+    /// [`Self::Diff`], [`Self::Sql`], [`Self::Xml`], [`Self::Groovy`], [`Self::Cabal`], [`Self::Dune`], [`Self::Opam`], [`Self::Scss`], [`Self::Terraform`], [`Self::Graphql`], [`Self::Ocamllex`],
     /// [`Self::Menhir`], [`Self::Vue`],
     /// [`Self::Blade`], [`Self::Literate`] and [`Self::ObjectiveC`].
     pub(crate) const ALL: [Self; 31] = [
@@ -209,6 +211,7 @@ impl Language {
             Mode::Opam => Some(Self::Opam),
             Mode::Scss => Some(Self::Scss),
             Mode::Terraform => Some(Self::Terraform),
+            Mode::Graphql => Some(Self::Graphql),
             Mode::Ocamllex => Some(Self::Ocamllex),
             Mode::Menhir => Some(Self::Menhir),
             Mode::Vue => Some(Self::Vue),
@@ -342,6 +345,7 @@ impl Language {
             Self::Opam => "opam",
             Self::Scss => "scss",
             Self::Terraform => "terraform",
+            Self::Graphql => "graphql",
             Self::Ocamllex => "ocamllex",
             Self::Menhir => "menhir",
             Self::Vue => "vue",
@@ -354,7 +358,7 @@ impl Language {
 
     /// The compiled-in grammar; none for Org, which `oso_core::org` reads, for a diff, which
     /// `oso_core::diff` reads, for SQL, XML, Groovy, Cabal, dune, opam, SCSS, HCL and Objective-C, which `oso_core::sql`,
-    /// `oso_core::xml`, `oso_core::groovy`, `oso_core::cabal`, `oso_core::dune`, `oso_core::opam`, `oso_core::scss`, `oso_core::hcl` and `oso_core::objc` read, nor for Vue, Blade and literate Haskell,
+    /// `oso_core::xml`, `oso_core::groovy`, `oso_core::cabal`, `oso_core::dune`, `oso_core::opam`, `oso_core::scss`, `oso_core::hcl`, `oso_core::graphql` and `oso_core::objc` read, nor for Vue, Blade and literate Haskell,
     /// whose parts have their own.
     pub(crate) fn grammar(self) -> Option<tree_sitter::Language> {
         Some(match self {
@@ -399,6 +403,7 @@ impl Language {
             | Self::Opam
             | Self::Scss
             | Self::Terraform
+            | Self::Graphql
             | Self::Ocamllex
             | Self::Menhir
             | Self::Vue

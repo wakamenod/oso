@@ -523,6 +523,7 @@ mod embedded;
 mod expressions;
 mod fence;
 mod first_screen;
+mod graphql;
 mod groovy;
 mod heredoc;
 mod highlight;

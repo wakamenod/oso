@@ -93,6 +93,7 @@ pub(super) fn block_language(word: &str) -> Option<Language> {
         b"css" => Some(Language::Css),
         b"scss" => Some(Language::Scss),
         b"terraform" | b"hcl" | b"tf" => Some(Language::Terraform),
+        b"graphql" | b"gql" => Some(Language::Graphql),
         b"c" => Some(Language::C),
         b"c++" | b"cpp" => Some(Language::Cpp),
         b"ruby" => Some(Language::Ruby),

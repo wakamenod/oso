@@ -133,6 +133,7 @@ fn reindenting(buffer: &Buffer) -> Option<Rules> {
             | Mode::Css
             | Mode::Scss
             | Mode::Terraform
+            | Mode::Graphql
             | Mode::Json
             | Mode::Html
             | Mode::Vue

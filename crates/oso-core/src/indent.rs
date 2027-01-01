@@ -405,6 +405,17 @@ pub fn terraform(
     pass::answers::<braces::Rules<braces::Hcl>>(rope, settings, lines, budget)
 }
 
+/// The answers for `lines` of a GraphQL file, as [`rust`] (ADR 0388): one level in from the line of the innermost
+/// bracket, and for the types of a union over lines; a description's text is kept.
+pub fn graphql(
+    rope: &Rope,
+    settings: Settings,
+    lines: &[Line],
+    budget: &mut Budget,
+) -> Vec<Answer> {
+    pass::answers::<braces::Rules<braces::Graphql>>(rope, settings, lines, budget)
+}
+
 /// The answers of a Dockerfile's rules for `lines`, as [`rust`] (ADR 0349): an instruction at
 /// column 0, the first line it goes on over one level in and each new one after it as the line
 /// before; an existing one moves only from column 0, and a heredoc's text is kept.
@@ -515,6 +526,8 @@ mod dune_tests;
 mod every_mode;
 #[cfg(test)]
 mod fixed_point;
+#[cfg(test)]
+mod graphql_tests;
 #[cfg(test)]
 mod hcl_tests;
 #[cfg(test)]

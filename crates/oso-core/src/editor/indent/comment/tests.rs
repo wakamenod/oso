@@ -103,6 +103,7 @@ fn each_mode_comments_with_its_markers() {
         (Mode::Dotenv, "# a\n"),
         (Mode::Scss, "// a\n"),
         (Mode::Terraform, "# a\n"),
+        (Mode::Graphql, "# a\n"),
         (Mode::ObjectiveC, "// a\n"),
         (Mode::Ruby, "# a\n"),
         (Mode::Python, "# a\n"),

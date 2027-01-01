@@ -76,6 +76,7 @@ impl Host {
             | Language::Opam
             | Language::Scss
             | Language::Terraform
+            | Language::Graphql
             | Language::Ocamllex
             | Language::Menhir
             | Language::Vue

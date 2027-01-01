@@ -103,6 +103,7 @@ fn named(text: &Rope, node: Node) -> Option<Language> {
         b"css" => Some(Language::Css),
         b"scss" => Some(Language::Scss),
         b"terraform" | b"hcl" | b"tf" => Some(Language::Terraform),
+        b"graphql" | b"gql" => Some(Language::Graphql),
         b"json" | b"jsonc" => Some(Language::Json),
         b"yaml" | b"yml" => Some(Language::Yaml),
         b"c" | b"h" => Some(Language::C),

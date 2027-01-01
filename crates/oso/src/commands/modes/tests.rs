@@ -47,6 +47,7 @@ fn each_mode_command_sets_the_current_buffers_mode_and_says_so() {
         ("dotenv-mode", Mode::Dotenv),
         ("scss-mode", Mode::Scss),
         ("terraform-mode", Mode::Terraform),
+        ("graphql-mode", Mode::Graphql),
         ("ocamllex-mode", Mode::Ocamllex),
         ("menhir-mode", Mode::Menhir),
         ("makefile-mode", Mode::Makefile),

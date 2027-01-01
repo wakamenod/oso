@@ -1,5 +1,5 @@
-//! The indentation rules of the languages of braces that a line reader of oso's own reads: SCSS (ADR 0386) and
-//! HCL (ADR 0387).
+//! The indentation rules of the languages of braces that a line reader of oso's own reads: SCSS (ADR 0386),
+//! HCL (ADR 0387) and GraphQL (ADR 0388).
 //!
 //! Must not depend on: `buffer`, or what highlighting found; it reads the text itself.
 //!
@@ -16,9 +16,11 @@ use std::ops::Range;
 use super::pass::{Columns, Head, Lexer, MAX_DEPTH, measure};
 use super::{Answer, Settings};
 
+mod graphql;
 mod hcl;
 mod scss;
 
+pub(super) use graphql::Graphql;
 pub(super) use hcl::Hcl;
 pub(super) use scss::Scss;
 
@@ -58,6 +60,19 @@ pub(super) trait Braces {
     fn read(state: &mut Self::State, line: &str, piece: impl FnMut(Range<usize>, Piece));
 
     fn inside(state: &Self::State) -> Inside;
+
+    /// Whether a line that starts with `head`, or a new empty one, goes on with the statement before it, whose last piece
+    /// is `last` and whose line before this one `is_indented` past its first: always, where the language ends statements.
+    fn goes_on(head: Option<u8>, last: Piece, is_indented: bool) -> bool {
+        let _ = (head, last, is_indented);
+        true
+    }
+
+    /// Whether a line in brackets that starts with `head` adds to the one before it, and so goes one level further in.
+    fn adds_to_the_line_before(head: u8) -> bool {
+        let _ = head;
+        false
+    }
 
     /// Whether a line that starts with `line`, at column 0, starts outside everything.
     fn is_anchor(line: &[u8]) -> bool;
@@ -193,13 +208,20 @@ impl<B: Braces> Lexer for Rules<B> {
         Some(Answer::Column(match inside {
             // The `{` of its block, on a line of its own, stands with its first line.
             Inside::Statement if head.first() == Some(b'{') => self.statement,
+            Inside::Statement
+                if !B::goes_on(head.first(), self.last, self.last_indent > self.statement) =>
+            {
+                self.statement
+            }
             Inside::Statement => self.statement.saturating_add(size),
             Inside::List if self.last == Piece::Comma => self.statement,
             Inside::List => self.statement.saturating_add(size),
             _ => {
                 let column = innermost.map_or(0, |column| column.saturating_add(size));
                 // The value of a map's key, on a line of its own.
-                let value = inside == Inside::Brackets && self.last == Piece::Colon;
+                let value = inside == Inside::Brackets
+                    && (self.last == Piece::Colon
+                        || head.first().is_some_and(B::adds_to_the_line_before));
                 column.saturating_add(if value { size } else { 0 })
             }
         }))
