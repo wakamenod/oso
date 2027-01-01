@@ -52,6 +52,14 @@ The author chose, on 2026-12-31, after the trials of keys and paste:
 - On 2027-01-01, after another trial, for Android devices alone: a text of more than 100,000 bytes is refused, before anything is sent, and
   oso says why. That changes the line before for such texts.
 
+The author chose, on 2027-01-01:
+
+- Step 7 comes by itself: an agent sees the picture and moves about, and does not tap or type yet.
+- The question of a loan promises only what an agent can do on an Android device by then.
+- An agent may ask for an emulator with `device_ask`, as for a simulator. That is a small step of its own after step 7, and its
+  question says that an emulator takes about 5 GB of memory.
+- `adb` is tried once, against a trial's emulator alone, before steps 8 and 9 are decided.
+
 **Still open:** how a foldable's frame looks. The author sees pictures of that before the step that draws it.
 
 ### The whole
@@ -166,6 +174,19 @@ This is the one exception to "No port" of ADR 0357. ADR 0010 stays as it is: oso
 
 - **Lending is ADR 0357's,** with its question and its two answers.
 - **From step 7** an agent sees the picture, and with a loan to act it can press Home, Back and Recents and scroll.
+- **The question** of an Android device, for the session `fix-login`:
+
+  > Lend Pixel 9 (Android 16) to session fix-login? Until you end it, it sees all the device shows: accounts signed in there and
+  > what you type there, also while its window is not shown. With A it also presses Home, Back and Recents and scrolls there as you,
+  > while its window is shown, and oso does not ask before each act.
+
+- **`device_act` has `back` and `recents`,** which a simulator refuses. An Android device refuses `tap`, `type` and a `scroll` that
+  names an element, before anything is asked of it. **`device_look`** gives its picture and says that oso knows no elements there yet.
+- **An act is done if its call took it** and went on for 0.1 s after. The emulator says no more than that, and not whether Android did
+  it. Of a press whose call was lost the agent is told that it may have happened.
+- **An agent with a shell and `adb` can do more without a loan:** look, tap, type and install, on every emulator that runs. oso's loan
+  governs oso's own tools alone, and the guide says so.
+- Recents shows small pictures of the apps used last, and Back can leave a form and lose what is in it. oso asks before neither.
 - **From step 9** it sees the elements with their names, and can tap one and type into a field, by ADR 0357's rules.
 - **An agent never** starts, shuts down, turns, folds or locks an emulator, installs, opens an address, reads or writes
   the clipboard, or gets a word to `adb`.
@@ -190,7 +211,7 @@ This is the one exception to "No port" of ADR 0357. ADR 0010 stays as it is: oso
 | 4 | Touch, the wheel, Home, Back, Recents, lock and turn | step 3 |
 | 5 | Keys and paste | step 4; its trial |
 | 6 | One choice of device with `flutter run` | step 3 |
-| 7 | Lending: the picture, and acts without an element | step 5 |
+| 7 | Lending: the picture, and acts without an element. After it, by itself: `device_ask` for an emulator | step 5 |
 | 8 | Hint letters | step 5; the trial of `adb`'s listing; its section here |
 | 9 | Agents: names, tap and type | steps 7 and 8; its section here |
 | 10 | Foldables | step 4; pictures |
@@ -218,6 +239,7 @@ Each passage stays as written. What holds now follows it, each from the step tha
 - ADR 0357, "**No port, no download and no Accessibility permission.** oso and the helper talk over pipes and shared
   memory": holds, with one exception, from step 3. For an emulator the helper speaks to the emulator's own port, on loopback
   alone, through `curl`. oso and the helper still talk over pipes and shared memory, and oso opens no port.
+- ADR 0357, step 8, the acts of `device_act`: on an Android device they are those named under "Agents" above, from step 7.
 - ADR 0357, step 6, "Android emulators, real devices, macOS and the web are as before": no longer for emulators, from step 6.
 - [ADR 0343](0343-dart-and-flutter.md), "An emulator chosen is started, and becomes the device once it is up", and "An emulator
   chosen is waited for for 3 minutes, asking again every 5 s, and then becomes the device": from step 6 oso starts it itself

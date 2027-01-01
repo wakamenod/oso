@@ -71,6 +71,12 @@ impl Screen for MadeUp {
         self.1.lock().unwrap().1.push(Did::Press(button));
     }
 
+    /// It loses each press of Recents, and says so from a thread of its own.
+    fn went(&mut self, told: Box<dyn FnOnce(bool) + Send>) {
+        let went = self.1.lock().unwrap().1.last() != Some(&Did::Press(Button::Recents));
+        std::thread::spawn(move || told(went));
+    }
+
     fn key(&mut self, key: Typed) {
         self.1.lock().unwrap().1.push(Did::Key(key.code()));
     }
@@ -440,6 +446,9 @@ fn it_says_whether_the_last_touch_or_press_before_went_on_to_the_device() {
     handed(5, false);
     oso.channel.ask(Asked::Press(Button::Home)).unwrap();
     handed(6, true);
+    // The helper passed it on, and the device's own side lost it.
+    oso.channel.ask(Asked::Press(Button::Recents)).unwrap();
+    handed(6, false);
     oso.takes(false);
     oso.channel.ask(Asked::Press(Button::Home)).unwrap();
     handed(7, false);

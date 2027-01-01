@@ -33,6 +33,8 @@ mod device_ask_away;
 #[cfg(target_os = "macos")]
 mod device_emulator;
 #[cfg(target_os = "macos")]
+mod device_emulator_lent;
+#[cfg(target_os = "macos")]
 mod device_hints;
 #[cfg(target_os = "macos")]
 mod device_keys;

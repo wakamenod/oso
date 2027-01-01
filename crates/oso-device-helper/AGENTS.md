@@ -14,7 +14,7 @@ it to oso over `oso-device`'s protocol, and gives a device the person's touches.
   of the emulator's own process (`found/reached.rs`) gives out the token. An emulator's token goes to curl through a pipe, and never into an
   argument, a variable, a log or a message.
 - `emulator/hands.rs`: the finger, the buttons and the keys on their way there, through one curl that stays open. A finger that went down
-  is lifted at each end of that, and first of all in each new one.
+  is lifted at each end of that, and first of all in each new one. It also says whether a press went on, for an agent's act.
 - `serve`: its life, over a `Screen` that gives the pictures: the hello, the size, the memory,
   the places, the frames and the end. No `unsafe`, and no framework.
 - `turn`: a turned device's picture, set right as it is copied.

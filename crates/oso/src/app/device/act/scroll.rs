@@ -2,7 +2,8 @@
 //!
 //! Must not depend on: the app, or whose finger it is.
 //!
-//! - It goes in many small steps, as a real finger does, and rests before it comes up.
+//! - It goes in many small steps, as a real finger does, and rests before it comes up. On an Android device
+//!   nothing moves meanwhile, so its up is due by itself.
 //! - Each step waits for the one before it: a late one makes the scroll slower, and never a jump.
 
 use std::time::Instant;
@@ -10,7 +11,7 @@ use std::time::Instant;
 use oso_device::message::Place;
 use oso_render::DeviceFrame;
 
-use crate::app::device::touch::{EDGE, PAST_A_TAP, STIRS, Sent, Target, Touch, point};
+use crate::app::device::touch::{EDGE, PAST_A_TAP, REST, STIRS, Sent, Target, Touch, point};
 use crate::channel::protocol::device::Way;
 
 /// How many steps the finger's way has. With `STIRS` between them it takes 0.4 s.
@@ -23,7 +24,7 @@ pub(super) struct Scroll {
     frame: DeviceFrame,
     from: (f64, f64),
     to: (f64, f64),
-    /// The steps done, and when the next one is due.
+    /// The steps done, and when the next one is due, or after the last one the end of its rest.
     done: u32,
     next: Instant,
 }
@@ -83,12 +84,12 @@ impl Scroll {
     pub(super) fn goes_on(&mut self, now: Instant, send: &mut dyn FnMut(Sent)) {
         if self.done == STEPS {
             self.touch.rests(now, send);
-            if self.touch.wakes().is_none() {
+            if self.touch.wakes().is_none() && now >= self.next {
                 self.touch.lifts(send);
             }
         } else if now >= self.next {
             self.done += 1;
-            self.next = now + STIRS;
+            self.next = now + if self.done == STEPS { REST } else { STIRS };
             let part = f64::from(self.done) / f64::from(STEPS);
             let at = |from: f64, to: f64| from + (to - from) * part;
             let at = (at(self.from.0, self.to.0), at(self.from.1, self.to.1));
@@ -108,10 +109,12 @@ impl Scroll {
 
     /// When something is due next.
     pub(super) fn wakes(&self) -> Option<Instant> {
-        if self.done < STEPS && !self.is_over() {
-            return Some(self.next);
+        if self.is_over() {
+            return None;
         }
-        self.touch.wakes()
+        // While it stirs that ends its rest.
+        let stirs = self.touch.wakes().filter(|_| self.done == STEPS);
+        Some(stirs.unwrap_or(self.next))
     }
 }
 

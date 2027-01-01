@@ -416,7 +416,7 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   (ADR 0382), from the list to the loan, with its limits and the choice of a device below it. `look.rs` answers an agent's `device_look` (`channel/protocol/device.rs`):
   it finds the loan, and makes the answer on a thread, with the elements fenced by `app/fence.rs`, as a page's text is.
   `act.rs` does an agent's `device_act`: it waits for the person, has the helper look again (`live/kept.rs`), and taps,
-  scrolls (`act/scroll.rs`) or presses Home. The helper itself types a text (`act/typing.rs`), as each key needs a look
+  scrolls (`act/scroll.rs`) or presses a button. `act/doing.rs` says which kind of device has which act. The helper itself types a text (`act/typing.rs`), as each key needs a look
   at the focus: `search/typing.rs` in `oso-device-helper`, with `search/keyboard.rs` for the device's keyboard.
   The thread `oso-device-frames` (`live.rs`) owns `oso-device`'s `Lives`: it
   looks for the helper and the Xcode, starts and stops the helpers, and writes each newest frame into a buffer of the

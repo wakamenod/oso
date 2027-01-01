@@ -52,6 +52,7 @@ use crate::search::Service;
 
 mod says;
 mod typist;
+mod went;
 
 use says::{Falls, Says};
 
@@ -117,6 +118,11 @@ pub trait Screen: Send {
 
     /// Presses `button` and lets it go. It waits for nothing.
     fn press(&mut self, button: Button);
+
+    /// Says in `told`, on any thread, whether the last finger's up, or press, went on, once that is known.
+    fn went(&mut self, told: Box<dyn FnOnce(bool) + Send>) {
+        told(true);
+    }
 
     /// Presses the key with what is held down with it, and lets all of it go. It waits for
     /// nothing.
@@ -468,15 +474,10 @@ impl Serving {
             // They change nothing here: what the device makes of them is news of its own.
             (Asked::Touch { finger, at }, _) => return self.touch(finger, at),
             (Asked::Press(button), _) => {
-                let screen = self.hand();
-                let handed = screen.map(|screen| screen.press(button)).is_some();
-                self.handed = handed;
+                self.handed = self.hand().map(|screen| screen.press(button)).is_some();
                 return;
             }
-            (Asked::Handed { number }, _) => {
-                let on = self.handed;
-                return self.tell(&Told::Handed { number, on });
-            }
+            (Asked::Handed { number }, _) => return self.says_if_it_went(number),
             // The channel gives no memory without its descriptor. The others are seen to where they
             // are read.
             _ => return,

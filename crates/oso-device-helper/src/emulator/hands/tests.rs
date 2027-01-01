@@ -155,6 +155,61 @@ fn after_a_lost_call_the_next_lifts_the_finger_where_it_was_and_it_stays_out() {
     assert_eq!(curl.bytes("asked"), wanted);
 }
 
+/// Asks whether the last one went on; the answer comes later.
+fn asks(hands: &Hands) -> Receiver<bool> {
+    let (say, said) = channel();
+    hands.went(Box::new(move |went| {
+        let _ = say.send(went);
+    }));
+    said
+}
+
+const ANSWERS: Duration = Duration::from_secs(5);
+
+#[test]
+fn a_press_went_on_if_its_call_took_it_and_goes_on() {
+    let curl = takes("went");
+    let hands = hands(&curl);
+    until("hands", || hands.takes() == Some(true));
+    assert_eq!(asks(&hands).recv_timeout(ANSWERS), Ok(false), "nothing yet");
+    hands.press(Button::Back);
+    let asked = Instant::now();
+    assert_eq!(asks(&hands).recv_timeout(ANSWERS), Ok(true));
+    assert!(asked.elapsed() >= LASTS, "it was seen to go on");
+    hands.touch(Finger::Down, MIDDLE);
+    assert_eq!(asks(&hands).recv_timeout(ANSWERS), Ok(false), "it is down");
+    hands.touch(Finger::Up, MIDDLE);
+    assert_eq!(asks(&hands).recv_timeout(ANSWERS), Ok(true));
+    // Whoever still waits as it goes is told no.
+    hands.press(Button::Home);
+    let waits = asks(&hands);
+    drop(hands);
+    assert_eq!(waits.recv_timeout(ANSWERS), Ok(false));
+}
+
+#[test]
+fn a_press_whose_call_ends_or_that_came_with_none_did_not_go_on() {
+    let curl = takes("went-lost");
+    let hands = hands(&curl);
+    until("hands", || hands.takes() == Some(true));
+    hands.press(Button::Home);
+    let whole = said(&[wire::finger((0, 0), false), wire::pressed("GoHome")]);
+    let running = curl.until_heard(&whole);
+    let started = start_time(running).unwrap().unwrap();
+    Carried::new(running, started).signal(Signal::Kill).unwrap();
+    assert_eq!(
+        asks(&hands).recv_timeout(ANSWERS),
+        Ok(false),
+        "its call ended"
+    );
+    until("its loss", || hands.takes() == Some(false));
+    hands.press(Button::Home);
+    assert_eq!(asks(&hands).recv_timeout(ANSWERS), Ok(false), "no call");
+    until("hands again", || hands.takes() == Some(true));
+    // The new call never had it.
+    assert_eq!(asks(&hands).recv_timeout(ANSWERS), Ok(false));
+}
+
 #[test]
 fn nobody_is_touched_where_another_program_listens() {
     let curl = takes("elsewhere");

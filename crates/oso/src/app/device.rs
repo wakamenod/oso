@@ -153,9 +153,9 @@ impl App {
     /// buffers went.
     pub(super) fn sync_devices(&mut self) {
         for request in self.editor.take_device_requests() {
-            if let Some(what) = self.not_for_an_emulator(&request) {
+            if self.asks_letters_of_an_emulator(&request) {
                 self.editor.take_device_keys_back();
-                self.editor.echo(format!("{what}: {}", worker::NOT_YET));
+                (self.editor).echo(format!("Hint letters: {}", worker::NOT_YET));
                 continue;
             }
             match request {
@@ -217,15 +217,12 @@ impl App {
         (self.editor).set_device_waits(waits || self.waits_for_simulator());
     }
 
-    /// What `request` asks for, if it asks it of an Android emulator that does not have it yet.
-    fn not_for_an_emulator(&mut self, request: &DeviceRequest) -> Option<&'static str> {
-        let (buffer, what) = match request {
-            DeviceRequest::Hints(buffer) => (buffer, "Hint letters"),
-            DeviceRequest::Lend(buffer) => (buffer, "Lending"),
-            _ => return None,
+    /// Whether `request` asks for hint letters on an Android emulator, which has none yet.
+    fn asks_letters_of_an_emulator(&mut self, request: &DeviceRequest) -> bool {
+        let DeviceRequest::Hints(buffer) = request else {
+            return false;
         };
-        let shown = self.devices.of_buffer(*buffer)?;
-        shown.id.is_emulator().then_some(what)
+        (self.devices.of_buffer(*buffer)).is_some_and(|shown| shown.id.is_emulator())
     }
 
     /// The buffers killed since: a device oso turned on is asked about.

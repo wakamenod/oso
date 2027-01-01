@@ -1169,6 +1169,11 @@ device are orange. oso cannot tell whether a field is for a password.
   types into fields, password fields too, scrolls and presses Home, as you, and oso does not ask before each act. It
   acts only while a window shows the device, and a frame with the word `agent` shows where. While you use the device it
   waits. Your touch ends its scroll or its typing.
+- On an Android emulator an agent sees the picture, and after `A` it presses Home, Back and Recents and scrolls. It cannot tap or
+  type there through oso yet, and cannot ask for an emulator itself: `a` lends one.
+- An agent that runs commands on this Mac can do more on an Android emulator without a loan: Android's own tool `adb` lets it look,
+  tap, type and install apps, on every emulator that is on. oso cannot prevent that and does not tell you. Do not sign in to anything
+  private on an emulator while such an agent works.
 - To type, oso changes the device to its English keyboard, and back afterwards. If you take over meanwhile, the English
   one stays: tap the globe key to change it.
 
