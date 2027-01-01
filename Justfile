@@ -28,6 +28,9 @@ view_helper_build := "cargo build --locked --quiet -p oso-view-helper --features
 # flows that start native sessions. `just dev`'s rebuilds are oso's alone, so a change to the host needs
 # `just dev` started again.
 session_host_build := "cargo build --locked --quiet -p oso-session-host"
+# This just, for a recipe that runs another one: a word for the shell, as the path may hold a
+# space or a quote. On Windows its `\` become `/`, which Git Bash surely takes for a path.
+just := quote(if os_family() == "windows" { replace(just_executable(), '\', '/') } else { just_executable() })
 # `e2e-remote` builds here, apart from target/debug, which the hook's `just ci` rebuilds
 # without the dev feature, so builds may go on during a run.
 e2e_remote_target := "target/e2e-remote"
@@ -323,7 +326,7 @@ install-devid dir="" app="":
         unset identities
         echo "signing with the Developer ID Application identity $identity"
     fi
-    OSO_SIGN_IDENTITY="$identity" OSO_BROWSER=1 {{just_executable()}} install "$1" "$2"
+    OSO_SIGN_IDENTITY="$identity" OSO_BROWSER=1 {{just}} install "$1" "$2"
 
 # The author's step after the dist user built dist-N (ADR 0211, ADR 0272): takes its zip over
 # ssh from OSO_DIST_HOST (dist@oso-dist, the build's own sshd on 127.0.0.1), checks it again
@@ -731,15 +734,15 @@ test passes="plain dev": snapshots-pending
     fi; \
     export INSTA_UPDATE=no INSTA_FORCE_PASS=0; \
     [ -n "{{passes}}" ] || { echo "error: no pass named: plain, dev or both"; exit 1; }; \
-    for pass in {{passes}}; do {{just_executable()}} test-pass "$pass" --no-run; done; \
+    for pass in {{passes}}; do {{just}} test-pass "$pass" --no-run; done; \
     from=$(date +%s); \
     case "${CI:+CI} {{passes}} " in \
         " plain dev "|" dev plain ") \
             logs=$(mktemp -d); echo "both runs at once: what they say comes at the end"; \
-            TEST_LOGS="$logs" {{just_executable()}} test-both && failed=0 || failed=$?; \
+            TEST_LOGS="$logs" {{just}} test-both && failed=0 || failed=$?; \
             for log in "$logs"/*.ok "$logs"/*.log; do [ ! -f "$log" ] || cat "$log"; done; \
             rm -rf "$logs"; [ "$failed" = 0 ] || exit "$failed";; \
-        *) for pass in {{passes}}; do {{just_executable()}} test-pass "$pass"; done;; \
+        *) for pass in {{passes}}; do {{just}} test-pass "$pass"; done;; \
     esac; \
     took=$(($(date +%s) - from)); \
     echo "test time: $took s, without the builds; the budget is {{test_budget_s}} s on the author's Mac (ADR 0037)"; \
@@ -857,7 +860,7 @@ ci-docs: markers
 
 # Run the tests, and warn if the runs, without their builds, took longer than the limit (ADR 0037, ADR 0050)
 test-time limit=test_budget_s:
-    TEST_LIMIT_S={{limit}} {{just_executable()}} test
+    TEST_LIMIT_S={{limit}} {{just}} test
 
 # Record what the local Emacs does with the Emacs probes, which `just test` replays (ADR 0273):
 # `emacs -Q --batch` in a scratch home. Not part of `just ci`, which needs no Emacs
