@@ -238,6 +238,7 @@ fn language(name: &str) -> Option<(Language, bool)> {
         "scss" => (Language::Scss, false),
         "terraform" => (Language::Terraform, false),
         "graphql" => (Language::Graphql, false),
+        "latex" => (Language::Latex, false),
         "mll" => (Language::Ocamllex, false),
         "mly" => (Language::Menhir, false),
         "vue" => (Language::Vue, false),

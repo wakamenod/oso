@@ -84,7 +84,8 @@ pub(in crate::app) fn of_file(path: &str) -> (Icon, Face) {
         Mode::Swift => (Icon::Swift, Face::IconOrange),
         Mode::Makefile | Mode::Just => (Icon::Settings, Face::CompletionAnnotation),
         Mode::Csv => (Icon::Table, Face::IconGreen),
-        Mode::Org | Mode::Latex => (Icon::Document, Face::IconGreen),
+        Mode::Org => (Icon::Document, Face::IconGreen),
+        Mode::Latex => (Icon::Latex, Face::IconGreen),
         Mode::Pdf => (Icon::Document, Face::IconRed),
         Mode::Image(_) => (Icon::Document, Face::IconMagenta),
         // oso does not colour Svelte's text yet, so it has no mode.
@@ -125,6 +126,7 @@ mod tests {
             ("a.scss", Icon::Css, Face::IconMagenta),
             ("main.tf", Icon::Terraform, Face::IconMagenta),
             ("a.graphql", Icon::Graphql, Face::IconMagenta),
+            ("a.tex", Icon::Latex, Face::IconGreen),
             ("prod.tfvars", Icon::Terraform, Face::IconMagenta),
         ] {
             assert_eq!(of_file(name), (icon, face), "{name}");

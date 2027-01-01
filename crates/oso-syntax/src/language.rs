@@ -109,6 +109,8 @@ pub enum Language {
     Terraform,
     /// GraphQL (ADR 0388): read by `oso_core::graphql`'s reader, with no tree-sitter grammar.
     Graphql,
+    /// LaTeX (ADR 0389): read by `oso_core::latex`'s reader, with no tree-sitter grammar.
+    Latex,
     /// ocamllex's files (ADR 0378): OCaml read with its grammar, and the rest by `oso_core::lexyacc`.
     Ocamllex,
     /// menhir's and ocamlyacc's files (ADR 0378), read as [`Self::Ocamllex`].
@@ -124,7 +126,7 @@ pub enum Language {
 
 impl Language {
     /// Every language with a tree-sitter grammar, once each: all but [`Self::Org`],
-    /// [`Self::Diff`], [`Self::Sql`], [`Self::Xml`], [`Self::Groovy`], [`Self::Cabal`], [`Self::Dune`], [`Self::Opam`], [`Self::Scss`], [`Self::Terraform`], [`Self::Graphql`], [`Self::Ocamllex`],
+    /// [`Self::Diff`], [`Self::Sql`], [`Self::Xml`], [`Self::Groovy`], [`Self::Cabal`], [`Self::Dune`], [`Self::Opam`], [`Self::Scss`], [`Self::Terraform`], [`Self::Graphql`], [`Self::Latex`], [`Self::Ocamllex`],
     /// [`Self::Menhir`], [`Self::Vue`],
     /// [`Self::Blade`], [`Self::Literate`] and [`Self::ObjectiveC`].
     pub(crate) const ALL: [Self; 31] = [
@@ -212,6 +214,7 @@ impl Language {
             Mode::Scss => Some(Self::Scss),
             Mode::Terraform => Some(Self::Terraform),
             Mode::Graphql => Some(Self::Graphql),
+            Mode::Latex => Some(Self::Latex),
             Mode::Ocamllex => Some(Self::Ocamllex),
             Mode::Menhir => Some(Self::Menhir),
             Mode::Vue => Some(Self::Vue),
@@ -222,9 +225,8 @@ impl Language {
                 separator: Separator::Comma,
                 header: true,
             })),
-            // LaTeX has no grammar yet (ADR 0138), and a `.env` file is never parsed (ADR 0385).
+            // A `.env` file is never parsed (ADR 0385).
             Mode::Fundamental
-            | Mode::Latex
             | Mode::Dotenv
             | Mode::CopyList
             | Mode::CopyView
@@ -346,6 +348,7 @@ impl Language {
             Self::Scss => "scss",
             Self::Terraform => "terraform",
             Self::Graphql => "graphql",
+            Self::Latex => "latex",
             Self::Ocamllex => "ocamllex",
             Self::Menhir => "menhir",
             Self::Vue => "vue",
@@ -358,7 +361,7 @@ impl Language {
 
     /// The compiled-in grammar; none for Org, which `oso_core::org` reads, for a diff, which
     /// `oso_core::diff` reads, for SQL, XML, Groovy, Cabal, dune, opam, SCSS, HCL and Objective-C, which `oso_core::sql`,
-    /// `oso_core::xml`, `oso_core::groovy`, `oso_core::cabal`, `oso_core::dune`, `oso_core::opam`, `oso_core::scss`, `oso_core::hcl`, `oso_core::graphql` and `oso_core::objc` read, nor for Vue, Blade and literate Haskell,
+    /// `oso_core::xml`, `oso_core::groovy`, `oso_core::cabal`, `oso_core::dune`, `oso_core::opam`, `oso_core::scss`, `oso_core::hcl`, `oso_core::graphql`, `oso_core::latex` and `oso_core::objc` read, nor for Vue, Blade and literate Haskell,
     /// whose parts have their own.
     pub(crate) fn grammar(self) -> Option<tree_sitter::Language> {
         Some(match self {
@@ -404,6 +407,7 @@ impl Language {
             | Self::Scss
             | Self::Terraform
             | Self::Graphql
+            | Self::Latex
             | Self::Ocamllex
             | Self::Menhir
             | Self::Vue
@@ -512,12 +516,7 @@ mod tests {
         assert_eq!(Language::of(Mode::Swift), Some(Language::Swift));
         assert_eq!(Language::of(Mode::Dart), Some(Language::Dart));
         assert_eq!(Language::of(Mode::Python), Some(Language::Python));
-        for mode in [
-            Mode::Latex,
-            Mode::Fundamental,
-            Mode::CopyList,
-            Mode::CopyView,
-        ] {
+        for mode in [Mode::Fundamental, Mode::CopyList, Mode::CopyView] {
             assert_eq!(Language::of(mode), None, "{mode:?}");
         }
     }

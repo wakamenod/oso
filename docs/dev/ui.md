@@ -1752,7 +1752,7 @@ As Emacs's motion by balanced expressions
   the mark a sexp on and shows the region; again, or while the region shows, it moves the mark
   on. `C-M-t` drags the sexp before point past the next; `C-u 0 C-M-t` swaps the sexps at point
   and the mark.
-- Strings and comments are as the highlighting says; with none (LaTeX, Fundamental, a
+- Strings and comments are as the highlighting says; with none (Fundamental, a
   buffer that may hold secrets, past 12 MiB (2 MiB in Markdown, 64 MiB in CSV), or before the first report),
   each line is read on its own.
 - The echo area says Emacs's words: "Containing expression ends prematurely", "Unbalanced
@@ -2289,7 +2289,7 @@ step 3):
 - `C-M-l` (`reposition-window`) scrolls so that the defun point is in starts at the window's
   top, its comment with it, unless point would then be below the window: then point's line is
   at the bottom.
-- With no highlights (LaTeX, Fundamental, a buffer past 12 MiB, 2 MiB in Markdown, 64 MiB in CSV, or
+- With no highlights (Fundamental, a buffer past 12 MiB, 2 MiB in Markdown, 64 MiB in CSV, or
   before the first report), a head inside a string or a block comment that spans lines is taken
   as one. A defun's head must be among the first 512 bytes of its line. A key reads at most 4 MiB, about
   25 ms; past that it stops at the last defun it found whole and says "Count too large".
@@ -2603,7 +2603,7 @@ code in fences tagged `emacs-lisp` or `elisp`, and `lua` (ADR 0228): in Lisp the
 common macros and definers at a list's head are keywords, `:keywords`, `nil`, `t`, numbers and
 characters constants, and a definition's name a function's or a variable's; an unclosed long
 string or comment in Lua runs to the end, as Lua reads it. They have no mode command. LaTeX
-has no highlighting yet: it is there for its language server (ADR 0138). OCaml (`.ml`, `.mli`, `.ocamlinit`, and a script whose `#!` line runs `ocaml` or `ocamlrun`; [ADR 0378](adr/0378-ocaml.md)) is highlighted, and in fences tagged `ocaml` or `ml`: an `.mli` file by a grammar of its own. There
+([ADR 0389](adr/0389-latex.md)) is highlighted, and in fences tagged `latex` or `tex`: `\begin`, `\end` and the sectioning commands as keywords, an environment's name as a type, other commands as functions, math as a constant, `verbatim` and its kin as strings, a title as a heading, and what a command names, as a label or a file, as a link. OCaml (`.ml`, `.mli`, `.ocamlinit`, and a script whose `#!` line runs `ocaml` or `ocamlrun`; [ADR 0378](adr/0378-ocaml.md)) is highlighted, and in fences tagged `ocaml` or `ml`: an `.mli` file by a grammar of its own. There
 `C-c C-a` (`ocaml-find-alternate-file`) goes from `tide.ml` to `tide.mli` in the same directory and back, or says that there is none. dune's files (`dune`, `dune-project`, `dune-workspace`, that with an ending as `dune-workspace.dev`, `dune.inc` and `*.dune`) are
 highlighted, and in fences tagged `dune`: a stanza's first word is a keyword, that of a list in it a property, a word with `:` before it a constant and `%{…}` a macro. opam's files (`opam`, `*.opam`, and these with `.template` or `.locked` after) are so too, and in fences tagged `opam`: a section's word is a keyword, a field's name a property, `true` and `false` constants and `%{…}%` in a string a macro. Lexers and parsers (`.mll`, `.mly`) are highlighted too: the OCaml in their braces as OCaml, up to 64 KiB a piece, `$1` and `$startpos` as macros, their own words as keywords, and a rule's name as a function's. Haskell (`.hs`, `.hs-boot`, `.hsc`, and a script whose `#!` line runs
 `runghc`, `runhaskell`, `stack` or `cabal`; [ADR 0375](adr/0375-haskell.md)) is highlighted, and in fences tagged `haskell` or `hs`; what follows an `#else` or `#elif` up to its `#endif` stays plain. Of a literate file (`.lhs`, `.lhs-boot`) the code is highlighted so, on lines that start with `>` and between `\begin{code}` and `\end{code}`: the `>` is drawn as a comment, the two words as keywords, and the prose is plain. After the first 4,000 pieces of code (a line with a `>` is one), the rest is plain. Cabal's files (`.cabal`, `cabal.project` and `cabal.project.local` and the like) are highlighted, and in fences tagged `cabal`: a section's word is a keyword

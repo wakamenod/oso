@@ -904,6 +904,9 @@ hold secrets. A `.tfstate` file is plain text, for the same reason.
 GraphQL's files (`.graphql`, `.graphqls`, `.gql`) have colours for types, fields, arguments, variables (`$x`), directives (`@x`) and values, in schemas and in
 queries, and `M-g i` lists the definitions. `M-;` writes `#`. `TAB` and `RET` indent by two columns. oso has no server for them.
 
+A LaTeX file (`.tex`, `.sty`, `.cls`, `.ltx`) has colours for commands, environments, math, comments, and text as it stands, as in `verbatim` and `\verb|…|`.
+`M-g i` lists the parts, chapters and sections by their titles. `M-;` writes `%`. A formula being typed colours its own paragraph at most.
+
 A `.scss` file has colours for its selectors, properties, variables (`$x`), mixins, functions and `#{…}`, and `M-g i` lists the mixins, the
 functions and the rules of the two outer levels. `M-;` writes `//`. `TAB` and `RET` indent by two columns; a value over several lines
 goes one level in from its first. A `;` that is missing spoils the colours and the indentation of the statement after it. `.sass` and `.less` files stay plain.

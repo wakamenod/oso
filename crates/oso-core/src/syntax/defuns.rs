@@ -52,6 +52,8 @@ pub enum DefunKind {
     Block,
     /// A top field of an opam file (ADR 0378).
     Field,
+    /// A part, a chapter or a section of a LaTeX document, by its title (ADR 0389).
+    Section,
     /// A view's named preview, SwiftUI's `#Preview` (ADR 0360).
     Preview,
     /// One of the previews that a function stands for, Kotlin's `@Preview` (ADR 0360): no
@@ -90,6 +92,7 @@ impl DefunKind {
             Self::Element => "element",
             Self::Block => "block",
             Self::Field => "field",
+            Self::Section => "section",
             Self::Preview | Self::Mark | Self::Annotation => "preview",
             Self::Test | Self::Case => "test",
             Self::Suite => "suite",
