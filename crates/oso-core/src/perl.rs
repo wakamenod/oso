@@ -145,6 +145,20 @@ impl State {
     pub fn read(&mut self, line: &str, piece: impl FnMut(Range<usize>, Token)) {
         Reader::new(self, line, piece).line();
     }
+
+    /// Whether a line starts in text that is not code: a quoted text, a heredoc, POD, a `format` or what follows
+    /// `__END__`.
+    pub(crate) fn is_in_text(&self) -> bool {
+        self.inside != Inside::Code || self.pod || self.ended || self.heredocs[0].word != 0
+    }
+
+    pub(crate) fn is_in_heredoc(&self) -> bool {
+        self.heredocs[0].word != 0
+    }
+
+    pub(crate) fn is_in_format(&self) -> bool {
+        self.inside == Inside::Format
+    }
 }
 
 /// Whether `text`, a line from column 0 on, starts a `sub` or a `package` with a name.

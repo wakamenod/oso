@@ -1864,6 +1864,16 @@ By oso's own rules ([ADR 0389](adr/0389-latex.md)):
 - Text as it stands with its `\end`, lines in a formula over several lines, and lines in braces or a `[` that an earlier line left open keep their indentation.
 - A save leaves `.sty` and `.cls` files alone; `TAB` and `RET` do not.
 
+## Indentation in Perl
+
+By oso's own rules, four columns a level ([ADR 0391](adr/0391-perl.md)):
+
+- A block's lines go one level in from the statement that opens it, and its `{` and `}` with that statement.
+- In a list or a hash whose bracket ends its line, the first element goes one level in from that line, and the others keep their distance from it.
+- Any other line that goes on with a statement keeps its distance from the statement's first line; one that stands no deeper goes one level in.
+- The lines of heredocs, quoted texts, `format`s, POD and what follows `__END__` keep their indentation, and so do a comment at column 0 and a loop's label.
+- A list whose first element stands at column 0, though its bracket's line does not, is a program's table and stays.
+
 ## Indentation in Terraform's files
 
 By oso's own rules, as `terraform fmt` writes ([ADR 0387](adr/0387-terraform.md)):

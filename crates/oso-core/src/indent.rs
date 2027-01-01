@@ -38,6 +38,7 @@ mod org;
 mod org_src;
 mod origin;
 mod pass;
+mod perl;
 mod php;
 mod places;
 mod python;
@@ -417,6 +418,12 @@ pub fn graphql(
     pass::answers::<braces::Rules<braces::Graphql>>(rope, settings, lines, budget)
 }
 
+/// The answers for `lines` of a Perl file, as [`rust`] (ADR 0391): blocks and lists by level, any other line that goes on
+/// with a statement by its distance from the statement's first, and heredocs, quoted texts and POD kept.
+pub fn perl(rope: &Rope, settings: Settings, lines: &[Line], budget: &mut Budget) -> Vec<Answer> {
+    pass::answers::<perl::Perl>(rope, settings, lines, budget)
+}
+
 /// The answers for `lines` of a LaTeX file, as [`rust`] (ADR 0389): what an environment holds one level in from its
 /// `\begin`, or flush with it as its first line is, and nothing in `document`; text as it stands and math are kept.
 pub fn latex(rope: &Rope, settings: Settings, lines: &[Line], budget: &mut Budget) -> Vec<Answer> {
@@ -545,6 +552,8 @@ mod nesting_tests;
 mod ocaml_tests;
 #[cfg(test)]
 mod opam_tests;
+#[cfg(test)]
+mod perl_tests;
 #[cfg(test)]
 mod php_tests;
 #[cfg(test)]
