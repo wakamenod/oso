@@ -134,6 +134,7 @@ fn reindenting(buffer: &Buffer) -> Option<Rules> {
             | Mode::Scss
             | Mode::Terraform
             | Mode::Graphql
+            | Mode::Perl
             | Mode::Latex
             | Mode::Json
             | Mode::Html
@@ -557,6 +558,8 @@ mod objc_tests;
 mod ocaml_tests;
 #[cfg(test)]
 mod open_line_tests;
+#[cfg(test)]
+mod perl_tests;
 #[cfg(test)]
 mod php_tests;
 #[cfg(test)]

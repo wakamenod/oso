@@ -185,7 +185,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "perl-mode",
-        doc: "Set the current buffer's major mode to Perl, that of `.pl`, `.pm` and `.psgi` files, a `cpanfile`, and `.t` files with Perl in them.\n\nCode, strings, patterns, heredocs and POD are coloured, and `M-g i` lists the packages, subs and POD headings. oso runs no Perl, so what depends on code that runs is a guess.\n\nA file whose name has no extension and gives no mode is visited in it when its first line runs `perl`, unless it may hold secrets.",
+        doc: "Set the current buffer's major mode to Perl, that of `.pl`, `.pm` and `.psgi` files, a `cpanfile`, and `.t` files with Perl in them.\n\nCode, strings, patterns, heredocs and POD are coloured, and `M-g i` lists the packages, subs and POD headings. `TAB` and `RET` indent by four columns. oso runs no Perl, so what depends on code that runs is a guess.\n\nA file whose name has no extension and gives no mode is visited in it when its first line runs `perl`, unless it may hold secrets.",
         args: ArgSpec::None,
         reach: Reach::Look,
         run: perl_mode,
