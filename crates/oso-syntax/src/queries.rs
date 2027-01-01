@@ -91,6 +91,17 @@ const MAKE_INJECTIONS: &str = "[(shell_text) (shell_command)] @command";
 /// Finds, in PHP's tree, the texts whose name may be a language's (ADR 0366).
 const PHP_INJECTIONS: &str = "[(heredoc) (nowdoc)] @code";
 
+/// Finds, in JavaScript's and TypeScript's trees, the template strings in GraphQL (ADR 0388): one with a tag, one a
+/// function of that name takes first, and one after a comment that names it.
+const SCRIPT_INJECTIONS: &str = r#"
+((call_expression
+  function: (identifier) @_tag
+  arguments: [(template_string) @code (arguments . (template_string) @code)])
+ (#any-of? @_tag "gql" "graphql"))
+((comment) @_tag . (template_string) @code
+ (#match? @_tag "^/\\*\\s*(GraphQL|graphql)\\s*\\*/$"))
+"#;
+
 // The definitions each grammar's defuns are (ADR 0190, step 7). TypeScript's and TSX's put the
 // typescript part before the part they share with JavaScript, and C++'s the cpp part before the
 // part it shares with C (ADR 0192).
@@ -432,6 +443,9 @@ fn slot(kind: Kind) -> Option<usize> {
         Kind::Definitions(Defined::Haskell) => 55,
         Kind::Highlights(Language::Ocaml) => 56,
         Kind::Highlights(Language::OcamlInterface) => 57,
+        Kind::Injections(Host::JavaScript) => 58,
+        Kind::Injections(Host::TypeScript) => 59,
+        Kind::Injections(Host::Tsx) => 60,
         Kind::Highlights(
             Sql | Xml | Groovy | Cabal | Dune | Opam | Scss | Terraform | ObjectiveC | Csv(_),
         )
@@ -501,6 +515,9 @@ fn source(kind: Kind) -> Option<(tree_sitter::Language, &'static str)> {
         Kind::Definitions(Defined::Haskell) => (Language::Haskell, HASKELL_DEFINITIONS),
         Kind::Highlights(Language::Ocaml) => (Language::Ocaml, OCAML),
         Kind::Highlights(Language::OcamlInterface) => (Language::OcamlInterface, OCAML_INTERFACE),
+        Kind::Injections(Host::JavaScript) => (Language::JavaScript, SCRIPT_INJECTIONS),
+        Kind::Injections(Host::TypeScript) => (Language::TypeScript, SCRIPT_INJECTIONS),
+        Kind::Injections(Host::Tsx) => (Language::Tsx, SCRIPT_INJECTIONS),
         Kind::Highlights(
             Sql | Xml | Groovy | Cabal | Dune | Opam | Scss | Terraform | ObjectiveC | Csv(_),
         )
