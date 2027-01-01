@@ -27,13 +27,14 @@ fn a_word_names_its_file_in_the_language_s_folder() {
 }
 
 #[test]
-fn a_save_makes_the_snippets_folder_and_a_language_s_in_it_alone() {
+fn a_save_makes_config_toml_s_folder_the_snippets_and_a_language_s_alone() {
     let made = |file: &str| folders(Path::new(CONFIG), Path::new(file));
-    let all = PathBuf::from("/c/oso/snippets");
-    assert_eq!(made("/c/oso/snippets/todo"), std::slice::from_ref(&all));
+    let beside = PathBuf::from("/c/oso");
+    let all = beside.join("snippets");
+    assert_eq!(made("/c/oso/snippets/todo"), [beside.clone(), all.clone()]);
     assert_eq!(
         made("/c/oso/snippets/rust/tfn"),
-        [all.clone(), all.join("rust")]
+        [beside, all.clone(), all.join("rust")]
     );
     for file in [
         "/c/oso/snippets/nothing/tfn",
