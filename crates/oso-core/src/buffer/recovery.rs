@@ -133,6 +133,11 @@ impl Buffer {
         self.recheck_highlighting();
     }
 
+    /// Sets the line break that typing puts in a buffer with no file.
+    pub(crate) fn set_line_ending(&mut self, line_ending: LineEnding) {
+        self.info.line_ending = line_ending;
+    }
+
     /// Sets the BOM and line ending a save writes, from a copy, when no file says. If
     /// `file_has_gone`, the file comes back as `0600` too: a save takes that for a file deleted
     /// since it was read (ADR 0059), and a private file must not come back as what the umask

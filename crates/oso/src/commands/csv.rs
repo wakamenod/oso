@@ -9,7 +9,7 @@ use std::sync::Arc;
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
 use oso_core::complete::Candidate;
 use oso_core::csv::Separator;
-use oso_core::editor::NoColumn;
+use oso_core::editor::{Editor, FieldError, NoColumn};
 
 /// The list `csv-set-separator` completes over, which the host gives the editor once.
 pub const SEPARATORS_LIST: &str = "csv-separators";
@@ -90,6 +90,38 @@ pub const COMMANDS: &[Command] = &[
         args: ArgSpec::Count,
         reach: Reach::Change,
         run: toggle_field,
+        state: None,
+    },
+    Command {
+        name: "csv-edit-field",
+        doc: "Edit the value of the field at point in a buffer of its own, without the quotes around it.\n\nThe buffer is `*Field: NAME COLUMN (LINE)*`. There `csv-field-exit` writes the value back and returns, `csv-field-save` writes it back and stays, and `csv-field-abort` drops it. On a field that is open already, it goes to its buffer. It refuses a field whose quote is never closed, one that holds bytes that are no text, and several cursors.",
+        args: ArgSpec::None,
+        reach: Reach::Look,
+        run: edit_field,
+        state: None,
+    },
+    Command {
+        name: "csv-field-exit",
+        doc: "Write the value back into its field, then return there and kill this buffer.\n\nThe field gets quotes around it if the value needs them or if it had them, and a value that did not change leaves it as it was. It refuses if the field changed in its table since it was read. Nothing is written to disk.",
+        args: ArgSpec::None,
+        reach: Reach::Change,
+        run: field_exit,
+        state: None,
+    },
+    Command {
+        name: "csv-field-save",
+        doc: "Write the value back into its field and stay in this buffer.\n\nNothing is written to disk: save the table's buffer for that.",
+        args: ArgSpec::None,
+        reach: Reach::Change,
+        run: field_save,
+        state: None,
+    },
+    Command {
+        name: "csv-field-abort",
+        doc: "Drop this field's buffer and return to its table, writing nothing back.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: field_abort,
         state: None,
     },
     Command {
@@ -208,6 +240,34 @@ fn toggle_field(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
     if !ctx.editor.toggle_field() {
         return super::indent::newline(ctx, args);
     }
+    ctx.request_redraw();
+    Ok(())
+}
+
+fn edit_field(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    ran(ctx, Editor::edit_field)
+}
+
+fn field_exit(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    ran(ctx, |editor| editor.write_back_field(true))
+}
+
+fn field_save(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    ran(ctx, |editor| editor.write_back_field(false))?;
+    ctx.editor.message("Value written back into its field");
+    Ok(())
+}
+
+fn field_abort(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    ran(ctx, Editor::drop_field)
+}
+
+/// Runs `work`, and redraws once it did something.
+fn ran(
+    ctx: &mut Ctx<'_>,
+    work: impl FnOnce(&mut Editor) -> Result<(), FieldError>,
+) -> Result<(), CommandError> {
+    work(ctx.editor).map_err(|error| CommandError::new(error.to_string()))?;
     ctx.request_redraw();
     Ok(())
 }

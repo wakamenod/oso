@@ -164,7 +164,7 @@ impl Buffer {
     }
 
     /// Where the field that holds a cursor at `offset` is, its end in it.
-    pub(super) fn field_at(&self, offset: usize) -> Option<Range<usize>> {
+    pub(crate) fn field_at(&self, offset: usize) -> Option<Range<usize>> {
         let mut reading = Reading {
             row: 0,
             left: MOST_OF_FIELD,

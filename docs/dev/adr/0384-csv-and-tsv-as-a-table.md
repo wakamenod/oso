@@ -1,6 +1,6 @@
 # 0384. CSV and TSV as a table
 
-- Status: Accepted (the author, 2027-01-01), with the answers to Q1 to Q3 below. Steps 1 to 5 built.
+- Status: Accepted (the author, 2027-01-01), with the answers to Q1 to Q3 below. Steps 1 to 6 built.
 - Date: 2027-01-01
 
 ## Context
@@ -230,3 +230,16 @@ neither for now (Q3).
 - **Of a field with line breaks** only the line that holds the cursor opens. A field of more than 1,000 lines of its column stays cut: `C-c C-c` shows it.
 - **With several cursors** none opens, as the others would be hidden under it. A jump gives no labels in an open field, as they would be under it too.
 - **Not taken:** a block below the line (ADR 0250), which is the buffer's, so that each window on it would have the gap, and which makes a window keep a list of its rows.
+
+### Step 6
+
+- **As a Markdown code block** ([ADR 0286](0286-markdown-editing-headings-tables-and-code-blocks.md)): `C-c '` `csv-edit-field` (`Look`) opens the value of the field at the cursor in a buffer of no file,
+  `*Field: NAME COLUMN (LINE)*`, whose long lines wrap. There `C-c '` `csv-field-exit` and `C-x C-s` `csv-field-save` (`Change`) write it back, and `C-c C-k` `csv-field-abort` (`Person`) drops it. Secrets, agents, undo,
+  restarts and a source that changed meanwhile are as there: both keep their links in `editor/parts.rs`.
+- **The buffer's name** has the column's name where the first row names the columns, or else `column N`. In a table withheld from agents it is always `column N`, as agents are told the names of
+  buffers whose text they may not read, and a column's name is the file's text.
+- **The value** is without the quotes around the field, and `""` in them is one `"`. One that did not change leaves the field byte for byte, odd quotes too. Any other gets quotes around it where it holds
+  the separator, a `"` or a line break, or where the field had them; in TSV too, as spreadsheets write it. An empty value alone in its row gets them, as the row would else be a blank line.
+- **Line breaks are never turned into others.** Typing puts in the value's first, or the file's for a value with none, so a `\r\n` in a file of `\n` stays, and the other way round.
+- **Back in the table** the cursor is at its place in the value. A field that is cut is open if what was written changed it, as typing in it opens it, or if it was open before.
+- **Refused:** a field whose quote is never closed, as no one can say where it ends; one over 1 MiB, or with bytes that are no text; a text read in no columns; and several cursors.

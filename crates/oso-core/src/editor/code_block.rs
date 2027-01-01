@@ -11,28 +11,20 @@
 //! - The edit buffer holds the code without the opening fence's indentation, its line breaks
 //!   `\n`. Writing back gives each line that is not empty the indentation again, and each break
 //!   the opening line's (`\r\n` or `\n`).
-//! - The source's block is kept as a range and the text read: the range follows the source's
-//!   edits, undos and reloads as a marker pair that holds nothing inserted at its ends, and
-//!   writing back refuses unless the range still holds that text, byte for byte. What it writes
-//!   becomes the text kept. All of it is one edit, one undo step, in the source; nothing goes to
-//!   disk.
 //! - A run of the fence's mark in the code as long as the fence would close it: both fences
 //!   grow to one mark more than the longest run.
-//! - The edit buffer takes what keeps the source from the agent channel, and its secret
-//!   verdict: a source that may hold secrets gives an edit buffer that does. A secret yanked
-//!   into it, or any it took, makes the source count as secret when written back.
-//! - A link goes when either buffer is killed. A restart refuses while an edit buffer is open,
-//!   as for any buffer with no file to read again.
+//! - Which buffer edits which block, and giving it back, `parts` has.
 
 use std::fmt;
 use std::ops::Range;
 
 use super::Editor;
 use super::indent::src_mode;
-use crate::buffer::{Buffer, BufferId, EditError, Mode, Replacement};
+#[cfg(test)]
+use super::parts::trimmed;
+use super::parts::{PartError, PartKind};
+use crate::buffer::{Buffer, BufferId, EditError, Mode};
 use crate::motion::{WalkBudget, markdown_code_block_at};
-use crate::selection::{OffsetEdit, SelectionSet, follow_offset};
-use crate::sum_tree::Bias;
 
 #[cfg(test)]
 mod tests;
@@ -76,49 +68,13 @@ impl From<EditError> for CodeBlockError {
     }
 }
 
-/// The blocks open in edit buffers.
-#[derive(Default)]
-pub(super) struct CodeBlocks {
-    links: Vec<Link>,
-}
-
-/// An edit buffer and the block it was read from.
-struct Link {
-    edit: BufferId,
-    source: BufferId,
-    /// The block in the source: its opening fence's line's start to its closing fence's end.
-    range: Range<usize>,
-    /// What `range` held when read, or when last written back.
-    text: String,
-}
-
-impl CodeBlocks {
-    fn by_edit(&self, edit: BufferId) -> Option<&Link> {
-        self.links.iter().find(|link| link.edit == edit)
-    }
-
-    /// Lets the links of `buffer` go, as it is killed.
-    pub(super) fn forget(&mut self, buffer: BufferId) {
-        (self.links).retain(|link| link.edit != buffer && link.source != buffer);
-    }
-
-    /// Moves the blocks in `buffer` through `steps`, each a step's edits: text inserted at an
-    /// end stays out.
-    pub(super) fn follow(&mut self, buffer: BufferId, steps: &[Vec<OffsetEdit>]) {
-        for link in self.links.iter_mut().filter(|link| link.source == buffer) {
-            for edits in steps {
-                let start = follow_offset(link.range.start, edits, Bias::Right);
-                let end = follow_offset(link.range.end, edits, Bias::Left);
-                link.range = start..end.max(start);
-            }
-        }
-    }
-
-    /// Moves the blocks in `buffer` through `map`, as a reload moves a cursor.
-    pub(super) fn map(&mut self, buffer: BufferId, map: &mut impl FnMut(usize) -> usize) {
-        for link in self.links.iter_mut().filter(|link| link.source == buffer) {
-            let (start, end) = (map(link.range.start), map(link.range.end));
-            link.range = start..end.max(start);
+impl From<PartError> for CodeBlockError {
+    fn from(error: PartError) -> Self {
+        match error {
+            PartError::NotLinked => Self::NotLinked,
+            PartError::Changed => Self::Changed,
+            PartError::NotForAgent => Self::NotForAgent,
+            PartError::Edit(error) => Self::Edit(error),
         }
     }
 }
@@ -137,15 +93,12 @@ impl Editor {
         if buffer.mode() != Mode::Markdown || buffer.is_internal() {
             return Err(CodeBlockError::NotInBlock);
         }
-        let rope = buffer.text();
         let at = window.selections.primary().cursor;
-        let open = (self.code_blocks.links.iter()).find(|link| {
-            link.source == source && (link.range.start..=link.range.end).contains(&at)
-        });
-        if let Some(edit) = open.map(|link| link.edit) {
-            self.show(edit);
+        if self.show_open_part(source, at) {
             return Ok(());
         }
+        let (_, buffer) = self.current();
+        let rope = buffer.text();
         let line = rope.line_start(rope.offset_to_point(at).row);
         let lines = markdown_code_block_at(&buffer.display(), line, &mut WalkBudget::new())
             .ok_or(CodeBlockError::TooFar)?
@@ -162,31 +115,13 @@ impl Editor {
         });
         let mut edit = Buffer::from_text(name, &code);
         edit.set_mode(src_mode(word));
-        if buffer.withheld_from_agents() {
-            edit.withhold_from_agents();
-        }
-        if buffer.kept_from_agent_changes() {
-            edit.keep_from_agent_changes();
-        }
-        if buffer.is_secret() {
-            edit.treat_as_secret();
-        }
-        let edit = self.add_buffer(edit);
-        let link = Link {
-            edit,
-            source,
-            range,
-            text,
-        };
-        self.code_blocks.links.push(link);
-        self.show(edit);
-        self.windows[self.selected].selections = SelectionSet::new(cursor);
+        self.open_part(PartKind::CodeBlock, (range, text), (edit, cursor));
         Ok(())
     }
 
     /// The buffer whose block `buffer` edits, if it is a block's edit buffer.
     pub fn code_block_source(&self, buffer: BufferId) -> Option<BufferId> {
-        self.code_blocks.by_edit(buffer).map(|link| link.source)
+        self.part_source(buffer, PartKind::is_code_block)
     }
 
     /// Writes the selected edit buffer's code back into its block (`C-x C-s` there), and with
@@ -198,63 +133,13 @@ impl Editor {
     /// Nothing changes: no block's edit buffer, a block changed in the source since it was
     /// read, a read-only source, or for the agent channel, a source it may not change.
     pub fn write_back_code_block(&mut self, close: bool) -> Result<(), CodeBlockError> {
+        let held = self.part_to_write(PartKind::is_code_block)?;
+        let parts = Parts::of(held).ok_or(CodeBlockError::Changed)?;
         let (window, edit) = self.current();
-        let id = window.buffer();
-        let link = (self.code_blocks.by_edit(id)).ok_or(CodeBlockError::NotLinked)?;
-        let source = self.buffer(link.source).ok_or(CodeBlockError::NotLinked)?;
-        let withheld =
-            source.kept_from_agent_changes() || source.withheld_from_agents() || source.is_secret();
-        if self.runs_for_agent() && withheld {
-            return Err(CodeBlockError::NotForAgent);
-        }
-        let held = source.text();
-        let kept = link.range.end <= held.len() && link.range.len() == link.text.len() && {
-            let mut at = 0;
-            held.chunks_in_range(link.range.clone()).all(|chunk| {
-                at += chunk.len();
-                link.text.as_bytes()[at - chunk.len()..at] == *chunk.as_bytes()
-            })
-        };
-        if !kept {
-            return Err(CodeBlockError::Changed);
-        }
-        let parts = Parts::of(&link.text).ok_or(CodeBlockError::Changed)?;
         let code: String = edit.text().chunks().collect();
         let cursor = window.selections.primary().cursor;
-        let (text, at) = parts.rebuilt(&link.text, &code, cursor);
-        let (source_id, start) = (link.source, link.range.start);
-        let secret = edit.is_secret();
-        let changed = trimmed(&link.text, &text);
-        let edits = [Replacement {
-            range: start + changed.start..start + changed.end_old,
-            text: &text[changed.start..changed.end_new],
-        }];
-        if changed.start < changed.end_old || changed.start < changed.end_new {
-            self.apply_edits(source_id, &edits)?;
-        }
-        if secret && (self.buffer_mut(source_id)).is_some_and(Buffer::treat_as_secret) {
-            self.check_run_text(source_id);
-            self.note_secret_shown();
-        }
-        if let Some(link) = self
-            .code_blocks
-            .links
-            .iter_mut()
-            .find(|link| link.edit == id)
-        {
-            link.range = start..start + text.len();
-            link.text = text;
-        }
-        if let Some(edit) = self.buffer_mut(id) {
-            edit.mark_saved(edit.content_id());
-        }
-        if close {
-            self.code_blocks.forget(id);
-            self.show(source_id);
-            self.windows[self.selected].selections = SelectionSet::new(start + at);
-            self.kill_buffer(id);
-        }
-        Ok(())
+        let written = parts.rebuilt(held, &code, cursor);
+        Ok(self.write_part(written, close)?)
     }
 
     /// Kills the selected edit buffer and goes back to its source, writing nothing back
@@ -264,29 +149,7 @@ impl Editor {
     ///
     /// [`CodeBlockError::NotLinked`] if it is no block's edit buffer.
     pub fn drop_code_block(&mut self) -> Result<(), CodeBlockError> {
-        let id = self.current().0.buffer();
-        let source = self
-            .code_block_source(id)
-            .ok_or(CodeBlockError::NotLinked)?;
-        self.code_blocks.forget(id);
-        self.show(source);
-        self.kill_buffer(id);
-        Ok(())
-    }
-
-    /// `name`, or if a buffer has it, `name<2>`, `name<3>`…
-    fn unique_name(&self, name: &str) -> String {
-        let mut unique = name.to_owned();
-        let mut n = 1;
-        while self
-            .buffers
-            .iter()
-            .any(|(_, buffer)| buffer.name() == unique)
-        {
-            n += 1;
-            unique = format!("{name}<{n}>");
-        }
-        unique
+        Ok(self.drop_part(PartKind::is_code_block)?)
     }
 }
 
@@ -406,36 +269,5 @@ impl Parts {
         out.extend(std::iter::repeat_n(mark, close));
         out.push_str(&text[self.close.end..]);
         (out, cursor)
-    }
-}
-
-/// What differs between `old` and `new`: past their common start, before their common end.
-struct Changed {
-    start: usize,
-    end_old: usize,
-    end_new: usize,
-}
-
-/// The span of `old` that `new` replaces, past what they share at their ends, on char
-/// boundaries.
-fn trimmed(old: &str, new: &str) -> Changed {
-    let mut start = (old.bytes().zip(new.bytes()))
-        .take_while(|(a, b)| a == b)
-        .count();
-    while !old.is_char_boundary(start) || !new.is_char_boundary(start) {
-        start -= 1;
-    }
-    let room = old.len().min(new.len()) - start;
-    let mut end = (old.bytes().rev().zip(new.bytes().rev()))
-        .take(room)
-        .take_while(|(a, b)| a == b)
-        .count();
-    while !old.is_char_boundary(old.len() - end) || !new.is_char_boundary(new.len() - end) {
-        end -= 1;
-    }
-    Changed {
-        start,
-        end_old: old.len() - end,
-        end_new: new.len() - end,
     }
 }

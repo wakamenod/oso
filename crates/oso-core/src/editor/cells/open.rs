@@ -55,6 +55,13 @@ impl Editor {
         true
     }
 
+    /// Opens the field at the selected window's cursor if it is cut.
+    pub(super) fn open_field_here(&mut self) {
+        let (window, buffer) = self.current_mut();
+        let field = buffer.long_line(window.selections.primary().cursor);
+        window.open_field_mut().start = field.map(|field| field.start);
+    }
+
     /// Opens the field that `found`, a match in the selected window that its cursor went to, is in, if that
     /// is cut before the match's end.
     pub(in crate::editor) fn open_field_for(&mut self, found: &Range<usize>) {

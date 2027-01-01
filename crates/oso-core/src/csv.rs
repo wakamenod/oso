@@ -18,10 +18,12 @@ mod number;
 mod place;
 #[cfg(test)]
 mod tests;
+mod written;
 
 pub(crate) use cells::{Cell, Cells, value};
 pub use guess::{GUESS_BYTES, guess};
 pub(crate) use place::Place;
+pub(crate) use written::{place_in_field, read_value, write_value};
 
 /// Whether `field`, its quotes included if it has any, is a number in a text of this `separator`.
 pub(crate) fn is_number(field: &[u8], separator: Separator) -> bool {

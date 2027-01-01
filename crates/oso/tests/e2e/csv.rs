@@ -118,3 +118,20 @@ fn a_long_field_is_cut_and_opens_by_ret_a_search_and_typing() {
     wait_for_file(&file, text.replace("needle", "eedle").as_bytes());
     app.wait_for("the field, written in", |state| open(state, "xxxxxeedle"));
 }
+
+/// `C-c '` opens a field's value without its quotes; written back, the file has the quotes the new value needs.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_field_edited_in_its_own_buffer_is_saved_with_its_quotes() {
+    let scratch = Scratch::new("csv-edit");
+    let file = scratch.write("tea.csv", b"name,note\ntea,hot\nmilk,\"a \"\"b\"\"\"\n");
+    let mut app = App::start(Some(&file), scratch.path());
+    app.wait_until_ready();
+    app.send_keys("C-n TAB C-c '");
+    modeline_has(&mut app, "the value's buffer", "*Field: tea.csv note (2)*");
+    app.send_keys("M-> , SPC n o t RET \" s w e e t \" C-c '");
+    modeline_has(&mut app, "the table again", "CSV note (2/2)");
+    app.send_keys("C-x C-s");
+    let saved = "name,note\ntea,\"hot, not\n\"\"sweet\"\"\"\nmilk,\"a \"\"b\"\"\"\n";
+    wait_for_file(&file, saved.as_bytes());
+}

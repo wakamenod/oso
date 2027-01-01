@@ -668,6 +668,9 @@ hidden. In a field that is not cut, `RET` breaks the line as elsewhere, and `C-j
 `TAB` and `S-TAB` go to the next field and the one before, over the rows' ends. The header says which column the cursor is in, as `売上 (5/6)`.
 `C-c M-w` copies the column's values, a line each, without its name and the quotes around them (files of up to 4 MiB).
 
+`C-c '` opens the value of the field at the cursor in a buffer of its own, such as `*Field: sales.csv note (3)*`, without the quotes around it. There `RET` breaks a line and a comma is a comma. `C-c '` writes the
+value back and returns to the table, `C-x C-s` writes it back and stays, and `C-c C-k` drops it. oso puts the quotes that the value needs around it. Save the table's file to have it on disk.
+
 Where tabs part the fields, `M-i` types one, as in a new row of a TSV. A `"` at a field's start brings the one that closes it, and typed again there steps over it.
 
 ## Language servers
