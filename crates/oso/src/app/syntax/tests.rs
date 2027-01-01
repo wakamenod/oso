@@ -332,7 +332,8 @@ fn documents_share_the_threads_and_a_slow_one_never_holds_a_shown_buffer_back() 
         let stamp = Some(report.stamp);
         match (report.buffer, report.outcome) {
             (Key::Buffer(id), Outcome::Highlights(_)) if id == shown => buffer = buffer.or(stamp),
-            (Key::Document(2), Outcome::Highlights(_)) => document = document.or(stamp),
+            // Its last: on a busy machine it may take more than one slice, each with a report.
+            (Key::Document(2), Outcome::Highlights(_)) if report.done => document = stamp,
             (Key::Document(1), Outcome::Failed(Failure::TooSlow)) => slow = stamp,
             (_, Outcome::Highlights(_)) => {}
             (key, outcome) => panic!("{key:?}: {outcome:?}"),
