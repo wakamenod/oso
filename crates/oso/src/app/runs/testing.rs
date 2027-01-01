@@ -159,7 +159,7 @@ impl App {
         let known = self.editor.named_tests(buffer);
         let has_tests = path.as_deref().is_some_and(has_tests);
         let end = path.as_deref().and_then(Path::extension);
-        if debug && !end.is_some_and(|end| end == "rs" || end == "go") {
+        if debug && !end.is_some_and(|end| end == "rs" || end == "go" || end == "py") {
             return self.editor.echo(ONLY_THESE);
         }
         if which != TestsAsked::All && has_tests && known.is_none() {
@@ -292,9 +292,9 @@ impl App {
         }
     }
 
-    /// Notes that the person agreed to the tests of `tool`, cargo or Go, for `root`, by debugging one.
-    pub(in crate::app) fn agree_to_tests_of(&mut self, tool: &'static str, root: &Path) {
-        let agreed = (root.to_owned(), Program::Named(tool), None);
+    /// Notes that the person agreed to the tests that `program` runs for `root`, by debugging one.
+    pub(in crate::app) fn agree_to_tests_of(&mut self, program: Program, root: &Path) {
+        let agreed = (root.to_owned(), program, None);
         self.runs.testing.agreed.insert(agreed);
     }
 

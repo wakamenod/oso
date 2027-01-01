@@ -1,6 +1,6 @@
 //! A Python program in the running app (ADR 0371): `python` is started by a stand-in for debugpy, with the project's
 //! own Python, once its files are saved, and nothing is built; what the adapter gets, a stop at an exception that
-//! nothing catches, and which looks go to it. No Python and no debugpy is started.
+//! nothing catches, which looks go to it, and the test at the cursor. No Python and no debugpy is started.
 //!
 //! Must not depend on: the app's internals, or what the tests of the line, the look and the client check.
 
@@ -152,4 +152,103 @@ fn a_python_program_is_saved_and_started_and_stops_where_nothing_catches() {
     let adapter = flow.adapter();
     app.send_keys(&format!("M-x {} RET", typing("debug-quit")));
     is_gone(adapter);
+}
+
+/// Has debugpy's stand-in run two tests of the file `test`: one that is skipped, and then one that fails.
+fn skips_and_fails(flow: &Flow, test: &Path) {
+    let filters = json!([{"filter": "uncaught"}, {"filter": "userUnhandled"}]);
+    let stopped = json!({
+        "reason": "exception", "description": "assert 1 == 2", "threadId": 5,
+        "text": "AssertionError       (note: full exception trace is shown but execution is paused at: test_adds)"
+    });
+    // One that is skipped comes first: the program goes on with no key, and the window is not told.
+    let skipped = json!({
+        "reason": "exception", "description": "not today", "text": "Skipped", "threadId": 5
+    });
+    let said = |line: &str| json!({"event": "output", "body": {"category": "stdout", "output": format!("{line}\n")}});
+    script(
+        flow,
+        json!([
+            {"on": "initialize", "do": [{"reply": {
+                "supportsConfigurationDoneRequest": true, "exceptionBreakpointFilters": filters
+            }}]},
+            {"on": "configurationDone", "do": [
+                {"reply": null}, said("collected 2 items"), {"event": "stopped", "body": skipped}
+            ]},
+            {"on": "continue", "do": [{"reply": null}, {"event": "stopped", "body": stopped}]},
+            {"on": "stackTrace", "do": [{"reply": {"stackFrames": [
+                {"id": 1, "name": "test_adds (Current frame)", "line": 5, "source": {"path": test}}
+            ]}}]},
+            {"on": "next", "do": [
+                {"reply": null}, said("==== 1 failed in 0.02s ===="),
+                {"event": "exited", "body": {"exitCode": 1}}, {"event": "terminated"}
+            ]}
+        ]),
+    );
+}
+
+/// The test at the cursor of a Python file: its line shows the first time, and it runs where its project is. It stops
+/// where an exception leaves the project's code, as pytest itself would catch it.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn the_test_at_the_cursor_of_a_python_file_is_debugged() {
+    const LINE: &str = "python -m pytest -s tests/test_cart.py::test_adds";
+    let mut flow = Flow::new("debug-python-test");
+    let source = "import cart\n\n\ndef test_adds():\n    assert cart.add(1) == 2\n";
+    let test = (flow.scratch).write("proj-debug/tests/test_cart.py", source.as_bytes());
+    (flow.scratch).write("proj-debug/pyproject.toml", b"[tool.pytest.ini_options]\n");
+    (flow.scratch).write(
+        "proj-debug/.venv/lib/python3.14/site-packages/pytest/__init__.py",
+        b"",
+    );
+    let debugpy = stand_ins(&flow);
+    skips_and_fails(&flow, &test);
+    fs::write(&flow.config, "[lsp]\nstart = \"manual\"\n").unwrap();
+    flow.file = "tests/test_cart.py";
+    let mut app = flow.start_with(&[("OSO_DEV_DEBUGPY", debugpy.as_os_str())]);
+    app.send_keys("M-< C-n C-n C-n C-n");
+    // The tests are known once the file was read by its grammar.
+    let started = Instant::now();
+    loop {
+        app.send_keys(&format!("M-x {} RET", typing("debug-test-at-point")));
+        std::thread::sleep(Duration::from_millis(300));
+        let state = app.state();
+        if state["prompts"][0]["completion"]["rows"] == json!([LINE]) {
+            break;
+        }
+        assert!(started.elapsed() < Duration::from_secs(20), "{state}");
+    }
+    assert!(
+        flow.asked("launch").is_empty(),
+        "nothing runs before the answer"
+    );
+    app.send_keys("RET");
+    starts(&flow, 1);
+    let launch = &flow.asked("launch")[0];
+    let root = fs::canonicalize(&flow.root).unwrap();
+    assert_eq!(launch["module"], "pytest");
+    assert_eq!(
+        launch["args"],
+        json!(["-s", "tests/test_cart.py::test_adds"])
+    );
+    assert_eq!(launch["cwd"], json!(root));
+    let asked = asked_last(&flow, "setExceptionBreakpoints", 1, "filters");
+    assert_eq!(asked, json!(["uncaught", "userUnhandled"]));
+
+    beside_is(&mut app, "*debug: proj-debug*");
+    app.send_keys("C-x o");
+    begins(&mut app, "stopped  an exception that leaves your code");
+    let rows = app.state()["text"]["rows"].clone();
+    assert_eq!(rows[1], "  AssertionError: assert 1 == 2");
+    assert_eq!(rows[3], "▶ test_adds  test_cart.py:5");
+    assert_eq!(flow.asked("continue"), [json!({"threadId": 5})]);
+    let calls = flow.asked("stackTrace");
+    assert_eq!(calls.len(), 1, "of the second stop alone: {calls:?}");
+    app.send_keys("n");
+    is_gone(flow.adapter());
+    app.send_keys("C-c b o");
+    app.wait_for("how the test did", |state| {
+        let mut rows = state["text"]["rows"].as_array().into_iter().flatten();
+        rows.any(|row| row == "test_adds failed")
+    });
 }

@@ -2445,6 +2445,7 @@ Objective-C, Go and Python, on macOS and Linux. It uses the `lldb-dap` that come
   - **Showing values runs code of your program.** A value of a class of yours shows by its `__repr__`, at every stop, and opening one runs its properties. A `__repr__` that prints or changes something does so then. If one hangs, `C-c b k` ends the program after about 10 seconds.
   - `C-c b e` looks at names, fields and indexes, such as `cart.items[0].price`. For anything else, as a call, there is `C-c b x`.
   - An exception that nothing catches stops the program, and the window shows it. `C-c b p` turns that off.
+  - `C-c b t` debugs the test at the cursor by pytest or unittest, whichever `C-c c t` would take, and oso says how it did as it ends. It stops where an exception leaves your code too, as the one that fails the test. It goes on at one by which a test is skipped or expected to fail: `Skipped`, `XFailed` and `SkipTest`, also a class of your own with such a name.
   - Programs that yours starts run as ever, and stop at no breakpoint.
 - **For a Rust program, type `cargo run` as in a shell,** such as `cargo run --bin shop -- --port 80`. oso builds it with full debug
   information and debugs what cargo built, and asks for no command. It takes `--bin`, `--example`, `-p`, `--features`, `--all-features`,

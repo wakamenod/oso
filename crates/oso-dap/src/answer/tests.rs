@@ -74,6 +74,7 @@ fn capabilities_are_taken_in_and_changed_by_name() {
             throws: [false; 3],
             go_failures: false,
             python_uncaught: false,
+            python_escapes: false,
         }
     );
     able.take(
@@ -365,6 +366,32 @@ fn other_events_are_read() {
             },
         );
     }
+}
+
+/// As debugpy 1.8.23 sent them for a test that fails, in the trial of 2027-01-01.
+#[test]
+fn debugpy_s_own_remarks_are_left_out() {
+    let note =
+        "       (note: full exception trace is shown but execution is paused at: test_fails)";
+    let stop = |text: String| {
+        let body = json!({"reason": "exception", "description": "assert 1 == 2", "text": text, "threadId": 1});
+        match event("stopped", &body) {
+            Event::Stopped(stopped) => (stopped.words.unwrap(), stopped.kind.unwrap()),
+            other => panic!("{other:?}"),
+        }
+    };
+    let alone = ("AssertionError".to_owned(), "assert 1 == 2".to_owned());
+    assert_eq!(stop(format!("AssertionError{note}")), alone);
+    assert_eq!(stop("AssertionError".into()), alone);
+    // Nothing but the remark is no class: the text stands for it.
+    assert_eq!(stop(note.into()).0, "assert 1 == 2");
+
+    let name = |name: &str| {
+        let body = json!({"stackFrames": [{"id": 1, "name": name}]});
+        frames(&body).unwrap().frames.remove(0).name
+    };
+    assert_eq!(name("test_fails (Current frame)"), "test_fails");
+    assert_eq!(name("test_fails"), "test_fails");
 }
 
 fn is_row(text: &str) -> bool {

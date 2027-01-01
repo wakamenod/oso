@@ -27,6 +27,7 @@ use super::rust::{self, Formatters};
 use super::settings;
 use super::sources;
 use super::stack::Call;
+use crate::app::runs::TestsOf;
 use crate::git::TrustedRoot;
 use crate::loader::watch::state_of;
 
@@ -251,6 +252,15 @@ impl By {
             Self::Lldb { .. } => Language::Other,
             Self::Delve(_) => Language::Go,
             Self::Debugpy(..) => Language::Python,
+        }
+    }
+
+    /// Whose tests the program runs, if it runs some.
+    pub(super) fn tests(&self) -> TestsOf {
+        match self {
+            Self::Lldb { .. } => TestsOf::Cargo,
+            Self::Delve(_) => TestsOf::Go,
+            Self::Debugpy(run, _) => run.tests().unwrap_or(TestsOf::Pytest),
         }
     }
 

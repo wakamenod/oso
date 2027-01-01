@@ -50,7 +50,7 @@ impl Line {
                 program: run.name().to_owned(),
                 args: run.args.clone(),
                 below: run.below.clone(),
-                tests: None,
+                tests: (run.tests()).map(|_| run.one().unwrap_or_else(|| run.name()).to_owned()),
                 package: None,
                 called: None,
             };
