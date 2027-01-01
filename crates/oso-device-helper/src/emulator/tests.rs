@@ -4,7 +4,7 @@
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::SystemTime;
 
@@ -29,9 +29,93 @@ pub(super) fn found() -> Found {
     found::said(&text, process).unwrap()
 }
 
+/// How many [`Scripts`] are held: their folder goes with the last.
+// `cfg(test)` again, as this file is a test module only through `emulator.rs`: the architecture test
+// sees each file alone, and lets a `static` be only in a test item (ADR 0038).
+#[cfg(test)]
+static HELD: Mutex<usize> = Mutex::new(0);
+
+/// A hold on the two scripts that all the [`StandIn`]s share. Each links to them: macOS looks at a new
+/// program before its first start, at one at a time for the whole Mac, and a link to one that ran already
+/// costs nothing. So they name no folder, and nobody writes to one that is there.
+struct Scripts;
+
+impl Scripts {
+    fn hold() -> Self {
+        let mut held = HELD.lock().unwrap_or_else(PoisonError::into_inner);
+        if *held == 0 {
+            let at = Self::folder();
+            let _ = fs::remove_dir_all(&at);
+            fs::create_dir(&at).unwrap();
+            write_script(
+                &at.join("curl"),
+                "#!/bin/sh\n[ \"$1\" = first ] && exit 0\nat=${0%/*}\n: > \"$at/running/$$\"\n\
+                 printf '%s\\n' \"$@\" > \"$at/args\"\nenv > \"$at/variables\"\n\
+                 cat /dev/fd/3 > \"$at/config\"\ncat > \"$at/asked.$$\"\nmv \"$at/asked.$$\" \"$at/asked\"\n\
+                 . \"$at/does\"\n",
+            );
+            write_script(
+                &at.join("lsof"),
+                "#!/bin/sh\n[ \"$1\" = first ] && exit 0\nat=${0%/*}\n. \"$at/looks\"\n",
+            );
+        }
+        *held += 1;
+        Self
+    }
+
+    fn folder() -> PathBuf {
+        std::env::temp_dir().join(format!("oso-curl-{}-scripts", std::process::id()))
+    }
+}
+
+impl Drop for Scripts {
+    fn drop(&mut self) {
+        let mut held = HELD.lock().unwrap_or_else(PoisonError::into_inner);
+        *held -= 1;
+        if *held == 0 {
+            let _ = fs::remove_dir_all(Self::folder());
+        }
+    }
+}
+
+/// A shell writes it, so that this process never holds it open for writing: Linux starts no such file.
+/// It is started once, as macOS looks at a new program for a while then.
+fn write_script(path: &Path, script: &str) {
+    let sh = |program: &Path, args: &[std::ffi::OsString]| {
+        let mut child = spawn(&Spawn {
+            executable: &Executable::absolute(program).unwrap(),
+            args,
+            cwd: None,
+            project: None,
+            inherit: &[],
+            stdin: Source::Piped,
+            stdout: Sink::Null,
+            stderr: Sink::Null,
+            own_process_group: false,
+            own_session: false,
+            set: &[],
+            terminal: None,
+            pass_fd: None,
+            args_logged: true,
+        })
+        .unwrap();
+        let mut stdin = child.stdin.take().unwrap();
+        let _ = stdin.write_all(script.as_bytes());
+        drop(stdin);
+        assert!(child.wait().unwrap().success());
+    };
+    let writes = "exec cat > \"$1\"".into();
+    sh(
+        "/bin/sh".as_ref(),
+        &["-c".into(), writes, "sh".into(), path.into()],
+    );
+    fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
+    sh(path, &["first".into()]);
+}
+
 /// A script in curl's place, in a folder that goes with it. It keeps what it gets, and then does what the
 /// file `does` says. One in the place of `lsof` does what `looks` says: at first, that [`found`] listens.
-pub(super) struct StandIn(PathBuf);
+pub(super) struct StandIn(PathBuf, Scripts);
 
 impl StandIn {
     pub(super) fn new(name: &str, does: &str) -> Self {
@@ -42,19 +126,11 @@ impl StandIn {
             .find(|at| fs::create_dir(at).is_ok());
         let at = own.unwrap();
         fs::create_dir(at.join("running")).unwrap();
-        let curl = Self(at);
+        let curl = Self(at, Scripts::hold());
         curl.does(does);
-        let at = curl.0.display();
-        let script = format!(
-            "#!/bin/sh\n[ \"$1\" = first ] && exit 0\nat='{at}'\n: > \"$at/running/$$\"\n\
-             printf '%s\\n' \"$@\" > \"$at/args\"\nenv > \"$at/variables\"\n\
-             cat /dev/fd/3 > \"$at/config\"\ncat > \"$at/asked.$$\"\nmv \"$at/asked.$$\" \"$at/asked\"\n\
-             . \"$at/does\"\n"
-        );
-        curl.write_script("curl", &script);
-        let script =
-            format!("#!/bin/sh\n[ \"$1\" = first ] && exit 0\nat='{at}'\n. \"$at/looks\"\n");
-        curl.write_script("lsof", &script);
+        for name in ["curl", "lsof"] {
+            fs::hard_link(Scripts::folder().join(name), curl.0.join(name)).unwrap();
+        }
         curl.listens("127.0.0.1:8554");
         curl
     }
@@ -69,42 +145,6 @@ impl StandIn {
     pub(super) fn listens(&self, place: &str) {
         let pid = std::process::id();
         self.looks(&format!("printf 'p{pid}\\nf9\\nn{place}\\n'"));
-    }
-
-    /// A shell writes it, so that this process never holds it open for writing: Linux starts no such file.
-    /// It is started once, as macOS looks at a new program for a while then.
-    fn write_script(&self, name: &str, script: &str) {
-        let path = self.0.join(name);
-        let sh = |program: &std::path::Path, args: &[std::ffi::OsString]| {
-            let mut child = spawn(&Spawn {
-                executable: &Executable::absolute(program).unwrap(),
-                args,
-                cwd: None,
-                project: None,
-                inherit: &[],
-                stdin: Source::Piped,
-                stdout: Sink::Null,
-                stderr: Sink::Null,
-                own_process_group: false,
-                own_session: false,
-                set: &[],
-                terminal: None,
-                pass_fd: None,
-                args_logged: true,
-            })
-            .unwrap();
-            let mut stdin = child.stdin.take().unwrap();
-            let _ = stdin.write_all(script.as_bytes());
-            drop(stdin);
-            assert!(child.wait().unwrap().success());
-        };
-        let writes = "exec cat > \"$1\"".into();
-        sh(
-            "/bin/sh".as_ref(),
-            &["-c".into(), writes, "sh".into(), path.clone().into()],
-        );
-        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
-        sh(&path, &["first".into()]);
     }
 
     pub(super) fn curls(&self) -> Curls {

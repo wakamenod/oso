@@ -88,7 +88,7 @@ printf '%s' '{"number":7,"isDraft":false,"reviewDecision":"APPROVED","statusChec
 *) exit 1 ;;
 esac
 "#;
-    crate::loopback::script::write(&script, text);
+    crate::loopback::script::write_linked(&script, text);
     Gh::at(Executable::absolute(script).unwrap())
 }
 

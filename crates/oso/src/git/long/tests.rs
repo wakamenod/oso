@@ -219,7 +219,7 @@ fn deaf_commit(repo: &Repo, marker: &std::path::Path) -> super::Long {
         deaf.display(),
         marker.display()
     );
-    crate::loopback::script::write(&hook, &script);
+    crate::loopback::script::write_linked(&hook, &script);
     let words = ["commit", "--allow-empty", "-m", "x"].map(String::from);
     let long = git(repo)
         .with_own_hooks(&[])

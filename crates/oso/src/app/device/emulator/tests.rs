@@ -4,7 +4,7 @@
 //! Must not depend on: an SDK, a real emulator or the helper itself.
 
 use std::fs;
-use std::os::unix::fs::{PermissionsExt, symlink};
+use std::os::unix::fs::symlink;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, channel};
@@ -20,7 +20,6 @@ const LONG: Duration = Duration::from_secs(60);
 /// It notes its words and lists the devices in the file `ids`. A start does what the file `starts` says, or
 /// runs until there is a file `over`.
 const EMULATOR: &str = r#"#!/bin/sh
-[ "$1" = first ] && exit 0
 at=${0%/sdk/*}
 echo "$*" >> "$at/emulator-calls"
 [ "$1" = -list-avds ] && { cat "$at/ids"; exit 0; }
@@ -31,7 +30,6 @@ while [ ! -f "$at/over" ]; do sleep 0.05; done
 
 /// It lists the devices in the file `running`, and does for the rest what the file of that name says.
 const HELPER: &str = r#"#!/bin/sh
-[ "$1" = first ] && exit 0
 at=${0%/*}
 echo "$*" >> "$at/helper-calls"
 case $2 in
@@ -46,30 +44,9 @@ struct Fake {
     told: Receiver<Told>,
 }
 
-/// It is started once here: on a busy Mac the first start of a new program may take longer than the 10 s that
-/// oso gives it.
 fn script(path: &Path, text: &str) {
     fs::create_dir_all(path.parent().unwrap()).unwrap();
-    fs::write(path, text).unwrap();
-    fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
-    let mut first = spawn(&Spawn {
-        executable: &Executable::absolute(path).unwrap(),
-        args: &["first".into()],
-        cwd: None,
-        project: None,
-        inherit: &[],
-        stdin: Source::Closed,
-        stdout: Sink::Null,
-        stderr: Sink::Null,
-        own_process_group: false,
-        own_session: false,
-        set: &[],
-        terminal: None,
-        pass_fd: None,
-        args_logged: false,
-    })
-    .unwrap();
-    assert!(first.wait().unwrap().success());
+    crate::loopback::script::write_linked(path, text);
 }
 
 impl Fake {

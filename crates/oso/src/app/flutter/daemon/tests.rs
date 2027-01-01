@@ -54,7 +54,7 @@ impl Scratch {
         fs::write(dir.join("proj/pubspec.yaml"), "name: x\n").unwrap();
         fs::create_dir_all(dir.join("sdk/bin")).unwrap();
         let program = dir.join("sdk/bin/flutter");
-        crate::loopback::script::write(&program, &format!("{HEAD}{script}"));
+        crate::loopback::script::write_linked(&program, &format!("{HEAD}{script}"));
         let (tell, told) = mpsc::channel();
         let daemon = Daemon::start(times, move |event| {
             let _ = tell.send(event);

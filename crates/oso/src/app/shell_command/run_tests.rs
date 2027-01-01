@@ -424,7 +424,7 @@ exec /bin/bash -c '
 "#;
     let stopped = |name: &str, seconds: &str| {
         let program = base.join(name);
-        crate::loopback::script::write(&program, script);
+        crate::loopback::script::write_linked(&program, script);
         let start = Start {
             what: What::Named {
                 program: Program::Own(program.display().to_string()),

@@ -39,7 +39,7 @@ fn why(lines: &str, answer: &[u8]) -> NoHost {
     let (host, bytes) = (scratch.0.join("host"), scratch.0.join("answer"));
     std::fs::write(&bytes, answer).unwrap();
     let answer = bytes.display();
-    script::write(&host, &format!("#!/bin/sh\nanswer='{answer}'\n{lines}\n"));
+    script::write_linked(&host, &format!("#!/bin/sh\nanswer='{answer}'\n{lines}\n"));
     failed(&host, &scratch.0).why
 }
 
@@ -50,7 +50,7 @@ const SHORT: Duration = Duration::from_millis(200);
 fn why_late(lines: &str, start: usize) -> NoHost {
     let scratch = Scratch(scratch());
     let host = scratch.0.join("host");
-    script::write(&host, &format!("#!/bin/sh\n{lines}\n"));
+    script::write_linked(&host, &format!("#!/bin/sh\n{lines}\n"));
     let cat = Executable::absolute("/bin/cat").unwrap();
     let host = Executable::absolute(&host).unwrap();
     let args = [OsString::from("x".repeat(start))];
@@ -128,7 +128,7 @@ fn a_host_slow_to_read_its_start_is_heard() {
         "sleep {slow}\ncat <&3 >/dev/null &\ncat '{}' >&3\nexec sleep 60",
         answer.display()
     );
-    script::write(&host, &format!("#!/bin/sh\n{lines}\n"));
+    script::write_linked(&host, &format!("#!/bin/sh\n{lines}\n"));
     let cat = Executable::absolute("/bin/cat").unwrap();
     let args = [OsString::from("x".repeat(LARGE))];
     let claude = ClaudeStart {

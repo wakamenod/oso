@@ -30,7 +30,7 @@ impl Drop for Scratch {
 }
 
 /// A directory with a project, oso's state and `opencode`, a script that says it is `version` and, as `acp`, runs
-/// `acp`. It was started once, as its version is waited for 5 s alone.
+/// `acp`. Its program was started before, as its version is waited for 5 s alone.
 fn scratch(name: &str, version: &str, acp: &str) -> (Scratch, PathBuf, Ask) {
     let root = std::env::temp_dir().join(format!("oso-earlier-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&root);
@@ -45,7 +45,7 @@ fn scratch(name: &str, version: &str, acp: &str) -> (Scratch, PathBuf, Ask) {
         "#!/bin/sh\ncd '{at}' || exit 1\necho \"$$ $*\" >> started\n\
          case $1 in --version) {version};; acp) env > env; {acp};; esac\n"
     );
-    crate::loopback::script::write(&program, &script);
+    crate::loopback::script::write_linked(&program, &script);
     let ask = Ask {
         process: Carried::new(std::process::id(), SystemTime::UNIX_EPOCH),
         version: "2.6.7".to_owned(),
@@ -181,7 +181,8 @@ fn a_path_that_a_shell_would_read_is_not_read_by_it() {
     let (root, program, ask) = scratch("path", SAYS, &sends());
     let odd = root.0.join("a $(touch pwned) ; touch pwned '");
     fs::rename(&program, &odd).unwrap();
-    crate::loopback::script::first_start(&odd);
+    let lines = |program: &Path| PathBuf::from(format!("{}.lines", program.display()));
+    fs::rename(lines(&program), lines(&odd)).unwrap();
     assert!(read_with(&odd, &ask, yes, LONG).is_ok());
     assert!(!root.0.join("pwned").exists() && !root.0.join("work/pwned").exists());
 }

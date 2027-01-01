@@ -14,7 +14,8 @@
 use std::fs;
 use std::io::Write as _;
 use std::os::unix::fs::PermissionsExt as _;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
 
 use oso_platform::process::{Executable, Sink, Source, Spawn, spawn};
 
@@ -63,10 +64,57 @@ pub(crate) fn write(path: &Path, text: &str) {
     first_start(path);
 }
 
+/// The stand-ins of [`write_linked`], the newest last.
+// `cfg(test)` again, as this file is a test module only through `loopback.rs`: the architecture test
+// sees each file alone, and lets a `static` be only in a test item (ADR 0038).
+#[cfg(test)]
+static LINKED: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+
+/// The one program of all the stand-ins of [`write_linked`]: it runs the lines beside itself.
+const RUNS_ITS_LINES: &str = "#!/bin/sh\n. \"$0.lines\"\n";
+
+/// As [`write`], for a script that the test needs to run where it is. Its lines are in the file `PATH.lines`,
+/// which is no program, and `path` links to one program that all of these share: so macOS checks one new
+/// program, and not one for each test, which are waited for one after another. `$0` and the arguments are
+/// as they would be.
+///
+/// Not for a script that must not run, as a hook of a hostile repository: moved or copied without its lines
+/// it does nothing, and the test would prove nothing. Nobody may write to `path` or change its mode, as it is
+/// the others' program too; it is read-only for that.
+#[track_caller]
+pub(crate) fn write_linked(path: &Path, text: &str) {
+    let lines = (text.strip_prefix("#!/bin/sh\n")).expect("a script for /bin/sh");
+    let beside = |end: &str| {
+        let mut name = path.as_os_str().to_owned();
+        name.push(end);
+        PathBuf::from(name)
+    };
+    // Whole at once, as an earlier one may be running.
+    fs::write(beside(".lines.new"), lines).unwrap();
+    fs::rename(beside(".lines.new"), beside(".lines")).unwrap();
+    let _ = fs::remove_file(path);
+    // Held while the first is checked, as the others would only wait behind it with programs of their own.
+    let mut linked = LINKED.lock().unwrap_or_else(PoisonError::into_inner);
+    while let Some(other) = linked.last() {
+        // A test that has ended took its own away.
+        if fs::hard_link(other, path).is_ok() {
+            let program = fs::read_to_string(path).unwrap();
+            assert_eq!(program, as_written(RUNS_ITS_LINES), "{}", other.display());
+            break;
+        }
+        linked.pop();
+    }
+    if linked.is_empty() {
+        write(path, RUNS_ITS_LINES);
+        fs::set_permissions(path, fs::Permissions::from_mode(0o555)).unwrap();
+    }
+    linked.push(path.to_owned());
+}
+
 /// Starts the script at `path`, which [`write`] wrote, and waits for its end, however long that
 /// takes. None of its own lines run.
 #[track_caller]
-pub(crate) fn first_start(path: &Path) {
+fn first_start(path: &Path) {
     let mut script = spawn(&Spawn {
         executable: &Executable::absolute(path).unwrap(),
         args: &[FIRST.into()],
@@ -85,4 +133,53 @@ pub(crate) fn first_start(path: &Path) {
     })
     .unwrap();
     assert!(script.wait().unwrap().success(), "{}", path.display());
+}
+
+/// Each runs its own lines, as a file of its own would, also once another's were written again.
+#[test]
+fn stand_ins_that_share_a_program_run_their_own_lines() {
+    use std::io::Read as _;
+    use std::os::unix::fs::MetadataExt as _;
+    let dir = std::env::temp_dir().join(format!("oso-loopback-linked-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let (one, two) = (dir.join("one it's"), dir.join("two"));
+    write_linked(&one, "#!/bin/sh\necho \"one $0 $*\"\nexit 3\n");
+    write_linked(
+        &two,
+        "#!/bin/sh\necho two; read -r l; echo \"$l\"; kill -9 $$\n",
+    );
+    let run = |program: &Path| {
+        let mut child = spawn(&Spawn {
+            executable: &Executable::absolute(program).unwrap(),
+            args: &["a".into(), "b c".into()],
+            cwd: None,
+            project: None,
+            inherit: &[],
+            stdin: Source::Piped,
+            stdout: Sink::Piped,
+            stderr: Sink::Null,
+            own_process_group: false,
+            own_session: false,
+            set: &[],
+            terminal: None,
+            pass_fd: None,
+            args_logged: true,
+        })
+        .unwrap();
+        let _ = child.stdin.take().unwrap().write_all(b"in\n");
+        let mut said = String::new();
+        let mut out = child.stdout.take().unwrap();
+        out.read_to_string(&mut said).unwrap();
+        (said, child.wait().unwrap().code())
+    };
+    let first = format!("one {} a b c\n", one.display());
+    assert_eq!(run(&one), (first.clone(), Some(3)));
+    assert_eq!(run(&two), ("two\nin\n".into(), None));
+    write_linked(&two, "#!/bin/sh\necho again\n");
+    assert_eq!(run(&two), ("again\n".into(), Some(0)));
+    assert_eq!(run(&one), (first, Some(3)));
+    let inode = |path| fs::metadata(path).unwrap().ino();
+    assert_eq!(inode(&one), inode(&two));
+    fs::remove_dir_all(&dir).unwrap();
 }

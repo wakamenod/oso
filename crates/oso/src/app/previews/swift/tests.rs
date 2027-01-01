@@ -336,7 +336,23 @@ fn after_an_edit_the_file_alone_is_drawn_first_and_the_whole_build_counts() {
     assert!(first.is_some());
     assert!(matches!(ended, Ended::Drew(..)), "{ended:?}");
 
-    // An error and a crash are not told.
+    // g: nothing is said to be edited.
+    project.draw(&project.job(CARD, 0)).0.unwrap();
+}
+
+/// What the tests after the first begin with: a project whose build is known, and is `code`.
+fn known(name: &str) -> Project {
+    let project = Project::new(name);
+    project.says_commands();
+    project.scratch.file("quick-code", b"code\n");
+    assert_eq!(project.edit().0, None, "no build is known yet");
+    project
+}
+
+#[test]
+fn an_error_and_a_crash_of_the_file_alone_are_not_told() {
+    let project = known("quick-wrong");
+    let scratch = &project.scratch;
     for (file, text) in [("quick-fails", ""), ("quick-code", "crash")] {
         scratch.file(file, text.as_bytes());
         let (first, ended) = project.edit();
@@ -345,9 +361,13 @@ fn after_an_edit_the_file_alone_is_drawn_first_and_the_whole_build_counts() {
         assert!(matches!(ended, Ended::Drew(..)), "{ended:?}");
         let _ = fs::remove_file(scratch.path().join("quick-fails"));
     }
+}
 
-    // The whole build fails: then nothing is known for the next edit.
-    scratch.file("quick-code", b"code\n");
+/// Then nothing is known for the next edit.
+#[test]
+fn a_whole_build_that_fails_has_the_next_edit_wait_for_one() {
+    let project = known("quick-broken");
+    let scratch = &project.scratch;
     scratch.file("broken", b"error: no\n");
     let (first, ended) = project.edit();
     assert!(first.is_some());
@@ -355,9 +375,6 @@ fn after_an_edit_the_file_alone_is_drawn_first_and_the_whole_build_counts() {
     fs::remove_file(scratch.path().join("broken")).unwrap();
     assert_eq!(project.edit().0, None);
     assert!(project.edit().0.is_some());
-
-    // g: nothing is said to be edited.
-    project.draw(&project.job(CARD, 0)).0.unwrap();
 }
 
 #[test]

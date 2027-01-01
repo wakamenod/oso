@@ -24,7 +24,7 @@ fn scratch(name: &str) -> PathBuf {
 #[cfg(unix)]
 fn stand_in(dir: &Path, body: &str) -> PathBuf {
     let path = dir.join("je");
-    crate::loopback::script::write(&path, &format!("#!/bin/sh\n{body}\n"));
+    crate::loopback::script::write_linked(&path, &format!("#!/bin/sh\n{body}\n"));
     path
 }
 

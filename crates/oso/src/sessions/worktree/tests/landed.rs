@@ -57,7 +57,7 @@ fn gh_by_head(s: &Scratch, answers: &[(&str, String)]) -> Gh {
         [ -f \"$f\" ] || { printf '[]'; exit 0; }\n\
         while IFS= read -r l; do printf '%s\\n' \"$l\"; done < \"$f\"\n\
         printf '%s' \"$l\"\n";
-    crate::loopback::script::write(&script, text);
+    crate::loopback::script::write_linked(&script, text);
     for (head, answer) in answers {
         fs::write(s.dir.join(format!("gh-by-head.{head}.json")), answer).unwrap();
     }

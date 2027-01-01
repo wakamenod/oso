@@ -28,7 +28,7 @@ fn scratch(name: &str) -> PathBuf {
 /// A stand-in program `name` in `dir` that runs `body` with `sh`.
 fn stand_in(dir: &Path, name: &str, body: &str) -> PathBuf {
     let path = dir.join(name);
-    crate::loopback::script::write(&path, &format!("#!/bin/sh\n{body}\n"));
+    crate::loopback::script::write_linked(&path, &format!("#!/bin/sh\n{body}\n"));
     path
 }
 
