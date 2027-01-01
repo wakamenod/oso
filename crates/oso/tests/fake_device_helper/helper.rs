@@ -418,6 +418,8 @@ mod macos {
             }
             "blue" => (Layout::new(300, 650, 1216), [255, 0, 0, 255]),
             "turned" => (Layout::new(650, 300, 2624), [0, 255, 0, 255]),
+            // A foldable's, open.
+            "open" => (Layout::new(600, 650, 2432), [0, 255, 0, 255]),
             "moves" => {
                 *grey = (*grey + 1) % 200;
                 (Layout::new(300, 650, 1216), [*grey, *grey, *grey, 255])

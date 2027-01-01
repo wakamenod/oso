@@ -2,7 +2,7 @@
 //!
 //! Must not depend on: a window, or what the modeline's other parts say.
 
-use super::super::devices::{LENT, LENT_TO_ACT};
+use super::super::devices::BEFORE;
 use super::GAP;
 use super::cut::keep_middle_from;
 use crate::buffer::{Buffer, Mode};
@@ -45,16 +45,21 @@ pub(super) fn push_name(
         let mut start = marker.len();
         match label {
             Some((what, of)) => {
-                // Too wide, a device lent to an agent says that alone, and the cut takes only its name.
+                // Too wide, a device lent to an agent or folded says that alone, and the cut takes only its name.
                 let fits = cells_of(what) + 2 + cells_of(of) <= cells;
-                let mut lent = [LENT, LENT_TO_ACT].into_iter();
+                let mut lent = BEFORE.into_iter();
                 match lent.find(|lent| !fits && of.starts_with(lent)) {
                     Some(lent) if lent.len() < cells => {
                         out.push_str(of);
                         // From the space before the name on.
                         start += lent.len();
                     }
-                    Some(lent) => out.push_str(lent.trim_end()),
+                    Some(lent) => {
+                        // With no room for both, that it is lent, and not how it is folded.
+                        let both = lent.trim_end();
+                        let first = both.split("  ").next().unwrap_or(both);
+                        out.push_str(if both.len() <= cells { both } else { first });
+                    }
                     None => {
                         out.push_str(what);
                         out.push_str("  ");

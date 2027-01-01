@@ -28,7 +28,7 @@ use oso_device::message::{Button, Finger, Point, Typed};
 
 use super::curl::{Curls, Failure, Running};
 use super::found::Found;
-use super::wire::{self, framed};
+use super::wire::{self, Part, framed};
 
 /// How long a call has to fail before it counts as taken.
 const TAKEN: Duration = Duration::from_millis(200);
@@ -54,7 +54,8 @@ const MOST_WAIT: usize = 256;
 
 /// What the thread is told.
 enum What {
-    Finger(Finger, Point),
+    /// At a point of the whole screen, or of the part that a folded device shows.
+    Finger(Finger, Point, Option<Part>),
     Press(Button),
     Key(Typed),
     /// Whether the last finger's up, or press, went on.
@@ -131,11 +132,11 @@ impl Hands {
         *self.takes.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// `at` is a point of the screen as it is not turned.
-    pub(super) fn touch(&self, finger: Finger, at: Point) {
+    /// `at` is a point of the screen as it is not turned, or of this `part` of it while the device is folded.
+    pub(super) fn touch(&self, finger: Finger, at: Point, part: Option<Part>) {
         let many = self.waiting.load(Ordering::Relaxed) >= MOST_WAIT;
         if !(many && finger == Finger::Moves) {
-            self.tell(What::Finger(finger, at));
+            self.tell(What::Finger(finger, at, part));
         }
     }
 
@@ -185,7 +186,7 @@ struct Hand {
     from: Receiver<What>,
     waiting: Arc<AtomicUsize>,
     takes: Arc<Mutex<Option<bool>>>,
-    /// The screen's own size, once it is known.
+    /// The size of the whole screen, of an open device, once it is known.
     screen: Option<(u32, u32)>,
     /// Where the finger is, while it is down.
     finger: Option<(u32, u32)>,
@@ -223,12 +224,17 @@ impl Hand {
         }
     }
 
-    /// Asks once for the size of the screen.
+    /// Asks once for the size of the screen. While the device is folded its picture does not say that of the whole,
+    /// so what the emulator says of its hardware does, or else nothing is touched until it is open.
     fn knows_the_screen(&mut self) -> Result<(), Failure> {
         if self.screen.is_none() {
             let answer = (self.curls).call_for(&self.found, "getScreenshot", &[], wire::MAX_PNG)?;
             // There is no picture while its display is off.
-            self.screen = Some(wire::screen(&answer).ok_or(Failure::Wrong)?);
+            let mut screen = wire::screen(&answer);
+            if wire::is_folded(&answer) {
+                screen = wire::whole_screen(&self.curls.call(&self.found, "getStatus", &[])?);
+            }
+            self.screen = Some(screen.ok_or(Failure::Wrong)?);
         }
         Ok(())
     }
@@ -287,7 +293,7 @@ impl Hand {
                 Err(RecvTimeoutError::Disconnected) => return Over::Left,
             };
             let is_key = matches!(what, What::Key(_));
-            let ends = matches!(what, What::Finger(Finger::Up, _) | What::Press(_));
+            let ends = matches!(what, What::Finger(Finger::Up, ..) | What::Press(_));
             let messages = match self.hears(what) {
                 Heard::Says(messages) => messages,
                 Heard::Nothing => continue,
@@ -319,8 +325,8 @@ impl Hand {
             }
         }
         match what {
-            What::Finger(finger, at) => {
-                let at = self.on_screen(at);
+            What::Finger(finger, at, part) => {
+                let at = self.on_screen(at, part);
                 match (finger, self.finger) {
                     (Finger::Down, _) | (Finger::Moves, Some(_)) => self.finger = Some(at),
                     (Finger::Up, Some(_)) => self.finger = None,
@@ -372,14 +378,29 @@ impl Hand {
         }
     }
 
-    /// `at` in the screen's own pixels.
-    fn on_screen(&self, at: Point) -> (u32, u32) {
-        let (width, height) = self.screen.unwrap_or((1, 1));
+    /// `at` as the emulator takes it: in the pixels of the whole screen, of which a folded device shows this `part`.
+    /// One that does not fit in there is the outer screen of a Pixel Fold. The protocol says that a place counts in
+    /// its own pixels, but a trial showed that the emulator measures it by the whole screen's too.
+    fn on_screen(&self, at: Point, part: Option<Part>) -> (u32, u32) {
+        let whole = self.screen.unwrap_or((1, 1));
+        let inside = |part: &Part| {
+            let end = |at: u32, size: u32| u64::from(at) + u64::from(size);
+            end(part.at.0, part.size.0) <= whole.0.into()
+                && end(part.at.1, part.size.1) <= whole.1.into()
+        };
+        let part = part.filter(inside).unwrap_or(Part {
+            at: (0, 0),
+            size: whole,
+        });
+        let (width, height) = part.size;
         let along = |part: u16, side: u32| {
             let along = u64::from(part) * u64::from(side - 1) / u64::from(u16::MAX);
             u32::try_from(along).unwrap_or(0)
         };
-        (along(at.x, width), along(at.y, height))
+        (
+            part.at.0 + along(at.x, width),
+            part.at.1 + along(at.y, height),
+        )
     }
 
     fn says(&self, takes: bool) {

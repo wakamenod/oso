@@ -21,7 +21,7 @@ use super::emulator::{Began, Emulators};
 use super::live::{Blind, Came, Sight};
 use super::simctl::{Failed, Handle, Kind, Simctl};
 use super::stills::Stills;
-use super::which::{AvdId, Device, DeviceId, Power, Udid, Way};
+use super::which::{AvdId, Device, DeviceId, Folded, Power, Udid, Way};
 use crate::channel::Reply;
 use crate::saver::save_new;
 
@@ -42,6 +42,12 @@ pub(super) enum Job {
     /// With the process of an emulator that oso, or one before it, started.
     ShutDown(DeviceId, Option<Carried>),
     Turn(DeviceId, Way),
+    /// Close it if it is open, or open it, or set it `half` open. `sdk` is the setting that names the Android SDK.
+    Fold {
+        id: DeviceId,
+        half: bool,
+        sdk: Option<String>,
+    },
     /// Put the text on its pasteboard.
     Paste(DeviceId, Pasted),
 }
@@ -116,6 +122,8 @@ pub(in crate::app) enum Told {
     Down(DeviceId, Result<(), String>),
     /// It is turned, or why not.
     Turned(DeviceId, Result<(), String>),
+    /// How it is folded now, none if it does not fold, or why it was not.
+    Folded(DeviceId, Result<Option<Folded>, String>),
     /// A text is on its pasteboard, or why not, in oso's words alone.
     Pasted(DeviceId, Result<(), &'static str>),
     /// What came of the device's live picture of this run, which the frames' thread tells.
@@ -320,6 +328,16 @@ impl Serving {
                     DeviceId::Emulator(avd) => self.emulators.calls.turn(avd, &handle),
                 };
                 Told::Turned(id, turned)
+            }
+            Job::Fold { id, half, sdk } => {
+                let folded = match &id {
+                    // No iPhone or iPad folds.
+                    DeviceId::Simulator(_) => Ok(None),
+                    DeviceId::Emulator(avd) => {
+                        (self.emulators).fold(avd, half, sdk.as_deref(), &handle)
+                    }
+                };
+                Told::Folded(id, folded)
             }
             Job::Paste(id, Pasted(text)) => {
                 let copied = match &id {

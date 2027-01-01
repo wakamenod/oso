@@ -5,6 +5,8 @@
 //! - The pane goes by [`DeviceId`] alone. Only who starts, lists or carries a device asks for its
 //!   kind, with no arm for the rest: another kind does not build until each has its answer.
 
+use oso_core::editor::DeviceFolded;
+
 /// Which device it is.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub(in crate::app) enum DeviceId {
@@ -94,6 +96,25 @@ pub(super) enum Way {
     Upright,
     /// Turned a quarter, with its top to the left.
     Sideways,
+}
+
+/// How far a device that folds is open.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::app) enum Folded {
+    Closed,
+    Half,
+    Open,
+}
+
+impl Folded {
+    /// As the header says it.
+    pub(super) fn said(self) -> Option<DeviceFolded> {
+        match self {
+            Self::Closed => Some(DeviceFolded::Closed),
+            Self::Half => Some(DeviceFolded::Half),
+            Self::Open => None,
+        }
+    }
 }
 
 #[cfg(test)]

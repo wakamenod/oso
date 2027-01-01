@@ -37,6 +37,7 @@ mod carried;
 mod choose;
 mod emulator;
 mod fit;
+mod fold;
 mod frames;
 mod hands;
 mod hints;
@@ -175,6 +176,7 @@ impl App {
                 DeviceRequest::Back(buffer) => self.press_device(buffer, Button::Back),
                 DeviceRequest::Recents(buffer) => self.press_device(buffer, Button::Recents),
                 DeviceRequest::Rotate(buffer) => self.turn_device(buffer),
+                DeviceRequest::Fold { buffer, half } => self.fold_device(buffer, half),
                 DeviceRequest::HandOver(buffer) => self.hand_keys_over(buffer),
                 DeviceRequest::Hints(buffer) => self.start_device_hints(buffer),
                 DeviceRequest::Lend(buffer) => self.lend_device(buffer),
@@ -297,7 +299,13 @@ impl App {
             if new_note {
                 self.editor.set_mode_note(shown.buffer, note);
             }
-            changed |= new_text || new_note;
+            // One that is off says nothing, and comes up open.
+            let folded = match shown.state {
+                State::On(_) => shown.fold.said(),
+                _ => None,
+            };
+            let refolded = self.editor.set_device_folded(shown.buffer, folded);
+            changed |= new_text || new_note || refolded;
         }
         self.editor.set_devices_turned_on(self.devices.turned_on());
         if changed {
@@ -472,6 +480,7 @@ impl App {
             Told::Down(id, down) => self.device_down(&id, down),
             Told::Pasted(id, copied) => self.device_pasted(&id, copied),
             Told::Turned(id, turned) => self.device_turned(&id, turned, now),
+            Told::Folded(id, folded) => self.device_folded(&id, folded, now),
         }
         self.sync_devices();
         self.request_redraw();

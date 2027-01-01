@@ -1352,6 +1352,10 @@ features beyond the browser (T11).
   a restart it counts as oso's own only if a process with its number began when it did.
   **What is left:** a program that has the port already keeps it. The emulator then listens elsewhere or not at all; the
   helper calls nobody, and the pane says that oso cannot reach it.
+  **Folding** (step 10, `device-fold`, `Reach::Person`) is a run of the helper, `emulator fold ID`, with the angles that the device's own
+  settings name, each a plain number up to 360. It sets the hinge of the device's body, as a turn sets its angle. Neither oso nor,
+  by Google's source, the emulator runs `adb` for it. To know whether Android would follow, oso reads two small files at each fold: the
+  device's settings, and the list of features of its image, whose path in those settings is followed only inside the SDK. No agent can fold.
 - **Touching a device** (ADR 0357, step 3): the person's mouse, wheel and two commands (`Reach::Person`) reach
   a live device through the helper's channel, as a point of its screen or one of two buttons. Only a device
   whose window shows it live is touched, and nothing is touched while oso has not the focus or a prompt is

@@ -1,6 +1,6 @@
 # 0380. An Android emulator in the device pane
 
-- Status: Accepted (the author, 2026-12-30). Steps 1 to 7 are built. Steps 8 and 9 are closed and not built (the author, 2027-01-01)
+- Status: Accepted (the author, 2026-12-30). Steps 1 to 7 and 10 are built. Steps 8 and 9 are closed and not built (the author, 2027-01-01)
 - Date: 2026-12-30
 
 ## Context
@@ -63,7 +63,14 @@ The author chose, on 2027-01-01:
   gets no names, no tap and no typing there.
 - An agent's ask may have the SDK's emulator list the devices' names before the person's yes, each time.
 
-**Still open:** how a foldable's frame looks. The author sees pictures of that before the step that draws it.
+The author chose, on 2027-01-01, for foldables (step 10), from pictures of three frames:
+
+- A foldable's frame is its shape alone: a phone's while it is closed, a tablet's while it is open. Nothing marks where it folds, and nothing
+  is drawn over its picture. The header says `closed` and `half open`.
+- `z` closes it if it is open or half open, and else opens it. `C-u z` sets it half open.
+- Only devices of the Pixel Fold's kind fold. On any other foldable oso says why not. A trial had shown that Android does not follow
+  a fold of those: an app kept the layout of the open screen, and the closed picture was the left half of it.
+- As a Pixel Fold closes, Android shows its lock screen with "Swipe up to continue". That stays as it is: oso makes no touch of its own.
 
 ### The whole
 
@@ -159,7 +166,29 @@ This is the one exception to "No port" of ADR 0357. ADR 0010 stays as it is: oso
 - **If a paste fails half way,** the text is kept nowhere on the Mac: the run ends, and its memory with it. No file, argument or log
   has any of it, and what oso says is one of its own sentences. Whether the device has the text then is not known. Control-V is not pressed.
 - **oso says** `Sent to Pixel 9`, as it cannot know whether a field took it.
-- **`device-fold`** opens and closes a foldable device (step 10).
+- **`device-fold`** (`z`, `Person`) closes a foldable device, and opens one that is closed; with a prefix argument it stands half open.
+  - **Which device folds** its own settings say: one hinge, and the angles of its postures. Closed is the smallest angle, open the largest,
+    half open the middle. oso reads them at each fold. On any other device it says `Pixel 9 does not fold`.
+  - **Whether Android follows** oso decides as the emulator does by Google's source: the name of the device's kind
+    (`hw.device.name`) has `fold` in it, in small letters, and `advancedFeatures.ini` of its image has `SupportPixelFold = on`. oso
+    reads that file at each fold, in the SDK it uses now, and nothing outside that SDK. If it is not there, or says something else,
+    oso folds nothing and says that the emulator tells its Android of it only from a window of its own. For an emulator that was
+    started from another SDK the answer may be wrong, if both have an image at the same place with different features.
+  - **The helper** reads the hinge's angle and sets the first of the two, closed and then open, that the hinge is not near. So one that is
+    half open closes, and one that was folded elsewhere closes and opens as one sees it.
+  - **The picture** of a closed Pixel Fold is that of its outer screen, a whole screen of its own. Trials with the emulator 37.3.10 and an
+    image of Android 16 with Google APIs showed that Android and an open app lay themselves out for it. Of the kind only the Pixel Fold
+    itself was tried. oso asks for a picture afresh after a fold, as after a turn.
+  - **The finger on the outer screen** goes as a share of the inner screen's pixels. The emulator's own protocol says otherwise, but a trial
+    showed that it measures a place so. The helper knows the inner screen's size from a picture of the open device, or else from what
+    the emulator lists of its hardware. If it knows it from neither, a closed device takes no touch until it is open. Any other
+    foldable that was closed elsewhere shows a part of its one screen, and there the finger's place is in that part.
+  - **The header's word** stands before the device's name, behind `lent`, where the cut of a long name does not reach it; a header
+    with no room for both says `lent`. It is what oso's own fold came to. Nothing tells oso of another, so the word goes once the
+    picture has another shape by itself. After a restart there is none until the next fold.
+  - **Neither oso nor the emulator runs `adb` for it.** By Google's source Android learns of it from the hinge's sensor. Any other
+    foldable's Android is told by `wm folded-area` and a closed lid, which only the emulator's program with a window sends at a
+    fold. oso starts the one without.
 
 ### With `flutter run`
 

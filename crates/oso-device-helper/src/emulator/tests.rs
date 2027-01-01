@@ -3,6 +3,7 @@
 //! Must not depend on: an emulator, the real curl or `lsof`, or the person's folders.
 
 use std::fs;
+use std::io::Write;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};

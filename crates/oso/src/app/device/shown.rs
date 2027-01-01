@@ -15,6 +15,7 @@ use oso_render::LiveImage;
 
 use super::emulator::{NO_WAY_IN, still_runs};
 use super::fit::Fit;
+use super::fold::Fold;
 use super::live::{End, Ended, reason};
 use super::picture::Picture;
 use super::simctl::Handle;
@@ -78,6 +79,7 @@ pub(super) struct Shown {
     held: Option<Way>,
     /// The size its live picture was asked for in, if that can come in others.
     pub(super) fit: Fit,
+    pub(super) fold: Fold,
 }
 
 /// How its live picture does (ADR 0357, step 2).
@@ -120,6 +122,7 @@ impl Shown {
             hands: None,
             held: None,
             fit: Fit::default(),
+            fold: Fold::default(),
         }
     }
 
@@ -171,7 +174,7 @@ impl Shown {
         self.becomes(State::Booting(now));
         self.ask_again();
         self.boot = Some(handle);
-        self.again = false;
+        (self.again, self.fold) = (false, Fold::default());
     }
 
     /// The wait for its boot ended: with it on, with it still turning on, or with why it did not.
@@ -330,6 +333,7 @@ impl Shown {
         if self.watch != Watch::Runs(run) || !self.may_be_on() {
             return None;
         }
+        self.fold.seen(size, Instant::now());
         // No still is newer: what there is of the last one goes.
         self.picture = Picture {
             size: Some(size),

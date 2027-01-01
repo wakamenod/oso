@@ -2,6 +2,7 @@
 //!
 //! Must not depend on: an emulator, or the real curl and `lsof`.
 
+use super::super::short::*;
 use super::*;
 
 const TIMES: Times = Times {
@@ -66,6 +67,54 @@ fn a_turn_whose_reading_fails_sets_nothing_and_one_that_never_arrives_takes_too_
     curl.answers(&[&wire::angles_set([0.0; 3])]);
     assert_eq!(turns(), TOO_LONG);
     assert!(curl.has("set"));
+}
+
+#[test]
+fn a_fold_closes_the_device_unless_it_is_closed_and_says_which_once_it_is_there() {
+    let does = "case $(cat \"$at/config\") in *setPhysicalModel*)
+        cp \"$at/asked\" \"$at/set\"; printf '\\0\\0\\0\\0\\0'; printf 0 >&2; exit;; esac
+        [ -e \"$at/set\" ] && { cat \"$at/set\"; printf 0 >&2; exit; }
+        cat \"$at/answer\"; printf 0 >&2";
+    for (n, (from, angles, to, which)) in [
+        (180.0, vec![0, 180], 0.0, "0\n"),
+        // Half open, as far from the one as from the other.
+        (90.0, vec![0, 180], 0.0, "0\n"),
+        (31.0, vec![0, 180], 0.0, "0\n"),
+        (0.0, vec![0, 180], 180.0, "1\n"),
+        (20.0, vec![0, 180], 180.0, "1\n"),
+        (180.0, vec![90], 90.0, "0\n"),
+        (90.0, vec![90], 90.0, "0\n"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let curl = StandIn::new(&format!("fold-{n}"), does);
+        curl.answers(&[&wire::hinge_set(from)]);
+        let mut out = Vec::new();
+        let code = fold(&|| Some(found()), &curl.curls(), TIMES, (angles, &mut out));
+        assert_eq!((code, out), (DONE, which.as_bytes().to_vec()));
+        assert_eq!(curl.bytes("set"), framed(&wire::hinge_set(to)));
+    }
+    let curl = StandIn::new("fold-none", does);
+    let folds = |find: Find<'_>, angles| fold(find, &curl.curls(), TIMES, (angles, Vec::new()));
+    assert_eq!(folds(&|| None, vec![0]), NOT_THERE);
+    // A device with no hinge may say nothing of one. Nothing is set then.
+    curl.answers(&[&[]]);
+    assert_eq!(folds(&|| Some(found()), vec![0, 180]), NOT_TAKEN);
+    curl.answers(&[&wire::hinge_set(0.0)]);
+    assert_eq!(folds(&|| Some(found()), Vec::new()), NOT_TAKEN);
+    assert!(!curl.has("set"));
+}
+
+#[test]
+fn only_plain_angles_are_taken() {
+    let curl = StandIn::new("fold-args", "exit 7");
+    for angles in [&["-1"][..], &["361"], &["0", "1e2"], &["0", ""], &["0180"]] {
+        let args = [&["fold", "Pixel_9"], angles].concat();
+        let io = (&[][..], Vec::new());
+        let code = short_run(&args, &curl.0, &curl.curls(), TIMES, io);
+        assert_eq!(code, NOT_ASKED, "{angles:?}");
+    }
 }
 
 #[test]
