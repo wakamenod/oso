@@ -46,6 +46,20 @@ pub enum Token {
     Verbatim,
     /// What a command names: a label, a source, a file, a package, an address.
     Key,
+    /// A `{` or a `}` of the text, but for those around what is given as a piece.
+    Open,
+    Close,
+}
+
+/// The most environments a document defines that are known: a further one is read as text.
+const MAX_DEFINED: usize = 32;
+
+/// What an environment takes what it holds for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Takes {
+    Text,
+    Math,
+    AsItStands,
 }
 
 /// What math ends with.
@@ -64,8 +78,8 @@ enum Inside {
     #[default]
     Text,
     Math(Math),
-    /// An environment of text as it stands, by its place among those known, and whether its name has a `*`.
-    Verbatim(u8, bool),
+    /// An environment of text as it stands, by the hash of its name.
+    Verbatim(u64),
 }
 
 /// What a line leaves for the next: the start of a text's is the default.
@@ -78,6 +92,8 @@ pub struct State {
     boxed: u8,
     /// How many braces of a section's title are open.
     title: u8,
+    /// The environments of text as it stands that the document defined, by the hashes of their names; 0 is none.
+    defined: [u64; MAX_DEFINED],
     /// Between `\ExplSyntaxOn` and `\ExplSyntaxOff`, where `_` and `:` are letters.
     expl: bool,
 }
@@ -88,4 +104,31 @@ impl State {
     pub fn read(&mut self, line: &str, piece: impl FnMut(Range<usize>, Token)) {
         Reader::new(self, line, piece).line();
     }
+
+    /// Takes what the document defined up to `before`.
+    pub(crate) fn knows(&mut self, before: &Self) {
+        self.defined = before.defined;
+    }
+
+    /// What the environment `name` takes what it holds for, as far as the text before says.
+    pub(crate) fn takes(&self, name: &str) -> Takes {
+        reader::takes(self, name.as_bytes())
+    }
+
+    pub(crate) fn is_as_it_stands(&self) -> bool {
+        matches!(self.inside, Inside::Verbatim(_))
+    }
+
+    /// Whether it is in math that stands on lines of its own, and not in a paragraph's.
+    pub(crate) fn is_in_displayed_math(&self) -> bool {
+        matches!(
+            self.inside,
+            Inside::Math(Math::Dollars | Math::Bracket | Math::Environment)
+        )
+    }
+}
+
+/// Whether `text`, a line from column 0 on, starts a section: `\section{`.
+pub(crate) fn starts_section(text: &[u8]) -> bool {
+    reader::starts_section(text)
 }

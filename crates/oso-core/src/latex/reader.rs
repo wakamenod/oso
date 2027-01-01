@@ -7,9 +7,10 @@
 //! - Each step passes at least a byte. An argument is looked for to its end on the line, and no farther than
 //!   [`MAX_ARGUMENT`], so that a line of commands whose arguments never end costs its length.
 
+use std::hash::{DefaultHasher, Hasher as _};
 use std::ops::Range;
 
-use super::{Inside, Math, State, Token};
+use super::{Inside, Math, State, Takes, Token};
 
 /// The sectioning commands, the widest first.
 pub(super) const SECTIONS: [&[u8]; 7] = [
@@ -36,13 +37,29 @@ const MATH: [&[u8]; 9] = [
 ];
 
 /// The environments whose text is taken as it stands; each may have a `*`.
-const VERBATIM: [&[u8]; 6] = [
+const VERBATIM: [&[u8]; 12] = [
     b"verbatim",
     b"Verbatim",
+    b"BVerbatim",
+    b"LVerbatim",
+    b"alltt",
+    b"semiverbatim",
     b"lstlisting",
     b"minted",
+    b"tcblisting",
+    b"Highlighting",
     b"comment",
     b"filecontents",
+];
+
+/// The commands that define such an environment, by the name in their first argument.
+const DEFINING_VERBATIM: [&[u8]; 6] = [
+    b"lstnewenvironment",
+    b"DefineVerbatimEnvironment",
+    b"RecustomVerbatimEnvironment",
+    b"newtcblisting",
+    b"NewTCBListing",
+    b"newminted",
 ];
 
 /// The commands whose argument in math is text.
@@ -116,6 +133,34 @@ fn among(names: &[&[u8]], name: &[u8]) -> Option<(u8, bool)> {
     Some((u8::try_from(at).ok()?, star))
 }
 
+/// The hash of an environment's name, never 0.
+fn hash(name: &[u8]) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    hasher.write(name);
+    hasher.finish().max(1)
+}
+
+/// As [`State::takes`].
+pub(super) fn takes(state: &State, name: &[u8]) -> Takes {
+    if among(&VERBATIM, name).is_some() || state.defined.contains(&hash(name)) {
+        Takes::AsItStands
+    } else if among(&MATH, name).is_some() {
+        Takes::Math
+    } else {
+        Takes::Text
+    }
+}
+
+/// As [`super::starts_section`].
+pub(super) fn starts_section(text: &[u8]) -> bool {
+    let Some(command) = text.strip_prefix(b"\\") else {
+        return false;
+    };
+    let (name, after) = command.split_at(run(command, |byte| byte.is_ascii_alphabetic()));
+    let after = after.strip_prefix(b"*").unwrap_or(after);
+    SECTIONS.contains(&name) && matches!(after.first(), Some(b'{' | b'['))
+}
+
 impl<'a, F: FnMut(Range<usize>, Token)> Reader<'a, F> {
     pub(super) fn new(state: &'a mut State, line: &'a str, piece: F) -> Self {
         let line = line.as_bytes();
@@ -143,7 +188,7 @@ impl<'a, F: FnMut(Range<usize>, Token)> Reader<'a, F> {
         }
         while self.at < self.line.len() {
             match self.state.inside {
-                Inside::Verbatim(name, star) => self.verbatim(name, star),
+                Inside::Verbatim(name) => self.verbatim(name),
                 _ => self.step(),
             }
         }
@@ -154,7 +199,7 @@ impl<'a, F: FnMut(Range<usize>, Token)> Reader<'a, F> {
         let state = &mut *self.state;
         if !matches!(
             state.inside,
-            Inside::Verbatim(..) | Inside::Math(Math::Environment)
+            Inside::Verbatim(_) | Inside::Math(Math::Environment)
         ) {
             state.inside = Inside::Text;
         }
@@ -210,13 +255,14 @@ impl<'a, F: FnMut(Range<usize>, Token)> Reader<'a, F> {
     }
 
     /// The text of an environment that takes it as it stands, to its `\end{…}`.
-    fn verbatim(&mut self, name: u8, star: bool) {
+    fn verbatim(&mut self, name: u64) {
         let rest = self.rest();
-        let name = VERBATIM[usize::from(name)];
         let ends = |at: &usize| {
-            (rest[*at..].strip_prefix(b"\\end{"))
-                .and_then(|after| after.strip_prefix(name))
-                .is_some_and(|after| after.starts_with(if star { b"*}" } else { b"}" }))
+            (rest[*at..].strip_prefix(b"\\end{")).is_some_and(|after| {
+                let after = &after[..after.len().min(MAX_ARGUMENT)];
+                let close = after.iter().position(|&byte| byte == b'}');
+                close.is_some_and(|close| hash(&after[..close]) == name)
+            })
         };
         match (0..rest.len()).find(ends) {
             Some(at) => {
@@ -280,7 +326,15 @@ impl<'a, F: FnMut(Range<usize>, Token)> Reader<'a, F> {
                     None => {}
                 }
             }
-            self.text(1);
+            self.plain_brace(by);
+        }
+    }
+
+    fn plain_brace(&mut self, by: i8) {
+        if self.in_math() {
+            self.give(1, Token::Math);
+        } else {
+            self.give(1, if by > 0 { Token::Open } else { Token::Close });
         }
     }
 
@@ -326,6 +380,10 @@ impl<'a, F: FnMut(Range<usize>, Token)> Reader<'a, F> {
             b"ExplSyntaxOn" | b"ExplSyntaxOff" => {
                 self.state.expl = name.ends_with(b"On");
                 self.give(1 + len, Token::Command);
+            }
+            _ if DEFINING_VERBATIM.contains(&name) => {
+                self.give(1 + len, Token::Command);
+                self.defines_verbatim(name == b"newminted");
             }
             _ if BOXES.contains(&name) && self.in_math() && after.first() == Some(&b'{') => {
                 self.give(1 + len, Token::Command);
@@ -390,11 +448,40 @@ impl<'a, F: FnMut(Range<usize>, Token)> Reader<'a, F> {
             if among(&MATH, name).is_some() && state.inside == Inside::Math(Math::Environment) {
                 (state.inside, state.boxed) = (Inside::Text, 0);
             }
-        } else if let Some((name, star)) = among(&VERBATIM, name) {
-            state.inside = Inside::Verbatim(name, star);
-        } else if state.inside == Inside::Text && among(&MATH, name).is_some() {
-            state.inside = Inside::Math(Math::Environment);
+        } else {
+            match takes(state, name) {
+                Takes::AsItStands => state.inside = Inside::Verbatim(hash(name)),
+                Takes::Math if state.inside == Inside::Text => {
+                    state.inside = Inside::Math(Math::Environment);
+                }
+                Takes::Math | Takes::Text => {}
+            }
         }
+    }
+
+    /// The environment that the command just read defines: `{name}`, or for minted `[name]`, or `{lang}` for `langcode`.
+    fn defines_verbatim(&mut self, minted: bool) {
+        let named = if minted { self.group(0, true) } else { None };
+        let square = named.is_some();
+        if !minted {
+            self.options();
+        }
+        let Some(len) = named.or_else(|| self.group(0, false)) else {
+            return;
+        };
+        let name = &self.rest()[1..len - 1];
+        let hash = if minted && !square {
+            hash(&[name, b"code"].concat())
+        } else {
+            hash(name)
+        };
+        let defined = &mut self.state.defined;
+        if let Some(free) = (defined.iter()).position(|&one| one == hash || one == 0) {
+            defined[free] = hash;
+        }
+        self.at += 1;
+        self.give(len - 2, Token::Environment);
+        self.at += 1;
     }
 
     /// Passes blanks and the `[…]` after a command.

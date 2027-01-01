@@ -80,7 +80,7 @@ fn class(token: Token) -> Option<Highlight> {
         Token::Math => Highlight::Constant,
         Token::Verbatim => Highlight::String,
         Token::Key => Highlight::Link,
-        Token::TitleStart | Token::TitleEnd => return None,
+        Token::TitleStart | Token::TitleEnd | Token::Open | Token::Close => return None,
     })
 }
 

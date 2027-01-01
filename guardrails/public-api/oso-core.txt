@@ -9244,6 +9244,7 @@ pub fn oso_core::indent::javascript(&oso_core::rope::Rope, oso_core::indent::Set
 pub fn oso_core::indent::json(&oso_core::rope::Rope, oso_core::indent::Settings, &[oso_core::indent::Line], &mut oso_core::indent::Budget) -> alloc::vec::Vec<oso_core::indent::Answer>
 pub fn oso_core::indent::just(&oso_core::rope::Rope, oso_core::indent::Settings, &[oso_core::indent::Line], &mut oso_core::indent::Budget) -> alloc::vec::Vec<oso_core::indent::Answer>
 pub fn oso_core::indent::kotlin(&oso_core::rope::Rope, oso_core::indent::Settings, &[oso_core::indent::Line], &mut oso_core::indent::Budget) -> alloc::vec::Vec<oso_core::indent::Answer>
+pub fn oso_core::indent::latex(&oso_core::rope::Rope, oso_core::indent::Settings, &[oso_core::indent::Line], &mut oso_core::indent::Budget) -> alloc::vec::Vec<oso_core::indent::Answer>
 pub fn oso_core::indent::literate(&oso_core::rope::Rope, oso_core::indent::Settings, &[oso_core::indent::Line], &mut oso_core::indent::Budget) -> alloc::vec::Vec<oso_core::indent::Answer>
 pub fn oso_core::indent::markdown(&oso_core::rope::Rope, oso_core::indent::Settings, &[oso_core::indent::Line], &mut oso_core::indent::Budget) -> alloc::vec::Vec<oso_core::indent::Answer>
 pub fn oso_core::indent::markdown_stops(&oso_core::rope::Rope, oso_core::indent::Settings, usize, &mut oso_core::indent::Budget) -> alloc::vec::Vec<usize>
@@ -9711,12 +9712,14 @@ pub fn oso_core::kill::kill_ranges(impl core::iter::traits::collect::IntoIterato
 pub mod oso_core::latex
 pub enum oso_core::latex::Token
 pub oso_core::latex::Token::Begin
+pub oso_core::latex::Token::Close
 pub oso_core::latex::Token::Command
 pub oso_core::latex::Token::Comment
 pub oso_core::latex::Token::End
 pub oso_core::latex::Token::Environment
 pub oso_core::latex::Token::Key
 pub oso_core::latex::Token::Math
+pub oso_core::latex::Token::Open
 pub oso_core::latex::Token::Section(u8)
 pub oso_core::latex::Token::Title
 pub oso_core::latex::Token::TitleEnd

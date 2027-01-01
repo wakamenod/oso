@@ -15,7 +15,7 @@ use super::leads::{Lead, is_right, leads_of, push_lead, read_cost};
 use super::makefile::{keeps_recipe_tabs, recipe_columns};
 use super::region::{MAX_CHANGED_LINES, REGION_INSERT, REGION_LIMIT};
 use super::{Rules, reindenting};
-use crate::buffer::{BufferId, Replacement};
+use crate::buffer::{Buffer, BufferId, Mode, Replacement};
 use crate::editor::trim::UndoMark;
 use crate::editor::{Editor, IndentOnSave};
 use crate::indent::{Answer, Budget, LINE_LOOKBACK, Line, Settings};
@@ -40,6 +40,9 @@ impl Editor {
     pub(in crate::editor) fn reindent_for_save(&mut self, id: BufferId) -> Option<UndoMark> {
         let buffer = self.buffer(id)?;
         if buffer.read_only().is_some() {
+            return None;
+        }
+        if is_laid_out_by_hand(buffer) {
             return None;
         }
         let recipes = keeps_recipe_tabs(buffer);
@@ -119,6 +122,16 @@ impl Editor {
             .collect();
         self.apply_edits(id, &edits).ok().map(|()| before)
     }
+}
+
+/// Whether `buffer` is a LaTeX package or class, by its file's name: program code that its authors lay out by hand, whose
+/// lines a save would move by the most (the author, 2027-01-01, ADR 0389). `TAB` and `RET` indent it all the same.
+fn is_laid_out_by_hand(buffer: &Buffer) -> bool {
+    let extension = buffer.path().and_then(|path| path.extension());
+    buffer.mode() == Mode::Latex
+        && extension.is_some_and(|extension| {
+            extension.eq_ignore_ascii_case("sty") || extension.eq_ignore_ascii_case("cls")
+        })
 }
 
 /// The column each of `leads` goes to by `rules`, or for a Makefile, which has none, by its

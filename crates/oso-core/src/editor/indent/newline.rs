@@ -426,6 +426,8 @@ pub(super) fn spots(rope: &Rope, cursors: &[usize], mode: Mode) -> Vec<Break> {
             | Mode::Opam
             | Mode::Just => pair(&brackets),
             Mode::Bash => pair(&[(b'{', b'}'), (b'(', b')')]),
+            // `(` means nothing in TeX (ADR 0389).
+            Mode::Latex => pair(&[(b'{', b'}'), (b'[', b']')]),
             Mode::JavaScript | Mode::Tsx | Mode::Vue => {
                 pair(&brackets) || tag_pair(rope, start, range.clone(), false)
             }
