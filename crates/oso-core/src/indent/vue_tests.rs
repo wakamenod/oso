@@ -179,6 +179,39 @@ fn past_the_lookback_a_part_starts_at_the_edge() {
     }
 }
 
+/// `text` as a save leaves it.
+fn reindent(text: &str) -> String {
+    let rope = Rope::from(text);
+    let rows: Vec<_> = (0..rope.line_count()).map(Line::Row).collect();
+    let answers = vue(&rope, two(), &rows, &mut Budget::new());
+    let lines = text.split('\n').zip(answers);
+    let lines = lines.map(|(line, answer)| match answer {
+        Answer::Column(column) if !line.trim().is_empty() => " ".repeat(column) + line.trim_start(),
+        _ => line.to_owned(),
+    });
+    lines.collect::<Vec<_>>().join("\n")
+}
+
+/// A style in SCSS goes by SCSS's rules (ADR 0386), and what follows it by HTML's.
+#[test]
+fn a_style_in_scss_follows_its_own_rules() {
+    let text = "<style\n  scoped\n  lang=\"scss\"\n>\n// It's { one\n$a: (\n  b: 1,\n  c:\n    2,\n);\n.d {\n  e: f\n    g;\n  &:hover,\n  .h-#{$i} {\n    @include j;\n  }\n  /* k\n   * l */\n}\n</style>\n<template>\n  <p>\n    m\n  </p>\n</template>\n<style>\n.n {\n  o: p;\n}\n</style>\n";
+    assert_eq!(reindent(text), text);
+    let flat: Vec<_> = text.split('\n').map(str::trim_start).collect();
+    // What goes on in a comment or a tag keeps less.
+    let flat = flat.join("\n").replace("\n* l */", "\n * l */");
+    assert_eq!(reindent(&flat), text);
+    // The style's end ends all that is open in it, and one that starts on its tag's line goes by CSS's.
+    for open in [".a {\n  b: \"c", "/* d", "$e: (", "#{"] {
+        let text =
+            format!("<style lang=\"scss\">\n{open}\n</style>\n<template>\n  f\n</template>\n");
+        assert_eq!(reindent(&text), text, "{open}");
+    }
+    let text = "<style lang=\"scss\">.a {\n    b: c;\n  }\n  $d: (\n    e: 1,\n  );\n</style>\n";
+    let once = reindent(text);
+    assert_eq!(reindent(&once), once);
+}
+
 /// Strings and comments in the template's code, and a start tag over several lines.
 #[test]
 fn what_a_line_starts_inside_is_kept_and_a_lang_on_its_own_line_counts() {
@@ -217,7 +250,10 @@ fn crafted_lines_cost_their_length() {
     }
 }
 
-const PIECES: [&str; 26] = [
+const PIECES: [&str; 29] = [
+    "<style lang=\"scss\">\n",
+    "</style>\n",
+    "#{",
     "\n",
     "\n",
     "<template>\n",

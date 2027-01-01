@@ -108,7 +108,10 @@ fn unindented(text: &str) -> Vec<&str> {
         .collect()
 }
 
-const PIECES: [&str; 46] = [
+const PIECES: [&str; 49] = [
+    "<style lang=\"scss\">",
+    "\n</style>\n",
+    "#{",
     "\n",
     "\n",
     "\n",

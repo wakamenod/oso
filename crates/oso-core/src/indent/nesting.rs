@@ -28,6 +28,7 @@ mod vue;
 
 use std::marker::PhantomData;
 
+use super::braces::{Rules, Scss};
 use super::pass::{Head, Lexer, starts_with_word};
 use super::{Answer, Settings};
 pub(super) use blade::{Mark, Opener};
@@ -187,6 +188,8 @@ pub(super) struct Nesting<F> {
     no_regex: bool,
     /// What a Vue component's start tag at hand says.
     tag: vue::StartTag,
+    /// The rules of the Vue component's style at hand, if it is in SCSS.
+    scss: Option<Box<Rules<Scss>>>,
     /// What a Blade template's directives do.
     blade: blade::Directives,
     flavor: PhantomData<F>,
@@ -225,6 +228,7 @@ impl<F: Language> Lexer for Nesting<F> {
             before: Before::Start,
             no_regex: false,
             tag: vue::StartTag::default(),
+            scss: None,
             blade: blade::Directives::default(),
             flavor: PhantomData,
         }
@@ -254,18 +258,38 @@ impl<F: Language> Lexer for Nesting<F> {
     }
 
     fn is_inside(&self) -> bool {
-        self.inside != Inside::Code
+        match &self.scss {
+            Some(scss) => scss.is_inside(),
+            None => self.inside != Inside::Code,
+        }
     }
 
     fn is_in_comment(&self) -> bool {
-        matches!(self.inside, Inside::Comment { .. })
+        match &self.scss {
+            Some(scss) => scss.is_in_comment(),
+            None => matches!(self.inside, Inside::Comment { .. }),
+        }
     }
 
     fn line(&mut self, text: &str, indent: usize) {
+        if let Some(scss) = &mut self.scss {
+            if !vue::ends_style(text.trim_ascii_start().as_bytes()) {
+                return scss.line(text, indent);
+            }
+            self.scss = None;
+        }
         self.read(text.as_bytes(), indent);
+        if F::VUE {
+            self.start_scss();
+        }
     }
 
     fn answer(&self, head: &Head, new: bool) -> Option<Answer> {
+        if let Some(scss) = &self.scss
+            && !vue::ends_style(head.text())
+        {
+            return scss.answer(head, new);
+        }
         if F::VUE
             && let Some(column) = self.vue_column(head.text())
         {

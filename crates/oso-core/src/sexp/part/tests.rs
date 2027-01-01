@@ -6,7 +6,7 @@
 use super::super::tests::display;
 use super::*;
 
-/// The letter of the part at each line's start and end in `text`: `h`, `s` or `c`.
+/// The letter of the part at each line's start and end in `text`: `h`, `s`, `c`, or `y` for SCSS.
 fn parts(text: &str) -> String {
     let display = display(text);
     let syntax = Syntax::new(&display, None, Table::Vue);
@@ -18,6 +18,7 @@ fn parts(text: &str) -> String {
                 Table::Html => 'h',
                 Table::Script => 's',
                 Table::Css => 'c',
+                Table::Scss => 'y',
                 other => panic!("{other:?}"),
             };
             let end = at + line.trim_end_matches('\n').len();
@@ -104,7 +105,7 @@ proptest::proptest! {
     fn lines_are_in_the_parts_vue_reads(
         lines in proptest::collection::vec(proptest::sample::select(vec![
             "<script>", "<script lang=\"ts\"", "<script src='a' />", "<script>a</script>", "</script>", "<style>",
-            "<style>a{}</style> b", "</style>", "<template>", "</template>", " <style>", "a", "{{", "}}", "\">", "",
+            "<style>a{}</style> b", "</style>", "<style lang=\"scss\">", "<style lang='scss'", "<template>", "</template>", " <style>", "a", "{{", "}}", "\">", "",
         ]), 0..14)
     ) {
         let text = lines.join("\n");
@@ -117,6 +118,7 @@ proptest::proptest! {
                 let read = match code {
                     crate::vue::Code::Html | crate::vue::Code::Other => 'h',
                     crate::vue::Code::Css => 'c',
+                    crate::vue::Code::Scss => 'y',
                     _ => 's',
                 };
                 proptest::prop_assert_eq!(read, part, "{:?} in {:?}", line, text);

@@ -21,7 +21,7 @@ pub(super) fn reading<'a>(
     let syntax = Syntax::new(display, buffer.highlights(), Table::of(buffer.mode()));
     let syntax = syntax.at_with(at, parts).ok()?;
     let (start, end) = match syntax.table() {
-        Table::Script if buffer.mode() == Mode::Vue => ("//", ""),
+        Table::Script | Table::Scss if buffer.mode() == Mode::Vue => ("//", ""),
         Table::Css if buffer.mode() == Mode::Vue => ("/*", "*/"),
         Table::Php if buffer.mode() == Mode::Blade => ("//", ""),
         // In a Blade template it is an `@verbatim`'s, which holds no comment of Blade's.

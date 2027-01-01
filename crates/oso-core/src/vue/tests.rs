@@ -16,6 +16,7 @@ fn read_as(text: &str) -> Vec<(char, &str)> {
         Code::TypeScript => 's',
         Code::Tsx => 'x',
         Code::Css => 'c',
+        Code::Scss => 'y',
         Code::Other => '-',
     };
     let texts = parts
@@ -52,7 +53,7 @@ fn a_components_parts() {
             ('{', "{{ a < b }}"),
             ('h', "</p>\n</template>\n"),
             ('t', "<style\n  lang='scss'>"),
-            ('c', "\n"),
+            ('y', "\n"),
             ('t', "</style>"),
             ('h', "\n"),
         ]
@@ -68,6 +69,8 @@ fn the_language_is_what_lang_says() {
         ("script a='lang=\"ts\"'", 'j'),
         ("script lang='coffee'", '-'),
         ("style", 'c'),
+        ("style lang=\"less\"", 'c'),
+        ("style scoped lang=scss", 'y'),
         ("style scoped lang=\"stylus\"", '-'),
         ("template lang=\"pug\"", '-'),
         ("template lang=\"html\"", 'h'),
@@ -84,6 +87,26 @@ fn the_language_is_what_lang_says() {
             ('h', "\na")
         ]
     );
+}
+
+#[test]
+fn a_style_in_scss_is_told_by_its_tag() {
+    for (text, scss) in [
+        ("<style lang=\"scss\">", true),
+        ("<style\n  scoped\n  lang='scss'\n>\na", true),
+        ("<style>", false),
+        ("<style lang=\"css\" a=\"scss\">", false),
+        ("<script lang=\"scss\">", false),
+        ("</style lang=\"scss\">", false),
+        ("<style lang=\"scss\"", true),
+        ("<style lang=\"scss\"\na>", true),
+        ("<style\n<style lang=\"scss\">", false),
+        ("a <style lang=\"scss\">", false),
+    ] {
+        assert_eq!(starts_scss(text), scss, "{text:?}");
+    }
+    // Cut within a character past what is read.
+    assert!(!starts_scss(&format!("<style {}", "é".repeat(MOST_LINE))));
 }
 
 #[test]

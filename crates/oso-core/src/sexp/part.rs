@@ -72,18 +72,23 @@ fn table_after(name: &[u8]) -> Option<Table> {
     })
 }
 
-/// Whether the part whose start tag is at `at` ends on that line, so that what follows is not in it.
-fn is_one_line(display: &DisplaySnapshot, at: usize) -> bool {
-    let next = TabPoint::new(display.buffer_point(at).row + 1, 0);
-    let end = display.buffer_point_to_offset(next, Bias::Left);
-    let mut line = Vec::with_capacity(vue::MOST_LINE);
-    for piece in display.text_in(at..end) {
-        line.extend_from_slice(piece.as_bytes());
-        if line.len() >= vue::MOST_LINE {
+/// The table of the part whose start tag is at `at`, which `table` is by its name: HTML's if it ends on that line, so
+/// that what follows is not in it, and SCSS's for a style in that.
+fn table_of(display: &DisplaySnapshot, at: usize, table: Table) -> Table {
+    let mut tag = String::with_capacity(vue::MOST_LINE);
+    for piece in display.text_in(at..display.len()) {
+        tag.push_str(piece);
+        if tag.len() >= vue::MOST_LINE {
             break;
         }
     }
-    vue::ends_on_its_line(&line).is_some()
+    if vue::ends_on_its_line(tag.as_bytes()).is_some() {
+        Table::Html
+    } else if table == Table::Css && vue::starts_scss(&tag) {
+        Table::Scss
+    } else {
+        table
+    }
 }
 
 /// The nearest tag of the parts at a line's start before `end`, with the table its part is read by:
@@ -221,8 +226,8 @@ impl Parts {
     fn vue(&mut self, display: &DisplaySnapshot, offset: usize) -> Result<Table, ScanError> {
         let (line, tag) = self.tag(VUE, display, offset)?;
         let tag = match tag {
-            Some((at, Table::Script | Table::Css)) if is_one_line(display, at) => {
-                Some((at, Table::Html))
+            Some((at, table @ (Table::Script | Table::Css))) => {
+                Some((at, table_of(display, at, table)))
             }
             tag => tag,
         };

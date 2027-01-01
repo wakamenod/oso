@@ -8,6 +8,7 @@
 //!
 //! - A tree's positions are the file's, so an edit moves it as it moves any other, and only what it
 //!   changed is parsed again. All ranges in a language are one tree.
+//! - Parts in a language that a reader of oso's own reads line by line, as a style in SCSS, have no tree (`texts`).
 //! - At most [`MOST_TREES`] trees, each with that part of a document's time limits. One that is too
 //!   slow, to parse or to paint, leaves its own parts plain, and the others their colours.
 //! - What a tree finds counts only in its own parts: an unclosed string in one script paints nothing
@@ -23,6 +24,7 @@ use tree_sitter::{InputEdit, ParseOptions, ParseState, Parser, Tree};
 
 use super::blade::Template;
 use super::highlight::{Piece, lines, run};
+use super::line_reader::{self, Lines};
 use super::nested::included;
 use super::{Document, Parsed, Spent, Stopwatch, reader, until};
 use crate::edit::point;
@@ -30,6 +32,10 @@ use crate::language::Language;
 use crate::paint::{Capture, paint};
 use crate::pending::Pending;
 use crate::queries::{Defined, Kind, Queries};
+
+mod texts;
+
+use texts::Read;
 
 /// The languages of a text's parts, with where each is.
 pub(super) type Found = Vec<(Language, Vec<Range<usize>>)>;
@@ -48,6 +54,9 @@ struct Part {
     tree: Option<Tree>,
     /// Its text, as of the newest split, mapped through the edits since.
     ranges: Pending,
+    /// What reads it line by line, for a language with no grammar, and each part so read.
+    reader: Option<Lines>,
+    texts: Vec<Read>,
     too_slow: bool,
     /// The document's own, in tests.
     #[cfg(test)]
@@ -98,6 +107,7 @@ impl Trees {
                 edits.iter().for_each(|edit| tree.edit(edit));
             }
             part.ranges.map(splices);
+            part.texts.retain_mut(|read| read.map(splices));
         }
         // An edit in a tag may change how the rest of it reads, and no tree says so.
         let touched = |tag: &&Range<usize>| {
@@ -142,12 +152,15 @@ impl Trees {
                     let fits = language
                         .grammar()
                         .is_some_and(|grammar| parser.set_language(&grammar).is_ok());
+                    let reader = line_reader::of(language);
                     self.parts.push(Part {
                         language,
                         parser,
                         tree: None,
                         ranges: Pending::apart(),
-                        too_slow: !fits,
+                        too_slow: !fits && reader.is_none(),
+                        reader,
+                        texts: Vec::new(),
                         #[cfg(test)]
                         pause_every: None,
                     });
@@ -155,6 +168,13 @@ impl Trees {
                     &mut self.parts[last]
                 }
             };
+            if part.reader.is_some() {
+                self.changed
+                    .add(differences(part.ranges.ranges(), ranges.ranges()));
+                self.changed.add(part.split_texts(text, ranges.ranges()));
+                part.ranges = ranges;
+                continue;
+            }
             let changes = differences(part.ranges.ranges(), ranges.ranges());
             part.read_ends_again(text, &changes);
             self.changed.add(changes);
@@ -230,6 +250,7 @@ impl Part {
     fn give_up(&mut self) {
         self.too_slow = true;
         self.tree = None;
+        self.texts.clear();
         self.parser.reset();
     }
 
@@ -290,7 +311,13 @@ impl Document {
                 {
                     part.pause_every = self.pause_every;
                 }
-                match part.parse(&self.text, deadline) {
+                let (parsed, read) = if part.reader.is_some() {
+                    (None, part.read(&self.text, deadline, &mut trees.changed))
+                } else {
+                    (part.parse(&self.text, deadline), false)
+                };
+                match parsed {
+                    None if read => {}
                     Some(tree) => {
                         match &part.tree {
                             Some(old) => trees.changed.add(
@@ -350,6 +377,7 @@ impl Document {
         let mut painted = Vec::new();
         let mut defuns = Vec::new();
         for (at, part) in trees.parts.iter().enumerate() {
+            part.paint_texts(piece, &mut painted);
             let ranges = meeting(part.ranges.ranges(), piece);
             let Some(tree) = &part.tree else {
                 continue;

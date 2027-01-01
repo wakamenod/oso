@@ -8,9 +8,11 @@
 //!   `{{` that a line starting with a tag or another `{{` follows is being typed, and ends there.
 //! - A part with a name of its own, as `<i18n>`, or in a language oso does not read, as Pug, keeps its
 //!   lines. A `<script>` with `lang="tsx"` or `jsx` has elements.
+//! - A style in SCSS is read by SCSS's own rules, from the line after its tag to the one that starts with its end tag.
 //! - Names are compared as written: `<Link>` is a component, and `<link>` has no end tag.
 
-use super::super::pass::MAX_DEPTH;
+use super::super::braces::Rules;
+use super::super::pass::{Lexer as _, MAX_DEPTH};
 use super::{Before, Dialect, Element, Kind, Language, Name, Nesting, is_void, tag_name};
 
 /// What an attribute's value is.
@@ -43,6 +45,7 @@ enum Lang {
     Script,
     Jsx,
     Css,
+    Scss,
     Other,
 }
 
@@ -53,7 +56,8 @@ impl Lang {
             b"html" => Self::Html,
             b"js" | b"javascript" | b"ts" | b"typescript" => Self::Script,
             b"jsx" | b"tsx" => Self::Jsx,
-            b"css" | b"scss" | b"less" | b"postcss" => Self::Css,
+            b"css" | b"less" | b"postcss" => Self::Css,
+            b"scss" => Self::Scss,
             _ => Self::Other,
         }
     }
@@ -74,9 +78,14 @@ impl StartTag {
             (_, Lang::None)
             | (Element::Normal, Lang::Html)
             | (Element::Script, Lang::Script | Lang::Jsx)
-            | (Element::Style, Lang::Css) => element,
+            | (Element::Style, Lang::Css | Lang::Scss) => element,
             _ => Element::Verbatim,
         }
+    }
+
+    /// Whether the part's text is SCSS, which is read by its own rules ([`super::Nesting::scss`]).
+    pub(super) fn is_scss(self) -> bool {
+        self.lang == Lang::Scss
     }
 
     pub(super) fn is_jsx(self) -> bool {
@@ -130,7 +139,27 @@ pub(super) fn is_code_tag(line: &[u8]) -> bool {
     matches!(tag_name(&line[1..], false).as_bytes(), b"script" | b"style")
 }
 
+/// Whether a line, past its blanks, starts with a style's end tag.
+pub(super) fn ends_style(line: &[u8]) -> bool {
+    let end = line.strip_prefix(b"</");
+    end.is_some_and(|end| tag_name(end, true).as_bytes() == b"style")
+}
+
 impl<F: Language> Nesting<F> {
+    /// Hands what follows to SCSS's rules, after a line that leaves the lexer in a style in SCSS at column 0, with
+    /// nothing open in it: a style's lines are not indented, so they count from 0 there too.
+    pub(super) fn start_scss(&mut self) {
+        let style = matches!(&self.open[..], [open] if open.kind == Kind::Tag(Element::Style) && open.indent == 0);
+        if style
+            && self.tag.is_scss()
+            && self.dialect == Dialect::Css
+            && !self.is_inside()
+            && self.scss.is_none()
+        {
+            self.scss = Some(Box::new(Rules::fresh(self.settings)));
+        }
+    }
+
     /// What ends the value or `{{ }}` the lexer is in, if it is in one.
     pub(super) fn closer(&self) -> Option<Closer> {
         if self.dialect == Dialect::Html {

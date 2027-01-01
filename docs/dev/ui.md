@@ -1927,7 +1927,7 @@ As in HTML, two spaces a level unless EditorConfig or `[modes.xml]` says otherwi
 
 As in HTML, two spaces a level unless EditorConfig or `[modes.vue]` says otherwise, but for this ([ADR 0367](adr/0367-vue.md)):
 
-- A script's and a style's lines start at their tag's column, and the template's go one level in.
+- A script's and a style's lines start at their tag's column, and the template's go one level in. A style with `lang="scss"` goes by SCSS's rules ([ADR 0386](adr/0386-scss.md)).
 - A directive's value and a `{{ }}` over several lines go one level in from the line they start on, by TypeScript's
   rules. Another attribute's value keeps its lines.
 - A part with a name of its own, as `<i18n>`, or in a language oso does not read, as Pug, keeps its lines.

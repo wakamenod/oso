@@ -225,6 +225,7 @@ fn language(code: Code) -> Option<Language> {
         Code::TypeScript => Some(Language::TypeScript),
         Code::Tsx => Some(Language::Tsx),
         Code::Css => Some(Language::Css),
+        Code::Scss => Some(Language::Scss),
         Code::Other => None,
     }
 }

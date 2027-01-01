@@ -105,6 +105,62 @@ fn each_part_has_its_languages_colours() {
     assert_eq!(names(&document), ["go"]);
 }
 
+/// A style in SCSS has the colours a `.scss` file has, here, in a fence and in an Org block, and one in CSS has its own.
+#[test]
+fn a_style_in_scss_has_its_own_colours() {
+    let code = "$a: 1px; // b\n@mixin c($d) { &:hover { width: #{$d}; } }\n";
+    let text = format!(
+        "<style>\n.e {{}}\n</style>\n<style scoped lang=\"scss\">\n{code}</style>\n<style lang=\"scss\">\n{code}</style>\n"
+    );
+    let wanted = runs(&highlighted(Language::Scss, code));
+    assert!(wanted.len() > 8, "{wanted:?}");
+    for (language, text) in [
+        (Language::Vue, text.clone()),
+        (Language::Markdown, format!("Text.\n\n```vue\n{text}```\n")),
+        (Language::Org, format!("#+begin_src vue\n{text}#+end_src\n")),
+    ] {
+        let document = highlighted(language, &text);
+        let mut from = 0;
+        for _ in 0..2 {
+            let start = from + text[from..].find(code).unwrap();
+            from = start + code.len();
+            let found: Vec<_> = (0..code.len())
+                .map(|at| document.highlights().at(start + at))
+                .collect();
+            let alone = highlighted(Language::Scss, code);
+            let alone: Vec<_> = (0..code.len())
+                .map(|at| alone.highlights().at(at))
+                .collect();
+            assert_eq!(found, alone, "{language:?}");
+        }
+        // None of its rules are in the outline, as none of CSS's are.
+        assert_eq!(document.defuns().iter().count(), 0, "{language:?}");
+    }
+}
+
+/// An edit in a style in SCSS reaches what its reader says, and no more than the style.
+#[test]
+fn a_style_in_scss_follows_edits() {
+    let text = "<style lang=\"scss\">\n$a: 1;\n$b: 2;\n</style>\n<style lang=\"scss\">\n$c: 3;\n</style>\n";
+    assert_follows(text, "$a", "/* $a", "$b", [Some(Property), Some(Comment)]);
+    assert_follows(text, "$a", "/* $a", "$c", [Some(Property), Some(Property)]);
+    assert_follows(text, "scss", "less", "2", [Some(Constant), None]);
+    assert_follows(
+        text,
+        "</style>\n<style lang=\"scss\">\n",
+        "",
+        "$c",
+        [Some(Property), Some(Property)],
+    );
+    assert_follows(
+        "<style>\n@mixin a { b: $c }\n</style>\n",
+        "<style",
+        "<style lang=\"scss\"",
+        "$c",
+        [None, Some(Property)],
+    );
+}
+
 /// A script that closes itself holds nothing: what follows has its colours.
 #[test]
 fn a_script_with_a_source_takes_in_nothing() {
@@ -248,9 +304,11 @@ fn a_part_too_slow_to_parse_is_plain_alone() {
 /// The trees of `document`, or none if one holds an error or is not there.
 fn clean(document: &Document) -> bool {
     let trees = document.parts.as_ref().expect("a component's trees");
-    trees
+    // A style in SCSS has none.
+    (trees
         .trees()
-        .all(|(_, tree)| tree.is_some_and(|tree| !tree.root_node().has_error()))
+        .filter(|(language, _)| *language != Language::Scss))
+    .all(|(_, tree)| tree.is_some_and(|tree| !tree.root_node().has_error()))
 }
 
 pub(super) type Found = (Vec<(std::ops::Range<usize>, Option<Highlight>)>, Vec<Defun>);
@@ -265,7 +323,11 @@ pub(super) fn found(document: &Document) -> Found {
 
 /// What an edit puts in: whole pieces, so that many texts hold no error; what opens or closes
 /// something of several lines, whose colours change past the edited line; and halves of tags.
-const PIECES: [&str; 34] = [
+const PIECES: [&str; 38] = [
+    "\n<style lang=\"scss\">\n$w: 1; // x\n</style>\n",
+    "\n<style lang=\"scss\">\n",
+    "//",
+    "#{",
     "",
     "",
     "=",
@@ -321,7 +383,8 @@ fn a_part_follows_an_edit_some_lines_above() {
 /// somewhere.
 const EDITED: &str = "<script\n  n\n  o=\"p\"\n>\nlet a = 1\nlet b = /* c */ `d\n`\nfunction e() {\n  return 2\n}\n</script>\n\n\
      <template>\n  <p>\n    f {{ g\n    < h }}\n  </p>\n  <b\n :a=\"[1,\n 'c']\"\n d=\"e\n 2\"/>\n  <!-- i -->\n  j\n</template>\n\n\
-     <style>\n.k { color: red }\n/* l */\n.m { margin: 0 }\n</style>\n";
+     <style>\n.k { color: red }\n/* l */\n.m { margin: 0 }\n</style>\n\
+     <style lang=\"scss\">\n$s: 1;\n.t {\n  u: $s; // v\n  &:w { x: #{$s} }\n}\n/* y\n z */\n@mixin a { b: c }\n</style>\n";
 
 /// `text`, coloured, then with `new` for the first `old`, coloured again: as when read anew, with `word`
 /// in the first of `colours`, then in the second.
