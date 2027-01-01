@@ -2407,7 +2407,11 @@ of "One session, and the TUI as a hand-off" (Q3).
   trusted projects (part 4a), judged before anything changes, and again once the TUI ended
   (the resume then may be judged by its worktree's claim, "Worktrees' resumes");
   else it says why ("Session NAME stays in the TUI, as a native session runs only at a trusted
-  project's root: …"). A running TUI whose process id is not known (its start outlasted the
+  project's root: …"). **Asked before the record of trusted projects is read,** as right after an
+  `oso-restart`, it waits for the record as part 4a's starts do, within their five seconds, and is
+  judged then (the author, 2027-01-01). No project is trusted until the record is read, so the
+  switch used to say that a trusted project was not. With the record still unread after that, it
+  says so, and nothing is hung up. A running TUI whose process id is not known (its start outlasted the
   start thread's wait) does not switch: its end could not be waited for.
 - **Never two writers.** A session keeps its TUI's `claude`'s process id and start time, read
   on the TUI's start thread just after the spawn (`Hosted::tui_process`, in memory only), until
