@@ -512,7 +512,9 @@ pub(super) fn follow_in(
 ) {
     let point = window.cursor_point(display);
     let (cursor, cells) = motion::cursor_box(display, point, preedit);
-    let span = cursor.column - point.column + cells;
+    // A preview shorter than the text it is drawn over has its box before the cursor's place.
+    let start = cursor.column.min(point.column);
+    let span = cursor.column.max(point.column) - start + cells;
     let rows = window.rows(display);
     let blocks = rows.has_tall_rows();
     let mut size = window.size();
@@ -532,7 +534,7 @@ pub(super) fn follow_in(
             false => point.row,
         };
         if span <= size.columns {
-            (DisplayPoint::new(row, point.column), span)
+            (DisplayPoint::new(row, start), span)
         } else {
             (DisplayPoint::new(row, cursor.column), cells)
         }
