@@ -86,6 +86,15 @@ impl Editor {
             None => display.len(),
             Some(shown) => {
                 let column = heights.column_at(x, shown.scaled);
+                let row = screen.row_at(y).unwrap_or(0);
+                if let Some(offset) = self.field_offset_at(id, (row, column)) {
+                    return Some((index, offset));
+                }
+                // Beside an open field, in the rows it adds, is its line.
+                if shown.block.is_some_and(|it| it.of_field) {
+                    let point = DisplayPoint::new(shown.line, screen.left() + column);
+                    return Some((index, display.display_point_to_offset(point, Bias::Left)));
+                }
                 // A click in a line's prefix goes to its first column there.
                 let mut at = screen
                     .origin(shown)

@@ -6,10 +6,15 @@
 //! it, as [`Rows::text_row`] says.
 //!
 //! Must not depend on: `editor`, `command` or anything that draws.
+//!
+//! A table's field that a window shows whole goes on in rows under its line's, one cell high and with no list
+//! of rows (ADR 0384): a place in the field is in the row of the line of it that holds that place, and the rest
+//! of its line in the first.
 
 use crate::display_map::DisplaySnapshot;
 use crate::display_map::wrap_map::{AtY, RowHeights, WrapMap, WrapSnapshot};
 use crate::motion;
+use crate::window::OpenLines;
 
 /// The rows of `wrap`, which follows its buffer at `revision`, if they are of `display`'s text:
 /// of the same revision, whose length a stale wrap of a text as long would also have. `display` is
@@ -29,6 +34,8 @@ pub(crate) fn follows<'a>(
 pub(crate) struct Rows<'a> {
     display: &'a DisplaySnapshot,
     wrap: Option<&'a WrapSnapshot>,
+    /// The lines of the field that the window shows whole; never with a wrap.
+    open: Option<&'a OpenLines>,
 }
 
 impl<'a> Rows<'a> {
@@ -39,6 +46,33 @@ impl<'a> Rows<'a> {
         Self {
             display,
             wrap: wrap.and_then(|(wrap, revision)| follows(wrap, revision, display)),
+            open: None,
+        }
+    }
+
+    /// With the lines of an open field, if they are of the text as it is.
+    pub(crate) fn with_open(mut self, open: Option<&'a OpenLines>) -> Self {
+        self.open =
+            open.filter(|open| self.wrap.is_none() && open.revision() == self.display.revision());
+        self
+    }
+
+    /// The lines of its open field.
+    pub(crate) fn open(&self) -> Option<&'a OpenLines> {
+        self.open
+    }
+
+    /// How many rows an open field adds under its line's.
+    fn added(&self) -> usize {
+        self.open.map_or(0, OpenLines::added)
+    }
+
+    /// The display line that row `row` is of, and which of the rows of its line it is. Without a wrap.
+    pub(crate) fn line_at(&self, row: usize) -> (usize, usize) {
+        match self.open.filter(|open| row > open.line()) {
+            Some(open) if row <= open.line() + open.added() => (open.line(), row - open.line()),
+            Some(open) => (row - open.added(), 0),
+            None => (row, 0),
         }
     }
 
@@ -46,7 +80,7 @@ impl<'a> Rows<'a> {
     pub(crate) fn count(&self) -> usize {
         match self.wrap {
             Some(wrap) => wrap.y_count(),
-            None => self.display.row_count(),
+            None => self.display.row_count() + self.added(),
         }
     }
 
@@ -55,7 +89,14 @@ impl<'a> Rows<'a> {
         let offset = offset.min(self.display.len());
         match self.wrap {
             Some(wrap) => wrap.y_of(wrap.row_of(self.display, offset)),
-            None => self.display.offset_to_display_point(offset).row,
+            None => {
+                let line = self.display.offset_to_display_point(offset).row;
+                match self.open {
+                    Some(open) if line == open.line() => line + open.line_of(offset),
+                    Some(open) if line > open.line() => line + open.added(),
+                    _ => line,
+                }
+            }
         }
     }
 
@@ -68,7 +109,10 @@ impl<'a> Rows<'a> {
                 AtY::Text(row) => wrap.row_span(self.display, row).0,
                 AtY::Block { row, .. } => wrap.row_span(self.display, row).1,
             },
-            None => motion::line_start(self.display, row),
+            None => match (self.line_at(row), self.open) {
+                ((_, within), Some(open)) if within > 0 => open.start(within),
+                ((line, _), _) => motion::line_start(self.display, line),
+            },
         }
     }
 

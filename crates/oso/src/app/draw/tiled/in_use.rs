@@ -16,7 +16,7 @@ use oso_render::Pane;
 use super::ids::{Part, pane_id};
 
 /// The parts of a window a window not in use dims.
-const DIMMED: [Part; 11] = [
+const DIMMED: [Part; 14] = [
     Part::Text,
     Part::Gutter,
     Part::Modeline,
@@ -28,6 +28,9 @@ const DIMMED: [Part; 11] = [
     Part::Attached,
     Part::Names,
     Part::NamesNumber,
+    Part::Field,
+    Part::FieldLeft,
+    Part::FieldRight,
 ];
 
 /// Dims `dim` of the way the panes of `panes` of each tiled window not in use.

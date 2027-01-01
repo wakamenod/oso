@@ -5,8 +5,8 @@
 
 use std::ops::Range;
 
-use super::super::{DisplayPoint, DisplaySnapshot};
-use super::{Bytes, HintMap, Shown};
+use super::super::{DisplayPoint, DisplaySnapshot, TabPoint};
+use super::{Bytes, Entry, HintMap, Shown};
 use crate::sum_tree::Bias;
 
 impl DisplaySnapshot {
@@ -34,6 +34,31 @@ impl DisplaySnapshot {
             .take_while(move |(anchor, _)| *anchor < range.end)
             .filter(|(_, entry)| entry.hides() > 0)
             .map(|(anchor, entry)| anchor..anchor + entry.hides())
+    }
+
+    /// The same text with none of what the drawn view adds or hides, but what follows `end` on its line, which
+    /// shows as one blank. O(log n).
+    pub(crate) fn field_alone(&self, end: usize) -> Self {
+        let row = self.buffer_point(end).row;
+        let line_end = self.buffer_point_to_offset(TabPoint::new(row, usize::MAX), Bias::Left);
+        let mut hints = HintMap::default();
+        if end < line_end {
+            hints.tree.push(Entry {
+                gap: end,
+                what: Shown::End {
+                    hides: line_end - end,
+                },
+                cells: 1,
+                shown: true,
+            });
+        }
+        Self {
+            hints,
+            // Another field of the line shows other text.
+            hint_revision: end as u64 + 1,
+            drawn: true,
+            ..self.clone()
+        }
     }
 
     /// The same text with none of what the drawn view adds or hides. O(1).

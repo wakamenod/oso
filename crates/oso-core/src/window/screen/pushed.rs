@@ -6,10 +6,12 @@
 
 use std::ops::Range;
 
+use super::blocks::text_row;
 use super::{Screen, ScreenRow};
 use crate::display_map::wrap_map::{SplicedRow, WrapSnapshot};
 use crate::display_map::{DisplayPoint, DisplaySnapshot, LinePrefix};
 use crate::motion;
+use crate::window::{OpenLines, Rows};
 
 /// Where the line after `line` starts, or the buffer's end.
 pub(super) fn next_line_start(display: &DisplaySnapshot, line: usize) -> usize {
@@ -43,6 +45,58 @@ pub(super) fn indent_of(column: usize, prefix: impl FnOnce() -> LinePrefix) -> u
     match column {
         0 => prefix().first,
         column => prefix().rest.min(column),
+    }
+}
+
+/// Adds the lines of `display` from `out`'s top on, a row each, until it holds `wanted`, with the rows of blocks
+/// and of an open field among them: those of a window whose rows do not wrap.
+pub(super) fn push_lines(
+    out: &mut Screen,
+    (rows, display): (Rows<'_>, &DisplaySnapshot),
+    wanted: usize,
+) {
+    // The rows of blocks below lines, if any (ADR 0250); unwrapped, the wrap's rows are lines.
+    let blocks = rows.wrap().filter(|wrap| wrap.block_rows() > 0);
+    let (first, mut within) = match blocks {
+        Some(wrap) => (text_row(wrap, out.top), 0),
+        None => rows.line_at(out.top),
+    };
+    // Each line's start is the one before's end: one seek a row.
+    let mut start = motion::line_start(display, first);
+    for line in first..display.row_count() {
+        if out.full(wanted) {
+            break;
+        }
+        let next = next_line_start(display, line);
+        let row = ScreenRow {
+            line,
+            column: 0,
+            end_column: usize::MAX,
+            continues: false,
+            start,
+            end: next,
+            indent: display.line_prefix(line).first,
+            block: None,
+            top: 0,
+            height: 0,
+            scaled: display.line_scaled(line),
+        };
+        // The top may be one of the rows of an open field.
+        if within == 0 {
+            out.push(row);
+        }
+        let added = (rows.open().filter(|open| open.line() == line)).map_or(0, OpenLines::added);
+        for _ in within.max(1)..=added {
+            if out.full(wanted) {
+                break;
+            }
+            out.push_of_field((line, next));
+        }
+        within = 0;
+        if blocks.is_some() {
+            out.push_block(display, (line, next), wanted);
+        }
+        start = next;
     }
 }
 

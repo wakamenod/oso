@@ -1,6 +1,6 @@
 # 0384. CSV and TSV as a table
 
-- Status: Accepted (the author, 2027-01-01), with the answers to Q1 to Q3 below. Steps 1 to 4 built.
+- Status: Accepted (the author, 2027-01-01), with the answers to Q1 to Q3 below. Steps 1 to 5 built.
 - Date: 2027-01-01
 
 ## Context
@@ -216,4 +216,17 @@ neither for now (Q3).
 - **A cursor stands in a cut field without opening it,** at the `…` for a place past it. `C-n` and `C-p` go on from there by the cells past the cut, so that the way back ends where it began.
 - **Each window has one open field at most,** the one that holds its first cursor. It closes as that cursor leaves it, and `C-n` and `C-p` leave it. With several cursors `RET` breaks the lines.
 - **A hit in what is hidden** gives its colour to the `…`, and so does the region. A frame looks through 16 KiB of what one cut hides. Jump labels are given to what shows alone.
-- **Until the second part** an open field pushes the rest of its own row along, and a second window on the buffer shows it open too.
+
+### Step 5, second part
+
+- **An open field is broken into lines in its column's width,** by the rules of any text that wraps ([ADR 0100](0100-soft-wrap.md)): after blanks, and between Japanese characters. A line has 39 cells, and one
+  blank may stand in the 40th. The rest of its row stays on its first line. The rows beneath move down, and no column moves. Where the window
+  has no room for all that is before the field, its view goes aside as far as shows the field's column whole.
+- **The lines after the first are rows of that window,** one cell high as the others, and of no other window on the buffer. There is no list of rows, whatever the file's size: one place and the
+  starts of the field's lines say them all. So paging and scrolling count them, the view follows the cursor through a field that is taller than the window, and the step 4 rules stay.
+- **The field is drawn over its row,** whose text has it cut still, from a view of the buffer's text that ends where the field does. So the cursor, the region, a search's hits, a click and what an
+  input method composes are in the text itself. The line's number shows once, and the band of the cursor's line and the lines between the columns go over all its rows.
+- **`C-n` and `C-p` go to the table's next row,** as motion goes by the lines of the text in wrapped text too.
+- **Of a field with line breaks** only the line that holds the cursor opens. A field of more than 1,000 lines of its column stays cut: `C-c C-c` shows it.
+- **With several cursors** none opens, as the others would be hidden under it. A jump gives no labels in an open field, as they would be under it too.
+- **Not taken:** a block below the line (ADR 0250), which is the buffer's, so that each window on it would have the gap, and which makes a window keep a list of its rows.

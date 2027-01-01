@@ -79,31 +79,42 @@ fn a_csv_is_lined_up_once_measured_and_its_names_stay_over_its_rows() {
     assert_eq!(state["text"]["rows"][0], "name,n");
 }
 
-/// A field of 50 cells is cut in a column of 40 until `RET`, a search or what is typed opens it.
+/// A field of 50 cells is cut in a column of 40 until `RET`, a search or what is typed opens it, over two lines
+/// of its column, and the rows after it make room.
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
 fn a_long_field_is_cut_and_opens_by_ret_a_search_and_typing() {
     let scratch = Scratch::new("csv-cut");
     let long = format!("{}needle", "x".repeat(44));
-    let text = format!("name,n\n{long},1\nshort,2\n");
+    let text = format!("n,name\n1,{long}\n2,short\n");
     let file = scratch.write("long.csv", text.as_bytes());
     let mut app = App::start(Some(&file), scratch.path());
     app.wait_until_ready();
-    let cut = format!("{}…│1", "x".repeat(39));
-    let whole = format!("{long}│1");
-    let row = |state: &Value| state["text"]["glyphs"][1].clone();
-    app.send_keys("C-n");
-    app.wait_for("the field, cut", |state| row(state) == *cut);
+    let cut = format!("1│{}…", "x".repeat(39));
+    let is_cut = |state: &Value| {
+        let text = &state["text"];
+        text["glyphs"][1] == *cut && text["glyphs"][2] == "2│short" && text.get("field").is_none()
+    };
+    let open = |state: &Value, rest: &str| {
+        let field = &state["text"]["field"];
+        let rows = [&"x".repeat(39), rest];
+        // The row it adds is between its line's and the next.
+        let after = &state["text"]["glyphs"];
+        (field["row"] == 1 && field["column"] == 2 && field["rows"] == serde_json::json!(rows))
+            && after[1] == *cut
+            && after[3] == "2│short"
+    };
+    app.send_keys("C-n C-f C-f");
+    app.wait_for("the field, cut", is_cut);
     app.send_keys("RET");
-    app.wait_for("the field, open", |state| row(state) == *whole);
+    app.wait_for("the field, open", |state| open(state, "xxxxxneedle"));
     app.send_keys("C-n");
-    app.wait_for("the field, left", |state| row(state) == *cut);
+    app.wait_for("the field, left", is_cut);
     app.send_keys("C-r n e e d l e RET");
-    app.wait_for("the field, found in", |state| row(state) == *whole);
+    app.wait_for("the field, found in", |state| open(state, "xxxxxneedle"));
     app.send_keys("RET");
-    app.wait_for("the field, cut again", |state| row(state) == *cut);
+    app.wait_for("the field, cut again", is_cut);
     app.send_keys("C-d C-x C-s");
     wait_for_file(&file, text.replace("needle", "eedle").as_bytes());
-    let written = whole.replace("needle", "eedle");
-    app.wait_for("the field, written in", |state| row(state) == *written);
+    app.wait_for("the field, written in", |state| open(state, "xxxxxeedle"));
 }

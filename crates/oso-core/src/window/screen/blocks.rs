@@ -12,6 +12,9 @@ use crate::display_map::wrap_map::{AtY, WrapSnapshot};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct ScreenBlock {
     pub key: u64,
+    /// Whether it is no block but a row that a table's open field adds under its line's (ADR 0384), one cell
+    /// high, over which the field is drawn.
+    pub of_field: bool,
 }
 
 impl Screen {
@@ -39,9 +42,34 @@ impl Screen {
             start: end,
             end,
             indent: 0,
-            block: Some(ScreenBlock { key: block.key }),
+            block: Some(ScreenBlock {
+                key: block.key,
+                of_field: false,
+            }),
             top: 0,
             height,
+            scaled: false,
+        });
+    }
+}
+
+impl Screen {
+    /// Adds a row that an open field adds under line `line`, which ends at `end`.
+    pub(super) fn push_of_field(&mut self, (line, end): (usize, usize)) {
+        self.rows.push(ScreenRow {
+            line,
+            column: usize::MAX,
+            end_column: usize::MAX,
+            continues: false,
+            start: end,
+            end,
+            indent: 0,
+            block: Some(ScreenBlock {
+                key: 0,
+                of_field: true,
+            }),
+            top: 0,
+            height: self.heights.row(false),
             scaled: false,
         });
     }

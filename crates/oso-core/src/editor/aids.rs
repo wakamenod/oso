@@ -163,11 +163,11 @@ impl Editor {
 }
 
 /// The cells of the band on the display line `line` in the text region `text`, as `screen`
-/// shows it: every view row the line takes, if some of it is in view, but the rows of a block
-/// below it (ADR 0250).
+/// shows it: every view row the line takes, those an open field adds too (ADR 0384), if some of it is in
+/// view, but the rows of a block below it (ADR 0250).
 pub(super) fn line_band(line: usize, text: CellRect, screen: &Screen) -> Option<CellRect> {
     let rows = screen.in_view(text.rows);
-    let on_line = |row: &ScreenRow| row.line == line && row.block.is_none();
+    let on_line = |row: &ScreenRow| row.line == line && row.block.is_none_or(|it| it.of_field);
     let top = rows.iter().position(on_line)?;
     let count = rows[top..].iter().take_while(|row| on_line(row)).count();
     Some(CellRect {

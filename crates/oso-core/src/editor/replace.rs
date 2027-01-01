@@ -17,7 +17,7 @@ use std::ops::Range;
 use std::sync::atomic::Ordering;
 
 use super::Editor;
-use super::isearch::MatchCells;
+use super::isearch::{MatchCells, Over};
 use crate::buffer::{EditError, ReadOnly, join_touching};
 use crate::motion;
 use crate::search::{
@@ -475,6 +475,17 @@ impl Editor {
     /// the renderer, as isearch's are, in place of what `cells` held. With no query-replace
     /// under way, `cells` stays as it is.
     pub fn replace_cells(&self, id: WindowId, screen: &Screen, cells: &mut MatchCells) {
+        self.replace_cells_over(id, screen, None, cells);
+    }
+
+    /// [`Self::replace_cells`], or those in an area `over` the text that shows a view of it.
+    pub(in crate::editor) fn replace_cells_over(
+        &self,
+        id: WindowId,
+        screen: &Screen,
+        over: Option<Over<'_>>,
+        cells: &mut MatchCells,
+    ) {
         // With none under way, the cells stay isearch's.
         let Some(state) = self.replace() else {
             return;
@@ -487,7 +498,7 @@ impl Editor {
         let scope = self.replace_scope();
         let current = state.current.as_ref().or(state.stay.as_ref());
         let query = (&state.needle, current, Some(scope.as_slice()));
-        self.match_cells(id, state.buffer, screen, query, cells);
+        self.match_cells(id, (state.buffer, screen, over), query, cells);
     }
 
     /// Ends the session at a line a regexp cannot be matched in, which starts at `at`.

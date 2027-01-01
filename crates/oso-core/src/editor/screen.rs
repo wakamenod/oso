@@ -84,10 +84,13 @@ impl Editor {
         // Not beneath a buffer float either, where keys go (ADR 0193). Or the completion
         // popup's preview, drawn as a preedit is (ADR 0238).
         let selected = id == self.windows[self.selected].id() && self.prompts.is_empty();
+        let display = buffer.drawn();
+        // What is composed in an open field shows there (ADR 0384).
+        let selected = selected && window.rows(&display).open().is_none();
         let preedit = (self.inline_preedit())
             .or_else(|| self.completion_preview())
             .filter(|_| selected);
-        window.screen_into((&buffer.drawn(), preedit), self.row_heights(), out);
+        window.screen_into((&display, preedit), self.row_heights(), out);
     }
 
     /// The rows a frame shows of `window`, a tiled window or a peek (ADR 0263), as its buffer's

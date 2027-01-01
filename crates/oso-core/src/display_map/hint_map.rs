@@ -83,11 +83,15 @@ pub(super) enum Shown {
     Cut {
         hides: usize,
     },
+    /// The blank after a field that is shown by itself, for what follows it on its line.
+    End {
+        hides: usize,
+    },
 }
 
 impl Shown {
     fn is_pad(&self) -> bool {
-        matches!(self, Self::Pad { .. } | Self::Cut { .. })
+        matches!(self, Self::Pad { .. } | Self::Cut { .. } | Self::End { .. })
     }
 }
 
@@ -140,7 +144,7 @@ impl Entry {
     /// The bytes it hides from its anchor on.
     pub(super) fn hides(&self) -> usize {
         match self.what {
-            Shown::Cut { hides } => hides,
+            Shown::Cut { hides } | Shown::End { hides } => hides,
             _ => 0,
         }
     }
@@ -151,6 +155,7 @@ impl Entry {
             Shown::Hint(text) => text,
             Shown::Pad { .. } => &BLANKS[..self.cells.min(BLANKS.len())],
             Shown::Cut { .. } => CUT,
+            Shown::End { .. } => " ",
         }
     }
 }

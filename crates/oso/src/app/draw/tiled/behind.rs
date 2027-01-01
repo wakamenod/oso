@@ -26,6 +26,8 @@ const UNDERLINES: usize = 3;
 pub(in crate::app::draw) struct Behind<'a> {
     pub(in crate::app::draw) fills: [(Face, &'a [CellRect]); FILLS],
     pub(super) underlines: [(Face, &'a [CellRect]); UNDERLINES],
+    /// What a table's open field fills behind its own text (ADR 0384).
+    pub(super) field: [(Face, &'a [CellRect]); super::field::FILLS],
 }
 
 impl<'a> Behind<'a> {
@@ -34,6 +36,7 @@ impl<'a> Behind<'a> {
         Behind {
             fills: fills_of(cells),
             underlines: underlines_of(cells),
+            field: cells.field.fills(),
         }
     }
 }
