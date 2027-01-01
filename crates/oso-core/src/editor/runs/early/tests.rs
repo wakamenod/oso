@@ -7,7 +7,7 @@ use std::path::Path;
 
 use crate::buffer::{Baseline, Buffer, BufferId};
 use crate::editor::{DebugRequest, Editor, ProjectRequest, RunRequest, TestsAsked};
-use crate::project::{Found, RootIdentity};
+use crate::project::{Found, RootIdentity, TrustList};
 
 /// An editor showing `/w/shop/src/a.rs` as just opened, whose project is asked for and not answered.
 fn just_opened() -> (Editor, BufferId, ProjectRequest) {
@@ -130,5 +130,50 @@ fn a_request_from_a_file_whose_project_is_known_goes_at_once() {
     editor.project_found(&request, shop());
     editor.request_run(compile(id));
     assert_eq!(editor.echo_text(), "");
+    assert_eq!(editor.take_run_requests(), [compile(id)]);
+}
+
+/// As oso starts, the record of trusted projects may come after the project.
+#[test]
+fn a_run_waits_for_the_record_of_trusted_projects() {
+    for refused in [false, true] {
+        let (mut editor, id, request) = just_opened();
+        editor.set_trust_record_unread(true);
+        editor.request_run(compile(id));
+        editor.project_found(&request, shop());
+        assert_eq!(editor.take_run_requests(), [], "the record is not read");
+        editor.set_trust_list((!refused).then(|| TrustList::parse("").0));
+        editor.set_trust_record_unread(false);
+        // The host looks whether the project is trusted: here it is not, whether or not the record could be read.
+        assert_eq!(editor.take_run_requests(), [compile(id)]);
+        let project = editor.buffer(id).unwrap().project().unwrap();
+        assert!(!editor.project_trusted(project));
+    }
+}
+
+/// A worktree is trusted by its main repository, which the host checks only after it read the record.
+#[test]
+fn in_a_worktree_a_run_waits_for_the_look_at_its_main_repository() {
+    let (mut editor, id, request) = just_opened();
+    editor.set_trust_record_unread(true);
+    let worktree = |checked_main| {
+        shop().map(|found| Found {
+            worktree_of: Some("/w/main".into()),
+            checked_main,
+            ..found
+        })
+    };
+    editor.project_found(&request, worktree(None));
+    editor.request_run(compile(id));
+    assert_eq!(editor.take_run_requests(), []);
+    editor.request_project(id);
+    editor.set_trust_record_unread(false);
+    assert_eq!(editor.take_run_requests(), [], "the main one is looked at");
+    let again = editor.take_project_requests().pop().unwrap();
+    let main = RootIdentity {
+        path: "/w/main".into(),
+        identity: None,
+    };
+    editor.project_found(&again, worktree(Some(main)));
     assert_eq!(editor.take_run_requests(), [compile(id)]);
 }

@@ -1,7 +1,7 @@
 //! Keys typed in a menu that is for the file's project before that is known (ADR 0117, "Live content",
 //! as amended): the review menu, and those of runs and of the debugger (ADR 0361). A file just opened is in no
 //! project until the host's thread has looked, so they are held, in order, and go on once it answered, as input behind a yank that waits for the
-//! clipboard does (ADR 0074).
+//! clipboard does (ADR 0074). Those of runs and of the debugger wait for the record of trusted projects too.
 //!
 //! Must not depend on: `app` or winit; the host asks for the held keys to run before each wait.
 //!
@@ -40,7 +40,7 @@ impl Dispatcher {
         let menu = MENUS.into_iter().find(|menu| *menu == name)?;
         let waits = match menu {
             REVIEW => crate::commands::review::project_looked_for(editor),
-            _ => editor.project_looked_for(editor.tiled().0.buffer()),
+            _ => editor.run_place_looked_for(editor.tiled().0.buffer()),
         };
         waits.then_some(menu)
     }

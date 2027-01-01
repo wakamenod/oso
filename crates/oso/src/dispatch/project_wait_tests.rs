@@ -395,3 +395,40 @@ fn an_answer_given_too_early_waits_and_c_g_drops_it() {
         assert_eq!(editor.take_run_requests().is_empty(), quits);
     }
 }
+
+/// As oso starts, the record of trusted projects may be read after the project is known (ADR 0361).
+#[test]
+fn keys_and_prompts_of_runs_wait_for_the_record_of_trusted_projects() {
+    let (mut editor, _) = in_project(true);
+    let trusted = editor.trust_list().cloned();
+    assert!(trusted.is_some());
+    let request = open_new(&mut editor, "src/b.rs");
+    editor.project_found(&request, Some(repository()));
+    editor.set_trust_list(None);
+    editor.set_trust_record_unread(true);
+    let mut d = Dispatcher::new();
+    send(&mut d, &mut editor, "C-c c a");
+    assert!(d.holds_for_project(), "the key itself");
+    assert!(editor.take_run_requests().is_empty(), "held");
+    assert_eq!(echo(&editor), "Finding the file's project\u{2026}");
+    let _ = d.run_held_for_project(&mut editor);
+    assert!(editor.take_run_requests().is_empty(), "held on");
+    editor.set_trust_record_unread(false);
+    let _ = d.run_held_for_project(&mut editor);
+    let asked = editor.take_run_requests();
+    assert!(matches!(&asked[..], [RunRequest::Test { .. }]), "{asked:?}");
+
+    editor.set_trust_record_unread(true);
+    send(&mut d, &mut editor, "C-x p c");
+    crate::commands::projects_found(&mut editor);
+    assert!(
+        editor.take_run_requests().is_empty(),
+        "nothing is offered yet"
+    );
+    editor.set_trust_list(trusted);
+    editor.set_trust_record_unread(false);
+    crate::commands::projects_found(&mut editor);
+    let asked = editor.take_run_requests();
+    let offers = |of: &RunRequest| matches!(of, RunRequest::Offer { .. });
+    assert!(asked.iter().any(offers), "its files' commands: {asked:?}");
+}
