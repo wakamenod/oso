@@ -7,6 +7,9 @@
 //!   or to be worked out, which can. The protocol has others, in one of which LLDB takes the text as a
 //!   command of its own, and none of them can be said here. A breakpoint's condition is one more expression
 //!   ([`Breakpoint`]), which the adapter works out as the program passes.
+//! - **Delve reads more into a text than LLDB does:** in a look too it calls a function of the program if the text
+//!   says so, and one that begins with its own name is a command to it. So a Go program's texts are looked at
+//!   before they go (`By::refuses`).
 //! - Nothing else here changes the program or is a command for the debugger, but for the settings that
 //!   [`Launch::lldb`] makes and the formatters that [`Launch::with_rust`] loads. A caller adds no other.
 
@@ -116,6 +119,32 @@ impl std::fmt::Debug for Expression {
     }
 }
 
+/// Whether `text` calls something as Go writes it, or turns a value into another type, which looks the same: with a
+/// `(` after a name, a `]`, a `)` or a `}`, blanks between them or not. Delve names the parts of a value with others,
+/// `(*cart).items` and `shape.(data)`. What stands in quotes is a key of a map. A comment can hide what stands before,
+/// so a text with one counts as a call.
+fn calls(text: &str) -> bool {
+    let (mut quote, mut before) = (None, ' ');
+    let mut chars = text.chars();
+    while let Some(c) = chars.next() {
+        match quote {
+            Some(_) if c == '\\' && quote != Some('`') => drop(chars.next()),
+            Some(end) if c == end => quote = None,
+            Some(_) => {}
+            None if matches!(c, '"' | '\'' | '`') => quote = Some(c),
+            None if c == '(' && (before.is_alphanumeric() || "_])}\"'`".contains(before)) => {
+                return true;
+            }
+            None if before == '/' && matches!(c, '/' | '*') => return true,
+            None => {}
+        }
+        if !c.is_whitespace() {
+            before = c;
+        }
+    }
+    false
+}
+
 /// A path that is not UTF-8, or not absolute, or that a command cannot hold: the file cannot be named.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NoSuchName;
@@ -125,7 +154,33 @@ const DECLARED_TYPES: &str = "settings set target.prefer-dynamic-value no-dynami
 
 /// How a program is started, as its adapter wants it said.
 #[derive(Clone, PartialEq)]
-pub struct Launch(Value);
+pub struct Launch(Value, By);
+
+/// Which adapter a program is started by.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum By {
+    Lldb,
+    Delve,
+}
+
+/// Said of a text that delve could run the program's code for, or take as a command of its own.
+const RUNS: &str = "this debugger could run a function for it; look at names, fields and indexes";
+const COMMAND: &str = "this debugger would take it as a command of its own";
+
+impl By {
+    /// Why `text` is not to go to this adapter in the way `how`, for a person; `None` if it may.
+    pub(crate) fn refuses(self, text: &Expression, how: How) -> Option<&'static str> {
+        if self == Self::Lldb {
+            return None;
+        }
+        let first = text.as_str().split(char::is_whitespace).next();
+        match how {
+            _ if first == Some("dlv") => Some(COMMAND),
+            How::Look if first == Some("call") || calls(text.as_str()) => Some(RUNS),
+            How::Look | How::WorkOut => None,
+        }
+    }
+}
 
 impl Launch {
     /// For `lldb-dap`: `program` with `args`, in the directory `cwd`. LLDB is told first, before there
@@ -137,17 +192,43 @@ impl Launch {
     ///
     /// [`NoSuchName`] if a path is not absolute UTF-8.
     pub fn lldb(program: &Path, args: &[String], cwd: &Path) -> Result<Self, NoSuchName> {
-        Ok(Self(json!({
+        Ok(Self(
+            json!({
+                "program": name(program)?,
+                "args": args,
+                "cwd": name(cwd)?,
+                "stopOnEntry": false,
+                "initCommands": [
+                    "settings set target.load-script-from-symbol-file false",
+                    "settings set symbols.auto-download off",
+                    DECLARED_TYPES,
+                ],
+            }),
+            By::Lldb,
+        ))
+    }
+
+    /// For `dlv dap`: `program`, which is built already, with `args`, in the directory `cwd`. Delve builds
+    /// nothing. The goroutines of Go's own runtime are left out of the threads.
+    ///
+    /// # Errors
+    ///
+    /// [`NoSuchName`] if a path is not absolute UTF-8.
+    pub fn delve(program: &Path, args: &[String], cwd: &Path) -> Result<Self, NoSuchName> {
+        let start = json!({
+            "mode": "exec",
             "program": name(program)?,
             "args": args,
             "cwd": name(cwd)?,
             "stopOnEntry": false,
-            "initCommands": [
-                "settings set target.load-script-from-symbol-file false",
-                "settings set symbols.auto-download off",
-                DECLARED_TYPES,
-            ],
-        })))
+            "hideSystemGoroutines": true,
+            "env": {},
+        });
+        Ok(Self(start, By::Delve))
+    }
+
+    pub(crate) fn by(&self) -> By {
+        self.1
     }
 
     /// The same start, in which LLDB looks for the real type of each value, as it does by itself. That can
@@ -164,10 +245,11 @@ impl Launch {
     #[must_use]
     pub fn with_variable(mut self, name: &str, value: &str) -> Self {
         let variable = json!(format!("{name}={value}"));
-        if let Some(Value::Array(set)) = self.0.get_mut("env") {
-            set.push(variable);
-        } else if let Some(start) = self.0.as_object_mut() {
-            start.insert("env".to_owned(), json!([variable]));
+        match self.0.get_mut("env") {
+            Some(Value::Array(set)) => set.push(variable),
+            // Delve wants each by its name.
+            Some(Value::Object(set)) => drop(set.insert(name.to_owned(), json!(value))),
+            _ => self.0["env"] = json!([variable]),
         }
         self
     }

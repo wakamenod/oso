@@ -22,6 +22,7 @@ use super::typing;
 mod conditions;
 mod expressions;
 mod failures;
+mod go;
 mod kept;
 mod line_values;
 mod lists;

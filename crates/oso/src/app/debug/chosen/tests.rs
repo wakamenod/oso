@@ -70,7 +70,8 @@ fn a_project_s_entry_is_for_that_project_alone() {
     }
     let settings = Settings {
         debug: DebugSettings {
-            lldb_dap: LldbDap::At("/opt/lldb-dap".into()),
+            lldb_dap: OwnAdapter::At("/opt/lldb-dap".into()),
+            dlv: OwnAdapter::Found,
             projects: vec![DebugProject {
                 root: dir.join("shop").to_str().unwrap().into(),
                 env: vec!["URL".into()],
@@ -84,11 +85,16 @@ fn a_project_s_entry_is_for_that_project_alone() {
         own_adapter,
         ..chosen(&["URL"], true)
     };
-    assert_eq!(settings.of(&dir.join("shop")), shop);
+    assert_eq!(settings.of(&dir.join("shop"), false), shop);
     let other = Chosen {
         own_adapter,
         ..Chosen::default()
     };
-    assert_eq!(settings.of(&dir.join("other")), other);
+    assert_eq!(settings.of(&dir.join("other"), false), other);
+    // A Go program has its own adapter, which looks for no real types.
+    assert_eq!(
+        settings.of(&dir.join("shop"), true),
+        chosen(&["URL"], false)
+    );
     fs::remove_dir_all(&dir).unwrap();
 }

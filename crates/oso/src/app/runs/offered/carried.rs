@@ -7,6 +7,7 @@
 //!   a key that it does not know, and it drops the command.
 
 use super::{Row, Step};
+use crate::app::runs::built::Builds;
 use crate::app::runs::cmake;
 use crate::app::runs::program::{Program, below};
 use crate::app::runs::results::TestTool;
@@ -23,6 +24,12 @@ impl Row {
             None => None,
             Some(step) => Some(cmake::build_of(step)?),
         };
+        let builds = match &self.builds {
+            None => None,
+            Some(Builds::ByCargo(variable)) => Some(variable.clone()),
+            // Its program was for one session, which is not handed over.
+            Some(Builds::ByGo) => return None,
+        };
         let row = CarriedRow {
             file: self.file.clone().into_owned(),
             program: self.program.to_carry()?,
@@ -31,7 +38,7 @@ impl Row {
             tests: self.tests.as_ref().map(tool_words),
             one: self.one.clone(),
             own: self.own.as_ref().map(own_words),
-            builds: self.builds.clone(),
+            builds,
             then: (after == Some(cmake::BUILD)).then(|| CTEST.to_owned()),
             tests_in: after
                 .filter(|build| *build != cmake::BUILD)
@@ -71,7 +78,7 @@ impl Row {
                 None => None,
                 Some(own) => Some(own_command(&own)?),
             },
-            builds: row.builds,
+            builds: row.builds.map(Builds::ByCargo),
             below: row.below,
         })
     }

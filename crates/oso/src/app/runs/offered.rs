@@ -27,6 +27,7 @@ use oso_core::complete::Candidate;
 use oso_core::minibuffer::PromptId;
 use oso_platform::file_meta::open_regular_here;
 
+use super::built::Builds;
 use super::named::{MAX_BYTES, Reads, is_name, names};
 use super::program::Program;
 use super::results::TestTool;
@@ -72,7 +73,7 @@ pub(super) struct Row {
     pub(super) own: Option<OwnCommand>,
     /// The variable, set to `true` for it alone, if it is a build of cargo's that tells its programs
     /// (ADR 0371).
-    pub(super) builds: Option<String>,
+    pub(super) builds: Option<Builds>,
     /// Where it runs, from the root: what the row says after `cd`.
     below: String,
 }
@@ -195,10 +196,24 @@ impl Row {
             tests: None,
             one: None,
             own: None,
-            builds: Some(variable.to_owned()),
+            builds: Some(Builds::ByCargo(variable.to_owned())),
             then: None,
             below: below.to_owned(),
         }
+    }
+
+    /// The row of Go's build `words`, run `below` the root.
+    pub(super) fn of_go_build(below: &str, words: Vec<String>) -> Self {
+        let of = if below.is_empty() {
+            String::new()
+        } else {
+            shown(below, &[])
+        };
+        let command = shown("go", &words);
+        let mut row = Self::plain("go.mod", (Program::Named("go"), words), &command, &of);
+        below.clone_into(&mut row.below);
+        row.builds = Some(Builds::ByGo);
+        row
     }
 
     /// Its text with `words` in the place of its own.

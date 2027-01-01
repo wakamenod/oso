@@ -23,7 +23,7 @@ use std::time::{Duration, Instant};
 use serde_json::Value;
 
 use crate::answer::{self, Able, Event, OutputKind, Stopped};
-use crate::ask::{Ask, FileBreakpoints, How, Launch};
+use crate::ask::{Ask, By, FileBreakpoints, How, Launch};
 use crate::limits::{ASKS_MAX, FILES_MAX, FLOOD_MESSAGES_MAX, FLOOD_WINDOW};
 use crate::message::{self, Incoming, Outcome};
 
@@ -82,6 +82,7 @@ pub(super) struct Course {
     able: Able,
     /// How to start the program, until that was sent.
     launch: Option<Launch>,
+    by: By,
     /// `initialize` was answered.
     met: bool,
     /// The adapter said that it takes breakpoints.
@@ -114,6 +115,7 @@ impl Course {
             seq: 0,
             waiting: HashMap::new(),
             able: Able::default(),
+            by: launch.by(),
             launch: Some(launch),
             met: false,
             takes: false,
@@ -225,6 +227,11 @@ impl Course {
         let looks = matches!(order, Order::Evaluate { how: How::Look, .. });
         if looks && !self.able.looks {
             return self.told(stop, order, Answer::Failed(NO_LOOK.into()));
+        }
+        if let Order::Evaluate { text, how, .. } = &order
+            && let Some(why) = self.by.refuses(text, *how)
+        {
+            return self.told(stop, order, Answer::Failed(why.into()));
         }
         if order.moves() {
             self.left = Some(stand.clone());

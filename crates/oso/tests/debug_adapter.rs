@@ -65,6 +65,7 @@ fn found(dir: &Path, program: &str, args: &[&str]) -> Found {
         set: Vec::new(),
         speaks: Speaks::Streams,
         launch: Launch::lldb(&dir.join("prog"), &["a b".into()], dir).unwrap(),
+        after: None,
     }
 }
 

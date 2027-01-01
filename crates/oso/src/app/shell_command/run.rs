@@ -34,7 +34,7 @@ use oso_core::editor::RunText;
 use oso_platform::process::{self, Executable, Signal, Sink, Source, Spawn};
 
 use super::text::{Decoder, End};
-use crate::app::runs::built::{self, Built};
+use crate::app::runs::built::{self, Builds, Built};
 use crate::app::runs::gradle::put_script;
 use crate::app::runs::haskell;
 use crate::app::runs::program::{PYTHON, Program, outside};
@@ -111,9 +111,9 @@ pub(in crate::app) enum What {
         words: Vec<String>,
         /// The tool whose tests it runs, by which its output is read.
         tests: Option<TestTool>,
-        /// The variable that is set to `true` for it, if it is cargo's build of a program to be debugged
-        /// (ADR 0371), whose lines for programs are read and not shown.
-        builds: Option<String>,
+        /// Whose build of a program to be debugged it is, if it is one (ADR 0371). Cargo's lines for programs
+        /// are read and not shown.
+        builds: Option<Builds>,
         /// What runs after it, if it ended well.
         then: Option<Box<Step>>,
         trust: TrustedRoot,
@@ -332,7 +332,7 @@ impl Reading {
         let builds = matches!(
             &start.what,
             What::Named {
-                builds: Some(_),
+                builds: Some(Builds::ByCargo(_)),
                 ..
             }
         );
@@ -451,14 +451,15 @@ fn recipe_args(file: &Path, name: &str) -> Vec<OsString> {
     vec!["--justfile".into(), file.into(), name.into()]
 }
 
-/// A dev build's end-to-end flow's stand-in for `just`, `cargo`, `rustc`, `node`, `swift`, `cabal`, or `cmake` and `ctest`, at the absolute path
-/// that `OSO_DEV_JUST`, `OSO_DEV_CARGO`, `OSO_DEV_RUSTC`, `OSO_DEV_NODE`, `OSO_DEV_SWIFT`, `OSO_DEV_CABAL` or `OSO_DEV_CMAKE` names, as `PATH` is the
+/// A dev build's end-to-end flow's stand-in for `just`, `cargo`, `go`, `rustc`, `node`, `swift`, `cabal`, or `cmake` and `ctest`, at the absolute path
+/// that `OSO_DEV_JUST`, `OSO_DEV_CARGO`, `OSO_DEV_GO`, `OSO_DEV_RUSTC`, `OSO_DEV_NODE`, `OSO_DEV_SWIFT`, `OSO_DEV_CABAL` or `OSO_DEV_CMAKE` names, as `PATH` is the
 /// platform's own and cannot be given to an instance.
 #[cfg(feature = "dev")]
 fn dev_tool(name: &str) -> Option<Executable> {
     let named = match name {
         "just" => "OSO_DEV_JUST",
         "cargo" => "OSO_DEV_CARGO",
+        "go" => "OSO_DEV_GO",
         "rustc" => "OSO_DEV_RUSTC",
         "node" => "OSO_DEV_NODE",
         "swift" => "OSO_DEV_SWIFT",
@@ -492,7 +493,7 @@ fn spawn(start: &Start, what: &What) -> Result<Long, String> {
         ("TERM", OsStr::new("dumb")),
     ];
     if let What::Named {
-        builds: Some(variable),
+        builds: Some(Builds::ByCargo(variable)),
         ..
     } = what
     {

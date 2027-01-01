@@ -909,7 +909,17 @@ features beyond the browser (T11).
     is taken. **Who can write `config.toml` can name a program here,** as with the language servers. The adapter is found by metadata, and nothing is run to find it. It runs in an empty directory of oso's, made private and
     refused if it is a link, another's or holds anything; the program runs in the root, or in the directory under it that `cd` names before `cargo run`, and a program of tests in the directory of its package, which must be under the root too. The program is a regular file under the
     root, links followed, looked at just before the start. Its words are split with no shell.
-  - **An adapter that speaks over a socket alone connects to oso,** and oso opens no port. None does yet. The socket, `<pid>-debug-<n>.sock`, is there in the private directory only until the adapter is in, 60 s at most.
+  - **For a line that begins with `go run`** oso runs the `go` on `PATH`, never the project's, with no shell, and trust is looked at just before.
+    `-race`, `-tags` and `-mod` go on, each checked and in one word. Any other flag is refused, as some name a program to run. The package is one below the root, never one to fetch. Go may fetch modules, or a newer Go that `go.mod` asks for, as any
+    build of it does. The shell's `GOFLAGS`, which can name a program too, does not reach it unless the person names it in `[terminal] env`; what they set with `go env -w` does, as it is their own file outside the project.
+    - The program is written to a private directory of oso's, `debug/go/<pid>-<n>`, and debugged only from there. It is removed as the session ends. At a start oso also removes such a directory whose process is gone: only one with exactly that form
+      of name, never through a link, and only the files in it.
+  - **The adapter for Go is delve,** `dlv`: the one that `[debug] dlv` names, looked at as the one of `[debug] lldb-dap` is (below), else from `PATH` without the project, else from Go's directory for programs, if that lies outside the project.
+    It writes a settings file of its own into the person's home if there is none, and counts its use in Go's telemetry directory there, as `go` does.
+    - **On a Mac delve opens a port on 127.0.0.1** as a program starts, for Apple's `debugserver` to connect back to it, and closes it at the first connection. oso opens none. That connection is delve's to guard: oso neither sees nor checks it.
+    - **Delve would call a function of the program for a look that says so,** and take a text that begins with `dlv` as a command to itself. oso sends no such command in any way, and as a look nothing that begins with `call`, holds a comment, or has
+      a `(` after a name, a `]`, a `)` or a `}`. By its source delve also refuses a call without `call` before it.
+  - **An adapter that speaks over a socket alone connects to oso,** and oso opens no port. Delve, for Go, does. The socket, `<pid>-debug-<n>.sock`, is there in the private directory only until the adapter is in, 60 s at most.
     Its path is no secret: it is an argument of the adapter, which every program of the person can read in the process list. **What counts is the check:** as soon as a connection is taken, the system says which user and process
     is at the other end, and only the adapter that oso started, or a process below it, is spoken to. One that is gone by then, or that the system does not name, is refused. A refused one is closed unread and learns nothing, but a
     program of the person's can hold up such a start by knocking, or by removing the file, as with oso's other sockets. On Windows such an adapter does not start.

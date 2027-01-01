@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use oso_dap::ask::Launch;
 
 use crate::app::runs::own_entry;
-use crate::config::{DebugSettings, LldbDap};
+use crate::config::{DebugSettings, OwnAdapter};
 
 /// The most bytes of a name that are said.
 const MAX_NAME: usize = 256;
@@ -38,13 +38,19 @@ pub(super) struct Chosen {
 
 impl Settings {
     /// What is chosen for the programs of the project at `root`: its own entry, or its main repository's.
-    pub(super) fn of(&self, root: &Path) -> Chosen {
+    /// `go` is whether it is a Go one.
+    pub(super) fn of(&self, root: &Path, go: bool) -> Chosen {
         let projects = &self.debug.projects;
         let project = own_entry(projects, |project| &project.root, root, &self.trusted);
+        let adapter = if go {
+            &self.debug.dlv
+        } else {
+            &self.debug.lldb_dap
+        };
         Chosen {
-            own_adapter: self.debug.lldb_dap != LldbDap::OfTheSystem,
+            own_adapter: *adapter != OwnAdapter::Found,
             env: project.map_or_else(Vec::new, |project| project.env.clone()),
-            real_types: project.is_some_and(|project| project.real_types),
+            real_types: !go && project.is_some_and(|project| project.real_types),
         }
     }
 }

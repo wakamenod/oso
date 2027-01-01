@@ -32,6 +32,8 @@ pub(super) struct Named {
     pub tests: Option<String>,
     /// The directory of its package, if cargo built it.
     pub package: Option<PathBuf>,
+    /// What it is called for a person, if oso had it built in a place of its own.
+    pub called: Option<String>,
 }
 
 impl Named {
@@ -49,6 +51,7 @@ impl Named {
                 below: String::new(),
                 tests: None,
                 package: None,
+                called: None,
             }),
             _ => Err("No program was named"),
         }
@@ -69,11 +72,30 @@ pub(super) struct Program {
 ///
 /// For a person, if it is not one that may be debugged.
 pub(super) fn look(root: &Path, named: &str) -> Result<Program, String> {
-    let says = |why: &str| format!("{named} {why}");
     let root = fs::canonicalize(root).map_err(|_| "The project is not there".to_owned())?;
-    let path = fs::canonicalize(root.join(named)).map_err(|_| says("is not there"))?;
-    if !path.starts_with(&root) {
-        return Err(says(OUTSIDE));
+    look_in(&root, named, OUTSIDE)
+}
+
+/// Looks at the program at `path`, which oso had built in its own directory `place`.
+///
+/// # Errors
+///
+/// As [`look`].
+pub(super) fn look_at_built(place: &Path, path: &str) -> Result<Program, String> {
+    let gone = |_| "The place that the program was built in is not there".to_owned();
+    look_in(
+        &fs::canonicalize(place).map_err(gone)?,
+        path,
+        "is not where it was built",
+    )
+}
+
+/// Looks at `named` below `top`, whose links are followed already, or says `outside` of it.
+fn look_in(top: &Path, named: &str, outside: &str) -> Result<Program, String> {
+    let says = |why: &str| format!("{named} {why}");
+    let path = fs::canonicalize(top.join(named)).map_err(|_| says("is not there"))?;
+    if !path.starts_with(top) {
+        return Err(says(outside));
     }
     let metadata = fs::metadata(&path).map_err(|_| says("cannot be read"))?;
     if !metadata.is_file() {

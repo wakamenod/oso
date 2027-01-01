@@ -2408,12 +2408,20 @@ all = ["just", "test"]
 
 ## Debugging a program
 
-oso runs a program under a debugger, stops it at your breakpoints and steps through it: Rust, C, C++, Swift and
-Objective-C, on macOS and Linux. It uses the `lldb-dap` that comes with Xcode, its Command Line Tools or LLDB, and installs
-nothing. It was tried with a real debugger on macOS only; on Linux its tests use a stand-in.
+oso runs a program under a debugger, stops it at your breakpoints and steps through it: Rust, C, C++, Swift,
+Objective-C and Go, on macOS and Linux. It uses the `lldb-dap` that comes with Xcode, its Command Line Tools or LLDB, for Go
+`dlv`, and installs nothing. It was tried with a real debugger on macOS only; on Linux its tests use a stand-in.
 
 - `C-c b` opens the debugger's menu. `d` asks for the program, such as `target/debug/shop --port 80`, and then for the command
   that builds it. The last command you ran for the project is filled in. The program starts once the build passed.
+- **For a Go program, type `go run` as in a shell,** such as `go run ./cmd/shop --port 80`, or `cd tools/x && go run .` for another directory. oso builds it and debugs the program. This was tried with delve 1.28.0 on a Mac, and on Linux with a stand-in only.
+  - It needs `dlv`, delve: `go install github.com/go-delve/delve/cmd/dlv@latest`. oso installs none. It takes the one of `[debug] dlv` (below), of `PATH` or of `~/go/bin`.
+  - Before the package `-race`, `-tags` and `-mod` can stand. For anything else build the program with a command and name it.
+  - **The first build takes longer,** as Go builds the parts of its library that the program uses anew without optimizing them. It keeps them in its cache: about 30 MB for a small program and 55 MB with its tests, and more for a large one. `go clean -cache` empties it.
+  - A panic that ends the program stops it, and the window shows the panic's words. `C-c b p` turns that off. One that the program recovers from does not stop it.
+  - `C-c b e` looks at names, fields and indexes. `C-c b x` can call a function, with `call` before it: `call total(items)`. Go leaves a function out of the program that nothing in it calls, and then it cannot be called here either.
+  - The threads of `t` are Go's goroutines, about 1,000 of them at most.
+  - Delve makes a small settings file in your home the first time, `~/.dlv/config.yml` on a Mac, and counts its use in Go's telemetry folder there, as `go` does. Nothing of that is sent unless you turned it on with `go telemetry on`.
 - **For a Rust program, type `cargo run` as in a shell,** such as `cargo run --bin shop -- --port 80`. oso builds it with full debug
   information and debugs what cargo built, and asks for no command. It takes `--bin`, `--example`, `-p`, `--features`, `--all-features`,
   `--no-default-features`, `--release`, `--profile`, `--locked`, `--offline` and `--frozen`. For a package further down, type `cd tools/x &&` before it. If the package has
@@ -2482,13 +2490,14 @@ In `config.toml`, from the next start of a program:
 ```toml
 [debug]
 lldb-dap = "~/llvm/bin/lldb-dap"      # in place of the one that oso finds
+dlv = "~/go/bin/dlv"                  # the same for Go programs
 
 [debug.projects."~/src/shop"]         # one project and its worktrees
 env = ["DATABASE_URL"]                # variables of your shell that its programs get, by name
 real-types = true                     # LLDB looks for the real type of values
 ```
 
-- **`lldb-dap`** must lie outside the project. If oso cannot take it, nothing starts, and oso takes no other instead. Only the one of Apple's tools was tried with oso.
+- **`lldb-dap`** and **`dlv`** must lie outside the project. If oso cannot take the one it needs, nothing starts, and oso takes no other instead. Of `lldb-dap` only the one of Apple's tools was tried with oso, and of `dlv` 1.28.0.
 - **`env`** takes names, not values. Code in the project can read them, also what an agent wrote there. The output says which ones the program got. `PATH`, `LD_…` and `DYLD_…` are not passed.
 - **`real-types`** can leave the program hanging once you open another thread's variables. Without it a value shows as the type that the code declares.
 
@@ -2502,7 +2511,7 @@ real-types = true                     # LLDB looks for the real type of values
 - If a file was changed while oso did not have it open, a breakpoint goes along with its line. If oso does not find the line nearby, the
   breakpoint stays at its line number as a ring, and no program stops there. `C-c b b` takes it away, and once more sets it on the line as it is now.
 - **A Rust program stops at a panic,** before anything is unwound, so you can look at the calls and the values that led to it. It stops at one that the program would catch too, as in a `#[should_panic]` test. The panic's message is in the program's output.
-  `C-c b p` asks for a kind and turns it on or off: Rust panics, C++ exceptions, Objective-C exceptions or Swift errors. The last three stop the program where they are thrown, and are off when oso starts, as many programs throw and catch as they work. The choice is for every project, counts at once in a program that runs, and is not kept when oso ends.
+  `C-c b p` asks for a kind and turns it on or off: Rust panics, Go panics, C++ exceptions, Objective-C exceptions or Swift errors. The last three stop the program where they are thrown, and are off when oso starts, as many programs throw and catch as they work. The choice is for every project, counts at once in a program that runs, and is not kept when oso ends.
 - **`C-c b i` stops there only if a condition holds,** such as `i == 5`. The line gets a breakpoint if it has none, and shows `if i == 5`, dim, at its end. The same key changes the condition; an empty one
   takes it away and leaves the breakpoint. In a program that runs, the change counts at once.
   - The debugger works it out in the program each time it passes there. That can run the program's code, and it takes time: 4 to 8 ms a pass in our trials, so about a minute for 10,000 passes. One that calls a function that hangs, hangs the program: `C-c b k` ends it.

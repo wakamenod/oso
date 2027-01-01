@@ -71,7 +71,8 @@ fn capabilities_are_taken_in_and_changed_by_name() {
             looks: false,
             conditions: false,
             functions: false,
-            throws: [false; 3]
+            throws: [false; 3],
+            go_failures: false,
         }
     );
     able.take(

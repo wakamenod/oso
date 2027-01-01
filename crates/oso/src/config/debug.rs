@@ -1,9 +1,9 @@
-//! `[debug]`: the person's own `lldb-dap`, and what the programs of a project get under the debugger
+//! `[debug]`: the person's own `lldb-dap` and `dlv`, and what the programs of a project get under the debugger
 //! (ADR 0371, step 4).
 //!
 //! Must not depend on: `app` or the file system; nothing is looked for on disk here.
 //!
-//! - A bad `lldb-dap` is kept as one, so that no program starts by another adapter instead.
+//! - A bad path of either is kept as one, so that no program starts by another adapter instead.
 //! - Variables are only named here, never their values.
 
 use toml::Spanned;
@@ -22,17 +22,19 @@ const MAX_PATH: usize = 4096;
 /// `[debug]`.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct DebugSettings {
-    pub lldb_dap: LldbDap,
+    pub lldb_dap: OwnAdapter,
+    /// Delve, for Go programs.
+    pub dlv: OwnAdapter,
     /// `[debug.projects."ROOT"]`, in the order of the file.
     pub projects: Vec<DebugProject>,
 }
 
-/// Which `lldb-dap` starts a program.
+/// Which `lldb-dap` or `dlv` starts a program.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub enum LldbDap {
+pub enum OwnAdapter {
     /// The one that oso finds.
     #[default]
-    OfTheSystem,
+    Found,
     /// The one at this path, absolute or `~/…`, as written.
     At(String),
     /// None, as the setting has a mistake.
@@ -58,7 +60,11 @@ pub(super) fn debug(value: &Spanned<DeValue<'_>>, found: &mut Found) -> DebugSet
         match name.get_ref().as_ref() {
             "lldb-dap" => {
                 let path = user_path(value, "[debug] lldb-dap", "lldb-dap's", MAX_PATH, found);
-                debug.lldb_dap = path.map_or(LldbDap::Mistake, LldbDap::At);
+                debug.lldb_dap = path.map_or(OwnAdapter::Mistake, OwnAdapter::At);
+            }
+            "dlv" => {
+                let path = user_path(value, "[debug] dlv", "dlv's", MAX_PATH, found);
+                debug.dlv = path.map_or(OwnAdapter::Mistake, OwnAdapter::At);
             }
             "projects" => debug.projects = projects(value, found),
             other => unknown(found, name.span().start, other, TABLE),

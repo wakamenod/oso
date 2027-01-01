@@ -45,6 +45,21 @@ impl Asked {
             ..Self::build(root, "", start)
         }
     }
+
+    /// The same of Go's build with `words`.
+    pub(in crate::app) fn build_by_go(
+        root: &Path,
+        (below, words): (&str, Vec<String>),
+        start: u64,
+    ) -> Self {
+        let row = Row::of_go_build(below, words);
+        Self {
+            directory: row.directory(root),
+            command: row.text.clone(),
+            row: Some(row),
+            ..Self::build(root, "", start)
+        }
+    }
 }
 
 /// The line that debugs one test, as a person could type it, and what oso knows beyond it.

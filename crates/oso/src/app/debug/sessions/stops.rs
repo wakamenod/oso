@@ -9,16 +9,25 @@
 //! - A step that is refused leaves the program where it stood. What was asked before it, and told while the
 //!   program seemed to run, was let go and is asked for again.
 //! - What is told of an earlier stop, or of a thread no longer looked at, is let go.
+//! - An adapter need not say which thread stopped, and delve does not at a fatal error. Then it is the one that the
+//!   adapter marks in its list, else the first. Where no calls are to be had, the window says all the same that the
+//!   program stands, and why.
 
 use std::path::Path;
 
 use oso_core::editor::VisitColumn;
-use oso_dap::answer::Why;
+use oso_dap::answer::{Thread, Why};
 use oso_dap::session::{Answer, Order, Stand, State, Told};
 
 use super::{Done, MAX_NAME, look, starts};
 use crate::app::App;
-use crate::app::debug::stack::{Call, Reason};
+use crate::app::debug::stack::{Call, MARK, Reason};
+
+/// The one of `threads` that stands for the one that stopped, where the adapter names none.
+fn current(threads: &[Thread]) -> Option<i64> {
+    let marked = threads.iter().find(|thread| thread.name.starts_with(MARK));
+    marked.or(threads.first()).map(|thread| thread.id)
+}
 
 /// Whether it is said in the echo area that `order` was not done. Of the others the window says it, or does
 /// without them.
@@ -58,14 +67,22 @@ impl App {
     /// Takes what the debugger told of a stop, if the session `at` stands at it still, at `stand`.
     pub(super) fn debug_told(&mut self, at: usize, stand: &Stand, heard: Vec<Told>) {
         let live = &self.debugger.live[at];
-        let (number, root, thread) = (live.number, live.root().to_owned(), live.thread(stand));
+        let (number, root) = (live.number, live.root().to_owned());
         let mut values = Vec::new();
         for told in heard {
             if told.stop != stand.number {
                 continue;
             }
             match (told.order, told.answer) {
-                (_, Answer::Threads(of)) => self.calls_threads(&root, thread, of),
+                (_, Answer::Threads(of)) => {
+                    self.take_thread(at, stand, current(&of));
+                    let thread = self.debugger.live[at].thread(stand);
+                    self.calls_threads(&root, thread, of);
+                }
+                (Order::Threads, _) => self.take_thread(at, stand, None),
+                (Order::Frames { from: 0, .. }, Answer::Failed(_)) => {
+                    self.stands_with_no_calls(at, stand);
+                }
                 (Order::Frames { thread, from }, Answer::Frames(of)) => {
                     let (root, why) = (root.clone(), stand.stopped.why);
                     self.debug_on_thread(move || {
@@ -97,6 +114,48 @@ impl App {
         self.values_told(&root, values);
     }
 
+    /// The threads of the session `at` were told: where the debugger did not say which one stopped at `stand`, it is
+    /// `of`, and its calls are asked for. With none the program stands all the same.
+    fn take_thread(&mut self, at: usize, stand: &Stand, of: Option<i64>) {
+        let live = &mut self.debugger.live[at];
+        if live.stopped_thread(stand).is_some() || live.known == Some(stand.number) {
+            return;
+        }
+        live.taken = of;
+        match of {
+            Some(thread) => (live.session).order(stand.number, Order::Frames { thread, from: 0 }),
+            None => self.stands_with_no_calls(at, stand),
+        }
+    }
+
+    /// The session `at` stands at `stand`, and no calls are to be had: the window says that it does and why, and is
+    /// opened as at any stop.
+    fn stands_with_no_calls(&mut self, at: usize, stand: &Stand) {
+        let live = &mut self.debugger.live[at];
+        // Of a thread that the person chose the window keeps what it had.
+        if live.known == Some(stand.number) || live.chosen.is_some() {
+            return;
+        }
+        live.known = Some(stand.number);
+        let (why, root) = (live.reason(stand), live.root().to_owned());
+        let said = format!("{} stopped: {}", live.name, why.text());
+        self.change_calls(&root, |stack| stack.stopped(why, Vec::new(), false));
+        self.calls_stopped(&root);
+        if self.is_in_code(&root) {
+            self.offer_calls(&root);
+        }
+        self.show_debug_rows();
+        self.editor.echo_withheld_text(said);
+    }
+
+    /// Whether the person is in a file of the project at `root`, with no prompt open.
+    fn is_in_code(&self, root: &Path) -> bool {
+        let here = self.editor.tiled().0.buffer();
+        self.editor.prompt().is_none()
+            && self.debug_root(here) == root
+            && (self.editor.buffer(here)).is_some_and(|buffer| buffer.path().is_some())
+    }
+
     /// The session `at` stands at `stand`: asks where, once a stop.
     pub(super) fn debug_stopped(&mut self, at: usize, stand: &Stand) {
         let live = &mut self.debugger.live[at];
@@ -105,21 +164,18 @@ impl App {
             return;
         }
         live.chosen = None;
+        live.taken = None;
         live.wrong.clear();
         live.note_condition(stand, None);
         live.session.order(stand.number, Order::Threads);
         let root = live.root().to_owned();
         self.values_stopped(&root);
         let live = &self.debugger.live[at];
-        // Where it stands is told once that is known; the header says until then that it does.
+        // Where it stands is told once that is known; the header says until then that it does. Without a thread the
+        // list of them says which.
         if let Some(thread) = stand.stopped.thread {
-            return (live.session).order(stand.number, Order::Frames { thread, from: 0 });
+            (live.session).order(stand.number, Order::Frames { thread, from: 0 });
         }
-        let why = live.reason(stand);
-        let said = format!("{} stopped: {}", live.name, why.text());
-        self.change_calls(&root, |stack| stack.stopped(why, Vec::new(), false));
-        self.calls_stopped(&root);
-        self.editor.echo_withheld_text(said);
     }
 
     /// A step was refused, and the session `at` stands at `stand` as before: the window says so again.
@@ -127,7 +183,7 @@ impl App {
         let live = &self.debugger.live[at];
         let (root, thread) = (live.root().to_owned(), live.thread(stand));
         if live.known == Some(stand.number) {
-            let stopped = thread == stand.stopped.thread;
+            let stopped = thread == live.stopped_thread(stand);
             let why = if stopped {
                 live.reason(stand)
             } else {
@@ -154,7 +210,8 @@ impl App {
     ) {
         let stopped = (self.debugger.live.iter()).any(|live| {
             live.root() == root
-                && matches!(&live.state, State::Standing(at) if at.stopped.thread == Some(thread))
+                && matches!(&live.state, State::Standing(at)
+                    if live.stopped_thread(at) == Some(thread))
         });
         let inside = calls.iter().position(|call| call.inside);
         let why = if stopped { why } else { "".into() };
@@ -198,11 +255,9 @@ impl App {
             stack.thread = Some(place.thread);
         });
         self.calls_stopped(&root);
-        let (window, _) = self.editor.tiled();
-        let here = window.buffer();
+        let looks = self.is_in_code(&root);
+        let here = self.editor.tiled().0.buffer();
         let free = self.editor.prompt().is_none() && self.debug_root(here) == root;
-        let looks =
-            free && (self.editor.buffer(here)).is_some_and(|buffer| buffer.path().is_some());
         let steps = free && (self.debugger.windows.iter()).any(|calls| calls.buffer() == here);
         if looks {
             self.offer_calls(&root);
@@ -276,6 +331,7 @@ pub(super) fn words(why: Why) -> &'static str {
         Why::Entry => "start",
         Why::Exception => "it failed",
         Why::Panic => "a panic",
+        Why::Fatal => "a fatal error",
         Why::Thrown => "an exception is thrown",
         Why::Other => "the debugger does not say why",
     }
@@ -284,6 +340,22 @@ pub(super) fn words(why: Why) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_stop_with_no_thread_is_the_marked_one_s_else_the_first_one_s() {
+        let threads = |names: &[&str]| -> Vec<Thread> {
+            (names.iter().zip(1..))
+                .map(|(name, id)| Thread {
+                    id,
+                    name: (*name).into(),
+                })
+                .collect()
+        };
+        let marked = threads(&["[Go 1] main.main", "* [Go 7] main.worker"]);
+        assert_eq!(current(&marked), Some(2));
+        assert_eq!(current(&threads(&["[Go 1] main.main", "x"])), Some(1));
+        assert_eq!(current(&[]), None);
+    }
 
     #[test]
     fn a_stop_in_view_is_said_only_if_the_marks_leave_something_out() {

@@ -52,6 +52,35 @@ impl Throw {
     }
 }
 
+/// How a Go program fails, which delve stops at by a filter of its own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GoFailure {
+    /// A panic that ends the program: none that it recovers from.
+    Panic,
+    /// An error of the runtime that nothing can recover from, as where every goroutine waits.
+    Fatal,
+}
+
+impl GoFailure {
+    pub const ALL: [Self; 2] = [Self::Panic, Self::Fatal];
+
+    /// The filter by which delve is asked for it.
+    pub const fn filter(self) -> &'static str {
+        match self {
+            Self::Panic => "unrecovered-panic",
+            Self::Fatal => "runtime-fatal-throw",
+        }
+    }
+
+    /// What delve says of a stop by it.
+    pub const fn said(self) -> &'static str {
+        match self {
+            Self::Panic => "panic",
+            Self::Fatal => "fatal error",
+        }
+    }
+}
+
 /// What an adapter said it can do, of what oso asks about.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Able {
@@ -67,6 +96,8 @@ pub struct Able {
     pub functions: bool,
     /// It can stop where each of [`Throw::ALL`] is thrown.
     pub throws: [bool; Throw::ALL.len()],
+    /// It can stop where a Go program fails, by each of [`GoFailure::ALL`].
+    pub go_failures: bool,
 }
 
 impl Able {
@@ -88,10 +119,11 @@ impl Able {
             }
         }
         if let Some(offered) = told["exceptionBreakpointFilters"].as_array() {
-            let offers = |throw: Throw| {
-                (offered.iter().take(FILTERS_MAX)).any(|one| one["filter"] == throw.filter())
+            let offers = |filter: &str| {
+                (offered.iter().take(FILTERS_MAX)).any(|one| one["filter"] == filter)
             };
-            self.throws = Throw::ALL.map(offers);
+            self.throws = Throw::ALL.map(|throw| offers(throw.filter()));
+            self.go_failures = GoFailure::ALL.iter().all(|of| offers(of.filter()));
         }
     }
 }
@@ -356,6 +388,8 @@ pub struct Stopped {
     pub why: Why,
     /// The adapter's own words for it.
     pub words: Option<String>,
+    /// The kind of stop as the adapter calls it, where it says that beside `words`.
+    pub kind: Option<String>,
     pub thread: Option<i64>,
     /// The numbers of the breakpoints it stopped at, if the adapter says them, at most [`HIT_MAX`].
     pub hit: Vec<i64>,
@@ -370,8 +404,10 @@ pub enum Why {
     Entry,
     /// A crash, or an exception that nothing catches.
     Exception,
-    /// A panic of Rust's. No adapter says so: the session tells it by the breakpoint.
+    /// A panic: one of Rust's, which the session tells by the breakpoint, or one of Go's.
     Panic,
+    /// An error of Go's runtime that ends the program.
+    Fatal,
     /// An exception where it is thrown, as the person asked for.
     Thrown,
     Other,
@@ -405,6 +441,7 @@ pub fn event(name: &str, body: &Value) -> Event {
             },
             words: words(&body["text"], WORDS_BYTES_MAX)
                 .or_else(|| words(&body["description"], WORDS_BYTES_MAX)),
+            kind: words(&body["description"], WORDS_BYTES_MAX),
             thread: body["threadId"].as_i64(),
             hit: (body["hitBreakpointIds"].as_array().into_iter().flatten())
                 .take(HIT_MAX)

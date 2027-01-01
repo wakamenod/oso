@@ -12,13 +12,14 @@ use oso_core::editor::{BuiltFile, ClosedFile};
 use oso_dap::answer::{Frame, Frames};
 use oso_dap::ask::Launch;
 use oso_dap::limits::FRAMES_MAX;
-use oso_dap::session::{Found, Gate, Speaks};
+use oso_dap::session::{Calls, Found, Gate, Speaks};
 use oso_platform::privacy::PrivateDir;
 use oso_platform::process::Executable;
 
 use super::chosen::{self, Chosen};
 use super::find;
 use super::made::Sources;
+use super::place::{self, Place};
 use super::program::{self, Named, Program};
 use super::rust::{self, Formatters};
 use super::settings;
@@ -32,6 +33,12 @@ const VARIABLES: [&str; 1] = ["DEVELOPER_DIR"];
 
 /// Has Python write no file beside what the adapter loads, as in the toolchain. The program gets it too.
 const NO_FILES: (&str, &str) = ("PYTHONDONTWRITEBYTECODE", "1");
+
+/// How delve is told where oso listens for it.
+const DELVE: Calls = Calls {
+    argument: "--client-addr=unix:",
+    dir: None,
+};
 
 /// Said of a program that cargo put where none is debugged.
 const BUILT_OUTSIDE: &str = "Not debugged: cargo builds outside the project \
@@ -66,6 +73,8 @@ pub(super) struct Wanted {
     pub below: String,
     /// Whether cargo builds it.
     pub by_cargo: bool,
+    /// The directory of oso's that Go builds it in, if Go does.
+    pub place: Option<PathBuf>,
     /// The person's `[debug]`.
     pub settings: chosen::Settings,
 }
@@ -80,7 +89,13 @@ pub(super) fn look(
     closed: Vec<ClosedFile>,
 ) -> Looked {
     files.extend(sources::read(root, closed));
-    let directory = program::directory(root, &wanted.below);
+    let mut directory = program::directory(root, &wanted.below);
+    // Before the build: after it the program is known, and is there.
+    if let Some(place) = wanted.place.as_deref().filter(|_| wanted.program.is_none())
+        && let Err(why) = place::make(place)
+    {
+        directory = Err(why);
+    }
     let unused = match &directory {
         Ok(directory) if wanted.by_cargo => settings::unused(root, directory),
         _ => Vec::new(),
@@ -88,7 +103,11 @@ pub(super) fn look(
     Looked {
         start,
         program: (wanted.program.as_deref()).map(|named| {
-            program::look(root, named).map_err(|why| {
+            let looked = match &wanted.place {
+                Some(place) => program::look_at_built(place, named),
+                None => program::look(root, named),
+            };
+            looked.map_err(|why| {
                 let of_cargo = wanted.by_cargo && why.ends_with(program::OUTSIDE);
                 if of_cargo { BUILT_OUTSIDE.into() } else { why }
             })
@@ -101,9 +120,12 @@ pub(super) fn look(
                 (file, state)
             })
             .collect(),
-        adapter: find::adapter(root, &wanted.settings.debug.lldb_dap)
-            .map(|found| found.path().to_owned()),
-        chosen: wanted.settings.of(root),
+        adapter: match wanted.place {
+            Some(_) => find::delve(root, &wanted.settings.debug.dlv),
+            None => find::adapter(root, &wanted.settings.debug.lldb_dap),
+        }
+        .map(|found| found.path().to_owned()),
+        chosen: wanted.settings.of(root, wanted.place.is_some()),
         rust: None,
     }
 }
@@ -115,6 +137,9 @@ impl Looked {
         let Some(Ok(program)) = &self.program else {
             return;
         };
+        if wanted.place.is_some() {
+            return;
+        }
         let root = trust.path();
         let runs_in = (wanted.by_cargo)
             .then(|| program::directory(root, &wanted.below).ok())
@@ -155,27 +180,48 @@ pub(super) fn directory(state: &Path) -> Result<PathBuf, String> {
     }
 }
 
-/// What is looked at just before the adapter starts, on the session's thread. `rust` has it show Rust's values,
-/// and `chosen` is what the person's `[debug]` says.
+/// Which adapter starts a program, and what goes with it.
+pub(super) enum By {
+    Lldb {
+        /// What shows a Rust program's values.
+        rust: Option<Formatters>,
+        is_rust: bool,
+    },
+    /// Go's, with the place that the program was built in.
+    Delve(Place),
+}
+
+/// What is looked at just before the adapter starts, on the session's thread. `by` says which adapter it is and
+/// what goes with it, and `chosen` is what the person's `[debug]` says.
 pub(super) fn gate(
     trust: TrustedRoot,
     named: Named,
     built: Program,
-    adapter: PathBuf,
-    rust: Option<Formatters>,
+    (adapter, by): (PathBuf, By),
     chosen: Chosen,
 ) -> Gate {
+    let (rust, place) = match by {
+        By::Lldb { rust, .. } => (rust, None),
+        By::Delve(place) => (None, Some(place)),
+    };
     Box::new(move || {
         let root = trust.path().to_owned();
         let state = oso_platform::privacy::state_dir()
             .ok_or("oso has no directory of its own for the debugger to run in")?;
         let cwd = directory(&state)?;
         let adapter = if chosen.own_adapter {
-            find::persons(adapter, &root)?
+            find::persons(
+                adapter,
+                &root,
+                if place.is_some() { "dlv" } else { "lldb-dap" },
+            )?
         } else {
             Executable::absolute(adapter).map_err(|e| e.to_string())?
         };
-        let program = program::look(&root, &named.program)?;
+        let program = match &place {
+            Some(place) => program::look_at_built(place.path(), &named.program)?,
+            None => program::look(&root, &named.program)?,
+        };
         if program != built {
             return Err(format!(
                 "{} was written since it was looked at",
@@ -183,7 +229,12 @@ pub(super) fn gate(
             ));
         }
         let runs_in = program::directory(&root, &named.below)?;
-        let mut launch = Launch::lldb(&program.path, &named.args, &runs_in)
+        let start = if place.is_some() {
+            Launch::delve
+        } else {
+            Launch::lldb
+        };
+        let mut launch = start(&program.path, &named.args, &runs_in)
             .map_err(|_| "The program's path is not UTF-8".to_owned())?;
         // Cargo gives it to what it runs, and tests often look for their files by it.
         const PACKAGE: &str = "CARGO_MANIFEST_DIR";
@@ -202,17 +253,22 @@ pub(super) fn gate(
                 .map_err(|_| "The debugger cannot be told the formatters' path".to_owned())?;
             set.push(NO_FILES);
         }
+        let (args, speaks) = match place {
+            Some(_) => (vec!["dap".into()], Speaks::Calls(DELVE)),
+            None => (Vec::new(), Speaks::Streams),
+        };
         // Last, as near to the start as can be.
         trust.check()?;
         Ok(Found {
             adapter,
-            args: Vec::new(),
+            args,
             cwd,
             root,
             inherit: VARIABLES.map(str::to_owned).into(),
             set,
-            speaks: Speaks::Streams,
+            speaks,
             launch,
+            after: place.map(|place| -> Box<dyn FnOnce() + Send> { Box::new(|| place.remove()) }),
         })
     })
 }

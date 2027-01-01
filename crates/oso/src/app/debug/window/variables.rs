@@ -19,7 +19,7 @@ use oso_dap::session::{Answer, Order, State, Told};
 
 use super::{Calls, SLOW, STEP, showing};
 use crate::app::App;
-use crate::app::debug::stack::{Head, Reason, Row};
+use crate::app::debug::stack::{Head, MARK, Reason, Row};
 use crate::app::debug::values::{Ask, Way};
 
 /// Said of a key on what is no longer so.
@@ -265,7 +265,11 @@ impl App {
     ) {
         self.change_calls(root, |stack| {
             stack.threads = (threads.into_iter())
-                .map(|thread| (thread.id, thread.name))
+                .map(|thread| {
+                    // The arrow says which one is looked at, and a star that a value changed.
+                    let name = thread.name.strip_prefix(MARK).unwrap_or(&thread.name);
+                    (thread.id, name.to_owned())
+                })
                 .collect();
             stack.thread = of;
         });

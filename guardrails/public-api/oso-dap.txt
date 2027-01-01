@@ -24,6 +24,22 @@ pub fn oso_dap::answer::Event::eq(&self, &oso_dap::answer::Event) -> bool
 impl core::fmt::Debug for oso_dap::answer::Event
 pub fn oso_dap::answer::Event::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_dap::answer::Event
+pub enum oso_dap::answer::GoFailure
+pub oso_dap::answer::GoFailure::Fatal
+pub oso_dap::answer::GoFailure::Panic
+impl oso_dap::answer::GoFailure
+pub const oso_dap::answer::GoFailure::ALL: [Self; 2]
+pub const fn oso_dap::answer::GoFailure::filter(self) -> &'static str
+pub const fn oso_dap::answer::GoFailure::said(self) -> &'static str
+impl core::clone::Clone for oso_dap::answer::GoFailure
+pub fn oso_dap::answer::GoFailure::clone(&self) -> oso_dap::answer::GoFailure
+impl core::cmp::Eq for oso_dap::answer::GoFailure
+impl core::cmp::PartialEq for oso_dap::answer::GoFailure
+pub fn oso_dap::answer::GoFailure::eq(&self, &oso_dap::answer::GoFailure) -> bool
+impl core::fmt::Debug for oso_dap::answer::GoFailure
+pub fn oso_dap::answer::GoFailure::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_dap::answer::GoFailure
+impl core::marker::StructuralPartialEq for oso_dap::answer::GoFailure
 pub enum oso_dap::answer::OutputKind
 pub oso_dap::answer::OutputKind::Adapter
 pub oso_dap::answer::OutputKind::Program
@@ -59,6 +75,7 @@ pub enum oso_dap::answer::Why
 pub oso_dap::answer::Why::Breakpoint
 pub oso_dap::answer::Why::Entry
 pub oso_dap::answer::Why::Exception
+pub oso_dap::answer::Why::Fatal
 pub oso_dap::answer::Why::Other
 pub oso_dap::answer::Why::Panic
 pub oso_dap::answer::Why::Pause
@@ -77,6 +94,7 @@ pub struct oso_dap::answer::Able
 pub oso_dap::answer::Able::conditions: bool
 pub oso_dap::answer::Able::configuration_done: bool
 pub oso_dap::answer::Able::functions: bool
+pub oso_dap::answer::Able::go_failures: bool
 pub oso_dap::answer::Able::looks: bool
 pub oso_dap::answer::Able::stack_in_parts: bool
 pub oso_dap::answer::Able::throws: [bool; 3]
@@ -167,6 +185,7 @@ pub fn oso_dap::answer::Scope::fmt(&self, &mut core::fmt::Formatter<'_>) -> core
 impl core::marker::StructuralPartialEq for oso_dap::answer::Scope
 pub struct oso_dap::answer::Stopped
 pub oso_dap::answer::Stopped::hit: alloc::vec::Vec<i64>
+pub oso_dap::answer::Stopped::kind: core::option::Option<alloc::string::String>
 pub oso_dap::answer::Stopped::thread: core::option::Option<i64>
 pub oso_dap::answer::Stopped::why: oso_dap::answer::Why
 pub oso_dap::answer::Stopped::words: core::option::Option<alloc::string::String>
@@ -318,8 +337,9 @@ pub fn oso_dap::ask::FileBreakpoints::eq(&self, &oso_dap::ask::FileBreakpoints) 
 impl core::fmt::Debug for oso_dap::ask::FileBreakpoints
 pub fn oso_dap::ask::FileBreakpoints::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_dap::ask::FileBreakpoints
-pub struct oso_dap::ask::Launch(_)
+pub struct oso_dap::ask::Launch(_, _)
 impl oso_dap::ask::Launch
+pub fn oso_dap::ask::Launch::delve(&std::path::Path, &[alloc::string::String], &std::path::Path) -> core::result::Result<Self, oso_dap::ask::NoSuchName>
 pub fn oso_dap::ask::Launch::lldb(&std::path::Path, &[alloc::string::String], &std::path::Path) -> core::result::Result<Self, oso_dap::ask::NoSuchName>
 pub fn oso_dap::ask::Launch::with_real_types(self) -> Self
 pub fn oso_dap::ask::Launch::with_rust(self, &std::path::Path, &std::path::Path) -> core::result::Result<Self, oso_dap::ask::NoSuchName>
@@ -526,6 +546,7 @@ pub fn oso_dap::session::Calls::fmt(&self, &mut core::fmt::Formatter<'_>) -> cor
 impl core::marker::StructuralPartialEq for oso_dap::session::Calls
 pub struct oso_dap::session::Found
 pub oso_dap::session::Found::adapter: oso_platform::process::executable::Executable
+pub oso_dap::session::Found::after: core::option::Option<alloc::boxed::Box<(dyn core::ops::function::FnOnce() + core::marker::Send)>>
 pub oso_dap::session::Found::args: alloc::vec::Vec<std::ffi::os_str::OsString>
 pub oso_dap::session::Found::cwd: std::path::PathBuf
 pub oso_dap::session::Found::inherit: alloc::vec::Vec<alloc::string::String>
@@ -569,6 +590,7 @@ impl core::fmt::Debug for oso_dap::session::Stand
 pub fn oso_dap::session::Stand::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_dap::session::Stand
 pub struct oso_dap::session::StopsAt
+pub oso_dap::session::StopsAt::go_failures: bool
 pub oso_dap::session::StopsAt::rust_panics: bool
 pub oso_dap::session::StopsAt::throws: alloc::vec::Vec<oso_dap::answer::Throw>
 impl core::clone::Clone for oso_dap::session::StopsAt

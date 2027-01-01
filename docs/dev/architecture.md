@@ -1109,7 +1109,7 @@ The UI thread never blocks on I/O or parsing:
   float's rows with no float (`DiagnosticsRequest`), and the thread that makes them narrows them.
 - The debugger (`app/debug.rs`, [ADR 0371](adr/0371-a-debugger.md)) goes on as runs do: commands leave requests in the editor,
   and the host takes them after each event. A start waits for its prompts, its build and the looks at the disk, one at a time
-  (`app/debug/start.rs`); the build is a run whose end the start is told of (`app/runs/debugged.rs`). The looks are made on a
+  (`app/debug/start.rs`); the build is a run whose end the start is told of (`app/runs/debugged.rs`). A Go program is built into a directory of oso's own that goes with the session (`app/debug/place.rs`). The looks are made on a
   thread, `oso-debug-look`, as is the one at the file of a stop. The one after the build also asks `rustc` where the toolchain is, for
   what shows Rust's values (`app/debug/rust.rs`). The marks' rows are worked out from the text built from when a file, a
   breakpoint or the adapter's word on one changed (`app/debug/shown.rs`), and kept in the editor (`editor/debugging/marks.rs`). A breakpoint's condition is the buffer's, as the breakpoint is, and is laid out behind its line for each frame

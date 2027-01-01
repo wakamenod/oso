@@ -1,5 +1,5 @@
-//! What a program stops at besides its breakpoints (ADR 0371): a panic of Rust, and an exception where it is
-//! thrown. What an adapter is asked for, and which stop is by one of them.
+//! What a program stops at besides its breakpoints (ADR 0371): a panic of Rust, a failure of Go, and an exception
+//! where it is thrown. What an adapter is asked for, and which stop is by one of them.
 //!
 //! Must not depend on: threads, pipes or processes.
 //!
@@ -7,13 +7,14 @@
 //! - A panic is a breakpoint on a function of Rust's library, so its stop comes as any breakpoint's: it is told
 //!   by the numbers that the adapter gave those breakpoints.
 //! - Nothing is asked for as long as nothing is wanted. What is wanted no more is taken back.
+//! - Delve stops at a failure of Go's unless it is told not to, so it is always told what is wanted.
 
 use std::time::Instant;
 
 use serde_json::Value;
 
 use super::{Asked, Course};
-use crate::answer::{self, Able, Stopped, Throw, Why};
+use crate::answer::{self, Able, GoFailure, Stopped, Throw, Why};
 use crate::ask::Ask;
 use crate::session::{News, StopsAt};
 
@@ -30,7 +31,10 @@ const NO_THROW: &str = "this debugger cannot stop at such an exception";
 pub(super) struct Halts {
     wanted: StopsAt,
     functions: Vec<&'static str>,
-    filters: Vec<&'static str>,
+    /// `None` before the adapter was told any.
+    filters: Option<Vec<&'static str>>,
+    /// Whether the adapter says of a stop that it is a failure of Go's.
+    go: bool,
     panics: Vec<i64>,
 }
 
@@ -49,15 +53,25 @@ impl Halts {
         }
         let offered = |throw: &&Throw| able.throws[**throw as usize];
         let throws = &self.wanted.throws;
-        let filters: Vec<_> = (throws.iter().filter(offered))
+        let mut filters: Vec<_> = (throws.iter().filter(offered))
             .map(|of| of.filter())
             .collect();
         if filters.len() < throws.len() {
             cannot.push(NO_THROW);
         }
-        if filters != self.filters {
-            self.filters = filters;
-            asks.push((Ask::SetExceptions(self.filters.clone()), Asked::Throws));
+        self.go = able.go_failures;
+        if self.wanted.go_failures && able.go_failures {
+            filters.extend(GoFailure::ALL.map(GoFailure::filter));
+        } else if self.wanted.go_failures {
+            cannot.push(NO_PANIC);
+        }
+        let told = self.filters.as_deref();
+        let same = told.map_or(filters.is_empty() && !able.go_failures, |told| {
+            told == filters
+        });
+        if !same {
+            self.filters = Some(filters.clone());
+            asks.push((Ask::SetExceptions(filters), Asked::Throws));
         }
         (asks, cannot)
     }
@@ -71,12 +85,15 @@ impl Halts {
     /// Why the program stands, by what was asked for: a panic, an exception, or what the adapter says.
     pub(super) fn why(&self, stopped: &Stopped) -> Why {
         let by_panic = |hit: &i64| self.panics.contains(hit);
+        let is = |of: GoFailure| stopped.kind.as_deref() == Some(of.said());
         let thrown = |words: &str| Throw::ALL.iter().any(|throw| throw.label() == words);
         match stopped.why {
             Why::Breakpoint if !stopped.hit.is_empty() && stopped.hit.iter().all(by_panic) => {
                 Why::Panic
             }
             Why::Exception if stopped.words.as_deref().is_some_and(thrown) => Why::Thrown,
+            Why::Exception if self.go && is(GoFailure::Panic) => Why::Panic,
+            Why::Exception if self.go && is(GoFailure::Fatal) => Why::Fatal,
             why => why,
         }
     }
