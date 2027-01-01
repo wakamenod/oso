@@ -203,7 +203,8 @@ This is the one exception to "No port" of ADR 0357. ADR 0010 stays as it is: oso
 - **The SDK's emulator is asked for its list** once `flutter daemon` told of an Android emulator, which it does only for a project
   that the person trusts. One that oso does not know, as with no SDK that it finds, stays Flutter's to start.
 - **With no device kept or named** an app runs on the one that is on in the pane, of either kind, if there is exactly one.
-- *Not tried yet:* that Flutter finds an emulator which oso started.
+- *Not tried yet:* a real `flutter run` on an emulator which oso started. Trials showed that `adb` lists such a one, as
+  `emulator-5554 device`, and by its source Flutter looks for devices there.
 
 ### Agents
 
@@ -216,7 +217,7 @@ This is the one exception to "No port" of ADR 0357. ADR 0010 stays as it is: oso
   > while its window is shown, and oso does not ask before each act.
 
 - **`device_act` has `back` and `recents`,** which a simulator refuses. An Android device refuses `tap`, `type` and a `scroll` that
-  names an element, before anything is asked of it. **`device_look`** gives its picture and says that oso knows no elements there yet.
+  names an element, before anything is asked of it. **`device_look`** gives its picture and says that oso knows no elements there.
 - **An act is done if its call took it** and went on for 0.1 s after. The emulator says no more than that, and not whether Android did
   it. Of a press whose call was lost the agent is told that it may have happened.
 - **An agent with a shell and `adb` can do more without a loan:** look, tap, type and install, on every emulator that runs. oso's loan
