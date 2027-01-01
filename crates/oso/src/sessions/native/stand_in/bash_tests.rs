@@ -5,7 +5,7 @@
 
 use serde_json::json;
 
-use super::tests::{bash, directory, eligible, judge};
+use super::tests::{bash, directory, eligible, judge, under};
 use super::{DEFAULT_DENY, Held, PersonOnly, Rules};
 
 #[test]
@@ -113,6 +113,52 @@ fn a_bash_secret_spelled_as_the_shell_joins_it_is_the_persons() {
         "cat 'C:\\Users\\me\\.ssh\\id_rsa'",
     ] {
         assert_eq!(bash(command), Err(PersonOnly::Secret), "{command:?}");
+    }
+}
+
+#[test]
+fn what_javascript_calls_the_environment_is_no_file_in_a_text_alone() {
+    let edit = |new: &str| {
+        judge(
+            "Edit",
+            &json!({ "file_path": under("a.ts"), "old_string": "a", "new_string": new }),
+        )
+    };
+    for text in [
+        "process.env",
+        "const e = process.env",
+        "f({ ...process.env, A })",
+        "g(import.meta.env)",
+    ] {
+        assert_eq!(edit(text), Ok(()), "{text:?}");
+    }
+    for text in [
+        "read(\"prod.env\")",
+        "f(process.env, \".env\")",
+        "a/process.env",
+    ] {
+        assert_eq!(edit(text), Err(PersonOnly::Secret), "{text:?}");
+    }
+    let grep = |pattern: &str, path: &str| {
+        judge("Grep", &json!({ "pattern": pattern, "path": under(path) }))
+    };
+    assert_eq!(grep("process.env", "src"), Ok(()));
+    assert_eq!(grep("process.env", "prod.env"), Err(PersonOnly::Secret));
+    assert_ne!(bash("grep -rn process.env src"), Err(PersonOnly::Secret));
+    assert_eq!(bash("grep process.env prod.env"), Err(PersonOnly::Secret));
+    for (tool, input) in [
+        ("Read", json!({ "file_path": under("process.env") })),
+        ("Read", json!({ "file_path": under("my process.env") })),
+        (
+            "Glob",
+            json!({ "pattern": "process.env", "path": under("") }),
+        ),
+        (
+            "Grep",
+            json!({ "pattern": "a", "path": under(""), "glob": "process.env" }),
+        ),
+    ] {
+        assert_eq!(judge(tool, &input), Err(PersonOnly::Secret), "{input}");
     }
 }
 

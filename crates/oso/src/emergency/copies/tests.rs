@@ -360,6 +360,19 @@ fn a_leftover_under_a_secret_directory_says_so_by_its_path() {
     assert_eq!(buffer.verdict(), Verdict::SecretName);
 }
 
+/// Its `.meta` says `withheld false`, as one written when fewer names counted does.
+#[test]
+fn a_copy_written_before_its_name_counted_is_kept_and_withheld() {
+    let scratch = Scratch::new();
+    let directory = copies_of(&scratch);
+    write_copy(&directory, STEM, Path::new("/p/prod.tfvars"), "text", None);
+    let found = scan(&request(&directory, Vec::new()), later());
+    let mut buffer = Buffer::new("look");
+    buffer.judge_copy(&found.rows[0].paths, found.rows[0].at_least);
+    assert_eq!(buffer.verdict(), Verdict::SecretName);
+    assert!(found.rows[0].text.exists());
+}
+
 #[test]
 fn names_of_any_other_form_are_left_alone() {
     let scratch = Scratch::new();

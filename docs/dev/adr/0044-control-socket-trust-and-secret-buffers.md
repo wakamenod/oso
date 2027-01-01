@@ -1,6 +1,6 @@
 # 0044. Control socket trust and secret-pattern buffers
 
-- Status: Accepted, amended by 0085 and 0088
+- Status: Accepted, amended by 0085, 0088 and 0385
 - Date: 2026-11-04
 
 ## Context

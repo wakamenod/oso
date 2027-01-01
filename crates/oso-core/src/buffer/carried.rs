@@ -120,6 +120,19 @@ mod tests {
         );
     }
 
+    /// An oso whose list of names was shorter may hand over the text of a file that is withheld now.
+    #[test]
+    fn carried_text_judged_secret_by_its_name_stays_and_is_withheld() {
+        let path = PathBuf::from("/tmp/prod.tfvars");
+        let mut buffer = Buffer::visiting(path.clone());
+        buffer.apply_carried(snapshot("unsaved\n"), facts());
+        buffer.judge_secret(Some(&[path]));
+        assert_eq!(buffer.verdict(), Verdict::SecretName);
+        assert!(!buffer.verdict().may_be_copied());
+        assert_eq!(buffer.text().to_string(), "unsaved\n");
+        assert!(buffer.is_modified());
+    }
+
     #[test]
     fn a_carried_scratch_needs_no_file() {
         let mut buffer = Buffer::new("*scratch*");

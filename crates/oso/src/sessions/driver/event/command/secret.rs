@@ -6,6 +6,7 @@
 //!   spreading by oso's hand, and is no boundary.
 //! - In doubt it withholds. `$NAME` alone is a name, and is given.
 
+use std::borrow::Cow;
 use std::path::Path;
 
 use oso_core::buffer::Buffer;
@@ -132,8 +133,59 @@ pub fn output_may_hold_secret(output: &str) -> bool {
         .any(|rule| rule.finds(&lower))
 }
 
+/// What JavaScript calls the environment: words that end as the name of a file that may hold secrets
+/// does, and are common in commands and code (ADR 0385).
+const ENVIRONMENTS: [&str; 2] = ["process.env", "import.meta.env"];
+
+/// `text`, a command or code and never a path, with each word that is exactly one of [`ENVIRONMENTS`]
+/// spelled so that it names no file. A word it is only a part of stays: `my-process.env`, `a/process.env`,
+/// `x"process.env"`.
+pub fn without_environments(text: &str) -> Cow<'_, str> {
+    // One name at a time: a look for both at each place would read the rest again and again.
+    let mut text = Cow::Borrowed(text);
+    for name in ENVIRONMENTS {
+        if text.contains(name) {
+            text = Cow::Owned(without(&text, name));
+        }
+    }
+    text
+}
+
+/// `text` with each word that is exactly `name` spelled with `_` for its dots.
+fn without(text: &str, name: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut read = 0;
+    for (at, _) in text.match_indices(name) {
+        let end = at + name.len();
+        out.push_str(&text[read..at]);
+        if starts_a_word(&text[..at]) && ends_a_word(&text[end..]) {
+            out.push_str(&name.replace('.', "_"));
+        } else {
+            out.push_str(name);
+        }
+        read = end;
+    }
+    out.push_str(&text[read..]);
+    out
+}
+
+const QUOTES: [char; 3] = ['"', '\'', '`'];
+
+fn starts_a_word(before: &str) -> bool {
+    let before = before.trim_end_matches(QUOTES);
+    // Code spreads it, `{ ...process.env }`, and negates it.
+    let before = before.strip_suffix("...").unwrap_or(before);
+    (before.chars().next_back()).is_none_or(|c| c.is_whitespace() || "([{,;=:!&|<>".contains(c))
+}
+
+fn ends_a_word(after: &str) -> bool {
+    let after = after.trim_start_matches(QUOTES);
+    (after.chars().next()).is_none_or(|c| c.is_whitespace() || ")]},;=:&|<>".contains(c))
+}
+
 /// Whether a word of `command` is the name of a file that may hold secrets (ADR 0028).
 fn names_a_secret_file(command: &str) -> bool {
+    let command = without_environments(command);
     let ends = |c: char| c.is_whitespace() || "\"'`;|&<>(){}=:,@".contains(c);
     (command.split(ends))
         .filter(|word| !word.is_empty())
@@ -144,7 +196,7 @@ fn names_a_secret_file(command: &str) -> bool {
 mod tests {
     use proptest::prelude::*;
 
-    use super::{LIMIT, MAX_JUDGED, RULES, RegexBuilder, may_hold_secret};
+    use super::{LIMIT, MAX_JUDGED, RULES, RegexBuilder, may_hold_secret, without_environments};
 
     #[test]
     fn the_patterns_compile() {
@@ -232,7 +284,50 @@ mod tests {
         }
     }
 
+    #[test]
+    fn what_javascript_calls_the_environment_is_no_file() {
+        for command in [
+            "grep -rn process.env src",
+            "grep -rn \"process.env\" src",
+            "rg 'import.meta.env' src",
+            "node -e 'console.log(process.env)'",
+            "node -e 'f({ ...process.env, A: 1 })'",
+            "node -p 'Object.keys(process.env).length'",
+        ] {
+            assert!(!may_hold_secret(command), "{command}");
+        }
+        for command in [
+            "cat prod.env",
+            "grep process.env prod.env",
+            "grep -rn process.env src && cat .env",
+            "cat config/process.env",
+            "cat my-process.env",
+            "cat x\"process.env\"",
+            "cat process.env.env",
+            "cat process.env~",
+            "cat app.env",
+            "cat Process.env",
+        ] {
+            assert!(may_hold_secret(command), "{command}");
+        }
+    }
+
     proptest! {
+        #[test]
+        fn a_real_file_beside_the_environment_is_found(
+            before in "[a-z (,]{0,12}", between in "[ ;|&]{1,4}", name in "[a-z]{1,8}",
+        ) {
+            let command = format!("{before} process.env{between}{name}.env");
+            prop_assert!(may_hold_secret(&command), "{}", command);
+        }
+
+        #[test]
+        fn a_text_with_no_environment_stays_as_it_is(text in "[a-z./\"' ]{0,40}") {
+            prop_assume!(!text.contains("process.env") && !text.contains("import.meta.env"));
+            let read = without_environments(&text).into_owned();
+            prop_assert_eq!(read, text);
+        }
+
         #[test]
         fn an_assigned_secret_is_found_wherever_it_stands(
             before in "[a-z ;|&\n]{0,40}", value in "[A-Za-z0-9+/_.-]{1,40}", after in "[a-z ;|&\n]{0,40}",
