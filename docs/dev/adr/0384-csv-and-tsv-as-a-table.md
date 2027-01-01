@@ -1,6 +1,6 @@
 # 0384. CSV and TSV as a table
 
-- Status: Accepted (the author, 2027-01-01), with the answers to Q1 to Q3 below. Step 1 built.
+- Status: Accepted (the author, 2027-01-01), with the answers to Q1 to Q3 below. Steps 1 and 2 built.
 - Date: 2027-01-01
 
 ## Context
@@ -36,8 +36,11 @@ work on the file's text as they are. **No byte of a file changes by showing it.*
   so none is marked as stray either.
 - **The icon** is a table with its row of names filled, drawn for oso, in green (the author, 2027-01-01, from four shapes).
 - **`RET`** neither drops the blanks at the cursor nor indents.
-- **`TAB`** puts a tab where a tab is the separator, or none could be typed, and blanks to the next tab stop elsewhere, as in Fundamental mode. Step 2 makes it move by
-  cell, and gives the tab another key.
+- **`TAB` and `S-TAB`** go to the next field and the one before, over the rows' ends, to where its text starts, inside its quotes. They never change the text. Where no
+  separator is known `TAB` indents, as in Fundamental mode.
+- **A tab is typed** with `M-i` (`tab-to-tab-stop`) where tabs part the fields.
+- **The header says the column** at the cursor: its name, its number and how many the first row has, as `売上 (5/6)`.
+- **`csv-copy-column`** (`C-c M-w`, reach `Look` as `M-w`) copies the column's values, a line each, without its name and the quotes around them.
 - **A `"`** brings its closer only at a field's start, and steps over it there. Elsewhere it goes in alone, in `5" pipe` and anywhere in a quoted field, one of several lines too, so that the
   keys of a right field typed in full give that field. The fields are followed from the text's start, or past 64 KiB from the line's ([ADR 0218](0218-brackets-and-quotes-typed-in-pairs.md)).
 
@@ -88,7 +91,7 @@ costs no more.
 
 - A buffer that may hold secrets has no separator, no colours, no table and no job. Its header says `CSV` and nothing of its text.
 - oso evaluates nothing in a field: `=1+1` is text.
-- Agents read the text as it is in the file, never the padding.
+- Agents read the text as it is in the file, never the padding. What they are told of a window's header leaves the column's name out, as it is the file's words and not oso's.
 
 ## Steps
 
@@ -156,3 +159,11 @@ neither for now (Q3).
 - **The look for a line over 16 KiB** ([ADR 0147](0147-highlighting-go-typescript-and-javascript.md)) is not cut into slices, and made the first one 24 ms at 64 MiB and 35 at 100, where 20 is the
   most by design. It now reads only what comes before the first line break of each chunk of the text and after its last, in every language, and no
   slice was over 21.
+
+### Step 2
+
+- **One reader of fields** (`oso_core::csv`'s `Cells`) serves the moving, the header and the copying. It runs on the UI thread, so what it reads is bounded: 4 MiB a command
+  across all its cursors, and 128 KiB for the header.
+- **A row is found from the text's start,** or past 64 KiB from its line's. So far down a file, a line that starts inside a quoted field is read as a row of its own: the
+  header may then name another column, until the worker tells it where rows start.
+- **Files over 4 MiB** have no copying of a column yet: it would read all of the text on the UI thread.

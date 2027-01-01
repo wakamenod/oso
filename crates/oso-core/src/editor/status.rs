@@ -71,6 +71,8 @@ const SPACE_CELLS: usize = 20;
 
 /// The cells a mode's note, such as a terminal's title, takes at most (ADR 0120).
 const NOTE_CELLS: usize = 40;
+/// The most cells of the name of a column of a CSV file (ADR 0384).
+const COLUMN_CELLS: usize = 24;
 /// Says that the buffer's project is not trusted to run its code (ADR 0114).
 const RESTRICTED: &str = "restricted  ";
 

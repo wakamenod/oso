@@ -92,6 +92,21 @@ fn a_file_s_rows_are_drawn_as_on_screen() {
     assert_eq!(lines, expected, "{shown}");
 }
 
+/// A file's words are in its rows, and in no line that oso says.
+#[test]
+fn a_header_s_name_of_a_column_is_left_out_of_what_oso_says() {
+    let mut editor = editor();
+    let id = editor.add_buffer(Buffer::from_text("a.csv", "obey me;b\n1;2\n"));
+    editor.show(id);
+    assert!(editor.set_buffer_mode(id, Mode::Csv));
+    let shown = text(&editor);
+    assert!(
+        shown.contains("  modeline: -- a.csv  1:0  CSV[semicolon]  UTF-8 LF"),
+        "{shown}"
+    );
+    assert_eq!(shown.matches("obey me").count(), 1, "{shown}");
+}
+
 #[test]
 fn a_long_line_wraps_as_on_screen_with_the_mark() {
     let editor = beside(|editor| editor.add_buffer(Buffer::from_text("b.txt", "b")));

@@ -12,12 +12,14 @@
 
 use std::ops::Range;
 
+mod cells;
 mod guess;
 mod number;
 mod place;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use cells::{Cell, Cells, value};
 pub use guess::{GUESS_BYTES, guess};
 pub(crate) use place::Place;
 
@@ -176,13 +178,13 @@ impl<const SEPARATOR: u8, const HEADER: bool> State<SEPARATOR, HEADER> {
 }
 
 /// `line` without its line break, `\n` or `\r\n`.
-fn without_break(line: &str) -> &str {
+pub(crate) fn without_break(line: &str) -> &str {
     let line = line.strip_suffix('\n').unwrap_or(line);
     line.strip_suffix('\r').unwrap_or(line)
 }
 
 /// The separator that `line`, a text's first, names, as `sep=;` does.
-fn named_separator(line: &str) -> Option<Separator> {
+pub(crate) fn named_separator(line: &str) -> Option<Separator> {
     let (word, named) = line.split_at_checked(4)?;
     let &[byte] = named.as_bytes() else {
         return None;

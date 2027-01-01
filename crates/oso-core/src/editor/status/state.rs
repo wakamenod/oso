@@ -7,7 +7,7 @@ use std::fmt::Write;
 use std::ops::Range;
 
 use super::note::NATIVE_NOTE_CELLS;
-use super::{GAP, NO_POSITION, NOTE_CELLS, SESSION, push_cut};
+use super::{COLUMN_CELLS, GAP, NO_POSITION, NOTE_CELLS, SESSION, push_cut};
 use crate::buffer::{Buffer, Mode, SqlDialect, Verdict};
 use crate::csv::Separator;
 use crate::decode::{FileInfo, LineEnding};
@@ -19,6 +19,8 @@ use crate::window::Window;
 pub(super) struct StateAt {
     pub(super) mode: Range<usize>,
     pub(super) encoding: Range<usize>,
+    /// What a file calls the column at the cursor, with the blank before it and its place (ADR 0384).
+    pub(super) column: Range<usize>,
 }
 
 /// Writes `mode` into `out`, and where it is into `at`.
@@ -148,6 +150,7 @@ pub(super) fn push_state(
         let _ = write!(out, "[{form}]");
         at.mode.end = out.len();
     }
+    push_column(out, at, window, buffer);
     // smerge-mode's word after the mode's, as Emacs shows a minor mode's (ADR 0335).
     if buffer.smerge() {
         out.push_str(" SMerge");
@@ -212,6 +215,26 @@ fn parted(buffer: &Buffer) -> Option<&'static str> {
         Some(separator) => Some(separator.name()),
         None => Some("no separator"),
     }
+}
+
+/// Writes what the first row calls the column of the field at the cursor, its number and how many there
+/// are, as ` 売上 (5/6)`, into `out` (ADR 0384). Nothing of a buffer that may hold secrets, nor outside a
+/// field. Where it is goes into `at`.
+fn push_column(out: &mut String, at: &mut StateAt, window: &Window, buffer: &Buffer) {
+    if buffer.mode() != Mode::Csv || buffer.verdict() != Verdict::Ordinary {
+        return;
+    }
+    let Some(here) = buffer.column_here(window.selections.primary().cursor) else {
+        return;
+    };
+    let start = out.len();
+    out.push(' ');
+    if let Some(name) = here.name.filter(|name| !name.is_empty()) {
+        push_cut(out, &name, COLUMN_CELLS);
+        out.push(' ');
+    }
+    let _ = write!(out, "({}/{})", here.number, here.of);
+    at.column = start..out.len();
 }
 
 /// What a listing whose names are edited says for its mode, as wdired's mode does, and no order; so
@@ -308,14 +331,28 @@ mod tests {
             assert!(said.contains(shown), "{said}");
         }
         assert!(modeline("/p/a.tsv", "a\n").contains("CSV[tab]"));
+        // What the first row calls the column at the cursor, cut, and where it is.
+        for (text, shown) in [
+            ("town,b\n1,2\n", "  CSV town (1/2)  UTF-8"),
+            (",b\n1,2\n", "  CSV (1/2)  UTF-8"),
+            ("\n", "  CSV[no separator]  UTF-8"),
+        ] {
+            let said = modeline("/p/a.csv", text);
+            assert!(said.contains(shown), "{said}");
+        }
+        let long = modeline("/p/a.csv", &format!("{},b\n1,2\n", "長".repeat(40)));
+        assert!(
+            long.contains(&format!("CSV {}… (1/2)", "長".repeat(11))),
+            "{long}"
+        );
         for (path, text) in [
-            ("/p/a.csv", "town,b\n1,2\n"),
             ("/p/.ssh/a.csv", "town;b\n1;2\n"),
             ("/p/.ssh/a.tsv", "town\tb\n"),
         ] {
             let said = modeline(path, text);
             assert!(said.contains("CSV"), "{said}");
-            assert!(!said.contains('[') && !said.contains("town"), "{said}");
+            assert!(!said.contains('[') && !said.contains('('), "{said}");
+            assert!(!said.contains("town"), "{said}");
         }
     }
 }

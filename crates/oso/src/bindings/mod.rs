@@ -18,6 +18,7 @@ mod calendar;
 mod case;
 mod comment;
 mod complete;
+pub mod csv;
 mod cursors;
 mod defun;
 mod dictation;

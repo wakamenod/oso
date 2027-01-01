@@ -32,6 +32,7 @@ mod agent;
 mod baseline;
 mod breaks;
 mod carried;
+mod cells;
 mod columns;
 mod conflicts;
 mod crossing;
@@ -68,6 +69,7 @@ pub use agent::ChangedBy;
 pub use baseline::{Baseline, DiskState, FileStamp};
 pub(crate) use breaks::BuiltStamp;
 pub use carried::FileFacts;
+pub(crate) use cells::{MOST_READ, Reading};
 pub use copy_marks::CopyMarks;
 #[cfg(test)]
 pub(crate) use crossing::SeenGroup;

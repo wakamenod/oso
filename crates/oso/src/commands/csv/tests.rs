@@ -70,3 +70,52 @@ fn another_mode_refuses_both() {
     assert_eq!(choose(&mut editor, "tab"), refused);
     assert_eq!(run(&mut editor, "csv-toggle-header", Args::NONE).0, refused);
 }
+
+fn cursor(editor: &Editor) -> usize {
+    editor.window().selections.primary().cursor
+}
+
+#[test]
+fn moving_by_fields_stops_at_the_ends_and_says_so() {
+    let mut editor = editor("a,b\n\"1\",2\n");
+    let _ = run(&mut editor, "csv-mode", Args::NONE);
+    let mut reached = Vec::new();
+    for _ in 0..3 {
+        assert_eq!(run(&mut editor, "csv-next-field", Args::NONE).0, Ok(()));
+        reached.push(cursor(&editor));
+    }
+    assert_eq!(reached, [2, 5, 8]);
+    let ended = Err("No field after this one".to_owned());
+    assert_eq!(run(&mut editor, "csv-next-field", Args::NONE).0, ended);
+    assert_eq!(cursor(&editor), 8);
+    let back = Args::numeric(3);
+    assert_eq!(run(&mut editor, "csv-previous-field", back).0, Ok(()));
+    assert_eq!(cursor(&editor), 0);
+    let ended = Err("No field before this one".to_owned());
+    assert_eq!(run(&mut editor, "csv-previous-field", Args::NONE).0, ended);
+    assert_eq!(editor.current().1.text().to_string(), "a,b\n\"1\",2\n");
+}
+
+#[test]
+fn with_no_columns_tab_indents_as_elsewhere() {
+    let mut editor = editor("memo\n");
+    let _ = run(&mut editor, "csv-mode", Args::NONE);
+    assert_eq!(run(&mut editor, "csv-next-field", Args::NONE).0, Ok(()));
+    let text = editor.current().1.text().to_string();
+    assert!(text.ends_with("memo\n") && text.len() > 5, "{text:?}");
+}
+
+#[test]
+fn a_copied_column_has_a_line_a_value() {
+    let mut editor = editor("n,name\n1,\"a, b\"\n2,c\n");
+    let _ = run(&mut editor, "csv-mode", Args::NONE);
+    let _ = run(&mut editor, "csv-next-field", Args::NONE);
+    assert_eq!(run(&mut editor, "csv-copy-column", Args::NONE).0, Ok(()));
+    let copied = editor
+        .kill_ring()
+        .get(0)
+        .map(|entry| entry.joined().to_string());
+    assert_eq!(copied.as_deref(), Some("a, b\nc\n"));
+    let said = "Copied 2 values of column 2".to_owned();
+    assert_eq!(kept_messages(&editor).last(), Some(&said));
+}
