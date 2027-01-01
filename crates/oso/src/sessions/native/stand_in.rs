@@ -35,6 +35,7 @@ use super::asks::RequestId;
 use crate::channel::protocol::permission::Call;
 use crate::sessions::driver::event::ask::{Acts, Place};
 use crate::sessions::driver::event::call::Kind;
+use crate::sessions::driver::event::command::without_environments;
 
 /// The most bytes of JSON a request's input is listed with: past them it is not listed at all.
 pub const MAX_LISTED: usize = 8 * 1024;
@@ -339,22 +340,34 @@ fn names_secret(input: &Value, acts: &Acts) -> bool {
         Place::Path(_) => None,
     });
     let words =
-        |leaf: &&str| secret_name(leaf) || (tokens(leaf).iter()).any(|word| secret_name(word));
-    strings.iter().any(words)
+        |text: &str| (tokens(&without_environments(text)).iter()).any(|word| secret_name(word));
+    let named = |&(leaf, is_text): &(&str, bool)| {
+        words(leaf) || secret_name(&without_environments(leaf)) || !is_text && secret_name(leaf)
+    };
+    strings.iter().any(named)
         || links::targets(acts).any(secret_name)
         || globs.any(glob_may_be_secret)
-        || (acts.command.as_deref())
-            .is_some_and(|command| (tokens(command).iter()).any(|token| secret_name(token)))
+        || (acts.command.as_deref()).is_some_and(words)
 }
 
-/// Every string in `value`, however deep, an object's keys among them.
-fn leaves<'a>(value: &'a Value, strings: &mut Vec<&'a str>) {
+/// Whether the field `key` holds a command, code or what to search for, and never a path alone (ADR 0385).
+/// A `pattern` of names is judged as one too, by [`glob_may_be_secret`].
+fn is_text(key: &str) -> bool {
+    let edited = ["new_string", "old_string", "newString", "oldString"];
+    edited.contains(&key) || ["command", "content", "pattern"].contains(&key)
+}
+
+/// Every string in `value`, however deep, an object's keys among them, and whether it [`is_text`].
+fn leaves<'a>(value: &'a Value, strings: &mut Vec<(&'a str, bool)>) {
     match value {
-        Value::String(text) => strings.push(text),
+        Value::String(text) => strings.push((text, false)),
         Value::Array(items) => items.iter().for_each(|item| leaves(item, strings)),
         Value::Object(fields) => fields.iter().for_each(|(key, item)| {
-            strings.push(key);
-            leaves(item, strings);
+            strings.push((key, false));
+            match item {
+                Value::String(text) => strings.push((text, is_text(key))),
+                item => leaves(item, strings),
+            }
         }),
         _ => {}
     }

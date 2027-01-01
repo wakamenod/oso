@@ -3689,7 +3689,7 @@ each file was last written and its size, with a lock after the name of one no on
 where a link leads. A file's permissions are in dired, `C-x d`.
 
 oso keeps the last 100 files you opened or looked at, by their paths. It never keeps a file
-whose name may hold secrets, such as `.env` or anything under `~/.ssh`, and it never keeps a
+whose name may hold secrets, such as `.env`, `prod.tfvars` or anything under `~/.ssh`, and it never keeps a
 file's text. A file you choose that is gone leaves the list. An agent cannot read the list.
 To empty it, delete `recent-files` in the state directory below.
 

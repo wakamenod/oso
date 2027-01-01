@@ -1,4 +1,4 @@
-//! Which files may hold secrets (ADR 0028, ADR 0044).
+//! Which files may hold secrets (ADR 0028, ADR 0044, ADR 0385).
 //!
 //! Must not depend on: `buffer`, `editor` or file I/O. These are pure
 //! functions of paths; whoever can touch the file system resolves the path
@@ -9,14 +9,16 @@
 //! link to a secret under another name is not caught. The two differ over a
 //! path nobody could resolve, which [`Verdict`] tells apart (ADR 0051).
 //!
-//! Matching is broader than the ADR 0028 list in two ways, both toward
-//! calling more files secret:
+//! Matching is broader than the lists of ADR 0028 and ADR 0385 in three ways, all
+//! toward calling more files secret:
 //!
 //! - ASCII case is ignored, since the default file systems on macOS and
 //!   Windows open `.ENV` as `.env`.
 //! - `.ssh`, `.gnupg` and `.aws` count anywhere in a path, not only in the
 //!   home directory. This needs no `$HOME`, which can be wrong or unset, and
 //!   also covers other users' homes and backups.
+//! - A backup or an auto-save of a file, `prod.tfvars~`, `prod.tfvars.~2~` or
+//!   `#prod.tfvars#`, holds what the file does, so the name it was made from decides too.
 
 use std::path::{Component, Path, PathBuf};
 
@@ -30,7 +32,20 @@ const NAMES: [&[u8]; 2] = [b".env", b".netrc"];
 const PREFIXES: [&[u8]; 3] = [b".env.", b"id_", b"credentials"];
 
 /// Ends of file names.
-const SUFFIXES: [&[u8]; 4] = [b".pem", b".key", b".p12", b".pfx"];
+const SUFFIXES: [&[u8]; 8] = [
+    b".pem",
+    b".key",
+    b".p12",
+    b".pfx",
+    b".env",
+    b".tfvars",
+    b".tfvars.json",
+    b".tfstate",
+];
+
+/// What a file name may have anywhere in it: Terraform's backups of its state, as
+/// `terraform.tfstate.backup` and `terraform.tfstate.1700000000.backup`.
+const INFIXES: [&[u8]; 1] = [b".tfstate."];
 
 /// What is known of whether a buffer's text may hold secrets. Each use asks its own
 /// question of this, so that a new reason (M2-14: a yank from a secret buffer) is one
@@ -125,8 +140,29 @@ fn matches_pattern(path: &Path) -> bool {
             .is_some_and(|name| name_matches(name.as_encoded_bytes()))
 }
 
-/// Whether a file's name alone makes it secret.
+/// Whether a file's name alone makes it secret, or the name it is a backup of.
 fn name_matches(name: &[u8]) -> bool {
+    matches_as_spelled(name) || backed_up(name).is_some_and(matches_as_spelled)
+}
+
+/// The name of the file that `name` is a backup or an auto-save of, if it is spelled as one: `a~`,
+/// `a.~2~` or `#a#`.
+fn backed_up(name: &[u8]) -> Option<&[u8]> {
+    if let Some(saved) = name
+        .strip_prefix(b"#")
+        .and_then(|rest| rest.strip_suffix(b"#"))
+    {
+        return Some(saved);
+    }
+    let whole = name.strip_suffix(b"~")?;
+    let digits = (whole.iter().rev())
+        .take_while(|byte| byte.is_ascii_digit())
+        .count();
+    let numbered = whole[..whole.len() - digits].strip_suffix(b".~");
+    Some(numbered.filter(|_| digits > 0).unwrap_or(whole))
+}
+
+fn matches_as_spelled(name: &[u8]) -> bool {
     NAMES.iter().any(|whole| name.eq_ignore_ascii_case(whole))
         || PREFIXES.iter().any(|prefix| {
             name.get(..prefix.len())
@@ -136,6 +172,10 @@ fn name_matches(name: &[u8]) -> bool {
             name.len()
                 .checked_sub(suffix.len())
                 .is_some_and(|start| name[start..].eq_ignore_ascii_case(suffix))
+        })
+        || INFIXES.iter().any(|infix| {
+            name.windows(infix.len())
+                .any(|part| part.eq_ignore_ascii_case(infix))
         })
 }
 
@@ -262,12 +302,67 @@ mod tests {
     }
 
     #[test]
+    fn matches_every_pattern_of_adr_0385() {
+        for path in [
+            "/p/prod.env",
+            "/p/prod.tfvars",
+            "/p/terraform.tfvars",
+            "/p/a.auto.tfvars",
+            "/p/prod.tfvars.json",
+            "/p/terraform.tfstate",
+            "/p/terraform.tfstate.backup",
+            "/p/terraform.tfstate.1700000000.backup",
+            "/p/.terraform/terraform.tfstate",
+            "/p/PROD.ENV",
+            "/p/Prod.TfVars",
+            "/p/prod.TFVARS.JSON",
+            "/p/TERRAFORM.TFSTATE.BACKUP",
+        ] {
+            assert!(secret(path), "{path}");
+        }
+    }
+
+    #[test]
+    fn a_backup_is_judged_by_the_name_it_was_made_from() {
+        for path in [
+            "/p/prod.tfvars~",
+            "/p/PROD.ENV~",
+            "/p/.env~",
+            "/p/prod.tfvars.~2~",
+            "/p/server.pem.~13~",
+            "/p/#prod.tfvars#",
+            "/p/#.env#",
+        ] {
+            assert!(secret(path), "{path}");
+        }
+        for path in [
+            "/p/main.tf~",
+            "/p/main.tf.~2~",
+            "/p/#main.tf#",
+            "/p/~",
+            "/p/#",
+            "/p/##",
+            "/p/.~~",
+            "/p/2~",
+        ] {
+            assert!(!secret(path), "{path}");
+        }
+    }
+
+    #[test]
     fn leaves_ordinary_files_alone() {
         for path in [
             "/p/main.rs",
             "/p/env",
             "/p/.envrc",
-            "/p/prod.env",
+            "/p/main.tf",
+            "/p/main.tf.json",
+            "/p/.terraform.lock.hcl",
+            "/p/tfvars",
+            "/p/prod.tfvars.md",
+            "/p/tfstate.md",
+            "/p/environment",
+            "/p/prod.environment",
             "/p/pem",
             "/p/key",
             "/p/my.keys",
@@ -400,7 +495,7 @@ mod tests {
         fn a_secret_file_name_is_secret_in_any_directory(
             dirs in prop::collection::vec(plain_name(), 0..4),
             stem in plain_name(),
-            kind in 0..6usize,
+            kind in 0..11usize,
         ) {
             let name = match kind {
                 0 => format!(".env.{stem}"),
@@ -408,10 +503,17 @@ mod tests {
                 2 => format!("{stem}.key"),
                 3 => format!("{stem}.PFX"),
                 4 => format!("id_{stem}"),
+                5 => format!("{stem}.env"),
+                6 => format!("{stem}.tfvars"),
+                7 => format!("{stem}.TFVARS.json"),
+                8 => format!("{stem}.tfstate"),
+                9 => format!("{stem}.tfstate.{stem}"),
                 _ => format!("credentials{stem}"),
             };
-            let path = format!("/r/{}/{name}", dirs.join("/"));
-            prop_assert!(secret(&path), "{}", path);
+            for name in [format!("{name}~"), format!("{name}.~7~"), format!("#{name}#"), name] {
+                let path = format!("/r/{}/{name}", dirs.join("/"));
+                prop_assert!(secret(&path), "{}", path);
+            }
         }
 
         #[test]

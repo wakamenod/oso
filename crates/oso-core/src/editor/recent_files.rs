@@ -286,6 +286,8 @@ mod tests {
             at(".ssh").join("config"),
             PathBuf::from("relative"),
             at(".env"),
+            at("prod.tfvars"),
+            at("terraform.tfstate"),
         ]);
         assert_eq!(editor.recent_files(), [at("a.md"), at("b.md")]);
         assert!(editor.take_recent_changes().is_empty(), "nothing to write");
