@@ -437,6 +437,8 @@ mod macos {
     impl Silence {
         fn says(&mut self, word: &str) -> &str {
             match word.strip_prefix("silent ") {
+                // A helper that only comes now sees it as it is.
+                Some(new) if self.does.is_empty() => self.does = new.to_owned(),
                 Some(new) if new != self.does => self.waits = Some(new.to_owned()),
                 Some(_) => {}
                 None => (self.does, self.waits) = (word.to_owned(), None),

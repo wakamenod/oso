@@ -6,8 +6,8 @@
 //! Must not depend on: `oso` or another helper; it has no window, and writes nothing but the
 //! pictures into the memory oso gave it.
 //!
-//! - Its arguments are a simulator's UDID and the Xcode's developer directory, or `emulator show` and
-//!   the ID of an Android device. It takes its channel first then, its end at descriptor 3, and
+//! - Its arguments are a simulator's UDID and the Xcode's developer directory, or `emulator show` or `emulator
+//!   watch`, which never touches the device, and the ID of an Android device. It takes its channel first then, its end at descriptor 3, and
 //!   stops if that is not one (exit 2).
 //! - With `emulator list`, or `up`, `still`, `off`, `turn` or `paste` and an ID, it has no channel: it does that and
 //!   ends, with the codes of `emulator`.
@@ -60,7 +60,7 @@ fn run() -> ExitCode {
         ))
     };
     if let ["emulator", asked @ ..] = &args[..]
-        && !matches!(asked, ["show", _])
+        && !matches!(asked, ["show" | "watch", _])
     {
         let Some((curls, home)) = emulators() else {
             return ExitCode::from(REFUSED);
@@ -78,11 +78,11 @@ fn run() -> ExitCode {
         return ExitCode::from(REFUSED);
     };
     let served = match args[..] {
-        ["emulator", "show", id] => {
+        ["emulator", how @ ("show" | "watch"), id] => {
             let Some((curls, home)) = emulators() else {
                 return ExitCode::from(REFUSED);
             };
-            emulator::show(channel, id, &home, &curls)
+            emulator::show(channel, id, &home, &curls, how == "show")
         }
         [udid, xcode] => {
             let (udid, xcode) = (udid.to_owned(), xcode.to_owned());

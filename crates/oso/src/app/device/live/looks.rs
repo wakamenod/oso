@@ -4,7 +4,7 @@
 //! Must not depend on: a loan, an agent, a window or what is told of a look.
 //!
 //! - A look holds the device's live picture itself. A window's is the same one; with none, a helper
-//!   starts for the look and ends with it.
+//!   starts for the look and ends with it. Of an emulator it always does, and that one never touches the device.
 //! - The elements are asked for first, so that the picture is not older than they are.
 //! - It is over after [`WITHIN`], with what there is by then. It never waits for a buffer of the
 //!   GPU's, and never keeps a frame.
@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 use oso_device::client::{Names, State, Things};
 use oso_device::message::NoElements;
 
-use super::{DeviceId, Ended, Pictures, Serving};
+use super::{DeviceId, Ended, Pictures, Serving, Whose};
 use crate::channel::protocol::device::What;
 
 /// How long a look may take, its helper's start included.
@@ -174,7 +174,7 @@ impl Drop for Looking {
 impl<I> Serving<I> {
     /// Begins the look `ask`.
     pub(super) fn looks_at(&mut self, ask: Ask, now: Instant) {
-        match (self.start)(&ask.id) {
+        match (self.start)(&ask.id, Whose::Look) {
             Ok(pictures) => self.looking.push(Looking::new(ask, pictures, now)),
             Err(ended) => (self.seen)(ask.id, ask.number, Err(Blind::Ended(ended))),
         }

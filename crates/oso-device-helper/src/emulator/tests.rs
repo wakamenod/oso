@@ -209,7 +209,7 @@ impl Test {
         });
         let handless = StandIn::new(&format!("{name}-hands"), "exit 7");
         let hands = handless.hands();
-        let screen = Emulator::new(found(), curls.clone(), tell, hands).unwrap();
+        let screen = Emulator::new(found(), curls.clone(), tell, Some(hands)).unwrap();
         Self {
             curl,
             handless,
@@ -389,7 +389,7 @@ fn an_end_is_told_with_its_reason_and_off_once_the_emulator_is_gone() {
         // Of a run that shows, not of one that comes.
         test.screen = {
             let (news, curls) = (Arc::clone(&test.screen.news), test.curls.clone());
-            Emulator::new(found(), curls, news, test.handless.hands()).unwrap()
+            Emulator::new(found(), curls, news, Some(test.handless.hands())).unwrap()
         };
         let mut end = Now::Nothing;
         until("end", || {
@@ -415,4 +415,24 @@ fn an_end_is_told_with_its_reason_and_off_once_the_emulator_is_gone() {
     assert_eq!(end, said(Failure::Ended));
     test.screen.found.process = Carried::new(std::process::id(), SystemTime::UNIX_EPOCH);
     assert_eq!(test.screen.now(), Now::Off);
+}
+
+#[test]
+fn one_that_only_watches_says_nothing_of_touches_and_asks_for_pictures_alone() {
+    let curl = StandIn::new("watches", SHOWS);
+    curl.shows((3, 2));
+    let mut screen = Emulator::new(found(), curl.curls(), Arc::new(|| {}), None).unwrap();
+    until("its picture", || {
+        matches!(screen.now(), Now::Picture { .. })
+    });
+    screen.touch(Finger::Down, Point { x: 1, y: 1 });
+    screen.press(Button::Home);
+    assert_eq!(screen.hands(), None, "nothing is said of it");
+    let (say, said) = std::sync::mpsc::channel();
+    screen.went(Box::new(move |went| say.send(went).unwrap()));
+    assert!(!said.recv().unwrap());
+    assert_eq!(curl.runs(), (1, 1), "the run for pictures, and no other");
+    assert!(curl.read("config").contains("/streamScreenshot\""));
+    drop(screen);
+    curl.until_running(0);
 }

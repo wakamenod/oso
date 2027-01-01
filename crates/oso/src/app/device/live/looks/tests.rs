@@ -213,3 +213,23 @@ fn a_frame_becomes_rgb_without_what_is_beside_its_rows() {
         "Sight(2x2)"
     );
 }
+
+/// A window's picture of an emulator has the window's size, so a look asks for one of its own.
+#[test]
+fn a_look_says_that_the_picture_is_for_a_look_also_while_a_window_shows_the_device() {
+    let picture = MadeUp::new(State::Live, Some(1));
+    let (say, asked) = std::sync::mpsc::channel();
+    let its = picture.clone();
+    let test = Test::with(picture, move || {
+        Box::new(move |_, whose| {
+            let _ = say.send(whose);
+            Ok(Box::new(its.clone()))
+        })
+    });
+    test.show(1);
+    assert_eq!(asked.recv_timeout(LONG), Ok(Whose::Window));
+    let look = Order::LookAt(ask(1, What::Picture));
+    test.orders.send(look).unwrap();
+    assert_eq!(asked.recv_timeout(LONG), Ok(Whose::Look));
+    assert_eq!(test.saw.recv_timeout(LONG).unwrap().0, 1);
+}

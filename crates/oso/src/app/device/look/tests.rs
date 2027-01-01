@@ -157,7 +157,7 @@ fn an_empty_list_of_elements_is_said_in_words_and_one_thing_is_a_list() {
 
 /// Its helper was asked for the picture alone, so nothing came of elements.
 #[test]
-fn a_look_at_an_android_device_says_that_there_are_no_elements_yet() {
+fn a_look_at_an_android_device_says_that_oso_knows_no_elements() {
     let of = Of {
         device: "Pixel 9".into(),
         system: "Android 16".into(),
@@ -171,7 +171,7 @@ fn a_look_at_an_android_device_says_that_there_are_no_elements_yet() {
     };
     let answers = |what| answer(&of, (what, None), &sight, "w0rd").unwrap();
     let both = answers(What::Both);
-    assert_eq!(both["no_elements"], NO_ELEMENTS_YET);
+    assert_eq!(both["no_elements"], NO_ELEMENTS);
     assert!(both["image"].is_string() && both.get("elements").is_none());
     let picture = answers(What::Picture);
     assert!(picture["image"].is_string() && picture.get("no_elements").is_none());

@@ -19,7 +19,7 @@ fn a_helpers_process_is_killed_and_reaped_when_its_picture_goes() {
     for (hands, says) in [(None, ""), (Some(true), r"\002\000\000\000\010\001")] {
         let script = format!("printf '{hello}{says}' >&3; exec sleep 60");
         let mut fakes = fakes(TIMES, |_, _| {});
-        fakes.lives.launch = Arc::new(move |udid, xcode| {
+        fakes.lives.launch = Arc::new(move |udid, xcode, _| {
             let sh = Executable::absolute("/bin/sh").unwrap();
             let args = [
                 "-c".into(),
@@ -62,7 +62,7 @@ fn what_a_helper_started_ends_with_it() {
         let script =
             format!("sleep 60 3>&- & echo $! > '{path}.new'; mv '{path}.new' '{path}'; {then}");
         let mut fakes = fakes(TIMES, |_, _| {});
-        fakes.lives.launch = Arc::new(move |_, _| {
+        fakes.lives.launch = Arc::new(move |_, _, _| {
             let sh = Executable::absolute("/bin/sh").unwrap();
             let args = ["-c".into(), script.clone().into()];
             launch(&sh, &args).map(|(child, stream)| (Some(child), stream))

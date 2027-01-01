@@ -16,7 +16,7 @@
 //! - What can be pressed on a device is searched for by its helper (step 5): what comes of it is told
 //!   once, by the number of the search.
 //! - An agent's look at a device lent to it holds the same picture, or starts one of its own (step
-//!   7, [`looks`]).
+//!   7, [`looks`]), which of an emulator it always does ([`Whose`]).
 //! - A look at a device that a window shows may be kept, so that the agent can act on what it saw (step
 //!   8, [`kept`]).
 //! - Each picture asked for has a number, a `run`, which what is told of it names: what comes
@@ -40,7 +40,7 @@ pub(super) use elements::{Press, Seen};
 pub(super) use kept::{Ask as AskKept, Does, Text};
 pub(super) use looks::{Ask, Blind, Sight, Unseen};
 pub(super) use pictures::helper;
-use pictures::{Pictures, Start, helpers};
+use pictures::{Pictures, Start, Whose, helpers};
 
 mod elements;
 mod kept;
@@ -457,7 +457,7 @@ impl<I> Serving<I> {
 
     fn show(&mut self, id: DeviceId, run: u64, write: Write<I>) {
         self.feeds.retain(|feed| feed.id != id);
-        match (self.start)(&id) {
+        match (self.start)(&id, Whose::Window) {
             Ok(pictures) => self.feeds.push(Feed {
                 id,
                 run,

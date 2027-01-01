@@ -27,7 +27,7 @@ use serde_json::{Value, json};
 use super::App;
 use super::shown::State;
 use super::which::{Device, Power};
-use super::worker::{Asked as Listed, Job};
+use super::worker::Whose;
 use crate::app::one_line::one_line;
 use crate::channel::{Connection, Reply, question};
 use crate::commands::device_ask::{ANOTHER, ANOTHER_PROMPT, ANSWER, ANSWERS};
@@ -40,7 +40,7 @@ use limits::{Limits, REFUSED};
 use pick::pick;
 
 const HOSTED_ONLY: &str = "device_ask is only for a session oso started. The person can lend you a device with M-x device-lend";
-const NO_LIST: &str = "oso could not list the simulators; try again";
+const NO_LIST: &str = "oso could not list the devices; try again";
 const TOO_NARROW: &str =
     "The person's window is too narrow to ask the whole question; try again later";
 const CLOSED: &str = "The question was closed before the person answered it";
@@ -52,11 +52,8 @@ const LATE: &str =
     "It was not on after 180 s, and the loan ended. It may still come on: ask again in a while";
 const STOPPED: &str = "The person stopped waiting for it, and the loan ended. It may still come on";
 const ENDED: &str = "The loan ended before the device was on";
-/// How long the simulator kept for a package is looked for.
+/// How long the device kept for a package is looked for.
 const KEPT_WITHIN: Duration = Duration::from_secs(5);
-/// What the agent is told of a loan.
-const LENT_AWAY: &str = "Your session is not in front of the person, so they do not see the device yet. Look with device_look; device_act works once they go there. Install and start your app from your own shell, by the udid.";
-const LENT: &str = "The person can end the loan at any time. Look with device_look. Install and start your app from your own shell, by the udid.";
 
 /// Who may ask, and the ask under way.
 #[derive(Default)]
@@ -76,7 +73,7 @@ struct Ask {
 }
 
 enum Stage {
-    /// The simulators are listed, to find the one it names, or the one to propose.
+    /// The devices are listed, to find the one it names, or the one to propose.
     Listing {
         wanted: Option<String>,
         listed: bool,
@@ -92,7 +89,7 @@ enum Stage {
         prompt: PromptId,
         rows: Vec<(String, Device)>,
     },
-    /// They said yes, and the simulators are listed again.
+    /// They said yes, and the devices are listed again.
     Agreed { device: Device, lent: DeviceLent },
     /// It is lent and shown in `buffer`, and its boot is waited for; `stopped` once the person does not.
     Booting {
@@ -103,7 +100,7 @@ enum Stage {
     },
 }
 
-/// The simulator kept for the Flutter package of the session's directory.
+/// The device kept for the Flutter package of the session's directory.
 enum Kept {
     /// It is looked for since then.
     Sought(Instant),
@@ -166,7 +163,7 @@ impl App {
         if let Some(why) = self.devices.lending.has_one(connection) {
             return Err(why);
         }
-        if self.send_device(Job::List(Listed::Simulators)).is_none() {
+        if self.list_all_devices(Whose::Agent).is_none() {
             return Err(NO_LIST.into());
         }
         let ask = Ask {
@@ -188,10 +185,10 @@ impl App {
         Ok(())
     }
 
-    /// Has the simulator looked for that is kept for the package of `connection`'s session.
+    /// Has the device looked for that is kept for the package of `connection`'s session.
     fn seek_kept(&mut self, connection: Connection) -> Kept {
         let place = self.trusted_place_of(connection);
-        if place.is_some_and(|(from, root)| self.find_asked_simulator(&from, root)) {
+        if place.is_some_and(|(from, root)| self.find_asked_device_kept(&from, root)) {
             self.wake_after(KEPT_WITHIN);
             Kept::Sought(Instant::now())
         } else {
@@ -199,7 +196,7 @@ impl App {
         }
     }
 
-    /// The simulator of this ID is kept for the package, or none.
+    /// The device of this ID is kept for the package, or none.
     pub(in crate::app) fn device_ask_kept(&mut self, id: Option<String>) {
         if let Some((_, Stage::Listing { kept, .. })) = &mut self.devices.asking.ask {
             *kept = Kept::Known(id);
@@ -218,9 +215,9 @@ impl App {
                     kept: Kept::Known(kept),
                 },
             )) => {
-                let shown = self.simulator_in_pane().map(|shown| shown.id);
+                let shown = self.device_in_pane().map(|shown| shown.id);
                 let proposed: Vec<String> = shown.into_iter().chain(kept.clone()).collect();
-                pick(wanted.as_deref(), &self.free_simulators(), &proposed)
+                pick(wanted.as_deref(), &self.free_devices(), &proposed)
             }
             _ => return,
         };
@@ -240,8 +237,8 @@ impl App {
         self.devices.asking.ask.is_some()
     }
 
-    /// The simulators that are lent to nobody.
-    fn free_simulators(&self) -> Vec<Device> {
+    /// The devices that are lent to nobody.
+    fn free_devices(&self) -> Vec<Device> {
         let devices = &self.devices;
         let lent = |device: &Device| {
             (devices.shown.iter()).any(|shown| {
@@ -249,19 +246,23 @@ impl App {
             })
         };
         (devices.known.iter())
-            .filter(|device| !device.id.is_emulator() && !lent(device))
+            .filter(|device| !lent(device))
             .cloned()
             .collect()
     }
 
-    /// The simulators were listed, or were not if not `came`: finds the one that was asked for, or carries
-    /// the yes out.
-    pub(super) fn device_ask_listed(&mut self, came: bool) {
+    /// The simulators and the emulators were listed, or only the kind that `came`: finds the one that was asked
+    /// for, or carries the yes out.
+    pub(super) fn device_ask_listed(&mut self, came: [bool; 2]) {
         let Some((ask, stage)) = self.devices.asking.ask.take() else {
             return;
         };
         let stage = match stage {
-            Stage::Listing { .. } | Stage::Agreed { .. } if !came => {
+            Stage::Listing { .. } if came == [false; 2] => {
+                return ask.answer(Err(NO_LIST.into()));
+            }
+            // What is known of its kind may be hours old.
+            Stage::Agreed { device, .. } if !came[usize::from(device.id.is_emulator())] => {
                 return ask.answer(Err(NO_LIST.into()));
             }
             Stage::Listing { wanted, kept, .. } => Stage::Listing {
@@ -301,7 +302,7 @@ impl App {
         device: &Device,
         lent: DeviceLent,
     ) -> Result<(BufferId, bool), String> {
-        let free = self.free_simulators();
+        let free = self.free_devices();
         // One the question said is on is not turned on by a yes to that.
         let as_asked = |now: &Device| now.power == Power::On || device.power != Power::On;
         let Some(device) = (free.iter())
@@ -340,11 +341,11 @@ impl App {
         json!({
             "device": one_line(&device.name),
             "system": one_line(&device.system),
-            "udid": device.id.text(),
+            pick::id_called(&device.id): device.id.text(),
             "lent": match lent { DeviceLent::Look => "look", DeviceLent::Act => "act" },
             "turned_on": (self.devices.of_buffer(buffer)).is_some_and(|shown| shown.turned_on),
             "shown": shown,
-            "note": if shown { LENT } else { LENT_AWAY },
+            "note": pick::note(shown, &device.id),
         })
     }
 
@@ -378,7 +379,7 @@ impl App {
         let stage = match answer {
             DeviceAnswer::Lend(lent) => {
                 self.device_ask_logged(&ask.name, &device, "asked for: you said yes");
-                if self.send_device(Job::List(Listed::Simulators)).is_none() {
+                if self.list_all_devices(Whose::Agent).is_none() {
                     return ask.answer(Err(NO_LIST.into()));
                 }
                 Stage::Agreed { device, lent }
@@ -394,9 +395,9 @@ impl App {
         self.devices.asking.ask = Some((ask, stage));
     }
 
-    /// Opens the list of the simulators that are free, in place of the question about `device`.
+    /// Opens the list of the devices that are free, in place of the question about `device`.
     fn choose_another_device(&mut self, device: Device) -> Stage {
-        let free = self.free_simulators();
+        let free = self.free_devices();
         let rows: Vec<(String, Device)> =
             super::choose::rows(&free).into_iter().zip(free).collect();
         let items: Arc<[Candidate]> = (rows.iter())
@@ -508,7 +509,7 @@ impl App {
         let asks = pick::question(
             called.strip_prefix("session ").unwrap_or(&called),
             (&one_line(&device.name), &one_line(&device.system)),
-            device.power,
+            (device.id.is_emulator(), device.power),
         );
         // Cut, it could hide what a yes lets the agent see.
         if !self.editor.agent_keyed_question_fits(&asks, ANSWERS) {

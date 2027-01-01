@@ -473,9 +473,9 @@ impl App {
         simulators.first_of = None;
     }
 
-    /// Finds the simulator kept for the package at `from`, in the trusted project at `root`, for an agent's
+    /// Finds the device kept for the package at `from`, in the trusted project at `root`, for an agent's
     /// ask: [`App::device_ask_kept`] is told. Whether it will be.
-    pub(in crate::app) fn find_asked_simulator(&mut self, from: &Path, root: PathBuf) -> bool {
+    pub(in crate::app) fn find_asked_device_kept(&mut self, from: &Path, root: PathBuf) -> bool {
         self.read_flutter_projects();
         let trusted: Vec<PathBuf> = (self.editor.trust_list().into_iter())
             .flat_map(|list| list.roots().iter().map(|root| root.path.clone()))

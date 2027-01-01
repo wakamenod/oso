@@ -4,8 +4,8 @@
 //! Must not depend on: a helper, or who may lend; a loan is `lending`'s, and what goes to the device
 //! goes to the frames' thread.
 //!
-//! - Only a loan to act acts, and only while a window shows the device live. An Android device has no elements
-//!   yet, so only what names none works there ([`doing`]).
+//! - Only a loan to act acts, and only while a window shows the device live. oso knows no elements of an
+//!   Android device, so only what names none works there ([`doing`]).
 //! - An act names an element of the agent's last look, which counts for 60 s and in the helper that gave
 //!   it. Before the touch the helper says whether that element is there as it was.
 //! - The person comes first: an act waits while they use the device, and their touch ends a scroll or a

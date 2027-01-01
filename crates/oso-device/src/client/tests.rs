@@ -99,7 +99,7 @@ fn fakes(times: Times, helper: impl Fn(usize, Helper) + Send + Sync + 'static) -
     let helpers = Arc::new(Mutex::new(Vec::new()));
     let threads = Arc::clone(&helpers);
     let lives = Lives {
-        launch: Arc::new(move |_, _| {
+        launch: Arc::new(move |_, _, _| {
             let (ours, theirs) = ControlStream::pair()?;
             let (start, helper) = (count.fetch_add(1, Ordering::SeqCst), Arc::clone(&helper));
             let channel = Channel::new(theirs)?;
@@ -489,7 +489,7 @@ fn news_is_told_once_until_someone_looks() {
 #[test]
 fn a_helper_that_cannot_start_is_not_tried_again() {
     let mut fakes = fakes(TIMES, |_, _| {});
-    fakes.lives.launch = Arc::new(|_, _| Err(std::io::Error::other("no such helper")));
+    fakes.lives.launch = Arc::new(|_, _, _| Err(std::io::Error::other("no such helper")));
     let live = fakes.live();
     assert_eq!(fakes.end(&live), End::NotStarted("no such helper".into()));
 }
@@ -504,9 +504,9 @@ fn a_picture_let_go_while_its_helper_starts_ends_it() {
         let _ = say.send(());
     });
     let start = Arc::clone(&fakes.lives.launch);
-    fakes.lives.launch = Arc::new(move |udid, xcode| {
+    fakes.lives.launch = Arc::new(move |udid, xcode, watches| {
         wait.lock().unwrap().recv().unwrap();
-        start(udid, xcode)
+        start(udid, xcode, watches)
     });
     drop(fakes.live());
     go.send(()).unwrap();

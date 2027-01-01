@@ -11,6 +11,8 @@
 //!   A size asked for meanwhile waits, the newest alone: there is never a third for pictures.
 //! - The emulator sends one as Android draws, and so none for a turn of a still screen. A new run begins with the
 //!   picture as the device lies now, so oso asks for the same size again then.
+//! - One that only watches has no hands: each new pair first lifts a finger that was left down, which may be the
+//!   person's, while another helper shows the device.
 //! - A thread for each run reads the pictures. Of each run one is being read, and one whole one is
 //!   kept for all: three at most, of [`wire::MAX_PICTURE`] bytes each.
 //! - A thread is told to go by the end of its run, and never waited for: it may wait for the lock of
@@ -82,8 +84,8 @@ struct Stream {
 
 /// The screen of an emulator.
 struct Emulator {
-    /// It goes first, as the finger may be down.
-    hands: Hands,
+    /// It goes first, as the finger may be down. None if it only watches.
+    hands: Option<Hands>,
     found: Found,
     curls: Curls,
     news: Arc<dyn Fn() + Send + Sync>,
@@ -99,15 +101,22 @@ struct Emulator {
 }
 
 /// Shows the emulator whose device's ID is `id` over `channel`, until that closes or the emulator ends.
-/// No run of `curls` is left then, also of a thread that hangs, and none starts any more.
+/// No run of `curls` is left then, also of a thread that hangs, and none starts any more. Without `touches` it only
+/// watches.
 ///
 /// # Errors
 ///
 /// If oso's end does not keep to the protocol, or a thread cannot start.
-pub fn show(channel: Channel, id: &str, home: &Path, curls: &Curls) -> io::Result<()> {
+pub fn show(
+    channel: Channel,
+    id: &str,
+    home: &Path,
+    curls: &Curls,
+    touches: bool,
+) -> io::Result<()> {
     let _ends = curls.at_the_end();
     let (id, home, curls) = (id.to_owned(), home.to_owned(), curls.clone());
-    serve(channel, move |news| open(&id, &home, &curls, news))
+    serve(channel, move |news| open(&id, &home, &curls, touches, news))
 }
 
 /// The screen of the emulator whose device's ID is `id`, of the person whose home directory `home` is.
@@ -115,11 +124,18 @@ pub fn show(channel: Channel, id: &str, home: &Path, curls: &Curls) -> io::Resul
 /// # Errors
 ///
 /// If it does not run or cannot be reached.
-pub fn open(id: &str, home: &Path, curls: &Curls, news: News) -> Result<Box<dyn Screen>, NoScreen> {
+fn open(
+    id: &str,
+    home: &Path,
+    curls: &Curls,
+    touches: bool,
+    news: News,
+) -> Result<Box<dyn Screen>, NoScreen> {
     let found = found::one(home, id).ok_or(NoScreen::Off)?;
     let tell = Arc::new(move || news.tell());
-    let hands = Hands::new(found.clone(), curls.clone(), tell.clone())
-        .map_err(|error| NoScreen::Failed(format!("no thread: {error}")))?;
+    let hands = touches.then(|| Hands::new(found.clone(), curls.clone(), tell.clone()));
+    let hands =
+        (hands.transpose()).map_err(|error| NoScreen::Failed(format!("no thread: {error}")))?;
     let screen = Emulator::new(found, curls.clone(), tell, hands);
     let screen = screen.map_err(|failure| NoScreen::Failed(failure.words().into()))?;
     Ok(Box::new(screen))
@@ -130,7 +146,7 @@ impl Emulator {
         found: Found,
         curls: Curls,
         news: Arc<dyn Fn() + Send + Sync>,
-        hands: Hands,
+        hands: Option<Hands>,
     ) -> Result<Self, Failure> {
         let seen = Shared::default();
         lock(&seen).shows = 1;
@@ -234,24 +250,33 @@ impl Screen for Emulator {
     }
 
     fn hands(&mut self) -> Option<bool> {
-        self.hands.takes()
+        self.hands.as_ref()?.takes()
     }
 
     fn touch(&mut self, finger: Finger, at: Point) {
         let turn = (lock(&self.seen).picture.as_ref()).map_or(Turn::None, |picture| picture.turn);
-        self.hands.touch(finger, unturned(turn, at));
+        if let Some(hands) = &self.hands {
+            hands.touch(finger, unturned(turn, at));
+        }
     }
 
     fn press(&mut self, button: Button) {
-        self.hands.press(button);
+        if let Some(hands) = &self.hands {
+            hands.press(button);
+        }
     }
 
     fn went(&mut self, told: Box<dyn FnOnce(bool) + Send>) {
-        self.hands.went(told);
+        match &self.hands {
+            Some(hands) => hands.went(told),
+            None => told(false),
+        }
     }
 
     fn key(&mut self, key: Typed) {
-        self.hands.key(key);
+        if let Some(hands) = &self.hands {
+            hands.key(key);
+        }
     }
 
     fn elements(&mut self) -> Result<Box<dyn Service>, NoElements> {

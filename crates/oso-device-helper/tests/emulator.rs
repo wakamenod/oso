@@ -254,7 +254,7 @@ fn helper() {
     };
     let channel = Channel::new(ControlStream::inherited().unwrap()).unwrap();
     let curls = macos_curls();
-    let shown = show(channel, "Stand_in", &home, &curls);
+    let shown = show(channel, "Stand_in", &home, &curls, true);
     end_now(i32::from(shown.is_err()))
 }
 
@@ -421,7 +421,7 @@ fn macos_own_curl_gets_an_emulators_pictures_and_ends_it() {
     let (its_home, its) = (home.clone(), curls.clone());
     let helper = std::thread::spawn(move || {
         let channel = Channel::new(theirs).unwrap();
-        show(channel, "Stand_in", &its_home, &its)
+        show(channel, "Stand_in", &its_home, &its, true)
     });
     let oso = Channel::new(ours).unwrap();
     let until = Instant::now() + LONG;
@@ -560,7 +560,7 @@ fn shows(home: &Path, curls: &Curls) -> Told {
     let (home, curls) = (home.to_owned(), curls.clone());
     let helper = std::thread::spawn(move || {
         let channel = Channel::new(theirs).unwrap();
-        show(channel, "Stand_in", &home, &curls)
+        show(channel, "Stand_in", &home, &curls, true)
     });
     let oso = Channel::new(ours).unwrap();
     let until = Instant::now() + LONG;

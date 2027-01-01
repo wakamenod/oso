@@ -11,7 +11,7 @@ use crate::app::device::which::DeviceId;
 use crate::channel::protocol::device::{Act, Way};
 
 const NO_BUTTON: &str = "This device has no such button: only Android has Back and Recents";
-const NO_ELEMENTS: &str = "oso knows no elements on an Android device yet: `home`, `back`, `recents` and `scroll` without an element work";
+const NO_ELEMENTS: &str = "oso knows no elements on an Android device: `home`, `back`, `recents` and `scroll` without an element work";
 
 /// Why the device `id` cannot do `act`, whatever it shows.
 pub(super) fn lacks(id: &DeviceId, act: &Act) -> Option<&'static str> {

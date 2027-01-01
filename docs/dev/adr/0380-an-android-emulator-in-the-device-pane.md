@@ -1,6 +1,6 @@
 # 0380. An Android emulator in the device pane
 
-- Status: Accepted (the author, 2026-12-30)
+- Status: Accepted (the author, 2026-12-30). Steps 1 to 7 are built. Steps 8 and 9 are closed and not built (the author, 2027-01-01)
 - Date: 2026-12-30
 
 ## Context
@@ -34,7 +34,7 @@ Read the same day, in Google's documentation and public sources:
 
 The author chose, on 2026-12-30:
 
-- It is built, in all its steps, one pull request each.
+- It is built, in all its steps, one pull request each. *Taken back for steps 8 and 9 (the author, 2027-01-01),* see "Closed" below.
 - The way in is the emulator's own interface, spoken to by `curl`.
 - An emulator that oso did not start is shown if it can be reached. For the others oso says what to do.
 - oso, and no longer Flutter, starts an emulator that is off, without a window.
@@ -58,7 +58,10 @@ The author chose, on 2027-01-01:
 - The question of a loan promises only what an agent can do on an Android device by then.
 - An agent may ask for an emulator with `device_ask`, as for a simulator. That is a small step of its own after step 7, and its
   question says that an emulator takes about 5 GB of memory.
-- `adb` is tried once, against a trial's emulator alone, before steps 8 and 9 are decided.
+- `adb` is tried once, against a trial's emulator alone, before steps 8 and 9 are decided. It was tried twice.
+- After that: **steps 8 and 9 are closed.** There are no hint letters on an emulator, by `adb` or as a grid over the picture, and an agent
+  gets no names, no tap and no typing there.
+- An agent's ask may have the SDK's emulator list the devices' names before the person's yes, each time.
 
 **Still open:** how a foldable's frame looks. The author sees pictures of that before the step that draws it.
 
@@ -70,7 +73,7 @@ The author chose, on 2027-01-01:
   loans, the log and what an agent never does.
 - **Emulators only.** A real device needs `adb`, a program on the device and a video decoder, and an ADR of its own.
 - **macOS first.**
-- **Until step 8 oso runs no `adb`.**
+- **oso runs no `adb`.**
 
 ### The port
 
@@ -190,11 +193,30 @@ This is the one exception to "No port" of ADR 0357. ADR 0010 stays as it is: oso
 - **An agent with a shell and `adb` can do more without a loan:** look, tap, type and install, on every emulator that runs. oso's loan
   governs oso's own tools alone, and the guide says so.
 - Recents shows small pictures of the apps used last, and Back can leave a form and lose what is in it. oso asks before neither.
-- **From step 9** it sees the elements with their names, and can tap one and type into a field, by ADR 0357's rules.
+- **A look has a picture of its own,** by a helper that starts for it, never touches the device and ends with it. So it is 1,280 pixels
+  on its longer side also where the pane is small, and it shows how the device lies now. In a trial it took 0.4 s.
+- **An agent can ask for an emulator** with `device_ask` ([ADR 0382](0382-an-agent-asks-for-a-device.md)).
 - **An agent never** starts, shuts down, turns, folds or locks an emulator, installs, opens an address, reads or writes
   the clipboard, or gets a word to `adb`.
 
-### `adb` (step 8, decided again before it is built)
+### Closed: hint letters, and an agent's names, taps and typing (steps 8 and 9)
+
+The author closed both on 2027-01-01, after two trials of `adb`'s listing of the screen on a real emulator, and so took back the decision of
+2026-12-30 to build every step. The reasons:
+
+- **It is slow.** A listing took about 2 s each time: one second is Android's own wait for a still screen, and nearly another the start of its
+  tool. The look again before a tap would take as long once more.
+- **It gives nothing on a screen with something running on it,** a clock for one: an error after 11 s, each time.
+- **`adb`'s server is shared with Flutter.** An `adb` of another version ends the one that runs, and with it what `flutter run` or a phone
+  does there. A server takes orders from every program on the Mac, with no token.
+- **An agent with a shell can run `adb` itself.** What oso would add is the loan, the frame and the log, and the way around them would stay.
+
+A grid of letters over the picture, which needs no listing, was declined too: the mouse is enough.
+
+**What would hold if this is opened again** is the next section, as it was decided before. Above all, the text of a password field is never
+passed on.
+
+### `adb` (not built)
 
 - **One module has a closed list of calls,** and the listing of what is on the screen is the only one. No text of a
   person's, an agent's or a project's can be part of a call.
@@ -215,8 +237,8 @@ This is the one exception to "No port" of ADR 0357. ADR 0010 stays as it is: oso
 | 5 | Keys and paste | step 4; its trial |
 | 6 | One choice of device with `flutter run` | step 3 |
 | 7 | Lending: the picture, and acts without an element. After it, by itself: `device_ask` for an emulator | step 5 |
-| 8 | Hint letters | step 5; the trial of `adb`'s listing; its section here |
-| 9 | Agents: names, tap and type | steps 7 and 8; its section here |
+| 8 | *Closed, 2027-01-01:* hint letters | |
+| 9 | *Closed, 2027-01-01:* agents: names, tap and type | |
 | 10 | Foldables | step 4; pictures |
 
 ### Where the code goes
@@ -261,8 +283,8 @@ Each passage stays as written. What holds now follows it, each from the step tha
 - The person needs an SDK with the emulator, and a device made in it. oso says what is missing and does not fetch it.
 - An emulator that is on takes some 4 GB of memory, also while no window shows it. On 2026-12-31 about 5.1 GB was
   measured over ten minutes.
-- Android has hint letters and taps by agents later than iOS, or not at all if the listing proves too slow.
-- `security.md` gets the port, the token, the emulator's start and, from step 8, `adb`.
+- Android has no hint letters and no taps by agents: the listing proved too slow.
+- `security.md` gets the port, the token and the emulator's start.
 
 ## Alternatives considered
 

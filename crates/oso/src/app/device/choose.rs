@@ -89,8 +89,13 @@ impl App {
 
     /// Has the simulators and the emulators listed.
     pub(super) fn list_devices(&mut self) -> Option<Arc<Handle>> {
+        self.list_all_devices(Whose::Pane)
+    }
+
+    /// The same for `whose`.
+    pub(super) fn list_all_devices(&mut self, whose: Whose) -> Option<Arc<Handle>> {
         let sdk = self.configuration.device().android_sdk.clone();
-        self.send_device(Job::List(Asked::All(sdk)))
+        self.send_device(Job::List(Asked::All(whose, sdk)))
     }
 
     /// The lists that were asked for came: `whose` is each.
@@ -100,7 +105,9 @@ impl App {
         simulators: Option<Result<Vec<Device>, String>>,
         emulators: Option<Result<Vec<Device>, String>>,
     ) {
-        let came = simulators.as_ref().map(Result::is_ok);
+        // An agent's ask needs both, whoever had them listed.
+        let came = (simulators.as_ref().zip(emulators.as_ref()))
+            .map(|(simulators, emulators)| [simulators.is_ok(), emulators.is_ok()]);
         match (simulators, emulators) {
             (Some(simulators), Some(emulators)) if whose == Whose::Pane => {
                 self.devices_listed(simulators, emulators);

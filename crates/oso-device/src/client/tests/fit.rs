@@ -3,6 +3,7 @@
 //! Must not depend on: the helper itself.
 
 use std::ffi::OsStr;
+use std::sync::Arc;
 use std::sync::mpsc::channel;
 
 use super::{PATIENCE, TIMES, UDID, fakes, small, version};
@@ -45,17 +46,49 @@ fn each_helper_is_told_the_newest_size_after_its_hello() {
 #[test]
 fn an_emulator_whose_id_reads_as_a_udid_is_no_simulator() {
     let xcode = OsStr::new("/Xcode");
-    assert_eq!(arguments(UDID, Some(xcode)), [UDID, "/Xcode"]);
-    assert_eq!(arguments("Pixel_9", None), ["emulator", "show", "Pixel_9"]);
+    assert_eq!(arguments(UDID, Some(xcode), false), [UDID, "/Xcode"]);
+    for (watches, how) in [(false, "show"), (true, "watch")] {
+        let args = arguments("Pixel_9", None, watches);
+        assert_eq!(args, ["emulator", how, "Pixel_9"]);
+    }
     let mut fakes = fakes(TIMES, |_, helper| {
         // No hello: the emulator's may be over before a slow helper says it.
         assert_eq!(helper.ended(), []);
     });
     let simulator = fakes.live();
     let emulator = fakes.lives.emulator(UDID);
-    assert!(!std::sync::Arc::ptr_eq(&simulator.0, &emulator.0));
+    assert!(!Arc::ptr_eq(&simulator.0, &emulator.0));
     let same = fakes.lives.emulator(UDID);
-    assert!(std::sync::Arc::ptr_eq(&same.0, &emulator.0));
+    assert!(Arc::ptr_eq(&same.0, &emulator.0));
     drop((emulator, same));
     fakes.over(simulator);
+}
+
+#[test]
+fn one_that_only_watches_is_beside_the_picture_there_is_and_shared_by_nobody() {
+    let (say, started) = channel();
+    let mut fakes = fakes(TIMES, |_, helper| {
+        helper.ended();
+    });
+    let launch = Arc::clone(&fakes.lives.launch);
+    fakes.lives.launch = Arc::new(move |id, xcode, watches| {
+        let _ = say.send(watches);
+        launch(id, xcode, watches)
+    });
+    let shown = fakes.lives.emulator("Pixel_9");
+    let looks = [
+        fakes.lives.watch_emulator("Pixel_9"),
+        fakes.lives.watch_emulator("Pixel_9"),
+    ];
+    assert!(!Arc::ptr_eq(&looks[0].0, &looks[1].0));
+    assert!(looks.iter().all(|look| !Arc::ptr_eq(&look.0, &shown.0)));
+    // Nor does a window get one of them.
+    assert!(Arc::ptr_eq(&fakes.lives.emulator("Pixel_9").0, &shown.0));
+    let mut all: Vec<bool> = (0..3)
+        .map(|_| started.recv_timeout(PATIENCE).unwrap())
+        .collect();
+    all.sort_unstable();
+    assert_eq!(all, [false, true, true]);
+    drop(looks);
+    fakes.over(shown);
 }

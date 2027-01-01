@@ -266,7 +266,7 @@ pub fn parse_ask(params: &Map<String, Value>) -> Result<Option<String>, String> 
         None | Some(Value::Null) => Ok(None),
         Some(Value::String(name)) if name.len() <= MAX_NAME => Ok(Some(name.clone())),
         Some(_) => Err(format!(
-            "{ASK}'s \"device\" is a name or a UDID, of at most {MAX_NAME} bytes"
+            "{ASK}'s \"device\" is a name or an ID, of at most {MAX_NAME} bytes"
         )),
     }
 }

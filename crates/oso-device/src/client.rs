@@ -122,9 +122,10 @@ pub enum Why {
 type Tell = dyn Fn(&str) + Send + Sync;
 
 /// Starts a helper for the simulator of this UDID with this Xcode, or for the emulator of this ID with
-/// none: its process, and oso's end of its channel. A test's helper is a thread, and has no process.
+/// none, which may be one that only watches: its process, and oso's end of its channel. A test's helper is a
+/// thread, and has no process.
 type Launch =
-    dyn Fn(&str, Option<&OsStr>) -> io::Result<(Option<Child>, ControlStream)> + Send + Sync;
+    dyn Fn(&str, Option<&OsStr>, bool) -> io::Result<(Option<Child>, ControlStream)> + Send + Sync;
 
 /// How long a helper that may hold a finger down has to lift it once oso closed its channel: long, as
 /// it may get no time on a busy Mac. It goes by itself a little before that.
@@ -151,8 +152,9 @@ impl Lives {
     /// Those `program`, the helper, gives. `tell` is called with a device's UDID or ID when there is
     /// news of it, on a thread of its own: it only wakes who looks.
     pub fn new(program: Executable, tell: impl Fn(&str) + Send + Sync + 'static) -> Self {
-        let launch = move |id: &str, xcode: Option<&OsStr>| {
-            launch(&program, &arguments(id, xcode)).map(|(child, stream)| (Some(child), stream))
+        let launch = move |id: &str, xcode: Option<&OsStr>, watches: bool| {
+            let args = arguments(id, xcode, watches);
+            launch(&program, &args).map(|(child, stream)| (Some(child), stream))
         };
         Self {
             launch: Arc::new(launch),
@@ -176,6 +178,12 @@ impl Lives {
         self.of(id, None)
     }
 
+    /// A live picture of that emulator for one look, in the size it comes in by itself and as the device is
+    /// now: another than the one there may be, by a helper that only watches and never touches the device.
+    pub fn watch_emulator(&self, id: &str) -> Live {
+        self.new_one(id, None, true)
+    }
+
     fn of(&mut self, id: &str, xcode: Option<&OsStr>) -> Live {
         self.known.retain(|held| held.strong_count() > 0);
         let known = self.known.iter().filter_map(Weak::upgrade);
@@ -184,9 +192,16 @@ impl Lives {
         if let Some(held) = known.into_iter().find(same) {
             return Live(held);
         }
+        let live = self.new_one(id, xcode, false);
+        self.known.push(Arc::downgrade(&live.0));
+        live
+    }
+
+    fn new_one(&self, id: &str, xcode: Option<&OsStr>, watches: bool) -> Live {
         let shared = Arc::new(Shared {
             id: id.to_owned(),
             emulator: xcode.is_none(),
+            watches,
             launch: Arc::clone(&self.launch),
             tell: Arc::clone(&self.tell),
             times: self.times,
@@ -194,7 +209,6 @@ impl Lives {
             writes: Mutex::new(()),
         });
         let held = Arc::new(Held(shared));
-        self.known.push(Arc::downgrade(&held));
         start(&held.0, xcode);
         Live(held)
     }
@@ -300,6 +314,8 @@ struct Shared {
     /// The simulator's UDID, or the ID of the emulator's device.
     id: String,
     emulator: bool,
+    /// Its helper only watches.
+    watches: bool,
     launch: Arc<Launch>,
     tell: Arc<Tell>,
     times: Times,
@@ -497,7 +513,7 @@ fn run(shared: &Shared, xcode: Option<&OsStr>) {
 
 /// One helper's turn, from its start until it is reaped.
 fn turn(shared: &Shared, xcode: Option<&OsStr>, started: Instant) -> Turn {
-    let launched = (shared.launch)(&shared.id, xcode)
+    let launched = (shared.launch)(&shared.id, xcode, shared.watches)
         .and_then(|(child, stream)| Ok((stream.try_clone()?, Running { child, stream })));
     let (stream, mut running) = match launched {
         Ok(launched) => launched,
@@ -531,11 +547,12 @@ fn turn(shared: &Shared, xcode: Option<&OsStr>, started: Instant) -> Turn {
     if closed { Turn::Closed } else { turn }
 }
 
-/// What the helper is asked for: a simulator with this Xcode, or an emulator.
-fn arguments(id: &str, xcode: Option<&OsStr>) -> Vec<OsString> {
+/// What the helper is asked for: a simulator with this Xcode, or an emulator, which it may only watch.
+fn arguments(id: &str, xcode: Option<&OsStr>, watches: bool) -> Vec<OsString> {
+    let how = if watches { "watch" } else { "show" };
     match xcode {
         Some(xcode) => vec![id.into(), xcode.to_owned()],
-        None => vec!["emulator".into(), "show".into(), id.into()],
+        None => vec!["emulator".into(), how.into(), id.into()],
     }
 }
 

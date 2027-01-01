@@ -10,7 +10,7 @@ use super::*;
 
 /// A helper that said its hello, `first` and why it ends, and is gone, all before oso reads.
 fn gone(first: Told, why: Words) -> Arc<Launch> {
-    Arc::new(move |_, _| {
+    Arc::new(move |_, _, _| {
         let (ours, theirs) = ControlStream::pair()?;
         let helper = Helper {
             channel: Channel::new(theirs)?,
