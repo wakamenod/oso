@@ -10,6 +10,8 @@
 //!   space's own directory its space's gate (ADR 0176), judged before anything changes and
 //!   again once the TUI ended; else it says why, and the session stays in the TUI. Only the
 //!   resume itself, its terminal gone, may be judged by its worktree's claim.
+//! - As oso starts, no project is trusted until the record of trusted projects is read: a switch
+//!   asked before that waits for it, as a resume does, within the held starts' bound (ADR 0173).
 //! - A running TUI is hung up as oso's stop hangs a terminal up, but not noted as a stop: a
 //!   stop made meanwhile, or a resume held (a stop asked, oso waiting to quit or restarting,
 //!   an orchestrator's replacement), gives the switch up, and the session stays a stopped TUI
@@ -30,8 +32,24 @@ use crate::app::App;
 use crate::sessions::hosted::{Run, TuiProcess};
 use crate::sessions::identity::SessionId;
 use crate::sessions::native::switch::{Then, TuiAt};
-use crate::sessions::start::trust::NotTrusted;
+use crate::sessions::start::trust::{NotTrusted, TrustRecord};
 use crate::sessions::worker::SessionKey;
+
+/// Why a session's project runs no native one, in the words of the switch. While `record` is
+/// unread every open project counts as not trusted, which is not why.
+fn not_native(why: NotTrusted, record: TrustRecord<'_>) -> &'static str {
+    match (why, record) {
+        (NotTrusted::NoRecord, _) | (NotTrusted::Untrusted, TrustRecord::Unread) => {
+            "the record of trusted projects is not read"
+        }
+        (NotTrusted::NotOpen, _) => {
+            "its project is not open, and the record of trusted projects does not hold it: open a \
+             file of it first"
+        }
+        (NotTrusted::Untrusted, _) => "its project is not trusted now",
+        (NotTrusted::NotAtRoot, _) => "it runs below its project's root",
+    }
+}
 
 impl App {
     /// Takes TUI session `key`, `name`, back natively: its `claude` is hung up first if it
@@ -56,6 +74,11 @@ impl App {
             session.directory.clone(),
             session.root.clone(),
         );
+        // A space's directory is its gate's to judge (ADR 0176).
+        let waits = !self.starting.held.waited_out() && !self.is_space_directory(&directory);
+        if waits && matches!(self.trust_record(), TrustRecord::Unread) {
+            return self.hold_start(move |app| app.hand_back_once_read(key));
+        }
         if let Err(why) = self.switch_trust(name, &id, &directory, root.as_deref()) {
             return self.editor.message(why);
         }
@@ -75,6 +98,15 @@ impl App {
             }
             // Due after this event.
             Ok(Then::Start) => {}
+        }
+    }
+
+    /// The switch of TUI session `key` that waited for the record of trusted projects, judged
+    /// from the start with the session as it is now: one gone or native since does nothing.
+    fn hand_back_once_read(&mut self, key: SessionKey) {
+        let name = self.hosting.table.get(key).map(|s| s.name.clone());
+        if let Some(name) = name.filter(|_| !self.hosting.natives.has(key)) {
+            self.tui_hand_to_native(key, &name);
         }
     }
 
@@ -104,16 +136,10 @@ impl App {
             return gate
                 .map_err(|why| format!("Session {name} stays in the TUI, as it {}", why.reason()));
         }
-        let why = match self.native_trust_listed(directory, root, false) {
-            Ok(_) => return Ok(()),
-            Err(NotTrusted::NotOpen) => {
-                "its project is not open, and the record of trusted \
-                                         projects does not hold it: open a file of it first"
-            }
-            Err(NotTrusted::Untrusted) => "its project is not trusted now",
-            Err(NotTrusted::NotAtRoot) => "it runs below its project's root",
-            Err(NotTrusted::NoRecord) => "the record of trusted projects is not read",
+        let Err(why) = self.native_trust_listed(directory, root, false) else {
+            return Ok(());
         };
+        let why = not_native(why, self.trust_record());
         Err(format!(
             "Session {name} stays in the TUI, as a native session runs only at a trusted \
              project's root: {why}"
@@ -203,5 +229,33 @@ impl App {
             self.editor
                 .error(format!("Session {name} did not resume natively: {why}"));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use oso_core::project::TrustList;
+
+    use super::not_native;
+    use crate::sessions::start::trust::{NotTrusted, TrustRecord};
+
+    #[test]
+    fn a_record_not_read_is_not_told_as_a_project_not_trusted() {
+        let unread = "the record of trusted projects is not read";
+        let untrusted = "its project is not trusted now";
+        let none = TrustList::default();
+        assert_eq!(
+            not_native(NotTrusted::Untrusted, TrustRecord::Unread),
+            unread
+        );
+        assert_eq!(
+            not_native(NotTrusted::NoRecord, TrustRecord::Refused),
+            unread
+        );
+        for record in [TrustRecord::Read(&none), TrustRecord::Refused] {
+            assert_eq!(not_native(NotTrusted::Untrusted, record), untrusted);
+        }
+        let below = not_native(NotTrusted::NotAtRoot, TrustRecord::Unread);
+        assert_eq!(below, "it runs below its project's root");
     }
 }

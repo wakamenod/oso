@@ -112,7 +112,9 @@ impl Flow {
         fs::set_permissions(&fake, fs::Permissions::from_mode(0o700)).unwrap();
         let config = format!(
             // No `mode`: native is the default in a trusted project (ADR 0165, part 4e).
-            "[terminal]\nshell = \"/bin/sh\"\nlogin = false\n\n[sessions]\nclaude = \"{}\"\n",
+            // No language server: that the one for `notes.md` is not installed would be said at any
+            // moment, in place of what the flow reads in the echo area.
+            "[lsp]\nstart = \"manual\"\n\n[terminal]\nshell = \"/bin/sh\"\nlogin = false\n\n[sessions]\nclaude = \"{}\"\n",
             fake.display()
         );
         let config = scratch.write("config.toml", config.as_bytes());
