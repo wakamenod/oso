@@ -528,6 +528,7 @@ mod groovy;
 mod heredoc;
 mod highlight;
 mod inline;
+mod latex;
 mod lexyacc;
 mod limits;
 mod line_reader;

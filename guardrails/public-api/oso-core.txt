@@ -9699,6 +9699,58 @@ pub const oso_core::kill::MAX_YANK: usize
 pub const oso_core::kill::PIECE_SEPARATOR: &str
 pub fn oso_core::kill::join(&[oso_core::kill::Piece]) -> alloc::string::String
 pub fn oso_core::kill::kill_ranges(impl core::iter::traits::collect::IntoIterator<Item = core::ops::range::Range<usize>>, bool) -> alloc::vec::Vec<core::ops::range::Range<usize>>
+pub mod oso_core::latex
+pub enum oso_core::latex::Token
+pub oso_core::latex::Token::Begin
+pub oso_core::latex::Token::Command
+pub oso_core::latex::Token::Comment
+pub oso_core::latex::Token::End
+pub oso_core::latex::Token::Environment
+pub oso_core::latex::Token::Key
+pub oso_core::latex::Token::Math
+pub oso_core::latex::Token::Section(u8)
+pub oso_core::latex::Token::Title
+pub oso_core::latex::Token::TitleEnd
+pub oso_core::latex::Token::TitleStart
+pub oso_core::latex::Token::Verbatim
+impl core::clone::Clone for oso_core::latex::Token
+pub fn oso_core::latex::Token::clone(&self) -> oso_core::latex::Token
+impl core::cmp::Eq for oso_core::latex::Token
+impl core::cmp::PartialEq for oso_core::latex::Token
+pub fn oso_core::latex::Token::eq(&self, &oso_core::latex::Token) -> bool
+impl core::fmt::Debug for oso_core::latex::Token
+pub fn oso_core::latex::Token::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::latex::Token
+impl core::marker::StructuralPartialEq for oso_core::latex::Token
+pub struct oso_core::latex::Definition
+pub oso_core::latex::Definition::level: u8
+pub oso_core::latex::Definition::name: core::ops::range::Range<usize>
+pub oso_core::latex::Definition::range: core::ops::range::Range<usize>
+pub oso_core::latex::Definition::titling: bool
+impl core::clone::Clone for oso_core::latex::Definition
+pub fn oso_core::latex::Definition::clone(&self) -> oso_core::latex::Definition
+impl core::cmp::Eq for oso_core::latex::Definition
+impl core::cmp::PartialEq for oso_core::latex::Definition
+pub fn oso_core::latex::Definition::eq(&self, &oso_core::latex::Definition) -> bool
+impl core::fmt::Debug for oso_core::latex::Definition
+pub fn oso_core::latex::Definition::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::latex::Definition
+pub struct oso_core::latex::State
+impl oso_core::latex::State
+pub fn oso_core::latex::State::read(&mut self, &str, impl core::ops::function::FnMut(core::ops::range::Range<usize>, oso_core::latex::Token))
+impl oso_core::latex::State
+pub fn oso_core::latex::State::read_definitions(&mut self, (usize, &str), &mut alloc::vec::Vec<oso_core::latex::Definition>, impl core::ops::function::FnMut(oso_core::latex::Definition))
+impl core::clone::Clone for oso_core::latex::State
+pub fn oso_core::latex::State::clone(&self) -> oso_core::latex::State
+impl core::cmp::Eq for oso_core::latex::State
+impl core::cmp::PartialEq for oso_core::latex::State
+pub fn oso_core::latex::State::eq(&self, &oso_core::latex::State) -> bool
+impl core::default::Default for oso_core::latex::State
+pub fn oso_core::latex::State::default() -> oso_core::latex::State
+impl core::fmt::Debug for oso_core::latex::State
+pub fn oso_core::latex::State::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::latex::State
+impl core::marker::StructuralPartialEq for oso_core::latex::State
 pub mod oso_core::lexyacc
 pub enum oso_core::lexyacc::File
 pub oso_core::lexyacc::File::Lexer
@@ -12145,6 +12197,7 @@ pub oso_core::syntax::DefunKind::Mark
 pub oso_core::syntax::DefunKind::Method
 pub oso_core::syntax::DefunKind::Module
 pub oso_core::syntax::DefunKind::Preview
+pub oso_core::syntax::DefunKind::Section
 pub oso_core::syntax::DefunKind::Suite
 pub oso_core::syntax::DefunKind::Table
 pub oso_core::syntax::DefunKind::Test

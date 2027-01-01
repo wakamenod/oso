@@ -36,6 +36,7 @@ pub mod jump;
 pub mod key;
 pub mod keymap;
 pub mod kill;
+pub mod latex;
 pub mod lexyacc;
 pub mod literate;
 pub mod load;

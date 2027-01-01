@@ -85,6 +85,7 @@ fn has_definitions(language: Language) -> bool {
             | Language::Scss
             | Language::Terraform
             | Language::Graphql
+            | Language::Latex
             | Language::Ocamllex
             | Language::Menhir
             | Language::Vue

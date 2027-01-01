@@ -289,7 +289,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "latex-mode",
-        doc: "Set the current buffer's major mode to LaTeX.\n\nIt has no highlighting yet. In a trusted project its language server follows it once the buffer is visited again or `lsp-start` runs.",
+        doc: "Set the current buffer's major mode to LaTeX, that of `.tex`, `.sty`, `.cls` and `.ltx` files.\n\nCommands, environments, math, comments and verbatim text are coloured, and `M-g i` lists the sections. In a trusted project its language server follows it once the buffer is visited again or `lsp-start` runs.",
         args: ArgSpec::None,
         reach: Reach::Look,
         run: latex_mode,
