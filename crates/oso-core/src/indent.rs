@@ -394,6 +394,17 @@ pub fn opam(rope: &Rope, settings: Settings, lines: &[Line], budget: &mut Budget
     pass::answers::<opam::Opam>(rope, settings, lines, budget)
 }
 
+/// The answers for `lines` of a Terraform file, as [`rust`] (ADR 0387), as `terraform fmt` writes: one level in from
+/// the line of the innermost bracket, and a line in a heredoc kept.
+pub fn terraform(
+    rope: &Rope,
+    settings: Settings,
+    lines: &[Line],
+    budget: &mut Budget,
+) -> Vec<Answer> {
+    pass::answers::<braces::Rules<braces::Hcl>>(rope, settings, lines, budget)
+}
+
 /// The answers of a Dockerfile's rules for `lines`, as [`rust`] (ADR 0349): an instruction at
 /// column 0, the first line it goes on over one level in and each new one after it as the line
 /// before; an existing one moves only from column 0, and a heredoc's text is kept.
@@ -504,6 +515,8 @@ mod dune_tests;
 mod every_mode;
 #[cfg(test)]
 mod fixed_point;
+#[cfg(test)]
+mod hcl_tests;
 #[cfg(test)]
 mod nesting_tests;
 #[cfg(test)]

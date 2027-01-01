@@ -45,7 +45,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "terraform-mode",
-        doc: "Set the current buffer's major mode to Terraform, that of `.tf`, `.tofu`, `.tfvars` and `.hcl` files.\n\nBlocks, labels, attributes, strings and the code in them are coloured, and `M-g i` lists the outer blocks. A `.tfvars` file may hold secrets, so its text stays plain. The comment, pair, expression and defun commands know the language. `RET` keeps the column of the line above.",
+        doc: "Set the current buffer's major mode to Terraform, that of `.tf`, `.tofu`, `.tfvars` and `.hcl` files.\n\nBlocks, labels, attributes, strings and the code in them are coloured, and `M-g i` lists the outer blocks. A `.tfvars` file may hold secrets, so its text stays plain. The comment, pair, expression and defun commands know the language; `TAB` and `RET` indent.",
         args: ArgSpec::None,
         reach: Reach::Look,
         run: terraform_mode,

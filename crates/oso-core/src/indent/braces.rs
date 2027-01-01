@@ -1,4 +1,5 @@
-//! The indentation rules of the languages of braces that a line reader of oso's own reads: SCSS (ADR 0386).
+//! The indentation rules of the languages of braces that a line reader of oso's own reads: SCSS (ADR 0386) and
+//! HCL (ADR 0387).
 //!
 //! Must not depend on: `buffer`, or what highlighting found; it reads the text itself.
 //!
@@ -15,8 +16,10 @@ use std::ops::Range;
 use super::pass::{Columns, Head, Lexer, MAX_DEPTH, measure};
 use super::{Answer, Settings};
 
+mod hcl;
 mod scss;
 
+pub(super) use hcl::Hcl;
 pub(super) use scss::Scss;
 
 /// What a piece of a line is, as far as the rules care.

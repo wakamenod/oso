@@ -1846,6 +1846,14 @@ By oso's own rules ([ADR 0386](adr/0386-scss.md)):
 - The lines of a list of selectors stand together.
 - A line inside a string keeps its indentation, and one inside a comment follows the comment's.
 
+## Indentation in Terraform's files
+
+By oso's own rules, as `terraform fmt` writes ([ADR 0387](adr/0387-terraform.md)):
+
+- A line in brackets goes one level, two columns, in from the line that opened the innermost one; a closer goes back to that line. Nothing else moves a line.
+- A heredoc's lines, its last word among them, keep their indentation.
+- The `=` of arguments below each other are not lined up.
+
 ## Indentation in opam's files
 
 By oso's own rules ([ADR 0378](adr/0378-ocaml.md)):

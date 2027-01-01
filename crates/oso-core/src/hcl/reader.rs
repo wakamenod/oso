@@ -6,6 +6,7 @@
 //!   a name or a text, so a piece never ends inside a character.
 //! - Each step passes at least a byte. Only a line's first name looks ahead, for the `{` of a block.
 
+use std::hash::{DefaultHasher, Hasher as _};
 use std::ops::Range;
 
 use super::{Hole, Inside, MAX_HOLES, MAX_WORD, State, Token, Word};
@@ -84,17 +85,21 @@ pub(super) fn starts_block(text: &[u8]) -> bool {
 }
 
 impl Word {
-    fn of(bytes: &[u8]) -> Option<Self> {
-        let mut word = Self {
-            bytes: [0; MAX_WORD],
-            len: u8::try_from(bytes.len()).ok()?,
-        };
-        word.bytes.get_mut(..bytes.len())?.copy_from_slice(bytes);
-        Some(word)
+    fn of(text: &[u8]) -> Self {
+        let (kept, rest) = text.split_at(text.len().min(MAX_WORD));
+        let mut bytes = [0; MAX_WORD];
+        bytes[..kept.len()].copy_from_slice(kept);
+        let mut hasher = DefaultHasher::new();
+        hasher.write(rest);
+        Self {
+            bytes,
+            rest: hasher.finish(),
+            len: text.len(),
+        }
     }
 
     fn is(&self, text: &[u8]) -> bool {
-        text == &self.bytes[..usize::from(self.len)]
+        text.len() == self.len && Self::of(text) == *self
     }
 }
 
@@ -118,7 +123,7 @@ impl<'a, F: FnMut(Range<usize>, Token)> Reader<'a, F> {
         {
             self.at = blanks(self.line);
             self.state.inside = Inside::Code;
-            self.give(usize::from(word.len), Token::Heredoc);
+            self.give(word.len, Token::Heredoc);
             return;
         }
         while self.at < self.line.len() {
@@ -348,7 +353,7 @@ impl<'a, F: FnMut(Range<usize>, Token)> Reader<'a, F> {
         let rest = self.rest();
         let sign = if rest.get(2) == Some(&b'-') { 3 } else { 2 };
         let len = run(&rest[sign..], in_name);
-        self.next = Word::of(&rest[sign..sign + len]).filter(|_| len > 0);
+        self.next = (len > 0).then(|| Word::of(&rest[sign..sign + len]));
         match self.next {
             Some(_) => self.give(sign + len, Token::Heredoc),
             None => self.give(1, Token::Sign),
