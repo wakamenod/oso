@@ -5,8 +5,10 @@
 
 mod open;
 pub(super) mod tables;
+mod value;
 
 pub use open::FieldBox;
+pub use value::FieldError;
 
 use super::Editor;
 use crate::buffer::{MOST_READ, Reading};

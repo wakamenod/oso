@@ -2,6 +2,7 @@
 //!
 //! Must not depend on: `bindings`; these run the commands through the registry.
 
+use oso_core::buffer::Replacement;
 use oso_core::command::{Args, Ctx, ExecuteError, Invocation};
 use oso_core::csv::{Form, Separator};
 use oso_core::editor::Editor;
@@ -173,4 +174,36 @@ fn the_field_at_point_opens_or_the_line_breaks() {
     assert_eq!(run(&mut editor, "csv-toggle-field", Args::NONE).0, Ok(()));
     let broken = text.replace(",12", ",\n12");
     assert_eq!(editor.current().1.text().to_string(), broken);
+}
+
+/// A field's value opened, changed and written back by the commands, each told by what it says.
+#[test]
+fn a_field_s_value_is_edited_in_a_buffer_of_its_own() {
+    let mut editor = editor("a,b\n1,tea\n");
+    let refused = Err("Not in a field of a table".to_owned());
+    assert_eq!(run(&mut editor, "csv-edit-field", Args::NONE).0, refused);
+    let _ = run(&mut editor, "csv-mode", Args::NONE);
+    let _ = run(&mut editor, "csv-next-field", Args::numeric(3));
+    let table = editor.window().buffer();
+    assert_eq!(run(&mut editor, "csv-edit-field", Args::NONE).0, Ok(()));
+    assert_eq!(editor.field_source(editor.window().buffer()), Some(table));
+    let id = editor.window().buffer();
+    let put = Replacement {
+        range: 0..0,
+        text: "green, ",
+    };
+    editor.apply_edits(id, &[put]).unwrap();
+    assert_eq!(run(&mut editor, "csv-field-save", Args::NONE).0, Ok(()));
+    let said = "Value written back into its field".to_owned();
+    assert_eq!(kept_messages(&editor).last(), Some(&said));
+    assert_eq!(run(&mut editor, "csv-field-exit", Args::NONE).0, Ok(()));
+    assert_eq!(editor.window().buffer(), table);
+    assert_eq!(
+        editor.current().1.text().to_string(),
+        "a,b\n1,\"green, tea\"\n"
+    );
+    assert_eq!(run(&mut editor, "csv-edit-field", Args::NONE).0, Ok(()));
+    assert_eq!(run(&mut editor, "csv-field-abort", Args::NONE).0, Ok(()));
+    let none = Err("Not a field's buffer".to_owned());
+    assert_eq!(run(&mut editor, "csv-field-exit", Args::NONE).0, none);
 }

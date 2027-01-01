@@ -97,6 +97,7 @@ mod org_indent;
 mod org_modern;
 mod org_visibility;
 mod pairs;
+mod parts;
 mod past_prompts;
 mod peek;
 mod preedit;
@@ -149,7 +150,7 @@ pub use breakpoints::ChangedBreakpoints;
 pub use browser::{BrowserRequest, PageEdit, PageListAct, PageScroll, PageZoom, ThemeFontRequest};
 pub use buffer_float::FloatRefused;
 pub use built::{BuiltFile, ClosedFile};
-pub use cells::{FieldBox, NoColumn};
+pub use cells::{FieldBox, FieldError, NoColumn};
 pub use code_block::CodeBlockError;
 pub use completion::CompletionStyle;
 pub use copies::RecoveryAction;
@@ -353,8 +354,7 @@ pub struct Editor {
     /// The global mark ring (ADR 0190).
     global_marks: GlobalMarks,
     closed_breakpoints: breakpoints::ClosedBreakpoints,
-    /// The fenced code blocks open in edit buffers (ADR 0286).
-    code_blocks: code_block::CodeBlocks,
+    edited_parts: parts::EditedParts,
     chosen: chosen::Chosen,
     /// Text and places kept under a character (ADR 0288).
     registers: registers::Registers,
@@ -536,7 +536,7 @@ impl Editor {
             kills: kill::Kills::default(),
             global_marks: GlobalMarks::default(),
             closed_breakpoints: breakpoints::ClosedBreakpoints::default(),
-            code_blocks: code_block::CodeBlocks::default(),
+            edited_parts: parts::EditedParts::default(),
             chosen: chosen::Chosen::default(),
             registers: registers::Registers::default(),
             agent: agent::Agent::default(),

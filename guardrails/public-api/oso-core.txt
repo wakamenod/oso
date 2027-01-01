@@ -2969,6 +2969,25 @@ impl core::fmt::Debug for oso_core::editor::FetchFrom
 pub fn oso_core::editor::FetchFrom::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::FetchFrom
 impl core::marker::StructuralPartialEq for oso_core::editor::FetchFrom
+pub enum oso_core::editor::FieldError
+pub oso_core::editor::FieldError::Changed
+pub oso_core::editor::FieldError::Edit(oso_core::buffer::EditError)
+pub oso_core::editor::FieldError::NotForAgent
+pub oso_core::editor::FieldError::NotInField
+pub oso_core::editor::FieldError::NotLinked
+pub oso_core::editor::FieldError::NotText
+pub oso_core::editor::FieldError::SeveralCursors
+pub oso_core::editor::FieldError::Unclosed
+impl core::clone::Clone for oso_core::editor::FieldError
+pub fn oso_core::editor::FieldError::clone(&self) -> oso_core::editor::FieldError
+impl core::cmp::Eq for oso_core::editor::FieldError
+impl core::cmp::PartialEq for oso_core::editor::FieldError
+pub fn oso_core::editor::FieldError::eq(&self, &oso_core::editor::FieldError) -> bool
+impl core::fmt::Debug for oso_core::editor::FieldError
+pub fn oso_core::editor::FieldError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for oso_core::editor::FieldError
+pub fn oso_core::editor::FieldError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::editor::FieldError
 pub enum oso_core::editor::FilePreviewRead
 pub oso_core::editor::FilePreviewRead::Text(oso_core::editor::Excerpt)
 pub oso_core::editor::FilePreviewRead::Unreadable
@@ -6493,6 +6512,11 @@ pub fn oso_core::editor::Editor::set_trust_record_unread(&mut self, bool)
 pub fn oso_core::editor::Editor::take_debug_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::DebugRequest>
 pub fn oso_core::editor::Editor::take_early_prompts(&mut self) -> alloc::vec::Vec<oso_core::editor::EarlyPrompt>
 pub fn oso_core::editor::Editor::take_run_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::RunRequest>
+impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::drop_field(&mut self) -> core::result::Result<(), oso_core::editor::FieldError>
+pub fn oso_core::editor::Editor::edit_field(&mut self) -> core::result::Result<(), oso_core::editor::FieldError>
+pub fn oso_core::editor::Editor::field_source(&self, oso_core::buffer::BufferId) -> core::option::Option<oso_core::buffer::BufferId>
+pub fn oso_core::editor::Editor::write_back_field(&mut self, bool) -> core::result::Result<(), oso_core::editor::FieldError>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::edge_areas(&self, oso_core::frame::PixelGrid) -> alloc::vec::Vec<(oso_core::frame::PixelRect, oso_core::frame::Way)>
 pub fn oso_core::editor::Editor::move_split(&mut self, oso_core::window::WindowId, oso_core::frame::Way, isize) -> isize

@@ -346,11 +346,15 @@ impl Keymaps {
         (layers, if cancels && pending { CANCEL } else { key })
     }
 
-    /// The keys of `buffer`'s major mode, the selected one, or a code block's edit buffer's in
-    /// their place (ADR 0286).
+    /// The keys of `buffer`'s major mode, the selected one, or a code block's or a field's
+    /// edit buffer's in their place (ADR 0286, ADR 0384).
     pub(super) fn major<'a>(&'a self, editor: &Editor, buffer: &Buffer) -> Option<&'a Keymap> {
-        match editor.code_block_source(editor.current().0.buffer()) {
-            Some(_) => Some(self.modes.code_block()),
+        let id = editor.current().0.buffer();
+        if editor.code_block_source(id).is_some() {
+            return Some(self.modes.code_block());
+        }
+        match editor.field_source(id) {
+            Some(_) => Some(self.modes.field()),
             None => self.modes.keys(buffer),
         }
     }

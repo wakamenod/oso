@@ -1069,7 +1069,8 @@ mod tests {
         // (ADR 0246, PR 8).
         "org-toggle-inline-images",
         "markdown-toggle-inline-images",
-        // Drops what the person typed in a code block's buffer (ADR 0286).
+        // Drops what the person typed in a field's buffer or a code block's (ADR 0286, ADR 0384).
+        "csv-field-abort",
         "markdown-code-block-abort",
         "native-session-visit",
         "native-session-visit-pick",

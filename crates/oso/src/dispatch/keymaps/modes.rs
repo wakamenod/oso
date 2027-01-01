@@ -30,7 +30,7 @@ pub(super) struct Modes {
     /// and those of a PDF's outline (step 5d) and of its occur list (step 6c).
     pdf: [Keymap; 3],
     /// CSV mode's own keys, above the global ones in a CSV buffer (ADR 0384).
-    csv: Keymap,
+    csv: [Keymap; 2],
     /// OCaml's own key, above the global ones in an OCaml buffer (ADR 0378).
     ocaml: Keymap,
     /// Org's own keys, above the global ones in an Org buffer, and `*Tangle*`'s (ADR 0228).
@@ -157,7 +157,8 @@ impl Modes {
             image,
             pdf,
             // Empty for a registry without its command.
-            csv: Keymap::from_table(registry, bindings::csv::KEYS).unwrap_or_default(),
+            csv: bindings::csv::TABLES
+                .map(|table| Keymap::from_table(registry, table).unwrap_or_default()),
             ocaml: Keymap::from_table(registry, bindings::ocaml::KEYS).unwrap_or_default(),
             org: [
                 bindings::org_keymap(registry),
@@ -224,13 +225,13 @@ impl Modes {
         clippy::too_many_lines,
         reason = "one line for each keymap, so that none is left out"
     )]
-    pub(super) fn all(&self) -> [&Keymap; 68] {
+    pub(super) fn all(&self) -> [&Keymap; 69] {
         let Self {
             copy: [list, copy],
             markdown: [markdown, code_block],
             image: [image, image_text],
             pdf: [pdf, pdf_outline, pdf_occur],
-            csv,
+            csv: [csv, csv_field],
             ocaml,
             org: [org, tangle],
             worktrees: [brief, worktrees],
@@ -294,6 +295,7 @@ impl Modes {
             pdf_outline,
             pdf_occur,
             csv,
+            csv_field,
             ocaml,
             org,
             tangle,
@@ -353,6 +355,11 @@ impl Modes {
             diff,
             diff_typing,
         ]
+    }
+
+    /// The keys of the buffer of a table's field, in place of its mode's (ADR 0384).
+    pub(super) fn field(&self) -> &Keymap {
+        &self.csv[1]
     }
 
     /// A code block's edit buffer's keys, in place of its mode's (ADR 0286).
@@ -462,7 +469,7 @@ impl Modes {
             Mode::ReviewFiles => Some(&self.review_files),
             Mode::ReviewCommits => Some(&self.review_commits),
             Mode::Markdown => Some(&self.markdown[0]),
-            Mode::Csv => Some(&self.csv),
+            Mode::Csv => Some(&self.csv[0]),
             Mode::Ocaml => Some(&self.ocaml),
             Mode::Org => Some(&self.org[0]),
             Mode::Tangle => Some(&self.org[1]),
