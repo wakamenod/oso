@@ -1,7 +1,7 @@
 # 0355. Marks that say how, and icons that say what
 
 - Status: Accepted (the author, 2026-12-25, from pictures), amended the same day by 0301 (a message's mark) and by
-  0356 (Java's icon) and 0359 (Kotlin's icon), and on 2027-01-01 (a fifth place, directory listings)
+  0356 (Java's icon) and 0359 (Kotlin's icon), and on 2027-01-01 (a fifth place, directory listings; "Seven more languages, as amended")
 - Date: 2026-12-25
 
 ## Context
@@ -197,6 +197,22 @@ header has its date, 2026-12-26.
   smaller words at the right. The globe goes just before the site would, and the word stays (ADR 0328).
 - ***Spaces* has a session's icon** (the author, 2026-12-26), in the header and in the lists.
 - **With `[ui] marks = "text"` there is none.**
+
+## Seven more languages, as amended
+
+Amended on 2027-01-01. The author chose these by pictures, as seven kinds of files get modes. Each icon comes with its mode.
+
+| Files | Icon | From |
+|---|---|---|
+| `.env` ([ADR 0385](0385-names-of-files-that-may-hold-secrets.md)) | a key, yellow | drawn for oso |
+| SCSS | CSS's logo, magenta | Devicon, as CSS's |
+| Terraform | its logo, magenta | Devicon |
+| GraphQL | a hexagon with its six corners, magenta: its logo's lines are too thin at the size of a letter | drawn for oso |
+| C# | its logo, magenta | Devicon |
+| Perl | its logo, blue | Devicon |
+| LaTeX | a sigma, green, in place of the document | drawn for oso |
+
+The logos are of Devicon 2.18.0 (MIT), as the others.
 
 ## Changes to accepted ADRs
 

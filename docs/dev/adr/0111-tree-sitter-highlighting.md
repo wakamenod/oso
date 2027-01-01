@@ -3,7 +3,7 @@
 - Status: Accepted, amended by 0115, 0122, 0147, 0157, 0165, 0172, 0192, 0278, 0334 (diff
   mode's first lines, a line reader with no grammar), 0343 (Dart), 0346 (Swift), 0347 (Python),
   0348 (SQL), 0349 (Makefile, Dockerfile and Justfile), 0351 (Markdown's classes), 0356 (Java) and
-  0359 (Kotlin); amended 2026-12-18 (a size limit of
+  0359 (Kotlin) and 0385 (a `.env` file's rows in view); amended 2026-12-18 (a size limit of
   12 MiB, see "Amendment (2026-12-18)"), 2026-12-24 (a query's longest call, see "Amendment
   (2026-12-24)"), 2026-12-25 (two readings of a text, see "Amendment (2026-12-25)"), 2026-12-26
   (definitions directly in the file, see "Amendment (2026-12-26)"), 2026-12-26 (a slow block of code,

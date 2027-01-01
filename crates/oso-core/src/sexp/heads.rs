@@ -12,6 +12,7 @@ mod groovy;
 pub(super) mod haskell;
 mod java;
 mod kotlin;
+mod latex;
 mod objc;
 pub(super) mod ocaml;
 mod php;
@@ -19,6 +20,7 @@ mod php;
 use brackets::after_brackets;
 pub(super) use groovy::stands_above as groovy_stands_above;
 pub(super) use kotlin::stands_above as kotlin_stands_above;
+use latex::latex;
 pub(super) use objc::{is_end as objc_is_end, stands_above as objc_stands_above};
 
 /// The first bytes of a line read to match a head. A head indented further is not seen.
@@ -156,7 +158,8 @@ pub(super) fn head(table: Table, line: Line<'_>, json_indent: Option<usize>) -> 
         | Table::Blade
         | Table::BladeHtml
         | Table::Literate
-        | Table::Lexyacc => None,
+        | Table::Lexyacc
+        | Table::Dotenv => None,
     }
 }
 
@@ -561,41 +564,6 @@ fn markdown(text: &[u8], indent: usize) -> Option<usize> {
     let after = text.get(marks);
     (indent <= 3 && (1..=6).contains(&marks) && after.is_none_or(|&b| b == b' ' || b == b'\t'))
         .then_some(marks)
-}
-
-fn latex(text: &[u8], indent: usize) -> Option<Head> {
-    const SECTIONS: &[&[u8]] = &[
-        b"part",
-        b"chapter",
-        b"section",
-        b"subsection",
-        b"subsubsection",
-        b"paragraph",
-        b"subparagraph",
-    ];
-    let command = text.strip_prefix(b"\\")?;
-    if let Some(rest) = command.strip_prefix(b"begin{") {
-        let close = rest.iter().position(|&b| b == b'}')?;
-        return (close > 0).then(|| Head {
-            indent,
-            level: SECTIONS.len(),
-            ends: Ends::Env(rest[..close].into()),
-        });
-    }
-    let name = command
-        .iter()
-        .take_while(|b| b.is_ascii_alphabetic())
-        .count();
-    let level = SECTIONS
-        .iter()
-        .position(|section| *section == &command[..name])?;
-    let rest = &command[name..];
-    let rest = rest.strip_prefix(b"*").unwrap_or(rest);
-    matches!(rest.first(), Some(b'{' | b'[')).then_some(Head {
-        indent,
-        level,
-        ends: Ends::Level,
-    })
 }
 
 #[cfg(test)]

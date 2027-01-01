@@ -270,6 +270,14 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
+        name: "dotenv-mode",
+        doc: "Set the current buffer's major mode to Dotenv, that of `.env` files.\n\nNames, values and comments are coloured as they are drawn, each line by itself, and nothing keeps the colours. The comment, pair and expression commands know the files. Whether a file may hold secrets goes by its name, whatever its mode is.",
+        args: ArgSpec::None,
+        reach: Reach::Look,
+        run: dotenv_mode,
+        state: None,
+    },
+    Command {
         name: "ocamllex-mode",
         doc: "Set the current buffer's major mode to ocamllex, that of a lexer in a `.mll` file.\n\nThe OCaml in its braces has OCaml's colours, each piece read by itself, and `M-g i` lists the rules and the named patterns. The comment, pair and expression commands know the language. `RET` keeps the column of the line above. Setting it again in a buffer whose highlighting stopped starts it afresh, even in a read-only one.",
         args: ArgSpec::None,
@@ -481,6 +489,10 @@ fn dune_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 
 fn opam_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     set_mode(ctx, Mode::Opam)
+}
+
+fn dotenv_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    set_mode(ctx, Mode::Dotenv)
 }
 
 fn ocamllex_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {

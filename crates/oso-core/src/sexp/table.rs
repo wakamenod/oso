@@ -59,6 +59,8 @@ pub enum Table {
     Dune,
     /// opam's files (ADR 0378, step 6).
     Opam,
+    /// `.env` files (ADR 0385).
+    Dotenv,
     /// Makefiles (ADR 0349).
     Makefile,
     /// Dockerfiles (ADR 0349).
@@ -116,6 +118,7 @@ impl Table {
             Mode::Cabal => Self::Cabal,
             Mode::Dune => Self::Dune,
             Mode::Opam => Self::Opam,
+            Mode::Dotenv => Self::Dotenv,
             Mode::Makefile => Self::Makefile,
             Mode::Dockerfile => Self::Dockerfile,
             Mode::Just => Self::Just,

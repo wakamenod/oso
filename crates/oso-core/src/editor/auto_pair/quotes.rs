@@ -113,6 +113,8 @@ pub(super) fn quotes(mode: Mode) -> Option<Quotes> {
         // A name may end in `'` and a type variable starts with one; `` ` `` starts a variant (ADR
         // 0378).
         Mode::Ocaml | Mode::Ocamllex | Mode::Menhir => Some(prose),
+        // A value may stand in either (ADR 0385).
+        Mode::Dotenv => Some(code),
         // TeX quotes with `` and '', and `"` is no quote there.
         Mode::Latex => Some(Quotes::NONE),
         Mode::CopyList

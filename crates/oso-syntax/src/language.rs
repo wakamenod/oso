@@ -205,9 +205,10 @@ impl Language {
             Mode::Blade => Some(Self::Blade),
             Mode::LiterateHaskell => Some(Self::Literate),
             Mode::ObjectiveC => Some(Self::ObjectiveC),
-            // LaTeX has no grammar yet (ADR 0138).
+            // LaTeX has no grammar yet (ADR 0138), and a `.env` file is never parsed (ADR 0385).
             Mode::Fundamental
             | Mode::Latex
+            | Mode::Dotenv
             | Mode::CopyList
             | Mode::CopyView
             | Mode::Brief

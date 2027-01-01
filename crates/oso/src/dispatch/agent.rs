@@ -580,6 +580,7 @@ fn has_own_keys(mode: Mode) -> bool {
         | Mode::Cabal
         | Mode::Dune
         | Mode::Opam
+        | Mode::Dotenv
         | Mode::Ocamllex
         | Mode::Menhir
         | Mode::Makefile

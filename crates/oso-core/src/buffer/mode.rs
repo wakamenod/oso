@@ -88,6 +88,8 @@ pub enum Mode {
     Dune,
     /// An `opam` file (ADR 0378, step 6).
     Opam,
+    /// A `.env` file (ADR 0385): names and values, which may be secrets.
+    Dotenv,
     /// A lexer for ocamllex, `.mll` (ADR 0378, step 7).
     Ocamllex,
     /// A parser for menhir or ocamlyacc, `.mly` (ADR 0378, step 7).
@@ -333,6 +335,7 @@ impl Mode {
             Self::Cabal => "Cabal",
             Self::Dune => "Dune",
             Self::Opam => "opam",
+            Self::Dotenv => "Dotenv",
             Self::Ocamllex => "ocamllex",
             Self::Menhir => "Menhir",
             Self::Makefile => "Makefile",
@@ -739,6 +742,28 @@ mod tests {
         assert_eq!(Mode::Ocamllex.name(), "ocamllex");
         assert_eq!(Mode::Menhir.name(), "Menhir");
         assert_eq!(Mode::Menhir.default_indent().indent_size(), 2);
+    }
+
+    /// By the name alone: what a file that may hold secrets has in it must not show by its mode.
+    #[test]
+    fn env_files_have_their_mode() {
+        for (path, mode) in [
+            ("/p/.env", Mode::Dotenv),
+            ("/p/.ENV", Mode::Dotenv),
+            ("/p/prod.env", Mode::Dotenv),
+            ("/p/.env.local", Mode::Dotenv),
+            ("/p/.Env.Production.local", Mode::Dotenv),
+            ("/p/.env.example", Mode::Dotenv),
+            ("/p/.env.toml", Mode::Toml),
+            ("/p/.env.sh", Mode::Bash),
+            ("/p/.envrc", Mode::Bash),
+            ("/p/.environment", Mode::Fundamental),
+            ("/p/env", Mode::Fundamental),
+            ("/p/.env~", Mode::Fundamental),
+        ] {
+            assert_eq!(Mode::for_path(Path::new(path)), mode, "{path}");
+        }
+        assert_eq!(Mode::Dotenv.name(), "Dotenv");
     }
 
     #[test]

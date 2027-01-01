@@ -64,6 +64,7 @@ every_mode!(
     Cabal,
     Dune,
     Opam,
+    Dotenv,
     Ocamllex,
     Menhir,
     CopyList,

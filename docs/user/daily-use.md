@@ -873,6 +873,10 @@ A literate Haskell file (`.lhs`) has Haskell's colours, outline and keys in its 
 between `\begin{code}` and `\end{code}`. The text around it is plain. `RET` on a line with a `>` starts another with a
 `>`; to go back to text, delete it. `TAB`, `DEL` and `M-;` count from behind the `>`.
 
+A `.env` file (`.env`, `.env.local` and the like, and `*.env`) has colours for its names, values and comments, `M-;` and pairs of quotes. oso
+takes it to hold secrets: no agent, server or log gets its text, and the colours are made as it is drawn and kept nowhere. A value is
+one colour, whatever is in it. A value in quotes over several lines has its colour on the first line alone; the next are read as any others.
+
 A `.cabal` file and a `cabal.project` have a small mode of their own: colours, `M-g i` for the sections, and `M-;` to
 comment out the line you are on, as Cabal has no comment after a value. No server reads them.
 

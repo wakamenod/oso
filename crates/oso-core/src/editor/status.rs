@@ -1559,7 +1559,7 @@ mod tests {
         let cursors = vec![selection(1), selection(4)];
         editor.current_mut().0.selections = SelectionSet::from_parts(cursors, 0).unwrap();
         let status = status(&editor);
-        assert_eq!(status.state, "secret  Fundamental  UTF-8 LF");
+        assert_eq!(status.state, "secret  Dotenv  UTF-8 LF");
         assert_eq!(status.name, "-- .env  ");
     }
 

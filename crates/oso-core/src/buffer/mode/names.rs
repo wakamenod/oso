@@ -134,6 +134,16 @@ const DUNE_NAMES: [&str; 4] = ["dune", "dune-project", DUNE_WORKSPACE_NAME, "dun
 /// dune's file of a workspace, whole or by its start before a dot: `dune-workspace.dev`.
 const DUNE_WORKSPACE_NAME: &str = "dune-workspace";
 
+/// The file of a program's environment, whole or by its start before a dot: `.env.local` (ADR 0385). One whose ending oso
+/// knows is of that mode, as `.env.toml`.
+const DOTENV_NAME: &str = ".env";
+
+/// Whether `name` is [`DOTENV_NAME`] with an ending.
+fn is_dotenv(name: &str) -> bool {
+    (name.split_at_checked(DOTENV_NAME.len()))
+        .is_some_and(|(start, end)| start.eq_ignore_ascii_case(DOTENV_NAME) && end.starts_with('.'))
+}
+
 /// What may follow the name of an opam file, or its extension (ADR 0378, step 6): dune fills in the first, and `opam
 /// lock` writes the second.
 const OPAM_ENDS: [&str; 2] = [".template", ".locked"];
@@ -289,6 +299,8 @@ impl Mode {
             Some(Self::Dune)
         } else if any(&["opam"]) {
             Some(Self::Opam)
+        } else if any(&["env"]) {
+            Some(Self::Dotenv)
         } else if any(&["mll"]) {
             Some(Self::Ocamllex)
         } else if any(&["mly"]) {
@@ -321,6 +333,8 @@ impl Mode {
             Some(Self::Groovy)
         } else if start == DUNE_WORKSPACE_NAME {
             Some(Self::Dune)
+        } else if start.is_empty() && is_dotenv(name) {
+            Some(Self::Dotenv)
         } else if (name.strip_prefix(CABAL_PROJECT_NAME)).is_some_and(|end| end.starts_with('.')) {
             Some(Self::Cabal)
         } else {
@@ -357,6 +371,8 @@ impl Mode {
             Some(Self::Dune)
         } else if name == "opam" {
             Some(Self::Opam)
+        } else if name.eq_ignore_ascii_case(DOTENV_NAME) {
+            Some(Self::Dotenv)
         } else if name == CABAL_PROJECT_NAME {
             Some(Self::Cabal)
         } else if name == OCAML_INIT_NAME {

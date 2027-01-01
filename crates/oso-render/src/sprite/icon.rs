@@ -116,10 +116,12 @@ pub enum Icon {
     Haskell,
     /// OCaml.
     Ocaml,
+    /// A `.env` file: a key.
+    Dotenv,
 }
 
 /// Each icon with its character and its SVG, in the order of [`Icon`].
-pub(super) const ICONS: [(Icon, &str, &[u8]); 52] = [
+pub(super) const ICONS: [(Icon, &str, &[u8]); 53] = [
     (Icon::Folder, "\u{E000}", include_bytes!("oso/folder.svg")),
     (Icon::WebPage, "\u{E001}", include_bytes!("oso/web.svg")),
     (
@@ -316,6 +318,7 @@ pub(super) const ICONS: [(Icon, &str, &[u8]); 52] = [
         "\u{E033}",
         include_bytes!("devicon/ocaml-plain.svg"),
     ),
+    (Icon::Dotenv, "\u{E034}", include_bytes!("oso/dotenv.svg")),
 ];
 
 impl Icon {

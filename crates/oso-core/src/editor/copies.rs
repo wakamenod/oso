@@ -272,6 +272,7 @@ impl Editor {
             | Mode::Cabal
             | Mode::Dune
             | Mode::Opam
+            | Mode::Dotenv
             | Mode::Ocamllex
             | Mode::Menhir
             | Mode::Makefile
