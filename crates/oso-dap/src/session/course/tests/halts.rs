@@ -10,6 +10,7 @@ fn panics(throws: &[Throw]) -> StopsAt {
     StopsAt {
         rust_panics: true,
         throws: throws.to_vec(),
+        go_failures: false,
     }
 }
 
@@ -118,4 +119,51 @@ fn an_adapter_that_cannot_is_not_asked_and_one_that_is_to_do_nothing_is_not_eith
     talk.answer("initialize", able());
     talk.event("initialized", Value::Null);
     assert_eq!(talk.waits_for(), ["launch", "configurationDone", "threads"]);
+}
+
+/// Delve stops at a failure by itself, so it is told what is wanted at each start, and nothing if nothing is.
+#[test]
+fn a_go_program_stops_where_it_fails_only_if_that_is_wanted() {
+    let offered = json!({"exceptionBreakpointFilters": [
+        {"filter": "unrecovered-panic", "default": true},
+        {"filter": "runtime-fatal-throw", "default": true}
+    ]});
+    let wanted = |go_failures| StopsAt {
+        go_failures,
+        ..StopsAt::default()
+    };
+    for (go, filters) in [
+        (true, json!(["unrecovered-panic", "runtime-fatal-throw"])),
+        (false, json!([])),
+    ] {
+        let mut talk = Talk::new();
+        wants(&mut talk, wanted(go));
+        talk.answer("initialize", offered.clone());
+        talk.answer("launch", Value::Null);
+        talk.event("initialized", Value::Null);
+        assert_eq!(
+            args(&talk, "setExceptionBreakpoints"),
+            &json!({"filters": filters})
+        );
+        talk.answer("setExceptionBreakpoints", Value::Null);
+        let fails = |kind: &str| json!({"reason": "exception", "description": kind, "text": "why"});
+        assert_eq!(why(&mut talk, fails("panic")), Why::Panic);
+        assert_eq!(why(&mut talk, fails("fatal error")), Why::Fatal);
+        assert_eq!(why(&mut talk, fails("runtime error")), Why::Exception);
+        wants(&mut talk, wanted(!go));
+        let turned = args(&talk, "setExceptionBreakpoints");
+        assert_eq!(turned["filters"].as_array().unwrap().is_empty(), go);
+    }
+    // One that offers none is not asked, and the person hears it.
+    let mut talk = Talk::new();
+    wants(&mut talk, wanted(true));
+    talk.answer("initialize", able());
+    talk.answer("launch", Value::Null);
+    talk.event("initialized", Value::Null);
+    assert!(!talk.waits_for().contains(&"setExceptionBreakpoints"));
+    assert!(
+        matches!(&talk.news[..], [News::NoStop(_)]),
+        "{:?}",
+        talk.news
+    );
 }

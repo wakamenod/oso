@@ -54,7 +54,7 @@ fn the_person_s_own_is_the_only_one_and_lies_outside_the_project() {
     std::os::unix::fs::symlink(&inside, &into).unwrap();
     std::os::unix::fs::symlink(&own, &out).unwrap();
     let asked = |path: &Path| {
-        let named = LldbDap::At(path.to_str().unwrap().to_owned());
+        let named = OwnAdapter::At(path.to_str().unwrap().to_owned());
         adapter(&root, &named).map(|found| found.path().to_owned())
     };
     assert_eq!(asked(&own), Ok(own));
@@ -69,7 +69,19 @@ fn the_person_s_own_is_the_only_one_and_lies_outside_the_project() {
         let said = asked(path).unwrap_err();
         assert!(said.contains(why), "{}: {said}", path.display());
     }
-    let said = adapter(&root, &LldbDap::Mistake).unwrap_err();
+    let said = adapter(&root, &OwnAdapter::Mistake).unwrap_err();
     assert!(said.contains("has a mistake"), "{said}");
+    // Delve's setting is its own, and is looked at in the same way.
+    let named = |path: &Path| OwnAdapter::At(path.to_str().unwrap().to_owned());
+    let own = dir.join("own");
+    let found = delve(&root, &named(&own)).unwrap();
+    assert_eq!(found.path(), own);
+    let said = delve(&root, &named(&inside)).unwrap_err();
+    assert!(
+        said.starts_with("[debug] dlv lies in the project"),
+        "{said}"
+    );
+    let said = delve(&root, &OwnAdapter::Mistake).unwrap_err();
+    assert!(said.contains("[debug] dlv in config.toml"), "{said}");
     fs::remove_dir_all(&dir).unwrap();
 }

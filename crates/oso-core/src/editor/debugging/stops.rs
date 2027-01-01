@@ -1,4 +1,4 @@
-//! What stops a program under the debugger besides breakpoints (ADR 0371): panics of Rust, and exceptions where
+//! What stops a program under the debugger besides breakpoints (ADR 0371): panics of Rust and Go, and exceptions where
 //! they are thrown.
 //!
 //! Must not depend on: `command` or `keymap`, or a debugger; the host tells one what is chosen.
@@ -12,14 +12,17 @@ use super::super::Editor;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DebugStop {
     RustPanics,
+    /// Those that end the program, and the runtime's own fatal errors.
+    GoPanics,
     CppExceptions,
     ObjectiveCExceptions,
     SwiftErrors,
 }
 
 impl DebugStop {
-    pub const ALL: [Self; 4] = [
+    pub const ALL: [Self; 5] = [
         Self::RustPanics,
+        Self::GoPanics,
         Self::CppExceptions,
         Self::ObjectiveCExceptions,
         Self::SwiftErrors,
@@ -29,6 +32,7 @@ impl DebugStop {
     pub const fn name(self) -> &'static str {
         match self {
             Self::RustPanics => "Rust panics",
+            Self::GoPanics => "Go panics",
             Self::CppExceptions => "C++ exceptions",
             Self::ObjectiveCExceptions => "Objective-C exceptions",
             Self::SwiftErrors => "Swift errors",
@@ -42,7 +46,7 @@ pub struct DebugStops([bool; DebugStop::ALL.len()]);
 
 impl Default for DebugStops {
     fn default() -> Self {
-        Self(DebugStop::ALL.map(|kind| kind == DebugStop::RustPanics))
+        Self(DebugStop::ALL.map(|kind| matches!(kind, DebugStop::RustPanics | DebugStop::GoPanics)))
     }
 }
 
@@ -86,11 +90,15 @@ mod tests {
     fn panics_are_on_from_the_start_and_each_kind_turns_alone() {
         let mut editor = Editor::with_buffer(Buffer::from_text("a", ""));
         let on = |editor: &Editor| editor.debug_stops().words();
-        assert_eq!(on(&editor).as_deref(), Some("Rust panics"));
+        assert_eq!(on(&editor).as_deref(), Some("Rust panics, Go panics"));
         let changed = editor.breakpoints_changed();
         assert!(editor.turn_debug_stop(DebugStop::SwiftErrors));
-        assert_eq!(on(&editor).as_deref(), Some("Rust panics, Swift errors"));
+        assert_eq!(
+            on(&editor).as_deref(),
+            Some("Rust panics, Go panics, Swift errors")
+        );
         assert!(!editor.turn_debug_stop(DebugStop::RustPanics));
+        assert!(!editor.turn_debug_stop(DebugStop::GoPanics));
         assert!(!editor.turn_debug_stop(DebugStop::SwiftErrors));
         assert_eq!(on(&editor), None);
         assert!(editor.breakpoints_changed() > changed, "the host is told");

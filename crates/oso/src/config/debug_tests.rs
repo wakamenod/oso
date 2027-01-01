@@ -2,7 +2,7 @@
 //!
 //! Must not depend on: `app`, `dispatch` or the file system; these run on strings alone.
 
-use super::debug::{DebugProject, DebugSettings, LldbDap};
+use super::debug::{DebugProject, DebugSettings, OwnAdapter};
 use super::tests::{Fixture, messages};
 
 /// `text` as `[debug]`, and what is said of it.
@@ -18,6 +18,7 @@ fn an_adapter_and_projects_are_read() {
         r#"
 [debug]
 lldb-dap = "~/llvm/bin/lldb-dap"
+dlv = "~/go/bin/dlv"
 [debug.projects."~/src/shop"]
 env = ["DATABASE_URL", "RUST_LOG"]
 real-types = true
@@ -25,7 +26,8 @@ real-types = true
 "#,
     );
     assert_eq!(said, Vec::<String>::new());
-    assert_eq!(debug.lldb_dap, LldbDap::At("~/llvm/bin/lldb-dap".into()));
+    assert_eq!(debug.lldb_dap, OwnAdapter::At("~/llvm/bin/lldb-dap".into()));
+    assert_eq!(debug.dlv, OwnAdapter::At("~/go/bin/dlv".into()));
     let project = |root: &str, env: &[&str], real_types| DebugProject {
         root: root.into(),
         env: env.iter().map(|&name| name.into()).collect(),
@@ -46,15 +48,21 @@ fn a_mistake_is_told_and_a_bad_adapter_is_not_passed_over() {
         ("lldb-dap = true", "takes lldb-dap's path"),
     ] {
         let (debug, said) = read(&format!("[debug]\n{text}\n"));
-        assert_eq!(debug.lldb_dap, LldbDap::Mistake, "{text}");
+        assert_eq!(debug.lldb_dap, OwnAdapter::Mistake, "{text}");
         assert!(said.len() == 1 && said[0].contains(why), "{text}: {said:?}");
     }
+    let (debug, said) = read("[debug]\ndlv = \"dlv\"\n");
+    assert_eq!(debug.dlv, OwnAdapter::Mistake);
+    assert!(
+        said.len() == 1 && said[0].contains("[debug] dlv"),
+        "{said:?}"
+    );
     let (debug, said) = read(
         "[debug]\nadapter = 1\n[debug.projects.\"~/w\"]\nreal-types = \"yes\"\nrun = 1\n\
          env = [\"PATH\", \"DYLD_INSERT_LIBRARIES\", \"LD_PRELOAD\", \"A=b\", \"GOOD\"]\n\
          [debug.projects.shop]\nreal-types = true\n",
     );
-    assert_eq!(debug.lldb_dap, LldbDap::OfTheSystem);
+    assert_eq!(debug.lldb_dap, OwnAdapter::Found);
     let [project] = &debug.projects[..] else {
         panic!("{:?}", debug.projects);
     };

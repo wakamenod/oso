@@ -12,6 +12,7 @@ use super::{
     recipe_args, run,
 };
 use crate::app::runs::Step;
+use crate::app::runs::built::Builds;
 use crate::app::runs::program::Python;
 use crate::app::shell_command::text::End;
 use crate::git::TrustedRoot;
@@ -330,7 +331,7 @@ fn a_build_of_cargo_s_is_read_and_its_machine_lines_are_not_shown() {
             program: Program::Named("echo"),
             words: vec![written.to_owned()],
             tests: None,
-            builds: Some("CARGO_PROFILE_DEV_DEBUG".to_owned()),
+            builds: Some(Builds::ByCargo("CARGO_PROFILE_DEV_DEBUG".to_owned())),
             then: None,
             trust: TrustedRoot::for_tests(base.clone()),
             trusted: Vec::new(),
@@ -370,7 +371,11 @@ fn a_build_of_cargo_s_is_read_and_its_machine_lines_are_not_shown() {
 fn a_build_of_cargo_s_gets_its_variable() {
     let base = std::env::temp_dir().canonicalize().unwrap();
     for (builds, there) in [
-        (Some("CARGO_PROFILE_DEV_DEBUG".to_owned()), true),
+        (
+            Some(Builds::ByCargo("CARGO_PROFILE_DEV_DEBUG".to_owned())),
+            true,
+        ),
+        (Some(Builds::ByGo), false),
         (None, false),
     ] {
         let start = Start {

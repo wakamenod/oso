@@ -429,6 +429,12 @@ impl Values {
         Some(&self.shown.as_ref()?.nodes.get(at)?.way)
     }
 
+    /// The text by which the debugger itself names the value `at`, if it does.
+    pub(super) fn path(&self, at: usize) -> Option<&str> {
+        let node = self.shown.as_ref()?.nodes.get(at)?;
+        node.path.as_ref().map(Expression::as_str)
+    }
+
     /// Adds the rows to `shown`.
     pub(super) fn rows(&self, shown: &mut Shown) {
         let Some(tree) = self.shown.as_ref().or(self.coming.as_ref()) else {

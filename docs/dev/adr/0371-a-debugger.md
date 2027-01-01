@@ -324,7 +324,7 @@ The text for `security.md`, each start of a process, and the file for breakpoint
 
 ### An adapter that connects to oso
 
-Delve, Go's debugger, speaks over a socket alone. It can be told to connect to its client, so oso listens for it and it opens no port. The way in is built before Go, and no adapter of oso's uses it yet.
+Delve, Go's debugger, speaks over a socket alone. It can be told to connect to its client, so oso listens for it, and it opens no port for oso. The way in was built before Go.
 
 - **The socket is `<pid>-debug-<n>.sock`,** mode `0600`, in the private directory of oso's other sockets (ADR 0032); `n` is the session's number. It is there from just before the adapter starts until the adapter has
   connected, and for 60 s at most. `oso-dap`'s `session/calling.rs` is the one new place that may listen in that directory (`crates/oso/tests/architecture/listening.rs`).
@@ -337,11 +337,34 @@ Delve, Go's debugger, speaks over a socket alone. It can be told to connect to i
 - **On Windows, and where the system does not name the process at the other end,** such an adapter does not start, and oso says so. No port is opened instead.
 - **A path too long for a socket,** some 104 bytes, is said with its length, and that a shorter `TMPDIR` helps.
 
-**The author's choices for what comes next,** 2026-12-31:
+### Go, by delve
 
-- A Go program is named as in a shell, `go run ./cmd/shop --port 80`, as a Rust one is with `cargo run`.
-- A Go program stops at a panic from the start, as a Rust one does, and `C-c b p` turns that off.
-- After Go, a formatter of oso's own shows what an Objective-C list's items hold. It needs a trial of its own first.
+- **A Go program is named as in a shell** (the author, 2026-12-31): `go run ./cmd/shop --port 80`, as a Rust one is with `cargo run`. `cd DIRECTORY &&` may stand before it.
+- **oso builds, delve does not.** `go build -o FILE '-gcflags=all=-N -l' -buildvcs=false` runs as a run of oso's, as cargo's build does, so its errors can be gone to and `k` ends it. Delve gets the finished program (`mode: exec`). Nothing is
+  optimized away, as when delve builds one itself. `go build` would also start git in the project to stamp the program with its version, and fail where git does. `go run` stamps none, so oso's build does not either.
+- **The program goes into oso's own directory,** `debug/go/<pid>-<n>/`, and not into the project. It is private and checked as every such directory of oso's. It goes with its session, and one left by a crash goes at the next start of a Go
+  program, if its process is gone. Only files in a directory of exactly that name are removed, no directory in it.
+- **Flags before the package:** `-race`, `-tags` with letters, digits, `_` and `.`, and `-mod=mod`, `readonly` or `vendor`. Any other is refused by name, as `-exec`, `-toolexec` and `-ldflags` can name programs to run, and `-overlay` and `-modfile`
+  other files. The package is `.` or one below, or the files of one directory. One of another module would be fetched, so it is refused.
+- **What Go's own settings say holds,** as with cargo's: `go env -w` writes the person's own file, which the project cannot. The shell's `GOFLAGS` does not reach the build, unless the person names it in `[terminal] env`. A build may fetch
+  modules, and a newer Go that `go.mod` asks for, as in the terminal.
+- **It stops at a panic from the start** (the author, 2026-12-31), and `C-c b p` turns that off. Only one that ends the program counts, as delve has no filter for one that the program recovers from. Fatal errors of the runtime count too, as where
+  every goroutine waits. The window shows the panic's words, which Go prints only as the program goes on. Delve stops at both unless it is told not to, so oso tells it at each start.
+- **A look at a value has rules of its own here.** By its source delve calls a function for a text that begins with `call`, in a look too, and takes one that begins with `dlv` as a command to itself. So a look with either is not
+  sent, nor one with a `(` after a name, a `]`, a `)` or a `}`, or with a comment, which could hide one. A text with `dlv` goes in no way at all. Delve's own names for the parts of a value, `(*cart).items` and `shape.(data)`, go.
+  Delve itself also refuses a call that has no `call` before it, as the trial showed, which is a second fence. `C-c b x` may call functions, as before.
+- **On a Mac delve opens a port of its own,** on 127.0.0.1, as each program starts: it runs Apple's `debugserver`, which connects back to it there, and closes the port at the first connection. That is between those two. oso opens none, and
+  neither sees nor checks that connection.
+- **Delve makes a settings file of its own** in the person's home, `~/.dlv/config.yml` on a Mac, if there is none. oso does not keep it from that: with `XDG_CONFIG_HOME` set it would move one that is there. It also counts its use in the directory of Go's telemetry in the home, as `go` itself does. By Go's rules nothing of that is sent
+  unless the person turned it on.
+- **Where delve is:** `[debug] dlv`, else `PATH` without the project, else Go's directory for programs. oso installs none.
+- **Delve names no thread for a fatal error,** as the protocol allows. Then oso takes the one that the adapter marks in its list, else the first. Where an adapter gives no calls at all, the window says all the same that the program stands, and why.
+- **Tried with delve 1.28.0 and Go 1.27.1 on a Mac** (2027-01-01, twelve starts). Seen: values and their parts, a look at `form.(data).side`, a function called by `C-c b x` with `call` and refused without, a stop at the panic that ends the program with its words and none at one that it recovers from, a deadlock with its words and its line,
+  another goroutine's calls, a running program stopped by `z` and going on by `c`, and the end by `k`. When oso itself was killed, delve,
+  `debugserver` and the program ended by themselves within half a second, and the next start removed the directory. Delve listed 1,019 of 1,500 goroutines. No password was asked for.
+  At first oso showed nothing at the deadlock, as delve names no thread for it. That was mended, and a second run the same day showed it. On Linux only stand-ins ran.
+
+**After Go** (the author, 2026-12-31) a formatter of oso's own shows what an Objective-C list's items hold. It needs a trial of its own first.
 
 ## Consequences
 

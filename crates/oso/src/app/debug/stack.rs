@@ -19,6 +19,8 @@ use super::names::readable;
 pub(super) const MAX_CALLS: usize = 2000;
 /// The widest names after which the places still stand in one column.
 const NAME_CELLS: usize = 24;
+/// How delve begins the name of the goroutine that it looks at.
+pub(super) const MARK: &str = "* ";
 /// The most bytes shown of a condition.
 const MAX_CONDITION: usize = 200;
 
@@ -59,6 +61,8 @@ pub(super) enum Reason {
     Condition(Expression),
     /// At a breakpoint whose condition could not be worked out.
     WrongCondition,
+    /// At a failure, and what the program says of it.
+    Failure(&'static str, String),
 }
 
 impl From<&'static str> for Reason {
@@ -78,6 +82,25 @@ impl Reason {
             Self::Word(word) => (*word).into(),
             Self::Condition(condition) => format!("breakpoint {}", condition_shown(condition)),
             Self::WrongCondition => "the condition could not be worked out".into(),
+            Self::Failure(word, said) => format!("{word}: {said}"),
+        }
+    }
+
+    /// Adds it to the row that says that the program stands.
+    fn say(&self, shown: &mut Shown) {
+        match self {
+            Self::Word("") => {}
+            Self::Word(word) => shown.word(&format!("  {word}"), None),
+            Self::Condition(condition) => {
+                shown.word("  breakpoint  ", None);
+                let condition = condition_shown(condition);
+                shown.word(&condition, Some(Highlight::SessionQuiet));
+            }
+            Self::Failure(word, _) => shown.word(&format!("  {word}"), None),
+            Self::WrongCondition => {
+                shown.word("  ", None);
+                shown.word(&self.text(), Some(Highlight::ListedError));
+            }
         }
     }
 }
@@ -226,19 +249,7 @@ impl Stack {
             Head::Runs => shown.word("running", Some(Highlight::SessionWorking)),
             Head::Stands(why) => {
                 shown.word("stopped", Some(Highlight::SessionAlert));
-                match why {
-                    Reason::Word("") => {}
-                    Reason::Word(word) => shown.word(&format!("  {word}"), None),
-                    Reason::Condition(condition) => {
-                        shown.word("  breakpoint  ", None);
-                        let condition = condition_shown(condition);
-                        shown.word(&condition, Some(Highlight::SessionQuiet));
-                    }
-                    Reason::WrongCondition => {
-                        shown.word("  ", None);
-                        shown.word(&why.text(), Some(Highlight::ListedError));
-                    }
-                }
+                why.say(&mut shown);
                 let at = (self.threads.iter()).position(|(id, _)| Some(*id) == self.thread);
                 if let Some(at) = at.filter(|_| self.threads.len() > 1) {
                     let threads = format!("   thread {} of {}", at + 1, self.threads.len());
@@ -248,6 +259,11 @@ impl Stack {
             Head::Over(how) => shown.word(how, None),
         }
         shown.end(Row::Words);
+        // Below, as it can be long.
+        if let Head::Stands(Reason::Failure(_, said)) = &self.head {
+            shown.word(&format!("  {said}"), None);
+            shown.end(Row::Words);
+        }
         if self.listed && !old {
             shown.word("Threads", Some(Highlight::Heading));
             shown.end(Row::Words);

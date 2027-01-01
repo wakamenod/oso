@@ -22,9 +22,8 @@ use oso_dap::session::{Answer, News, Order, Over, Report, Session, Stand, State,
 
 use super::Done;
 use super::chosen::Chosen;
-use super::look;
+use super::look::{self, By};
 use super::program::{Named, Program};
-use super::rust::Formatters;
 use super::shown::Fates;
 use super::stack::Head;
 use crate::app::runs::Tested;
@@ -64,9 +63,13 @@ pub(super) struct Live {
     known: Option<u64>,
     /// The thread that the person chose at this stop, if they did.
     chosen: Option<i64>,
+    /// The one taken for the thread that stopped, where the debugger names none.
+    taken: Option<i64>,
     ending: bool,
     /// Whether its program is Rust's.
     is_rust: bool,
+    /// Whether it is a Go one.
+    is_go: bool,
     text: Decoder,
     /// What reads how its tests did, if it runs some.
     tested: Option<Tested>,
@@ -95,6 +98,11 @@ impl Live {
         &self.name
     }
 
+    /// Whether it is a Go one.
+    pub(super) fn is_go(&self) -> bool {
+        self.is_go
+    }
+
     pub(super) fn number(&self) -> u64 {
         self.number
     }
@@ -115,7 +123,12 @@ impl Live {
 
     /// The thread whose calls are shown at `stand`, and that a step is for.
     pub(super) fn thread(&self, stand: &Stand) -> Option<i64> {
-        self.chosen.or(stand.stopped.thread)
+        self.chosen.or(self.stopped_thread(stand))
+    }
+
+    /// The thread that stopped at `stand`, once known.
+    fn stopped_thread(&self, stand: &Stand) -> Option<i64> {
+        stand.stopped.thread.or(self.taken)
     }
 
     /// The stop whose calls of the thread looked at are known, and the one that a step was asked at.
@@ -162,26 +175,29 @@ fn is_echo(said: &str) -> bool {
 
 impl App {
     /// Starts a session for `program`, which the person named `named`, by the adapter that a look found
-    /// at `adapter`, as the person's settings have it `chosen`, with what shows its values if it is a Rust one. `unused` are lines on what is not used of
+    /// at `adapter`, as the person's settings have it `chosen`; `by` says which one it is. `unused` are lines on what is not used of
     /// the project's settings, and on why Rust's values are not shown well.
     pub(super) fn start_debug_session(
         &mut self,
         trust: TrustedRoot,
         named: Named,
-        (program, rust, is_rust): (Program, Option<Formatters>, bool),
-        (adapter, chosen): (&Path, Chosen),
+        (program, adapter, chosen): (Program, &Path, Chosen),
+        by: By,
         unused: &[String],
     ) {
         let root = trust.path().to_owned();
         self.debugger.last += 1;
         let number = self.debugger.last;
-        let name = named.tests.as_ref().unwrap_or(&named.program);
+        let called = named.tests.as_ref().or(named.called.as_ref());
+        let name = called.unwrap_or(&named.program);
         let name = oso_dap::limits::shown(name, MAX_NAME);
         let tested = named.tests.as_ref().map(|_| Tested::default());
         let stops = tested.is_none() || self.editor.has_breakpoint(&root);
         let said = chosen.said(|name| std::env::var_os(name));
         let adapter_at = adapter.to_owned();
-        let gate = look::gate(trust.clone(), named, program, adapter_at, rust, chosen);
+        let is_rust = matches!(by, By::Lldb { is_rust: true, .. });
+        let is_go = matches!(by, By::Delve(_));
+        let gate = look::gate(trust.clone(), named, program, (adapter_at, by), chosen);
         let waker = self.waker.clone();
         let wake = Box::new(move || {
             let _ = waker.send(UserEvent::Debugger(Done::News(number)));
@@ -225,8 +241,10 @@ impl App {
             left: None,
             known: None,
             chosen: None,
+            taken: None,
             ending: false,
             is_rust,
+            is_go,
             text: Decoder::default(),
             tested,
             sent: HashMap::new(),
@@ -266,6 +284,7 @@ impl App {
         live.session.stops_at(StopsAt {
             rust_panics: live.is_rust && stops.has(DebugStop::RustPanics),
             throws: throws.map(|(_, throw)| throw).collect(),
+            go_failures: live.is_go && stops.has(DebugStop::GoPanics),
         });
     }
 
@@ -443,13 +462,14 @@ impl App {
                     text += &said;
                 }
                 News::Refused(what) => text += &not_done(&what),
-                News::Told(told) => match told.answer {
+                News::Told(told) => match &told.answer {
                     Answer::Failed(_) if !is_said(&told.order) => heard.push(told),
                     Answer::Failed(why) => {
                         // The program stands where it did, so the next key counts.
                         live.left = live.left.filter(|left| *left != told.stop);
                         refused |= is_step(&told.order);
-                        failed = Some(oso_dap::limits::shown(&why, 1024));
+                        failed = Some(oso_dap::limits::shown(why, 1024));
+                        heard.push(told);
                     }
                     _ => heard.push(told),
                 },

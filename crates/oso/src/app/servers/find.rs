@@ -262,7 +262,7 @@ fn local_bin() -> Option<PathBuf> {
 
 /// Go's `bin` directory: `$GOBIN`, else the first `$GOPATH` entry's `bin`, else `~/go/bin`,
 /// from oso's own environment.
-fn go_bin() -> Option<PathBuf> {
+pub(in crate::app) fn go_bin() -> Option<PathBuf> {
     go_bin_of(
         env::var_os("GOBIN"),
         env::var_os("GOPATH"),

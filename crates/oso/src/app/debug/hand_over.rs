@@ -186,6 +186,7 @@ mod tests {
             stopped: Stopped {
                 why: Why::Step,
                 words: None,
+                kind: None,
                 thread: Some(1),
                 hit: Vec::new(),
             },

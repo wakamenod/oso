@@ -265,3 +265,77 @@ fn a_path_that_is_no_text_cannot_be_named() {
     let path = Path::new(OsStr::from_bytes(b"/a\xff.rs"));
     assert!(FileBreakpoints::new(path, &plain(&[0])).is_err());
 }
+
+#[test]
+fn a_go_program_is_started_from_its_file_and_gets_its_variables_by_name() {
+    let (program, cwd) = (absolute("/s/prog").unwrap(), absolute("/w").unwrap());
+    let launch = Launch::delve(&program, &["-p".into()], &cwd).unwrap();
+    let said = Ask::Launch(launch.with_variable("A", "1=2").with_real_types()).arguments();
+    let wanted = json!({
+        "mode": "exec", "program": program, "args": ["-p"], "cwd": cwd,
+        "stopOnEntry": false, "hideSystemGoroutines": true, "env": {"A": "1=2"}
+    });
+    assert_eq!(said, Some(wanted));
+    assert!(Launch::delve(Path::new("prog"), &[], &cwd).is_err());
+}
+
+#[test]
+fn delve_gets_no_look_that_could_run_code_and_no_command_of_its_own() {
+    let refuses = |by: By, text: &str, how| {
+        let text = Expression::new(text).unwrap();
+        by.refuses(&text, how).is_some()
+    };
+    for text in [
+        "cart",
+        "cart.items[2].price",
+        "*p",
+        "&x",
+        "caller",
+        "a + b",
+        "m[\"call\"]",
+        "dlvs",
+        // As delve names the parts of a value.
+        "(*cart).items[2]",
+        "*(*p)",
+        "shape.(data)",
+        "shape.(*main.Circle)",
+        "m[\"f(1) /* \"]",
+        "m[`a\\`]",
+        "(a + b) * 2 / (c)",
+    ] {
+        assert!(!refuses(By::Delve, text, How::Look), "{text}");
+        assert!(!refuses(By::Delve, text, How::WorkOut), "{text}");
+    }
+    for text in [
+        "call f()",
+        "call\u{a0}f",
+        " call x = 3",
+        "f()",
+        "x.String()",
+        "m[f(1)]",
+        "call",
+        "f (x)",
+        "f\u{3000}(x)",
+        "f/**/(x)",
+        "f/* a */ (x)",
+        "f//",
+        "(f)(1)",
+        "fs[0]()",
+        "(*p).String()",
+        "m[\"a\\\"\"] + f(1)",
+        "m[`a\\`] + f(1)",
+        "\"a\"(1)",
+        "func() int { return 1 }()",
+        "[]byte(s)",
+        "日本(1)",
+    ] {
+        assert!(refuses(By::Delve, text, How::Look), "{text}");
+        assert!(!refuses(By::Delve, text, How::WorkOut), "{text}");
+        assert!(!refuses(By::Lldb, text, How::Look), "{text}");
+    }
+    for text in ["dlv config x", "  dlv  source a", "dlv"] {
+        assert!(refuses(By::Delve, text, How::Look), "{text}");
+        assert!(refuses(By::Delve, text, How::WorkOut), "{text}");
+        assert!(!refuses(By::Lldb, text, How::WorkOut), "{text}");
+    }
+}

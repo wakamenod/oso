@@ -2670,11 +2670,12 @@ impl core::marker::Copy for oso_core::editor::DebugStep
 impl core::marker::StructuralPartialEq for oso_core::editor::DebugStep
 pub enum oso_core::editor::DebugStop
 pub oso_core::editor::DebugStop::CppExceptions
+pub oso_core::editor::DebugStop::GoPanics
 pub oso_core::editor::DebugStop::ObjectiveCExceptions
 pub oso_core::editor::DebugStop::RustPanics
 pub oso_core::editor::DebugStop::SwiftErrors
 impl oso_core::editor::DebugStop
-pub const oso_core::editor::DebugStop::ALL: [Self; 4]
+pub const oso_core::editor::DebugStop::ALL: [Self; 5]
 pub const fn oso_core::editor::DebugStop::name(self) -> &'static str
 impl core::clone::Clone for oso_core::editor::DebugStop
 pub fn oso_core::editor::DebugStop::clone(&self) -> oso_core::editor::DebugStop

@@ -84,7 +84,7 @@ pub use changes::{Changes, Look};
 pub use checked::read_checked;
 #[cfg(all(test, unix))]
 pub use debug::DebugProject;
-pub use debug::{DebugSettings, LldbDap};
+pub use debug::{DebugSettings, OwnAdapter};
 pub use device::Device;
 pub use dictation::Dictation;
 pub use enghi::Enghi;

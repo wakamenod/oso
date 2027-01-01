@@ -1,5 +1,6 @@
-//! Which `lldb-dap` a debugging session starts (ADR 0371): the one that the person's `[debug]` names, else the
-//! first there is of the developer directory chosen, the Command Line Tools and `PATH`.
+//! Which adapter a debugging session starts (ADR 0371): the `lldb-dap` that the person's `[debug]` names, else the
+//! first there is of the developer directory chosen, the Command Line Tools and `PATH`. For Go the `dlv` that
+//! it names, else that of `PATH`, else that of Go's directory for programs.
 //!
 //! Must not depend on: the editor's state, or a process: nothing is run to find one.
 //!
@@ -11,53 +12,90 @@ use std::path::{Path, PathBuf};
 
 use oso_platform::process::Executable;
 
-use crate::config::{LldbDap, expand};
+use crate::app::servers::go_bin;
+use crate::config::{OwnAdapter, expand};
 
 /// The adapter's name, in a directory of programs.
 const NAME: &str = "lldb-dap";
+const DELVE: &str = "dlv";
 
 /// The adapter for a project at `root`, `own` being what `[debug]` says.
 ///
 /// # Errors
 ///
 /// For a person, if there is none.
-pub(super) fn adapter(root: &Path, own: &LldbDap) -> Result<Executable, String> {
-    match own {
-        LldbDap::OfTheSystem => {}
-        LldbDap::At(named) => {
-            let home = oso_platform::privacy::home();
-            let path = expand(named, home.as_deref())
-                .ok_or("There is no home directory for [debug] lldb-dap")?;
-            return persons(path, root);
-        }
-        LldbDap::Mistake => {
-            return Err(
-                "Nothing is debugged: [debug] lldb-dap in config.toml has a mistake".into(),
-            );
-        }
+pub(super) fn adapter(root: &Path, own: &OwnAdapter) -> Result<Executable, String> {
+    if let Some(own) = own_adapter(root, own, NAME)? {
+        return Ok(own);
     }
     let on_path = || Executable::from_path(NAME, Some(root)).ok();
-    find(stand_in().as_deref(), &places(), on_path).ok_or_else(none)
+    find(stand_in("OSO_DEV_LLDB_DAP").as_deref(), &places(), on_path).ok_or_else(none)
 }
 
-/// The person's own adapter at `path`, for a project at `root`.
+/// Delve for a project at `root`, `own` being what `[debug]` says.
+///
+/// # Errors
+///
+/// For a person, if there is none.
+pub(super) fn delve(root: &Path, own: &OwnAdapter) -> Result<Executable, String> {
+    if let Some(own) = own_adapter(root, own, DELVE)? {
+        return Ok(own);
+    }
+    let on_path = Executable::from_path(DELVE, Some(root)).ok();
+    let in_go = || {
+        let place = go_bin()?.join(DELVE);
+        lies_outside(&place, root).then(|| Executable::absolute(place).ok())?
+    };
+    match stand_in("OSO_DEV_DLV") {
+        Some(only) => Executable::absolute(only).ok(),
+        None => on_path.or_else(in_go),
+    }
+    .ok_or_else(|| {
+        "There is no dlv, Go's debugger: go install github.com/go-delve/delve/cmd/dlv@latest".into()
+    })
+}
+
+/// The adapter `name` that the person's `[debug]` names, if it names one.
+fn own_adapter(root: &Path, own: &OwnAdapter, name: &str) -> Result<Option<Executable>, String> {
+    match own {
+        OwnAdapter::Found => Ok(None),
+        OwnAdapter::At(named) => {
+            let home = oso_platform::privacy::home();
+            let path = expand(named, home.as_deref())
+                .ok_or_else(|| format!("There is no home directory for [debug] {name}"))?;
+            persons(path, root, name).map(Some)
+        }
+        OwnAdapter::Mistake => Err(format!(
+            "Nothing is debugged: [debug] {name} in config.toml has a mistake"
+        )),
+    }
+}
+
+/// The person's own adapter `name` at `path`, for a project at `root`.
 ///
 /// # Errors
 ///
 /// For a person, if it is no file that can be run, or lies in the project.
-pub(super) fn persons(path: PathBuf, root: &Path) -> Result<Executable, String> {
+pub(super) fn persons(path: PathBuf, root: &Path, name: &str) -> Result<Executable, String> {
     let said = |why: &str| {
         let path = oso_dap::limits::shown(&path.display().to_string(), 1024);
-        format!("[debug] lldb-dap {why}: {path}")
+        format!("[debug] {name} {why}: {path}")
     };
-    let place = path.canonicalize().map_err(|_| said("is not there"))?;
-    let root = (root.canonicalize()).map_err(|_| "The project's directory is not there")?;
-    // A link in the project can be written by what runs there, wherever it leads now.
-    let link = path.parent().and_then(|parent| parent.canonicalize().ok());
-    if place.starts_with(&root) || link.is_none_or(|link| link.starts_with(&root)) {
+    path.canonicalize().map_err(|_| said("is not there"))?;
+    if !lies_outside(&path, root) {
         return Err(said("lies in the project, and oso starts none from there"));
     }
     Executable::absolute(&path).map_err(|_| said("is no file that can be run"))
+}
+
+/// Whether the program at `path` lies outside the project at `root`, and so does the directory that names it: a
+/// link in the project can be written by what runs there, wherever it leads now.
+fn lies_outside(path: &Path, root: &Path) -> bool {
+    let (Ok(place), Ok(root)) = (path.canonicalize(), root.canonicalize()) else {
+        return false;
+    };
+    let link = path.parent().and_then(|parent| parent.canonicalize().ok());
+    !place.starts_with(&root) && link.is_some_and(|link| !link.starts_with(&root))
 }
 
 /// The adapter: `only` if it is given, else the first of `places`, else the one `on_path`.
@@ -72,15 +110,15 @@ fn find(
     }
 }
 
-/// A flow's stand-in, which `OSO_DEV_LLDB_DAP` names on every system, as an instance cannot be given a
+/// A flow's stand-in, which `variable` names on every system, as an instance cannot be given a
 /// `PATH`.
 #[cfg(feature = "dev")]
-fn stand_in() -> Option<PathBuf> {
-    std::env::var_os("OSO_DEV_LLDB_DAP").map(PathBuf::from)
+fn stand_in(variable: &str) -> Option<PathBuf> {
+    std::env::var_os(variable).map(PathBuf::from)
 }
 
 #[cfg(not(feature = "dev"))]
-fn stand_in() -> Option<PathBuf> {
+fn stand_in(_: &str) -> Option<PathBuf> {
     None
 }
 

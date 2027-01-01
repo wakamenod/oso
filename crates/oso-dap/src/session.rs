@@ -62,6 +62,8 @@ pub struct Found {
     pub set: Vec<(&'static str, &'static str)>,
     pub speaks: Speaks,
     pub launch: Launch,
+    /// Done on the session's thread once none of its processes is left, as to remove what was made for it.
+    pub after: Option<Box<dyn FnOnce() + Send>>,
 }
 
 /// What an adapter's messages go over.
@@ -308,6 +310,8 @@ pub struct StopsAt {
     /// At a panic of Rust's, one that the program would catch too.
     pub rust_panics: bool,
     pub throws: Vec<Throw>,
+    /// Where a Go program fails.
+    pub go_failures: bool,
 }
 
 /// What reaches the session's thread: the UI's asks, and the pipes' news.

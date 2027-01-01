@@ -201,3 +201,15 @@ fn a_stop_at_a_condition_says_it_and_then_that_it_could_not_be_worked_out() {
     let long = Expression::new(&"x".repeat(1000)).unwrap();
     assert!(Reason::Condition(long).text().len() < 220);
 }
+
+#[test]
+fn a_failure_s_words_stand_below_the_stop() {
+    let mut stack = stopped();
+    let words = "index out of range [5] with length 3";
+    let reason = Reason::Failure("a panic", words.to_owned());
+    assert_eq!(reason.text(), format!("a panic: {words}"));
+    stack.head = Head::Stands(reason);
+    let shown = stack.shown();
+    let lines: Vec<&str> = shown.text.lines().take(3).collect();
+    assert_eq!(lines, ["stopped  a panic", &format!("  {words}"), "Stack"]);
+}

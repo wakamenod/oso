@@ -17,6 +17,15 @@ const MAX_BUILT: usize = 100;
 /// What the lines of cargo's begin with that are for a program.
 const MESSAGE: &str = "{\"reason\":\"";
 
+/// Whose build it is that a debugging session made.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(in crate::app) enum Builds {
+    /// Cargo's, with this variable set to `true`. It tells what it built in lines of JSON.
+    ByCargo(String),
+    /// Go's, which is told where to put the program.
+    ByGo,
+}
+
 /// A program that a build made, or found made.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Built {

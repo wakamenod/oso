@@ -11,7 +11,7 @@
 
 use std::path::Path;
 
-use oso_dap::answer::Why;
+use oso_dap::answer::{Stopped, Why};
 use oso_dap::ask::Expression;
 use oso_dap::session::{Stand, State};
 
@@ -23,6 +23,9 @@ use crate::app::App;
 
 /// How LLDB's words begin, before the breakpoint's number.
 const WRONG: &str = "error: stopped due to an error evaluating condition of breakpoint ";
+
+/// The most bytes shown of what a program says of its failure.
+const MAX_FAILURE: usize = 200;
 
 /// The most numbers of breakpoints kept that LLDB's words named at one stop.
 const MAX_WRONG: usize = 64;
@@ -87,9 +90,20 @@ impl Live {
         match self.stood_at.as_ref().filter(|of| of.stop == stand.number) {
             Some(of) if of.wrong => Reason::WrongCondition,
             Some(of) => Reason::Condition(of.condition.clone()),
-            None => words(stand.stopped.why).into(),
+            None => failure(&stand.stopped).unwrap_or_else(|| words(stand.stopped.why).into()),
         }
     }
+}
+
+/// The failure that the program stands at with what it says of it, which Go prints only as the program goes on.
+fn failure(stopped: &Stopped) -> Option<Reason> {
+    let fails = matches!(stopped.why, Why::Panic | Why::Fatal);
+    let said =
+        (stopped.words.as_ref()).filter(|words| fails && Some(*words) != stopped.kind.as_ref())?;
+    Some(Reason::Failure(
+        words(stopped.why),
+        oso_dap::limits::shown(said, MAX_FAILURE),
+    ))
 }
 
 impl App {

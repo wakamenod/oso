@@ -247,7 +247,7 @@ fn variable(profile: &str) -> String {
 }
 
 /// Whether `directory` goes down from where it stands, and nowhere else.
-fn is_below(directory: &str) -> bool {
+pub(super) fn is_below(directory: &str) -> bool {
     (Path::new(directory).components())
         .all(|part| matches!(part, Component::Normal(_) | Component::CurDir))
 }

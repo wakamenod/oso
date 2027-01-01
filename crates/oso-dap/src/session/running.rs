@@ -86,10 +86,11 @@ impl Running {
             }
             early.push(event);
         }
-        let found = match found {
+        let mut found = match found {
             Ok(found) => found,
             Err(why) => return self.over(Over::Failed(why)),
         };
+        let after = found.after.take();
         let mut aside = None;
         let begun = self.begin(&found, &mut aside, &mut early);
         let over = match begun {
@@ -104,6 +105,9 @@ impl Running {
                 if let Some(line) = line {
                     line.shutdown();
                 }
+                if let Some(after) = after {
+                    after();
+                }
                 course.gone();
                 return self
                     .outbox
@@ -115,6 +119,9 @@ impl Running {
         // No message reached it, so nothing else tells it to end.
         self.processes.terminate();
         self.processes.end(self.waits.end);
+        if let Some(after) = after {
+            after();
+        }
         self.outbox
             .ended(&State::Ended(over), last_lines(aside.as_ref()));
     }

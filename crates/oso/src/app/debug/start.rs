@@ -6,13 +6,14 @@
 //!
 //! - The open files' texts are kept, and then looked at on the disk with the program, right before the
 //!   build's process starts, and looked at again once it ended.
-//! - For a `cargo run` oso runs the build itself, and cargo tells the program (`cargo`).
+//! - For a `cargo run` oso runs the build itself, and cargo tells the program (`cargo`). For a `go run` it does
+//!   too, and tells Go where to put the program (`go`, `place`).
 //! - The program starts only if the build passed.
 //! - The texts are used only if that build made the program (`made`), as cargo says of its own, or the
 //!   person says that it was built from the files as they are. Else no breakpoint is sent.
 //! - A question left with `C-g` gives the start up. One start waits at a time: another takes its place.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use oso_core::buffer::{BufferId, DiskState};
 use oso_core::editor::{BuiltFile, ClosedFile};
@@ -20,8 +21,10 @@ use oso_core::minibuffer::PromptId;
 
 use super::cargo::{self, CargoRun};
 use super::chosen::{Chosen, Settings};
-use super::look::{self, Looked, Wanted};
+use super::go::GoRun;
+use super::look::{self, By, Looked, Wanted};
 use super::made::NoBuild;
+use super::place::Place;
 use super::program::{Named, Program};
 use super::rust::Formatters;
 use super::{Done, MAX_SESSIONS};
@@ -34,15 +37,35 @@ use crate::git::TrustedRoot;
 pub(super) struct Starting {
     number: u64,
     pub(super) trust: TrustedRoot,
-    /// The program, or `None` until cargo told which it is.
+    /// The program, or `None` until it is built, if oso builds it.
     named: Option<Named>,
-    /// The `cargo run` that was typed, if it was one.
-    cargo: Option<CargoRun>,
+    /// What oso builds itself, if the line says so.
+    line: Line,
     /// The test at the cursor whose line that is.
     test: Option<TestLine>,
-    /// Whether cargo compiled the program in this start's build, once it told.
+    /// Whether the program was compiled in this start's build, once that is known.
     compiled: Option<bool>,
     stage: Stage,
+}
+
+/// How the line that was typed names a program.
+enum Line {
+    /// As a file that is there, or that the person's own build makes.
+    Program,
+    Cargo(CargoRun),
+    /// With the place that Go puts it in, and its path there.
+    Go(GoRun, Place, PathBuf),
+}
+
+impl Line {
+    /// Where the build and the program run, from the root.
+    fn below(&self) -> &str {
+        match self {
+            Self::Program => "",
+            Self::Cargo(run) => &run.below,
+            Self::Go(run, ..) => &run.below,
+        }
+    }
 }
 
 /// What a start waits for.
@@ -91,12 +114,17 @@ impl App {
         if cfg!(windows) {
             return self.editor.echo("oso does not debug on Windows yet");
         }
-        let (named, cargo) = match CargoRun::of(line) {
-            Ok(Some(run)) => (None, Some(run)),
-            Ok(None) => match Named::of(line) {
-                Ok(named) => (Some(named), None),
-                Err(why) => return self.editor.echo(why),
-            },
+        let read = |line| -> Result<_, String> {
+            if let Some(run) = CargoRun::of(line)? {
+                return Ok((None, Some(run), None));
+            }
+            if let Some(run) = GoRun::of(line)? {
+                return Ok((None, None, Some(run)));
+            }
+            Ok((Some(Named::of(line)?), None, None))
+        };
+        let (named, cargo, go) = match read(line) {
+            Ok(read) => read,
             Err(why) => return self.editor.echo_withheld_text(why),
         };
         let root = self.debug_root(buffer);
@@ -114,6 +142,18 @@ impl App {
         }
         self.debugger.last += 1;
         let number = self.debugger.last;
+        let line = match (cargo, go) {
+            (Some(run), _) => Line::Cargo(run),
+            (None, None) => Line::Program,
+            (None, Some(run)) => {
+                let Some(state) = oso_platform::privacy::state_dir() else {
+                    return (self.editor).echo("oso has no directory of its own to build in");
+                };
+                let place = Place::of(&state, number);
+                let program = place.path().join(run.name(&root));
+                Line::Go(run, place, program)
+            }
+        };
         let stage = match question {
             None => Stage::Ending,
             Some(question) => match self.editor.ask(question, REPLACE) {
@@ -126,7 +166,7 @@ impl App {
             number,
             trust,
             named,
-            cargo,
+            line,
             test,
             compiled: None,
             stage,
@@ -168,21 +208,27 @@ impl App {
         }
     }
 
-    /// Runs cargo's build, or asks for the one of a program that was named.
+    /// Runs cargo's build or Go's, or asks for the one of a program that was named.
     fn build_first(&mut self) {
-        let Some(Starting {
-            number,
-            trust,
-            cargo: Some(run),
-            stage,
-            ..
-        }) = &mut self.debugger.starting
-        else {
-            return self.ask_for_build();
+        let Some(of) = &mut self.debugger.starting else {
+            return;
         };
-        let build = (&*run.below, &*run.build, &*run.variable);
-        let asked = Asked::build_by_cargo(trust.path(), build, *number);
-        *stage = Stage::Before;
+        let asked = match &of.line {
+            Line::Program => return self.ask_for_build(),
+            Line::Cargo(run) => {
+                let build = (&*run.below, &*run.build, &*run.variable);
+                Asked::build_by_cargo(of.trust.path(), build, of.number)
+            }
+            Line::Go(run, _, program) => {
+                let Some(program) = program.to_str() else {
+                    self.debugger.starting = None;
+                    return (self.editor).echo("Not debugged: its path would not be UTF-8");
+                };
+                let build = (&*run.below, run.build(program));
+                Asked::build_by_go(of.trust.path(), build, of.number)
+            }
+        };
+        of.stage = Stage::Before;
         self.compile_for_debugger(asked);
     }
 
@@ -267,7 +313,19 @@ impl App {
             *starting = None;
             return Ok(());
         };
-        if let Some(run) = &of.cargo {
+        if let Line::Go(run, _, program) = &of.line {
+            of.named = Some(Named {
+                program: program.display().to_string(),
+                args: run.args.clone(),
+                below: run.below.clone(),
+                tests: None,
+                package: None,
+                called: (program.file_name()).map(|name| name.to_string_lossy().into()),
+            });
+            // It was not there before.
+            of.compiled = Some(true);
+        }
+        if let Line::Cargo(run) = &of.line {
             let program =
                 match cargo::only(built, run.tests, of.test.as_ref().and_then(|of| of.from)) {
                     Ok(program) => program,
@@ -291,6 +349,7 @@ impl App {
                 },
                 tests: (run.tests).then(|| run.one().unwrap_or(&program.name).to_owned()),
                 package: Some(program.package.clone()),
+                called: None,
             });
             of.compiled = Some(program.compiled);
         }
@@ -317,11 +376,14 @@ impl App {
             return;
         };
         let (number, root) = (starting.number, starting.trust.path().to_owned());
-        let cargo = starting.cargo.as_ref();
         let wanted = Wanted {
             program: starting.named.as_ref().map(|named| named.program.clone()),
-            below: cargo.map_or_else(String::new, |run| run.below.clone()),
-            by_cargo: cargo.is_some(),
+            below: starting.line.below().to_owned(),
+            by_cargo: matches!(starting.line, Line::Cargo(_)),
+            place: match &starting.line {
+                Line::Go(_, place, _) => Some(place.path().to_owned()),
+                _ => None,
+            },
             settings: Settings {
                 debug: self.configuration.debug().clone(),
                 trusted: self.trusted_roots(),
@@ -372,7 +434,7 @@ impl App {
                 self.debugger.starting = None;
                 return self.editor.echo_withheld_text(why);
             }
-            // Cargo told of the program before this look.
+            // The program is known before this look.
             (None, _) => return self.debugger.starting = None,
         };
         let Some(root) = self.starting_root() else {
@@ -479,8 +541,12 @@ impl App {
             let why = |why| unused.push(format!("Rust's values are shown as raw parts: {why}."));
             found.map_err(why).ok()
         });
-        let by = (&*adapter, chosen);
-        self.start_debug_session(starting.trust, named, (program, rust, is_rust), by, &unused);
+        let by = match starting.line {
+            Line::Go(_, place, _) => By::Delve(place),
+            _ => By::Lldb { rust, is_rust },
+        };
+        let found = (program, &*adapter, chosen);
+        self.start_debug_session(starting.trust, named, found, by, &unused);
     }
 
     /// Gives a start up whose question was left with `C-g`, whose build was let go, or whose project is
