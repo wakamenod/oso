@@ -139,6 +139,9 @@ restarts and is shared by the instances of the same user.
   `app/completion_history/file.rs`, the file's read, parse and write (as
   `sessions/prompt_history/file.rs`). The command is in `commands/lsp.rs`. No crate, crate
   edge or layer changes.
+  *Since 2027-01-02* the thread, the merge, the clear and the file's reading and writing are in
+  `app/stamped/`, for other histories to share; `app/completion_history` has what is this
+  history's own. The file did not change.
 
 ## Consequences
 
