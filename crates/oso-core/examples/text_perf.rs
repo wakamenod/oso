@@ -298,7 +298,7 @@ fn old_map_slot(map: &mut DisplayMap) -> DisplayMap {
     reason = "a linear script of timed sections, one after another"
 )]
 fn main() {
-    let parts: [(&str, fn()); 14] = [
+    let parts: [(&str, fn()); 15] = [
         ("editorconfig", editorconfig::editorconfig_costs),
         ("words", words::word_motion_costs),
         ("trim", trim::trim_costs),
@@ -311,6 +311,7 @@ fn main() {
         ("indent", indent::indent_costs),
         ("org-indent", org_indent::org_indent_costs),
         ("indent-save", indent::save_costs),
+        ("indent-from-text", indent::from_text_costs),
         ("indent-endwise", indent::endwise_costs),
         ("undo", undo::undo_costs),
     ];

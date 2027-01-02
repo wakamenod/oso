@@ -347,9 +347,11 @@ item notes when it must be settled.
   - decomposed kana: in `か` followed by U+3099, `ka` matches the `か`, and `ga` finds nothing.
 
 - After indentation: a query-based indenter on the worker for `indent-region` in more languages;
-  fenced code in Markdown indented by its language's rules; detecting a file's indentation when
-  nothing gives it; formatting on save with a program the person approved, where no language
-  server formats (ADR 0343 formats with the server); a batched splice for
+  fenced code in Markdown indented by its language's rules; reading the width of a
+  YAML file from its text, for `RET` and `TAB`, where no rules move a line to check a guess by
+  ([ADR 0392](adr/0392-the-indentation-of-a-file-from-its-own-text.md)); formatting on save
+  with a program the person approved, where no language server formats (ADR 0343 formats with the
+  server); a batched splice for
   edits of many thousand lines, which would lift `indent-region`'s 30,000 changed lines (its own
   ADR); `M-RET`'s counts (`C-u` to the parent item, `C-u C-u` a level in) and renumbering the
   items after a new one ([ADR 0115](adr/0115-indentation.md)).
