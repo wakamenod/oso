@@ -406,6 +406,9 @@ impl Document {
             return outcome;
         }
         super::heredoc::uncover(self.language, &nested.code, &mut captures);
+        if self.language == Language::CSharp {
+            super::branches::paint_directives(&self.text, &nested.blocks, &mut captures);
+        }
         // An injected grammar's captures win over the block grammar's on the same span.
         let inlines = nested
             .inlines

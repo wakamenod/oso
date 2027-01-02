@@ -91,6 +91,9 @@ const MAKE_INJECTIONS: &str = "[(shell_text) (shell_command)] @command";
 /// Finds, in PHP's tree, the texts whose name may be a language's (ADR 0366).
 const PHP_INJECTIONS: &str = "[(heredoc) (nowdoc)] @code";
 
+/// What C#'s grammar reads as one token: the branches of an `#if` after the first (ADR 0390).
+const CSHARP_INJECTIONS: &str = "(preproc_else) @code";
+
 /// Finds, in JavaScript's and TypeScript's trees, the template strings in GraphQL (ADR 0388): one with a tag, one a
 /// function of that name takes first, and one after a comment that names it.
 const SCRIPT_INJECTIONS: &str = r#"
@@ -453,6 +456,7 @@ fn slot(kind: Kind) -> Option<usize> {
         Kind::Injections(Host::Tsx) => 60,
         Kind::Highlights(Language::CSharp) => 61,
         Kind::Definitions(Defined::CSharp) => 62,
+        Kind::Injections(Host::CSharp) => 63,
         Kind::Highlights(
             Sql | Xml | Groovy | Cabal | Dune | Opam | Scss | Terraform | ObjectiveC | Csv(_),
         )
@@ -527,6 +531,7 @@ fn source(kind: Kind) -> Option<(tree_sitter::Language, &'static str)> {
         Kind::Injections(Host::JavaScript) => (Language::JavaScript, SCRIPT_INJECTIONS),
         Kind::Injections(Host::TypeScript) => (Language::TypeScript, SCRIPT_INJECTIONS),
         Kind::Injections(Host::Tsx) => (Language::Tsx, SCRIPT_INJECTIONS),
+        Kind::Injections(Host::CSharp) => (Language::CSharp, CSHARP_INJECTIONS),
         Kind::Highlights(
             Sql | Xml | Groovy | Cabal | Dune | Opam | Scss | Terraform | ObjectiveC | Csv(_),
         )

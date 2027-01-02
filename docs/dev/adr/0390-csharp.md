@@ -85,4 +85,5 @@ A reader of oso's own, as GraphQL and Perl have, would do worst at just these.
 - The grammar is C, which runs in oso's process on files nobody checked, as the others do ([ADR 0012](0012-tree-sitter.md)).
 - A file whose parse takes too long is stopped by the parse limits, as in every language, and stays plain.
 - The repair in tree-sitter changes only how a text that ends in more than 64 readings is finished. At a bump of tree-sitter it is looked at with the others.
-- Of an `#if`'s branches, the grammar reads the first as code. What follows an `#else` stays plain.
+- Of an `#if`'s branches, the grammar reads the first as code, and the rest, from the `#else` or `#elif` on, as one token. oso reads that text once more by the same grammar, up to 16 KB of it, so that every branch has its colours (2027-01-02): which one is compiled it does not
+  know. With no class around them, a few words of members stay plain, as a property's `get`. Definitions in those branches are in no outline, and branches within such a branch stay plain but for the first, as does all of it in a fence.

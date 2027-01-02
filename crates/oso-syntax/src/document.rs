@@ -515,6 +515,7 @@ pub(super) fn reader<'text>(
 }
 
 mod blade;
+mod branches;
 mod cabal;
 mod clock;
 mod csv;
