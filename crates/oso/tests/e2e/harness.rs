@@ -235,6 +235,14 @@ impl App {
         Self::launch(&oso(), file, cwd, None, &[], None)
     }
 
+    /// [`App::start`], with `named` after the harness's own options, as a person names several
+    /// files and places (ADR 0394).
+    pub fn start_naming(named: &[&str], cwd: &Path) -> Self {
+        let mut args = Self::options(cwd, None, None);
+        args.extend(named.iter().map(OsString::from));
+        Self::run(&oso(), &args, cwd, &[])
+    }
+
     /// [`App::start`], with the watchdog taking an event that runs for `hang_after` for a
     /// hang, not one of 5 s (ADR 0279).
     pub fn start_with_hang_after(cwd: &Path, hang_after: Duration) -> Self {
@@ -287,6 +295,16 @@ impl App {
         set: &[(&str, &std::ffi::OsStr)],
         hang_after: Option<Duration>,
     ) -> Self {
+        let mut args = Self::options(cwd, config, hang_after);
+        args.extend(
+            file.iter()
+                .flat_map(|file| [OsString::from("--"), file.into()]),
+        );
+        Self::run(oso, &args, cwd, set)
+    }
+
+    /// The options every instance of a flow gets, before the files it names.
+    fn options(cwd: &Path, config: Option<&Path>, hang_after: Option<Duration>) -> Vec<OsString> {
         let mut args: Vec<OsString> = vec!["--emergency-dir".into(), emergency_dir(cwd).into()];
         if let Some(limit) = hang_after {
             args.extend(["--hang-after".into(), limit.as_millis().to_string().into()]);
@@ -298,12 +316,18 @@ impl App {
             Some(config) => args.extend(["--config".into(), config.as_os_str().to_owned()]),
             None => args.push("--no-config".into()),
         }
-        args.extend(
-            file.iter()
-                .flat_map(|file| [OsString::from("--"), file.into()]),
-        );
+        args
+    }
+
+    /// Starts `oso` with `args` and connects to its socket.
+    fn run(
+        oso: &Executable,
+        args: &[OsString],
+        cwd: &Path,
+        set: &[(&str, &std::ffi::OsStr)],
+    ) -> Self {
         let spawned = Instant::now();
-        let mut process = Process::start(oso, &args, cwd, set);
+        let mut process = Process::start(oso, args, cwd, set);
         let (dir, stream) = process.connect();
         stream
             .set_read_timeout(Some(TIMEOUT))

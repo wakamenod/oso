@@ -6,6 +6,7 @@
 //! crates (ADR 0038).
 
 mod app;
+mod arguments;
 mod bindings;
 mod carry;
 mod channel;
@@ -40,9 +41,12 @@ use std::path::PathBuf;
 use app::App;
 #[cfg(feature = "dev")]
 use app::UserEvent;
+use arguments::Invocation;
 use emergency::Emergency;
 
-const USAGE: &str = "usage: oso [--no-config] [FILE]
+const USAGE: &str = "usage: oso [--no-config] [FILE...]           open the files, the first one shown; FILE:120:8 or
+                                             +120:8 FILE opens one at that line and column
+       oso --version                         print which oso this is
        oso shell-integration bash|zsh|fish   print the script that marks a shell's prompts in
                                              an oso terminal, for its startup file
        oso hosts [stop PID...|stop --all]    list the native sessions' hosts, or stop them";
@@ -110,11 +114,16 @@ fn main() {
     // The new instance of an `oso-restart` takes its end of the pair here, while this process
     // has one thread, so that no child can inherit it (ADR 0133).
     let (args, taking_over) = take_over(args);
-    let (file, read_config) = match parse_args(args) {
+    let (files, read_config) = match arguments::parse(args) {
         Ok(Invocation::Help) => exit_with_usage(None),
-        Ok(Invocation::Open { file, config }) => (file, config),
+        Ok(Invocation::Version) => exit_with_version(),
+        Ok(Invocation::Open { files, config }) => (files, config),
         Err(message) => exit_with_usage(Some(&message)),
     };
+    // Asked of the disk only for a name that ends as a place does, and before the event loop.
+    let files: Vec<_> = (files.into_iter())
+        .map(|named| named.file(|path| path.symlink_metadata().is_ok()))
+        .collect();
     let config_source = match (read_config, config_file) {
         (false, _) => config::Source::Nothing,
         (true, Some(file)) => config::Source::File(file),
@@ -169,11 +178,9 @@ fn main() {
         app.set_dev(dev);
         app.check_emergency_directory();
         app.note_launch(launched_as_app);
-        // Loading starts before the window exists, so the file is read while
+        // Loading starts before the window exists, so the files are read while
         // the GPU starts up.
-        if let Some(file) = file {
-            app.open(file);
-        }
+        app.open_files(files);
         app
     });
 }
@@ -266,6 +273,31 @@ fn refuse_dev_tool() -> ! {
     std::process::exit(2);
 }
 
+/// The number of the dist this oso is, if it is one (ADR 0212). Reads two small files of its app.
+#[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+fn dist() -> Option<u32> {
+    oso_browser::update::dist_number(&oso_browser::update::own_bundle()?)
+}
+
+/// Only the app for macOS is made as a dist.
+#[cfg(not(all(feature = "browser", target_os = "macos", target_arch = "aarch64")))]
+const fn dist() -> Option<u32> {
+    None
+}
+
+/// Prints which oso this is and exits: the version and build, then the program's file.
+#[expect(
+    clippy::disallowed_macros,
+    reason = "command-line output, printed before logging starts"
+)]
+fn exit_with_version() -> ! {
+    println!("{}", arguments::version(dist(), cfg!(feature = "dev")));
+    if let Ok(program) = std::env::current_exe() {
+        println!("{}", program.display());
+    }
+    std::process::exit(0);
+}
+
 /// Prints the usage, after an error if there is one, and exits: with
 /// status 0 for `--help`, 2 for an error.
 #[expect(
@@ -282,85 +314,5 @@ fn exit_with_usage(error: Option<&str>) -> ! {
             eprintln!("oso: {message}\n{USAGE}");
             std::process::exit(2);
         }
-    }
-}
-
-/// What the command line asks for.
-#[derive(Debug, PartialEq, Eq)]
-enum Invocation {
-    Help,
-    /// Open the editor, visiting a file if one is given, with the user configuration file unless
-    /// `--no-config` says not to (ADR 0108).
-    Open {
-        file: Option<PathBuf>,
-        config: bool,
-    },
-}
-
-/// Parses `oso [--no-config] [FILE]`. `--` ends the options, so a file named `-x` can be
-/// opened as `oso -- -x`.
-fn parse_args(args: impl IntoIterator<Item = OsString>) -> Result<Invocation, String> {
-    let mut file = None;
-    let mut config = true;
-    let mut options = true;
-    for arg in args {
-        if options && arg == "--" {
-            options = false;
-        } else if options && (arg == "-h" || arg == "--help") {
-            return Ok(Invocation::Help);
-        } else if options && arg == "--no-config" {
-            config = false;
-        } else if options && arg.to_string_lossy().starts_with('-') && arg != "-" {
-            return Err(format!("unknown option {}", arg.to_string_lossy()));
-        } else if file.is_some() {
-            return Err("only one file can be opened".into());
-        } else {
-            file = Some(PathBuf::from(arg));
-        }
-    }
-    Ok(Invocation::Open { file, config })
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{Invocation, parse_args};
-    use std::path::PathBuf;
-
-    fn parse(args: &[&str]) -> Result<Invocation, String> {
-        parse_args(args.iter().map(Into::into))
-    }
-
-    fn open(file: Option<&str>, config: bool) -> Result<Invocation, String> {
-        Ok(Invocation::Open {
-            file: file.map(PathBuf::from),
-            config,
-        })
-    }
-
-    #[test]
-    fn parses_an_optional_file() {
-        assert_eq!(parse(&[]), open(None, true));
-        assert_eq!(parse(&["notes.md"]), open(Some("notes.md"), true));
-        assert_eq!(parse(&["--", "-x"]), open(Some("-x"), true));
-        assert_eq!(parse(&["--help"]), Ok(Invocation::Help));
-    }
-
-    #[test]
-    fn no_config_starts_with_the_defaults_in_every_build() {
-        assert_eq!(parse(&["--no-config"]), open(None, false));
-        assert_eq!(parse(&["--no-config", "a"]), open(Some("a"), false));
-        assert_eq!(
-            parse(&["--", "--no-config"]),
-            open(Some("--no-config"), true)
-        );
-    }
-
-    #[test]
-    fn rejects_options_and_extra_files() {
-        assert_eq!(parse(&["-q"]), Err("unknown option -q".into()));
-        assert_eq!(
-            parse(&["a", "b"]),
-            Err("only one file can be opened".into())
-        );
     }
 }

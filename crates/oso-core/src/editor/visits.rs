@@ -65,6 +65,10 @@ pub(super) struct Visits {
     firsts: Vec<FirstVisit>,
     /// A file a load stopped as too large, with its size, which `C-x C-f` asks about (ADR 0087).
     large: Option<(PathBuf, u64)>,
+    /// The files one command line named, in its order, that no window has shown with their text
+    /// yet: each with its line, from 1, and column, in characters from 0, if it has them
+    /// (ADR 0394).
+    places: Vec<(BufferId, Option<(usize, usize)>)>,
 }
 
 /// A file to go to a place in once a visit shows it, with the line and column, and whether the
@@ -231,6 +235,59 @@ impl Editor {
             crate::motion::cluster_start(&display, offset)
         });
         self.land_primary(index, target, fresh);
+    }
+
+    /// Has the first window that shows `id` go to `place`, a line from 1 and a column in
+    /// characters from 0, each as far as the text goes, once the text has come: for the files a
+    /// command line names, asked in its order, which may not show before the person goes to
+    /// them (ADR 0394).
+    pub fn go_once_shown(&mut self, id: BufferId, place: Option<(usize, usize)>) {
+        self.visits.places.push((id, place));
+    }
+
+    /// `dropped` turned out to be the very file `kept` holds, and goes: of two that one command
+    /// line named, the place of the one named first stays, whichever loaded first (ADR 0394).
+    pub fn named_as_one(&mut self, dropped: BufferId, kept: BufferId) {
+        let places = &mut self.visits.places;
+        let at = |id| places.iter().position(|(other, _)| *other == id);
+        let (Some(from), to) = (at(dropped), at(kept)) else {
+            return;
+        };
+        if let Some(to) = to.filter(|to| from < *to) {
+            places[to].1 = places[from].1;
+            places.swap(from, to);
+        }
+        places.retain(|(other, _)| *other != dropped);
+    }
+
+    /// Goes to the place `id` was opened at, if no window has yet, a tiled one shows it, and its
+    /// text has come as far as the line.
+    pub(super) fn go_to_opened_place(&mut self, id: BufferId) {
+        let Some(at) = (self.visits.places.iter()).position(|(other, _)| *other == id) else {
+            return;
+        };
+        let Some(buffer) = self.buffer(id) else {
+            self.visits.places.remove(at);
+            return;
+        };
+        let Some(index) = (0..self.tiled_count()).find(|at| self.windows[*at].buffer() == id)
+        else {
+            return;
+        };
+        let Some((line, column)) = self.visits.places[at].1 else {
+            if buffer.loading().is_none() {
+                self.visits.places.remove(at);
+            }
+            return;
+        };
+        let (text, row) = (buffer.text(), line.saturating_sub(1));
+        if buffer.loading().is_some() && row + 1 >= text.line_count() {
+            return;
+        }
+        let offset = column_offset(text, row, VisitColumn::Chars(column));
+        let target = crate::motion::cluster_start(&buffer.display(), offset);
+        self.visits.places.remove(at);
+        self.land_primary(index, target, true);
     }
 
     /// Leaves the primary cursor of the window at `index` alone at `target`, a cluster's start,

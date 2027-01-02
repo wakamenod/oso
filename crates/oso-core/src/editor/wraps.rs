@@ -76,6 +76,8 @@ impl Editor {
         self.take_closed_built(id);
         // A search's row asked to go to its line once it has come (ADR 0114).
         self.go_to_visit_place(id);
+        // And a file opened at a line, to that (ADR 0394).
+        self.go_to_opened_place(id);
         self.refill_wraps();
         // A previewed buffer's part too, and `C-x b`'s stand-in (ADR 0232).
         self.fit_preview();

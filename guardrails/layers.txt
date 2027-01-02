@@ -126,6 +126,8 @@ git
 # `dictation` asks TypeWhisper for a dictation's text over its local API, through curl, and says
 # what Claude is asked to fix it with (ADR 0175).
 dictation
+# `arguments` reads the command line: the files it names and the place in each (ADR 0394).
+arguments
 # `launch` takes the login shell's environment when oso starts as oso.app, before any thread (ADR 0187).
 launch
 # `loopback` calls a service on 127.0.0.1 through curl, for `dictation` and enghi (ADR 0191).

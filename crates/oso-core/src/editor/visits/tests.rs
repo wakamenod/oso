@@ -163,3 +163,94 @@ fn a_visit_that_waits_for_its_file_lands_as_in_a_buffer_newly_shown() {
     // Row 8 would show from the top; it goes to the middle instead.
     assert_eq!(editor.top_row(), 3);
 }
+
+/// A buffer of `/w/oso/NAME` that has not loaded.
+fn opened(editor: &mut Editor, name: &str) -> crate::buffer::BufferId {
+    editor.add_buffer(Buffer::visiting(PathBuf::from("/w/oso").join(name)))
+}
+
+fn load(editor: &mut Editor, id: crate::buffer::BufferId, text: &[u8]) {
+    let text = crate::load::decode_all(text, Default::default());
+    editor.buffer_mut(id).unwrap().apply_load(text);
+    editor.loaded(id);
+}
+
+#[test]
+fn files_opened_at_places_each_go_there_as_they_first_show() {
+    let mut editor = Editor::with_buffer(Buffer::from_text("t", ""));
+    let (first, second) = (opened(&mut editor, "a.rs"), opened(&mut editor, "b.rs"));
+    editor.go_once_shown(first, Some((2, 1)));
+    editor.go_once_shown(second, Some((3, 99)));
+    editor.show(second);
+    editor.show(first);
+    let cursor = |editor: &Editor| editor.windows[0].selections.primary().cursor;
+    // The one behind loads first, and nothing moves.
+    load(&mut editor, second, b"ab\ncd\nef\ngh\n");
+    assert_eq!(cursor(&editor), 0);
+    load(&mut editor, first, b"ab\ncd\n");
+    assert_eq!(cursor(&editor), 4);
+    editor.show(second);
+    assert_eq!(cursor(&editor), 8, "the third line's end");
+    // Once there, it is the person's: neither comes back to its place.
+    editor.windows[0].selections.move_primary(1);
+    editor.show(first);
+    editor.show(second);
+    assert_eq!(cursor(&editor), 1);
+    assert!(editor.visits.places.is_empty());
+}
+
+#[test]
+fn a_place_is_forgotten_with_its_buffer_and_goes_no_farther_than_the_text() {
+    let mut editor = Editor::with_buffer(Buffer::from_text("t", ""));
+    let (gone, short) = (opened(&mut editor, "a.rs"), opened(&mut editor, "b.rs"));
+    editor.go_once_shown(gone, Some((2, 0)));
+    editor.go_once_shown(short, Some((99, 99)));
+    editor.kill_buffer(gone);
+    editor.loaded(gone);
+    editor.show(short);
+    load(&mut editor, short, b"ab\ncd");
+    assert_eq!(editor.windows[0].selections.primary().cursor, 5);
+    assert!(editor.visits.places.is_empty());
+}
+
+/// Of a file named twice, at a place each or at none, the first name's place is gone to,
+/// whichever of the two buffers loaded first and so stays.
+#[test]
+fn a_file_named_twice_goes_to_the_place_named_first() {
+    let places = [
+        (Some((2, 1)), Some((3, 0)), 4),
+        (None, Some((3, 0)), 0),
+        (Some((2, 1)), None, 4),
+    ];
+    for (one, two, cursor) in places {
+        for first_stays in [true, false] {
+            let mut editor = Editor::with_buffer(Buffer::from_text("t", ""));
+            let (first, second) = (opened(&mut editor, "a.rs"), opened(&mut editor, "link.rs"));
+            editor.go_once_shown(first, one);
+            editor.go_once_shown(second, two);
+            let (kept, dropped) = if first_stays {
+                (first, second)
+            } else {
+                (second, first)
+            };
+            editor.named_as_one(dropped, kept);
+            editor.kill_buffer(dropped);
+            editor.show(kept);
+            load(&mut editor, kept, b"ab\ncd\nef\n");
+            let at = editor.windows[0].selections.primary().cursor;
+            assert_eq!(at, cursor, "{one:?} {two:?} {first_stays}");
+            assert!(editor.visits.places.is_empty());
+        }
+    }
+}
+
+/// A file the person opened stays where they are, when one named on no command line is the same.
+#[test]
+fn a_file_that_no_command_line_named_gets_no_place() {
+    let mut editor = Editor::with_buffer(Buffer::from_text("t", ""));
+    let (open, again) = (opened(&mut editor, "a.rs"), opened(&mut editor, "b.rs"));
+    editor.named_as_one(again, open);
+    editor.go_once_shown(again, Some((2, 0)));
+    editor.named_as_one(again, open);
+    assert!(editor.visits.places.is_empty());
+}
