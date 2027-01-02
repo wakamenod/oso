@@ -37,7 +37,8 @@ The author asked on 2027-01-01 for GraphQL, among six other kinds of files. A `.
 - **One longer than 16 KB,** a fence's limit, stays a string.
 - **A script with no GraphQL pays next to nothing.** The query that finds these strings would cost every script 14.6 % more work, counted in instructions over 117 files. So it runs only where `gql`, `graphql` or `GraphQL` stands in the piece or a little over 16 KB before it, and is
   compiled only then: 0.2 % is left. So a tag must start within 256 bytes before its string.
-- **In `.js`, `.ts` and `.tsx` files and their kin alone.** In a Vue component's script, in HTML's and in a fence such text stays a string: what is nested there is read with no further nesting.
+- **In `.js`, `.ts` and `.tsx` files and their kin, and in the scripts of a Vue component** (the author, 2027-01-02). In HTML's scripts and in a fence, a component's in one too, such text stays a string: what is nested there is read with no further nesting.
+  - In a component they are found in the scripts' own trees ([ADR 0367](0367-vue.md)) and painted over what those give. One that its script's end cuts stays a string, and so does one in the template's expressions.
 - Comments, moves, indentation and the outline are the script's own there.
 
 ## Consequences

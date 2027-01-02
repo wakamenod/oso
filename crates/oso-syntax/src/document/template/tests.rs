@@ -281,3 +281,85 @@ proptest! {
         }
     }
 }
+
+/// In a Vue component's scripts as in a file of their language, the GraphQL and what is around it (ADR 0367).
+#[test]
+fn a_component_s_scripts_have_it_too() {
+    let script = format!(
+        "const a = gql`{}`;\nlet b = f(graphql(`{{ c(d: 1) ${{e}} }}`));\n",
+        QUERY.replace('`', "'")
+    );
+    for (language, lang) in [
+        (Language::JavaScript, ""),
+        (Language::TypeScript, " lang=\"ts\""),
+        (Language::Tsx, " lang=\"tsx\""),
+    ] {
+        let before = format!("<template>\n  <p>{{{{ g }}}}</p>\n</template>\n<script{lang}>\n");
+        let text = format!("{before}{script}</script>\n<style>\n.h {{ color: red }}\n</style>\n");
+        let document = highlighted(Language::Vue, &text);
+        let alone = highlighted(language, &script);
+        assert_eq!(
+            colours(&document, before.len(), script.len()),
+            colours(&alone, 0, script.len()),
+            "{language:?}"
+        );
+        assert_all(&document, &text, "query", Some(Keyword));
+        assert_all(
+            &document,
+            &text,
+            "red",
+            highlighted(Language::Css, ".h { color: red }")
+                .highlights()
+                .at(12),
+        );
+    }
+}
+
+/// A string that a script leaves open goes on into the next script, as the two are one tree: it is a string in both.
+#[test]
+fn a_string_cut_by_its_script_s_end_stays_one() {
+    let text = "<script>\na = gql`query b {\n</script>\n<script setup>\nc }`; let d\n</script>\n<template><p>gql`query`</p></template>\n";
+    let document = highlighted(Language::Vue, text);
+    assert_all(&document, text, "query b {", Some(Str));
+    let plain = text.rfind("query").unwrap();
+    assert_eq!(document.highlights().at(plain), None);
+}
+
+/// As [`a_tag_typed_and_taken_away_repaints_the_whole_string`], in a component.
+#[test]
+fn a_tag_typed_and_taken_away_repaints_a_component_s_string() {
+    let fields = "  query a { name(b: 1) } # c\n".repeat(430);
+    for (before, tag, after) in [
+        ("const a = ", "gql", "`"),
+        ("const a =\n  ", "gql", "\n  `"),
+        ("const a =\n  ", "/* GraphQL */", "\n  `"),
+        ("f(", "graphql(", "`"),
+    ] {
+        let head = format!("<template>\n  <p/>\n</template>\n<script setup lang=\"ts\">\n{before}");
+        let plain = format!("{head}{after}{fields}`;\nlet y = 2;\n</script>\n");
+        let mut text = oso_core::rope::Rope::from(plain.as_str());
+        let mut document = highlighted(Language::Vue, &plain);
+        let mut queries = Queries::new();
+        for (old_len, new) in [(0, tag), (tag.len(), ""), (0, tag)] {
+            let splice = Splice {
+                start: head.len(),
+                old_len,
+                new_len: new.len(),
+            };
+            text = apply(&text, &[(splice, new.to_owned())]);
+            document.edit(&[splice], &text);
+            // In slices, each of which takes one step at least.
+            let mut done = Highlighted::Paused;
+            while done == Highlighted::Paused {
+                done = document.highlight(&mut queries, &[], Duration::from_micros(1), wall);
+            }
+            assert_eq!(done, Highlighted::Done, "{before:?} {tag:?}");
+            let fresh = highlighted(Language::Vue, &text.to_string());
+            assert_eq!(
+                found_in(&document),
+                found_in(&fresh),
+                "{before:?} {tag:?} {new:?}"
+            );
+        }
+    }
+}

@@ -982,7 +982,7 @@ hold secrets. A `.tfstate` file is plain text, for the same reason.
 
 GraphQL's files (`.graphql`, `.graphqls`, `.gql`) have colours for types, fields, arguments, variables (`$x`), directives (`@x`) and values, in schemas and in
 queries, and `M-g i` lists the definitions. `M-;` writes `#`. `TAB` and `RET` indent by two columns. oso has no server for them.
-GraphQL in a JavaScript or TypeScript file has its colours too: in `` gql`…` `` and `` graphql`…` ``, in `` gql(`…`) ``, and after a comment `/* GraphQL */`.
+GraphQL in a JavaScript or TypeScript file, or in a Vue file's script, has its colours too: in `` gql`…` `` and `` graphql`…` ``, in `` gql(`…`) ``, and after a comment `/* GraphQL */`.
 
 C#'s files (`.cs`, `.csx`) have colours, and `M-g i` lists the namespaces, types and members. `M-;` writes `//`. Of the branches of an `#if` the first has colours, and what follows an `#else` is plain.
 `TAB` and `RET` indent C# by four columns, as .NET's own formatter does. A line that goes on with a statement keeps its distance from the statement's first line, and the lines of strings and directives stay as they are.
