@@ -996,7 +996,8 @@ GraphQL's files (`.graphql`, `.graphqls`, `.gql`) have colours for types, fields
 queries, and `M-g i` lists the definitions. `M-;` writes `#`. `TAB` and `RET` indent by two columns. oso has no server for them.
 GraphQL in a JavaScript or TypeScript file, or in a Vue file's script, has its colours too: in `` gql`…` `` and `` graphql`…` ``, in `` gql(`…`) ``, and after a comment `/* GraphQL */`.
 
-C#'s files (`.cs`, `.csx`) have colours, and `M-g i` lists the namespaces, types and members. `M-;` writes `//`. Of the branches of an `#if` the first has colours, and what follows an `#else` is plain.
+C#'s files (`.cs`, `.csx`) have colours, and `M-g i` lists the namespaces, types and members. `M-;` writes `//`. Every branch of an `#if` has colours, but only the first one's
+definitions are in the list.
 `TAB` and `RET` indent C# by four columns, as .NET's own formatter does. A line that goes on with a statement keeps its distance from the statement's first line, and the lines of strings and directives stay as they are.
 A `{` typed on a line of its own goes under its statement at once. Its server is off until you turn it on, see [Language servers](#language-servers).
 

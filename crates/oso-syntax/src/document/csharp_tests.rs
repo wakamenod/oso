@@ -265,7 +265,7 @@ fn csharp_strings() {
     }
 }
 
-/// The first branch is code. What an `#else` holds is one piece with no colours, and the code after it goes on as ever.
+/// The branches after the first are `branches`' tests.
 #[test]
 fn csharp_directives() {
     let text = "#nullable enable\n#if DEBUG && !B\nint a;\n#else\nint b = \"c\";\n#endif\n#region D e\nlong f;\n#endregion\n\
@@ -277,7 +277,7 @@ fn csharp_directives() {
         ("#if", Some(Macro)),
         ("DEBUG", Some(Constant)),
         ("int a", Some(Type)),
-        ("int b = \"c\";", None),
+        ("#else", Some(Macro)),
         ("#endif", Some(Macro)),
         ("#region", Some(Macro)),
         ("long", Some(Type)),

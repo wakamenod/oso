@@ -34,7 +34,7 @@ impl Document {
         // The queries of a host's code wait for code of theirs (`highlight_piece`): a fence's,
         // or an HTML element's. Markdown's inline grammar is part of Markdown's.
         // So does a script's own, which most scripts never need.
-        if let Some(host) = Host::of(self.language).filter(|host| !host.is_script()) {
+        if let Some(host) = Host::of(self.language).filter(|host| !host.is_rare()) {
             kinds.push(Kind::Injections(host));
         }
         if self.language == Language::Markdown {

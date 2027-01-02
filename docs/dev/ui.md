@@ -2663,7 +2663,7 @@ tagged `java` ([ADR 0356](adr/0356-java.md)): a text block is a string throughou
 is a macro's, and a word such as `record` or `when` is a keyword only where Java reads it as one. C# (`.cs`, `.csx`) is
 highlighted too, and in fences tagged `csharp`, `cs` or `c#` ([ADR 0390](adr/0390-csharp.md)): the code in a string's `{…}` is
 code, an attribute's name is a macro's, a word such as `record` or `from` is a keyword only where C# reads it as one, and
-what an `#else` holds is plain. Dart (`.dart`, and a script whose `#!` line runs `dart`) is highlighted too, and in
+every branch of an `#if` has its colours. Dart (`.dart`, and a script whose `#!` line runs `dart`) is highlighted too, and in
 fences tagged `dart` (ADR 0343): a string's text is a string and the code after its `$` or in
 its `${…}` is code, an annotation's name is a macro's, and a word such as `type` or `on` is a
 keyword only where Dart reads it as one. Swift (`.swift`, `.swiftinterface`) is highlighted too,

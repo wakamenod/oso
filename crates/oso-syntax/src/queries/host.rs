@@ -23,11 +23,13 @@ pub(crate) enum Host {
     JavaScript,
     TypeScript,
     Tsx,
+    /// What follows an `#else` or an `#elif` (ADR 0390).
+    CSharp,
 }
 
 impl Host {
     /// Every host, once each.
-    pub(super) const ALL: [Self; 9] = [
+    pub(super) const ALL: [Self; 10] = [
         Self::Markdown,
         Self::Html,
         Self::Dockerfile,
@@ -37,12 +39,16 @@ impl Host {
         Self::JavaScript,
         Self::TypeScript,
         Self::Tsx,
+        Self::CSharp,
     ];
 
-    /// Whether it is a script, in which such text is rare, so that it is looked for only where words say so
-    /// (`document::template`).
-    pub(crate) fn is_script(self) -> bool {
-        matches!(self, Self::JavaScript | Self::TypeScript | Self::Tsx)
+    /// Whether such text is rare in it, so that it is looked for only where words say so (`document::template`,
+    /// `document::branches`).
+    pub(crate) fn is_rare(self) -> bool {
+        matches!(
+            self,
+            Self::JavaScript | Self::TypeScript | Self::Tsx | Self::CSharp
+        )
     }
 
     /// The host `language` is, if its tree holds text other grammars parse.
@@ -57,6 +63,7 @@ impl Host {
             Language::JavaScript => Some(Self::JavaScript),
             Language::TypeScript => Some(Self::TypeScript),
             Language::Tsx => Some(Self::Tsx),
+            Language::CSharp => Some(Self::CSharp),
             Language::Rust
             | Language::MarkdownInline
             | Language::Toml
@@ -74,7 +81,6 @@ impl Host {
             | Language::Swift
             | Language::Python
             | Language::Java
-            | Language::CSharp
             | Language::Kotlin
             | Language::PhpOnly
             | Language::Haskell
