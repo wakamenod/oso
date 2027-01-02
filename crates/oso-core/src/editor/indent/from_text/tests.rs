@@ -313,7 +313,6 @@ fn nothing_is_read_where_it_could_not_matter() {
         ("/p/a.dart", "f() {\n    a();\n}\n"),
         ("/p/dune", "(a\n   (b))\n"),
         ("/p/a.md", "- a\n    - b\n"),
-        ("/p/a.yaml", "a:\n    b: 1\n"),
         ("/p/a.txt", "a\n  b\n"),
         ("/p/Makefile", "a:\n\tb\n"),
     ] {
@@ -369,4 +368,37 @@ fn a_file_written_where_no_editorconfig_gives_a_size_is_read_then() {
         editor.indent_read(answer);
     }
     assert_eq!(indent(&editor, id), TWO);
+}
+
+/// A compose file whose levels are four deep.
+const COMPOSE: &str = "services:\n    web:\n        image: a\n    db:\n        image: b\n";
+
+#[test]
+fn a_yaml_file_is_read_by_the_lines_under_its_keys_and_no_save_moves_it() {
+    let (mut editor, id) = visiting("/p/docker-compose.yml", COMPOSE);
+    assert_eq!(indent(&editor, id), (2, Style::Spaces, Origin::Default));
+    assert!(read(&mut editor, id));
+    assert_eq!(indent(&editor, id), (4, Style::Spaces, Origin::Text));
+    // Lines out of place, and a width set by hand over it: still no line moves.
+    editor.set_indent_on_save(IndentOnSave::All);
+    let edit = crate::buffer::Replacement {
+        range: 0..0,
+        text: "x:\n   y: 1\n",
+    };
+    editor.apply_edits(id, &[edit]).unwrap();
+    let before = text(&editor, id);
+    editor
+        .set_indent_by_hand(id, crate::editor::IndentByHand::Spaces(3))
+        .unwrap();
+    editor.start_save().unwrap();
+    assert_eq!(text(&editor, id), before);
+    assert_eq!(editor.take_save_jobs().pop().unwrap().reindented, 0);
+    let mut whole = Selection::at(0);
+    whole.mark = Some(before.len());
+    editor.current_mut().0.selections = SelectionSet::from_parts(vec![whole], 0).unwrap();
+    assert!(editor.indent_region(None, 1 << 20).is_err());
+    assert_eq!(text(&editor, id), before);
+    // One that may hold secrets is not read.
+    let (mut editor, id) = visiting("/p/credentials.yml", COMPOSE);
+    assert!(!read(&mut editor, id));
 }

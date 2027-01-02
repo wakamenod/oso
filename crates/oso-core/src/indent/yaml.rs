@@ -12,7 +12,12 @@
 //! - The code line before is the nearest one that is not blank or a comment, read back from
 //!   the line, at most [`LINE_LOOKBACK`] and within the budget. Past them a new line takes the
 //!   fallback answer, and `TAB` keeps the line where it is.
-//! - `TAB`'s stops: the deepest a line could go, then each level out to column 0.
+//! - `TAB`'s stops: the deepest a line could go, then each level out to column 0, and the columns
+//!   of the lines it stands in ([`structure`]), which a list's items put between the levels.
+
+mod structure;
+
+pub(crate) use structure::{enclosing, from_text};
 
 use super::pass::{self, measure};
 use super::{Answer, Budget, LINE_LOOKBACK, Line, Settings};
@@ -147,7 +152,12 @@ fn opens(rest: &[u8]) -> bool {
     if code.ends_with(b":") {
         return true;
     }
-    // A block scalar: `|` or `>`, then its chomping and indentation indicators.
+    scalar_header(code)
+}
+
+/// Whether `code`, a line's without its comment, ends with the header of a block scalar: `|` or `>`,
+/// then its chomping and indentation indicators.
+fn scalar_header(code: &[u8]) -> bool {
     let last = code
         .rsplit(|byte| matches!(byte, b' ' | b'\t'))
         .next()

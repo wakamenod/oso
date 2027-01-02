@@ -62,6 +62,7 @@ pub use from_text::from_text;
 pub(crate) use origin::with_text;
 pub use origin::{Origin, Origins, with_editorconfig};
 pub use web::{blade, css, html, javascript, json, php, scss, typescript, vue, xml};
+pub(crate) use yaml::{enclosing as yaml_enclosing, from_text as yaml_from_text};
 
 /// How far back from a line its rules may start reading, in bytes: an anchor farther away
 /// is not looked for (ADR 0115, as built).

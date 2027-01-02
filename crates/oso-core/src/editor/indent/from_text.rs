@@ -31,9 +31,18 @@ pub struct IndentJob {
     serial: u64,
     buffer: BufferId,
     text: Rope,
-    rules: Rules,
+    reader: Reader,
     /// The setting the buffer has without it.
     otherwise: Settings,
+}
+
+/// How a text is read.
+#[derive(Clone, Copy)]
+enum Reader {
+    /// By its mode's rules, which move its lines.
+    Rules(Rules),
+    /// As YAML, whose lines no rules move.
+    Yaml,
 }
 
 /// What an [`IndentJob`] found.
@@ -51,22 +60,30 @@ impl IndentJob {
         IndentRead {
             serial: self.serial,
             buffer: self.buffer,
-            found: indent::from_text(&self.text, self.rules, self.otherwise),
+            found: match self.reader {
+                Reader::Rules(rules) => indent::from_text(&self.text, rules, self.otherwise),
+                Reader::Yaml => indent::yaml_from_text(&self.text, self.otherwise),
+            },
         }
     }
 }
 
-/// The rules to read `buffer`'s text by, or none if it is not read: one with no file, still
+/// How to read `buffer`'s text, or none if it is not read: one with no file, still
 /// loading, that may hold secrets, whose EditorConfig gives a size, or whose mode's rules reindent no
-/// line, and one in Go, Dart or dune, whose formatters allow one width.
-fn rules_to_read_by(buffer: &Buffer) -> Option<Rules> {
+/// line, but for YAML, and one in Go, Dart or dune, whose formatters allow one width.
+fn reader_of(buffer: &Buffer) -> Option<Reader> {
     let one_width = matches!(buffer.mode(), Mode::Go | Mode::Dart | Mode::Dune);
     let may = buffer.path().is_some()
         && buffer.loading().is_none()
         && !buffer.is_secret()
         && !sized_by_editorconfig(buffer)
         && !buffer.withheld_from_agents();
-    reindenting(buffer).filter(|_| may && !one_width)
+    let reader = if buffer.mode() == Mode::Yaml && !buffer.is_internal() {
+        Some(Reader::Yaml)
+    } else {
+        reindenting(buffer).map(Reader::Rules)
+    };
+    reader.filter(|_| may && !one_width)
 }
 
 /// Whether the EditorConfig files of `buffer` give it a size, over which its text says nothing.
@@ -105,9 +122,9 @@ impl Editor {
         if readings.off {
             return;
         }
-        let Some((buffer, rules)) = self
+        let Some((buffer, reader)) = self
             .buffer(id)
-            .and_then(|buffer| Some((buffer, rules_to_read_by(buffer)?)))
+            .and_then(|buffer| Some((buffer, reader_of(buffer)?)))
         else {
             return;
         };
@@ -119,7 +136,7 @@ impl Editor {
             serial: readings.next,
             buffer: id,
             text,
-            rules,
+            reader,
             otherwise,
         };
         readings.jobs.push(job.clone());

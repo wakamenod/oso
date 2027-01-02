@@ -29,8 +29,8 @@ The author's choices, 2027-01-02.
 - **On for everybody;** `[indent] from-text = false` turns it off.
 - **In the modes whose rules reindent lines,** but for Go, Dart and dune, whose formatters allow one
   width. Haskell's rules move no line, so nothing is ever read there. YAML, whose lines no rules
-  move either, is left for later. Markdown's depth comes from its markers, and other modes' lines
-  follow the line before.
+  move either, was left for later, and is read since step 4. Markdown's depth comes from its
+  markers, and other modes' lines follow the line before.
 - **`M-x set-indentation`** sets a size or `tab` for one buffer while it is open, over every other
   source. That and a save turn a file to another width.
 
@@ -125,6 +125,32 @@ Built on 2027-01-02.
 - **Refused** in dune files, which have one width, `tab` in YAML, and anything in an internal buffer.
 - **A restart of oso forgets it,** as it forgets a mode set by hand.
 
+### Step 4, as built: YAML
+
+Built on 2027-01-02, the author's choice. For `RET` and `TAB`, as in a compose file indented by four.
+
+- **No save moves a YAML line, as before,** whatever `[save] indent` says, and `C-M-\` refuses it: in YAML
+  a line's indentation is what it means.
+- **A reader of its own counts** how far the first line under a key stands in from it, past the key's
+  `- ` markers. List items say it only in a file where no mapping stands under a key, as many put the
+  `- ` at the key's own column. The text of block scalars, quoted texts over lines, lines inside open
+  `[` or `{`, blank lines and comments do not count. All documents of the 64 KiB count together.
+- **The check is `RET`:** a width counts only if `RET` puts fewer than two thirds as many of those lines
+  elsewhere by it as by the setting taken otherwise.
+- **Counted over 487 files:** 418 go in by two and 6 by four, where `RET` puts 105 of 188 lines right and
+  not 61. In 63 no mapping stands under a key; one of them has its lists at four.
+- **`TAB` also stops at the columns of the lines around** (the author's choice): in a file of four the
+  keys of a list's item stand between the levels, as `ports` at 6 under a `- name` at 4. In a file of
+  two those columns are levels already: of 29,051 lines of such files 3 have a stop more, in a file
+  whose list stands one column in. This amends
+  [ADR 0164](0164-indenting-the-web-languages-and-go.md).
+- **Cost:** at most 0.4 ms to read, and 0.5 ms for `TAB` at 1000 cursors, in texts of up to 2.5 MiB made
+  to be odd: deep, unclosed, one line, blank. Past a command's budget `TAB` has the levels alone.
+- **After a key whose block is a list,** `RET` goes the mappings' width in, though some files put the `- `
+  less far: it cannot know which comes. `TAB` goes on from there.
+- **A server that formats YAML is told the width read,** four where it was told two: a save with `[save]
+  format` on, or `lsp-format-buffer`, then asks for such a file's own width.
+
 ## Consequences
 
 - A file keeps its own width in `TAB`, `RET`, a save and a language server's format.
@@ -144,6 +170,8 @@ Amended on 2027-01-02, the author's decision:
 - **ADR 0115,** "No guessing from the file's text (Q16): a file with no EditorConfig takes the
   configuration's or the default setting. Detecting a file's indentation [...] can come later": it
   has come, as above.
+- **ADR 0164,** `TAB` in YAML: "the deepest the line before allows, then each level out to 0": and the
+  columns of the lines around, as step 4 says.
 
 ## Alternatives considered
 
