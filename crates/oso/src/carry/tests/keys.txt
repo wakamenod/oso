@@ -53,7 +53,7 @@ native_windows[]: composer id windows
 # runs guards nothing that agents may see, with no bump: an older reader ignores it, and each test command
 # shows again before its first run (ADR 0361, step 8c). How a command runs is said in its row alone: a
 # reader drops a command whose row, or its own entry, has a key that it does not know.
-notices[]: ago_ms failed session words
+notices[]: ago_ms failed own session words
 runs[]: agreed builds commands directory root test
 runs[].agreed[]: own program
 runs[].builds[]: among below build

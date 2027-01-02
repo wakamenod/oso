@@ -2333,6 +2333,9 @@ oso's `tell_person`. You see it wherever you are in oso:
 `C-c C-j` goes there, once nothing waits for your answer. It asks nothing, so no key answers it. The sign goes once the block was in view for two seconds and you used oso shortly before it came, or since: a
 conversation you left open while you were away still shows it when you are back. The block stays, without its ground, until the next turn.
 
+If Claude's process ends by itself while something it started still runs in the background, nothing is left to tell you of that. oso says so in the same places:
+`make-dist ended with work still running`. It says nothing of this when you stop the session, archive it, quit or restart oso.
+
 Only sessions in oso's own view on Claude Code can do this so far. A session tells you at most six things an hour, and one a minute. A worker that an agent started tells that agent, unless you wrote to the worker yourself.
 A sign that you had not seen is still there after `oso-restart`.
 

@@ -16,6 +16,7 @@ use crate::git::TrustedRoot;
 use crate::review::{self, Reviewer};
 use crate::sessions::attention::{Notice, Seen as Where};
 use crate::sessions::state::{ChangesFound, State};
+use crate::sessions::tells::News;
 use crate::sessions::worker::{Job, SessionKey};
 use crate::sessions::worktree::jobs::Trust;
 
@@ -119,7 +120,12 @@ impl App {
         let now = Instant::now();
         // Nor is the end of a turn told beside what the session itself told of it (ADR 0393).
         let ended = matches!(state, State::Done | State::ReadyForReview);
-        let told = watched || self.native_in_view(key) || (ended && self.notice_unseen(key));
+        // Nor is a process's end beside oso's own notice of it.
+        let noticed = match state {
+            State::Failed => matches!(self.unseen_notice(key), Some((_, News::Ended))),
+            _ => ended && self.notice_unseen(key),
+        };
+        let told = watched || self.native_in_view(key) || noticed;
         self.watch
             .attention
             .changed(key, &name, state, shown, told, now);

@@ -346,6 +346,7 @@ fn add_natives(state: &mut Value, editor: &Editor, scratch: BufferId) {
         session: "00000000-0000-4000-8000-000000000001".into(),
         words: "ready".into(),
         failed: false,
+        own: None,
         ago_ms: 1,
     };
     notices::add(state, &[notice]);

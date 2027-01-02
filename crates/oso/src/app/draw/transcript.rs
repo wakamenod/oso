@@ -473,9 +473,10 @@ mod tests {
     #[test]
     fn a_notices_rows_have_its_ground_and_its_bar_until_it_is_seen() {
         use crate::sessions::native::notice::{Notice, block};
+        use crate::sessions::tells::News;
         let mut notice = Notice {
             words: "The dist is ready, 14 min".to_owned(),
-            failed: true,
+            news: News::Told { failed: true },
             seen: false,
         };
         let mut setup = Setup::new();

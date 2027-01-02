@@ -9,13 +9,14 @@
 //! - Seen, its ground and its bar go, and its title is quiet: it is news no more.
 
 use super::render::{Face, Rendered};
+use crate::sessions::tells::News;
 
 /// What a session told the person.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Notice {
-    /// One line, as [`crate::sessions::tells::words`] made it.
+    /// One line, as [`crate::sessions::tells::words`] made it; empty for what oso says itself.
     pub words: String,
-    pub failed: bool,
+    pub news: News,
     /// The person saw it.
     pub seen: bool,
 }
@@ -24,14 +25,19 @@ pub struct Notice {
 pub fn block(notice: &Notice, agent: &str) -> Rendered {
     let mut out = Rendered::default();
     out.put("\n", None);
-    let mark = if notice.failed { "✗ " } else { "✓ " };
-    let after = if notice.failed { ": failed" } else { "" };
+    let failed = notice.news.failed();
+    let mark = if failed { "✗ " } else { "✓ " };
+    if notice.news == News::Ended {
+        ended(&mut out, mark, agent, notice.seen);
+        return out;
+    }
+    let after = if failed { ": failed" } else { "" };
     if notice.seen {
         out.put(&format!("{mark}{agent} told you{after}\n"), Some(Face::Dim));
         out.put(&format!("  {}\n", notice.words), None);
         return out;
     }
-    let marked = if notice.failed {
+    let marked = if failed {
         Face::TellFailed
     } else {
         Face::TellTitle
@@ -44,6 +50,21 @@ pub fn block(notice: &Notice, agent: &str) -> Rendered {
     out
 }
 
+/// The session ended with work still running: all of it is oso's words.
+fn ended(out: &mut Rendered, mark: &str, agent: &str, seen: bool) {
+    const SAID: &str = "  Nothing will tell you of what it ran in the background.\n";
+    let title = " ended with work still running";
+    if seen {
+        out.put(&format!("{mark}{agent}{title}\n"), Some(Face::Dim));
+        return out.put(SAID, None);
+    }
+    out.put(mark, Some(Face::TellFailed));
+    out.put(agent, Some(Face::TellTitle));
+    out.put(title, Some(Face::TellFailed));
+    out.put("\n", Some(Face::TellTitle));
+    out.put(SAID, Some(Face::TellBody));
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -51,7 +72,7 @@ mod tests {
     fn of(failed: bool, seen: bool) -> Rendered {
         let notice = Notice {
             words: "The dist is ready, 14 min".to_owned(),
-            failed,
+            news: News::Told { failed },
             seen,
         };
         block(&notice, "Claude")
@@ -88,6 +109,17 @@ mod tests {
             .map(|(text, _)| text)
             .collect();
         assert_eq!(red, ["✗ ", ": failed"]);
+    }
+
+    #[test]
+    fn an_end_with_work_running_is_said_in_osos_own_words() {
+        let of = |seen| {
+            let (words, news) = (String::new(), News::Ended);
+            block(&Notice { words, news, seen }, "Claude").text
+        };
+        let said = "\n✗ Claude ended with work still running\n  Nothing will tell you of what it ran in the background.\n";
+        assert_eq!(of(false), said);
+        assert_eq!(of(true), said);
     }
 
     #[test]

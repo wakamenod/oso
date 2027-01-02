@@ -11,10 +11,13 @@ use std::time::{Duration, Instant};
 use crate::app::App;
 use crate::carry::notices::CarriedNotice;
 use crate::sessions::identity::SessionId;
-use crate::sessions::tells::{self, Counts, Notices};
+use crate::sessions::tells::{self, Counts, News, Notices};
 use crate::sessions::waits::{self, Wait};
 use crate::sessions::worker::SessionKey;
 use crate::terminal::hosted::in_quotes;
+
+/// What a carried notice of oso's own says: [`News::Ended`].
+const OWN_ENDED: &str = "ended";
 
 /// The notices nobody has seen, and how many each session gave.
 #[derive(Debug, Default)]
@@ -25,9 +28,13 @@ pub(super) struct Telling {
     carried: Vec<CarriedNotice>,
 }
 
-/// The line that says session `name` told the person `words`, which are its agent's and stand in quotes.
-fn line(name: &str, words: &str, failed: bool) -> String {
-    let says = if failed { "failed:" } else { "says" };
+/// The line that says `news` of session `name`: its agent's `words` stand in quotes.
+fn line(name: &str, words: &str, news: News) -> String {
+    let says = match news {
+        News::Ended => return format!("{name} ended with work still running"),
+        News::Told { failed: true } => "failed:",
+        News::Told { failed: false } => "says",
+    };
     format!("{name} {says} {}", in_quotes(words))
 }
 
@@ -41,20 +48,20 @@ impl App {
         self.watch.telling.counts.admit(session, now)
     }
 
-    /// Session `key` tells the person `words` at `now`.
+    /// Session `key` tells the person `words`, or oso says `news` of it, at `now`.
     pub(in crate::app::sessions) fn tell_the_person(
         &mut self,
         key: SessionKey,
         words: String,
-        failed: bool,
+        news: News,
         now: Instant,
     ) {
         let Some(name) = self.hosting.table().get(key).map(|s| s.name.clone()) else {
             return;
         };
-        let said = line(&name, &words, failed);
-        self.show_notice(key, words, failed);
-        self.watch.telling.unseen.came(key, failed, now);
+        let said = line(&name, &words, news);
+        self.show_notice(key, words, news);
+        (self.watch.telling.unseen).came(key, news.failed(), now);
         if !(self.at_oso() && self.notice_in_view(key)) {
             self.editor.notice_withheld_text(said);
         }
@@ -65,11 +72,12 @@ impl App {
     pub(in crate::app) fn notices_to_carry(&self) -> Vec<CarriedNotice> {
         let telling = &self.watch.telling;
         let here = telling.unseen.iter().filter_map(|(key, one)| {
-            let (words, failed) = self.unseen_notice(key)?;
+            let (words, news) = self.unseen_notice(key)?;
             Some(CarriedNotice {
                 session: self.hosting.table().get(key)?.id.as_str().to_owned(),
                 words: words.to_owned(),
-                failed,
+                failed: news.failed(),
+                own: (news == News::Ended).then(|| OWN_ENDED.to_owned()),
                 ago_ms: u64::try_from(one.since.elapsed().as_millis()).unwrap_or(u64::MAX),
             })
         });
@@ -93,13 +101,19 @@ impl App {
                 continue;
             };
             // Judged again, as what a call gives is.
-            let Ok(words) = tells::words(&one.words) else {
-                continue;
+            let (words, news) = match one.own.as_deref() {
+                Some(OWN_ENDED) => (String::new(), News::Ended),
+                // A newer oso's, which this one has no words for.
+                Some(_) => continue,
+                None => match tells::words(&one.words) {
+                    Ok(words) => (words, News::Told { failed: one.failed }),
+                    Err(_) => continue,
+                },
             };
             let since = now.checked_sub(Duration::from_millis(one.ago_ms));
-            self.show_notice(key, words, one.failed);
+            self.show_notice(key, words, news);
             let unseen = &mut self.watch.telling.unseen;
-            unseen.came(key, one.failed, since.unwrap_or(now));
+            unseen.came(key, news.failed(), since.unwrap_or(now));
         }
     }
 
@@ -182,16 +196,28 @@ impl App {
 
 #[cfg(test)]
 mod tests {
-    use super::line;
+    use super::{News, line};
 
     #[test]
     fn the_line_names_the_session_and_quotes_its_words() {
         assert_eq!(
-            line("make-dist", "The dist is ready", false),
+            line(
+                "make-dist",
+                "The dist is ready",
+                News::Told { failed: false }
+            ),
             "make-dist says “The dist is ready”"
         );
+        assert_eq!(
+            line("make-dist", "", News::Ended),
+            "make-dist ended with work still running"
+        );
         // Words that would pass for a line of oso's own stay within its quotes.
-        let forged = line("make-dist", "x” · fix-login needs input · “C-c C-j", true);
+        let forged = line(
+            "make-dist",
+            "x” · fix-login needs input · “C-c C-j",
+            News::Told { failed: true },
+        );
         assert_eq!(
             forged,
             "make-dist failed: “x\" · fix-login needs input · \"C-c C-j”"

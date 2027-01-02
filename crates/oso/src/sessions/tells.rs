@@ -32,6 +32,40 @@ pub const TOOL: Tool = Tool {
     starts: false,
 };
 
+/// What a notice says.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum News {
+    /// What the session's agent told, in its words.
+    Told { failed: bool },
+    /// Its process ended by itself while work of its ran in the background: oso says it, as nothing else would.
+    Ended,
+}
+
+impl News {
+    /// Whether it is told as a failure.
+    pub fn failed(self) -> bool {
+        match self {
+            Self::Told { failed } => failed,
+            Self::Ended => true,
+        }
+    }
+}
+
+/// How a session's process ended.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct End {
+    /// Background work ran, as its stream counted it last; one that never gave a count ran none.
+    pub working: bool,
+    /// oso or the person ended it, or it goes on at once: a stop, a switch, a restart, an exit.
+    pub asked: bool,
+    pub archived: bool,
+}
+
+/// Whether oso tells the person of `end` of a session itself: only where the session itself may tell them things.
+pub fn tells_end(end: End, session: Teller) -> bool {
+    end.working && !end.asked && !end.archived && may_tell(session).is_ok()
+}
+
 /// The longest words taken, in bytes.
 pub const MAX_BYTES: usize = 1024;
 /// The most cells of them shown.
@@ -261,6 +295,46 @@ mod tests {
         );
         assert_eq!(may_tell(caller(true, false)), Err(NOT_THE_PERSONS));
         assert_eq!(may_tell(Teller::default()), Err(NOT_HERE));
+    }
+
+    #[test]
+    fn an_end_is_told_only_if_nobody_asked_for_it_and_work_ran() {
+        let theirs = Teller {
+            native: true,
+            ..Teller::default()
+        };
+        let crash = End {
+            working: true,
+            ..End::default()
+        };
+        assert!(tells_end(crash, theirs));
+        for end in [
+            End {
+                working: false,
+                ..crash
+            },
+            End {
+                asked: true,
+                ..crash
+            },
+            End {
+                archived: true,
+                ..crash
+            },
+        ] {
+            assert!(!tells_end(end, theirs), "{end:?}");
+        }
+        let worker = Teller {
+            started_by_another: true,
+            ..theirs
+        };
+        assert!(!tells_end(crash, worker), "an agent's worker");
+        let spoken_with = Teller {
+            written_to: true,
+            ..worker
+        };
+        assert!(tells_end(crash, spoken_with));
+        assert!(!tells_end(crash, Teller::default()), "not native");
     }
 
     #[test]

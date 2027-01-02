@@ -53,6 +53,17 @@ Built on 2027-01-02, with no sound yet.
 - **"The person wrote to it" is read from the conversation's rows.** A brief, oso's wake and another agent's message never count, live or read back. A worktree's brief whose starter is gone is drawn as
   the person's own, as the transcript does not say whose it is; here it does not count.
 
+## When nothing would tell them
+
+On 2027-01-02 the author asked for both of these: oso tells an end that nobody asked for, and a session shows what it promised to tell. The first is built here.
+
+- **A session's process that ends by itself while background work of its ran** is told by oso, as a failure, with the same sign, line and block: `make-dist ended with work still running`. That is any end of
+  the process that neither the person nor oso brought about, such as a crash or a kill from outside. What ran is what its stream listed last; one that never listed any has none.
+- **Not known:** whether Claude Code lists "no work" just before it exits by itself. If it does, oso says nothing of such an end.
+- **Not** where the person or oso ended it, or it goes on at once: a stop, a switch of its mode or to the terminal, an archive, an exit, a restart. Nor of an agent's worker that the person never wrote to.
+- **All the words are oso's,** so nothing of an agent stands in it, and it counts to no limit.
+- What the session itself told and nobody has seen stays in its place, as one session has one notice.
+
 ## Changes to accepted ADRs
 
 - ADR 0315, where `C-c C-j` goes: to a notice, once nothing waits for an answer.

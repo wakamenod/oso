@@ -59,14 +59,13 @@ impl App {
     pub(super) fn native_ended(&mut self, key: SessionKey, status: Option<i32>, stderr: &str) {
         // Its bridge asks nothing any more.
         self.drop_permissions_of(key);
-        let in_table = self.hosting.table.get(key).is_some();
         let held = self.native_resume_held(key);
         let for_dir = self.stopped_for_dir(key);
         self.note_cut(key);
         let Some(native) = self.hosting.natives.map.get_mut(&key) else {
             return;
         };
-        if !in_table {
+        if self.hosting.table.get(key).is_none() {
             native.ended = Some((status, stderr.to_owned()));
             // No switch goes on for a session the table does not hold (part 4d).
             self.hosting.natives.switches.over(key);
@@ -98,8 +97,8 @@ impl App {
         let connect = native.remote_control.ended();
         let interrupted =
             std::mem::replace(&mut native.interrupt, Interrupt::new(SIGNALS)).resumes();
-        let respawns = native.mode.respawns() || for_dir || respawns_for_remote;
-        let resumes = (interrupted || respawns) && native.spoke && !hung_up && !held;
+        let again = interrupted || native.mode.respawns() || for_dir || respawns_for_remote;
+        let resumes = again && native.spoke && !hung_up && !held;
         // Ended other than to resume at once: its conversation may go on elsewhere (part 5b).
         native.may_have_gone_on = !resumes;
         // A switch it was stopped for that does not resume is over, and says so.
@@ -140,7 +139,7 @@ impl App {
         if status != Some(0) && !said {
             failed_rows(&mut self.editor, native, status, stderr);
         }
-        self.editor.set_running(buffer, false);
+        let working = self.runs_no_more(buffer);
         let Some(exit) = self.hosting.table.ended(key, status, now_ms()) else {
             return;
         };
@@ -153,7 +152,15 @@ impl App {
         if resumes {
             return self.resume_at_once(key, connect);
         }
+        self.native_ended_short(key, working, hung_up || again);
         self.replaced_orchestrator_ended(key, status.is_some());
+    }
+
+    /// The process behind `buffer` is over: whether background work of its ran, as its stream listed it last.
+    fn runs_no_more(&mut self, buffer: oso_core::buffer::BufferId) -> bool {
+        let working = (self.editor.background_sessions()).any(|id| id == buffer);
+        self.editor.set_running(buffer, false);
+        working
     }
 
     /// Tells the sessions worker native session `key` exited as `exit`, with `status`: a

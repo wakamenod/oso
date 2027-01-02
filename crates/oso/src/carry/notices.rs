@@ -22,6 +22,8 @@ pub struct CarriedNotice {
     pub session: String,
     pub words: String,
     pub failed: bool,
+    /// What oso says itself, by its name, with no words: a reader that does not know it leaves the notice out.
+    pub own: Option<String>,
     /// How long ago it came, in milliseconds.
     pub ago_ms: u64,
 }
@@ -43,6 +45,7 @@ pub fn add(state: &mut Value, notices: &[CarriedNotice]) {
             "session": one.session,
             "words": one.words,
             "failed": one.failed,
+            "own": one.own,
             "ago_ms": one.ago_ms,
         })
     };
@@ -77,6 +80,10 @@ fn parse_one(entry: &Map<String, Value>) -> Option<CarriedNotice> {
         session: super::natives::session_id(entry.get("session")?)?,
         words: words.to_owned(),
         failed: entry.get("failed")?.as_bool()?,
+        own: match entry.get("own") {
+            None | Some(Value::Null) => None,
+            Some(own) => Some(own.as_str().filter(|own| own.len() <= 32)?.to_owned()),
+        },
         ago_ms: entry.get("ago_ms")?.as_u64()?,
     })
 }
@@ -90,6 +97,7 @@ mod tests {
             session: format!("{session:08x}-0000-4000-8000-000000000000"),
             words: "配布物 is ready, 14 min".to_owned(),
             failed: session.is_multiple_of(2),
+            own: session.is_multiple_of(3).then(|| "ended".to_owned()),
             ago_ms: 61_000,
         }
     }

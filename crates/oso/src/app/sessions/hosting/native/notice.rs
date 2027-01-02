@@ -12,10 +12,12 @@ use oso_core::window::Screen;
 
 use super::{Native, put_tail};
 use crate::app::App;
+use crate::app::sessions::hosting::reports::started_by_another;
 use crate::sessions::driver::Driver;
 use crate::sessions::native::notice::{Notice, block};
 use crate::sessions::native::rows::Kind;
 use crate::sessions::native::tail::Part;
+use crate::sessions::tells::{End, News, Teller, tells_end};
 use crate::sessions::worker::SessionKey;
 
 /// A notice, and how many of its session's rows were looked at for the start of another turn.
@@ -79,15 +81,43 @@ impl App {
         Some(native.rows.person_wrote())
     }
 
+    /// What the rules of `tell_person` need to know of session `key`; `None` if it is gone.
+    pub(in crate::app) fn teller(&self, key: SessionKey) -> Option<Teller> {
+        let session = self.hosting.table.get(key)?;
+        let wrote = self.person_wrote_to(key);
+        Some(Teller {
+            native: wrote.is_some() && session.driver == Driver::Claude,
+            started_by_another: started_by_another(session),
+            written_to: wrote == Some(true),
+        })
+    }
+
+    /// Native session `key`'s process ended, `working` as its stream last said and `asked` if oso or the person ended
+    /// it: tells them, if nothing else would.
+    pub(super) fn native_ended_short(&mut self, key: SessionKey, working: bool, asked: bool) {
+        let (Some(teller), Some(session)) = (self.teller(key), self.hosting.table.get(key)) else {
+            return;
+        };
+        let end = End {
+            working,
+            asked: asked || self.leaving.is_under_way(),
+            archived: session.archived,
+        };
+        // What the session itself told and nobody has seen stays: the transcript says how it ended.
+        if tells_end(end, teller) && self.unseen_notice(key).is_none() {
+            self.tell_the_person(key, String::new(), News::Ended, std::time::Instant::now());
+        }
+    }
+
     /// Native session `key` told the person `words`, in the place of what it told before.
-    pub(in crate::app) fn show_notice(&mut self, key: SessionKey, words: String, failed: bool) {
+    pub(in crate::app) fn show_notice(&mut self, key: SessionKey, words: String, news: News) {
         let Some(native) = self.hosting.natives.map.get_mut(&key) else {
             return;
         };
         native.notice = Some(Shown {
             notice: Notice {
                 words,
-                failed,
+                news,
                 seen: false,
             },
             rows: native.rows.rows().len(),
@@ -97,10 +127,10 @@ impl App {
         }
     }
 
-    /// What native session `key` told the person, and whether that was a failure, if it has a notice nobody has seen.
-    pub(in crate::app) fn unseen_notice(&self, key: SessionKey) -> Option<(&str, bool)> {
+    /// Native session `key`'s notice, its words and what it is, if nobody has seen it.
+    pub(in crate::app) fn unseen_notice(&self, key: SessionKey) -> Option<(&str, News)> {
         let shown = self.hosting.natives.map.get(&key)?.notice.as_ref()?;
-        (!shown.notice.seen).then_some((&shown.notice.words, shown.notice.failed))
+        (!shown.notice.seen).then_some((&shown.notice.words, shown.notice.news))
     }
 
     /// The person saw native session `key`'s notice.
@@ -171,7 +201,7 @@ mod tests {
         native.notice = Some(Shown {
             notice: Notice {
                 words: words.to_owned(),
-                failed: false,
+                news: News::Told { failed: false },
                 seen: false,
             },
             rows: native.rows.rows().len(),
