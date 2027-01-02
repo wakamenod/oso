@@ -184,6 +184,8 @@ impl App {
             && self.editor.buffer(id).is_some()
         {
             self.terminals.map.restart(id);
+            // The header's word of how the program before ended.
+            self.editor.set_mode_note(id, String::new());
             return id;
         }
         let name = root.file_name().unwrap_or_default().to_string_lossy();
