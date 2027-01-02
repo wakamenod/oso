@@ -5,6 +5,7 @@ members = ["crates/*"]
 exclude = [
     "patches/tree-sitter",
     "patches/tree-sitter-bash",
+    "patches/tree-sitter-c-sharp",
     "patches/tree-sitter-dart",
     "patches/tree-sitter-haskell",
     "patches/tree-sitter-html",
@@ -203,6 +204,9 @@ tree-sitter-haskell = "=0.24.1"
 # ADR 0378. Two grammars, for implementations and interfaces, with one external scanner, which keeps
 # the name of an open quoted string. Built from oso's copy in `patches/` (see `[patch.crates-io]`).
 tree-sitter-ocaml = "=0.26.0"
+# ADR 0390. Its external scanner keeps the open interpolated strings. Built from oso's copy in
+# `patches/` (see `[patch.crates-io]`).
+tree-sitter-c-sharp = "=0.25.2"
 
 # Deflate for the PNG of a picture of the window, for the agent channel (ADR 0259) and the
 # dev socket's screenshot. Pure Rust, forbids `unsafe`.
@@ -250,6 +254,7 @@ codegen-units = 1
 [patch.crates-io]
 tree-sitter = { path = "patches/tree-sitter" }
 tree-sitter-bash = { path = "patches/tree-sitter-bash" }
+tree-sitter-c-sharp = { path = "patches/tree-sitter-c-sharp" }
 tree-sitter-dart = { path = "patches/tree-sitter-dart" }
 tree-sitter-haskell = { path = "patches/tree-sitter-haskell" }
 tree-sitter-html = { path = "patches/tree-sitter-html" }

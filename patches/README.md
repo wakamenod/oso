@@ -16,7 +16,7 @@ bytes (`.gitattributes`), never with its line breaks converted.
   index gives it), from upstream commit `10eb5ac119eec9cb4267a8e035066473983f5f3a`
   (`.cargo_vcs_info.json`, path `lib`). MIT, whose text in `LICENSE` is unchanged. The
   package's own `Cargo.lock` is kept as published; a path dependency's lock file is not read.
-- **oso's changes** (ADR 0111), marked `oso:` there. Two in `src/stack.c`:
+- **oso's changes** (ADR 0111), marked `oso:` there. Three in `src/stack.c`:
   - `stack_node_release` keeps the nodes of a node's links after the first in an array on the
     heap, where it released each by a recursive call. A chain of nodes with two links each, as
     nesting that a grammar reads two ways builds, took a stack frame per node: 512 KiB of `[{`
@@ -26,6 +26,9 @@ bytes (`.gitattributes`), never with its line breaks converted.
     the middle of in an array on the heap, where it merged the nodes before two others by a
     recursive call, a stack frame per level. It adds the same links in the same order, so a text
     parses to the same tree.
+  - `stack__iter`, when it pops every reading whole at the text's end, counts the finished ones toward
+    its limit of 64, where it counted only the open ones (ADR 0390). Only a text that ends with more
+    than 64 readings can parse to another tree. Its test is kept apart.
 
   And one in `src/query.c` and `src/tree_cursor.{c,h}`:
   - a query looks for a node's later named siblings only if one of its patterns anchors a last
@@ -52,10 +55,10 @@ bytes (`.gitattributes`), never with its line breaks converted.
     the finished tree had come, so that it went a step too far and some nodes ended in the wrong
     place. It pauses at the same places as before.
 - **At a bump:** as for tree-sitter-yaml below, after reading the new release's `stack.c` for
-  other recursion over the parse stack, and for these five changes. Upstream had not made the
-  first as of 2026-12-14, nor the fifth as of 2026-12-29; 0.27.1 has none of them, and a release
-  with the commit named above has the fourth. For the fifth, read what `ts_parser_parse` and
-  `ts_parser__balance_subtree` keep between two calls; `pause_tests.rs` in `oso-syntax` tests it.
+  other recursion over the parse stack, and for these six changes. Upstream had not made the
+  first as of 2026-12-14, nor the one in `src/parser.c` as of 2026-12-29; 0.27.1 has none of them,
+  and a release with the commit named above has the one in `src/subtree.c`. For the one in
+  `src/parser.c`, read what `ts_parser_parse` and `ts_parser__balance_subtree` keep between two calls; `pause_tests.rs` in `oso-syntax` tests it.
 - `cargo audit` does not look this crate up either: check RustSec for `tree-sitter` by hand, as
   for tree-sitter-yaml.
 
@@ -273,6 +276,21 @@ bytes (`.gitattributes`), never with its line breaks converted.
   - the name of a quoted string, as `id` in `{id|a|id}`, is kept whole.
 - **At a bump:** as for tree-sitter-yaml above.
 - `cargo audit` does not look this crate up either: check RustSec for `tree-sitter-ocaml` by hand,
+  as for tree-sitter-yaml.
+
+## tree-sitter-c-sharp 0.25.2
+
+- **Source:** `tree-sitter-c-sharp-0.25.2.crate` from crates.io, sha256
+  `1aebf0e702362e056795aaf5058b52837b854ff3b992b8dd061c71ceb9ea90fb` (the checksum crates.io's
+  index gives it), from upstream commit `6996b92739cc3e9014476f05771b9f1363d93d16`
+  (`.cargo_vcs_info.json`). MIT, whose text in `LICENSE` is unchanged. The release was not compared
+  with the upstream commit. The package's own `Cargo.lock` is kept as published; nothing reads it.
+- **oso's change** ([ADR 0390](../docs/dev/adr/0390-csharp.md)), in `src/scanner.c`, marked `oso:`
+  there: where the scanner reads ahead to tell a token, as whether a `<` opens a list of types or a `(`
+  a lambda's parameters, the text ends for it after 512 characters. `csharp_grammar_tests.rs` in
+  `oso-syntax` tests that longer code reads as it should; the other tests of the change are kept apart.
+- **At a bump:** as for tree-sitter-yaml above.
+- `cargo audit` does not look this crate up either: check RustSec for `tree-sitter-c-sharp` by hand,
   as for tree-sitter-yaml.
 
 ## tree-sitter-html 0.23.2

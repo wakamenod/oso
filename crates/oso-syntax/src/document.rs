@@ -562,6 +562,8 @@ mod clock_tests;
 #[cfg(test)]
 mod crafted;
 #[cfg(test)]
+mod csharp_grammar_tests;
+#[cfg(test)]
 mod dart_tests;
 #[cfg(test)]
 mod dockerfile_tests;

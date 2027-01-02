@@ -367,6 +367,8 @@ static void ts_stack__add_slice(
   array_push(&self->slices, slice);
 }
 
+static StackAction pop_all_callback(void *payload, const StackIterator *iterator);
+
 static StackSliceArray stack__iter(
   Stack *self,
   StackVersion version,
@@ -432,7 +434,10 @@ static StackSliceArray stack__iter(
           link = node->links[0];
           next_iterator = array_get(&self->iterators, i);
         } else {
-          if (self->iterators.size >= MAX_ITERATOR_COUNT) continue;
+          // oso: where every reading is popped whole, at the text's end, the finished ones count too.
+          uint32_t count = self->iterators.size;
+          if (callback == pop_all_callback) count += self->slices.size;
+          if (count >= MAX_ITERATOR_COUNT) continue;
           link = node->links[j];
           StackIterator current_iterator = *array_get(&self->iterators, i);
           array_push(&self->iterators, current_iterator);
