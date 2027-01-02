@@ -528,13 +528,13 @@ fn order(by: DebugStep, thread: i64) -> Order {
     }
 }
 
-/// What is said as the program `name` starts.
 /// Said of a program that has not begun after a while, as when macOS asks for a password, or when the program cannot begin and
 /// its debugger waits for it.
 pub(super) fn still_starts(name: &str) -> String {
     format!("{name} is still starting: C-c b k ends it")
 }
 
+/// What is said as the program `name` starts.
 fn starts(name: &str) -> String {
     format!("Debugging {name}\u{2026}")
 }
