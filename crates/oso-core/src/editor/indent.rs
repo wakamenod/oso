@@ -47,6 +47,7 @@ mod makefile;
 mod markdown;
 mod newline;
 mod on_save;
+mod opener;
 mod org_src;
 mod python;
 mod region;
@@ -157,6 +158,7 @@ fn reindenting(buffer: &Buffer) -> Option<Rules> {
             | Mode::Dart
             | Mode::Swift
             | Mode::Java
+            | Mode::CSharp
             | Mode::Kotlin
             | Mode::Groovy
             | Mode::ObjectiveC
@@ -540,6 +542,8 @@ mod bash_tests;
 mod blade_tests;
 #[cfg(test)]
 mod c_tests;
+#[cfg(test)]
+mod csharp_tests;
 #[cfg(test)]
 mod dart_tests;
 #[cfg(test)]

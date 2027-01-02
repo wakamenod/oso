@@ -539,7 +539,7 @@ indent = true      # only the lines edited since the file was read or saved
 ```
 
 It works in the modes `TAB` reindents in (Rust, TOML, CSS, SCSS, Terraform, GraphQL, LaTeX, Perl, JSON, HTML, XML, JavaScript, TypeScript,
-Go, Ruby, C, C++, Dart, Swift, Java, Kotlin, Groovy, Objective-C, Vue, PHP, Blade, SQL and shell scripts), never in Markdown, YAML or plain text. Lines inside a string
+Go, Ruby, C, C++, C#, Dart, Swift, Java, Kotlin, Groovy, Objective-C, Vue, PHP, Blade, SQL and shell scripts), never in Markdown, YAML or plain text. Lines inside a string
 or a heredoc stay as they are, and so does a blank line with the cursor on it. In a PHP file the HTML around the PHP stays too, and a
 LaTeX package or class (`.sty`, `.cls`) stays whole. It reindents first,
 then cleans whitespace, and one `C-z` puts back both (in a file past 256 KB, where the cleanup
@@ -985,7 +985,8 @@ queries, and `M-g i` lists the definitions. `M-;` writes `#`. `TAB` and `RET` in
 GraphQL in a JavaScript or TypeScript file has its colours too: in `` gql`…` `` and `` graphql`…` ``, in `` gql(`…`) ``, and after a comment `/* GraphQL */`.
 
 C#'s files (`.cs`, `.csx`) have colours, and `M-g i` lists the namespaces, types and members. `M-;` writes `//`. Of the branches of an `#if` the first has colours, and what follows an `#else` is plain.
-oso has no server for it.
+`TAB` and `RET` indent C# by four columns, as .NET's own formatter does. A line that goes on with a statement keeps its distance from the statement's first line, and the lines of strings and directives stay as they are.
+A `{` typed on a line of its own goes under its statement at once. oso has no server for C#.
 
 Perl's files (`.pl`, `.pm`, `.psgi`, a `cpanfile`, and a script whose first line runs `perl`) have colours for code, strings, patterns, heredocs and POD, and `M-g i` lists the
 packages, the `sub`s and POD's headings. `M-;` writes `#`. A `.t` file is Perl only if its text says so, and a `.pl` file with a line that starts with `:-` is Prolog's and stays plain. oso runs no

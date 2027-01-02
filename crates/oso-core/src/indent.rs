@@ -18,6 +18,7 @@ mod bash;
 mod blade;
 mod braces;
 mod c;
+mod csharp;
 mod dart;
 mod dockerfile;
 mod dune;
@@ -306,6 +307,12 @@ pub fn dart(rope: &Rope, settings: Settings, lines: &[Line], budget: &mut Budget
     pass::answers::<dart::Dart>(rope, settings, lines, budget)
 }
 
+/// The answers for `lines` of a C# file, as [`rust`] (ADR 0390): blocks, elements and `case`s by level as .NET's own
+/// formatter writes, and a line that goes on with a statement by its distance from the statement's first.
+pub fn csharp(rope: &Rope, settings: Settings, lines: &[Line], budget: &mut Budget) -> Vec<Answer> {
+    pass::answers::<csharp::CSharp>(rope, settings, lines, budget)
+}
+
 /// The answers of Java's rules for `lines`, as [`rust`] (ADR 0356), as the language server's
 /// formatter writes: a block's contents one level past its statement, what goes on two, a `case`
 /// one level in from its `switch`, and a line in a text block kept.
@@ -535,6 +542,8 @@ mod bash_tests;
 mod blade_tests;
 #[cfg(test)]
 mod c_tests;
+#[cfg(test)]
+mod csharp_tests;
 #[cfg(test)]
 mod dart_tests;
 #[cfg(test)]

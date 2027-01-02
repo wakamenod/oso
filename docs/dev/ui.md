@@ -1975,6 +1975,21 @@ EditorConfig or `[modes.java]` says otherwise ([ADR 0356](adr/0356-java.md)):
 - A `case` typed after another's lines stays where it is until `TAB`.
 - A line in a text block keeps its indentation; a new one takes the line before's.
 
+## Indentation in C#
+
+As .NET's own formatter writes at its default settings, four spaces a level unless EditorConfig or `[modes.csharp]` says
+otherwise ([ADR 0390](adr/0390-csharp.md)):
+
+- A block's lines go one level in from the statement that opens it, and its `{` and `}` with that statement, whether the `{` ends
+  a line or has its own. So do the elements of an initializer, an `enum` and a `switch` expression.
+- A `case` goes one level in from its `switch`, and its lines one more. A body with no braces goes one level in, and what an
+  attribute is on goes with the attribute.
+- Any other line that goes on with a statement, or stands in `(` or `[`, keeps its distance from the statement's first line; one
+  that stands no deeper goes one level in.
+- A `{` typed first on its line goes at once under the statement or the value it belongs to, but not in a string or a comment, nor with
+  `electric-indent-mode` off.
+- The lines of a string, a directive and a `goto`'s label keep their indentation.
+
 ## Indentation in Kotlin
 
 As Kotlin's official conventions say, four spaces a level unless EditorConfig or `[modes.kotlin]` says
