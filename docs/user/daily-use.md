@@ -512,11 +512,16 @@ the first of these that says:
 4. the mode's usual width.
 
 `M-x describe-indentation` says which it was. So a file you wrote at 2 columns stays at 2 after you
-set 4 for its mode. A file that may hold secrets is not read for this, nor are Go, Dart, Markdown and
-YAML files. To turn a file to another width, say it and
+set 4 for its mode. A file that may hold secrets is not read for this, nor are Go, Dart and
+Markdown files. To turn a file to another width, say it and
 then move the lines: `M-x set-indentation` asks for 1 to 32 spaces a level, `tab`, or `auto` for the list
 above, and `C-x h C-M-\` reindents the file. Its prompt shows what is in force; `RET` alone leaves it.
 What you set goes over the whole list for this buffer, until you close it or restart oso.
+
+In a YAML file, as a `docker-compose.yml` indented by 4, the width is that of the lines under its keys. `RET`
+after a key goes that far in, and `TAB` takes the line through the places it could stand at, those of the
+lines around it among them. A save moves no line of it. Where a language server formats YAML, it is
+asked for this width too: for 4 in such a file, where it was asked for 2.
 
 To go by your settings alone:
 

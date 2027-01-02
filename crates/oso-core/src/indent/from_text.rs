@@ -14,6 +14,7 @@
 //!   be fewer than two thirds of the lines they move at the setting the file would take otherwise. So
 //!   one line that stands by chance at another width does not set it in a file that is out of place
 //!   throughout, and a guess that fits the file worse than no guess is never taken.
+//! - YAML, whose lines no rules move, has a reader of its own (`yaml::structure`).
 //! - The tab width is not read: a file with tabs does not say how wide they are.
 
 use super::pass::measure;
@@ -24,10 +25,10 @@ use crate::rope::Rope;
 const HEAD: usize = 64 << 10;
 
 /// The depths a level is taken to have. Others are lines lined up with something.
-const STEPS: [usize; 4] = [2, 3, 4, 8];
+pub(super) const STEPS: [usize; 4] = [2, 3, 4, 8];
 
 /// How many of the commonest steps are tried.
-const TRIED: usize = 2;
+pub(super) const TRIED: usize = 2;
 
 /// What starts a line of a comment, whose indentation says nothing of a level.
 const COMMENTS: [&str; 4] = ["//", "/*", "*", "<!--"];
@@ -59,7 +60,7 @@ pub fn from_text(rope: &Rope, rules: Rules, otherwise: Settings) -> Option<Setti
 
 /// The first [`HEAD`] bytes of `rope`, up to the last line break among them, or all of it. None if
 /// its first line is longer.
-fn head(rope: &Rope) -> Option<Rope> {
+pub(super) fn head(rope: &Rope) -> Option<Rope> {
     if rope.len() <= HEAD {
         return Some(rope.clone());
     }

@@ -1,5 +1,6 @@
 //! YAML's `TAB` (ADR 0164): each cursor's line cycles through the columns it could take, as
-//! Emacs's yaml-mode cycles: the deepest the code line before allows, then each level out to 0.
+//! Emacs's yaml-mode cycles: the deepest the code line before allows, then each level out to 0,
+//! and the columns of the lines it stands in, where those are none of the levels (ADR 0392).
 //!
 //! Must not depend on: `command` or `keymap`; the commands call this.
 //!
@@ -32,9 +33,16 @@ impl Editor {
         rows.dedup();
         // One budget for the command, as the rules of the other modes share one.
         let mut budget = Budget::new();
+        // Apart from it, as a line whose outer lines are past it still has the levels.
+        let around = indent::yaml_enclosing(rope, &rows, &mut Budget::new());
         let mut columns = Vec::with_capacity(rows.len());
-        for row in rows {
-            let stops = indent::yaml_stops(rope, settings, row, &mut budget);
+        for (row, around) in rows.into_iter().zip(around) {
+            let mut stops = indent::yaml_stops(rope, settings, row, &mut budget);
+            if let Some(&deepest) = stops.first() {
+                stops.extend(around.into_iter().filter(|&column| column < deepest));
+                stops.sort_unstable_by(|a, b| b.cmp(a));
+                stops.dedup();
+            }
             let now = leading(rope, rope.line_start(row), settings.tab_width()).1;
             if let Some(column) = next_stop(&stops, now) {
                 columns.push((row, column));
