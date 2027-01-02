@@ -5,6 +5,7 @@
 
 use std::sync::Arc;
 
+use oso_core::buffer::Mode;
 use oso_core::command::{Args, CommandError, Ctx};
 use oso_core::complete::Candidate;
 use oso_core::editor::{Editor, IndentByHand, IndentNotSet};
@@ -18,6 +19,16 @@ const AUTO: &str = "auto";
 
 /// The answers the prompt lists beside what is in force and [`AUTO`].
 const USUAL: [&str; 4] = ["2", "4", "8", "tab"];
+
+/// Those of [`USUAL`] that a buffer in `mode` may be set to: no tab in YAML, and none in dune files,
+/// which have one width. The editor refuses them, and a test holds the two together.
+fn usual(mode: Mode) -> &'static [&'static str] {
+    match mode {
+        Mode::Dune => &[],
+        Mode::Yaml => &["2", "4", "8"],
+        _ => &USUAL,
+    }
+}
 
 /// What `answer` sets, or none for an empty one, which leaves it as it is.
 fn given(answer: &str) -> Result<Option<IndentByHand>, IndentNotSet> {
@@ -77,11 +88,12 @@ pub(crate) fn prompt_default(editor: &Editor, name: &str) -> Option<String> {
 }
 
 /// The rows of the prompt: what is in force first, which the list selects in the default's place,
-/// then [`AUTO`] with what it would give, and the usual ones.
+/// then [`AUTO`] with what it would give, and the usual ones, none that would be refused.
 pub(crate) fn prompt_rows(editor: &Editor, name: &str) -> Option<Arc<[Candidate]>> {
     let now = prompt_default(editor, name)?;
     let (settings, origins) = editor.indent_not_by_hand(editor.tiled().0.buffer())?;
-    let others = std::iter::once(AUTO).chain(USUAL).filter(|row| *row != now);
+    let usual = usual(editor.tiled().1.mode()).iter().copied();
+    let others = std::iter::once(AUTO).chain(usual).filter(|row| *row != now);
     let rows = std::iter::once(now.as_str()).chain(others).map(|row| {
         let note = match (row == AUTO, row == now) {
             (true, true) => format!("now: {}", said(editor, settings, origins)),

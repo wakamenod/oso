@@ -129,4 +129,5 @@ fn what_cannot_be_set_changes_nothing() {
         editor.set_indent_by_hand(id, IndentByHand::Spaces(2)),
         Err(IndentNotSet::OneWidth)
     );
+    assert_eq!(editor.set_indent_by_hand(id, IndentByHand::Unset), Ok(()));
 }
