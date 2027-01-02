@@ -50,6 +50,12 @@ fn rows(state: &Value) -> Vec<String> {
 /// Starts `prog` by `keys`, after a build. The session before is over a moment after its processes are gone, and until then
 /// oso asks whether to end it: then it is asked once more.
 fn starts_by(app: &mut App, keys: &str, asked: &str) {
+    starts_to_build(app, keys, asked);
+    app.send_keys(&format!("{} SPC {} RET", typing("touch"), typing("prog")));
+}
+
+/// As [`starts_by`], up to the question for the build.
+fn starts_to_build(app: &mut App, keys: &str, asked: &str) {
     let started = Instant::now();
     loop {
         app.send_keys(&format!("M-< {keys}"));
@@ -67,7 +73,6 @@ fn starts_by(app: &mut App, keys: &str, asked: &str) {
         app.send_keys("n");
         std::thread::sleep(Duration::from_millis(100));
     }
-    app.send_keys(&format!("{} SPC {} RET", typing("touch"), typing("prog")));
 }
 
 /// Waits for what the adapter was asked as `command` for the time `nth`, from 1.
@@ -224,6 +229,50 @@ fn a_program_that_the_debugger_may_not_have_never_runs_and_oso_says_why() {
             (row.as_str()).is_some_and(|row| row.contains("macOS does not let prog be debugged"))
         })
     });
+}
+
+/// Started once more from the one window, which showed the terminal before: the code stays there, and the header does not say that
+/// the program of before ended.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_second_start_leaves_the_code_its_window_and_says_no_end() {
+    let flow = Flow::new("debug-terminal-again");
+    programs(&flow, json!({"reply": null}));
+    let mut app = flow.start();
+    // With no build: its output takes a window by the rule of every run.
+    starts_to_build(&mut app, "C-c b D", "Debug in a terminal in");
+    app.send_keys("RET");
+    prompt(&mut app, "Was prog built");
+    app.send_keys("y");
+    let number = goes(&flow, 1);
+    let asks = |state: &Value| rows(state).iter().any(|row| row == "name?");
+    app.wait_for("the program's question", asks);
+    let adapter = flow.adapter();
+    app.send_keys(&format!("M-x {} RET", typing("debug-quit")));
+    is_gone(adapter);
+    is_gone(number);
+    app.send_keys("C-g C-x o");
+    let in_terminal = |state: &Value, ended: bool| {
+        let says = |line: &str| line.contains("killed by signal");
+        state["buffer"]["name"] == "*debug terminal: proj-debug*"
+            && (state["modeline"].as_str()).is_some_and(|line| says(line) == ended)
+    };
+    app.wait_for("the end in the header", |state| in_terminal(state, true));
+
+    let code = flow.root.join("main.txt");
+    app.send_keys("C-x 1 C-x C-f");
+    prompt(&mut app, "Find file");
+    app.send_keys(&format!("C-a C-k {} RET", typing(code.to_str().unwrap())));
+    app.wait_for("the code", |state| state["buffer"]["name"] == "main.txt");
+    fs::remove_file(flow.at("own-pid")).unwrap();
+    starts_to_build(&mut app, "C-c b D", "Debug in a terminal in");
+    // It is the program that was said to be right, so that is not asked again.
+    app.send_keys("RET");
+    goes(&flow, 2);
+    let state = app.wait_for("the question again", asks);
+    assert_eq!(state["buffer"]["name"], "main.txt");
+    app.send_keys("C-g C-x o");
+    app.wait_for("a header with no end", |state| in_terminal(state, false));
 }
 
 /// The size that oso's terminal draws at, as `stty size` says one.

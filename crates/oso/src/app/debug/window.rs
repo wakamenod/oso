@@ -425,7 +425,12 @@ impl App {
         let root = self.debug_root(output);
         let calls = self.calls_of(&root).map(|calls| calls.buffer);
         let window = calls.and_then(|calls| showing(&self.editor, calls).first().copied());
-        if !window.is_some_and(|window| self.editor.turn_debug_window(window, output)) {
+        if window.is_some_and(|window| self.editor.turn_debug_window(window, output)) {
+            return;
+        }
+        // The window of the code stays the code's, also if it showed this terminal before.
+        let terminal = (self.editor.buffer(output)).is_some_and(Buffer::is_terminal);
+        if !terminal || (self.editor.display_buffer_beside(output, shows_output)).is_err() {
             self.show_output(output);
         }
     }
