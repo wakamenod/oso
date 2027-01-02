@@ -3704,19 +3704,19 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
 - Tree-sitter's grammars are the exception: generated and hand-written C that runs in the oso
   process on untrusted files ([ADR 0012](adr/0012-tree-sitter.md)). They are few, pinned to exact
   versions, with each `build.rs` and scanner read before a bump, and never run on a buffer that
-  may hold secrets. Eight, tree-sitter-yaml, tree-sitter-ruby, tree-sitter-bash,
-  tree-sitter-lua, tree-sitter-dart, tree-sitter-swift, tree-sitter-python and tree-sitter-make, are built from oso's copies in `patches/`: the first two
+  may hold secrets. Nine of them, tree-sitter-yaml, tree-sitter-ruby, tree-sitter-bash,
+  tree-sitter-lua, tree-sitter-dart, tree-sitter-swift, tree-sitter-python, tree-sitter-make and tree-sitter-c-sharp, are built from oso's copies in `patches/`: the first two
   and Python's bound what their scanners serialize, Bash's checks a character class with a call that takes any
   code point, and Lua's, Dart's, Swift's and Python's no longer search to the text's or the line's
   end from every place, which made crafted text cost the square of its length; Swift's no longer reads past
   the end of a string constant when the text ends in `#if` or `#endif`; Make's is upstream's later
-  grammar, which no release holds. In tree-sitter-containerfile
+  grammar, which no release holds; C#'s reads ahead 512 characters at most. In tree-sitter-containerfile
   and codebook-tree-sitter-just, built as published, a crafted text can still cost the square of its
   length: the parse limits stop it, and the file stays plain
   ([ADR 0228](adr/0228-org-mode-showing-org-files-and-tangling.md),
   [ADR 0343](adr/0343-dart-and-flutter.md), [ADR 0346](adr/0346-swift.md),
   [ADR 0347](adr/0347-python.md),
-  [ADR 0349](adr/0349-makefile-dockerfile-and-justfile.md)). Every file of a copy
+  [ADR 0349](adr/0349-makefile-dockerfile-and-justfile.md), [ADR 0390](adr/0390-csharp.md)). Every file of a copy
   is hashed in a list a guard test checks, the directory needs approval as dependencies do,
   and `cargo audit` does not look a patched crate up, so RustSec is checked for them by hand
   ([ADR 0157](adr/0157-highlighting-html-css-json-and-yaml.md),

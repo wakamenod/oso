@@ -110,4 +110,5 @@ deny = [
     { crate = "tree-sitter-php", wrappers = ["oso-syntax"], reason = "C parsers stay in oso-syntax (ADR 0111, ADR 0366)" },
     { crate = "tree-sitter-haskell", wrappers = ["oso-syntax"], reason = "C parsers stay in oso-syntax (ADR 0111, ADR 0375)" },
     { crate = "tree-sitter-ocaml", wrappers = ["oso-syntax"], reason = "C parsers stay in oso-syntax (ADR 0111, ADR 0378)" },
+    { crate = "tree-sitter-c-sharp", wrappers = ["oso-syntax"], reason = "C parsers stay in oso-syntax (ADR 0111, ADR 0390)" },
 ]
