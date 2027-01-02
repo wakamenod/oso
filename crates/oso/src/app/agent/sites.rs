@@ -5,7 +5,7 @@
 //! read (ADR 0293) and their own extensions they allowed (ADR 0311), in `browser/`, the Org files whose tangle targets the person said yes to
 //! (ADR 0228), in `org/`, and the items they chose from the completion popup (ADR 0295), in
 //! `completion/`, and the devices and arguments kept for their Flutter packages (ADR 0343), in
-//! `flutter/`.
+//! `flutter/`, and the histories of their prompts (ADR 0395), in `input/`.
 //!
 //! Must not depend on: the browser or Org; this knows the files' names and nothing of what they
 //! hold.
@@ -74,8 +74,16 @@ pub(in crate::app) const FLUTTER_PROJECTS: Names = Names {
     part: "projects.part",
 };
 
+/// What the person answered at the prompts whose histories are kept (ADR 0395): a planted one
+/// would stand first at `M-x`, where `RET` runs it.
+pub(in crate::app) const INPUT_HISTORY: Names = Names {
+    directory: "input",
+    file: "input-history",
+    part: "input-history.part",
+};
+
 /// Every list.
-const LISTS: [&Names; 7] = [
+const LISTS: [&Names; 8] = [
     &AGENT_SITES,
     &SHOW_SITES,
     &READ_SITES,
@@ -83,6 +91,7 @@ const LISTS: [&Names; 7] = [
     &TANGLE_FILES,
     &COMPLETION_HISTORY,
     &FLUTTER_PROJECTS,
+    &INPUT_HISTORY,
 ];
 
 /// Every list's file and its part in the state directory, which the agent channel never
@@ -148,7 +157,7 @@ mod tests {
     #[test]
     fn both_files_and_their_parts_are_never_saved_for_agents_in_any_build() {
         let files = files_in(Path::new("/x"));
-        assert_eq!(files.len(), 14);
+        assert_eq!(files.len(), 16);
         assert!(
             files.iter().all(|file| is_remembered_file(file)),
             "{files:?}"

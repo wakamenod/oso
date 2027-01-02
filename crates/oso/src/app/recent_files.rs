@@ -300,6 +300,9 @@ impl App {
         }) {
             log::warn!("the pages' zoom was not written within {FLUSH_WAIT:?}");
         }
+        // The prompts' histories (ADR 0395): their places are looked for first, while the others
+        // write.
+        self.flush_input_history(FLUSH_WAIT.saturating_sub(started.elapsed()));
         self.wait_review_saves(FLUSH_WAIT.saturating_sub(started.elapsed()));
         // The browser's history, written with the others, in the same second (ADR 0206, B4a).
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]

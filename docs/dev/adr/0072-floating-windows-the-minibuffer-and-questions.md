@@ -1,6 +1,6 @@
 # 0072. Floating windows, the minibuffer and questions
 
-- Status: Accepted, amended by 0085, 0076, 0090, 0091, 0112, 0113, 0116, 0158, 0191, 0206 (B7b, and B4e: a page's questions), 0207, 0233, 0315 (places a float in its anchor; requests take no keys by themselves) and 0241 (2026-12-25: a prompt with no list is 68 columns wide, and a typed text's answer grows to 3 rows); "Questions with keys of their own, as amended" (2026-12-27)
+- Status: Accepted, amended by 0085, 0076, 0090, 0091, 0112, 0113, 0116, 0158, 0191, 0206 (B7b, and B4e: a page's questions), 0207, 0233, 0395 (some histories are kept over a quit), 0315 (places a float in its anchor; requests take no keys by themselves) and 0241 (2026-12-25: a prompt with no list is 68 columns wide, and a typed text's answer grows to 3 rows); "Questions with keys of their own, as amended" (2026-12-27)
 - Date: 2026-11-08
 
 ## Context
@@ -131,6 +131,8 @@ covered cursor, long input and the IME. They are marked "(chosen)" where they ap
 
 - **Each prompt names a history, or none.** A history is a list in `Editor`, in memory only, never
   written to disk or carried through a restart (ADR 0013, ADR 0051).
+  *Amended:* a restart carries them (ADR 0090), and those of commands' names, of things chosen from a
+  list and of places are kept in a file (ADR 0395, the author, 2027-01-02).
 - **At most 100 answers, and an answer given again moves to the front (chosen).** An answer over 4096
   bytes, or an empty one, is not recorded.
 - **A prompt opened while a buffer that may hold secrets is shown records nothing (chosen),** and walks

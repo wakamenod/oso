@@ -6106,9 +6106,7 @@ impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::answer_question(&mut self, bool) -> core::result::Result<(), oso_core::minibuffer::PromptError>
 pub fn oso_core::editor::Editor::ask(&mut self, impl core::convert::Into<alloc::string::String>, &'static str) -> core::result::Result<oso_core::minibuffer::PromptId, oso_core::minibuffer::PromptError>
 pub fn oso_core::editor::Editor::ask_with(&mut self, impl core::convert::Into<alloc::string::String>, &'static str, [&'static str; 2]) -> core::result::Result<oso_core::minibuffer::PromptId, oso_core::minibuffer::PromptError>
-pub fn oso_core::editor::Editor::carry_history(&mut self, &str, impl core::iter::traits::collect::IntoIterator<Item = alloc::string::String>)
 pub fn oso_core::editor::Editor::command_reads_passphrase(&mut self)
-pub fn oso_core::editor::Editor::histories(&self) -> impl core::iter::traits::iterator::Iterator<Item = (&str, impl core::iter::traits::iterator::Iterator<Item = &str>)>
 pub fn oso_core::editor::Editor::open_prompt(&mut self, impl core::convert::Into<alloc::string::String>, oso_core::minibuffer::Kind) -> core::result::Result<oso_core::minibuffer::PromptId, oso_core::minibuffer::PromptError>
 pub fn oso_core::editor::Editor::prompt(&self) -> core::option::Option<&oso_core::minibuffer::Prompt>
 pub fn oso_core::editor::Editor::prompt_layout(&self) -> core::option::Option<&oso_core::minibuffer::PromptLayout>
@@ -6328,6 +6326,12 @@ pub fn oso_core::editor::Editor::open_text_over(&mut self, impl core::convert::I
 pub fn oso_core::editor::Editor::page_completion(&mut self, isize) -> core::result::Result<(), oso_core::minibuffer::PromptError>
 pub fn oso_core::editor::Editor::prefer_typed_input(&mut self)
 pub fn oso_core::editor::Editor::select_completion_end(&mut self, bool) -> core::result::Result<(), oso_core::minibuffer::PromptError>
+impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::carry_history(&mut self, &str, impl core::iter::traits::collect::IntoIterator<Item = alloc::string::String>)
+pub fn oso_core::editor::Editor::clear_histories(&mut self)
+pub fn oso_core::editor::Editor::histories(&self) -> impl core::iter::traits::iterator::Iterator<Item = (&str, impl core::iter::traits::iterator::Iterator<Item = &str>)>
+pub fn oso_core::editor::Editor::take_histories_cleared(&mut self) -> bool
+pub fn oso_core::editor::Editor::take_recorded_answers(&mut self) -> alloc::vec::Vec<oso_core::minibuffer::RecordedAnswer>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::carry_kills(&mut self, alloc::vec::Vec<alloc::vec::Vec<oso_core::kill::Piece>>)
 pub fn oso_core::editor::Editor::forget_kills(&mut self)
@@ -10614,6 +10618,18 @@ pub fn oso_core::minibuffer::PromptLayout::eq(&self, &oso_core::minibuffer::Prom
 impl core::fmt::Debug for oso_core::minibuffer::PromptLayout
 pub fn oso_core::minibuffer::PromptLayout::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_core::minibuffer::PromptLayout
+pub struct oso_core::minibuffer::RecordedAnswer
+pub oso_core::minibuffer::RecordedAnswer::history: alloc::string::String
+pub oso_core::minibuffer::RecordedAnswer::listed: bool
+pub oso_core::minibuffer::RecordedAnswer::text: alloc::string::String
+impl core::clone::Clone for oso_core::minibuffer::RecordedAnswer
+pub fn oso_core::minibuffer::RecordedAnswer::clone(&self) -> oso_core::minibuffer::RecordedAnswer
+impl core::cmp::Eq for oso_core::minibuffer::RecordedAnswer
+impl core::cmp::PartialEq for oso_core::minibuffer::RecordedAnswer
+pub fn oso_core::minibuffer::RecordedAnswer::eq(&self, &oso_core::minibuffer::RecordedAnswer) -> bool
+impl core::fmt::Debug for oso_core::minibuffer::RecordedAnswer
+pub fn oso_core::minibuffer::RecordedAnswer::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::minibuffer::RecordedAnswer
 pub struct oso_core::minibuffer::Third
 pub oso_core::minibuffer::Third::command: &'static str
 pub oso_core::minibuffer::Third::verb: &'static str

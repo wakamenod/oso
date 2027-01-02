@@ -5,7 +5,8 @@
 //! - A stamp is in milliseconds since the epoch, but always later than every one this instance
 //!   knows, whatever the clock does meanwhile, so that two choices are never at once here.
 //! - What was chosen up to the last clear is not in it, whichever instance chose it.
-//! - A choice is in it once, by its group, text and stamp; at most as many a group, and as many
+//! - A choice is in it once, by its group, text and stamp, or where its store keeps no repeats
+//!   by its group and text, at its latest stamp; at most as many a group, and as many
 //!   groups, as its store's bounds say, those chosen in most recently.
 
 use std::cmp::Reverse;
@@ -15,6 +16,11 @@ use super::Entry;
 
 /// The latest stamp there may be: the end of the year 9999. A file's later one is corrupt.
 pub(in crate::app) const MAX_STAMP: u64 = 253_402_300_799_999;
+
+/// What tells `entry` from another of its group and text: its stamp, where repeats stay.
+fn stamp_of<E: Entry>(entry: &E) -> u64 {
+    if E::STORE.repeats { entry.at() } else { 0 }
+}
 
 /// The choices, the newest first.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -91,7 +97,8 @@ impl<E: Entry> History<E> {
         // Stable: of two at once, the one first here stays first.
         self.entries.sort_by_key(|entry| Reverse(entry.at()));
         let mut seen = HashSet::new();
-        self.entries.retain(|entry| seen.insert(entry.clone()));
+        (self.entries)
+            .retain(|entry| seen.insert(E::new(entry.group(), entry.text(), stamp_of(entry))));
         // Groups in the order they were last chosen in, each with its count so far.
         let (length, most) = E::STORE.bounds;
         let mut groups: Vec<(Box<str>, usize)> = Vec::new();

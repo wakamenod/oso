@@ -84,6 +84,8 @@ mod ime;
 mod indent;
 mod inlay_hints;
 mod inline_images;
+#[cfg(unix)]
+mod input_history;
 mod isearch;
 #[cfg(unix)]
 mod java;

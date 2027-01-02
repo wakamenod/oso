@@ -163,6 +163,8 @@ impl App {
         self.sync_prompt_history();
         // What the person chose from the completion popup (ADR 0295).
         self.sync_completion_history();
+        // And what they answered at the prompts (ADR 0395).
+        self.sync_input_history();
         // At once, not at the next wait: a buffer that turned secret gets no slice after this.
         self.drop_syntax();
         // After what may have changed the layout: the resize pointer's areas (ADR 0298).
@@ -199,6 +201,8 @@ impl App {
             UserEvent::DictationForgot(forgot) => self.dictation_forgot(forgot),
             UserEvent::PromptHistory(event) => self.prompt_history_event(event),
             UserEvent::CompletionHistory(event) => self.completion_history_event(event),
+            UserEvent::InputHistory(event) => self.input_history_event(event),
+            UserEvent::InputPlace(id, there) => self.input_place_looked(id, there),
             UserEvent::TranscriptVisit(done) => self.transcript_visit_done(done),
             UserEvent::SomebodyThere(there) => self.sound_answered(there),
             UserEvent::SoundEnded { tried, played } => self.sound_ended(tried, played),

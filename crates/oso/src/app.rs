@@ -52,6 +52,7 @@ mod ime;
 mod indent_reads;
 mod inline_images;
 mod input;
+mod input_history;
 mod jejeje;
 mod jumps;
 mod key_list;
@@ -224,6 +225,8 @@ pub struct App {
     recent: recent_files::RecentFiles,
     /// The items the person chose from the completion popup, and their thread (ADR 0295).
     chosen: completion_history::Chosen,
+    /// The prompts' histories that are kept (ADR 0395).
+    answers: input_history::Answers,
     /// The renderer's themes, each a name and what it is, the default first: made once, as
     /// making them resolves every theme's colours.
     themes: Vec<(&'static str, &'static str)>,
@@ -400,6 +403,7 @@ impl App {
             org_outlines: None,
             recent: recent_files::RecentFiles::start(theme_directory.clone()),
             chosen: completion_history::Chosen::default(),
+            answers: input_history::Answers::default(),
             waker,
             loads: Vec::new(),
             disk,

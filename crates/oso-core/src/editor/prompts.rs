@@ -20,6 +20,7 @@ use crate::window::Window;
 mod default;
 mod growing;
 mod keyed;
+mod recorded;
 mod third;
 mod waiting;
 pub(super) use waiting::Waiting;
@@ -239,7 +240,7 @@ impl Editor {
         } else {
             None
         };
-        self.note_run_row(selected.is_some() || self.default_taken().is_some());
+        self.note_answer_listed(selected.is_some());
         if let Some(date) = self.date_answer() {
             return date.and_then(|date| self.give_answer_recording(date.to_string(), None));
         }
@@ -322,7 +323,7 @@ impl Editor {
             // An empty name is no history, as `C-.`'s rows are the buffer's text (ADR 0088).
             && !name.is_empty()
         {
-            self.histories.record(name, recorded);
+            self.histories.answer(name, recorded, prompt.listed);
         }
         self.outcome = Some(Outcome::Answered {
             prompt: id,
@@ -357,18 +358,6 @@ impl Editor {
     /// How the last prompt to end ended, once, for the dispatcher.
     pub fn take_prompt_outcome(&mut self) -> Option<Outcome> {
         self.outcome.take()
-    }
-
-    /// Each history's name and answers, the newest first, which a restart carries to the
-    /// instance that replaces this one (ADR 0090).
-    pub fn histories(&self) -> impl Iterator<Item = (&str, impl Iterator<Item = &str>)> {
-        self.histories.all()
-    }
-
-    /// Puts answers another instance's history `name` held behind what this one holds, the
-    /// newest first, leaving out what a history would not keep (ADR 0090).
-    pub fn carry_history(&mut self, name: &str, newest_first: impl IntoIterator<Item = String>) {
-        self.histories.extend_older(name, newest_first);
     }
 
     /// Puts the answer `older` steps from where the innermost prompt's history walk is in

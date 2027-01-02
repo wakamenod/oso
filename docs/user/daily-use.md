@@ -3967,6 +3967,22 @@ whose name may hold secrets, such as `.env`, `prod.tfvars` or anything under `~/
 file's text. A file you choose that is gone leaves the list. An agent cannot read the list.
 To empty it, delete `recent-files` in the state directory below.
 
+## What you answered before
+
+Each prompt remembers what you answered: `M-p` brings back the answer before, `M-n` goes forward again, and in most lists what you
+chose last comes first. This stays over a quit for:
+
+- **commands and things you choose from a list:** `M-x`, `C-x b`, themes, fonts, git branches, sessions, spaces, devices and the like.
+  What you type that is not in the list, such as a new branch's name, is not kept. The words you type at `C-h a` are.
+- **places of files:** `C-x C-f`, `C-x p f`, `C-c p p` and the other prompts that read a path. A path is kept if something is there 2
+  seconds later or when you quit, and never one whose name may hold secrets, such as `.env`.
+
+What you search for, the commands you run with `M-!` or a build, and text you write at a prompt are remembered only until you quit. The
+kept ones are in `input/input-history` in the state directory below, in clear text, and only you can read the file. Agents cannot open it
+through oso.
+
+`M-x input-history-clear` empties them all, also those that oso keeps only until you quit.
+
 ## Indenting Org files as you read them
 
 `M-x org-indent-mode` draws an Org buffer's lines indented under their heading, 2 cells for
@@ -4444,7 +4460,7 @@ calendar, and `a` does not lend it.
 - Trusted projects: `trusted-projects`, next to `config.toml`. oso writes it when you trust or
   untrust a project.
 - State that oso keeps by itself (emergency copies, the theme chosen last, the sessions to bring
-  back, the recent files):
+  back, the recent files, what you answered at prompts):
   `~/Library/Application Support/oso` on macOS, `$XDG_STATE_HOME/oso` or `~/.local/state/oso` on
   Linux.
 - The web pages kept over a quit: `browser/pages` in that state directory, readable by you only.

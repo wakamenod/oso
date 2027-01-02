@@ -594,6 +594,18 @@ features beyond the browser (T11).
   changes or saves it, as a planted history would steer which item `RET` puts in; the log and
   messages carry no label. `completion-history-clear` (`Reach::Person`) takes it out of oso's
   memory and file, also what another instance would write back.
+- The answers of some prompts ([ADR 0395](adr/0395-input-histories-kept-over-a-quit.md)) are kept
+  with when, in `input/input-history` in oso's state directory, private (`0600`), in clear text:
+  names of commands, things chosen from a list, and the paths of files, projects and
+  directories. One list says which prompts (`app/input_history/kept.rs`); every other is in memory
+  only, searches, commands that run, expressions and written text among them. Text typed past a
+  list is not kept. A path is kept only if no name on it may hold secrets and something is there,
+  so a password typed at `C-x C-f` by mistake is not, unless a file has that name. Never recorded:
+  an answer around a buffer that may hold secrets, or one a secret was yanked into. The file is
+  read and replaced as the completion history's is, at most 1 MiB. The agent channel never opens,
+  changes or saves it, as a planted name would stand first at `M-x`; a name that is no command
+  runs nothing. The log and messages carry no answer. `input-history-clear` (`Reach::Person`) empties
+  every prompt's history in memory, and the file, also of what another instance would write back.
 - The device and the extra arguments of each Flutter package
   ([ADR 0343](adr/0343-dart-and-flutter.md)) are kept in `flutter/projects` in oso's state
   directory, private (`0600`), in clear text, with the paths of the repository and the package. It

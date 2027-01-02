@@ -49,6 +49,7 @@ impl stamped::Entry for Entry {
         thread: "oso-completion-history",
         version: 1,
         keys: ("mode", "label"),
+        repeats: true,
         bounds: (COMPLETION_HISTORY_LENGTH, COMPLETION_HISTORY_MODES),
         max_bytes: MAX_BYTES,
     };
