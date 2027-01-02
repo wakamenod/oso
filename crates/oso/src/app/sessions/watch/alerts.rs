@@ -117,7 +117,9 @@ impl App {
         let watched = self.watched_session() == Some(key);
         let shown = self.session_shown(key);
         let now = Instant::now();
-        let told = watched || self.native_in_view(key);
+        // Nor is the end of a turn told beside what the session itself told of it (ADR 0393).
+        let ended = matches!(state, State::Done | State::ReadyForReview);
+        let told = watched || self.native_in_view(key) || (ended && self.notice_unseen(key));
         self.watch
             .attention
             .changed(key, &name, state, shown, told, now);

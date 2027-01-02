@@ -72,6 +72,7 @@ mod lacking;
 mod markdown;
 mod mode;
 mod note;
+mod notice;
 mod opencode;
 mod past;
 mod permissions;
@@ -202,9 +203,9 @@ struct Native {
     buffer: BufferId,
     rows: Rows,
     placed: Placed,
-    /// What stands after its rows: the messages being sent, the queue's, and the block of the
-    /// call that waits (ADR 0182).
+    /// What stands after its rows (ADR 0182), and what it told the person, which is part of it (ADR 0393).
     tail: Tail,
+    notice: Option<notice::Shown>,
     /// Of which messages being sent it is.
     sending: sending::Drawn,
     /// Its rows that a window's width changes, and the width each was drawn for last.
@@ -233,8 +234,7 @@ struct Native {
     spoke: bool,
     /// Where its process is, as its modeline says it.
     state: NativeState,
-    /// Its request's line,
-    /// `*request: NAME*`, once a call or a question did (ADR 0182), and its questions' float's
+    /// Its request's line, `*request: NAME*`, once a call or a question did (ADR 0182), and its questions' float's
     /// buffer, `*questions: NAME*`, once the person went to a call's questions (ADR 0310).
     line: Option<BufferId>,
     questions: Option<BufferId>,
@@ -560,7 +560,7 @@ impl App {
         }
         let noted = noted || was_under_way != under_way(native);
         let changed = draw(&mut self.editor, native, changes) || changed;
-        let changed = self.draw_compacting(key) || changed;
+        let changed = self.draw_after_rows(key) || changed;
         self.keep_in_host_if_turned(key, was_busy);
         // A turn that ended lets the queue's first go, after the event (`send_waiting_queues`).
         for target in targets {

@@ -326,6 +326,9 @@ pub oso_render::Face::SyntaxMarkup
 pub oso_render::Face::SyntaxProperty
 pub oso_render::Face::SyntaxString
 pub oso_render::Face::SyntaxType
+pub oso_render::Face::Tell
+pub oso_render::Face::TellFailed
+pub oso_render::Face::TellTitle
 pub oso_render::Face::TerminalColor0
 pub oso_render::Face::TerminalColor1
 pub oso_render::Face::TerminalColor10

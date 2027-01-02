@@ -84,6 +84,7 @@ pub(in crate::theme) fn oxocarbon(name: Name) -> Color {
         BgFlash => rgb(0x514268),
         BgProvisional => rgb(0x1e3d3d),
         BgAsk => rgb(0x2b1f24),
+        BgTell => rgb(0x272c37),
         FgLineNumber => rgb(0x8c8c8c),
         FgWrapMark => rgb(0x6bb3b2),
         FgMode => rgb(0xe1e1e1),

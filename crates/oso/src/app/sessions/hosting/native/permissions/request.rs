@@ -30,6 +30,7 @@ mod point;
 mod read;
 mod refused;
 
+pub(in crate::app::sessions::hosting::native) use head::to_end;
 use std::time::Instant;
 
 use oso_core::buffer::{BufferId, Mode};

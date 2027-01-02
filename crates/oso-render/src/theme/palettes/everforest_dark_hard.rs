@@ -83,6 +83,7 @@ pub(in crate::theme) fn everforest_dark_hard(name: Name) -> Color {
         BgFlash => rgb(0x5e4d5b),
         BgProvisional => rgb(0x394b46),
         BgAsk => rgb(0x373b3a),
+        BgTell => rgb(0x3a4448),
         FgLineNumber => rgb(0x97a19a),
         FgWrapMark => rgb(0x82ad8d),
         FgMode => rgb(0xffffff),

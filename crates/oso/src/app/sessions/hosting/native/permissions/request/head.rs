@@ -121,7 +121,11 @@ pub(super) fn in_block(editor: &Editor, native: &Native) -> Vec<WindowId> {
 }
 
 /// Puts each of `windows`, which show `transcript`, at its end, its last row at the window's bottom.
-pub(super) fn to_end(editor: &mut Editor, transcript: BufferId, windows: &[WindowId]) {
+pub(in crate::app::sessions::hosting::native) fn to_end(
+    editor: &mut Editor,
+    transcript: BufferId,
+    windows: &[WindowId],
+) {
     let Some(end) = editor.buffer(transcript).map(|buffer| buffer.text().len()) else {
         return;
     };

@@ -2044,6 +2044,8 @@ Full details are in [`security.md`](security.md).
     `sessions::driver::claude::wire::hooks` reads what Claude Code gives it. `sessions/ran.rs` judges each caller on the
     thread that accepts and keeps each worker's record (`sessions::report::record`), which a thread a line feeds; the UI
     thread is not woken. `app/sessions/hosting/ran.rs` says which workers run.
+  - A session's `tell_person` ([ADR 0393](adr/0393-a-session-tells-the-person.md)) is judged by `sessions::tells` and carried out by `app/sessions/tools/tell.rs`;
+    `app/sessions/watch/telling.rs` keeps what nobody has seen, and `app/sessions/hosting/native/notice.rs` puts its block at the transcript's end.
   - The same server serves `<pid>-session.sock` (`channel::start_sessions`,
     `server::Policy::Sessions`) while a native session runs or starts
     ([ADR 0165](adr/0165-native-claude-sessions-the-route.md), step 2): only a native

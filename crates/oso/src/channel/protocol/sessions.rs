@@ -56,6 +56,8 @@
 //!   before a number if `before` is given (ADR 0352).
 //! - `session_message`: `{"session": "ID or name", "text": "…", "replace": false}`, one message to a worker on opencode
 //!   (ADR 0370).
+//! - `tell_person`: `{"text": "The dist is ready", "outcome": "done"}`, what the caller tells the person; `outcome` is
+//!   `done` or `failed` (ADR 0393).
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -65,12 +67,13 @@ use serde_json::{Map, Value};
 use super::{MAX_PATH, flag, only, short};
 
 mod debug;
+mod said;
 mod start;
 
 pub use start::{DRIVERS, WAKES};
 
 /// The methods of this module, as the tools that call them are named.
-pub const METHODS: [&str; 23] = [
+pub const METHODS: [&str; 24] = [
     "session_list",
     "session_state",
     "worktree_list",
@@ -94,6 +97,7 @@ pub const METHODS: [&str; 23] = [
     "session_report",
     "session_report_read",
     "session_message",
+    "tell_person",
 ];
 
 /// The longest brief a session takes, in bytes, as the person's `*Brief*` (ADR 0121).
@@ -264,6 +268,11 @@ pub enum Call {
         text: String,
         replace: bool,
     },
+    /// What the caller tells the person, and whether that is a failure (ADR 0393).
+    Tell {
+        text: String,
+        failed: bool,
+    },
 }
 
 /// How a session a tool starts runs (ADR 0121, "A start's mode, as amended").
@@ -337,13 +346,17 @@ impl Call {
             Self::Report { .. } => "session_report",
             Self::ReportRead { .. } => "session_report_read",
             Self::Message { .. } => "session_message",
+            Self::Tell { .. } => "tell_person",
         }
     }
 
     /// How long the server holds its reply.
     pub fn hold(&self) -> Hold {
         match self {
-            Self::List { .. } | Self::State { .. } | Self::SpaceStatus => Hold::Usual,
+            // It waits for no typing: the person is told while they write (ADR 0393).
+            Self::List { .. } | Self::State { .. } | Self::SpaceStatus | Self::Tell { .. } => {
+                Hold::Usual
+            }
             // Each may wait for the person to stop typing, and is dropped if its client goes meanwhile.
             // `space_close` waits at most for a short look at Claude Code's registry too (ADR 0219).
             Self::DraftSet { .. }
@@ -441,11 +454,12 @@ pub fn parse(method: &str, params: &Map<String, Value>) -> Option<Result<Call, S
             .and_then(|()| text(params, method, "space", MAX_SPACE_LABEL))
             .map(|space| Call::SpaceFinish { space }),
         "session_wake" => start::parse_wake(params),
-        "session_message" => parse_message(params),
+        "session_message" => said::parse_message(params),
+        "tell_person" => said::parse_tell(params),
         "session_report" => Ok(Call::Report {
             fields: params.clone(),
         }),
-        "session_report_read" => parse_report_read(params),
+        "session_report_read" => said::parse_report_read(params),
         _ => return None,
     })
 }
@@ -460,32 +474,6 @@ fn parse_list(params: &Map<String, Value>) -> Result<Call, String> {
             .ok_or("session_list's \"offset\" must be a whole number")?,
     };
     Ok(Call::List { offset })
-}
-
-fn parse_message(params: &Map<String, Value>) -> Result<Call, String> {
-    let method = "session_message";
-    only(params, method, &["session", "text", "replace"])?;
-    Ok(Call::Message {
-        session: text(params, method, "session", MAX_NAME)?,
-        // Its length and its characters are the sessions' rules to refuse, which say what to do instead.
-        text: (params.get("text").and_then(Value::as_str))
-            .ok_or("session_message needs \"text\"")?
-            .to_owned(),
-        replace: flag(params, method, "replace")?,
-    })
-}
-
-fn parse_report_read(params: &Map<String, Value>) -> Result<Call, String> {
-    let method = "session_report_read";
-    only(params, method, &["session", "before"])?;
-    let before = match params.get("before") {
-        None | Some(Value::Null) => None,
-        Some(before) => Some(before.as_u64().ok_or("\"before\" is a command's number")?),
-    };
-    Ok(Call::ReportRead {
-        session: text(params, method, "session", MAX_NAME)?,
-        before,
-    })
 }
 
 fn parse_answer(params: &Map<String, Value>) -> Result<Call, String> {
@@ -647,12 +635,35 @@ mod tests {
                 "session_message",
                 json!({ "session": "api", "text": "Fix it" }),
             ),
+            call(
+                "tell_person",
+                json!({ "text": "The dist is ready", "outcome": "done" }),
+            ),
         ];
         assert_eq!(calls.len(), METHODS.len());
         for (call, method) in calls.into_iter().zip(METHODS) {
             assert_eq!(call.unwrap().name(), method);
         }
         assert!(parse("state", &Map::new()).is_none());
+    }
+
+    #[test]
+    fn what_a_session_tells_says_how_it_ended_and_nothing_else() {
+        let of = |value| call("tell_person", value);
+        for (outcome, failed) in [("done", false), ("failed", true)] {
+            let told = of(json!({ "text": "The dist", "outcome": outcome })).unwrap();
+            assert!(matches!(told, Call::Tell { failed: said, .. } if said == failed));
+            assert_eq!(told.hold(), Hold::Usual);
+        }
+        for refused in [
+            json!({ "text": "The dist" }),
+            json!({ "text": "The dist", "outcome": "asks" }),
+            json!({ "outcome": "done" }),
+            json!({ "text": 3, "outcome": "done" }),
+            json!({ "text": "The dist", "outcome": "done", "key": "y" }),
+        ] {
+            assert!(of(refused.clone()).is_err(), "{refused}");
+        }
     }
 
     /// A space is named by the name the person sees, up to its 100 bytes, or by its slug, and

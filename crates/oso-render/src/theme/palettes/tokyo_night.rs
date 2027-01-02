@@ -104,7 +104,7 @@ pub(in crate::theme) fn tokyo_night(name: Name) -> Color {
         FgRemoved => rgb(0xfa7991),
         BgRemoved => rgb(0x3d2533),
         BgRefineRemoved => rgb(0x6c3d4c),
-        BgHeader => rgb(0x252a3d),
+        BgHeader | BgTell => rgb(0x252a3d),
         FgCommentPerson => rgb(0x79a1f6),
         FgCommentAgent => rgb(0xbd9cf9),
         BgCard => rgb(0x272538),

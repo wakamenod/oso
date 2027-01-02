@@ -461,6 +461,7 @@ fn laid<'a>(
         // The hairline keeps a blank from each group, as any header's.
         hairline: (between >= 3).then(|| (left + 1, between - 2)),
         chip: row.chip.ground(left + between),
+        chip_face: row.chip.ground_face(),
         // A done word over a page shows as a toast (ADR 0301, as amended).
         says_done: false,
     }

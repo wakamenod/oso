@@ -106,6 +106,8 @@ fn the_tools_and_their_reach() {
             ("session_report", Reach::Change, Asks::No, true, false),
             // Words to a worker on opencode, never consent: no question (ADR 0370, section 4).
             ("session_message", Reach::Change, Asks::No, true, false),
+            // Words to the person, limited by the hour: no question (ADR 0393).
+            ("tell_person", Reach::Change, Asks::No, true, false),
         ]
     );
     let destructive: Vec<_> = TOOLS

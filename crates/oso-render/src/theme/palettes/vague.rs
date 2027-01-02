@@ -90,6 +90,7 @@ pub(in crate::theme) fn vague(name: Name) -> Color {
         BgFlash => rgb(0x4a4a57),
         BgProvisional => rgb(0x343a3a),
         BgAsk => rgb(0x28231e),
+        BgTell => rgb(0x262933),
         FgWrapMark => rgb(0x6ebacd),
         FgMode => rgb(0xd2d2d2),
         FgModeInactive => rgb(0x828295),

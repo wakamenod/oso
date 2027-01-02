@@ -91,6 +91,8 @@ impl App {
                     self.go_to_own_request(key);
                 }
             }
+            // Then to what a session told them, which waits for no answer (ADR 0393).
+            None if !sessions_only && self.go_to_notice(here) => {}
             None => self.say_none_to_go_to(sessions_only, quiet),
         }
         self.request_redraw();

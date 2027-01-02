@@ -5,7 +5,7 @@
 //!
 //! Must not depend on: key presses or commands; a frame only reads the editor's state.
 
-use oso_core::editor::{Editor, ServerFace, Status};
+use oso_core::editor::{Editor, ServerFace, SignKind, Status, WaitSign};
 use oso_core::window::WindowId;
 use oso_render::{Face, MarkedLines, PaneContent, Span};
 
@@ -16,6 +16,16 @@ pub(in crate::app::draw) fn agent_face(status: &Status) -> Face {
     match () {
         () if status.agent_connected => Face::Warning,
         () => Face::Prompt,
+    }
+}
+
+/// The face of the sign in a modeline, which has no ground: what waits in the alert's amber, what was told in a
+/// done session's blue, or a failed one's red (ADR 0393).
+fn sign_face(sign: &WaitSign) -> Face {
+    match sign.kind() {
+        SignKind::Waits => Face::SessionAlert,
+        SignKind::Told { failed: false } => Face::SessionDone,
+        SignKind::Told { failed: true } => Face::SessionFailed,
     }
 }
 
@@ -61,8 +71,8 @@ pub(super) fn modeline_spans<'a>(
         Face::Prompt
     };
     [
-        span(status.sign.mark_drawn(), Face::SessionAlert),
-        span(status.sign.text(), Face::SessionAlert),
+        span(status.sign.mark_drawn(), sign_face(&status.sign)),
+        span(status.sign.text(), sign_face(&status.sign)),
         span(status.agent, agent),
         span(status.dictation, dictation),
         span(&status.sessions[..], Face::SessionDone),

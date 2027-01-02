@@ -44,13 +44,14 @@ pub(super) fn compacting_event(native: &mut Native, event: &Event) -> bool {
 }
 
 impl App {
-    /// Puts native session `key`'s compaction line as it is now, after the note of one that
-    /// failed, if one did. Whether its buffer changed.
-    pub(super) fn draw_compacting(&mut self, key: SessionKey) -> bool {
+    /// After rows of native session `key` came: puts its compaction line as it is now, after the note of one
+    /// that failed, if one did, and its notice. Whether its buffer changed.
+    pub(super) fn draw_after_rows(&mut self, key: SessionKey) -> bool {
         let Some(native) = self.hosting.natives.map.get_mut(&key) else {
             return false;
         };
-        after_events(&mut self.editor, native, Instant::now())
+        let notice = super::notice::after_rows(&mut self.editor, native);
+        after_events(&mut self.editor, native, Instant::now()) || notice
     }
 
     /// Native session `key`'s process ended: a compaction under way is over, and its line goes.

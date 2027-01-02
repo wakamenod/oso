@@ -102,7 +102,9 @@ impl<T> Holding<T> {
 /// Whether `tool` may change something with no question of oso's, which the person's typing holds: it waits
 /// that out. An archive of a stopped session asks nothing either (ADR 0179).
 fn waits_for_typing(tool: &Tool) -> bool {
-    matches!((tool.reach, tool.asks), (Reach::Change, Asks::No)) || tool.name == "session_archive"
+    // What tells the person something takes nothing from them (ADR 0393).
+    (matches!((tool.reach, tool.asks), (Reach::Change, Asks::No)) && tool.name != "tell_person")
+        || tool.name == "session_archive"
 }
 
 impl App {

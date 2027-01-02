@@ -57,8 +57,9 @@ impl Editor {
 
     /// Says how what the person started a while ago ended, as [`Editor::notice`] does, but in the
     /// echo area alone and withheld from the control socket and the agent channel, as
-    /// [`Editor::echo_withheld_text`] is: the end of a run (ADR 0361), the exception to [`Editor::notice`]'s second
-    /// rule. Nothing else may be said so.
+    /// [`Editor::echo_withheld_text`] is: the end of a run (ADR 0361), and what a session tells the person (ADR
+    /// 0393), the exceptions to [`Editor::notice`]'s second rule: a header keeps both in view. Nothing else may be
+    /// said so.
     pub fn notice_withheld_text(&mut self, text: impl Into<String>) {
         self.echo_alone(text.into(), true, Said::Notice);
     }

@@ -66,6 +66,7 @@ pub(in crate::theme) fn amber(name: Name) -> Color {
         BgFlash => rgb(0x4d3e50),
         BgProvisional => rgb(0x212f28),
         BgAsk => rgb(0x201b0e),
+        BgTell => rgb(0x1f2224),
         FgWrapMark => rgb(0x86af98),
         FgModeInactive | FgMark => rgb(0xafa286),
         BgModeInactive => rgb(0x16140f),

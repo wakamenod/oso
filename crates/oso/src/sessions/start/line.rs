@@ -67,6 +67,7 @@ pub(super) fn launch_of(
             tells: matches!(&order.runs, Runs::Terminal(terminal) if terminal.tells)
                 .then(std::process::id),
             reports: order.reports,
+            tells_person: order.runs.native(),
             devices: cfg!(target_os = "macos"),
             remote_control: order.runs.remote_control(),
             thought_summaries: order.runs.native(),

@@ -42,7 +42,8 @@
   Amended by 0121 (2026-12-25): a question that waits out of sight is told again, by "A wait is told until it is
   answered, as amended".
   Amended 2026-12-25 (the author's choice, from pictures): one chip in the header says who waits, in "A chip says what
-  waits, as amended", below, and blinks as `⚠ Agent asks` did
+  waits, as amended", below, and blinks as `⚠ Agent asks` did. Amended by [0393](0393-a-session-tells-the-person.md), 2027-01-02: `C-c C-j`
+  goes to what a session told the person, once nothing waits for an answer
 - Date: 2026-12-13
 
 ## Context

@@ -16,7 +16,8 @@
   as amended"; and what a prefix key is for, after the keys, in "The keys tell says what the prefix is
   for, as amended"; and a message's toast is larger, and an error's mark is a circle with "!", in "A larger toast, and a
   sign for an error, as amended"; and it is at most 420 points wide with the rows its text needs, in "A narrower toast with
-  all its rows, as amended"
+  all its rows, as amended". Amended by [0393](0393-a-session-tells-the-person.md), 2027-01-02: what a session tells the person is a
+  notice too, also of a failure, as the header keeps it
 - Date: 2026-12-13
 
 ## Context

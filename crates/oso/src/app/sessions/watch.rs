@@ -23,6 +23,7 @@ pub(super) mod sending;
 mod shared;
 mod sign;
 mod switching;
+mod telling;
 mod unanswered;
 mod view;
 mod waiting;
@@ -71,6 +72,7 @@ pub(in crate::app) struct Watch {
     /// The blink of the sign of what waits (ADR 0315, as amended).
     sign_blink: SignBlink,
     waits: waiting::Waits,
+    telling: telling::Telling,
     /// What waits for the person, and when they are told of it.
     unanswered: Unanswered<waiting::To>,
     /// The sound for what waits (ADR 0358).
@@ -242,7 +244,8 @@ impl App {
             self.poll_externals();
         }
         let entries = self.session_entries(now);
-        let marks = marks(&entries, self.watch.attention.dark(now));
+        let mut marks = marks(&entries, self.watch.attention.dark(now));
+        marks.told = self.told_beside_a_question();
         #[cfg(feature = "dev")]
         {
             self.watch.needs_input = count(&entries, State::needs_input);
@@ -574,6 +577,7 @@ fn marks(entries: &[Entry], dark: bool) -> SessionMarks {
     SessionMarks {
         done: count(entries, unseen_end),
         dark,
+        ..SessionMarks::default()
     }
 }
 

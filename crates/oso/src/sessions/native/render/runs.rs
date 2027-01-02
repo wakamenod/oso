@@ -45,6 +45,9 @@ impl Face {
             Self::RequestTitle => Highlight::RequestTitle,
             Self::RequestKey => Highlight::RequestKey,
             Self::RequestBody => Highlight::RequestBody,
+            Self::TellTitle => Highlight::TellTitle,
+            Self::TellFailed => Highlight::TellFailed,
+            Self::TellBody => Highlight::TellBody,
         }
     }
 }

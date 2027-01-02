@@ -78,6 +78,7 @@ pub(in crate::theme) fn alucard(name: Name) -> Color {
         BgFlash => rgb(0xddc7f7),
         BgProvisional => rgb(0xd9e5de),
         BgAsk => rgb(0xf7f1dd),
+        BgTell => rgb(0xe7e0e3),
         FgWrapMark => rgb(0x2e6877),
         FgModeInactive | SynComment => COMMENT,
         BgModeInactive => rgb(0xf7f4e4),

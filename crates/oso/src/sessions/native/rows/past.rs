@@ -36,6 +36,16 @@ impl Rows {
         })
     }
 
+    /// Whether the person wrote a message among these rows, which lets a worker of an agent's tell them something (ADR
+    /// 0393). A brief is none, nor one that lost its starter's name, as a transcript does not say whose it is and a row
+    /// then takes it for a prompt; nor are oso's wake and another agent's message, which are rows of their own.
+    pub fn person_wrote(&self) -> bool {
+        (self.rows.iter().rev()).any(|row| match &row.kind {
+            Kind::Prompt(text) => brief::form(text.trim_start()).is_none(),
+            _ => false,
+        })
+    }
+
     /// The ids of the session's own newest messages, the newest first: those its transcript's
     /// later turns follow on (step 5).
     pub fn kept_ids(&self) -> Vec<String> {

@@ -236,7 +236,10 @@ fn only_oso_is_in_its_faces(row: &Row, rendered: &Rendered) -> bool {
         | Face::KeyChip
         | Face::RequestTitle
         | Face::RequestKey
-        | Face::RequestBody => false,
+        | Face::RequestBody
+        | Face::TellTitle
+        | Face::TellFailed
+        | Face::TellBody => false,
     })
 }
 

@@ -44,6 +44,7 @@ pub(in crate::app) use answer::RequestWaits;
 pub(super) use answer::Writing;
 use oso_core::buffer::BufferId;
 use oso_platform::control::Peer;
+pub(super) use request::to_end;
 use serde_json::Value;
 use stdio::Gone;
 pub(super) use stdio::{Asking, split};

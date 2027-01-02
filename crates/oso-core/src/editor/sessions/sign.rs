@@ -1,5 +1,5 @@
 //! The sign of what waits for the person (ADR 0121, ADR 0315, as amended): who waits, for what, how many
-//! more do, and the key that goes there. The host says who; every row that shows the sign says the same.
+//! more do, and the key that goes there; or, with nothing waiting, who told them something (ADR 0393). The host says who; every row that shows the sign says the same.
 //!
 //! Must not depend on: how a row lays it out or drops parts of it.
 
@@ -13,12 +13,23 @@ const NAME_CELLS: usize = 24;
 /// The key that goes to what waits.
 const KEY: &str = "C-c C-j";
 
-/// What waits for the person, or nothing.
+/// What a sign is of, which its mark and its colours say.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SignKind {
+    /// Something waits for an answer.
+    #[default]
+    Waits,
+    /// A session told the person something, and waits for no answer: `failed` if that something did.
+    Told { failed: bool },
+}
+
+/// What waits for the person or was told them, or nothing.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct WaitSign {
     name: String,
     word: &'static str,
     count: usize,
+    kind: SignKind,
     more: String,
     total: String,
     text: String,
@@ -48,10 +59,29 @@ impl WaitSign {
             name,
             word,
             count,
+            kind: SignKind::Waits,
             more,
             total: count.to_string(),
             dark: false,
         }
+    }
+
+    /// The sign that `count` sessions told the person something they have not seen, the next to go to
+    /// `name`, whose thing failed if `failed`.
+    pub fn told(name: &str, failed: bool, count: usize) -> Self {
+        let word = if failed { "failed" } else { "tells you" };
+        let sign = Self::new(name, word, count);
+        match sign.is_empty() {
+            true => sign,
+            false => Self {
+                kind: SignKind::Told { failed },
+                ..sign
+            },
+        }
+    }
+
+    pub fn kind(&self) -> SignKind {
+        self.kind
     }
 
     /// The same, its mark blinked off if `dark`.
@@ -99,7 +129,12 @@ impl WaitSign {
 
     /// Its mark, with the blank after it.
     pub fn mark(&self) -> &'static str {
-        if self.is_empty() { "" } else { "⚠ " }
+        match self.kind {
+            _ if self.is_empty() => "",
+            SignKind::Waits => "⚠ ",
+            SignKind::Told { failed: false } => "✓ ",
+            SignKind::Told { failed: true } => "✗ ",
+        }
     }
 
     /// The mark as it is drawn: blanks as wide while it blinks off, so nothing after it moves.
@@ -128,7 +163,7 @@ impl Editor {
 
 #[cfg(test)]
 mod tests {
-    use super::WaitSign;
+    use super::{SignKind, WaitSign};
     use crate::minibuffer::cells_of;
 
     #[test]
@@ -141,6 +176,18 @@ mod tests {
         assert_eq!(three.total(), "3");
         let none = WaitSign::new("", "", 0).blinked(true);
         assert_eq!((whole(&none).as_str(), none), ("", WaitSign::default()));
+    }
+
+    /// Another mark and another word than what waits has, so that no colour is needed to tell them apart.
+    #[test]
+    fn what_was_told_has_a_mark_and_a_word_of_its_own() {
+        let whole = |sign: &WaitSign| format!("{}{}", sign.mark(), sign.text());
+        let done = WaitSign::told("make-dist", false, 1);
+        assert_eq!(whole(&done), "✓ make-dist tells you · C-c C-j  ");
+        assert_eq!(done.kind(), SignKind::Told { failed: false });
+        let failed = WaitSign::told("make-dist", true, 3);
+        assert_eq!(whole(&failed), "✗ make-dist failed · +2 · C-c C-j  ");
+        assert_eq!(WaitSign::told("make-dist", true, 0), WaitSign::default());
     }
 
     #[test]

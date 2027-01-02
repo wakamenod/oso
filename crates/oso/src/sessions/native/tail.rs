@@ -1,6 +1,6 @@
 //! What stands after a native session's rows in its transcript, at its end (ADR 0182, "The
-//! block"): the messages being sent (ADR 0165), the person's shell commands (ADR 0374), a compaction under way, the queue's rows, then the block of the request that waits for the person, each part
-//! with runs of its own. What draws, counts, colours or finds what stands there goes through
+//! block"): the messages being sent (ADR 0165), the person's shell commands (ADR 0374), a compaction under way, the queue's rows, what the session told the person (ADR 0393), then the block of the request that waits for
+//! them, each part with runs of its own. What draws, counts, colours or finds what stands there goes through
 //! here.
 //!
 //! Must not depend on: the editor or the UI; the host puts the text where this says.
@@ -27,6 +27,8 @@ pub enum Part {
     Working,
     /// The rows of the messages that wait (ADR 0165, step 2).
     Queue,
+    /// The block of what the session told the person (ADR 0393).
+    Notice,
     /// The title of the block of the request that waits for the person, after the row that
     /// stands between it and what is above: drawn again for the window's width and the count.
     Title,
@@ -35,11 +37,12 @@ pub enum Part {
 }
 
 impl Part {
-    const ALL: [Self; 6] = [
+    const ALL: [Self; 7] = [
         Self::Sending,
         Self::Shell,
         Self::Working,
         Self::Queue,
+        Self::Notice,
         Self::Title,
         Self::Body,
     ];
@@ -121,11 +124,12 @@ mod tests {
     }
 
     /// The parts, each with a highlight of its own.
-    const PARTS: [(Part, Highlight); 6] = [
+    const PARTS: [(Part, Highlight); 7] = [
         (Part::Sending, Highlight::SessionPrompt),
         (Part::Shell, Highlight::SessionIconShell),
         (Part::Working, Highlight::SessionWorking),
         (Part::Queue, Highlight::SessionQuiet),
+        (Part::Notice, Highlight::TellBody),
         (Part::Title, Highlight::RequestTitle),
         (Part::Body, Highlight::KeyChip),
     ];
@@ -148,14 +152,14 @@ mod tests {
             let (part, highlight) = PARTS[part];
             tail.put(part, text.to_owned(), runs(text, highlight))
         };
-        assert_eq!(put(&mut tail, 5, "  ls\n"), Some(0..0));
-        assert_eq!(put(&mut tail, 4, "\n⚠ asks\n"), Some(0..0));
+        assert_eq!(put(&mut tail, 6, "  ls\n"), Some(0..0));
+        assert_eq!(put(&mut tail, 5, "\n⚠ asks\n"), Some(0..0));
         assert_eq!(put(&mut tail, 3, "Queued (1)\n"), Some(0..0));
         assert_eq!(put(&mut tail, 3, "Queued (1)\n"), None);
         assert_eq!(put(&mut tail, 0, "…  a\n"), Some(0..0));
         assert_eq!(put(&mut tail, 2, "… 3s\n"), Some(7..7));
         let places = PARTS.map(|(part, _)| tail.place(part));
-        assert_eq!(places, [0..7, 7..7, 7..14, 14..25, 25..35, 35..40]);
+        assert_eq!(places, [0..7, 7..7, 7..14, 14..25, 25..25, 25..35, 35..40]);
         assert_eq!(at(&tail, 13), Some((Part::Working, 6)));
         assert_eq!(at(&tail, 24), Some((Part::Queue, 10)));
         assert_eq!(at(&tail, 25), Some((Part::Title, 0)));
@@ -163,7 +167,7 @@ mod tests {
         assert_eq!((at(&tail, 40), tail.len()), (None, 40));
         let all: Vec<Run> = tail.runs().collect();
         let wanted =
-            [(7, 0), (7, 2), (11, 3), (10, 4), (5, 5)].map(|(len, at)| (len, Some(PARTS[at].1)));
+            [(7, 0), (7, 2), (11, 3), (10, 5), (5, 6)].map(|(len, at)| (len, Some(PARTS[at].1)));
         assert_eq!(all, wanted);
         // A command stands under what is sent (ADR 0374).
         assert_eq!(put(&mut tail, 1, "! ls\n"), Some(7..7));
@@ -177,6 +181,18 @@ mod tests {
         assert_eq!(at(&tail, 0), Some((Part::Title, 0)));
     }
 
+    /// What the session told the person stands between the queue and the block (ADR 0393).
+    #[test]
+    fn a_notice_stands_under_the_queue_and_above_a_request() {
+        let mut tail = Tail::default();
+        for (at, text) in [(3, "Queued (1)\n"), (5, "\n⚠ asks\n"), (4, "✓ ok\n")] {
+            let (part, highlight) = PARTS[at];
+            tail.put(part, text.to_owned(), runs(text, highlight));
+        }
+        let places = [Part::Queue, Part::Notice, Part::Title].map(|part| tail.place(part));
+        assert_eq!(places, [0..11, 11..18, 18..28]);
+    }
+
     /// A title that goes on from all it held, of a block whose first byte under it the person is at.
     #[test]
     fn a_title_that_goes_on_moves_no_place_under_it() {
@@ -184,7 +200,7 @@ mod tests {
         let id = editor.add_native_session_buffer("*claude: s*");
         editor.show(id);
         let mut tail = Tail::default();
-        for (at, text) in [(4, "\n"), (5, "\n"), (4, "\n\n")] {
+        for (at, text) in [(5, "\n"), (6, "\n"), (5, "\n\n")] {
             let (part, highlight) = PARTS[at];
             if text == "\n\n" {
                 editor.current_mut().0.selections.move_primary(1);

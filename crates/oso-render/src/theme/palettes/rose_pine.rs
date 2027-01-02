@@ -80,6 +80,7 @@ pub(in crate::theme) fn rose_pine(name: Name) -> Color {
         BgFlash => rgb(0x554968),
         BgProvisional => rgb(0x333c48),
         BgAsk => rgb(0x292227),
+        BgTell => rgb(0x2d2f3c),
         FgWrapMark => rgb(0x90bbd5),
         FgMode => rgb(0xeae9f8),
         BgModeInactive => rgb(0x22202d),

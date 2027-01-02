@@ -83,6 +83,7 @@ pub(in crate::theme) fn dracula(name: Name) -> Color {
         BgFlash => rgb(0x5c4f7a),
         BgProvisional => rgb(0x3c505e),
         BgAsk => rgb(0x353839),
+        BgTell => rgb(0x403f52),
         FgWrapMark => rgb(0x88c5e1),
         FgModeInactive => rgb(0x8f9bbe),
         BgModeInactive => rgb(0x31333e),

@@ -76,6 +76,7 @@ fn settings_need_a_utf8_path() {
         thought_summaries: true,
         reports: false,
         devices: false,
+        tells_person: false,
     };
     assert_eq!(settings(path, &parts), Err(super::SettingsError::NotUtf8));
     assert_eq!(
@@ -169,6 +170,22 @@ fn settings_install_the_hooks_that_tell_of_commands() {
     let steers = json!({ "matcher": "EnterWorktree|Bash", "hooks": [{ "type": "command",
         "command": "'/bin/oso' hook deny-worktree" }] });
     assert_eq!(hooks(true)["PreToolUse"], json!([steers, tells("Bash")]));
+}
+
+/// One tool by its whole name: no other of oso's goes unasked with it, as no rule names the server or a pattern.
+#[test]
+fn a_native_sessions_settings_allow_telling_the_person_and_no_other_tool() {
+    let parts = Parts {
+        tells_person: true,
+        ..Parts::default()
+    };
+    let text = settings(Path::new("/bin/oso"), &parts).unwrap().unwrap();
+    assert_eq!(
+        serde_json::from_str::<Value>(&text).unwrap(),
+        json!({ "permissions": { "allow": ["mcp__oso__tell_person"] } })
+    );
+    let none = settings(Path::new("/bin/oso"), &Parts::default()).unwrap();
+    assert!(!none.unwrap_or_default().contains("tell_person"));
 }
 
 /// The tools named whole, and nothing else is allowed: an act on a device asks as before.

@@ -596,11 +596,11 @@ fn oso_mcp_drives_the_editor_once_the_person_lets_it_in() {
     // space_add_repo, ADR 0179's session_archive, ADR 0186's session_answer, ADR 0219's
     // space_close, ADR 0230's restart, ADR 0265's space_new, ADR 0275's space_pull_add
     // and space_finish, ADR 0302's session_wake, ADR 0352's session_report and
-    // session_report_read, and ADR 0370's session_message. Every caller is listed every tool; a call
-    // that is not its caller's is refused.
+    // session_report_read, ADR 0370's session_message and ADR 0393's tell_person. Every caller is listed every
+    // tool; a call that is not its caller's is refused.
     assert_eq!(
         responses[1]["result"]["tools"].as_array().unwrap().len(),
-        34 + 3 * usize::from(cfg!(target_os = "macos"))
+        35 + 3 * usize::from(cfg!(target_os = "macos"))
     );
     // The person typed `y` just now, so the agent waits; either way nothing ran unasked.
     let looked = &responses[2];

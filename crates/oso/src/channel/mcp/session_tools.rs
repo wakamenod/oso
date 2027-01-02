@@ -14,6 +14,7 @@ use super::tools::tool;
 
 mod message;
 mod report;
+mod tell;
 use message::message;
 use report::file as report_file;
 
@@ -65,6 +66,7 @@ pub(super) fn method(name: &str) -> Option<(&'static str, &'static [&'static str
         "session_report" => &["status", "summary", "commands", "left", "stopped"],
         "session_report_read" => &["session", "before"],
         "session_message" => &["session", "text", "replace"],
+        "tell_person" => &["text", "outcome"],
         _ => return None,
     };
     let method = METHODS.into_iter().find(|method| *method == name)?;
@@ -165,7 +167,7 @@ fn with_driver(mut properties: Value) -> Value {
 }
 
 /// The tools that act and have a function of their own, in the order they are given.
-const REST: [fn() -> Value; 13] = [
+const REST: [fn() -> Value; 14] = [
     resume,
     rename,
     add_repo,
@@ -179,6 +181,7 @@ const REST: [fn() -> Value; 13] = [
     wake,
     report_file,
     message,
+    tell::tell,
 ];
 
 /// The session tools that act.

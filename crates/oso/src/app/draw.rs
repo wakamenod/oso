@@ -1377,6 +1377,7 @@ mod tests {
         });
         editor.set_wait_sign(oso_core::editor::WaitSign::new("fix", "plan", 2));
         editor.set_session_marks(oso_core::editor::SessionMarks {
+            told: 0,
             done: 3,
             dark: false,
         });
@@ -1433,6 +1434,7 @@ mod tests {
         });
         editor.set_wait_sign(oso_core::editor::WaitSign::new("fix", "plan", 2));
         editor.set_session_marks(oso_core::editor::SessionMarks {
+            told: 0,
             done: 3,
             dark: false,
         });

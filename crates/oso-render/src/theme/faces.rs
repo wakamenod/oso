@@ -148,6 +148,10 @@ pub(super) fn faces(face: Face) -> (Name, Name) {
         Face::Request => (FgMain, BgAsk),
         // A request's (ADR 0353): on the card's background, with no band.
         Face::RequestTitle => (Warning, BgAsk),
+        // A notice (ADR 0393): a request's form, in the blue of a session that is done.
+        Face::Tell => (FgMain, BgTell),
+        Face::TellTitle => (FgInfo, BgTell),
+        Face::TellFailed => (Error, BgTell),
         // A native session's rows (ADR 0165): the person's words on a neutral band, and the bar
         // beside them in the text's colour (ADR 0327); a tool's name and a running mark in hues no
         // reply's text has; a badge on a chip of its own.

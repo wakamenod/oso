@@ -157,6 +157,7 @@ fn initializes_without_connecting_and_lists_its_tools() {
         "session_wake",
         "session_report",
         "session_message",
+        "tell_person",
     ] {
         assert_eq!(hint(plain, "readOnlyHint"), false, "{plain}");
         assert_eq!(hint(plain, "destructiveHint"), false, "{plain}");

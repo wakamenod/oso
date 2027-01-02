@@ -76,6 +76,7 @@ pub mod native_outputs;
 pub mod native_windows;
 pub mod natives;
 pub mod notice;
+pub mod notices;
 mod restore;
 pub mod reviews;
 pub mod runs;

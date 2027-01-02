@@ -85,6 +85,7 @@ pub(in crate::theme) fn kanagawa_dragon(name: Name) -> Color {
         BgFlash => rgb(0x404149),
         BgProvisional => rgb(0x303232),
         BgAsk => rgb(0x272420),
+        BgTell => rgb(0x2a2d2f),
         FgLineNumber | FgMark => rgb(0x9da39d),
         FgWrapMark => rgb(0x68ac9b),
         FgMode => rgb(0xdaddda),

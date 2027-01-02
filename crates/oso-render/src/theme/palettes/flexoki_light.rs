@@ -55,7 +55,7 @@ pub(in crate::theme) fn flexoki_light(name: Name) -> Color {
         BgEscape => rgb(0xf5e2cf),
         BgMatch => rgb(0xfee59e),
         BgCurrent => rgb(0xa6c4be),
-        BgSelected => rgb(0xdbe4e9),
+        BgSelected | BgTell => rgb(0xdbe4e9),
         FgMain | FgLineNumberCurrent | FgMode | FgFileHeader => BLACK,
         FgPrompt | Slate | FgIconOther => BASE_700,
         FgFaint | FgLineNumber | FgMark => rgb(0x6f6d69),

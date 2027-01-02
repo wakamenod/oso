@@ -167,7 +167,7 @@ pub(super) fn panes<'a>(
     }
     if let Some(chip) = header.chip {
         let ground = cells(chip);
-        let content = PaneContent::Pill(Face::Request);
+        let content = PaneContent::Pill(header.chip_face);
         list.push(Pane {
             rows: larger.map_or(PaneRows::Grid, |(larger, _)| larger.chip(region, chip)),
             ..pane(Part::Chip, ground, Layer::TILED, content)
@@ -340,6 +340,8 @@ pub(in crate::app::draw) struct Header<'a> {
     pub(super) hairline: Option<(usize, usize)>,
     /// The ground of the chip of what waits, its cells from the row's left edge.
     pub(super) chip: Option<(usize, usize)>,
+    /// The face of that ground.
+    pub(super) chip_face: Face,
     /// It shows the echo line's done word.
     pub(super) says_done: bool,
 }
@@ -458,6 +460,7 @@ pub(super) fn header<'a>(
         // The hairline keeps a blank from each group.
         hairline: (between >= 3).then(|| (left_cells + 1, between - 2)),
         chip: ground,
+        chip_face: chip.ground_face(),
         says_done: room.is_some(),
     }
 }

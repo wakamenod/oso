@@ -161,10 +161,14 @@ fn a_sessions_own_model_goes_on_each_of_its_lines_unless_a_choice_since_names_on
     }
 }
 
-/// What every session's settings allow on a Mac, where oso shows devices (ADR 0382).
-fn devices() -> Option<Value> {
-    let tools = ["mcp__oso__device_ask", "mcp__oso__device_look"];
-    cfg!(target_os = "macos").then(|| serde_json::json!({ "allow": tools }))
+/// What a native session's settings allow: to tell the person something (ADR 0393), and on a Mac, where oso
+/// shows devices, two of those tools (ADR 0382).
+fn allowed() -> Value {
+    let mut tools = vec!["mcp__oso__tell_person"];
+    if cfg!(target_os = "macos") {
+        tools.extend(["mcp__oso__device_ask", "mcp__oso__device_look"]);
+    }
+    serde_json::json!({ "allow": tools })
 }
 
 /// Every native start has Remote Control off, and its thoughts come with their summaries' text
@@ -174,13 +178,11 @@ fn every_native_start_has_remote_control_off_and_asks_for_thought_summaries() {
     for kind in kinds() {
         for gated in [false, true] {
             let said = settings(kind.clone(), native(), false, gated);
-            let mut off = serde_json::json!({
+            let off = serde_json::json!({
                 "disableRemoteControl": true,
                 "showThinkingSummaries": true,
+                "permissions": allowed(),
             });
-            if let Some(devices) = devices() {
-                off["permissions"] = devices;
-            }
             assert_eq!(said, Some(off), "{kind:?}");
         }
     }
@@ -218,7 +220,10 @@ fn no_terminal_start_has_remote_control_off() {
     for kind in kinds() {
         for handed in [None, Some(Chosen::default())] {
             let runs = || terminal(handed.clone());
-            let alone = devices().map(|devices| serde_json::json!({ "permissions": devices }));
+            // On a Mac two tools for devices (ADR 0382), and never the one that tells the person something.
+            let devices = ["mcp__oso__device_ask", "mcp__oso__device_look"];
+            let alone = cfg!(target_os = "macos")
+                .then(|| serde_json::json!({ "permissions": { "allow": devices } }));
             assert_eq!(settings(kind.clone(), runs(), false, false), alone);
             let said = settings(kind.clone(), runs(), true, false).unwrap();
             let keys = said.as_object().unwrap().keys();
@@ -251,7 +256,7 @@ fn a_terminal_that_tells_of_its_commands_has_the_hooks_for_this_oso() {
 #[test]
 fn only_a_session_another_started_may_file_a_report_unasked() {
     for kind in kinds() {
-        for runs in [native, || terminal(None)] {
+        for (is_native, runs) in [(true, native as fn() -> Runs), (false, || terminal(None))] {
             for reports in [false, true] {
                 let order = Order {
                     reports,
@@ -263,6 +268,10 @@ fn only_a_session_another_started_may_file_a_report_unasked() {
                 let mut allowed = Vec::new();
                 if reports {
                     allowed.push("mcp__oso__session_report");
+                }
+                // Only in oso's own view (ADR 0393).
+                if is_native {
+                    allowed.push("mcp__oso__tell_person");
                 }
                 if cfg!(target_os = "macos") {
                     allowed.extend(["mcp__oso__device_ask", "mcp__oso__device_look"]);

@@ -2,7 +2,7 @@
 //!
 //! Must not depend on: what runs; the caller asks first.
 
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use super::PERSON_TYPING;
 use crate::app::App;
@@ -94,6 +94,11 @@ impl App {
     /// it; `None` where nothing does, or something else too.
     pub(in crate::app) fn agent_waits_for_typing(&self) -> Option<Duration> {
         typing_left(&self.agent_now())
+    }
+
+    /// When the person last pressed a key or a button in oso, if they have.
+    pub(in crate::app) fn person_used_oso(&self) -> Option<Instant> {
+        self.agent.typed.last
     }
 
     fn agent_now(&self) -> Now {
