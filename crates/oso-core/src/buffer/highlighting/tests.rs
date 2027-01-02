@@ -289,6 +289,7 @@ fn modes_with_a_grammar_can_be_highlighted_unless_secret() {
         (Mode::LiterateHaskell, true),
         (Mode::Ocaml, true),
         (Mode::Java, true),
+        (Mode::CSharp, true),
         (Mode::Kotlin, true),
         (Mode::Groovy, true),
         (Mode::Cabal, true),

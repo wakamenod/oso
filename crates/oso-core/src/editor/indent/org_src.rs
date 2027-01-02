@@ -56,6 +56,7 @@ pub(in crate::editor) fn src_mode(word: Option<&str>) -> Mode {
         "make" | "makefile" => Mode::Makefile,
         "just" | "justfile" => Mode::Just,
         "java" => Mode::Java,
+        "csharp" | "cs" => Mode::CSharp,
         "kotlin" => Mode::Kotlin,
         "groovy" | "gradle" | "jenkinsfile" => Mode::Groovy,
         "objc" | "objective-c" | "objectivec" | "obj-c" | "objc++" | "objcpp" | "objective-c++" => {

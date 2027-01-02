@@ -66,7 +66,7 @@ fn broken_code_has_the_same_colours_wherever_it_stands() {
 }
 
 /// Code of each grammar that a host may hold, with no error.
-const CLEAN: [(Language, &str); 28] = [
+const CLEAN: [(Language, &str); 29] = [
     (Language::Rust, "fn f(a: u32) -> u32 {\n    a + 1\n}\n"),
     (
         Language::MarkdownInline,
@@ -99,6 +99,10 @@ const CLEAN: [(Language, &str); 28] = [
     (
         Language::Java,
         "class A {\n  int f() {\n    return 1;\n  }\n}\n",
+    ),
+    (
+        Language::CSharp,
+        "class A {\n  int F() {\n    return 1;\n  }\n}\n",
     ),
     (Language::Kotlin, "fun f(a: Int): Int {\n  return a\n}\n"),
     (Language::PhpOnly, "$a = f(1);\necho \"b $a\";\n"),

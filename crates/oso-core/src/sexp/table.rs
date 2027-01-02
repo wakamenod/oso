@@ -39,6 +39,8 @@ pub enum Table {
     Python,
     /// Java (ADR 0356).
     Java,
+    /// C# (ADR 0390).
+    CSharp,
     /// Kotlin (ADR 0359).
     Kotlin,
     /// Groovy (ADR 0363).
@@ -116,6 +118,7 @@ impl Table {
             Mode::Dart => Self::Dart,
             Mode::Python => Self::Python,
             Mode::Java => Self::Java,
+            Mode::CSharp => Self::CSharp,
             Mode::Kotlin => Self::Kotlin,
             Mode::Groovy => Self::Groovy,
             Mode::ObjectiveC => Self::ObjectiveC,
@@ -204,3 +207,31 @@ impl Table {
         }
     }
 }
+
+/// What the tests of a balanced text run over.
+#[cfg(test)]
+pub(super) const TABLES: [Table; 23] = [
+    Table::Fundamental,
+    Table::Rust,
+    Table::Go,
+    Table::Script,
+    Table::Css,
+    Table::Json,
+    Table::Html,
+    Table::Markdown,
+    Table::Toml,
+    Table::Yaml,
+    Table::Latex,
+    Table::Swift,
+    Table::Dart,
+    Table::Java,
+    Table::CSharp,
+    Table::Php,
+    Table::Kotlin,
+    Table::Python,
+    Table::Makefile,
+    Table::Dockerfile,
+    Table::Just,
+    Table::Sql,
+    Table::Ocaml,
+];

@@ -264,7 +264,7 @@ impl Mode {
         }
     }
 
-    /// The mode of a file of C or of a language that has C in it, by its extension.
+    /// The mode of a file of C, of a language that has C in it, or of C#, by its extension.
     fn of_c_extension(extension: &str) -> Option<Self> {
         let any = |known: &[&str]| {
             known
@@ -277,6 +277,8 @@ impl Mode {
             Some(Self::Cpp)
         } else if any(&super::objc::EXTENSIONS) {
             Some(Self::ObjectiveC)
+        } else if any(&["cs", "csx"]) {
+            Some(Self::CSharp)
         } else {
             None
         }

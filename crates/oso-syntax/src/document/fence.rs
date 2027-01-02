@@ -121,6 +121,7 @@ fn named(text: &Rope, node: Node) -> Option<Language> {
         b"make" | b"makefile" => Some(Language::Make),
         b"just" | b"justfile" => Some(Language::Just),
         b"java" => Some(Language::Java),
+        b"csharp" | b"cs" | b"c#" => Some(Language::CSharp),
         b"kotlin" | b"kt" | b"kts" => Some(Language::Kotlin),
         b"php" => Some(Language::PhpOnly),
         b"haskell" | b"hs" => Some(Language::Haskell),

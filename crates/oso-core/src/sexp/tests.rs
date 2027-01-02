@@ -5,6 +5,7 @@
 
 use proptest::prelude::*;
 
+use super::table::TABLES;
 use super::*;
 use crate::buffer::Mode;
 use crate::display_map::{DisplayMap, TabWidth};
@@ -512,31 +513,6 @@ fn piece() -> impl Strategy<Value = &'static str> {
         "*/", "#", "%", "\\", "\u{301}", "\u{200d}", "👍", "\r\n", "\t", "-", "$",
     ])
 }
-
-const TABLES: [Table; 22] = [
-    Table::Fundamental,
-    Table::Rust,
-    Table::Go,
-    Table::Script,
-    Table::Css,
-    Table::Json,
-    Table::Html,
-    Table::Markdown,
-    Table::Toml,
-    Table::Yaml,
-    Table::Latex,
-    Table::Swift,
-    Table::Dart,
-    Table::Java,
-    Table::Php,
-    Table::Kotlin,
-    Table::Python,
-    Table::Makefile,
-    Table::Dockerfile,
-    Table::Just,
-    Table::Sql,
-    Table::Ocaml,
-];
 
 proptest! {
     #[test]

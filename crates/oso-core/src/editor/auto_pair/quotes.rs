@@ -80,7 +80,7 @@ pub(super) fn quotes(mode: Mode) -> Option<Quotes> {
     match mode {
         Mode::Rust | Mode::Swift | Mode::Json => Some(prose),
         Mode::Toml | Mode::Css | Mode::Scss | Mode::Html | Mode::Xml | Mode::Yaml => Some(code),
-        Mode::C | Mode::Cpp | Mode::Lua | Mode::Dart | Mode::Java => Some(code),
+        Mode::C | Mode::Cpp | Mode::Lua | Mode::Dart | Mode::Java | Mode::CSharp => Some(code),
         Mode::Kotlin | Mode::Groovy | Mode::ObjectiveC | Mode::Python | Mode::Sql => Some(code),
         Mode::Perl => Some(code),
         Mode::Go

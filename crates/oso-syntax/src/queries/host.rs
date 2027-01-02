@@ -74,6 +74,7 @@ impl Host {
             | Language::Swift
             | Language::Python
             | Language::Java
+            | Language::CSharp
             | Language::Kotlin
             | Language::PhpOnly
             | Language::Haskell

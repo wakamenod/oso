@@ -171,6 +171,7 @@ fn a_mode_command_gives_the_buffer_its_modes_indentation() {
         Mode::Dart,
         Mode::Python,
         Mode::Java,
+        Mode::CSharp,
         Mode::Kotlin,
         Mode::Groovy,
         Mode::ObjectiveC,

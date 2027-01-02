@@ -575,6 +575,8 @@ impl Editor {
 }
 
 #[cfg(test)]
+mod csharp_tests;
+#[cfg(test)]
 mod csv_tests;
 #[cfg(test)]
 mod echo_tests;

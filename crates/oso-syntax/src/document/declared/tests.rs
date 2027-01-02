@@ -76,6 +76,18 @@ fn java_s_interface_and_abstract_methods() {
 }
 
 #[test]
+fn csharp_s_interface_and_abstract_methods() {
+    let text = "interface ¦S {\n  string ¦Get(string k);\n  [Obsolete] T ¦Of<T>(T t);\n  \
+                int ¦Size() => 0;\n}\n\
+                abstract class ¦B {\n  protected abstract void ¦Run();\n  extern void ¦Fast();\n  \
+                void ¦Stop() {}\n}\n";
+    assert_eq!(
+        only(Language::CSharp, text),
+        [false, true, true, false, false, true, false, false]
+    );
+}
+
+#[test]
 fn kotlin_s_interface_and_abstract_functions() {
     let text = "interface ¦S {\n    fun ¦get(¦k: String): String\n    fun ¦size(): Int = 0\n    \
                 fun ¦all() { }\n}\nabstract class B {\n    abstract fun ¦run()\n    fun ¦stop() {}\n}\n\

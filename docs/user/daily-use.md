@@ -928,6 +928,9 @@ GraphQL's files (`.graphql`, `.graphqls`, `.gql`) have colours for types, fields
 queries, and `M-g i` lists the definitions. `M-;` writes `#`. `TAB` and `RET` indent by two columns. oso has no server for them.
 GraphQL in a JavaScript or TypeScript file has its colours too: in `` gql`…` `` and `` graphql`…` ``, in `` gql(`…`) ``, and after a comment `/* GraphQL */`.
 
+C#'s files (`.cs`, `.csx`) have colours, and `M-g i` lists the namespaces, types and members. `M-;` writes `//`. Of the branches of an `#if` the first has colours, and what follows an `#else` is plain.
+oso has no server for it.
+
 Perl's files (`.pl`, `.pm`, `.psgi`, a `cpanfile`, and a script whose first line runs `perl`) have colours for code, strings, patterns, heredocs and POD, and `M-g i` lists the
 packages, the `sub`s and POD's headings. `M-;` writes `#`. A `.t` file is Perl only if its text says so, and a `.pl` file with a line that starts with `:-` is Prolog's and stays plain. oso runs no
 Perl, so it guesses what a `/` is where only running the code would tell; a wrong guess ends with the line, or at the next `sub`. oso has no server for it.

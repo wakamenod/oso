@@ -72,9 +72,13 @@ fn rules(table: Table) -> Rules {
         // backslash as an escape, and a nested block comment as ending at its first `*/`: the
         // highlights know better (ADR 0343, step 2). So do Java's `"""` text blocks (ADR 0356).
         // In Groovy a `/…/` string is code: the highlights will know better (ADR 0363).
-        Table::C | Table::Dart | Table::Java | Table::Groovy | Table::ObjectiveC => {
-            (&[(b'"', true), (b'\'', true)], SLASHES, C_BLOCK)
-        }
+        // C#'s `@"…"`, whose backslash escapes nothing, and its strings over lines: the same (ADR 0390).
+        Table::C
+        | Table::Dart
+        | Table::Java
+        | Table::CSharp
+        | Table::Groovy
+        | Table::ObjectiveC => (&[(b'"', true), (b'\'', true)], SLASHES, C_BLOCK),
         // A name may stand in backticks. A `"""` string over lines and a nested block comment are
         // read as Java's: the highlights know better (ADR 0359).
         Table::Kotlin => (

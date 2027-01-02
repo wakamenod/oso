@@ -29,7 +29,7 @@ fn main() {
     let Some((language, fenced)) = args.next().as_deref().and_then(language) else {
         return eprintln!(
             "usage: syntax_perf \
-             rust|markdown|fenced|toml|go|javascript|typescript|tsx|html|css|json|yaml|c|cpp|ruby|bash|elisp|lua|dart|swift|python|dockerfile|make|just|java|kotlin|haskell|ocaml|ocaml-interface|org|sql|xml|groovy|cabal|dune|opam|objc|csv \
+             rust|markdown|fenced|toml|go|javascript|typescript|tsx|html|css|json|yaml|c|cpp|ruby|bash|elisp|lua|dart|swift|python|dockerfile|make|just|java|csharp|kotlin|haskell|ocaml|ocaml-interface|org|sql|xml|groovy|cabal|dune|opam|objc|csv \
              FILE..."
         );
     };
@@ -223,6 +223,7 @@ fn language(name: &str) -> Option<(Language, bool)> {
         "make" => (Language::Make, false),
         "just" => (Language::Just, false),
         "java" => (Language::Java, false),
+        "csharp" => (Language::CSharp, false),
         "kotlin" => (Language::Kotlin, false),
         "haskell" => (Language::Haskell, false),
         "ocaml" => (Language::Ocaml, false),

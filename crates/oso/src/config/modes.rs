@@ -7,7 +7,7 @@
 use oso_core::buffer::Mode;
 
 /// The modes the configuration names, by name, Fundamental last.
-pub const MODES: [(&str, Mode); 46] = [
+pub const MODES: [(&str, Mode); 47] = [
     ("rust", Mode::Rust),
     ("markdown", Mode::Markdown),
     ("toml", Mode::Toml),
@@ -31,6 +31,7 @@ pub const MODES: [(&str, Mode); 46] = [
     ("dart", Mode::Dart),
     ("python", Mode::Python),
     ("java", Mode::Java),
+    ("csharp", Mode::CSharp),
     ("kotlin", Mode::Kotlin),
     ("groovy", Mode::Groovy),
     ("objc", Mode::ObjectiveC),

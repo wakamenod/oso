@@ -44,6 +44,7 @@ every_mode!(
     Makefile,
     Just,
     Java,
+    CSharp,
     Kotlin,
     Groovy,
     GitCommit,

@@ -117,6 +117,7 @@ fn markers_of(buffer: &Buffer) -> Result<Markers, CommentError> {
         | Mode::Swift
         | Mode::Dart
         | Mode::Java
+        | Mode::CSharp
         | Mode::Kotlin
         | Mode::Groovy
         | Mode::ObjectiveC

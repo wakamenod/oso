@@ -2,7 +2,7 @@
 //! and off for every buffer (ADR 0111). Of the modes of ADR 0138, Go, TypeScript, TSX and
 //! JavaScript have a grammar (ADR 0147); OCaml (ADR 0378) has none yet, and LaTeX a reader of its own (ADR 0389); PHP (ADR 0366) and Haskell (ADR 0375) have one; XML has a reader of its own (ADR 0362), and a Vue file's parts have their languages' (ADR 0367). HTML, CSS, JSON and YAML
 //! have theirs (ADR 0157), and C, C++, Ruby and Bash (ADR 0192), Dart (ADR 0343), Swift (ADR
-//! 0346), Python (ADR 0347), Java (ADR 0356), Kotlin (ADR 0359), Groovy (ADR 0363), Objective-C (ADR 0364), and Dockerfiles, Makefiles and Justfiles (ADR 0349).
+//! 0346), Python (ADR 0347), Java (ADR 0356), C# (ADR 0390), Kotlin (ADR 0359), Groovy (ADR 0363), Objective-C (ADR 0364), and Dockerfiles, Makefiles and Justfiles (ADR 0349).
 //!
 //! Must not depend on: winit, the GPU or `bindings`; a command sees only the
 //! host-owned state and does not know its keys.
@@ -205,6 +205,14 @@ pub const COMMANDS: &[Command] = &[
         args: ArgSpec::None,
         reach: Reach::Look,
         run: java_mode,
+        state: None,
+    },
+    Command {
+        name: "csharp-mode",
+        doc: "Set the current buffer's major mode to C#, that of `.cs` and `.csx` files.\n\nIts text is highlighted as C#, and `M-g i` lists its namespaces, types and members. Setting it again in a buffer whose highlighting stopped tries again.",
+        args: ArgSpec::None,
+        reach: Reach::Look,
+        run: csharp_mode,
         state: None,
     },
     Command {
@@ -431,6 +439,10 @@ fn python_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 
 fn java_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     set_mode(ctx, Mode::Java)
+}
+
+fn csharp_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    set_mode(ctx, Mode::CSharp)
 }
 
 fn kotlin_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {

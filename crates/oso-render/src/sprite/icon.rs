@@ -128,10 +128,12 @@ pub enum Icon {
     Latex,
     /// Perl.
     Perl,
+    /// C#.
+    CSharp,
 }
 
 /// Each icon with its character and its SVG, in the order of [`Icon`].
-pub(super) const ICONS: [(Icon, &str, &[u8]); 58] = [
+pub(super) const ICONS: [(Icon, &str, &[u8]); 59] = [
     (Icon::Folder, "\u{E000}", include_bytes!("oso/folder.svg")),
     (Icon::WebPage, "\u{E001}", include_bytes!("oso/web.svg")),
     (
@@ -341,6 +343,11 @@ pub(super) const ICONS: [(Icon, &str, &[u8]); 58] = [
         Icon::Perl,
         "\u{E039}",
         include_bytes!("devicon/perl-plain.svg"),
+    ),
+    (
+        Icon::CSharp,
+        "\u{E03A}",
+        include_bytes!("devicon/csharp-plain.svg"),
     ),
 ];
 

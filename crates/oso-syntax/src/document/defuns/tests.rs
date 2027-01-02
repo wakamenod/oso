@@ -14,6 +14,7 @@ use super::super::{Document, Highlighted, wall};
 use crate::language::Language;
 use crate::queries::Queries;
 
+mod csharp;
 mod elisp;
 mod haskell;
 mod java;

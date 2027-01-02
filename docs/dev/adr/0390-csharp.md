@@ -1,6 +1,6 @@
 # 0390. C#
 
-- Status: Accepted (the author, 2027-01-02). The grammar is in oso's tree, and no mode uses it yet.
+- Status: Accepted (the author, 2027-01-02). Steps 1 and 2 are built.
 - Date: 2027-01-02
 
 ## Context
@@ -19,7 +19,25 @@ A reader of oso's own, as GraphQL and Perl have, would do worst at just these.
 - **C# gets its colours from `tree-sitter-c-sharp` 0.25.2,** built from oso's copy in `patches/`, with two repairs (the author, 2027-01-02). The author chose the grammar over a reader of oso's own.
   - **In its scanner:** what it reads ahead to tell a token ends after 512 characters.
   - **In oso's copy of tree-sitter,** and so for every grammar: at the text's end, the readings that are finished count toward its limit of 64, as the open ones do.
-- **The rest of C# is steps of its own:** the mode with comments, pairs, moves and its logo in magenta as the icon; colours, outline and fences; indentation. A language server is not decided.
+
+### Steps
+
+1. The grammar, with its repairs.
+2. The mode, its icon, colours, the outline and fences.
+3. Indentation.
+
+A language server is not decided.
+
+### The mode and colours, as built (step 2, 2027-01-02)
+
+- **`Mode::CSharp`,** `C#` in the modeline, `csharp` in the configuration, for `.cs` and `.csx`. `csharp-mode` sets it by hand (reach `Look`). `.csproj`, `.props` and `.slnx` are XML already; `.sln`, `.razor` and `.cshtml` stay Fundamental.
+- **The icon** is C#'s logo, Devicon's `csharp-plain`, in magenta (the author, 2027-01-01, by pictures; [ADR 0355](0355-marks-and-icons.md)).
+- **Comments** are `//`. `'` and `"` pair.
+- **Colours:** the code in a string's `{…}` is code, and every form of string is a string throughout. An attribute's name is a macro's. What starts with a capital before a `.` is a type: a property there reads the same, and only a server could tell.
+  A word such as `record`, `from` or `when` is a keyword only where C# reads it as one. A directive's words are a macro's.
+- **The outline** has the namespaces, types and delegates, methods, constructors, operators and indexers, properties, events with a body, and functions within functions. Each starts after its attributes. Fields are none.
+- **Until a file is highlighted, the moves by defun** go by its lines: a type, a namespace or a delegate after its modifiers, and a method or a constructor that has a modifier and whose `(` is on the line. Others the tree finds.
+- **Fences** tagged `csharp`, `cs` or `c#`, and Org blocks tagged `csharp` or `cs`.
 
 ## Consequences
 

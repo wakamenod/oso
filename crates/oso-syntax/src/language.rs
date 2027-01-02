@@ -65,6 +65,8 @@ pub enum Language {
     Just,
     /// Java (`tree-sitter-java`).
     Java,
+    /// C# (`tree-sitter-c-sharp`).
+    CSharp,
     /// Kotlin (`tree-sitter-kotlin-codanna`).
     Kotlin,
     /// PHP, in a file: the HTML around it is plain (`tree-sitter-php`, built from oso's copy).
@@ -131,7 +133,7 @@ impl Language {
     /// [`Self::Diff`], [`Self::Sql`], [`Self::Xml`], [`Self::Groovy`], [`Self::Cabal`], [`Self::Dune`], [`Self::Opam`], [`Self::Scss`], [`Self::Terraform`], [`Self::Graphql`], [`Self::Perl`], [`Self::Latex`], [`Self::Ocamllex`],
     /// [`Self::Menhir`], [`Self::Vue`],
     /// [`Self::Blade`], [`Self::Literate`] and [`Self::ObjectiveC`].
-    pub(crate) const ALL: [Self; 31] = [
+    pub(crate) const ALL: [Self; 32] = [
         Self::Rust,
         Self::Markdown,
         Self::MarkdownInline,
@@ -157,6 +159,7 @@ impl Language {
         Self::Make,
         Self::Just,
         Self::Java,
+        Self::CSharp,
         Self::Kotlin,
         Self::Php,
         Self::PhpOnly,
@@ -201,6 +204,7 @@ impl Language {
             Mode::Makefile => Some(Self::Make),
             Mode::Just => Some(Self::Just),
             Mode::Java => Some(Self::Java),
+            Mode::CSharp => Some(Self::CSharp),
             Mode::Kotlin => Some(Self::Kotlin),
             Mode::Php => Some(Self::Php),
             Mode::Haskell => Some(Self::Haskell),
@@ -334,6 +338,7 @@ impl Language {
             Self::Make => "makefile",
             Self::Just => "just",
             Self::Java => "java",
+            Self::CSharp => "csharp",
             Self::Kotlin => "kotlin",
             Self::Php => "php",
             Self::PhpOnly => "php_only",
@@ -394,6 +399,7 @@ impl Language {
             Self::Make => tree_sitter_make::LANGUAGE.into(),
             Self::Just => codebook_tree_sitter_just::LANGUAGE.into(),
             Self::Java => tree_sitter_java::LANGUAGE.into(),
+            Self::CSharp => tree_sitter_c_sharp::LANGUAGE.into(),
             Self::Kotlin => tree_sitter_kotlin_codanna::LANGUAGE.into(),
             Self::Php => tree_sitter_php::LANGUAGE_PHP.into(),
             Self::PhpOnly => tree_sitter_php::LANGUAGE_PHP_ONLY.into(),
@@ -465,6 +471,7 @@ mod tests {
         assert_eq!(Language::of(Mode::Haskell), Some(Language::Haskell));
         assert_eq!(Language::of(Mode::Php), Some(Language::Php));
         assert_eq!(Language::of(Mode::Java), Some(Language::Java));
+        assert_eq!(Language::of(Mode::CSharp), Some(Language::CSharp));
         assert_eq!(Language::of(Mode::Kotlin), Some(Language::Kotlin));
     }
 

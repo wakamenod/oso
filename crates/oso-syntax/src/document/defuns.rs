@@ -8,7 +8,7 @@
 //!   defun that holds the piece is found again with its extent.
 //! - Dart's, Java's and Kotlin's grammars put a definition's annotations in its node, and Swift's its
 //!   attributes: the defun starts after them, on the line its head is on, as one found by its line
-//!   does (ADR 0343, ADR 0346, ADR 0356, ADR 0359). So do PHP's after its attributes (ADR 0366). So does Kotlin's after its context parameters.
+//!   does (ADR 0343, ADR 0346, ADR 0356, ADR 0359). So do PHP's and C#'s after their attributes (ADR 0366, ADR 0390). So does Kotlin's after its context parameters.
 //! - `@definition.mark` is no definition: one of the previews a function stands for (ADR 0360). Nor is
 //!   `@definition.annotation`, another annotation, which can stand for previews. Nor is
 //!   `@definition.test`, which says that the function after it, or at it, is a test (ADR 0361), nor
@@ -365,7 +365,7 @@ fn after_annotations(node: Node) -> usize {
     }
 }
 
-/// Whether `node` is one of Dart's, Java's or Kotlin's annotations or of Swift's or PHP's attributes,
+/// Whether `node` is one of Dart's, Java's or Kotlin's annotations or of Swift's, C#'s or PHP's attributes,
 /// Kotlin's context parameters, or a line of Just's.
 fn is_annotation(node: Node) -> bool {
     matches!(
