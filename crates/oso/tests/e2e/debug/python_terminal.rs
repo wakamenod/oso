@@ -78,8 +78,18 @@ fn variable(flow: &Flow, name: &str) -> String {
     value.unwrap_or_else(|| panic!("no {name}")).to_owned()
 }
 
-/// Starts `main.py` in a terminal, and then, as the adapter does, the file that it was told. The file.
+/// As [`begins`], with a program that runs.
 fn starts(flow: &Flow, app: &mut App, nth: usize) -> (PathBuf, Child) {
+    let started = begins(flow, app, nth);
+    app.wait_for("the program in the terminal", |state| {
+        shows(state, "a terminal")
+    });
+    started
+}
+
+/// Starts `main.py` in a terminal, and then, as the adapter does, the file that it was told. The file. What the file says itself is
+/// dropped, as by debugpy's adapter.
+fn begins(flow: &Flow, app: &mut App, nth: usize) -> (PathBuf, Child) {
     app.send_keys("M-< C-c b D");
     prompt(app, "Debug in a terminal in");
     app.send_keys(&format!(
@@ -128,7 +138,7 @@ fn starts(flow: &Flow, app: &mut App, nth: usize) -> (PathBuf, Child) {
         ],
         stdin: Source::Closed,
         stdout: Sink::Null,
-        stderr: Sink::Inherit,
+        stderr: Sink::Null,
         own_process_group: false,
         own_session: false,
         terminal: None,
@@ -136,9 +146,6 @@ fn starts(flow: &Flow, app: &mut App, nth: usize) -> (PathBuf, Child) {
         args_logged: true,
     })
     .unwrap();
-    app.wait_for("the program in the terminal", |state| {
-        shows(state, "a terminal")
-    });
     (file, child)
 }
 
@@ -334,4 +341,20 @@ fn a_debugger_that_fails_says_why_and_leaves_the_code_its_window() {
     child.wait().unwrap();
     beside_is(&mut app, "*debug output: proj-debug*");
     assert_eq!(app.state()["buffer"]["name"], "main.txt");
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_python_that_cannot_begin_says_why_in_the_terminal() {
+    let flow = Flow::new("debug-python-terminal-old");
+    let debugpy = programs(&flow);
+    let python = (flow.scratch).write(
+        "proj-debug/.venv/bin/python",
+        b"#!/bin/sh\necho \"Unknown option: $1\" >&2\nexit 2\n",
+    );
+    set_mode(&python, 0o755);
+    let mut app = flow.start_with(&[("OSO_DEV_DEBUGPY", debugpy.as_os_str())]);
+    let (_, mut child) = begins(&flow, &mut app, 1);
+    app.wait_for("its words", |state| shows(state, "Unknown option: -I"));
+    assert!(!child.wait().unwrap().success());
 }

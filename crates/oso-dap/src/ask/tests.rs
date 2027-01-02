@@ -428,11 +428,12 @@ fn a_caller_that_starts_the_program_itself_is_given_it_as_it_was_named() {
 
 #[test]
 fn a_python_program_in_a_terminal_keeps_its_output_and_has_oso_s_file_run_the_launcher() {
-    let (python, cwd) = (Path::new("/w/python"), Path::new("/w"));
-    let launch = Launch::debugpy((python, &[]), PythonTarget::Module("shop"), &[], cwd).unwrap();
+    // With a drive on Windows, where a path without one is not absolute.
+    let [python, cwd, file] = ["/w/python", "/w", "/state/run it"].map(|at| absolute(at).unwrap());
+    let launch = Launch::debugpy((&python, &[]), PythonTarget::Module("shop"), &[], &cwd).unwrap();
     let plain = launch.clone().0;
-    let there = launch.in_terminal(Path::new("/state/run it")).unwrap().0;
-    assert_eq!(there["debugLauncherPython"], "/state/run it");
+    let there = launch.in_terminal(&file).unwrap().0;
+    assert_eq!(there["debugLauncherPython"], json!(file));
     assert_eq!(there["redirectOutput"], false);
     // The adapter is to start it itself, and not to ask oso.
     assert_eq!(there["console"], "internalConsole");

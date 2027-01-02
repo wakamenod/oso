@@ -118,3 +118,16 @@ fn the_last_words_of_one_that_ends_at_once_are_seen() {
         assert!(seen.shows("its last words"), "{:?}", seen.screen);
     }
 }
+
+/// As the words of one that could not make it its own.
+#[test]
+fn what_is_written_without_having_it_is_seen() {
+    let (mut seen, name) = opened();
+    let mut by = Seen::start(sh(&format!("echo some words > {}", name.display())));
+    by.until(|seen| seen.end().is_some());
+    seen.until(|seen| seen.shows("some words"));
+    assert!(seen.end().is_none(), "{:?}", seen.events);
+    // And somebody can have it after that.
+    runs(&name, "echo here; read line");
+    seen.until(|seen| seen.shows("here"));
+}
