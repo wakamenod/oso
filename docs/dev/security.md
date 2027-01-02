@@ -604,7 +604,8 @@ features beyond the browser (T11).
   an answer around a buffer that may hold secrets, or one a secret was yanked into. The file is
   read and replaced as the completion history's is, at most 1 MiB. The agent channel never opens,
   changes or saves it, as a planted name would stand first at `M-x`; a name that is no command
-  runs nothing. The log and messages carry no answer. `input-history-clear` (`Reach::Person`) empties
+  runs nothing. A process of the same user can still read and write it, as it can the other state
+  files. The log and messages carry no answer. `input-history-clear` (`Reach::Person`) empties
   every prompt's history in memory, and the file, also of what another instance would write back.
 - The device and the extra arguments of each Flutter package
   ([ADR 0343](adr/0343-dart-and-flutter.md)) are kept in `flutter/projects` in oso's state
