@@ -7,14 +7,14 @@ use std::sync::Arc;
 use crate::buffer::Buffer;
 use crate::complete::Candidate;
 use crate::editor::{CompletionStyle, Editor};
-use crate::minibuffer::{Kind, RecordedAnswer};
+use crate::minibuffer::{Kind, PromptId, RecordedAnswer};
 
 fn editor() -> Editor {
     Editor::with_buffer(Buffer::from_text("a", ""))
 }
 
-/// Opens a prompt over `one` and `two` that takes any text, types `typed` and gives the answer.
-fn answer(editor: &mut Editor, typed: &str) {
+/// Opens a prompt over `one` and `two` that takes any text.
+fn open(editor: &mut Editor) -> PromptId {
     let items: Arc<[Candidate]> = ["one", "two"]
         .map(|text| Candidate::new(text, "", ""))
         .into();
@@ -22,9 +22,12 @@ fn answer(editor: &mut Editor, typed: &str) {
         takes_input: true,
         ..CompletionStyle::default()
     };
-    let prompt = editor
-        .open_completion_as("Branch: ", "branch", items, style)
-        .unwrap();
+    (editor.open_completion_as("Branch: ", "branch", items, style)).unwrap()
+}
+
+/// Types `typed` at that prompt and gives the answer.
+fn answer(editor: &mut Editor, typed: &str) {
+    let prompt = open(editor);
     editor.fill_prompt(prompt, typed.to_owned());
     editor.submit_prompt().unwrap();
     editor.take_prompt_outcome();
@@ -57,6 +60,41 @@ fn a_row_is_told_from_text_typed_past_the_list() {
         !shown.contains("token") && !shown.contains("two"),
         "{shown}"
     );
+}
+
+/// `RET` on a part of a row gives the row. `M-RET` gives what is typed, which is no row, also
+/// where the list has one of the same text.
+#[test]
+fn what_m_ret_gives_is_typed_and_not_a_row() {
+    let mut editor = editor();
+    answer(&mut editor, "tw");
+    for typed in ["tw", "two"] {
+        let prompt = open(&mut editor);
+        editor.fill_prompt(prompt, typed.to_owned());
+        editor.submit_typed().unwrap();
+        editor.take_prompt_outcome();
+    }
+    assert_eq!(
+        editor.take_recorded_answers(),
+        [
+            recorded("branch", "two", true),
+            recorded("branch", "tw", false),
+            recorded("branch", "two", false),
+        ]
+    );
+}
+
+/// A secret put in the prompt makes the whole answer one, a row or not.
+#[test]
+fn an_answer_a_secret_was_put_in_is_not_handed_over() {
+    for text in ["two", "hunter2"] {
+        let mut editor = editor();
+        let prompt = open(&mut editor);
+        editor.fill_prompt_with_secret(prompt, text.to_owned());
+        editor.submit_typed().unwrap();
+        assert_eq!(editor.take_recorded_answers(), [], "{text}");
+        assert_eq!(editor.histories().count(), 0, "nor recorded: {text}");
+    }
 }
 
 #[test]
