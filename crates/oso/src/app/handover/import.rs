@@ -207,7 +207,7 @@ impl App {
             let buffer = match (entry.path, carried) {
                 // The old instance held it, so it opens without asking, whatever its size
                 // (ADR 0087).
-                (Some(path), None) => self.visit(path, u64::MAX),
+                (Some(path), None) => self.visit_in(path, (u64::MAX, false), entry.encoding),
                 (Some(path), Some((text, facts))) => {
                     let buffer = self.visit_carried(path, text, facts);
                     judging.extend(buffer);

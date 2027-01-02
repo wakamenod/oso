@@ -7,6 +7,7 @@ use std::path::PathBuf;
 use std::time::Instant;
 
 use oso_core::buffer::{Buffer, BufferId, Verdict};
+use oso_core::decode::Encoding;
 use oso_core::editor::{Editor, ListingRequest};
 use oso_core::window;
 
@@ -59,9 +60,20 @@ impl App {
         limit: u64,
         for_agent: bool,
     ) -> Option<BufferId> {
+        self.visit_in(path, (limit, for_agent), None)
+    }
+
+    /// [`Self::visit_with`], reading the file in `encoding` if the person chose one before a restart.
+    pub(super) fn visit_in(
+        &mut self,
+        path: PathBuf,
+        (limit, for_agent): (u64, bool),
+        encoding: Option<Encoding>,
+    ) -> Option<BufferId> {
         // Absolute without touching the file system, so the UI never waits.
         let path = std::path::absolute(&path).unwrap_or(path);
         let mut visiting = Buffer::visiting(path.clone());
+        visiting.choose_encoding(encoding);
         super::agent::withhold_agent_sites(&mut visiting, &path);
         // The mode's indentation, under which the loader reads EditorConfig before it builds
         // the display map; adding the buffer gives it the mode's indent size and style until
@@ -70,6 +82,7 @@ impl App {
             configured: self.editor.mode_indent(visiting.mode()),
             editorconfig: true,
             home: self.home.clone(),
+            encoding,
         };
         let buffer = self.editor.add_buffer(visiting);
         self.buffers_changed();
@@ -238,6 +251,8 @@ impl App {
         let redraw = match update {
             LoadUpdate::Snapshot(snapshot) => {
                 let (first, done) = (buffer.text().is_empty(), snapshot.done());
+                // In another encoding, what was there is other text.
+                let anew = snapshot.info().encoding != buffer.file_info().encoding;
                 buffer.apply_load(*snapshot);
                 let load = &mut self.loads[index];
                 // How long a file that may hold secrets takes says something of its text, so
@@ -266,11 +281,9 @@ impl App {
                 // once it is all in, a shebang may give its mode (ADR 0192).
                 self.editor.loaded(id);
                 if done {
-                    self.editor.keep_run_text(id);
-                    self.recent_loaded(id);
-                    self.org_opened(id);
+                    self.all_in(id);
                 }
-                old_end.is_some_and(|end| reaches_offset(&self.editor, id, end))
+                old_end.is_some_and(|end| anew || reaches_offset(&self.editor, id, end))
             }
             // The buffer holds carried text, and only its verdict was missing.
             LoadUpdate::Judged => {
@@ -309,6 +322,13 @@ impl App {
             self.cannot_be_saved(id);
         }
         self.try_restore_positions() || redraw
+    }
+
+    /// The whole text of `id` is in, and its windows show it.
+    fn all_in(&mut self, id: BufferId) {
+        self.editor.keep_run_text(id);
+        self.recent_loaded(id);
+        self.org_opened(id);
     }
 
     /// Whether the load at `index`, of `id`, found nothing where a file the person chose from

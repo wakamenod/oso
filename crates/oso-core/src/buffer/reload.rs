@@ -9,7 +9,7 @@ use std::path::PathBuf;
 
 use super::recovery::NO_TIME;
 use super::{Buffer, DiskState, FileStamp, OffsetEdit, Rewrap, StagedEdit};
-use crate::decode::FileInfo;
+use crate::decode::{Encoding, FileInfo};
 use crate::load::{Change, LoadSnapshot};
 use crate::secret::{self, stricter};
 use crate::selection::SelectionSet;
@@ -164,6 +164,7 @@ impl Buffer {
     ) -> Option<StagedEdit> {
         if self.read_only().is_some()
             || snapshot.info.binary
+            || snapshot.info.encoding != Encoding::Utf8
             || !snapshot.display.invalid_bytes().is_empty()
         {
             return None;
@@ -218,6 +219,16 @@ impl Buffer {
     pub(crate) fn replace_with_reload(&mut self, snapshot: LoadSnapshot) {
         self.apply_load(snapshot);
         self.reloaded();
+    }
+
+    /// What the person said its file is in, if they did: what it is read again as.
+    pub fn chosen_encoding(&self) -> Option<Encoding> {
+        self.chosen_encoding
+    }
+
+    /// Says what its file is in, from the next reading of it on; with none, what its bytes say.
+    pub fn choose_encoding(&mut self, encoding: Option<Encoding>) {
+        self.chosen_encoding = encoding;
     }
 
     /// The buffer holds what its file holds now: nothing is changed on disk, nothing is to be

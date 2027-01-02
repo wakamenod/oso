@@ -574,6 +574,13 @@ and the final newline follow, and one `C-z` puts back all three. A buffer that m
 and `C-x C-w` to a new name, are not formatted. A file an agent saves through oso is written as the
 agent left it, and shows `waits: format` until your next `C-x C-s` there.
 
+## Files in Shift_JIS and EUC-JP
+
+oso finds out from a file's bytes that it is in Shift_JIS or EUC-JP, opens it as text, and says so in the header, as `Shift_JIS CRLF`. Such a file is read-only, as oso cannot save these encodings yet.
+
+`C-x RET r` reads the file in another encoding, where oso took it for the wrong one: `utf-8`, `shift_jis` or `euc-jp`. `undecided` lets oso find out again. The choice holds until the buffer is killed. An EUC-JP file without any hiragana or
+katakana looks the same as a Korean one, so it shows as `\xNN` until you choose `euc-jp` there.
+
 ## Switch projects
 
 `C-c p p` lists the projects oso knows: those of your spaces, sessions and open buffers, then

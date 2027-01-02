@@ -1079,6 +1079,8 @@ mod conflict_tests;
 #[cfg(test)]
 mod edit_tests;
 #[cfg(test)]
+mod encoding_tests;
+#[cfg(test)]
 mod highlight_tests;
 #[cfg(test)]
 mod isearch_migemo_tests;

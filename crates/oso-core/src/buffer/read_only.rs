@@ -4,12 +4,15 @@
 //! Must not depend on: `window`, `editor` or `command`.
 
 use super::{Verdict, WhyWithheld};
+use crate::decode::Encoding;
 
 /// Why a buffer cannot be edited.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ReadOnly {
     /// The file is still loading.
     Loading,
+    /// The file is in Shift_JIS or EUC-JP, which oso reads and cannot write yet (ADR 0384, step 8).
+    Encoding,
     /// The file has invalid UTF-8, shown as `\xNN`. It can never be saved.
     InvalidUtf8,
     /// The file is binary (a NUL byte in its first 8 KB). It can never be
@@ -49,6 +52,8 @@ impl super::Buffer {
             Some(self.viewed_read_only())
         } else if self.info.binary {
             Some(ReadOnly::Binary)
+        } else if self.info.encoding != Encoding::Utf8 {
+            Some(ReadOnly::Encoding)
         } else if !self.invalid_bytes().is_empty() {
             Some(ReadOnly::InvalidUtf8)
         } else if self.mode == super::Mode::Diff && !self.diff_takes_typing {
@@ -90,11 +95,12 @@ impl super::Buffer {
 }
 
 impl ReadOnly {
-    /// `"loading"`, `"invalid-utf8"`, `"binary"`, `"internal"`, `"terminal"`, `"page"`,
+    /// `"loading"`, `"encoding"`, `"invalid-utf8"`, `"binary"`, `"internal"`, `"terminal"`, `"page"`,
     /// `"field"`, `"image"`, `"pdf"` or `"diff"`.
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Loading => "loading",
+            Self::Encoding => "encoding",
             Self::InvalidUtf8 => "invalid-utf8",
             Self::Binary => "binary",
             Self::Internal => "internal",

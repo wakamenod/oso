@@ -32,7 +32,7 @@ loading and highlighting.
     loading finishes, and the modeline shows progress.
   - Killing the buffer cancels loading.
   - Files are read, not memory-mapped.
-- **UTF-8 only, for now.**
+- **UTF-8 only, for now** (amended by [ADR 0384](0384-csv-and-tsv-as-a-table.md), step 8: Shift_JIS and EUC-JP are read, and not saved yet).
   - A UTF-8 BOM is detected and remembered.
   - The rope keeps line endings as they are in the file. LF and CRLF are
     detected and shown in the modeline. CRLF counts as one line break, and a
@@ -40,7 +40,7 @@ loading and highlighting.
   - Other encodings (Shift_JIS, EUC-JP and others) are added when they are
     needed, by converting at the load and save boundary. The rope always
     holds UTF-8.
-- **Invalid UTF-8 and binary files open read-only.**
+- **Invalid UTF-8 and binary files open read-only** (and so do files in Shift_JIS and EUC-JP, as text, until oso can save them).
   - A file is binary if its first 8 KB contain a NUL byte.
   - Invalid bytes and control characters are shown as visible escapes, such
     as `\xNN` and `\0`. They are never interpreted, for example as terminal

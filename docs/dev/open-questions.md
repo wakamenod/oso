@@ -632,9 +632,8 @@ item notes when it must be settled.
   window layer once winit is gone
   ([ADR 0070](adr/0070-windowing-and-input-without-winit.md)).
 - Generated command reference and the Japanese edition workflow.
-- Encodings other than UTF-8 (Shift_JIS, EUC-JP), when they are needed:
-  detection, and conversion at the load and save boundary
-  ([ADR 0022](adr/0022-text-buffer-and-file-loading.md)).
+- Saving files in Shift_JIS and EUC-JP, which oso reads ([ADR 0384](adr/0384-csv-and-tsv-as-a-table.md), step 8), and reading
+  UTF-16.
 - `C-m` and `C-[` as `RET` and `ESC` in oso's own keymaps, as Emacs reads them. `C-i`, and all
   three in a terminal, are decided in [ADR 0214](adr/0214-case-commands-and-c-i-as-tab.md).
 - Typing during a terminal flood draws at once

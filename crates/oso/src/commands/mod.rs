@@ -48,6 +48,7 @@ pub use pdf_search::{PDF_SEARCH_ANSWER, PDF_SEARCH_HISTORY};
 #[cfg(any(unix, windows))]
 pub use pdfs::PDF_LABELS;
 pub use projects::PROJECTS_LIST;
+pub use save::{ENCODINGS_LIST, encoding_rows};
 pub use sql::{DIALECTS_LIST, dialect_rows};
 pub use view::TRUNCATE_LINES;
 pub use windows::COMMANDS as WINDOW_COMMANDS;

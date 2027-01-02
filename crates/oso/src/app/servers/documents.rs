@@ -205,7 +205,11 @@ fn may_be_sent(buffer: &Buffer) -> bool {
         && !matches!(
             buffer.read_only(),
             Some(
-                ReadOnly::InvalidUtf8 | ReadOnly::Binary | ReadOnly::Internal | ReadOnly::Terminal
+                ReadOnly::Encoding
+                    | ReadOnly::InvalidUtf8
+                    | ReadOnly::Binary
+                    | ReadOnly::Internal
+                    | ReadOnly::Terminal
             )
         )
         && !buffer.is_internal()
@@ -498,7 +502,7 @@ fn no_longer_fits(buffer: &Buffer, belongs: bool) -> bool {
     buffer.is_secret()
         || matches!(
             buffer.read_only(),
-            Some(ReadOnly::InvalidUtf8 | ReadOnly::Binary)
+            Some(ReadOnly::Encoding | ReadOnly::InvalidUtf8 | ReadOnly::Binary)
         )
         || !belongs
 }

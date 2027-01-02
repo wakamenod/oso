@@ -14,6 +14,7 @@
 //!   changes buffer, width or text, and wrapped near the preview's start within each
 //!   command's budget. No job wraps the rest, as nothing scrolls a preview (ADR 0104).
 
+use super::follow::clip_selections;
 use super::{Editor, Preview};
 use crate::buffer::{BufferId, Rewrap};
 use crate::display_map::DisplaySnapshot;
@@ -72,6 +73,7 @@ impl Editor {
         // All in and judged ordinary, a file whose name gives no mode takes its shebang's
         // (ADR 0192).
         self.take_file_mode(id);
+        self.clip_to_load(id);
         self.breakpoints_come_back(id);
         self.take_closed_built(id);
         // A search's row asked to go to its line once it has come (ADR 0114).
@@ -89,6 +91,31 @@ impl Editor {
                 let display = buffer.drawn();
                 window.realize_view(&display);
             }
+        }
+    }
+
+    /// Puts the cursors and tops of the windows that show `id` back into its text, where it is shorter than what came
+    /// before: a file's first characters were read in the wrong encoding (ADR 0384, step 8).
+    fn clip_to_load(&mut self, id: BufferId) {
+        for index in 0..self.windows.len() {
+            let window = &self.windows[index];
+            let scroll = window.scroll();
+            let Some(buffer) = self.buffer(id).filter(|_| window.buffer() == id) else {
+                continue;
+            };
+            // Such a place may be inside a character now, too.
+            let fits = |at: usize| buffer.text().clip_offset(at, Bias::Left) == at;
+            let fit =
+                (window.selections.iter()).all(|it| fits(it.cursor) && it.mark.is_none_or(fits));
+            if fit && fits(scroll.start) {
+                continue;
+            }
+            let (text, display) = (buffer.text(), buffer.drawn());
+            let mut set = window.selections.clone();
+            clip_selections(&mut set, &display, &[], true, None);
+            let start = text.line_start(text.offset_to_point(scroll.start.min(text.len())).row);
+            let scroll = Scroll { start, ..scroll };
+            self.windows[index].restore_positions(set, scroll, &display);
         }
     }
 

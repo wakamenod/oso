@@ -134,3 +134,35 @@ fn a_secret_file_reloads_without_its_text_reaching_the_log() {
     assert_no_secret(&log, "the log");
     assert!(log.contains("Reloaded .env"), "the log names the file");
 }
+
+/// A file in Shift_JIS opens as text and read-only; `C-x RET r` reads it in another encoding, and lets oso find out
+/// again.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_file_in_shift_jis_opens_as_text_and_is_read_in_another_encoding() {
+    let scratch = Scratch::new("reload-encoding");
+    let bytes = b"\x93\xfa\x95\x74,\x93\x58\x95\xdc\x82\xcc\x96\xbc\n";
+    let file = scratch.write("shops.txt", bytes);
+    let mut app = App::start(Some(&file), scratch.path());
+    app.wait_until_ready();
+    let has = |state: &Value, row: &str, encoding: &str| {
+        state["text"]["rows"][0] == row && modeline(state).contains(encoding)
+    };
+    app.wait_for("the text", |state| {
+        has(state, "日付,店舗の名", "Shift_JIS LF")
+    });
+    app.send_keys("x");
+    app.wait_for("the refusal", |state| {
+        let echo = state["echo"].as_str().unwrap_or_default();
+        echo.contains("oso cannot save Shift_JIS or EUC-JP yet")
+    });
+    app.send_keys("C-x RET r u t f - 8 RET");
+    app.wait_for("its bytes", |state| {
+        modeline(state).contains("UTF-8 (invalid)")
+    });
+    app.send_keys("C-x RET r u n d e c i d e d RET");
+    app.wait_for("the text again", |state| {
+        has(state, "日付,店舗の名", "Shift_JIS LF")
+    });
+    assert_eq!(fs::read(&file).expect("the file is there"), bytes);
+}

@@ -475,6 +475,7 @@ fn a_finished_save_lets_the_handover_through() {
 
 mod carried;
 mod docks;
+mod encoding;
 mod fixtures;
 mod keys;
 mod layout;

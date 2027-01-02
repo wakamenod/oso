@@ -10,7 +10,7 @@ use super::note::NATIVE_NOTE_CELLS;
 use super::{COLUMN_CELLS, GAP, NO_POSITION, NOTE_CELLS, SESSION, push_cut};
 use crate::buffer::{Buffer, Mode, SqlDialect, Verdict};
 use crate::csv::Separator;
-use crate::decode::{FileInfo, LineEnding};
+use crate::decode::{Encoding, FileInfo, LineEnding};
 use crate::window::Window;
 
 /// The most cells of what a table's list is sorted by and has the words of.
@@ -302,11 +302,15 @@ pub(super) fn percent(read: u64, total: u64) -> u64 {
 
 fn push_encoding(out: &mut String, info: FileInfo, invalid: bool) {
     out.push_str(match (info.binary, invalid, info.bom) {
+        _ if info.encoding != Encoding::Utf8 => info.encoding.name(),
         (true, _, _) => "Binary",
         (false, true, _) => "UTF-8 (invalid)",
         (false, false, true) => "UTF-8-BOM",
         (false, false, false) => "UTF-8",
     });
+    if invalid && info.encoding != Encoding::Utf8 {
+        out.push_str(" (invalid)");
+    }
     out.push_str(match info.line_ending {
         LineEnding::Lf => " LF",
         LineEnding::Crlf => " CRLF",

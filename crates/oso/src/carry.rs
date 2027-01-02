@@ -396,6 +396,10 @@ fn buffer_state(
     if buffer.wraps() && comes_back(buffer) {
         entry["wraps"] = Value::Bool(true);
     }
+    // Also only when the person chose one (ADR 0384, step 8).
+    if let Some(encoding) = buffer.chosen_encoding() {
+        entry["encoding"] = Value::String(encoding.name().to_lowercase());
+    }
     Ok(entry)
 }
 

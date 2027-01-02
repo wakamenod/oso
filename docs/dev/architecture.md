@@ -198,7 +198,7 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   chunks of up to 1 KB that end on grapheme cluster boundaries. Offset and
   line conversions take O(log n), byte offsets are the primary coordinate,
   and snapshots are cheap to clone and share with background threads. Text
-  is UTF-8 for now. See
+  is UTF-8; files in Shift_JIS and EUC-JP are turned into it as they are read, and cannot be saved yet. See
   [ADR 0022](adr/0022-text-buffer-and-file-loading.md) and
   [ADR 0035](adr/0035-sumtree-rope-and-cell-grid.md).
 - **Buffers and windows** live in `oso_core::editor::Editor`. A buffer
@@ -1021,7 +1021,8 @@ The UI thread never blocks on I/O or parsing:
   wakes the UI with a user event, and the UI takes the latest snapshot
   when woken and before each frame. The buffer stays read-only until
   loading finishes. Invalid UTF-8 and binary files stay read-only, with
-  `\xNN` for invalid bytes
+  `\xNN` for invalid bytes, and so do files in Shift_JIS and EUC-JP, as text
+  ([ADR 0384](adr/0384-csv-and-tsv-as-a-table.md), step 8)
   ([ADR 0022](adr/0022-text-buffer-and-file-loading.md),
   [ADR 0040](adr/0040-buffers-loading-motion-and-scrolling.md)).
 - The local time zone's offset from UTC is read by `oso-utc-offset` at start and once a minute,

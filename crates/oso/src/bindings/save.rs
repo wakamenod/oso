@@ -7,4 +7,5 @@ pub const BINDINGS: &[(&str, &str)] = &[
     ("C-x C-s", "save-buffer"),
     ("C-x s", "save-some-buffers"),
     ("C-x x g", "revert-buffer"),
+    ("C-x RET r", "revert-buffer-with-coding-system"),
 ];

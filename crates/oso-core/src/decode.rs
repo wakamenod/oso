@@ -13,6 +13,12 @@
 //! - The line ending is the first line break's, even if it is split
 //!   between reads. Line breaks stay as they are in the text.
 //! - A NUL byte in the first 8 KB makes the file binary.
+//! - A file may be in Shift_JIS or EUC-JP ([`japanese`]). Up to its first byte that is not ASCII all three read
+//!   alike, and what follows is read as UTF-8 at once. Only where a byte is wrong within [`GUESS_BYTES`] of that
+//!   first one are the others thought of, and the text from there on is then taken back
+//!   ([`Decoded::taken_back`]). What is past them never changes how a file is read.
+
+mod japanese;
 
 use std::ops::Range;
 use std::sync::Arc;
@@ -27,6 +33,39 @@ pub const BOM: &[u8] = b"\xEF\xBB\xBF";
 
 /// The text an invalid byte becomes in the rope.
 pub(crate) const REPLACEMENT: char = '\u{FFFD}';
+
+/// How much of a file, from its first byte that is not ASCII on, says which encoding it is in.
+pub(crate) const GUESS_BYTES: usize = 64 * 1024;
+
+/// The encoding a file's text is in.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum Encoding {
+    #[default]
+    Utf8,
+    /// As Windows writes it.
+    ShiftJis,
+    EucJp,
+}
+
+impl Encoding {
+    /// Each of them.
+    pub const ALL: [Self; 3] = [Self::Utf8, Self::ShiftJis, Self::EucJp];
+
+    /// Its name, as the header says it.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Utf8 => "UTF-8",
+            Self::ShiftJis => "Shift_JIS",
+            Self::EucJp => "EUC-JP",
+        }
+    }
+
+    /// The one a person names `name`, in small letters or capitals.
+    pub fn named(name: &str) -> Option<Self> {
+        let is = |one: &Self| one.name().eq_ignore_ascii_case(name);
+        Self::ALL.into_iter().find(is)
+    }
+}
 
 /// A file's line ending: the first line break's.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -65,6 +104,8 @@ pub struct FileInfo {
     pub line_ending: LineEnding,
     /// A NUL byte is in the first 8 KB.
     pub binary: bool,
+    /// What its bytes were read as.
+    pub encoding: Encoding,
 }
 
 /// The text decoded from one piece of a file.
@@ -75,6 +116,9 @@ pub(crate) struct Decoded {
     /// The invalid bytes: the offset of each one's U+FFFD in `text`, and
     /// the byte.
     pub(crate) invalid: Vec<(usize, u8)>,
+    /// How many bytes at the end of the text of the pieces before are to go first, as the file is in another
+    /// encoding than they were read in. None of them was invalid.
+    pub(crate) taken_back: usize,
 }
 
 impl Decoded {
@@ -82,6 +126,14 @@ impl Decoded {
     pub(crate) fn clear(&mut self) {
         self.text.clear();
         self.invalid.clear();
+        self.taken_back = 0;
+    }
+
+    /// Takes back the last `bytes` of all that was given, in this piece and those before.
+    fn take_back(&mut self, bytes: usize) {
+        let here = bytes.min(self.text.len());
+        self.text.truncate(self.text.len() - here);
+        self.taken_back += bytes - here;
     }
 
     fn push_str(&mut self, text: &str) {
@@ -96,7 +148,29 @@ impl Decoded {
     }
 }
 
-/// A streaming UTF-8 decoder. Feed it the file's bytes in any pieces with
+/// What a file is read as.
+#[derive(Debug, Default)]
+enum Reading {
+    /// UTF-8, whatever follows.
+    #[default]
+    Utf8,
+    /// UTF-8 as far as is known.
+    Open(Open),
+    Japanese(Box<japanese::Reader>),
+}
+
+/// A file from its first byte that is not ASCII on, until it is known what it is in.
+#[derive(Debug, Default)]
+struct Open {
+    /// At most [`GUESS_BYTES`].
+    since: Vec<u8>,
+    /// How much of it was given as text, which is UTF-8.
+    given: usize,
+    /// What follows is none.
+    broken: bool,
+}
+
+/// A streaming decoder of UTF-8, or of what a file turns out to be in. Feed it the file's bytes in any pieces with
 /// [`Decoder::decode`], then call [`Decoder::finish`]. The concatenated
 /// output is the same however the file was split.
 #[derive(Debug, Default)]
@@ -111,12 +185,33 @@ pub(crate) struct Decoder {
     after_cr: bool,
     /// Bytes fed so far.
     fed: u64,
+    reading: Reading,
 }
 
 impl Decoder {
-    /// A decoder at the start of a file.
+    /// A decoder of UTF-8 at the start of a file.
     pub(crate) fn new() -> Self {
         Self::default()
+    }
+
+    /// A decoder at the start of a file in `encoding`, or with none, in what its bytes say.
+    pub(crate) fn of(encoding: Option<Encoding>) -> Self {
+        let mut decoder = Self::default();
+        match encoding {
+            Some(encoding) => decoder.read_as(encoding),
+            None => decoder.reading = Reading::Open(Open::default()),
+        }
+        decoder
+    }
+
+    fn read_as(&mut self, encoding: Encoding) {
+        self.info.encoding = encoding;
+        self.reading = match japanese::Reader::of(encoding) {
+            Some(reader) => Reading::Japanese(Box::new(reader)),
+            None => Reading::Utf8,
+        };
+        // Only UTF-8 has a mark to strip.
+        self.bom_decided |= encoding != Encoding::Utf8;
     }
 
     /// What is known about the file so far.
@@ -143,16 +238,90 @@ impl Decoder {
             }
             self.decide_bom();
         }
-        self.decode_carry(&mut input, out);
-        if self.carry.is_empty() {
-            self.decode_slice(input, out);
+        self.read(input, false, out);
+    }
+
+    /// Reads `input`, past a BOM, the file's `end` if nothing follows.
+    fn read(&mut self, mut input: &[u8], end: bool, out: &mut Decoded) {
+        if matches!(self.reading, Reading::Open(_)) {
+            // What looked like a BOM's start and was none.
+            let carried = std::mem::take(&mut self.carry);
+            input = match carried.is_empty() {
+                true => self.read_open(input, end, out),
+                false => {
+                    let rest = self.read_open(&carried, end && input.is_empty(), out);
+                    debug_assert!(rest.is_empty(), "fewer than GUESS_BYTES");
+                    self.read_open(input, end, out)
+                }
+            };
+        }
+        match &mut self.reading {
+            Reading::Open(_) => {}
+            Reading::Japanese(reader) => reader.read(input, end, out),
+            Reading::Utf8 => {
+                self.decode_carry(&mut input, out);
+                if self.carry.is_empty() {
+                    self.decode_slice(input, out);
+                }
+            }
+        }
+    }
+
+    /// Reads as much of `input` as it takes to know what the file is in, and gives back the rest.
+    fn read_open<'a>(&mut self, mut input: &'a [u8], end: bool, out: &mut Decoded) -> &'a [u8] {
+        let Reading::Open(open) = &mut self.reading else {
+            return input;
+        };
+        if open.since.is_empty() {
+            let ascii = input.iter().position(|byte| !byte.is_ascii());
+            let (text, rest) = input.split_at(ascii.unwrap_or(input.len()));
+            out.push_str(std::str::from_utf8(text).unwrap_or_default());
+            input = rest;
+        }
+        let (taken, rest) = input.split_at(input.len().min(GUESS_BYTES - open.since.len()));
+        open.since.extend_from_slice(taken);
+        if !open.broken {
+            let new = &open.since[open.given..];
+            let (valid, broken) = match std::str::from_utf8(new) {
+                Ok(text) => (text, false),
+                Err(e) => {
+                    let text = std::str::from_utf8(&new[..e.valid_up_to()]);
+                    (text.unwrap_or_default(), e.error_len().is_some() || end)
+                }
+            };
+            out.push_str(valid);
+            open.given += valid.len();
+            open.broken = broken;
+        }
+        if open.since.len() == GUESS_BYTES || end {
+            self.decide(end, out);
+        }
+        rest
+    }
+
+    /// Reads on in what the bytes held say the file is in.
+    fn decide(&mut self, end: bool, out: &mut Decoded) {
+        let Reading::Open(open) = std::mem::take(&mut self.reading) else {
+            return;
+        };
+        // A binary file's bytes are no text.
+        let encoding = match open.broken && !self.info.binary {
+            true => japanese::guess(&open.since, end),
+            false => Encoding::Utf8,
+        };
+        self.read_as(encoding);
+        if encoding == Encoding::Utf8 {
+            self.read(&open.since[open.given..], false, out);
+        } else {
+            out.take_back(open.given);
+            self.read(&open.since, false, out);
         }
     }
 
     /// Decodes what is left at the end of the file: bytes of an incomplete
     /// sequence are invalid.
     pub(crate) fn finish(&mut self, out: &mut Decoded) {
-        self.decode_carry(&mut &[][..], out);
+        self.read(&[], true, out);
         out.push_invalid(&self.carry);
         self.carry.clear();
     }
@@ -162,6 +331,7 @@ impl Decoder {
         if self.carry == BOM {
             self.info.bom = true;
             self.carry.clear();
+            self.reading = Reading::Utf8;
         }
     }
 
@@ -501,7 +671,7 @@ mod tests {
             FileInfo {
                 bom: false,
                 line_ending: LineEnding::Crlf,
-                binary: false
+                ..FileInfo::default()
             }
         );
     }
