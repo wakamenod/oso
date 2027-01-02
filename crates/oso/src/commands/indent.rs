@@ -175,7 +175,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "describe-indentation",
-        doc: "Say the buffer's indentation setting, and where each part of it came from.\n\nEach of the indent size, spaces or tabs, and the tab width comes from the EditorConfig files that apply to the file, over the configuration's `[modes.<mode>]`, over the default. An EditorConfig file is named by its path in the project; one outside it is not named. A tab width read since the file was visited applies at the next visit.",
+        doc: "Say the buffer's indentation setting, and where each part of it came from.\n\nEach of the indent size, spaces or tabs, and the tab width comes from the EditorConfig files that apply to the file, over the file's own text, over the configuration's `[modes.<mode>]`, over the default. The tab width is never read from the text, nor anything from a file that may hold secrets. An EditorConfig file is named by its path in the project; one outside it is not named. A tab width read since the file was visited applies at the next visit.",
         args: ArgSpec::None,
         reach: Reach::Look,
         run: describe::describe_indentation,

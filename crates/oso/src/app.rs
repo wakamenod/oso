@@ -49,6 +49,7 @@ mod held_starts;
 mod idle_quit;
 mod images;
 mod ime;
+mod indent_reads;
 mod inline_images;
 mod input;
 mod jejeje;
@@ -511,6 +512,7 @@ impl App {
         self.start_released();
         self.settle_opens();
         self.start_trims();
+        self.start_indent_reads();
         self.start_searches();
         self.start_reverts();
         self.sync_reviews();

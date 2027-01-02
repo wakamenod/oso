@@ -42,6 +42,7 @@ mod edited;
 mod fields;
 mod folds;
 mod highlighting;
+mod indented;
 mod internal;
 mod loading;
 mod mode;
@@ -185,6 +186,8 @@ pub struct Buffer {
     indent: Settings,
     /// Where each property of `indent` came from.
     indent_origins: Origins,
+    /// How its file is written, if its text was read for it and says (ADR 0392).
+    indent_in_text: Option<Settings>,
     /// What the EditorConfig files read when its file was visited give it, if any applied.
     editorconfig: Option<Box<Applied>>,
     /// Counts the times a mode was set, the same one too (ADR 0111).
@@ -329,6 +332,7 @@ impl Buffer {
             mode: Mode::Fundamental,
             indent: Settings::default(),
             indent_origins: Origins::default(),
+            indent_in_text: None,
             editorconfig: None,
             mode_revision: 0,
             copy_waits: false,
@@ -547,44 +551,6 @@ impl Buffer {
     /// How many cells apart the tab stops are.
     pub fn tab_width(&self) -> TabWidth {
         self.display.tab_width()
-    }
-
-    /// How its lines are indented, with the tab width it is shown with, which is the one
-    /// tab width a buffer has (ADR 0115).
-    pub fn indent_settings(&self) -> Settings {
-        let (size, style) = (self.indent.indent_size(), self.indent.style());
-        let width = self.tab_width().get();
-        u32::try_from(size)
-            .ok()
-            .and_then(|size| Settings::new(size, style, width))
-            .unwrap_or(self.indent)
-    }
-
-    /// Sets how deep a level of its indentation is and what it is made of. Its tab width
-    /// stays the one it was loaded with, which the loader builds the display map with, so
-    /// that no window's layout goes stale. The editor gives a buffer its setting with where
-    /// each property came from (`Editor::set_mode_indents`); this leaves the origins as they
-    /// were, for a test or a benchmark.
-    pub fn set_indent_settings(&mut self, settings: Settings) {
-        self.indent = settings;
-    }
-
-    /// Where each property of its indentation setting came from (ADR 0115).
-    pub fn indent_origins(&self) -> Origins {
-        self.indent_origins
-    }
-
-    pub(crate) fn set_indent_origins(&mut self, origins: Origins) {
-        self.indent_origins = origins;
-    }
-
-    /// What the EditorConfig files read for its file give it, if any applied (ADR 0115).
-    pub fn editorconfig(&self) -> Option<&Applied> {
-        self.editorconfig.as_deref()
-    }
-
-    pub(crate) fn set_editorconfig(&mut self, applied: Option<Applied>) {
-        self.editorconfig = applied.map(Box::new);
     }
 
     /// The BOM and line ending of the file, and whether it is binary.

@@ -209,7 +209,7 @@ impl Editor {
         }
         // A new name can change the mode: the buffer takes its indentation too (ADR 0115).
         if !self.take_file_mode(id) && self.buffer(id).is_some_and(|b| b.mode() != mode_before) {
-            self.give_mode_indent(id);
+            self.indent_by_new_mode(id);
         }
         // The buffers named like the old file may take a shorter name, and those like the new
         // one a longer one.

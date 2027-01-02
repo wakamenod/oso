@@ -1,4 +1,4 @@
-//! The file's indentation settings (ADR 0115): `[indent] electric`, and each mode's indentation
+//! The file's indentation settings (ADR 0115): `[indent] electric` and `from-text` (ADR 0392), and each mode's indentation
 //! in `[modes.<mode>]`: `indent-size`, `indent-style` and `tab-width`.
 //!
 //! Must not depend on: `app` or `dispatch`; applying a setting, and when, is the caller's.
@@ -17,6 +17,8 @@ use super::{table, type_name, unknown};
 pub struct Indent {
     /// `electric`: whether `RET` and typed closers indent, at start (`electric-indent-mode`).
     pub electric: Option<bool>,
+    /// `from-text`: whether a file's own text says how it is indented (ADR 0392).
+    pub from_text: Option<bool>,
 }
 
 /// One mode's `[modes.<mode>]`: each `None` where the file leaves it out or gives a bad value.
@@ -82,6 +84,7 @@ pub(super) fn indent(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Indent 
     for (name, value) in entries {
         match name.get_ref().as_ref() {
             "electric" => indent.electric = switch(value, "[indent]", "electric", found),
+            "from-text" => indent.from_text = switch(value, "[indent]", "from-text", found),
             other => unknown(found, name.span().start, other, "[indent]"),
         }
     }

@@ -126,6 +126,8 @@ impl App {
                 }
             }
         }
+        // A new place may give no size where the old one did (ADR 0392).
+        self.start_indent_reads();
         // `*Messages*` may be shown.
         self.request_redraw();
     }

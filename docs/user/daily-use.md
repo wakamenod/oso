@@ -499,6 +499,28 @@ files, 1 left unsaved`. `C-x s` cleans whitespace and adds the final newline as 
 it does not reindent and does not have a language server format the file, which the settings below
 do for `C-x C-s` only. A buffer with no file, such as `*scratch*`, is not asked about.
 
+oso indents a file as it is written. How deep a level is, and whether it is spaces or tabs, comes from
+the first of these that says:
+
+1. the `.editorconfig` files that apply to the file;
+2. the file's own text, as it is read from the disk. It counts only if the lines then fit clearly
+   better than without it, so a file that fits either way, a new one or a mixed one may not say;
+3. `[modes.<mode>]` in `config.toml`, as you like new files to be;
+4. the mode's usual width.
+
+`M-x describe-indentation` says which it was. So a file you wrote at 2 columns stays at 2 after you
+set 4 for its mode. A file that may hold secrets is not read for this, nor are Go, Dart, Markdown and
+YAML files. To go by your settings alone:
+
+```toml
+[indent]
+from-text = false
+
+[modes.c]
+indent-size = 4
+# indent-style = "tab"
+```
+
 A save can also reindent, by the same rules as `TAB` and `C-M-\`:
 
 ```toml

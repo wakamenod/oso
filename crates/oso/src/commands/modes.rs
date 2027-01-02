@@ -509,6 +509,8 @@ fn set_mode(ctx: &mut Ctx<'_>, mode: Mode) -> Result<(), CommandError> {
     if !ctx.editor.set_buffer_mode(id, mode) {
         return Err(CommandError::new("This buffer's mode cannot change"));
     }
+    // By its rules the file's text may say another indentation (ADR 0392).
+    ctx.editor.settle_indent(id);
     ctx.editor.done(format!("{} mode", mode.name()));
     ctx.request_redraw();
     Ok(())

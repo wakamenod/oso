@@ -239,6 +239,8 @@ impl Editor {
     /// held to what a buffer that may hold secrets allows.
     pub fn begin_command(&mut self) {
         self.command_left_secret = Some(false);
+        // It may indent by what the buffer's text says, which may still be being read (ADR 0392).
+        self.settle_indent(self.window().buffer());
         // What the command before changed of a dictation's span was not the person's, unless
         // it was seen to be (ADR 0175, step 3).
         self.dictation_command_begins();

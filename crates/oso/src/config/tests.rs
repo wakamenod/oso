@@ -535,6 +535,7 @@ fn indentation_is_set_per_mode_and_bad_values_are_reported() {
         r#"
 [indent]
 electric = false
+from-text = false
 
 [modes.rust]
 indent-size = 2
@@ -556,16 +557,17 @@ indent-size = 2
     assert_eq!(
         messages(&loaded),
         [
-            "11:15: [modes.markdown] indent-size takes a number from 1 to 32, not 0",
-            "12:16: [modes.markdown] indent-style takes \"space\" or \"tab\", not \"tabs\"",
-            "13:13: [modes.markdown] tab-width takes a number from 1 to 32, not 33",
-            "14:1: unknown name \"wrap\" in [modes.markdown], skipped",
-            "16:8: unknown name \"cobol\" in [modes], skipped",
-            "19:1: [modes.dune] takes no indent-size: it is one column, as `dune format` writes, skipped",
+            "12:15: [modes.markdown] indent-size takes a number from 1 to 32, not 0",
+            "13:16: [modes.markdown] indent-style takes \"space\" or \"tab\", not \"tabs\"",
+            "14:13: [modes.markdown] tab-width takes a number from 1 to 32, not 33",
+            "15:1: unknown name \"wrap\" in [modes.markdown], skipped",
+            "17:8: unknown name \"cobol\" in [modes], skipped",
+            "20:1: [modes.dune] takes no indent-size: it is one column, as `dune format` writes, skipped",
         ]
     );
     let settings = &loaded.settings;
     assert_eq!(settings.indent.electric, Some(false));
+    assert_eq!(settings.indent.from_text, Some(false));
     assert_eq!(
         settings.modes.0[0],
         ModeIndent {

@@ -1,6 +1,6 @@
 //! Where each property of a buffer's indentation setting comes from (ADR 0115): the
-//! EditorConfig files that apply to its file, over the configuration's `[modes.<mode>]`, over
-//! the compiled-in default.
+//! EditorConfig files that apply to its file, over the file's own text (ADR 0392), over the
+//! configuration's `[modes.<mode>]`, over the compiled-in default.
 //!
 //! Must not depend on: `buffer` or `editor`; the editor keeps what each buffer was given.
 
@@ -13,6 +13,8 @@ use crate::editorconfig::{IndentSize, IndentStyle, Properties};
 pub enum Origin {
     /// An `.editorconfig` that applies to the file.
     EditorConfig,
+    /// The file's own text (ADR 0392).
+    Text,
     /// The configuration's `[modes.<mode>]`.
     Configuration,
     /// The compiled-in default.
@@ -29,6 +31,40 @@ pub struct Origins {
     pub indent_size: Origin,
     pub style: Origin,
     pub tab_width: Origin,
+}
+
+/// The setting `read` from a file's own text gives over `configured`, whose properties came from
+/// `given`, under what EditorConfig's `properties` say: nothing where they give a size, or another
+/// style than the text's, as its size goes with its style (ADR 0392).
+pub(crate) fn with_text(
+    configured: Settings,
+    given: Origins,
+    read: Option<Settings>,
+    properties: &Properties,
+) -> (Settings, Origins) {
+    let agrees = |read: &Settings| {
+        properties.indent_size().is_none()
+            && properties.indent_style().is_none_or(|(style, _)| {
+                matches!(
+                    (style, read.style()),
+                    (IndentStyle::Space, Style::Spaces) | (IndentStyle::Tab, Style::Tabs)
+                )
+            })
+    };
+    match read.filter(agrees) {
+        Some(read) => (
+            Settings {
+                tab_width: configured.tab_width(),
+                ..read
+            },
+            Origins {
+                indent_size: Origin::Text,
+                style: Origin::Text,
+                ..given
+            },
+        ),
+        None => (configured, given),
+    }
 }
 
 /// The setting `properties`, from EditorConfig, give over `configured`, whose properties came

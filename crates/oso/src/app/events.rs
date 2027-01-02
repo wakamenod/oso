@@ -226,6 +226,7 @@ impl App {
             UserEvent::OrgOutline(read) => self.org_outline_read(*read),
             UserEvent::UsageProbed(probed) => self.usage_probed(probed),
             UserEvent::Trim(report) => self.trim_reported(report),
+            UserEvent::IndentRead(read) => self.editor.indent_read(read),
             UserEvent::Search(report) => self.isearch_reported(report),
             UserEvent::Wrap(report) => self.wrap_reported(report),
             UserEvent::Viewed => self.viewed(),

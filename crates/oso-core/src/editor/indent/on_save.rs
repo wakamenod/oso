@@ -38,6 +38,7 @@ impl Editor {
     /// past the budget. Returns the undo state before and how many lines moved, if the text
     /// changed: a blank line emptied is none. It never refuses: the save goes on whatever it did.
     pub(in crate::editor) fn reindent_for_save(&mut self, id: BufferId) -> Option<Reindented> {
+        self.settle_indent(id);
         let buffer = self.buffer(id)?;
         if buffer.read_only().is_some() {
             return None;

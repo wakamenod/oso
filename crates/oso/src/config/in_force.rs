@@ -99,6 +99,8 @@ pub struct InForce {
     pub key_list: super::KeyList,
     /// Whether `RET` and typed closers indent (`electric-indent-mode`, ADR 0115).
     pub electric_indent: bool,
+    /// Whether a file's own text says how it is indented (ADR 0392).
+    pub indent_from_text: bool,
     /// Whether typed brackets and quotes go in pairs (`electric-pair-mode`, ADR 0218).
     pub electric_pair: bool,
     /// Whether an Org buffer opens with its lines after prefixes (`org-startup-indented`, ADR
@@ -227,6 +229,7 @@ impl InForce {
             },
             key_list: super::KeyList::default(),
             electric_indent: true,
+            indent_from_text: true,
             electric_pair: true,
             org_startup_indented: false,
             org_modern: false,
@@ -305,6 +308,7 @@ impl InForce {
             },
             key_list: settings.key_list.clone(),
             electric_indent: or(settings.indent.electric, compiled.electric_indent),
+            indent_from_text: or(settings.indent.from_text, compiled.indent_from_text),
             electric_pair: or(settings.editing.auto_pair, compiled.electric_pair),
             org_startup_indented: or(settings.org.startup_indented, compiled.org_startup_indented),
             org_modern: or(settings.org.modern, compiled.org_modern),
@@ -588,6 +592,7 @@ mod tests {
                 },
                 key_list: crate::config::KeyList::default(),
                 electric_indent: true,
+                indent_from_text: true,
                 electric_pair: true,
                 org_startup_indented: false,
                 org_modern: false,
@@ -726,6 +731,7 @@ mod tests {
                 },
                 key_list: crate::config::KeyList::default(),
                 electric_indent: true,
+                indent_from_text: true,
                 electric_pair: true,
                 org_startup_indented: true,
                 org_modern: true,

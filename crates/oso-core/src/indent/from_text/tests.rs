@@ -81,6 +81,36 @@ fn a_guess_the_rules_move_more_lines_at_is_not_taken() {
 }
 
 #[test]
+fn one_line_by_chance_at_another_width_does_not_set_it() {
+    // Out of place throughout: three of its lines move at two columns, and four at four.
+    let messy = "fn f() {\nlet x = 1;\n  if x {\ny();\n}\n}\n";
+    assert_eq!(read(messy, rust, 4), None);
+}
+
+#[test]
+fn a_small_file_is_read_where_the_width_puts_most_of_its_lines_right() {
+    // The lines between the braces, and whether two columns count for them: a line at 2 is right
+    // then, one at 0 moves either way.
+    for (lines, counts) in [
+        (&[2][..], true),
+        (&[2, 0], true),
+        (&[2, 2, 0], true),
+        (&[2, 0, 0], false),
+        (&[2, 2, 0, 0], true),
+        (&[2, 0, 0, 0], false),
+        // One line right at four columns as the mode's: fewer move at four.
+        (&[4, 4, 2], false),
+    ] {
+        let body: String = (lines.iter())
+            .map(|&lead| format!("{}a();\n", " ".repeat(lead)))
+            .collect();
+        let wanted = counts.then(|| spaces(2));
+        let text = format!("fn f() {{\n{body}}}\n");
+        assert_eq!(read(&text, rust, 4), wanted, "{lines:?}");
+    }
+}
+
+#[test]
 fn only_the_head_is_read() {
     let past = format!("{}{}", "fn g() {}\n".repeat(HEAD / 10 + 1), levels(2));
     assert_eq!(read(&past, rust, 4), None);

@@ -1,16 +1,34 @@
 //! Each buffer's indentation setting (ADR 0115): its mode's, as the configuration gives it,
-//! under what the EditorConfig files read for its file give, with where each property came
-//! from; and the files whose EditorConfig the host should read again after `C-x C-w`.
+//! under what its file's own text says (ADR 0392) and what the EditorConfig files read for it give,
+//! with where each property came from; and the files whose EditorConfig the host should read again after `C-x C-w`.
 //!
 //! Must not depend on: `command` or `keymap`; the host and the commands call this.
 
 use super::super::{Editor, ProjectRequest};
+use super::from_text::Readings;
 use crate::buffer::{Buffer, BufferId, Mode};
 use crate::editorconfig::{Applied, Properties};
 use crate::indent::{self, Origin, Origins, Settings, Style};
 
 /// Each mode's indentation, as the configuration gives it, and where each property came from.
 pub(in crate::editor) type ModeIndents = [(Mode, Settings, Origins); 47];
+
+/// What the editor keeps of how buffers are indented.
+pub(in crate::editor) struct Indents {
+    /// Each mode's, as the configuration gives it.
+    modes: ModeIndents,
+    /// The readings of files' own text under way (ADR 0392).
+    pub(super) readings: Readings,
+}
+
+impl Default for Indents {
+    fn default() -> Self {
+        Self {
+            modes: compiled_mode_indents(),
+            readings: Readings::default(),
+        }
+    }
+}
 
 /// The modes with an indentation of their own, in the configuration's order.
 #[cfg(test)]
@@ -78,7 +96,7 @@ impl Editor {
     /// what EditorConfig gives it. A buffer's tab width stays the one it was visited with,
     /// which its display map is built with.
     pub fn set_mode_indents(&mut self, indents: [(Mode, Settings, Origins); 47]) {
-        self.mode_indents = indents;
+        self.indents.modes = indents;
         let ids: Vec<BufferId> = self.buffers().map(|(id, _)| id).collect();
         for id in ids {
             self.give_mode_indent(id);
@@ -92,7 +110,8 @@ impl Editor {
 
     /// The indentation of `mode`, with where each property came from.
     fn configured_indent(&self, mode: Mode) -> (Settings, Origins) {
-        self.mode_indents
+        self.indents
+            .modes
             .iter()
             .find(|(known, ..)| *known == mode)
             .map_or_else(
@@ -118,9 +137,19 @@ impl Editor {
         let Some(buffer) = self.buffer(id).filter(|b| !b.is_internal()) else {
             return;
         };
+        let (settings, origins) = self.indent_of(buffer, buffer.indent_in_text());
+        if let Some(buffer) = self.buffer_mut(id) {
+            buffer.set_indent_settings(settings);
+            buffer.set_indent_origins(origins);
+        }
+    }
+
+    /// The indentation of `buffer`, with where each property came from, if its text says `read`.
+    pub(super) fn indent_of(&self, buffer: &Buffer, read: Option<Settings>) -> (Settings, Origins) {
         let (configured, given) = self.configured_indent(buffer.mode());
         let none = Properties::default();
         let properties = buffer.editorconfig().map_or(&none, Applied::properties);
+        let (configured, given) = indent::with_text(configured, given, read, properties);
         let (mut settings, mut origins) =
             indent::with_editorconfig(configured, given, properties, buffer.tab_width());
         // YAML is indented with spaces whatever the setting says (ADR 0164): the style is the
@@ -135,10 +164,7 @@ impl Editor {
         if origins.tab_width == Origin::Visited && buffer.path().is_none() {
             origins.tab_width = Origin::Default;
         }
-        if let Some(buffer) = self.buffer_mut(id) {
-            buffer.set_indent_settings(settings);
-            buffer.set_indent_origins(origins);
-        }
+        (settings, origins)
     }
 
     /// Sets the mode of the buffer `id`, and gives it the mode's indentation under what
@@ -149,10 +175,20 @@ impl Editor {
             .buffer_mut(id)
             .is_some_and(|buffer| buffer.set_mode(mode));
         if set {
-            self.give_mode_indent(id);
+            self.indent_by_new_mode(id);
             self.org_opened(id);
         }
         set
+    }
+
+    /// Gives `id`, whose mode changed, that mode's indentation, and has its text read again by its
+    /// rules: what the ones before found in it does not hold.
+    pub(in crate::editor) fn indent_by_new_mode(&mut self, id: BufferId) {
+        if let Some(buffer) = self.buffer_mut(id) {
+            buffer.set_indent_in_text(None);
+        }
+        self.give_mode_indent(id);
+        self.read_indent(id);
     }
 
     /// Gives `id`, if it is still Fundamental or has its name's mode, the mode its file gives it by its text
@@ -199,6 +235,7 @@ impl Editor {
             .is_some_and(|baseline| baseline.location == request.location);
         if current {
             self.set_editorconfig(request.buffer, applied);
+            self.read_indent_unless_read(request.buffer);
         }
         current
     }
