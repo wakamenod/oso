@@ -455,7 +455,7 @@ accepted, the status of ADR 0009 becomes `Accepted, amended by 0114`, and of ADR
 - **The history key is `<history>:<root>`,** kept on the prompt inside the crate, as
   `minibuffer::Kind` stays as it is. The `oso dev` restart carries at most 64 histories, each
   named in at most 64 bytes, those named alone first, so a long-rooted project's history is
-  left out of a restart rather than refusing it.
+  left out of a restart rather than refusing it. Since ADR 0395 it comes back from a file.
 - **`files_pending` and `files_cut` cover a project's walk,** so the float and the dev socket's
   state need nothing new. `ignore` and `globset` log only warnings and errors.
 - **The walk took 0.20 s for 46,234 files,** against 0.09 s for `rg --files --hidden` and 0.19 s

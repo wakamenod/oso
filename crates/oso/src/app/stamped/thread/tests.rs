@@ -27,6 +27,7 @@ impl Entry for Line {
         thread: "oso-tests-history",
         version: 1,
         keys: ("group", "text"),
+        repeats: false,
         bounds: (3, 2),
         max_bytes: 4096,
     };

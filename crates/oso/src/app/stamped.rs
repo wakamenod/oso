@@ -1,5 +1,6 @@
 //! Histories of what the person chose, each choice with a stamp, which a thread of its own
-//! keeps in a file of oso's state directory: the completion history (ADR 0295). What a history
+//! keeps in a file of oso's state directory: the completion history (ADR 0295) and the prompts'
+//! (ADR 0395). What a history
 //! holds, its file's names and its bounds are its [`Entry`]'s; `history` has the rules of a
 //! merge and a clear, `file` the file's, `thread` when it is read and written.
 //!
@@ -47,6 +48,8 @@ pub(crate) struct Store {
     pub(crate) version: u64,
     /// What a line calls an entry's group and its text.
     pub(crate) keys: (&'static str, &'static str),
+    /// A text chosen again in its group is there again, and not once at its latest stamp.
+    pub(crate) repeats: bool,
     /// The most entries of a group, and the most groups.
     pub(crate) bounds: (usize, usize),
     /// The most bytes read or written of the file.

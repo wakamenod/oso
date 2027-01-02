@@ -302,3 +302,21 @@ fn perl_classes_and_general_categories_match_with_the_apps_features() {
         editor.quit();
     }
 }
+
+/// What a file of old answers holds is an order and no more (ADR 0395): a name that is no
+/// command is no row, and given by hand runs nothing.
+#[test]
+fn a_planted_name_in_the_history_is_no_row_of_m_x_and_runs_nothing() {
+    let (mut d, mut editor) = on("one\n");
+    let planted = ["no-such-command; rm -rf ~", "forward-char"];
+    editor.carry_history("command", planted.map(str::to_owned));
+    send(&mut d, &mut editor, "M-x");
+    let candidates = editor.prompt().unwrap().candidates().unwrap();
+    let first = candidates.selected_candidate().unwrap().text().to_owned();
+    assert_eq!(first, "forward-char", "the first that is a command");
+    send(&mut d, &mut editor, "M-p RET");
+    assert!(editor.prompt().is_some(), "nothing ran");
+    send(&mut d, &mut editor, "C-g");
+    assert_eq!(cursors(&editor), [0]);
+    assert_eq!(editor.current().1.text().to_string(), "one\n");
+}

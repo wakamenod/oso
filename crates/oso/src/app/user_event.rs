@@ -46,6 +46,10 @@ pub enum UserEvent {
     PromptHistory(sessions::PromptHistoryEvent),
     /// The completion history's thread read or wrote it (ADR 0295).
     CompletionHistory(super::completion_history::CompletionHistoryEvent),
+    /// The input history's thread read or wrote it (ADR 0395).
+    InputHistory(super::input_history::InputHistoryEvent),
+    /// Whether something is at the place a prompt's answer of this number names (ADR 0395).
+    InputPlace(u64, bool),
     /// An address written in a native session's reply was opened, or a path written there
     /// looked for (ADR 0198).
     TranscriptVisit(sessions::VisitDone),

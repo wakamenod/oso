@@ -49,6 +49,7 @@ impl Prompt {
             list_rows: 0,
             regexp: false,
             history_key: None,
+            listed: false,
             date: None,
             low: false,
             in_float: false,

@@ -23,7 +23,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "previous-history-element",
-        doc: "Put the answer given before the one shown in the prompt.\n\nEach prompt keeps its own history, in memory only. A prompt opened while a buffer that may hold secrets is shown keeps none, and neither does a passphrase.",
+        doc: "Put the answer given before the one shown in the prompt.\n\nEach prompt keeps its own history. Those of command names, of things chosen from a list and of file places are kept over a quit, the others until oso quits. `input-history-clear` empties them all. A prompt opened while a buffer that may hold secrets is shown keeps none, and neither does a passphrase.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: previous_history_element,
@@ -35,6 +35,14 @@ pub const COMMANDS: &[Command] = &[
         args: ArgSpec::None,
         reach: Reach::Person,
         run: next_history_element,
+        state: None,
+    },
+    Command {
+        name: "input-history-clear",
+        doc: "Empty the history of every prompt, in oso's memory and in its file.\n\nAlso what was searched for and the commands that were run, which no file keeps. Other instances of oso do not write back what was cleared, but keep what they have in memory until they quit.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: clear_input_history,
         state: None,
     },
     Command {
@@ -82,6 +90,11 @@ fn exit_minibuffer(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 
 fn previous_history_element(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     walk(ctx, true, "Beginning of history; no preceding item")
+}
+
+fn clear_input_history(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    ctx.editor.clear_histories();
+    Ok(())
 }
 
 fn next_history_element(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {

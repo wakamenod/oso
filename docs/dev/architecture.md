@@ -1164,6 +1164,10 @@ The UI thread never blocks on I/O or parsing:
   writes it on `oso-recent` 1 s after the last change, merging another instance's. Every exit or
   restart's start waits for it with the sessions record, at most 1 s in all
   ([ADR 0148](adr/0148-recent-files.md)).
+- What the person chose from the completion popup and answered at some prompts is kept by `app/stamped`: a history's entries with their
+  stamps, a merge, a clear, and a file with a thread of its own, `oso-completion-history` and `oso-input-history`
+  ([ADR 0295](adr/0295-completion-history.md), [ADR 0395](adr/0395-input-histories-kept-over-a-quit.md)). Which prompts' answers are kept is
+  one list, `app/input_history/kept.rs`; whether a path named at a prompt is there is looked for on `oso-input-places`.
 - The breakpoints of files are kept the same way (`app/debug/kept.rs`, [ADR 0371](adr/0371-a-debugger.md)): `oso/breakpoints` is read and
   written on one thread, `oso-breakpoints`, which also makes the lines' marks. `app/debug/sources.rs` reads the files with breakpoints that
   are not open on the thread of a start's first look.

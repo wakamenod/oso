@@ -696,6 +696,7 @@ mod tests {
         "answer-no",
         "answer-third",
         "answer-yes",
+        "input-history-clear",
         "execute-extended-command",
         "exit-minibuffer",
         "exit-minibuffer-input",

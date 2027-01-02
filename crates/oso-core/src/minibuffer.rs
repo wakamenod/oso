@@ -49,6 +49,7 @@ mod whole;
 
 pub(crate) use draft::{MAX_DRAFT_ROWS, growing_layout, label_columns, most_rows, rows_taken};
 pub(crate) use history::Histories;
+pub use history::RecordedAnswer;
 pub(crate) use keys::question_end;
 pub use keys::{KeyAnswer, MOST_KEYS};
 use keys::{keys_at, keys_cells};
@@ -245,6 +246,8 @@ pub struct Prompt {
     /// The history its answers go to in place of its kind's, as one for each project of a
     /// history its kind names (ADR 0114).
     pub(crate) history_key: Option<String>,
+    /// The answer it gives is a row of its list, and not text typed past it (ADR 0395).
+    pub(crate) listed: bool,
     /// For a date prompt, what its answer was last read as (ADR 0193).
     pub(crate) date: Option<DateRead>,
     /// It floats at the tiled area's bottom, as its owner asked (ADR 0241, as amended).
