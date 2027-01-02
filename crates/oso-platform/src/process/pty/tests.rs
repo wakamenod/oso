@@ -2,6 +2,8 @@
 //!
 //! Must not depend on: `control` or `text`.
 
+mod kept;
+
 use std::ffi::{OsStr, OsString};
 use std::io;
 use std::os::fd::{AsRawFd, FromRawFd};

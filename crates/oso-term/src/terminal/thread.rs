@@ -201,7 +201,7 @@ impl<'a> Running<'a> {
         let mut engine = Ghostty::new(size, scrollback, policy::XTVERSION)
             .ok_or_else(|| io::Error::other("the terminal engine could not start"))?;
         engine.set_palette(&start.palette);
-        let (master, slave) = pty::open(size)?;
+        let (mut master, slave) = pty::open(size)?;
         let slave = if halts { slave.halting()? } else { slave };
         let inherit: Vec<&str> = start.inherit.iter().map(String::as_str).collect();
         let set: Vec<(&str, &std::ffi::OsStr)> = start
@@ -225,8 +225,8 @@ impl<'a> Running<'a> {
             pass_fd: None,
             args_logged: start.args_logged,
         })?;
-        // The master sees the terminal's end only once no slave is open here.
-        drop(slave);
+        // It holds the slave or closes it, as the system needs to give the last words and the end.
+        master.keep(slave);
         // Until the reap: `reap` and `reap_later` clear it first.
         channels.shared.pid.store(child.id(), Ordering::Release);
         let mut running = Running::with(master, Some(child), engine, size, waits, channels);

@@ -1796,3 +1796,46 @@ Measured on the terminal's thread, in a debug build on a Mac under other load, w
 | Output every 0.3 ms without pause: time between snapshots, p50 | 0.3 ms | 4.5 ms |
 
 The two echo figures come from separate runs; the difference between them is noise.
+
+## The last words on macOS, as amended
+
+Amended on 2027-01-02, with the author's word to mend it.
+
+A program that printed a line and ended at once could lose that line on a Mac. macOS drops what
+was not read yet when the last process that holds the child's end of a terminal closes it, and
+oso closed its own copy as soon as the program had started. Only the program the terminal was
+started for is concerned, as a shell still holds the terminal of what runs in it.
+
+- **On macOS the master keeps the child's end** (`pty::Master::keep`) until it is closed itself.
+  The terminal's end is still seen: the program leads the terminal's session, and as it exits the
+  system waits until its words are read and then takes the end from all who hold it, oso too. It
+  costs one descriptor for each running terminal.
+- **On Linux nothing changes:** the words are kept there, and a held copy would hide the end.
+- **A program that closes its streams and runs on** now ends its terminal when it ends. Before,
+  the terminal said at once that it had ended, while the program ran on unseen. A program that
+  goes to the background by a fork ends the terminal at once, as before.
+- **A terminal carried over a restart** ([ADR 0133](0133-keeping-terminals-over-an-update.md))
+  holds the end again. What is carried stays the same: the new instance opens the end by the name
+  the system gives for the master it was sent, which no other terminal has while that master is
+  open. Opened after the program ended, the copy would hide the terminal's end for good. So it is
+  held only if the leader of the terminal's session is found running, and not in its exit, after
+  the open (`proc_pidinfo`'s flag); if that cannot be told, as of a program that runs as another
+  user (`sudo`, `login`), nothing is held and the last words can be lost as before. Asking only
+  whether the terminal still has a session or a foreground group is not enough: both can still be
+  there in the middle of the exit.
+- **What it does not cover:** a program that ends during the restart itself, between the two
+  instances, can still lose its last words.
+
+Measured on a busy Mac, programs that print one line and end; in `oso-term`, both builds ran side
+by side:
+
+| What | Lost before | Lost with the end kept |
+|---|---|---|
+| `echo` and `ps` in `oso-term` | 108 of 30,000 | 0 of 30,000 |
+| `echo` as the terminal's program in the app | 4 of 1,180 | 0 of 2,440 |
+
+Changes to accepted ADRs, each staying as written:
+
+- This ADR's "As built", "A `Slave` is dropped once the child has started, so that the master sees
+  the terminal's end" and "it opens, spawns and drops the slave itself": the master takes it, and
+  closes it on Linux only.

@@ -10,8 +10,9 @@
 //!   child inherits them; the master is non-blocking.
 //! - A child runs in a session of its own, with the slave as its controlling
 //!   terminal, and the spawn rules of [`super`] hold for it.
-//! - Drop the [`Slave`] once the child has started: while oso holds it, the
-//!   master never sees the terminal's end.
+//! - Once the child has started, the master takes the [`Slave`] ([`Master::keep`]), which
+//!   is the one place that knows whether holding it keeps the child's last words (macOS) or
+//!   hides the terminal's end (Linux).
 //! - [`Master::wait`] waits for the master or a [`Waker`], so the thread that
 //!   owns a terminal sleeps until there is work. [`wait_readable`] waits so for any
 //!   readable descriptor, such as a pipe (ADR 0281).
@@ -88,6 +89,20 @@ impl Slave {
 }
 
 impl Master {
+    /// Takes the end the child runs in, once the child has started.
+    ///
+    /// macOS drops what was not read yet when the last process that holds that end closes it, so
+    /// a program that prints a line and ends at once could lose it. There the master holds the
+    /// end for as long as it lives. The terminal's end is still seen: the child leads the
+    /// terminal's session, and as it exits the system waits until its words are read and then
+    /// takes the end from everyone who holds it. So the terminal ends when the child does, also
+    /// if the child closed its own streams before.
+    ///
+    /// Linux keeps the words, and there the master would never see the end: it closes it.
+    pub fn keep(&mut self, slave: Slave) {
+        self.0.keep(slave.0);
+    }
+
     /// Reads what the child wrote. Never blocks: with nothing to read, it
     /// returns [`io::ErrorKind::WouldBlock`]. It returns `Ok(0)` once no
     /// process holds the terminal any more. One read returns a few KiB at most,
@@ -154,7 +169,8 @@ impl Master {
     }
 
     /// The master `fd` is, as the instance this one replaces sent it. Refused unless it is a
-    /// terminal's master; made non-blocking, as [`open`] makes one.
+    /// terminal's master; made non-blocking, as [`open`] makes one. On macOS it holds the end the
+    /// child runs in again, as after [`Master::keep`], unless the child has ended or is ending.
     pub fn from_fd(fd: std::os::fd::OwnedFd) -> io::Result<Master> {
         imp::Master::from_fd(fd).map(Master)
     }
