@@ -83,6 +83,7 @@ mod sessions;
 mod shell_command;
 mod shown_theme;
 mod slices;
+mod stamped;
 mod starts;
 mod syntax;
 mod tables;
