@@ -1252,6 +1252,21 @@ features beyond the browser (T11).
   `runs_terraform = true` under `[lsp.servers.terraform-ls]` gives it one. It is read from the person's configuration, so a project
   cannot set it. The server reads the project's `.tfvars` files by itself either way, and gives places in them: oso shows such a place
   without its line, tells agents the place alone, and drops what the server reports of such a file.
+- roslyn-language-server ([ADR 0390](adr/0390-csharp.md)), C#'s server, **is off until the person turns it on** by `enabled = true` under
+  `[lsp.servers.roslyn-language-server]`, which is read from their configuration alone. Then it starts for a trusted project, as every server does,
+  from `PATH`, then `~/.dotnet/tools`, never from the project, with the base variables, `DOTNET_ROOT`, `DOTNET_CLI_TELEMETRY_OPTOUT=1` and
+  `DOTNET_GENERATE_ASPNET_CERTIFICATE=false`. Trust does not say enough here, as it speaks of the project's code and not of what the server's maker
+  collects. Seen when 5.13.0 was tried:
+  - Loading a project runs the steps of its MSBuild files, and such a step started a program. By its design, analyzers and source generators of
+    the project's packages run inside the server.
+  - With `--telemetryLevel off` it wrote the Mac's and the disk's serial number, in plain text, into a file below
+    `~/Library/Application Support/Microsoft/DeveloperTools` at its first start, and looked up an address on the network at every start. No
+    option against either was found in its source.
+  - It ran `dotnet restore` by itself, which goes to the addresses that the project's `nuget.config` names. oso turns that off by the server's
+    own setting.
+
+  By its source, a project's `.vscode/settings.json` may name a solution outside the project, which it then loads. This was not tried. oso never
+  starts it with `--daemon-mode`, in which it outlives oso.
 - docker-langserver ([ADR 0349](adr/0349-makefile-dockerfile-and-justfile.md)), Dockerfiles' server, starts
   for a trusted project alone, as every server does, from `PATH`, never from the project, with the base
   variables alone. When 0.15.0 was tried, it started no process.

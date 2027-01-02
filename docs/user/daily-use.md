@@ -998,7 +998,7 @@ GraphQL in a JavaScript or TypeScript file, or in a Vue file's script, has its c
 
 C#'s files (`.cs`, `.csx`) have colours, and `M-g i` lists the namespaces, types and members. `M-;` writes `//`. Of the branches of an `#if` the first has colours, and what follows an `#else` is plain.
 `TAB` and `RET` indent C# by four columns, as .NET's own formatter does. A line that goes on with a statement keeps its distance from the statement's first line, and the lines of strings and directives stay as they are.
-A `{` typed on a line of its own goes under its statement at once. oso has no server for C#.
+A `{` typed on a line of its own goes under its statement at once. Its server is off until you turn it on, see [Language servers](#language-servers).
 
 Perl's files (`.pl`, `.pm`, `.psgi`, a `cpanfile`, and a script whose first line runs `perl`) have colours for code, strings, patterns, heredocs and POD, and `M-g i` lists the
 packages, the `sub`s and POD's headings. `M-;` writes `#`. A `.t` file is Perl only if its text says so, and a `.pl` file with a line that starts with `:-` is Prolog's and stays plain. oso runs no
@@ -1134,6 +1134,27 @@ Then, as soon as you open a file of a trusted project:
 - A mistake in a `.tfvars` file puts that line, with its value, into `*LSP*`. Agents cannot read that buffer, but it is on your screen.
 
 A `terraform` that you name in the server's own `options` does the same. oso itself never runs `plan`, `apply`, `destroy`, `import` or `init`.
+
+For C#'s files, the server is `roslyn-language-server`, the one on `PATH`, then that in `~/.dotnet/tools`, where
+`dotnet tool install --global roslyn-language-server --prerelease` puts it, never one from the project. oso does not install it. It needs .NET 10 or later.
+
+**It is off until you turn it on** in your own `config.toml`. Where it is installed, oso says so once. It starts as soon as you save this:
+
+```toml
+[lsp.servers.roslyn-language-server]
+enabled = true
+```
+
+Know this first:
+
+- **In a project you trust, it runs the project's build steps** as soon as you open a file. A step may start any program.
+- **It stored the Mac's and the disk's serial number** in a file in the home when oso was tried with it, with its telemetry turned off, as oso turns it off too.
+- **It looked up an address on the network at each start,** also with its telemetry turned off. We found no setting that stops either.
+- **oso keeps it from fetching packages.** Run `dotnet restore` or a build yourself: until then names from packages are unknown.
+
+`enabled = false` stops it at once, and oso says nothing more of it. If you only take the line away, a server that runs goes on until `M-x lsp-restart`.
+Your own `command` and `options` win, as for every server: a `command` without `--telemetryLevel off` leaves its telemetry on, and
+`options = { dotnet_enable_automatic_restore = true }` lets it fetch packages by itself, from the addresses that the project names.
 
 For a `.dart` file, the server is the `dart` of the first SDK found: the one `[flutter] sdk` names;
 the project's fvm one, by the link `.fvm/flutter_sdk` that `fvm use` makes, in the package's

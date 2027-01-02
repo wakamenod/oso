@@ -182,9 +182,30 @@ impl std::fmt::Debug for FirstImport {
 }
 
 /// Whether the server may start now, and the program to start, run on its session thread
-/// before each start: `Err` says why not, for a person. The tip crate checks the project's
+/// before each start: `Err` says why not. The tip crate checks the project's
 /// trust and root here, and finds the program, which can differ from one start to the next.
-pub type Gate = Box<dyn Fn() -> Result<Found, String> + Send>;
+pub type Gate = Box<dyn Fn() -> Result<Found, Refused> + Send>;
+
+/// Why a [`Gate`] starts nothing.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Refused {
+    /// The reason, for a person: it is said, and written to `*LSP*`.
+    Because(String),
+    /// Nothing is said here: what there is to say, the gate's owner says (ADR 0390).
+    Quietly,
+}
+
+impl From<String> for Refused {
+    fn from(why: String) -> Self {
+        Self::Because(why)
+    }
+}
+
+impl From<&str> for Refused {
+    fn from(why: &str) -> Self {
+        Self::Because(why.to_owned())
+    }
+}
 
 /// The program a [`Gate`] found, with its arguments, and lines for `*LSP*` on what it passed
 /// over, such as a program inside the project that did not pass its checks.

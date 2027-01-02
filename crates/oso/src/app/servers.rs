@@ -336,6 +336,7 @@ impl App {
             self.server_applies_edit(index, edit);
         }
         self.servers_ended(ended);
+        said |= self.tell_of_the_one_off();
         if changed {
             self.mark_servers();
         }
@@ -449,7 +450,7 @@ impl App {
             }
         }
         for index in again {
-            self.restart(index);
+            self.restart(index, false);
             self.open_documents_of(index);
         }
     }

@@ -1,6 +1,6 @@
 //! `[lsp]`: when language servers start, and oso's built-in table of servers with the
 //! person's changes to it (ADR 0138, Q2 and Q3). The table needs no configuration:
-//! `[lsp.servers.<name>]` changes only the keys it names, turns an entry off, or adds one.
+//! `[lsp.servers.<name>]` changes only the keys it names, turns an entry off or on, or adds one.
 //! A mode has at most one server: an entry of the person's wins over a built-in one, and of
 //! two of the person's, the first in the file wins and the second is reported. `options` is
 //! turned from TOML into JSON here, on the configuration's thread.
@@ -21,6 +21,7 @@ use super::settings::switch;
 use super::{table, type_name, unknown};
 
 mod builtin;
+mod csharp;
 mod hints;
 mod leave_out;
 mod parts;
@@ -30,7 +31,7 @@ mod terraform;
 use builtin::{builtin, entry};
 #[cfg(test)]
 pub(super) use parts::ZSH_NAMES;
-pub use parts::{AlsoIn, InProject, InSdk, Keeps, Needs, Skips, WhenThere, Withheld};
+pub use parts::{AlsoIn, InProject, InSdk, Keeps, Needs, Off, Skips, WhenThere, Withheld};
 
 /// The most entries `[lsp.servers]` takes.
 pub(super) const MAX_SERVERS: usize = 64;
@@ -111,6 +112,8 @@ pub struct Entry {
     pub root_alone: bool,
     /// What oso keeps from it, if anything: it then finds no program by its name (ADR 0387).
     pub withholds: Option<Withheld>,
+    /// Why it is off until the person turns it on, if it is (ADR 0390): only a built-in entry has it.
+    pub off: Option<Off>,
     /// Variables it gets with these values, whatever oso's own environment holds.
     pub set: &'static [(&'static str, &'static str)],
     /// It stands beside its modes' own server (ADR 0347, step 6): it formats, and both report
@@ -526,6 +529,10 @@ fn apply(mut entries: Vec<Entry>, changes: Vec<Change>, found: &mut Found) -> Ve
             oso_lsp::protocol::merge(base, options);
         }
         entry.snippets = change.snippets.unwrap_or(entry.snippets);
+        // That alone turns on one that is off: naming another key does not.
+        if change.enabled == Some(true) {
+            entry.off = None;
+        }
         if change.runs_terraform == Some(true) {
             entry.withholds = None;
         }

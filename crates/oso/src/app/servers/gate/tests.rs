@@ -83,3 +83,31 @@ fn a_stand_in_for_a_server_kept_from_a_program_is_refused_with_words() {
     }
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+/// ADR 0390: told once in a run of oso, and again each time the person asks for the server.
+#[test]
+fn the_one_that_is_off_is_told_once_and_when_asked_for() {
+    let said = Said::default();
+    let gate = said.clone();
+    assert!(!said.tells_off());
+    gate.off(false);
+    assert!(said.tells_off() && !said.tells_off());
+    gate.off(false);
+    assert!(!said.tells_off(), "a second visit");
+    gate.off(true);
+    assert!(said.tells_off());
+}
+
+/// Not installed is nothing to say at a visit, and the usual words when asked for.
+#[test]
+fn the_one_that_is_off_never_starts_and_says_what_is_so() {
+    let said = Said::default();
+    assert_eq!(may_say(false, false, &said), Err(Refused::Quietly));
+    assert!(!said.tells_off());
+    assert_eq!(may_say(false, true, &said), Ok(()), "the search says why");
+    assert!(!said.tells_off());
+    for asked in [false, true] {
+        assert_eq!(may_say(true, asked, &said), Err(Refused::Quietly));
+        assert!(said.tells_off());
+    }
+}

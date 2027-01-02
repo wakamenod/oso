@@ -781,6 +781,21 @@ pub fn oso_lsp::server::Prepared::eq(&self, &oso_lsp::server::Prepared) -> bool
 impl core::fmt::Debug for oso_lsp::server::Prepared
 pub fn oso_lsp::server::Prepared::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_lsp::server::Prepared
+pub enum oso_lsp::server::Refused
+pub oso_lsp::server::Refused::Because(alloc::string::String)
+pub oso_lsp::server::Refused::Quietly
+impl core::clone::Clone for oso_lsp::server::Refused
+pub fn oso_lsp::server::Refused::clone(&self) -> oso_lsp::server::Refused
+impl core::cmp::Eq for oso_lsp::server::Refused
+impl core::cmp::PartialEq for oso_lsp::server::Refused
+pub fn oso_lsp::server::Refused::eq(&self, &oso_lsp::server::Refused) -> bool
+impl core::convert::From<&str> for oso_lsp::server::Refused
+pub fn oso_lsp::server::Refused::from(&str) -> Self
+impl core::convert::From<alloc::string::String> for oso_lsp::server::Refused
+pub fn oso_lsp::server::Refused::from(alloc::string::String) -> Self
+impl core::fmt::Debug for oso_lsp::server::Refused
+pub fn oso_lsp::server::Refused::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_lsp::server::Refused
 pub enum oso_lsp::server::State
 pub oso_lsp::server::State::Ended
 pub oso_lsp::server::State::NotStarted
@@ -1155,7 +1170,7 @@ impl core::fmt::Debug for oso_lsp::server::Waits
 pub fn oso_lsp::server::Waits::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_lsp::server::Waits
 impl core::marker::StructuralPartialEq for oso_lsp::server::Waits
-pub type oso_lsp::server::Gate = alloc::boxed::Box<(dyn core::ops::function::Fn() -> core::result::Result<oso_lsp::server::Found, alloc::string::String> + core::marker::Send)>
+pub type oso_lsp::server::Gate = alloc::boxed::Box<(dyn core::ops::function::Fn() -> core::result::Result<oso_lsp::server::Found, oso_lsp::server::Refused> + core::marker::Send)>
 pub type oso_lsp::server::Wake = alloc::boxed::Box<(dyn core::ops::function::Fn() + core::marker::Send)>
 pub mod oso_lsp::uri
 pub fn oso_lsp::uri::from_path(&std::path::Path) -> core::option::Option<alloc::string::String>

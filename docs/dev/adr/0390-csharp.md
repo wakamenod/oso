@@ -1,6 +1,6 @@
 # 0390. C#
 
-- Status: Accepted (the author, 2027-01-02). Steps 1 to 3 are built.
+- Status: Accepted (the author, 2027-01-02). Steps 1 to 4 are built.
 - Date: 2027-01-02
 
 ## Context
@@ -25,8 +25,7 @@ A reader of oso's own, as GraphQL and Perl have, would do worst at just these.
 1. The grammar, with its repairs.
 2. The mode, its icon, colours, the outline and fences.
 3. Indentation.
-
-A language server is not decided.
+4. The server, after a trial, built in and off until the person turns it on (the author, 2027-01-02).
 
 ### The mode and colours, as built (step 2, 2027-01-02)
 
@@ -56,6 +55,29 @@ A language server is not decided.
 - **A file's own width comes first,** read from its text ([ADR 0392](0392-the-indentation-of-a-file-from-its-own-text.md)), as C#'s rules move lines.
 - **Tried on public code,** 614 files and 162,136 lines: a first save moves 74 lines (0.05 %). At four columns throughout it was 2,503, of which 2,454 were in one file written mostly with two columns; that file keeps them, and 25 of its lines move. A second save moves none, which a random test holds too.
 - `oso_core::indent::csharp` and `Editor::indent_typed_opener` join the public API.
+
+### The server, as built (step 4, 2027-01-02)
+
+`roslyn-language-server` 5.13.0-1.26514.10 (MIT, a prerelease) was tried with .NET's SDK 10.0.405 on a small project, in a sandbox with no network.
+
+- **It is worth having:** two seconds after its start the project was loaded, and completion, hover, definitions and errors with types came in 6 to 180 ms. It took 540 to 650 MB.
+- **Seen in the trial:**
+  - Loading a project runs the steps of its project file, and one of them started a program.
+  - It restored a project that was not restored, by itself, and tried the address that the project's `nuget.config` names. Its setting stops that.
+  - **With its telemetry off** it stored the Mac's and the disk's serial number in a file in the home at its first start, and looked up an address on the network at every start. Which address was not seen, nor what it would send.
+  - Told of no project, it gave nothing of use.
+  - All of it ended with its client, in a quarter of a second.
+- **Tried inside oso too** (2027-01-02), hidden and in the same sandbox: the project was loaded and not restored, and hover, a definition in another file, all references, a rename's preview, completion and an error as one types came as they should.
+  - References and rename had failed in the trial before, with an error about the server's storage place. There the sandbox refused it the real home; inside oso it was given a home of its own, and both worked. So that was most likely the cause.
+- **Read in its source:** every level of `--telemetryLevel` starts its telemetry library, `off` too, which only marks it as not opted in. No option against that was found.
+- **So it is off** (the author, 2027-01-02) until `enabled = true` stands under `[lsp.servers.roslyn-language-server]` in the person's own configuration. Trusting a project says that one trusts its code, not that one agrees to what the server's maker
+  collects. No other entry is off, and a project cannot turn it on.
+  - **Installed, it is told of once in a run of oso,** at the first C# file of a trusted project, and each time `lsp-start` or `lsp-restart` asks for it. `*LSP*` has the longer words. Not installed, nothing is said at a visit.
+  - **Turned on,** it starts at once where oso had looked for it. Without the key, a server that runs goes on until `lsp-restart`, as for every change to a server. `enabled = false` stops it, and oso says nothing more of it.
+- **Turned on, it starts in trusted projects alone,** from `PATH`, then from `~/.dotnet/tools`, never from the project, with its telemetry off, `autoLoadProjects` on and its automatic restore off. `dotnet`, which it starts, gets
+  `DOTNET_CLI_TELEMETRY_OPTOUT=1`, and `DOTNET_GENERATE_ASPNET_CERTIFICATE=false`, as it would else make a certificate in the login keychain at its first start. Never `--daemon-mode`, in which it outlives oso. The person's own `command` and `options` win, as for every server.
+- Not tried: Windows and Linux, large solutions, .NET Framework and Unity.
+- `oso_lsp::server::Refused` joins the public API: a gate may refuse without a word.
 
 ## Consequences
 

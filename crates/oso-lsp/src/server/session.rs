@@ -24,7 +24,7 @@ use crate::uri;
 use super::outbox::Reporter;
 use super::pipes::{self};
 use super::policy::{Crashes, Flood};
-use super::{Diagnosed, Event, Gate, Start, State, Waits, shown_wait};
+use super::{Diagnosed, Event, Gate, Refused, Start, State, Waits, shown_wait};
 
 mod actions;
 mod apply;
@@ -236,10 +236,11 @@ impl Session {
         self.reporter.state(State::Starting);
         let found = match (self.gate)() {
             Ok(found) => found,
-            Err(why) => {
+            Err(Refused::Because(why)) => {
                 self.say(format!("not started: {why}"));
                 return Next::NotStarted;
             }
+            Err(Refused::Quietly) => return Next::NotStarted,
         };
         self.reporter.found(found.notes, found.said);
         self.left_out = language::LeftOut::lacking(found.lacks);

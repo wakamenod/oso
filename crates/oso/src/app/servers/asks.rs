@@ -47,6 +47,7 @@ pub(super) fn cannot_ask(running: &Running) -> Option<String> {
     let why = match running.state {
         State::Ready | State::Working(_) => return None,
         State::Starting | State::Waiting => "is starting",
+        State::NotStarted if running.entry.off.is_some() => "is off",
         State::Stopped | State::NotStarted | State::Ended => "does not run",
     };
     Some(format!("{} {why}", running.entry.name))

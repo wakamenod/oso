@@ -96,6 +96,7 @@ mod kill;
 mod kotlin;
 mod lines;
 mod lsp;
+mod lsp_off;
 mod lsp_onward;
 mod macros;
 mod mark;
