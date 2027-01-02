@@ -37,6 +37,7 @@ const SCAN: usize = 4096;
 mod blanks;
 mod comment;
 mod endwise;
+mod from_text;
 mod justfile;
 mod leads;
 mod line;
@@ -52,11 +53,12 @@ mod settings;
 mod table;
 mod yaml;
 
+pub(super) use settings::Indents;
 #[cfg(test)]
 pub(in crate::editor) use settings::compiled_modes;
-pub(super) use settings::{ModeIndents, compiled_mode_indents};
 
 pub use comment::{CommentAct, CommentError};
+pub use from_text::{IndentJob, IndentRead};
 use literate::margin;
 pub(super) use makefile::keeps_recipe_tabs;
 use newline::spots;

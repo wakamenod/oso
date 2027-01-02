@@ -487,6 +487,7 @@ impl App {
         if let Some(aids) = changes.aids {
             self.editor.set_visual_aids(aids);
         }
+        self.apply_indent_from_text(self.configuration.in_force.indent_from_text);
         let configuration = &self.configuration;
         // Quietly. Taking the themes again sets the pair back to the first two, and the
         // configured pair is set after it, on every look.

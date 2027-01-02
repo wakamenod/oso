@@ -391,6 +391,7 @@ impl App {
                     }
                 }
                 self.editor.keep_run_text(id);
+                self.read_indent(id);
                 // One asked for is said even if nothing changed.
                 if outcome == ReloadOutcome::Reloaded || asked {
                     self.disk.reloaded.push(name);

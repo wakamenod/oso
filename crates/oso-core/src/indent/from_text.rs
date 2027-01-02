@@ -11,8 +11,9 @@
 //!   after a reindent, lines that go on with a statement can outnumber the levels, so one is not
 //!   enough.
 //! - The rules decide among them: each one tried is what the rules would move at it, and it must
-//!   be fewer lines than at the setting the file would take otherwise. So a guess that fits the
-//!   file worse than no guess is never taken.
+//!   be fewer than two thirds of the lines they move at the setting the file would take otherwise. So
+//!   one line that stands by chance at another width does not set it in a file that is out of place
+//!   throughout, and a guess that fits the file worse than no guess is never taken.
 //! - The tab width is not read: a file with tabs does not say how wide they are.
 
 use super::pass::measure;
@@ -35,19 +36,21 @@ const COMMENTS: [&str; 4] = ["//", "/*", "*", "<!--"];
 type Rules = fn(&Rope, Settings, &[Line], &mut Budget) -> Vec<Answer>;
 
 /// The setting `rope` is written with, by `rules`, or none if its text does not say, or the rules
-/// move no fewer lines at it than at `otherwise`, the setting it would take without. Its tab
+/// move two thirds or more as many lines at it as at `otherwise`, the setting it would take
+/// without. Its tab
 /// width is `otherwise`'s, and a level of tabs is one tab.
 pub fn from_text(rope: &Rope, rules: Rules, otherwise: Settings) -> Option<Settings> {
     let head = head(rope)?;
     let text = head.to_string();
     let lines: Vec<&str> = text.split('\n').collect();
-    let mut best = (moved(&head, &lines, rules, otherwise), None);
+    let without = moved(&head, &lines, rules, otherwise);
+    let mut best = (without, None);
     for tried in tried(&lines, otherwise) {
         if best.0 == 0 {
             break;
         }
         let moves = moved(&head, &lines, rules, tried);
-        if moves < best.0 {
+        if moves < best.0 && moves * 3 < without * 2 {
             best = (moves, Some(tried));
         }
     }

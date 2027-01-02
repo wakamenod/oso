@@ -169,7 +169,7 @@ pub use global_marks::GlobalMarks;
 pub use gutter::Gutter;
 pub use hints::{HintSettings, HintView};
 pub use images::*;
-pub use indent::{CommentAct, CommentError, IndentError, Shift, TableError};
+pub use indent::{CommentAct, CommentError, IndentError, IndentJob, IndentRead, Shift, TableError};
 pub use isearch::{Isearch, MatchCells};
 pub use jejeje::JejejeRequest;
 pub use jump::{Chose, JumpActionError, JumpCells, LabelCells};
@@ -415,8 +415,8 @@ pub struct Editor {
     brought_closers: auto_pair::BroughtClosers,
     /// What a save reindents, `[save] indent` (ADR 0216).
     indent_on_save: IndentOnSave,
-    /// Each mode's indentation, as the configuration gives it (ADR 0115).
-    mode_indents: indent::ModeIndents,
+    /// Each mode's indentation (ADR 0115), and the readings of files' own (ADR 0392).
+    indents: indent::Indents,
     /// The dialects of SQL the configuration gives (ADR 0348).
     sql_dialects: crate::buffer::SqlDialects,
     /// Files whose EditorConfig the host should read, after `C-x C-w` named them (ADR 0115).
@@ -572,7 +572,7 @@ impl Editor {
             electric_pair: true,
             brought_closers: auto_pair::BroughtClosers::default(),
             indent_on_save: IndentOnSave::Off,
-            mode_indents: indent::compiled_mode_indents(),
+            indents: indent::Indents::default(),
             sql_dialects: crate::buffer::SqlDialects::default(),
             editorconfig_requests: Vec::new(),
             key_runs: indent::KeyRuns::default(),

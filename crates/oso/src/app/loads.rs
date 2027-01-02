@@ -28,6 +28,7 @@ pub(super) struct Load {
     behind: bool,
 }
 
+mod indentation;
 pub(super) mod opened;
 mod started;
 
@@ -225,7 +226,7 @@ impl App {
         if self.take_what_was_found(index, id) {
             return true;
         }
-        let editorconfig = self.editorconfig_for(index, &update);
+        let found = self.indentation_for(index, &update);
         if self.recent_file_gone(index, id, &update) || self.review_slot_gone(index, id, &update) {
             return true;
         }
@@ -302,7 +303,7 @@ impl App {
                 shown
             }
         };
-        self.give_editorconfig(id, editorconfig);
+        self.give_indentation(id, found);
         self.new_snippet_loaded(id);
         if no_baseline {
             self.cannot_be_saved(id);
@@ -369,31 +370,6 @@ impl App {
             "This cannot be saved, as where its file leads could not be told as it was read: {name}"
         );
         self.editor.message(message);
-    }
-
-    /// What the update of the load at `index` gives its buffer of its indentation, if it shows
-    /// the file with the tab width the display map was built with, or makes it a new file
-    /// (ADR 0115).
-    fn editorconfig_for(&mut self, index: usize, update: &LoadUpdate) -> Option<Indentation> {
-        match update {
-            LoadUpdate::Snapshot(_) => self.loads[index]
-                .editorconfig
-                .take()
-                .map(Indentation::Shown),
-            LoadUpdate::Failed(LoadError::NotFound) => {
-                Some(Indentation::NewFile(self.loads[index].editorconfig.take()))
-            }
-            _ => None,
-        }
-    }
-
-    /// Gives `id` its indentation, once the update that shows it is in.
-    fn give_editorconfig(&mut self, id: BufferId, given: Option<Indentation>) {
-        match given {
-            Some(Indentation::Shown(found)) => self.editor.set_editorconfig(id, found.applied),
-            Some(Indentation::NewFile(found)) => show_new_file(&mut self.editor, id, found),
-            None => {}
-        }
     }
 
     /// Takes in what the load at `index` found of `id`'s file before its content: the verdict,
@@ -512,36 +488,6 @@ impl App {
     }
 }
 
-/// What a load's update gives its buffer of its indentation (ADR 0115).
-enum Indentation {
-    /// What EditorConfig gave the file, which is shown with its tab width now.
-    Shown(loader::EditorConfigFound),
-    /// A new file, with what EditorConfig gave where it will be, if it was read.
-    NewFile(Option<loader::EditorConfigFound>),
-}
-
-/// Shows `id`, a new file with no text, with the tab width a visit builds its display map with,
-/// EditorConfig's or its mode's configured one, and gives it what EditorConfig gave (ADR 0115).
-/// An empty display map costs nothing to build.
-fn show_new_file(editor: &mut Editor, id: BufferId, found: Option<loader::EditorConfigFound>) {
-    let Some(buffer) = editor.buffer(id) else {
-        return;
-    };
-    let configured = editor.mode_indent(buffer.mode());
-    let tab_width = found
-        .as_ref()
-        .map_or(configured.tab_width(), |found| found.tab_width(configured));
-    if let Some(buffer) = editor.buffer_mut(id)
-        && buffer.text().is_empty()
-        && buffer.tab_width() != tab_width
-    {
-        buffer.apply_load(oso_core::load::decode_all(b"", tab_width));
-        editor.loaded(id);
-    }
-    let applied = found.and_then(|found| found.applied);
-    editor.set_editorconfig(id, applied);
-}
-
 /// Which of a buffer's reads a wake from the loading threads may be for: its load, its read
 /// again, or both. A load stays listed until a frame shows its file (`note_first_screens`),
 /// while a read again can already have started, as a revert or a file changed on disk before
@@ -599,10 +545,8 @@ fn reaches_offset(editor: &Editor, id: BufferId, offset: usize) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        Wake, reaches_offset, show_new_file, shown_end, shown_in_a_window, wake_for,
-        windows_showing,
-    };
+    use super::indentation::show_new_file;
+    use super::{Wake, reaches_offset, shown_end, shown_in_a_window, wake_for, windows_showing};
     use oso_core::buffer::Buffer;
     use oso_core::editor::Editor;
     use oso_core::frame::{FrameSize, Way};

@@ -528,12 +528,9 @@ impl oso_core::buffer::Buffer
 pub fn oso_core::buffer::Buffer::baseline(&self) -> core::option::Option<&oso_core::buffer::Baseline>
 pub fn oso_core::buffer::Buffer::content_id(&self) -> oso_core::buffer::ContentId
 pub fn oso_core::buffer::Buffer::display(&self) -> oso_core::display_map::DisplaySnapshot
-pub fn oso_core::buffer::Buffer::editorconfig(&self) -> core::option::Option<&oso_core::editorconfig::Applied>
 pub fn oso_core::buffer::Buffer::file_info(&self) -> oso_core::decode::FileInfo
 pub fn oso_core::buffer::Buffer::from_bytes(impl core::convert::Into<alloc::string::String>, &[u8]) -> Self
 pub fn oso_core::buffer::Buffer::from_text(impl core::convert::Into<alloc::string::String>, &str) -> Self
-pub fn oso_core::buffer::Buffer::indent_origins(&self) -> oso_core::indent::Origins
-pub fn oso_core::buffer::Buffer::indent_settings(&self) -> oso_core::indent::Settings
 pub fn oso_core::buffer::Buffer::invalid_bytes(&self) -> &oso_core::decode::InvalidBytes
 pub fn oso_core::buffer::Buffer::is_modified(&self) -> bool
 pub fn oso_core::buffer::Buffer::is_saving(&self) -> bool
@@ -547,7 +544,6 @@ pub fn oso_core::buffer::Buffer::new(impl core::convert::Into<alloc::string::Str
 pub fn oso_core::buffer::Buffer::path(&self) -> core::option::Option<&std::path::Path>
 pub fn oso_core::buffer::Buffer::revision(&self) -> u64
 pub fn oso_core::buffer::Buffer::set_baseline(&mut self, oso_core::buffer::Baseline)
-pub fn oso_core::buffer::Buffer::set_indent_settings(&mut self, oso_core::indent::Settings)
 pub fn oso_core::buffer::Buffer::tab_width(&self) -> oso_core::display_map::cell::TabWidth
 pub fn oso_core::buffer::Buffer::text(&self) -> &oso_core::rope::Rope
 pub fn oso_core::buffer::Buffer::verdict(&self) -> oso_core::buffer::Verdict
@@ -632,6 +628,11 @@ pub fn oso_core::buffer::Buffer::drawn(&self) -> oso_core::display_map::DisplayS
 pub fn oso_core::buffer::Buffer::goal_column(&self) -> core::option::Option<usize>
 pub fn oso_core::buffer::Buffer::set_goal_column(&mut self, core::option::Option<usize>)
 pub fn oso_core::buffer::Buffer::wraps(&self) -> bool
+impl oso_core::buffer::Buffer
+pub fn oso_core::buffer::Buffer::editorconfig(&self) -> core::option::Option<&oso_core::editorconfig::Applied>
+pub fn oso_core::buffer::Buffer::indent_origins(&self) -> oso_core::indent::Origins
+pub fn oso_core::buffer::Buffer::indent_settings(&self) -> oso_core::indent::Settings
+pub fn oso_core::buffer::Buffer::set_indent_settings(&mut self, oso_core::indent::Settings)
 impl oso_core::buffer::Buffer
 pub fn oso_core::buffer::Buffer::has_fields(&self) -> bool
 impl oso_core::buffer::Buffer
@@ -6774,6 +6775,12 @@ pub fn oso_core::editor::Editor::inline_images(&self, oso_core::buffer::BufferId
 pub fn oso_core::editor::Editor::take_image_lines(&mut self, oso_core::buffer::BufferId) -> alloc::vec::Vec<core::ops::range::Range<usize>>
 pub fn oso_core::editor::Editor::toggle_inline_images(&mut self) -> core::result::Result<bool, alloc::string::String>
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::indent_read(&mut self, oso_core::editor::IndentRead)
+pub fn oso_core::editor::Editor::read_indent(&mut self, oso_core::buffer::BufferId)
+pub fn oso_core::editor::Editor::set_indent_from_text(&mut self, bool)
+pub fn oso_core::editor::Editor::settle_indent(&mut self, oso_core::buffer::BufferId)
+pub fn oso_core::editor::Editor::take_indent_jobs(&mut self) -> alloc::vec::Vec<oso_core::editor::IndentJob>
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::indent_region(&mut self, core::option::Option<usize>, usize) -> core::result::Result<(), oso_core::editor::IndentError>
 pub fn oso_core::editor::Editor::indent_rigidly(&mut self, isize, usize) -> core::result::Result<(), oso_core::editor::IndentError>
 pub fn oso_core::editor::Editor::indent_rigidly_layer(&self) -> bool
@@ -7366,6 +7373,17 @@ pub fn oso_core::editor::ImageRequest::eq(&self, &oso_core::editor::ImageRequest
 impl core::fmt::Debug for oso_core::editor::ImageRequest
 pub fn oso_core::editor::ImageRequest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_core::editor::ImageRequest
+pub struct oso_core::editor::IndentJob
+impl oso_core::editor::IndentJob
+pub fn oso_core::editor::IndentJob::run(&self) -> oso_core::editor::IndentRead
+impl core::clone::Clone for oso_core::editor::IndentJob
+pub fn oso_core::editor::IndentJob::clone(&self) -> oso_core::editor::IndentJob
+pub struct oso_core::editor::IndentRead
+impl core::clone::Clone for oso_core::editor::IndentRead
+pub fn oso_core::editor::IndentRead::clone(&self) -> oso_core::editor::IndentRead
+impl core::fmt::Debug for oso_core::editor::IndentRead
+pub fn oso_core::editor::IndentRead::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::editor::IndentRead
 pub struct oso_core::editor::Isearch
 impl oso_core::editor::Isearch
 pub fn oso_core::editor::Isearch::around_secret(&self) -> bool
@@ -9209,6 +9227,7 @@ pub enum oso_core::indent::Origin
 pub oso_core::indent::Origin::Configuration
 pub oso_core::indent::Origin::Default
 pub oso_core::indent::Origin::EditorConfig
+pub oso_core::indent::Origin::Text
 pub oso_core::indent::Origin::Visited
 impl core::clone::Clone for oso_core::indent::Origin
 pub fn oso_core::indent::Origin::clone(&self) -> oso_core::indent::Origin

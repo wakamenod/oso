@@ -3,6 +3,9 @@
 //!
 //! Must not depend on: winit, the GPU or `bindings`; a command sees only the host-owned state.
 //!
+//! It says that its file's own text gave them (ADR 0392), never of a buffer that may hold secrets,
+//! which is not read.
+//!
 //! An EditorConfig file is named by its path in the buffer's project, and one outside it, or
 //! with no project, is not named: the message shows no path outside the project.
 
@@ -85,6 +88,7 @@ fn origin_said(
                 None => "EditorConfig outside the project".to_owned(),
             }
         }
+        Origin::Text => "read from the text".to_owned(),
         Origin::Configuration => "the configuration".to_owned(),
         Origin::Default => "the default".to_owned(),
         Origin::Visited => "as visited; another applies at the next visit".to_owned(),

@@ -58,6 +58,7 @@ use crate::display_map::TabWidth;
 use crate::rope::Rope;
 
 pub use from_text::from_text;
+pub(crate) use origin::with_text;
 pub use origin::{Origin, Origins, with_editorconfig};
 pub use web::{blade, css, html, javascript, json, php, scss, typescript, vue, xml};
 
