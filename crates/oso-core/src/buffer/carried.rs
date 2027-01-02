@@ -91,7 +91,7 @@ mod tests {
             info: FileInfo {
                 bom: true,
                 line_ending: LineEnding::Crlf,
-                binary: false,
+                ..FileInfo::default()
             },
             baseline: Some(Baseline {
                 location: PathBuf::from("/tmp/real/a.txt"),

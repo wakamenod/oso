@@ -11,6 +11,7 @@ use std::collections::HashSet;
 use std::path::PathBuf;
 
 use oso_core::buffer::{ChangedBy, FileFacts};
+use oso_core::decode::Encoding;
 use oso_core::key::{KeyPress, KeySequence};
 use oso_core::kill;
 use oso_core::minibuffer::{HISTORY_LENGTH, MAX_ENTRY_BYTES};
@@ -180,6 +181,8 @@ pub struct BufferEntry {
     pub waits: super::waits::Carried,
     /// Whether its long lines wrap (ADR 0100), said only when they do.
     pub wraps: bool,
+    /// What the person said the file is in (ADR 0384, step 8), said only when they did.
+    pub encoding: Option<Encoding>,
     /// The carried terminal it stands for, by its place among the state's terminals.
     pub terminal: Option<usize>,
     /// A directory listing, which is listed again (ADR 0134).
@@ -463,6 +466,12 @@ fn parse_buffer(entry: &Value, items: &mut Items, version: u64) -> Result<Buffer
         Some(Value::Bool(wraps)) => *wraps,
         Some(_) => return Err("a buffer's wraps is not true or false".into()),
     };
+    // One that this build does not know leaves the file to say.
+    let encoding = match entry.get("encoding") {
+        None => None,
+        Some(Value::String(name)) => Encoding::named(name),
+        Some(_) => return Err("a buffer's encoding is not a string".into()),
+    };
     let terminal = match entry.get("terminal") {
         None | Some(Value::Null) => None,
         Some(_) if path.is_some() || carried.is_some() => {
@@ -491,6 +500,7 @@ fn parse_buffer(entry: &Value, items: &mut Items, version: u64) -> Result<Buffer
         changed_by,
         waits,
         wraps,
+        encoding,
         terminal,
         listing,
         page,

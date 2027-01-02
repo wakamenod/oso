@@ -14,11 +14,11 @@ use crate::rope::Rope;
 use crate::selection::{Selection, SelectionSet};
 use crate::window::{Scroll, ViewSize};
 
-fn path() -> PathBuf {
+pub(super) fn path() -> PathBuf {
     PathBuf::from("/nowhere/notes.txt")
 }
 
-fn visiting(content: &str) -> (Editor, BufferId) {
+pub(super) fn visiting(content: &str) -> (Editor, BufferId) {
     let mut buffer = Buffer::visiting(path());
     buffer.judge_secret(Some(&[path()]));
     buffer.apply_load(decode_all(content.as_bytes(), TabWidth::default()));
@@ -36,16 +36,16 @@ fn read_again(editor: &Editor, id: BufferId, new: &[u8]) -> (Reloaded, ContentId
     (reloaded, buffer.content_id())
 }
 
-fn reload(editor: &mut Editor, id: BufferId, new: &str) -> ReloadOutcome {
+pub(super) fn reload(editor: &mut Editor, id: BufferId, new: &str) -> ReloadOutcome {
     let (reloaded, from) = read_again(editor, id, new.as_bytes());
     editor.reload(id, reloaded, from).0
 }
 
-fn text(editor: &Editor, id: BufferId) -> String {
+pub(super) fn text(editor: &Editor, id: BufferId) -> String {
     editor.buffer(id).unwrap().text().to_string()
 }
 
-fn modified(editor: &Editor, id: BufferId) -> bool {
+pub(super) fn modified(editor: &Editor, id: BufferId) -> bool {
     editor.buffer(id).unwrap().is_modified()
 }
 

@@ -1500,7 +1500,7 @@ plan.txt        2 days ago  exit      420 B  not open         /home/me/notes/pla
   - At the right, the frame's marks, then groups two blanks apart, ` · ` between the parts of one
     (ADR 0326): the state (the server's and its counts, a terminal's or a session's note, what
     waits, how far an update of oso's is); the position and the region's size; where the window belongs (the project,
-    `restricted` and the space, a project and a space of one name said once); the encoding unless
+    `restricted` and the space, a project and a space of one name said once); the encoding (`Shift_JIS CRLF`) unless
     it is `UTF-8 LF`; and `Def`. The state is quiet, and the position and where the
     window belongs are faint (ADR 0354). While a language server starts, `lsp` is faint and its letters light
     up in turn, 375 ms each and after 10 s a second each, unless `[sessions] spinner = false`. A hairline, the cards' edge face or the divider's, runs between

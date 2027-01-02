@@ -78,6 +78,7 @@ pub(super) fn parse_facts(text: &Map<String, Value>) -> Result<FileFacts, String
             bom: flag(text, "bom")?,
             line_ending,
             binary: flag(text, "binary")?,
+            ..FileInfo::default()
         },
         baseline,
         changed_on_disk: flag(text, "changed_on_disk")?,

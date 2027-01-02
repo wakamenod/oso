@@ -3,7 +3,11 @@
 //! Must not depend on: winit, the GPU, `bindings` or files; the command decides and
 //! queues, and the host writes on a thread of its own.
 
+use std::sync::Arc;
+
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
+use oso_core::complete::Candidate;
+use oso_core::decode::Encoding;
 use oso_core::editor::SaveRefused;
 use oso_core::minibuffer;
 
@@ -37,6 +41,18 @@ pub const COMMANDS: &[Command] = &[
         run: revert_buffer,
         state: None,
     },
+    Command {
+        name: "revert-buffer-with-coding-system",
+        doc: "Read the buffer again from its file, in another encoding: `utf-8`, `shift_jis` or `euc-jp`.\n\noso finds out from a file's bytes which of them it is in, and this says otherwise where it is wrong; `undecided` lets it find out again. The choice holds until the buffer is killed, for each reading of the file and over a restart of oso. A file in Shift_JIS or EUC-JP is read-only, as oso cannot save it yet. A buffer with unsaved edits is refused.",
+        args: ArgSpec::Listed {
+            list: ENCODINGS_LIST,
+            prompt: "Encoding: ",
+            history: "coding-system",
+        },
+        reach: Reach::Look,
+        run: revert_in_encoding,
+        state: None,
+    },
 ];
 
 /// The agent channel saves without asking only a buffer the person visited: any other asks
@@ -64,6 +80,53 @@ fn revert_buffer(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
         let (name, cut) = minibuffer::cut_to(buffer.name(), NAME_CELLS);
         let question = format!("Discard your edits and reload {name}{cut}?");
         return super::session::ask(ctx, question, "revert-buffer", ["reload", "keep"]);
+    }
+    ctx.editor.request_revert();
+    Ok(())
+}
+
+/// The list `revert-buffer-with-coding-system` completes over, which the host gives the editor once.
+pub const ENCODINGS_LIST: &str = "encodings";
+
+/// The answer that lets oso find out.
+const UNDECIDED: &str = "undecided";
+
+/// The rows of [`ENCODINGS_LIST`].
+pub fn encoding_rows() -> Arc<[Candidate]> {
+    let encodings = Encoding::ALL.into_iter().map(|encoding| {
+        let note = match encoding {
+            Encoding::Utf8 => "",
+            Encoding::ShiftJis => "As Windows writes it",
+            Encoding::EucJp => "Old Unix files",
+        };
+        Candidate::new(encoding.name().to_lowercase(), "", note)
+    });
+    let found_out = Candidate::new(UNDECIDED, "", "What the file's bytes say");
+    encodings.chain([found_out]).collect()
+}
+
+fn revert_in_encoding(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    let name = ctx.answer().unwrap_or_default();
+    let encoding = Encoding::named(name);
+    if encoding.is_none() && !name.eq_ignore_ascii_case(UNDECIDED) {
+        return Err(CommandError::new("No such coding system"));
+    }
+    let buffer = ctx.editor.current().1;
+    let why_not = if buffer.path().is_none() || buffer.is_internal() {
+        Some("Buffer does not seem to be associated with any file")
+    } else if buffer.loading().is_some() {
+        Some("The file is still loading")
+    } else if buffer.is_modified() {
+        Some("The buffer has unsaved edits: save it, or drop them with revert-buffer")
+    } else {
+        None
+    };
+    if let Some(why_not) = why_not {
+        return Err(CommandError::new(why_not));
+    }
+    let id = ctx.editor.window().buffer();
+    if let Some(buffer) = ctx.editor.buffer_mut(id) {
+        buffer.choose_encoding(encoding);
     }
     ctx.editor.request_revert();
     Ok(())
@@ -132,7 +195,62 @@ fn start_save(ctx: &mut Ctx<'_>, over: bool) -> Result<(), CommandError> {
 #[cfg(test)]
 mod tests {
     use super::super::tests::{editor, run};
-    use oso_core::command::Args;
+    use super::*;
+    use oso_core::buffer::{Buffer, Replacement};
+    use oso_core::command::{ExecuteError, Invocation};
+    use oso_core::display_map::TabWidth;
+    use oso_core::editor::Editor;
+    use oso_core::load::decode_all;
+
+    /// Reads the file again as `name` says.
+    fn read_as(editor: &mut Editor, name: &str) -> Result<(), String> {
+        let registry = super::super::registry();
+        let id = registry.lookup("revert-buffer-with-coding-system").unwrap();
+        let invocation = Invocation {
+            answer: Some(name),
+            ..Invocation::default()
+        };
+        let mut ctx = Ctx::invoked(editor, invocation);
+        let ran = registry.execute(id, &mut ctx, Args::NONE);
+        ran.map_err(|e| match e {
+            ExecuteError::Failed { error, .. } => error.message().to_owned(),
+            other => panic!("{other}"),
+        })
+    }
+
+    /// A choice is kept for the file's next readings, until `undecided` takes it back.
+    #[test]
+    fn a_chosen_encoding_is_what_the_file_is_read_again_as() {
+        let mut editor = editor("text");
+        let no_file = "Buffer does not seem to be associated with any file";
+        assert_eq!(read_as(&mut editor, "euc-jp"), Err(no_file.to_owned()));
+        let mut file = Buffer::visiting("a.txt".into());
+        file.apply_load(decode_all(b"text", TabWidth::default()));
+        let file = editor.add_buffer(file);
+        editor.show(file);
+        let chosen = |editor: &Editor| editor.buffer(file).unwrap().chosen_encoding();
+        for row in encoding_rows().iter() {
+            assert_eq!(read_as(&mut editor, row.text()), Ok(()));
+            assert_eq!(chosen(&editor), Encoding::named(row.text()));
+            assert_eq!(editor.take_revert_requests().len(), 1);
+        }
+        assert_eq!(read_as(&mut editor, "Shift_JIS"), Ok(()));
+        assert_eq!(
+            read_as(&mut editor, "latin-1"),
+            Err("No such coding system".to_owned())
+        );
+        let edit = Replacement {
+            range: 0..0,
+            text: "x",
+        };
+        editor.apply_edits(file, &[edit]).unwrap();
+        assert!(
+            read_as(&mut editor, "utf-8")
+                .unwrap_err()
+                .starts_with("The buffer has unsaved edits")
+        );
+        assert_eq!(chosen(&editor), Some(Encoding::ShiftJis));
+    }
 
     #[test]
     fn the_agent_saves_a_buffer_it_opened_only_once_the_person_agrees() {

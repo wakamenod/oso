@@ -19,6 +19,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex, PoisonError};
 
+use oso_core::decode::Encoding;
 use oso_core::display_map::TabWidth;
 use oso_core::editorconfig::{Applied, Budget, File, MAX_FILE, VISIT_GLOBS, VISIT_SECTIONS};
 use oso_core::indent::Settings;
@@ -43,6 +44,8 @@ pub struct Visit {
     pub editorconfig: bool,
     /// The home directory, after which no EditorConfig file is read.
     pub home: Home,
+    /// What the person said the file is in, before a restart (ADR 0384, step 8).
+    pub encoding: Option<Encoding>,
 }
 
 /// The home directory, as the person's environment names it, and its real place, which the
@@ -78,7 +81,18 @@ impl Shared {
     pub(super) fn visiting(visit: Visit) -> Self {
         Self {
             tab_width: visit.configured.tab_width(),
+            encoding: visit.encoding,
             visit: Some(visit),
+            ..Self::default()
+        }
+    }
+
+    /// What a load shares that reads a file again in `encoding`, or with none, as its bytes say, and builds the
+    /// display map with tabs `tab_width` wide.
+    pub(super) fn again((encoding, tab_width): (Option<Encoding>, TabWidth)) -> Self {
+        Self {
+            encoding,
+            tab_width,
             ..Self::default()
         }
     }

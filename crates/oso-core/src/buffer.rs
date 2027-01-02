@@ -136,6 +136,9 @@ impl fmt::Display for EditError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Self::ReadOnly(ReadOnly::Field) => "Text is read-only",
+            Self::ReadOnly(ReadOnly::Encoding) => {
+                "Buffer is read-only: oso cannot save Shift_JIS or EUC-JP yet"
+            }
             Self::ReadOnly(_) => "Buffer is read-only",
             Self::NoSuchBuffer => "No such buffer",
             Self::NoUndo => "No further undo information",
@@ -155,6 +158,8 @@ pub struct Buffer {
     /// Also holds the invalid bytes (ADR 0040).
     display: DisplayMap,
     info: FileInfo,
+    /// What the person said its file is in, over what its bytes say (ADR 0384, step 8).
+    chosen_encoding: Option<crate::decode::Encoding>,
     /// The file on disk, as this buffer last read or wrote it, once the host has said.
     baseline: Option<Baseline>,
     /// A save found the file changed since then, and nothing has written it since.
@@ -320,6 +325,7 @@ impl Buffer {
             display: DisplayMap::new(&text, TabWidth::default()),
             text,
             info: FileInfo::default(),
+            chosen_encoding: None,
             baseline: None,
             changed_on_disk: false,
             save_over: None,

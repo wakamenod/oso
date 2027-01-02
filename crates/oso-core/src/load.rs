@@ -11,7 +11,7 @@
 //! file's conflicts are known when it is in, with no second pass (ADR 0335).
 
 use crate::conflict::{self, Conflict};
-use crate::decode::{Decoded, Decoder, FileInfo};
+use crate::decode::{Decoded, Decoder, Encoding, FileInfo};
 use crate::display_map::{DisplayMap, TabWidth};
 use crate::rope::Rope;
 use crate::sum_tree::Bias;
@@ -72,6 +72,11 @@ impl LoadSnapshot {
         &self.text
     }
 
+    /// What is known of the file so far.
+    pub fn info(&self) -> FileInfo {
+        self.info
+    }
+
     /// How far the file has loaded.
     pub fn progress(&self) -> Progress {
         self.progress
@@ -113,6 +118,14 @@ impl Builder {
         }
     }
 
+    /// The same for a file in `encoding`, or with none, in what its bytes say it is in: UTF-8, Shift_JIS or EUC-JP. Called
+    /// before the first piece.
+    #[must_use]
+    pub fn reading(mut self, encoding: Option<Encoding>) -> Self {
+        self.decoder = Decoder::of(encoding);
+        self
+    }
+
     /// Appends the next piece of the file. O(log n) plus the piece's size.
     pub fn push(&mut self, bytes: &[u8]) {
         self.progress.read = self.progress.read.saturating_add(bytes.len() as u64);
@@ -142,9 +155,25 @@ impl Builder {
         self.done = true;
     }
 
+    /// Takes back the last `bytes` of the text, which were read in the wrong encoding: what is before them is ASCII.
+    fn take_back(&mut self, bytes: usize) {
+        let kept: String = (self.text)
+            .chunks_in_range(0..self.text.len() - bytes)
+            .collect();
+        self.text = Rope::new();
+        self.display = DisplayMap::new(&self.text, self.display.tab_width());
+        self.conflicts = conflict::Reader::new();
+        self.conflicts.push(&kept);
+        let edit = self.text.push_str(&kept);
+        self.display.sync(&self.text, &edit);
+    }
+
     fn append(&mut self) {
+        if self.decoded.taken_back > 0 {
+            self.take_back(self.decoded.taken_back);
+        }
         if self.decoded.text.is_empty() {
-            return;
+            return self.decoded.clear();
         }
         let base = self.text.len();
         self.conflicts.push(&self.decoded.text);

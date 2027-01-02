@@ -86,8 +86,11 @@ costs no more.
 
 ### Shift_JIS and EUC-JP (Q3)
 
-**They are readable first, and saved later** (the author): oso opens such a file read-only, each byte as `\xNN` ([ADR
+**They are readable first, and saved later** (the author): before this, oso opened such a file read-only, each byte as `\xNN` ([ADR
 0022](0022-text-buffer-and-file-loading.md)). It is a step of its own, for every file. `encoding_rs` is in `oso-core` already.
+
+The author, 2027-01-02: oso opens a file as the encoding it takes it for and the header says so; `C-x RET r` chooses another, as in Emacs; and a
+search of a project's files finds words in them too, in the same step.
 
 ### Safety
 
@@ -126,6 +129,7 @@ neither for now (Q3).
 
 ## Changes to accepted ADRs
 
+- **[ADR 0022](0022-text-buffer-and-file-loading.md):** files in Shift_JIS and EUC-JP are read, as text and read-only.
 - **[ADR 0111](0111-tree-sitter-highlighting.md):** the size limit, and that a text is highlighted whole, do not hold for CSV.
 - **[ADR 0113](0113-query-replace-keyboard-macros-and-whitespace-cleanup.md):** a save cleans no whitespace in CSV mode. `delete-trailing-whitespace` does, as the person asks for it.
 - **[ADR 0030](0030-m2-editing-commands.md), [ADR 0216](0216-reindent-on-save.md) and [ADR 0343](0343-dart-and-flutter.md):** nor does it add a final newline, reindent or format there.
@@ -275,3 +279,21 @@ neither for now (Q3).
 - **Secrets and agents:** a buffer that may hold secrets is read in no columns, so it has no list. A list takes what keeps its table from agents. Its name says nothing of the text; the columns' names and the words are in the
   header alone.
 - **A restart** leaves a list behind, as it does search results, and shows the table.
+
+### Step 8, first part: opening
+
+- **Finding out** (`decode.rs`, `decode/japanese.rs`). Up to a file's first byte that is not ASCII the three encodings read alike. From there on it is read as UTF-8 and shown at once, as before. Only where a byte is wrong within 64 KiB of that
+  first one is the file held back until they are read, and then weighed as the other two; what was shown of it by then is taken back. What comes later changes nothing, so a file reads alike however it comes in.
+  - **UTF-8 with a fault stays UTF-8:** where more characters are right in it than bytes are wrong.
+  - **Ordinary Japanese** is asked for: of the characters, 60 % or more are kana, kanji of JIS's first level or full-width signs, in company, and at most 1 % of them are wrong. A lone kanji does not count, as `don’t` in Windows' Latin
+    encoding has one in Shift_JIS. Half-width katakana count little, as EUC-JP read as Shift_JIS is full of them.
+  - **EUC-JP needs a kana** among 200 characters, as Korean and Chinese files have all its kanji. So one with none is not taken for it.
+  - A file with a NUL in its first 8 KB is binary, and is not weighed.
+- **Measured** on 85,000 pieces of 1 to 2,000 lines, made of the system's own texts in 16 languages in their old encodings: none in UTF-8 was taken for another. Of the Japanese ones of 5 lines or more, 2 of 2,620 were missed, which then show
+  as before; of single lines, 7 % in Shift_JIS and 18 % in EUC-JP. 236 others, all of 1 to 5 lines, were taken for Japanese: in Mac Roman, Thai and Big5, and one in Russian; none in Windows' Latin, Korean or GB 18030.
+- **What it then is:** text in UTF-8, as any buffer's, with search, colours, tables and copying. The header says `Shift_JIS CRLF`. A byte that is wrong shows as `\xNN`, and the header says `(invalid)` too. Shift_JIS is read as Windows writes it.
+- **Read-only, as `ReadOnly::Encoding`:** typing and saving say that oso cannot save these encodings yet. A language server gets no such file, as for one with invalid bytes.
+- **`C-x RET r`, `revert-buffer-with-coding-system`** (`Look`), reads the file again as `utf-8`, `shift_jis` or `euc-jp`; `undecided` lets oso find out again. A buffer with unsaved edits is refused. The choice holds for each later reading, as when the file
+  changes on disk, and over a restart: the state has an optional `encoding` for a buffer, which an older oso ignores.
+- **A file that turns into one of them on disk** while its buffer has no edits is read anew with no undo, as an undo and a save would write it in UTF-8.
+- **Left as they are:** emergency copies, which oso writes in UTF-8, and what git gives a review or a diff.

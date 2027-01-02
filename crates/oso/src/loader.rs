@@ -46,6 +46,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use oso_core::buffer::{Baseline, BufferId};
+use oso_core::decode::Encoding;
 use oso_core::display_map::TabWidth;
 use oso_core::load::{Builder, LoadSnapshot, Reloaded};
 use oso_core::rope::Rope;
@@ -130,6 +131,8 @@ struct Shared {
     tab_width: TabWidth,
     /// The visit, for a load that reads EditorConfig first.
     visit: Option<Visit>,
+    /// What the file is read as: with none, as its bytes say.
+    encoding: Option<Encoding>,
     /// What EditorConfig gave the file. Set before the first update, and taken once.
     editorconfig: Mutex<Option<EditorConfigFound>>,
 }
@@ -150,14 +153,6 @@ impl Shared {
     /// Locks the file's own spelling, which is also held only to swap an `Option`.
     fn spelling(&self) -> std::sync::MutexGuard<'_, Option<PathBuf>> {
         self.spelling.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    /// What a load shares that builds the display map with tabs `tab_width` wide.
-    fn with_tab_width(tab_width: TabWidth) -> Self {
-        Self {
-            tab_width,
-            ..Self::default()
-        }
     }
 
     /// Locks the baseline, which is also held only to swap an `Option`.
@@ -293,40 +288,36 @@ where
 /// Starts reading `path` again into `buffer`, whose text is `old`, on a background thread, as
 /// its file changed on disk (ADR 0083). The path is followed and judged, and the baseline taken,
 /// as for [`spawn`], and the whole text comes in one [`LoadUpdate::Reloaded`], compared with
-/// `old` there. `wake` is as for [`spawn`].
+/// `old` there. `read_as` is the encoding the person chose, if they did, and the buffer's tab width. `wake` is as for
+/// [`spawn`].
 pub fn spawn_reload<W>(
     buffer: BufferId,
     path: PathBuf,
     old: Rope,
     for_agent: bool,
-    tab_width: TabWidth,
+    read_as: (Option<Encoding>, TabWidth),
     wake: W,
 ) -> io::Result<LoadHandle>
 where
     W: Fn(BufferId) -> bool + Send + 'static,
 {
-    spawn_reading(
-        buffer,
-        Shared::with_tab_width(tab_width),
-        wake,
-        move |shared, post| {
-            let (file, metadata) = open_and_record(&path, shared, || {})?;
-            // A buffer the agent opened is read again only as it may be opened (ADR 0085).
-            if for_agent {
-                for_the_agent(&metadata)?;
-            }
-            let Some((builder, _)) =
-                read_all(file, metadata.len(), shared, shared.tab_width, |_| true)?
-            else {
-                return Ok(());
-            };
-            let reloaded = builder.snapshot().compared_with(&old);
-            // Freed here, not on the UI thread, if the buffer has moved on from it.
-            drop(old);
-            post(LoadUpdate::Reloaded(Box::new(reloaded)));
-            Ok(())
-        },
-    )
+    spawn_reading(buffer, Shared::again(read_as), wake, move |shared, post| {
+        let (file, metadata) = open_and_record(&path, shared, || {})?;
+        // A buffer the agent opened is read again only as it may be opened (ADR 0085).
+        if for_agent {
+            for_the_agent(&metadata)?;
+        }
+        let Some((builder, _)) =
+            read_all(file, metadata.len(), shared, shared.tab_width, |_| true)?
+        else {
+            return Ok(());
+        };
+        let reloaded = builder.snapshot().compared_with(&old);
+        // Freed here, not on the UI thread, if the buffer has moved on from it.
+        drop(old);
+        post(LoadUpdate::Reloaded(Box::new(reloaded)));
+        Ok(())
+    })
 }
 
 /// Starts `read` on a background thread, with `shared` between the thread and the UI.
@@ -375,7 +366,9 @@ where
     O: FnOnce() -> io::Result<File> + Send + 'static,
     W: Fn(BufferId) -> bool + Send + 'static,
 {
-    spawn_reading(buffer, Shared::default(), wake, move |shared, post| {
+    // oso wrote it, in UTF-8.
+    let shared = Shared::again((Some(Encoding::Utf8), TabWidth::default()));
+    spawn_reading(buffer, shared, wake, move |shared, post| {
         let file = open().map_err(LoadError::Io)?;
         read_into(file, limit, shared, shared.tab_width, post)
     })
@@ -577,7 +570,7 @@ fn read_all(
     mut each: impl FnMut(&Builder) -> bool,
 ) -> Result<Option<(Builder, bool)>, LoadError> {
     let mut file = file.take(total);
-    let mut builder = Builder::new(Some(total), tab_width);
+    let mut builder = Builder::new(Some(total), tab_width).reading(shared.encoding);
     let mut piece = vec![0; READ_SIZE];
     loop {
         if shared.cancel.load(Ordering::Relaxed) {
@@ -667,6 +660,39 @@ mod tests {
         assert_eq!(last.text().to_string(), content);
         assert_eq!(last.progress().total, Some(content.len() as u64));
         std::fs::remove_file(path).unwrap();
+    }
+
+    /// A file in Shift_JIS comes as text, its first part read before oso could know; an emergency copy, which oso wrote
+    /// in UTF-8, as its bytes are.
+    #[test]
+    fn a_file_in_shift_jis_comes_as_text() {
+        let tea = b"\x8d\x67\x92\x83\x82\xc6\x97\xce\x92\x83\n".repeat(20_000);
+        let content = ["name\n".repeat(30_000).as_bytes(), &tea].concat();
+        let path = scratch_file("tea.csv", &content);
+        let events = events(path.clone());
+        let Some(LoadUpdate::Snapshot(last)) = events.last() else {
+            panic!("{events:?}");
+        };
+        let text = last.text().to_string();
+        assert!(
+            last.done() && text.ends_with("name\n紅茶と緑茶\n")
+                || text.ends_with("茶\n紅茶と緑茶\n")
+        );
+        assert!(text.starts_with("name\n") && !text.contains('\u{fffd}'));
+        assert_eq!(last.info().encoding, Encoding::ShiftJis);
+        let (tx, rx) = mpsc::channel();
+        let open = move || File::open(path);
+        let wake = move |_| tx.send(()).is_ok();
+        let handle = spawn_copy(id(), open, UNASKED, wake).unwrap();
+        loop {
+            rx.recv_timeout(Duration::from_secs(10)).unwrap();
+            if let Some(LoadUpdate::Snapshot(copy)) = handle.take()
+                && copy.done()
+            {
+                assert_eq!(copy.info().encoding, Encoding::Utf8);
+                break;
+            }
+        }
     }
 
     #[test]
@@ -1008,7 +1034,7 @@ mod tests {
             path.clone(),
             old,
             false,
-            TabWidth::default(),
+            (None, TabWidth::default()),
             move |_| tx.send(()).is_ok(),
         )
         .unwrap();
@@ -1059,7 +1085,7 @@ mod tests {
             path.clone(),
             Rope::from(""),
             true,
-            TabWidth::default(),
+            (None, TabWidth::default()),
             wake,
         )
         .unwrap();

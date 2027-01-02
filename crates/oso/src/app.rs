@@ -381,6 +381,10 @@ impl App {
             crate::commands::separator_rows(),
         );
         editor.set_listed(
+            crate::commands::ENCODINGS_LIST,
+            crate::commands::encoding_rows(),
+        );
+        editor.set_listed(
             crate::commands::STOPS_LIST,
             crate::commands::stop_rows(&editor),
         );

@@ -330,6 +330,7 @@ fn visit(
         configured: Settings::default(),
         editorconfig: true,
         home: Home::new(Some(home.to_path_buf())),
+        encoding: None,
     };
     let handle = spawn(id, path, UNASKED, visit, move |_| tx.send(()).is_ok()).unwrap();
     let mut found = None;

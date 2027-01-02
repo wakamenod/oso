@@ -20,7 +20,7 @@ use std::time::{Duration, SystemTime};
 use oso_core::buffer::{
     Baseline, Buffer, BufferId, ChangedBy, FileFacts, FileStamp, Start, Starts,
 };
-use oso_core::decode::{FileInfo, LineEnding};
+use oso_core::decode::{Encoding, FileInfo, LineEnding};
 use oso_core::display_map::TabWidth;
 use oso_core::editor::{AreaLayout, Editor};
 use oso_core::frame::{Tiling, Way};
@@ -149,7 +149,7 @@ fn file_with_every_mark() -> Buffer {
         info: FileInfo {
             bom: false,
             line_ending: LineEnding::Lf,
-            binary: false,
+            ..FileInfo::default()
         },
         baseline: Some(Baseline {
             location: PathBuf::from(absolute("/fixture/real/a.txt")),
@@ -166,6 +166,7 @@ fn file_with_every_mark() -> Buffer {
     );
     buffer.judge_secret(Some(&[path]));
     buffer.mark_opened_by_agent();
+    buffer.choose_encoding(Some(Encoding::Utf8));
     buffer.note_changed_by(ChangedBy::Agent);
     buffer.carry_waits(
         Starts::of(Start::ServerStart),

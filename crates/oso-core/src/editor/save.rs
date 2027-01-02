@@ -135,6 +135,7 @@ impl fmt::Display for SaveRefused {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Self::ReadOnly(ReadOnly::Binary) => "Cannot save a binary file",
+            Self::ReadOnly(ReadOnly::Encoding) => "Cannot save a file in Shift_JIS or EUC-JP yet",
             Self::ReadOnly(ReadOnly::InvalidUtf8) => "Cannot save a file with invalid UTF-8",
             Self::ReadOnly(ReadOnly::Loading) => "Cannot save a file that is still loading",
             Self::ReadOnly(ReadOnly::Internal | ReadOnly::Field) => {
