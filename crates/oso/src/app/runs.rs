@@ -45,7 +45,7 @@ use oso_core::window::WindowId;
 
 use super::shell_command::run::{Control, What};
 use super::shell_command::text::{End, async_end_line, async_end_said};
-use super::shell_command::{Job, Run};
+use super::shell_command::{Job, Run, shows_output};
 use super::{App, UserEvent};
 use crate::commands::runs::{COMPILE, REPLACE};
 
@@ -385,7 +385,7 @@ impl App {
             command,
             secret,
             row,
-            debug: _,
+            debug,
         } = &asked;
         let output = (self.editor).begin_run(root, directory, command, *secret);
         let kept = self.editor.run_commands(root);
@@ -400,7 +400,13 @@ impl App {
         self.editor.append_run_text(output, head);
         self.leave_view(output);
         if self.start_compiling(job, output) {
-            self.show_output(output);
+            if debug.is_some() {
+                // A debugger's build never takes the window with the code (ADR 0371). With no room beside it, its headers say how
+                // it goes.
+                let _ = self.editor.display_buffer_beside(output, shows_output);
+            } else {
+                self.show_output(output);
+            }
         }
         self.request_redraw();
     }
