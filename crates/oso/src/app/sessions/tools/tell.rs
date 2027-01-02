@@ -13,10 +13,8 @@ use serde_json::json;
 
 use super::Caller;
 use crate::app::App;
-use crate::app::sessions::hosting::reports::started_by_another;
 use crate::channel::Reply;
-use crate::sessions::driver::Driver;
-use crate::sessions::tells::{Teller, may_tell, words};
+use crate::sessions::tells::{News, may_tell, words};
 use crate::sessions::tools::Tool;
 
 impl App {
@@ -27,21 +25,14 @@ impl App {
         caller: &Caller,
         (text, failed): (&str, bool),
     ) -> Reply {
-        let wrote = self.person_wrote_to(caller.key);
-        let session = self.hosting.table().get(caller.key);
-        let session = session.ok_or("your session is gone")?;
-        may_tell(Teller {
-            native: wrote.is_some() && session.driver == Driver::Claude,
-            started_by_another: started_by_another(session),
-            written_to: wrote == Some(true),
-        })?;
+        may_tell(self.teller(caller.key).ok_or("your session is gone")?)?;
         let words = words(text)?;
         let now = Instant::now();
         (self.hosting.tools.guard)
             .admit(&caller.id, tool.name, "", now)
             .map_err(|refusal| refusal.why())?;
         self.count_notice(&caller.id, now)?;
-        self.tell_the_person(caller.key, words, failed, now);
+        self.tell_the_person(caller.key, words, News::Told { failed }, now);
         Ok(json!({ "shown": true }))
     }
 }

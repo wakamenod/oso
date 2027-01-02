@@ -14,9 +14,10 @@ use serde_json::{Value, json};
 
 use super::super::super::harness::{App, sockets};
 use super::super::super::session_tools::{Bridge, Run};
+use super::super::super::worktrees::keys;
 use super::carried_bridge::fake;
-use super::carried_streaming::{transcript_shows, under_way_with};
-use super::{Flow, text};
+use super::carried_streaming::{TURN_FAKE, transcript_shows, under_way_with};
+use super::{Flow, text, tracked};
 
 const WORDS: &str = "The dist is ready, 14 min";
 
@@ -133,4 +134,94 @@ fn an_unseen_notice_is_there_after_a_restart() {
     new.send_keys("C-c C-j");
     transcript_shows(&mut new, WORDS);
     seen(&mut new);
+}
+
+/// A session whose turn is over while a command runs in the background, as its stream lists it, and the person in a
+/// file. Its process is killed by another one once `die` is there.
+fn with_background_work(test: &str) -> (Flow, App) {
+    const READS: &str = "while IFS= read -r line; do";
+    const FIRST: &str = r#"[{"type":"text","text":"first half"}]}}'"#;
+    let dies = r#"( while [ ! -f "$dir/die" ]; do sleep 0.1; done; kill -9 $$ ) &"#;
+    let lists = r#"printf '%s\n' '{"type":"system","subtype":"background_tasks_changed","tasks":[{"task_id":"t1"}]}'"#;
+    let fake = (TURN_FAKE.replacen(READS, &format!("{dies}\n{READS}"), 1)).replacen(
+        FIRST,
+        &format!("{FIRST}\n{lists}"),
+        1,
+    );
+    assert!(fake.contains(dies) && fake.contains(lists));
+    let (flow, mut app, _, _) = under_way_with(test, &fake, &[]);
+    flow.scratch.write("go", b"");
+    app.wait_for("the turn over", |state| {
+        !["", "working"].contains(&tracked(state).as_str())
+    });
+    (flow, app)
+}
+
+/// A crash, or a kill from outside: nothing else would say that what the person waits for never comes.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_session_that_ends_by_itself_with_work_running_is_told() {
+    let (flow, mut app) = with_background_work("native-told-ended");
+    app.open_file(&flow.project.join("notes.md"));
+    app.wait_for("the person in a file", |state| {
+        modeline(state).contains("notes.md")
+    });
+    flow.scratch.write("die", b"");
+    app.wait_for("the session's end", |state| tracked(state) == "failed");
+    app.send_keys("C-g");
+    app.wait_for("the sign", |state| {
+        modeline(state).starts_with("✗ proj failed · C-c C-j")
+    });
+    app.send_keys("C-c C-j");
+    transcript_shows(&mut app, "Claude ended with work still running");
+}
+
+/// The person stops it, or kills its buffer, which archives it: they know.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn one_the_person_ends_is_not_told() {
+    for (test, pressed) in [
+        (
+            "native-told-stopped",
+            format!("M-x {} RET", keys("session-stop")),
+        ),
+        ("native-told-archived", "C-x k RET".to_owned()),
+    ] {
+        let (flow, mut app) = with_background_work(test);
+        app.send_keys("C-c C-o");
+        app.send_keys(&pressed);
+        // It runs a program: the kill asks first.
+        if pressed.starts_with("C-x k") {
+            app.wait_for("the kill's question", |state| {
+                (state["prompts"].as_array()).is_some_and(|prompts| !prompts.is_empty())
+            });
+            app.send_keys("y");
+        }
+        app.wait_for("its end", |state| tracked(state) == "stopped");
+        app.open_file(&flow.project.join("notes.md"));
+        app.send_keys("C-g");
+        let state = app.wait_for("the person in a file", |state| {
+            modeline(state).contains("notes.md")
+        });
+        assert!(!modeline(&state).contains("C-c C-j"), "{pressed}: {state}");
+    }
+}
+
+/// A restart carries the process on, or ends it itself.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_restart_tells_of_no_end() {
+    let (flow, mut old) = with_background_work("native-told-no-end");
+    let before = sockets();
+    old.run_command("oso-restart", None)
+        .expect("oso-restart runs");
+    let mut new = App::started_by_a_restart(&before);
+    assert!(old.wait_for_exit().success(), "the instance going exits");
+    new.wait_until_ready();
+    new.open_file(&flow.project.join("notes.md"));
+    new.send_keys("C-g");
+    let state = new.wait_for("the person in a file", |state| {
+        modeline(state).contains("notes.md")
+    });
+    assert!(!modeline(&state).contains("C-c C-j"), "{state}");
 }

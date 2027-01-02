@@ -3689,6 +3689,7 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   - Only a native session's own bridge may call it, and only of a session that the person started or wrote to. Any other connection is refused, as is a worker whose starter is an agent.
     What others write to a worker never counts as the person's, also once it is read back from the transcript: a brief, oso's wake, another agent's message.
   - It runs with no question: the session's own settings allow that one tool by its whole name, and no pattern or server. It answers nothing, allows nothing and starts nothing.
+  - oso itself tells, in its own words, that such a session's process ended with background work running. An agent can bring that about by ending its own process, once for each start, and a start is the person's or asks them.
   - Its words are in neither the log nor `*Messages*`, and the line is withheld from the dev socket and from agents. They stand in the session's own transcript, as its replies do, and an unseen notice goes
     to the next oso in a restart's state. A picture that an agent takes of oso's window can show them.
 - The sound for what waits ([ADR 0358](adr/0358-a-sound-for-what-waits.md)), off unless the person sets it, plays on macOS from bytes
