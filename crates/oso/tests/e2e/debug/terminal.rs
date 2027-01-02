@@ -275,6 +275,44 @@ fn a_second_start_leaves_the_code_its_window_and_says_no_end() {
     app.wait_for("a header with no end", |state| in_terminal(state, false));
 }
 
+/// As the one window showed a build before, which every other run would take again (ADR 0247).
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_build_for_the_debugger_leaves_the_code_its_window() {
+    let flow = Flow::new("debug-terminal-build");
+    programs(&flow, json!({"reply": null}));
+    let mut app = flow.start();
+    starts_by(&mut app, "C-c b D", "Debug in a terminal in");
+    let number = goes(&flow, 1);
+    let asks = |state: &Value| rows(state).iter().any(|row| row == "name?");
+    app.wait_for("the program's question", asks);
+    let adapter = flow.adapter();
+    app.send_keys(&format!("M-x {} RET", typing("debug-quit")));
+    is_gone(adapter);
+    is_gone(number);
+
+    // The window of the code shows the build's output, and then the code again.
+    app.send_keys("C-g C-x 1 C-x b");
+    prompt(&mut app, "Switch to buffer");
+    app.send_keys(&format!(
+        "{} SPC {} RET",
+        typing("*run:"),
+        typing("proj-debug*")
+    ));
+    app.wait_for("the build's output", |state| {
+        state["buffer"]["name"] == "*run: proj-debug*"
+    });
+    app.send_keys("C-x b");
+    prompt(&mut app, "Switch to buffer");
+    app.send_keys(&format!("{} RET", typing("main.txt")));
+    app.wait_for("the code", |state| state["buffer"]["name"] == "main.txt");
+    fs::remove_file(flow.at("own-pid")).unwrap();
+    starts_by(&mut app, "C-c b D", "Debug in a terminal in");
+    goes(&flow, 2);
+    let state = app.wait_for("the question again", asks);
+    assert_eq!(state["buffer"]["name"], "main.txt");
+}
+
 /// The size that oso's terminal draws at, as `stty size` says one.
 fn drawn_at(state: &Value) -> String {
     let terminal = (state["terminals"].as_array().into_iter().flatten())

@@ -89,6 +89,7 @@ design: it starts the program, can work out expressions in it, and may ask the e
   the two looks no breakpoint could be sent. `debug` asks for it with the program, and the program starts only if it passed.
   oso looks at the program file before and after it. The texts are used if the build wrote the file, or if it is a file known
   from an earlier start and the sources with breakpoints are as they were then.
+- **The output of that build always goes to another window than the code's** (the author, 2027-01-02). If there is no room for another, it does not show by itself, and the headers say how the build goes. Every other run keeps the rule of [ADR 0247](0247-help-in-another-window.md), by which the one window takes it if it showed it before.
 - **Of a program that cargo built,** the path is known only after the build. So cargo's word that it compiled the program in this build stands
   for the look before it (the author, 2026-12-29). That the file is new proves nothing here, as cargo puts a copy in its place at every
   build. For the same reason a program that cargo did not compile is known from an earlier start by its path, time and size alone.
