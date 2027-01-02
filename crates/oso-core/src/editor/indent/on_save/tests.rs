@@ -450,3 +450,94 @@ fn a_makefile_s_save_leaves_a_check_in_a_conditional() {
     assert_eq!(save(&mut editor), Ok(false));
     assert_eq!(text(&editor), format!("b {check}"));
 }
+
+/// How many lines the save just queued says it reindented, the host having written it.
+fn said_lines(editor: &mut Editor) -> usize {
+    let job = editor.take_save_jobs().pop().unwrap();
+    editor.save_finished(job.buffer, job.content, stamp());
+    job.reindented
+}
+
+#[test]
+fn a_save_counts_the_lines_it_reindented() {
+    // Two lines move; the blank one is emptied, which is no move, and `}` is right.
+    let content = "fn f() {\n      a();\n  \nb();\n}\n";
+    for (on_save, lines) in [
+        (IndentOnSave::All, 2),
+        (IndentOnSave::Edited, 1),
+        (IndentOnSave::Off, 0),
+    ] {
+        let mut editor = visiting_with("lib.rs", content, on_save);
+        put_cursor(&mut editor, 0);
+        let b = content.find("b()").unwrap();
+        edit(&mut editor, b..b, "c");
+        save(&mut editor).unwrap();
+        assert_eq!(said_lines(&mut editor), lines, "{on_save:?}");
+        // All is right now: the next save moves none.
+        edit(&mut editor, 0..0, "// x\n");
+        save(&mut editor).unwrap();
+        assert_eq!(said_lines(&mut editor), 0, "{on_save:?}");
+    }
+    // Only a blank line emptied.
+    let mut editor = visiting_with("lib.rs", "fn f() {\n  \n}\n", IndentOnSave::All);
+    put_cursor(&mut editor, 0);
+    edit(&mut editor, 0..0, "// x\n");
+    assert_eq!(save(&mut editor), Ok(true));
+    assert_eq!(said_lines(&mut editor), 0);
+}
+
+#[test]
+fn a_save_after_the_undo_of_one_counts_the_lines_it_reindents_again() {
+    for (on_save, lines) in [(IndentOnSave::All, 2), (IndentOnSave::Edited, 1)] {
+        let mut editor = visiting_with("lib.rs", CROOKED, on_save);
+        put_cursor(&mut editor, 0);
+        edit(&mut editor, 21..21, "c");
+        save(&mut editor).unwrap();
+        assert_eq!(said_lines(&mut editor), lines, "{on_save:?}");
+        editor.undo().unwrap();
+        assert_eq!(text(&editor), "fn f() {\n      a();\nbc();\n}\n");
+        save(&mut editor).unwrap();
+        assert_eq!(said_lines(&mut editor), lines, "{on_save:?}");
+    }
+}
+
+#[test]
+fn a_save_that_waited_for_its_cleanup_counts_unless_something_came_between() {
+    let waiting = || {
+        let mut editor = visiting_with("lib.rs", "", IndentOnSave::All);
+        editor.set_trim_whitespace(TrimOnSave::Edited);
+        put_cursor(&mut editor, 0);
+        edit(&mut editor, 0..0, &large_function());
+        save(&mut editor).unwrap();
+        editor
+    };
+    let goes_on = |editor: &mut Editor| {
+        let report = editor.take_trim_jobs().pop().unwrap().run();
+        editor.trim_reported(report)
+    };
+    let mut editor = waiting();
+    goes_on(&mut editor).unwrap();
+    assert_eq!(
+        said_lines(&mut editor),
+        super::MAX_CHANGED_LINES,
+        "the most one save moves"
+    );
+    // Undone while the scan ran: what is written is not reindented.
+    let mut editor = waiting();
+    let job = editor.take_trim_jobs().pop().unwrap();
+    editor.undo().unwrap();
+    assert_eq!(editor.trim_reported(job.run()), None);
+    goes_on(&mut editor).unwrap();
+    assert_eq!(said_lines(&mut editor), 0);
+}
+
+#[test]
+fn a_write_under_a_new_name_counts_too() {
+    let mut editor = visiting_with("lib.rs", CROOKED, IndentOnSave::All);
+    put_cursor(&mut editor, 0);
+    edit(&mut editor, 21..21, "c");
+    editor
+        .start_write(PathBuf::from("/nowhere/other.rs"), false)
+        .unwrap();
+    assert_eq!(said_lines(&mut editor), 2);
+}

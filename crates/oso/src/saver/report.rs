@@ -37,6 +37,7 @@ fn say(editor: &mut Editor, report: SaveReport) -> bool {
         path: path_buf,
         outcome,
         elsewhere,
+        reindented,
     } = report;
     // A write into a directory went to the buffer's file's name there, which the message names.
     let path_buf = match &outcome {
@@ -67,7 +68,8 @@ fn say(editor: &mut Editor, report: SaveReport) -> bool {
             // What the disk did not confirm is worth more, so it stays on the echo row.
             match (written.unsynced, lost) {
                 (None, None) => {
-                    editor.message(format!("Wrote {path}"));
+                    let lines = reindented_said(editor, buffer, reindented);
+                    editor.message(format!("Wrote {path}{lines}"));
                     return false;
                 }
                 (None, Some(lost)) => lost,
@@ -112,6 +114,20 @@ fn say(editor: &mut Editor, report: SaveReport) -> bool {
     };
     editor.error(message);
     true
+}
+
+/// What a save that wrote says after the path of the lines it reindented, if any. Nothing for a
+/// buffer withheld from agents, who may read `*Messages*`: the count says something of its text.
+fn reindented_said(editor: &Editor, id: BufferId, lines: usize) -> String {
+    let withheld = editor
+        .buffer(id)
+        .is_none_or(|buffer| buffer.is_secret() || buffer.withheld_from_agents());
+    match lines {
+        0 => String::new(),
+        _ if withheld => String::new(),
+        1 => " (1 line reindented)".to_owned(),
+        lines => format!(" ({lines} lines reindented)"),
+    }
 }
 
 /// A write to a new place put `content` there as `stamp`: the buffer now visits it, judged as

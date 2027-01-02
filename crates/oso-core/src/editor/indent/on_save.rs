@@ -16,7 +16,7 @@ use super::makefile::{keeps_recipe_tabs, recipe_columns};
 use super::region::{MAX_CHANGED_LINES, REGION_INSERT, REGION_LIMIT};
 use super::{Rules, reindenting};
 use crate::buffer::{Buffer, BufferId, Mode, Replacement};
-use crate::editor::trim::UndoMark;
+use crate::editor::trim::Reindented;
 use crate::editor::{Editor, IndentOnSave};
 use crate::indent::{Answer, Budget, LINE_LOOKBACK, Line, Settings};
 use crate::rope::Rope;
@@ -35,9 +35,9 @@ impl Editor {
     /// by and a buffer that may be edited: each line answered a column it does not have gets
     /// it, in one edit. A line the rules keep, as inside a string or a heredoc, stays; so does
     /// a blank line with a cursor on it, so the person can save and type on, and every line
-    /// past the budget. Returns the undo state before, if the text changed. It never refuses:
-    /// the save goes on whatever it did.
-    pub(in crate::editor) fn reindent_for_save(&mut self, id: BufferId) -> Option<UndoMark> {
+    /// past the budget. Returns the undo state before and how many lines moved, if the text
+    /// changed: a blank line emptied is none. It never refuses: the save goes on whatever it did.
+    pub(in crate::editor) fn reindent_for_save(&mut self, id: BufferId) -> Option<Reindented> {
         let buffer = self.buffer(id)?;
         if buffer.read_only().is_some() {
             return None;
@@ -90,6 +90,7 @@ impl Editor {
         let cursors = self.cursors_of(id);
         let mut texts = String::new();
         let mut changes: Vec<(Range<usize>, Range<usize>)> = Vec::new();
+        let mut lines = 0;
         for ((lead, column), touched) in leads.iter().zip(columns).zip(touched) {
             let Some(column) = column else {
                 continue;
@@ -107,12 +108,25 @@ impl Editor {
                 texts.truncate(from);
                 break;
             }
+            lines += usize::from(!lead.blank);
             changes.push((lead.start..lead.start + lead.bytes, from..texts.len()));
         }
         if changes.is_empty() {
             return None;
         }
         let before = buffer.undo_mark();
+        self.replace_leads(id, &texts, changes)?;
+        Some(Reindented { before, lines })
+    }
+
+    /// Puts the indentations `changes` names into `id`, each a range of its text with the range of
+    /// `texts` that goes there, as one edit. None, and nothing changed, if it may not be edited.
+    fn replace_leads(
+        &mut self,
+        id: BufferId,
+        texts: &str,
+        changes: Vec<(Range<usize>, Range<usize>)>,
+    ) -> Option<()> {
         let edits: Vec<_> = changes
             .into_iter()
             .map(|(range, text)| Replacement {
@@ -120,7 +134,7 @@ impl Editor {
                 text: &texts[text],
             })
             .collect();
-        self.apply_edits(id, &edits).ok().map(|()| before)
+        self.apply_edits(id, &edits).ok()
     }
 }
 

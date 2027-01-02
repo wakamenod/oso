@@ -14,7 +14,7 @@ use super::{SaveRefused, refusal};
 use crate::buffer::{BufferId, Mode, Start};
 use crate::editor::Editor;
 use crate::editor::servers::{BufferEdit, ServerRequest};
-use crate::editor::trim::{Then, Trimmed, UndoMark};
+use crate::editor::trim::{Cleaned, Then, Trimmed, UndoMark};
 
 /// The modes a save formats, and the saves that wait for their server.
 #[derive(Debug, Default)]
@@ -126,8 +126,8 @@ impl Editor {
         if found.is_some() && !over {
             return Err(SaveRefused::ChangedOnDisk);
         }
-        let kept = if only_if_gone {
-            Vec::new()
+        let cleaned = if only_if_gone {
+            Cleaned::default()
         } else {
             match self.trim_for_save(
                 id,
@@ -138,7 +138,7 @@ impl Editor {
                 !formatted,
                 before,
             ) {
-                Trimmed::Done { kept, .. } => kept,
+                Trimmed::Done { cleaned, .. } => cleaned,
                 Trimmed::Waiting => return Ok(()),
             }
         };
@@ -146,7 +146,7 @@ impl Editor {
             only: only_if_gone,
             never: false,
         };
-        self.finish_save(id, found, gone, kept);
+        self.finish_save(id, found, gone, cleaned);
         Ok(())
     }
 }

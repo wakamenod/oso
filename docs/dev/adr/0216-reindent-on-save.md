@@ -1,6 +1,7 @@
 # 0216. Reindent on save
 
-- Status: Accepted, amended by 0343 (no reindent on save where the server formatted) and 0384 (none in CSV mode)
+- Status: Accepted, amended by 0343 (no reindent on save where the server formatted) and 0384 (none in CSV mode); "A save says how many lines
+  it reindented, as amended" (2027-01-02)
 - Date: 2026-12-03
 
 ## Context
@@ -178,3 +179,18 @@ Any other value, a string such as `"All"` included, is a problem reported with i
   every edit for no gain within that bound.
 - **Emptying a blank line with a cursor on it:** `RET`, `C-x C-s`, typing on would lose the
   indentation `RET` gave.
+
+## A save says how many lines it reindented, as amended
+
+Amended on 2027-01-02, the author's choice. A save with `"all"` could move a whole file, as one
+written at another width, and say only `Wrote src/main.c`.
+
+- **The message names the count:** `Wrote src/main.c (312 lines reindented)`, in the echo area and
+  `*Messages*`, for `C-x C-s` and `C-x C-w`, with `true` as with `"all"`.
+- **A line counts if its indentation changed.** A blank line emptied does not, nor what the
+  whitespace cleanup took. With none, the message is as before.
+- **An undo and another save count again,** as the lines move again.
+- **No number** where it could be wrong or says too much: when the cleanup waited for its worker and
+  the buffer changed meanwhile, as an undo may have taken the reindent back; for a buffer withheld
+  from agents, who may read `*Messages*`; and when the disk did not confirm the write, whose message
+  matters more. After a save that failed, the next one counts only the lines it moved itself.

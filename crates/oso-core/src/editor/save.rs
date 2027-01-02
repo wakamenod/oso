@@ -18,12 +18,11 @@ mod format;
 mod some;
 
 use std::fmt;
-use std::ops::Range;
 use std::path::{Path, PathBuf};
 
 use super::Editor;
 use super::follow::clip_selections;
-use super::trim::{Then, Trimmed};
+use super::trim::{Cleaned, Then, Trimmed};
 use crate::buffer::{
     Baseline, Buffer, BufferId, ContentId, DiskState, FileStamp, ReadOnly, Replacement,
 };
@@ -85,6 +84,8 @@ pub struct SaveJob {
     /// The text goes to `path`, a new place for the buffer, and not where its file was
     /// (`C-x C-w`, ADR 0087). `baseline` is then `None`: the host works out where `path` leads.
     pub elsewhere: Option<Elsewhere>,
+    /// How many lines the save reindented (ADR 0216), for the host to say once it has written.
+    pub reindented: usize,
 }
 
 /// What a write to a new place may find there.
@@ -316,9 +317,9 @@ impl Editor {
         if asking && self.wait_for_format(id, over) {
             return Ok(false);
         }
-        let (cleaned, kept) = if only_if_gone {
+        let (changed, cleaned) = if only_if_gone {
             // Its text goes back as it was: nothing to reindent or clean.
-            (false, Vec::new())
+            (false, Cleaned::default())
         } else {
             match self.trim_for_save(
                 id,
@@ -329,7 +330,7 @@ impl Editor {
                 reindent,
                 None,
             ) {
-                Trimmed::Done { changed, kept } => (changed, kept),
+                Trimmed::Done { changed, cleaned } => (changed, cleaned),
                 Trimmed::Waiting => return Ok(false),
             }
         };
@@ -337,19 +338,19 @@ impl Editor {
             only: only_if_gone,
             never: only_if_there,
         };
-        let newline = self.finish_save(id, found, gone, kept);
-        Ok(cleaned || newline)
+        let newline = self.finish_save(id, found, gone, cleaned);
+        Ok(changed || newline)
     }
 
     /// Goes on with a save of `id` that waited for whitespace cleanup, as
     /// [`Editor::queue_save`] would have, with the person's agreement to go over a file
-    /// changed on disk if `over`, keeping `kept` edited, and only if the file is there if
+    /// changed on disk if `over`, keeping what `cleaned` kept edited, and only if the file is there if
     /// `only_if_there`. Returns whether a final newline went in.
     pub(super) fn save_after_trim(
         &mut self,
         id: BufferId,
         (over, only_if_there): (bool, bool),
-        kept: Vec<Range<usize>>,
+        cleaned: Cleaned,
     ) -> Result<bool, SaveRefused> {
         let buffer = self.buffer(id).ok_or(SaveRefused::NoFile)?;
         // Only a modified buffer waits for a cleanup's scan, so the exception never applies.
@@ -365,18 +366,18 @@ impl Editor {
             only: only_if_gone,
             never: only_if_there,
         };
-        Ok(self.finish_save(id, found, gone, kept))
+        Ok(self.finish_save(id, found, gone, cleaned))
     }
 
     /// Ensures the final newline of `id`, and queues its job, over `found` if the person
-    /// agreed to save over it. The job takes what was edited, but for `kept`, the whitespace
+    /// agreed to save over it. The job takes what was edited, but for the whitespace
     /// a cursor kept, which stays edited. Returns whether the newline went in.
     fn finish_save(
         &mut self,
         id: BufferId,
         found: Option<FileStamp>,
         gone: Gone,
-        kept: Vec<Range<usize>>,
+        cleaned: Cleaned,
     ) -> bool {
         let line_break = self
             .buffer(id)
@@ -406,10 +407,11 @@ impl Editor {
                 only_if_gone: gone.only,
                 only_if_there: gone.never,
                 elsewhere: None,
+                reindented: cleaned.reindented,
             };
             buffer.set_saving(true);
             // After the final newline, which marks no line as edited.
-            buffer.save_took_edits(kept);
+            buffer.save_took_edits(cleaned.kept);
             self.save_jobs.push(job);
         }
         line_break.is_some()

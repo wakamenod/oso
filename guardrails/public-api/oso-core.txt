@@ -8112,6 +8112,7 @@ pub oso_core::editor::SaveJob::elsewhere: core::option::Option<oso_core::editor:
 pub oso_core::editor::SaveJob::only_if_gone: bool
 pub oso_core::editor::SaveJob::only_if_there: bool
 pub oso_core::editor::SaveJob::path: std::path::PathBuf
+pub oso_core::editor::SaveJob::reindented: usize
 pub oso_core::editor::SaveJob::text: oso_core::rope::Rope
 pub struct oso_core::editor::SaveSomeAsk
 pub oso_core::editor::SaveSomeAsk::at: usize

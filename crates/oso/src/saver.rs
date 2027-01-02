@@ -158,6 +158,8 @@ pub struct SaveReport {
     outcome: Result<Option<Written>, SaveError>,
     /// The text was to go to a new place, not where the buffer's file was (`C-x C-w`).
     elsewhere: bool,
+    /// How many lines the save reindented (ADR 0216).
+    reindented: usize,
 }
 
 impl SaveReport {
@@ -198,6 +200,7 @@ impl SaveReport {
             path,
             outcome: Err(SaveError::Io(error)),
             elsewhere: false,
+            reindented: 0,
         }
     }
 }
@@ -243,6 +246,7 @@ fn run_with(
     SaveReport {
         buffer: job.buffer,
         elsewhere: job.elsewhere.is_some(),
+        reindented: job.reindented,
         path: job.path,
         outcome,
     }
