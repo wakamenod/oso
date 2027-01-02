@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use super::Editor;
 use super::save::{Elsewhere, SaveRefused, TrimOnSave};
 use crate::buffer::{
-    Buffer, BufferId, ContentId, EditError, Mode, Reads, Tracking, Trim, TrimRules, as_spans,
+    Buffer, BufferId, EditError, Mode, Reads, Tracking, Trim, TrimRules, as_spans,
     trailing_whitespace,
 };
 use crate::rope::Rope;
@@ -32,8 +32,10 @@ const MANY_DELETIONS: usize = 4096;
 
 #[cfg(test)]
 mod as_is_tests;
+mod cleaned;
 mod deletions;
 
+pub(super) use cleaned::{Cleaned, Reindented, Trimmed, UndoMark};
 use deletions::after_deletions;
 
 /// Names a scan, so that its report goes to what waits for it, however many wait for one
@@ -129,13 +131,10 @@ struct Waiting {
     then: Then,
     /// The agent channel ran what waits, so the save is the agent's.
     for_agent: bool,
-    /// The undo states before and after the save reindented (ADR 0216): the cleanup joins
+    /// What the save reindented (ADR 0216), and the undo state after it: the cleanup joins
     /// that step if nothing came between.
-    reindented: Option<(UndoMark, UndoMark)>,
+    reindented: Option<(Reindented, UndoMark)>,
 }
-
-/// Where a buffer's undo history stands, as [`Buffer::undo_mark`] gives it.
-pub(super) type UndoMark = (ContentId, u64);
 
 /// The setting, the scans to run and what waits for them.
 #[derive(Debug, Default)]
@@ -161,25 +160,6 @@ pub struct TrimOutcome {
     /// A save or a write that waited queued no job, for this reason. `None` for the command,
     /// and for a save that queued its job.
     pub refused: Option<SaveRefused>,
-}
-
-/// Whether a cleanup is done, or waits for a scan.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) enum Trimmed {
-    /// Done: whether it changed the text, and the whitespace cursors kept, which stays
-    /// edited once a save takes the text.
-    Done {
-        changed: bool,
-        kept: Vec<Range<usize>>,
-    },
-    Waiting,
-}
-
-impl Trimmed {
-    pub(super) const NOTHING: Self = Self::Done {
-        changed: false,
-        kept: Vec::new(),
-    };
 }
 
 /// Whether a write under the new name `path` makes a Markdown file: the mode that name gives
@@ -278,7 +258,8 @@ impl Editor {
         } else {
             None
         };
-        let reindented = before.or(reindented);
+        let reindented = before.map_or(reindented, |before| Some(Reindented { before, lines: 0 }));
+        let lines = reindented.map_or(0, |reindented| reindented.lines);
         let Some(buffer) = self.buffer(id) else {
             return Trimmed::NOTHING;
         };
@@ -286,7 +267,10 @@ impl Editor {
         if ranges.is_empty() {
             return Trimmed::Done {
                 changed: reindented.is_some(),
-                kept: Vec::new(),
+                cleaned: Cleaned {
+                    kept: Vec::new(),
+                    reindented: lines,
+                },
             };
         }
         // A write to a new place follows the rule of the name it takes.
@@ -296,9 +280,12 @@ impl Editor {
         };
         let keep = self.cursors_of(id);
         match self.trim(id, ranges, keep, markdown, then, reindented) {
-            Trimmed::Done { changed, kept } => Trimmed::Done {
+            Trimmed::Done { changed, cleaned } => Trimmed::Done {
                 changed: changed || reindented.is_some(),
-                kept,
+                cleaned: Cleaned {
+                    reindented: lines,
+                    ..cleaned
+                },
             },
             Trimmed::Waiting => {
                 if let Some(buffer) = self.buffer_mut(id) {
@@ -320,7 +307,7 @@ impl Editor {
         keep: Vec<usize>,
         markdown: bool,
         then: Then,
-        reindented: Option<UndoMark>,
+        reindented: Option<Reindented>,
     ) -> Trimmed {
         let scan = TrimId(self.next_tracking());
         let Some(buffer) = self.buffer(id) else {
@@ -356,13 +343,16 @@ impl Editor {
         let changed = self.delete_ranges(id, &trim.deletions, None);
         Trimmed::Done {
             changed,
-            kept: after_deletions(trim.kept, &trim.deletions),
+            cleaned: Cleaned {
+                kept: after_deletions(trim.kept, &trim.deletions),
+                reindented: 0,
+            },
         }
     }
 
     /// Leaves `job` for the host, with `then` waiting for it, after a reindent from the undo
     /// state `reindented` if it did, which the cleanup joins.
-    fn wait_for(&mut self, job: TrimJob, then: Then, reindented: Option<UndoMark>) {
+    fn wait_for(&mut self, job: TrimJob, then: Then, reindented: Option<Reindented>) {
         let (id, buffer) = (job.id, job.buffer);
         // Nothing has edited the buffer since the reindent.
         let after = self.buffer(buffer).map(Buffer::undo_mark);
@@ -465,11 +455,15 @@ impl Editor {
         // The reindent's step, if nothing came after it.
         let joins = reindented
             .filter(|(_, after)| mark == *after)
-            .map(|(before, _)| before);
+            .map(|(reindented, _)| reindented);
         let Trim { deletions, kept } = report.trim;
         self.begin_undo_group();
         self.delete_ranges(id, &deletions, report.spans);
-        let kept = after_deletions(kept, &deletions);
+        // After an edit or an undo meanwhile, nobody knows what of it the text still has.
+        let cleaned = Cleaned {
+            kept: after_deletions(kept, &deletions),
+            reindented: joins.map_or(0, |reindented| reindented.lines),
+        };
         let went = match then {
             Then::Command => {
                 if let Some(buffer) = self.buffer_mut(id) {
@@ -484,17 +478,17 @@ impl Editor {
                 if let Some(buffer) = self.buffer_mut(id) {
                     buffer.set_saving(false);
                 }
-                self.save_after_trim(id, (over, only_if_there), kept)
+                self.save_after_trim(id, (over, only_if_there), cleaned)
             }
             Then::Write { path, elsewhere } => {
                 if let Some(buffer) = self.buffer_mut(id) {
                     buffer.set_saving(false);
                 }
-                self.write_after_trim(id, path, elsewhere, kept)
+                self.write_after_trim(id, path, elsewhere, cleaned)
             }
         };
         self.end_undo_group();
-        if let Some(before) = joins
+        if let Some(Reindented { before, .. }) = joins
             && let Some(buffer) = self.buffer_mut(id)
         {
             buffer.join_undo_since(before, None);

@@ -73,6 +73,7 @@ fn what_the_disk_did_not_confirm_is_said_as_it_is_and_counts_as_written() {
             buffer: job.buffer,
             path: path.clone(),
             elsewhere: false,
+            reindented: 0,
             outcome: Ok(Some(super::super::Written {
                 content: job.content,
                 stamp: stamp_of(&fs::metadata(&path).unwrap()).unwrap(),
@@ -99,6 +100,7 @@ fn a_quarantine_flag_that_was_lost_is_said_and_the_save_counts() {
         buffer: job.buffer,
         path: path.clone(),
         elsewhere: false,
+        reindented: 0,
         outcome: Ok(Some(super::super::Written {
             content: job.content,
             stamp: stamp_of(&fs::metadata(&path).unwrap()).unwrap(),
@@ -137,6 +139,7 @@ fn what_a_list_stops_is_said_by_path_with_the_reason_first_and_quotes_no_text() 
             buffer: job.buffer,
             path: path.clone(),
             elsewhere: false,
+            reindented: 0,
             outcome: Err(error),
         };
         let message = applied(&mut editor, report);
@@ -233,4 +236,53 @@ fn a_buffer_with_no_baseline_says_so_and_does_not_call_it_a_change() {
     assert!(!message.contains("changed on disk"), "{message}");
     assert!(message.contains("could not be told"), "{message}");
     assert_eq!(fs::read(&path).unwrap(), b"old\n");
+}
+
+#[test]
+fn a_save_says_how_many_lines_it_reindented() {
+    use oso_core::editor::IndentOnSave;
+    let scratch = Scratch::new("reindented-said");
+    let said = |name: &str, text: &str| {
+        let path = scratch.file(name, b"\n");
+        let mut editor = visit(&path);
+        editor.set_indent_on_save(IndentOnSave::All);
+        let job = job_of(&mut editor, text);
+        let message = applied(&mut editor, run(job));
+        assert!(!says_an_error(&editor));
+        let rest = message.strip_prefix(&format!("Wrote {}", path.display()));
+        rest.unwrap().to_owned()
+    };
+    assert_eq!(
+        said("two.rs", "fn f() {\na();\nb();\n}\n"),
+        " (2 lines reindented)"
+    );
+    assert_eq!(
+        said("one.rs", "fn f() {\na();\n}\n"),
+        " (1 line reindented)"
+    );
+    assert_eq!(said("none.rs", "fn f() {\n    a();\n}\n"), "");
+    // Agents may read `*Messages*`, and the count says something of the text.
+    assert_eq!(said("credentials.rs", "fn f() {\na();\n}\n"), "");
+}
+
+#[test]
+fn a_write_to_a_new_place_says_the_lines_it_reindented() {
+    use oso_core::editor::IndentOnSave;
+    let scratch = Scratch::new("reindented-elsewhere");
+    let path = scratch.file("one.rs", b"\n");
+    for (name, end) in [("two.rs", " (1 line reindented)"), ("credentials.rs", "")] {
+        let mut editor = visit(&path);
+        editor.set_indent_on_save(IndentOnSave::All);
+        let id = editor.window().buffer();
+        let edit = Replacement {
+            range: 0..usize::MAX,
+            text: "fn f() {\na();\n}\n",
+        };
+        editor.apply_edits(id, &[edit]).unwrap();
+        let to = scratch.0.join(name);
+        editor.start_write(to.clone(), false).unwrap();
+        let job = editor.take_save_jobs().pop().unwrap();
+        let message = applied(&mut editor, run(job));
+        assert_eq!(message, format!("Wrote {}{end}", to.display()));
+    }
 }

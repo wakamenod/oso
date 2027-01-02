@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use super::Editor;
 use super::save::{Elsewhere, Over, SaveJob, SaveRefused, missing_final_newline};
-use super::trim::{Then, Trimmed};
+use super::trim::{Cleaned, Then, Trimmed};
 use crate::buffer::{Baseline, Buffer, BufferId, ContentId, FileStamp, ReadOnly};
 
 /// A file a write to a new place found, which `y` may write over, and only for that buffer
@@ -88,23 +88,23 @@ impl Editor {
             path: path.clone(),
             elsewhere: elsewhere.clone(),
         };
-        let (trimmed, kept) = match self.trim_for_save(id, then, true, None) {
-            Trimmed::Done { changed, kept } => (changed, kept),
+        let (trimmed, cleaned) = match self.trim_for_save(id, then, true, None) {
+            Trimmed::Done { changed, cleaned } => (changed, cleaned),
             Trimmed::Waiting => return Ok(false),
         };
-        let newline = self.write_after_trim(id, path, elsewhere, kept)?;
+        let newline = self.write_after_trim(id, path, elsewhere, cleaned)?;
         Ok(trimmed || newline)
     }
 
     /// Goes on with a write of `id` to `path` that may have waited for whitespace cleanup:
-    /// its final newline, then its job, which takes what was edited but for `kept`. Returns
+    /// its final newline, then its job, which takes what was edited but for what `cleaned` kept. Returns
     /// whether the newline went in.
     pub(super) fn write_after_trim(
         &mut self,
         id: BufferId,
         path: PathBuf,
         elsewhere: Elsewhere,
-        kept: Vec<std::ops::Range<usize>>,
+        cleaned: Cleaned,
     ) -> Result<bool, SaveRefused> {
         let buffer = self.buffer(id).ok_or(SaveRefused::NoFile)?;
         if buffer.is_internal() {
@@ -131,9 +131,10 @@ impl Editor {
                 only_if_gone: false,
                 only_if_there: false,
                 elsewhere: Some(elsewhere),
+                reindented: cleaned.reindented,
             };
             buffer.set_saving(true);
-            buffer.save_took_edits(kept);
+            buffer.save_took_edits(cleaned.kept);
             self.save_jobs.push(job);
         }
         Ok(line_break.is_some())

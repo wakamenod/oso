@@ -505,6 +505,9 @@ waits, an edit made while it waits keeps them apart). An `.editorconfig`'s `inde
 about 6 MB, only its first part is reindented, as `C-M-\` can reindent no more at once; the save
 goes on either way.
 
+The save says how many lines it moved, as `Wrote src/main.c (312 lines reindented)`. A file that
+may hold secrets gets no number, as agents may read `*Messages*`.
+
 In a trusted project, a save can first have the file's language server format it. Dart files are
 formatted this way unless you say otherwise:
 

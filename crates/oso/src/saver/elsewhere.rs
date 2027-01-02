@@ -64,6 +64,7 @@ pub(super) fn write(job: &SaveJob, elsewhere: &Elsewhere) -> Result<Option<Writt
         only_if_gone: false,
         only_if_there: false,
         elsewhere: None,
+        reindented: job.reindented,
     };
     let written = prepare(&located).and_then(|prepared| prepared.commit(&located));
     let mut written = match written {
