@@ -1,8 +1,8 @@
 # 0115. Indentation
 
 - Status: Accepted, amended by 0138, 0157, 0164, 0192, 0215, 0343 (Dart), 0346 (Swift),
-  0347 (Python), 0348 (SQL), 0349 (Makefile, Dockerfile and Justfile), 0356 (Java) and
-  0359 (Kotlin)
+  0347 (Python), 0348 (SQL), 0349 (Makefile, Dockerfile and Justfile), 0356 (Java),
+  0359 (Kotlin) and 0392 (the file's own text, 2027-01-02)
 - Date: 2026-11-12
 
 ## Context

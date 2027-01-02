@@ -296,6 +296,8 @@ fn editor_costs() {
 mod code;
 #[path = "indent/endwise.rs"]
 mod endwise;
+#[path = "indent/from_text.rs"]
+mod from_text;
 #[path = "indent/region.rs"]
 mod region;
 #[path = "indent/save.rs"]
@@ -347,6 +349,24 @@ pub(crate) fn indent_costs() {
 /// `-- indent-endwise`.
 pub(crate) fn endwise_costs() {
     endwise::endwise_costs();
+}
+
+/// Reading a file's indentation from its text (ADR 0392). Run with `-- indent-from-text`.
+pub(crate) fn from_text_costs() {
+    println!("== A file's indentation from its text (ADR 0392)");
+    from_text::from_text_costs();
+}
+
+/// p50 and p99 of `f`, run `runs` times.
+fn costs<R>(runs: usize, f: impl Fn() -> R) -> (Duration, Duration) {
+    let mut samples: Vec<Duration> = (0..runs)
+        .map(|_| {
+            let started = Instant::now();
+            std::hint::black_box(f());
+            started.elapsed()
+        })
+        .collect();
+    percentiles(&mut samples)
 }
 
 /// Reindenting on save (ADR 0216). Run with `-- indent-save`.
