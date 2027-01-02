@@ -7,14 +7,16 @@
 //! control socket and the fake alone; no real key event is posted.
 
 use std::fs;
+use std::thread;
+use std::time::Duration;
 
 use serde_json::{Value, json};
 
 use super::super::super::harness::{App, sockets};
 use super::super::super::session_tools::{Bridge, Run};
-use super::Flow;
 use super::carried_bridge::fake;
 use super::carried_streaming::{transcript_shows, under_way_with};
+use super::{Flow, text};
 
 const WORDS: &str = "The dist is ready, 14 min";
 
@@ -25,6 +27,19 @@ fn modeline(state: &Value) -> &str {
 /// Whether the header says that a session told the person something.
 fn signed(state: &Value) -> bool {
     modeline(state).contains(" tells you")
+}
+
+/// Waits until the notice in view counts as seen: in front of the person alone, whose window a display with no
+/// window manager gives no keyboard, and a person at the screen may take it away again.
+fn seen(app: &mut App) {
+    for _ in 0..60 {
+        app.call("focus", Some(json!({ "focused": true })));
+        if text(&app.state()).contains("Claude told you") {
+            return;
+        }
+        thread::sleep(Duration::from_millis(500));
+    }
+    panic!("never seen: {}", text(&app.state()));
 }
 
 /// A session whose turn goes on, with its bridge, and the person in a file.
@@ -85,7 +100,7 @@ fn what_a_session_tells_shows_elsewhere_until_its_block_was_seen() {
     transcript_shows(&mut app, WORDS);
     transcript_shows(&mut app, "Claude tells you");
     // In view of somebody, as the key was theirs: it is seen, and quiet.
-    transcript_shows(&mut app, "Claude told you");
+    seen(&mut app);
     app.open_file(&flow.project.join("notes.md"));
     app.wait_for("no sign", |state| {
         modeline(state).contains("notes.md") && !signed(state)
@@ -117,5 +132,5 @@ fn an_unseen_notice_is_there_after_a_restart() {
     new.wait_for("the sign in the new instance", signed);
     new.send_keys("C-c C-j");
     transcript_shows(&mut new, WORDS);
-    transcript_shows(&mut new, "Claude told you");
+    seen(&mut new);
 }
