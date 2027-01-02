@@ -92,6 +92,14 @@ fn answered(test: &str, script: &Value, fake: &str) -> (Flow, App) {
     (flow, app)
 }
 
+/// The oso after `old`, its session shown. It recaps the turn that ended before, at the first key after the last line of its
+/// start, and a recap hides the footer from the socket until the next key. So that one comes here, and says `Quit`.
+fn restarted(flow: &Flow, old: App) -> (Option<App>, App) {
+    let (old, mut new) = next(flow, old, Goes::Restart);
+    new.send_keys("C-g");
+    (old, new)
+}
+
 /// Writes `command`, which begins with `/`, into the empty composer: its `/` asks for a command, which is given up.
 fn write(app: &mut App, command: &str) {
     app.send_keys("/");
@@ -268,7 +276,7 @@ fn a_set_that_waits_over_a_restart_is_shown_once_answered() {
     old.send_keys("C-c C-c");
     old.wait_for("the set", |_| sets(&flow).len() == 1);
 
-    let (_old, mut new) = next(&flow, old, Goes::Restart);
+    let (_old, mut new) = restarted(&flow, old);
     new.wait_for("what was in force", |state| {
         footer(state).contains("stand/m high")
     });
@@ -328,7 +336,7 @@ fn the_agent_chosen_is_shown_after_a_restart() {
     flow.scratch.write("again", b"");
     next_agent(&mut old, "The agent is now plan");
 
-    let (_old, mut new) = next(&flow, old, Goes::Restart);
+    let (_old, mut new) = restarted(&flow, old);
     new.wait_for("the agent", |state| footer(state).contains("agent plan"));
     // Taken over, it goes on to the next, though the oso before may not have gone.
     send_long(&mut new, &flow, "go on");
