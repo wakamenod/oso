@@ -95,10 +95,11 @@ impl App {
     }
 
     /// Has stopped native session `key` say that its conversation was never opened, unless the record knows one.
-    fn say_never_opened(&mut self, key: SessionKey) {
+    pub(in crate::app::sessions::hosting::native) fn say_never_opened(&mut self, key: SessionKey) {
         if (self.hosting.table.get(key)).is_none_or(|session| session.conversation.is_some()) {
             return;
         }
+        (self.hosting.natives.resuming.attaching).never_opened(key);
         if let Some(native) = self.hosting.natives.map.get_mut(&key) {
             let hidden = native.rows.hide_note(STOPPED_ON_OPENCODE);
             super::super::draw(&mut self.editor, native, hidden);
@@ -108,7 +109,11 @@ impl App {
 
     /// Native session `key`, whose host's log names `conversation`, resumes there, if the record names none: the
     /// oso before may have crashed before it was written.
-    fn learn_conversation(&mut self, key: SessionKey, conversation: Option<String>) {
+    pub(in crate::app::sessions::hosting::native) fn learn_conversation(
+        &mut self,
+        key: SessionKey,
+        conversation: Option<String>,
+    ) {
         let session = self.hosting.table.get_mut(key);
         let Some(session) = session.filter(|session| session.conversation.is_none()) else {
             return;

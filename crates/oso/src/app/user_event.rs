@@ -298,6 +298,12 @@ pub enum UserEvent {
         Box<crate::sessions::stream::host::found::Hosts>,
         Vec<crate::app::sessions::NameAsked>,
     ),
+    /// The hosts answered a `session-resume`, or did not in time (ADR 0341).
+    #[cfg(unix)]
+    HostAsked(
+        Box<crate::app::sessions::HostAsked>,
+        Vec<crate::app::sessions::NameAsked>,
+    ),
     /// `session-hosts`' look, by its token, ended (ADR 0312, step 6b).
     #[cfg(unix)]
     HostsListed(u64, Box<sessions::HostsListed>),

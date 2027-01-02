@@ -7,6 +7,7 @@ use std::collections::HashMap;
 use std::fmt::Write as _;
 
 use oso_core::buffer::{Buffer, Mode};
+use oso_core::syntax::Highlights;
 use oso_session_host::wire::StateDir;
 
 use super::state::{Left, Stop, not_proven, stop_question};
@@ -75,16 +76,9 @@ impl App {
             return;
         };
         self.hosting.hosts.state_dir = listed.state_dir;
-        let known = self.known();
         let (text, rows) = match listed.seen {
             Ok(seen) if seen.is_empty() => ("No session hosts.\n".to_owned(), seen),
-            Ok(seen) => {
-                let mut text = HEADER.to_owned();
-                for seen in &seen {
-                    let _ = writeln!(text, "{}", row(seen, &known));
-                }
-                (text, seen)
-            }
+            Ok(seen) => (text_of(&seen, &self.known()), seen),
             Err(e) => (
                 format!("The session hosts could not be looked at: {e}\n"),
                 Vec::new(),
@@ -93,6 +87,16 @@ impl App {
         self.hosting.hosts.rows = rows;
         self.editor.set_internal_text(buffer, &text);
         self.request_redraw();
+    }
+
+    /// A host was attached here: its row in `*Session Hosts*` says so, with no new look. The cursor stays.
+    pub(in crate::app::sessions) fn redraw_hosts(&mut self) {
+        let hosts = &self.hosting.hosts;
+        if let Some(buffer) = hosts.buffer.filter(|_| !hosts.rows.is_empty()) {
+            let text = text_of(&hosts.rows, &self.known());
+            let highlights = Highlights::new(text.len());
+            (self.editor).rewrite_internal_text(buffer, &text, highlights);
+        }
     }
 
     /// What a row, or a stop's question, needs besides its host ([`Hosts::known`]).
@@ -169,6 +173,15 @@ impl App {
             self.editor.message(echo);
         }
     }
+}
+
+/// The list of the hosts `seen`, a row each.
+fn text_of(seen: &[Seen], known: &Known) -> String {
+    let mut text = HEADER.to_owned();
+    for seen in seen {
+        let _ = writeln!(text, "{}", row(seen, known));
+    }
+    text
 }
 
 /// Whether a host left for `why` may hold a session a restart meant to carry: not one whose

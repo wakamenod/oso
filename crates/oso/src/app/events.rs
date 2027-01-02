@@ -290,6 +290,11 @@ impl App {
                 self.host_attached(pid, *found);
             }
             #[cfg(unix)]
+            UserEvent::HostAsked(asked, names) => {
+                self.names_taken(names);
+                self.host_asked(*asked);
+            }
+            #[cfg(unix)]
             UserEvent::HostsListed(token, listed) => self.hosts_listed(token, *listed),
             UserEvent::StoppedPast(key, past) => self.native_stopped_past(key, *past),
             UserEvent::RemoteLooked(looked) => self.remote_looked(looked),

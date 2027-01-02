@@ -21,6 +21,8 @@ mod watch;
 mod worktrees;
 pub(super) use conversations::conversations;
 #[cfg(unix)]
+pub(crate) use hosting::HostAsked;
+#[cfg(unix)]
 pub(crate) use hosting::NameAsked;
 pub(super) use hosting::{
     CarriedNative, Handed, Hosting, NativeSessions, Placeholder, RequestWaits, Says,
@@ -66,6 +68,7 @@ impl App {
     /// After each event: hands what commands asked about sessions to the worker.
     pub(super) fn sync_sessions(&mut self) {
         self.settle_pulls_list();
+        self.sync_host_asked();
         let mut asked = false;
         for request in self.editor.take_session_requests() {
             let job = match request {

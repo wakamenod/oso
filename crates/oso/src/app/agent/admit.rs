@@ -148,6 +148,7 @@ impl App {
         let started_by = self.agent.started_by.take();
         let for_a_session = std::mem::take(&mut self.agent.started_for_a_session);
         let stayed = self.take_restart_stayed();
+        let said = self.agent.said.take();
         if std::mem::take(&mut self.agent.stop_when_started) {
             return;
         }
@@ -168,6 +169,9 @@ impl App {
                     };
                     self.editor
                         .message(format!("{on}: each agent asks you first"));
+                }
+                if let Some(said) = said {
+                    self.editor.echo(said);
                 }
                 // A restart that waits says so again, and one that stayed why: the echo area
                 // shows that, not the channel.

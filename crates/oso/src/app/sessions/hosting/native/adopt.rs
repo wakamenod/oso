@@ -444,6 +444,7 @@ impl App {
                 }
                 // A host keeps what the next oso needs again (ADR 0312, step 4b).
                 self.keep_in_host(key);
+                self.redraw_hosts();
                 self.request_redraw();
             }
             // It ended meanwhile, and said so.

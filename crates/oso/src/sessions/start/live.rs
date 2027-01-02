@@ -50,7 +50,7 @@ pub(super) fn held_back(order: &Order) -> Option<Report> {
 #[cfg(unix)]
 const SAYS_WITHIN: Duration = Duration::from_secs(2);
 #[cfg(unix)]
-const ASKS_AGAIN: Duration = Duration::from_millis(100);
+pub(super) const ASKS_AGAIN: Duration = Duration::from_millis(100);
 
 /// What holds a resume on opencode back.
 #[cfg(unix)]
@@ -124,7 +124,7 @@ fn hosted(_id: &SessionId) -> Option<String> {
 
 /// Whether a live `claude` of the registry's `entries` runs under process `host`: then it runs no opencode.
 #[cfg(unix)]
-fn runs_claude(host: u32, entries: &[registry::Entry]) -> bool {
+pub(super) fn runs_claude(host: u32, entries: &[registry::Entry]) -> bool {
     (entries.iter())
         .filter(|entry| registry::liveness(entry, process::start_time) == registry::Live::Yes)
         .any(|entry| oso_platform::control::descends(entry.pid, host))

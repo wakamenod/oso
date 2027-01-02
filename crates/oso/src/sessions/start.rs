@@ -47,6 +47,8 @@ use super::launch::Launch;
 use super::settings::RemoteControl;
 use super::stream::{self, Stream};
 
+#[cfg(unix)]
+pub mod asking;
 mod baseline;
 pub mod connect;
 mod extra;

@@ -86,17 +86,13 @@ impl App {
             (self.editor).message(format!("Session host {pid} is not attached: {why}"));
         }
         for looked in found.looked {
-            match looked {
-                found::Looked::Found(found) => match self.take_over_host(*found, false) {
-                    Some(name) => (self.editor).message(format!(
-                        "Reattached {name}: it kept running while oso was not."
-                    )),
-                    None => (self.editor).message(format!(
-                        "Session host {pid} is not attached: its session is no longer stopped"
-                    )),
-                },
-                found::Looked::Ended { session, end } => self.host_ended(&session, end),
-                found::Looked::Unfinished(unfinished) => self.host_ending(&unfinished),
+            let found = matches!(looked, found::Looked::Found(_));
+            match self.looked_at(looked, false) {
+                Some(name) => self.say_reattached(&name),
+                None if found => (self.editor).message(format!(
+                    "Session host {pid} is not attached: its session is no longer stopped"
+                )),
+                None => {}
             }
         }
         self.request_redraw();

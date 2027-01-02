@@ -43,11 +43,14 @@ const NAMED: usize = 3;
 /// The most characters of a command a question names.
 const MAX_NAMED_COMMAND: usize = 60;
 
-/// `C-g` with nothing else to quit: drops a run asked for before its file's project was known (ADR 0361), else stops
-/// an `M-!` that runs (ADR 0261). Whether it did either.
+/// `C-g` with nothing else to quit: drops a run asked for before its file's project was known (ADR 0361), else a
+/// `session-resume` that waits for a host (ADR 0341), else stops an `M-!` that runs (ADR 0261). Whether it did any.
 fn stops_a_command(ctx: &mut Ctx<'_>) -> bool {
     let output = (ctx.editor).shell_output_named(super::shell_command::OUTPUT_NAME);
     if ctx.editor.drop_early() {
+        ctx.editor.echo("Quit");
+    } else if ctx.editor.resume_asks() {
+        ctx.editor.set_resume_asks(false);
         ctx.editor.echo("Quit");
     } else if output.is_some_and(|output| ctx.editor.shell_runs().any(|id| id == output)) {
         ctx.editor
@@ -437,6 +440,15 @@ mod tests {
     use oso_core::buffer::Replacement;
     use oso_core::command::{Args, Effects};
     use oso_core::minibuffer::Kind;
+
+    #[test]
+    fn keyboard_quit_drops_a_resume_that_waits_for_a_host_and_says_so() {
+        let mut editor = editor("");
+        editor.set_resume_asks(true);
+        let _ = run(&mut editor, "keyboard-quit", Args::NONE);
+        assert!(!editor.resume_asks());
+        assert_eq!(echo(&editor), "Quit");
+    }
 
     #[test]
     fn keyboard_quit_leaves_a_page_s_field_with_nothing_else_to_cancel() {

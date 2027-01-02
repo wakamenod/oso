@@ -18,6 +18,9 @@ use crate::sessions::worker::SessionKey;
 /// Over in a moment, unlike the rest.
 const LOOKS: &str = "oso still looks for its host";
 
+/// Of one whose conversation neither the record nor a host names.
+pub(in crate::app::sessions::hosting::native) const UNKNOWN: &str = "oso does not know its conversation: opencode may not have opened it, or its host does not answer";
+
 /// What the end of a process on opencode cut off.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(in crate::app::sessions::hosting::native) struct Cut {
@@ -97,6 +100,9 @@ impl App {
         }
         if resuming.attaching.still_ends(session.key) {
             return Some("its opencode has not ended yet");
+        }
+        if self.conversation_unknown(session) {
+            return Some(UNKNOWN);
         }
         if session.conversation.is_none() {
             return Some("opencode never opened it, so there is nothing to go on with");

@@ -121,10 +121,10 @@ pub(in crate::app) use self::composer::{Handed, Placeholder, Says};
 use self::drawing::{draw, put_tail};
 use self::note::NativeState;
 pub(in crate::app) use self::permissions::RequestWaits;
-#[cfg(unix)]
-pub(crate) use self::permissions::names::Asked as NameAsked;
 pub(crate) use self::usage_view::Probed;
 pub(in crate::app) use self::windows::with_transcripts_shown;
+#[cfg(unix)]
+pub(crate) use self::{attached::Asked as HostAsked, permissions::names::Asked as NameAsked};
 use super::Begin;
 use super::trust::starts_natively_in;
 use crate::app::App;
