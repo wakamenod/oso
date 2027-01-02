@@ -14,6 +14,7 @@ use crate::ask::{Breakpoint, Expression};
 const WAITS: Waits = Waits::USUAL;
 
 mod any;
+mod attached;
 mod conditional;
 mod expressions;
 mod first_threads;

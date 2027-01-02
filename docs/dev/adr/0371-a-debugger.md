@@ -413,6 +413,34 @@ Delve, Go's debugger, speaks over a socket alone. It can be told to connect to i
   - Nothing was left running after `C-c b k`, nor after oso itself was killed.
   - Not tried: Linux, other versions, and programs that start others.
 
+### A program in a terminal
+
+A program under the debugger has no input, and what it prints comes as messages. One that asks a question, reads single keys or draws on the screen needs a terminal. What follows was decided by the author on 2027-01-01, but for how the program is
+started, which the trials of that day decided. **Built for macOS and LLDB's languages.**
+
+- **`C-c b D` always starts the program in a terminal.** It asks as `C-c b d` does. oso remembers the line for its project until oso ends, so `C-c b d` starts it there again and says so. `C-u C-c b d` starts it without one, and then that is remembered.
+- **oso starts the program itself, and the adapter attaches to it.** The program is oso's own child in the terminal, left halted by the system before its first instruction. The adapter gets its number, places the breakpoints and sets it going, so it stops before `main` too, and at no stop of oso's.
+  The adapter asks oso for nothing, and what an adapter may do stays as it is.
+- **The author's first answer of that day was another:** to let an adapter ask for one command, by which it starts its own helper in the terminal. It was built, and replaced on the same day: Xcode's `lldb-dap` could not attach to its own helper. Most likely macOS lets no debugger attach to that program of Apple's.
+- **The program's number stays its own:** oso does not ask for its end before the adapter has answered, so the system gives the number to no other process. For a session that never lets go this has a bound, 60 s after the program's end.
+- **It stands where the output stands,** beside the code, as `*debug terminal: PROJECT*`. The person goes there as to any window. At a stop the keyboard comes back to the code, as the next keys are the debugger's.
+  The debugger's window opens at the first stop here too, below the code, where `C-c b v` puts it beside a terminal. It takes the place of no terminal, this one neither.
+- **A program is told its terminal's new size only when that does no harm.** macOS tells it by a signal, and with a debugger there that did two things in the trials of 2027-01-01 and 02:
+  - **A program with no handler for it lost its input:** the system breaks off a read of a traced program at any signal that it does not handle, also at one that it would ignore. C's library takes that for the end. So such a program is not told until it has a handler, which is looked at four times a second, or until another
+    group has the terminal's foreground, such as an editor that a shell started, as the signal goes there then. Until it is told it has the size of before, also if it asks for it. One that runs a child in its own group is not told either, and nor is the child.
+  - **A program that stood at a breakpoint stood there once more after `c`,** as its handler runs first and comes back to the same place. So none is told while it stands, and for 0.3 s after it goes on.
+  - What oso draws follows the window at once all the same: a line that is too long wraps, as with any program that does not listen.
+- **At `^C` LLDB stops the program, and the program never gets it** (the author, 2027-01-01). In raw mode it is a key as any other. So a program's own answer to `^C` cannot be tried there.
+  By an issue of LLVM's ([31497](https://github.com/llvm/llvm-project/issues/31497), closed as nothing that a debugger can control) a stop by `^C` or by `C-c b z` also breaks off a read of a program with no handler, so one that waits for a line then can take it for the end of its input.
+- **The last screen stays** until the next start in the project takes its place. Closing the terminal ends the program.
+- **Agents never read it,** and `terminal-allow-agent-read` says no there: what it shows belongs to a program under the debugger.
+- **It belongs to the session.** A restart of oso does not carry it, and the question before an exit names the program once. The session ends the program as what the adapter started: it is hung up, asked, and then killed.
+- **Not yet:** Linux, where a program is halted in another way; Python, which comes next and in which the adapter asks oso for nothing either (the author, 2027-01-02); Go. Each is looked at anew. Tests stay without a terminal, as their words are read.
+- **Tried by a script on 2027-01-01,** eleven starts of Xcode's `lldb-dap` with small programs of our own, oso having no part: breakpoints before anything runs and during a read, lines and single keys, the size and a new one, oso's formatter for Objective-C, the stop at an exception, a program
+  that allows no debugger, and each end. A terminal's device as the program's input, LLDB starting it, took lines and keys too, but neither `^C` nor a new size reached the program.
+- **Tried by oso itself with Xcode's `lldb-dap`** on 2027-01-01 and 02, by its own keys, eight starts of small programs: one in Rust with its values, the stop at a panic and 200,000 lines at once; one in C that draws on the whole screen; one that reads lines, which read on after a breakpoint and after a new size; one that allows no
+  debugger. `^C` brings the keyboard to the code. Nothing was left after the program's own end, `C-c b k`, its terminal's end and oso's. Two faults of oso's with the size showed on the way and are mended above. A pause by `C-c b z` while a program waited did end its input. With oso killed the adapter and the program had ended by themselves about 20 s later.
+
 ## Consequences
 
 - A debugger runs a project's code with the person's rights, an agent's code too, as a run does. `security.md` says so.

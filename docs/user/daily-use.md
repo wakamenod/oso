@@ -2600,6 +2600,15 @@ Objective-C, Go and Python, on macOS and Linux. It uses the `lldb-dap` that come
   goes back.
 - `C-c b o` shows what the program printed. It opens by itself only when the program failed. `k` ends the program, and so does
   killing that buffer.
+- **For a program that reads keys or draws on the screen, use `C-c b D`.** It asks as `d` does and runs the program in a terminal beside the code, where its output would stand. Without it a program has no input.
+  - Go there with `C-x o` or a click, and type as in any terminal. When the program stops, the cursor comes back to the code, and the window with the calls and the values opens below it.
+  - **`^C` stops the program in the debugger,** and the program does not get it, so you cannot try its own answer to `^C` there. If it reads single keys, `^C` is a key as any other.
+  - **If you stop a program by `^C` or `C-c b z` while it waits for input,** macOS can break off its read. Many programs, those in C among them, then take it that the input has ended. A breakpoint does not do that.
+  - A program is told that its terminal has another size only if it listens for that, as those do that draw on the whole screen. While it stands it is told later.
+  - oso remembers the line until it ends: `C-c b d` starts it in a terminal again and says so, and `C-u C-c b d` starts it without one.
+  - While it runs, `C-c b o` shows its terminal. Closing that ends the program. Its last screen stays until the next start.
+  - If oso itself crashes, the program can run on for a while. In our one trial it and the debugger had ended by themselves after about 20 seconds. If they stay longer, end the program and `lldb-dap` in the Activity Monitor.
+  - This is for Rust, C, C++, Objective-C and Swift on a Mac so far, and not for tests. A program that is signed to allow no debugger cannot be debugged, and oso says so.
 - **The variables of your shell are not passed to the program,** unless you name them for its project (below).
 - **A breakpoint that is not placed is a ring,** not a dot. Rest the cursor on its line to read why. If you changed the line since the
   build, the next build places it.

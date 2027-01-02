@@ -7,9 +7,12 @@
 
 #![cfg(unix)]
 
+#[cfg(target_os = "macos")]
+mod halted;
 mod handoff;
 mod input;
 mod settle;
+mod untold;
 
 use std::ffi::OsString;
 use std::sync::Arc;
@@ -79,7 +82,12 @@ impl Seen {
         let wake = Box::new(move || {
             let _ = tx.send(());
         });
-        let terminal = Terminal::start_waiting(start, wake, waits).expect("start");
+        let terminal = Terminal::start_waiting(start, wake, waits, false).expect("start");
+        Seen::of(terminal, woken)
+    }
+
+    /// What is seen of `terminal`, which says on `woken` that there is something.
+    pub fn of(terminal: Terminal, woken: mpsc::Receiver<()>) -> Seen {
         Seen {
             terminal,
             woken,

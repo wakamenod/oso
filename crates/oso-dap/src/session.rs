@@ -35,7 +35,7 @@ use crate::answer::{
     self, Frames, OutputKind, Place, Placed, Scope, Stopped, Thread, Throw, Variable, Variables,
     frames, scopes, variables,
 };
-use crate::ask::{Ask, Expression, FileBreakpoints, How, Launch};
+use crate::ask::{Ask, Command, Expression, FileBreakpoints, How, Launch};
 use crate::limits::{ANSWER_WAIT, CALL_WAIT, END_WAIT, INITIALIZE_WAIT};
 
 use ending::Processes;
@@ -62,8 +62,23 @@ pub struct Found {
     pub set: Vec<(&'static str, &'static str)>,
     pub speaks: Speaks,
     pub launch: Launch,
+    /// Starts the program itself, halted, in place of the adapter, which then attaches to it. It is asked once the
+    /// adapter runs, on the session's thread, and may wait there.
+    pub starts: Option<Starts>,
     /// Done on the session's thread once none of its processes is left, as to remove what was made for it.
     pub after: Option<Box<dyn FnOnce() + Send>>,
+}
+
+/// Starts this program halted before its first instruction, or says why not, for a person.
+pub type Starts = Box<dyn FnOnce(Command) -> Result<Halted, String> + Send>;
+
+/// A program that the caller started halted. The session ends it with the adapter.
+pub struct Halted {
+    /// Its number, of the caller's own child.
+    pub number: u32,
+    /// Dropped once the adapter has the program, or will not have it. Until then nobody may ask for the program's end, so
+    /// that its number stays its own.
+    pub held: Box<dyn Send>,
 }
 
 /// What an adapter's messages go over.

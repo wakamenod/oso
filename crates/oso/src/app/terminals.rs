@@ -307,9 +307,10 @@ impl App {
     }
 
     /// Gives each PTY the size of the window that owns it, when that changed: the last that
-    /// selected it, or the review layout's window below the slot it was lent to (ADR 0169).
-    fn size_terminals(&mut self) {
-        let sizes: Vec<(BufferId, Size)> = self
+    /// selected it, or the review layout's window below the slot it was lent to (ADR 0169). One whose program is under
+    /// the debugger draws at it, and the program may be told later (ADR 0371).
+    pub(in crate::app) fn size_terminals(&mut self) {
+        let sizes: Vec<(BufferId, Size, bool)> = self
             .terminals
             .map
             .iter()
@@ -318,12 +319,17 @@ impl App {
                 // A window gone, or showing another buffer, leaves the size as it was.
                 let shows = window_shows(&self.editor, Some(window), id);
                 let size = shows.then(|| self.window_size(window))??;
-                (hosted.sized != Some(size)).then_some((id, size))
+                (hosted.sized != Some(size) || hosted.untold)
+                    .then(|| (id, size, self.debug_tells_size(id)))
             })
             .collect();
-        for (id, size) in sizes {
+        for (id, size, tells) in sizes {
             if let Some(hosted) = self.terminals.map.get_mut(id) {
-                hosted.resize(size);
+                if tells {
+                    hosted.resize(size);
+                } else {
+                    hosted.resize_untold(size);
+                }
             }
         }
     }

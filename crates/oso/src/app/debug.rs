@@ -50,6 +50,7 @@ mod shown;
 mod sources;
 mod stack;
 mod start;
+mod terminal;
 mod test_at;
 mod tool;
 mod values;
@@ -70,6 +71,10 @@ pub(super) struct Debugger {
     known: Known,
     /// The buffer that the programs of each root print in.
     outputs: Vec<(PathBuf, BufferId)>,
+    /// The terminal that the programs of each root run in, if any did.
+    terminals: Vec<(PathBuf, BufferId)>,
+    /// The lines started last in a terminal.
+    in_terminal: terminal::Lines,
     /// The window of the calls of each root's programs.
     windows: Vec<Calls>,
     /// The line of a test that a prompt shows now.
@@ -105,6 +110,8 @@ pub enum Done {
     News(u64),
     /// Where a program stands, among the project's files.
     Stands(StopPlace),
+    /// The terminal of the session of this number started, or did not.
+    Terminal(u64, Box<crate::terminal::hosted::Started>),
 }
 
 impl App {
@@ -112,7 +119,11 @@ impl App {
     pub(super) fn sync_debugger(&mut self) {
         for request in self.editor.take_debug_requests() {
             match request {
-                DebugRequest::Start { buffer, line } => self.debug(buffer, &line),
+                DebugRequest::Start {
+                    buffer,
+                    line,
+                    place,
+                } => self.debug(buffer, &line, place),
                 DebugRequest::Test { buffer, show } => self.debug_test(buffer, show),
                 DebugRequest::Offer { buffer, prompt } => self.offer_programs(buffer, prompt),
                 DebugRequest::Build { command } => self.debug_after(&command),
@@ -149,6 +160,7 @@ impl App {
             Done::Programs(prompt, root, found) => self.list_programs(prompt, &root, &found),
             Done::News(number) => self.debug_news(number),
             Done::Stands(place) => self.debug_stands(place),
+            Done::Terminal(number, started) => self.debug_terminal_started(number, *started),
         }
         self.request_redraw();
     }
@@ -185,7 +197,9 @@ impl App {
     /// The root that `buffer` is for: that of the programs that print or have their calls in it, or its
     /// own.
     fn debug_root(&self, buffer: BufferId) -> PathBuf {
-        let printed = self.debugger.outputs.iter().find(|(_, of)| *of == buffer);
+        let of = &self.debugger;
+        let mut printed = of.outputs.iter().chain(&of.terminals);
+        let printed = printed.find(|(_, of)| *of == buffer);
         let calls = (self.debugger.windows.iter()).find(|calls| calls.buffer() == buffer);
         (printed.map(|(root, _)| root))
             .or_else(|| calls.map(|calls| &calls.root))

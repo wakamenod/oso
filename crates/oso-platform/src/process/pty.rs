@@ -65,6 +65,28 @@ pub fn open(size: Size) -> io::Result<(Master, Slave)> {
     Ok((Master(master), Slave(slave)))
 }
 
+impl Slave {
+    /// The same end, whose child is left halted before its first instruction, for a debugger that attaches to it
+    /// (ADR 0371). Who starts it has to set it going or end it: it does neither by itself. macOS alone has this.
+    ///
+    /// # Errors
+    ///
+    /// [`io::ErrorKind::Unsupported`] elsewhere than on macOS.
+    pub fn halting(self) -> io::Result<Slave> {
+        #[cfg(target_os = "macos")]
+        {
+            let mut slave = self;
+            slave.0.halts = true;
+            Ok(slave)
+        }
+        #[cfg(not(target_os = "macos"))]
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "oso starts a program halted on macOS only",
+        ))
+    }
+}
+
 impl Master {
     /// Reads what the child wrote. Never blocks: with nothing to read, it
     /// returns [`io::ErrorKind::WouldBlock`]. It returns `Ok(0)` once no
@@ -198,6 +220,12 @@ impl Slave {
         signals: &'static [libc::c_int],
     ) -> io::Result<()> {
         unix::run_in(&self.0, command, signals)
+    }
+
+    /// Whether the child that gets it is left halted.
+    #[cfg(target_os = "macos")]
+    pub(in crate::process) fn halts(&self) -> bool {
+        self.0.halts
     }
 
     /// The session whose controlling terminal this is.

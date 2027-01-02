@@ -390,3 +390,38 @@ fn a_look_in_a_python_program_is_a_way_to_a_value() {
     assert!(refuses("cart.total()", How::Look));
     assert!(!refuses("cart.total()", How::WorkOut));
 }
+
+#[test]
+fn a_caller_that_starts_the_program_itself_is_given_it_as_it_was_named() {
+    let launch = Launch::lldb(
+        &std::path::absolute("/p/prog").unwrap(),
+        &["--port".into(), "a b".into()],
+        &std::path::absolute("/p").unwrap(),
+    )
+    .unwrap();
+    let plain = launch.command().unwrap();
+    assert_eq!(
+        (plain.program, plain.cwd),
+        (
+            std::path::absolute("/p/prog").unwrap(),
+            std::path::absolute("/p").unwrap()
+        )
+    );
+    assert_eq!(plain.args, ["--port", "a b"]);
+    assert!(plain.env.is_empty());
+    let named = launch.with_variable("URL", "x=y").command().unwrap();
+    assert_eq!(named.env, [("URL".to_owned(), "x=y".to_owned())]);
+    let text = format!("{named:?}");
+    assert!(
+        text.contains("URL") && !text.contains("x=y") && !text.contains("a b"),
+        "{text}"
+    );
+    // No other adapter is known to attach to one.
+    let go = Launch::delve(
+        &std::path::absolute("/p/prog").unwrap(),
+        &[],
+        &std::path::absolute("/p").unwrap(),
+    )
+    .unwrap();
+    assert!(go.command().is_none());
+}

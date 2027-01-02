@@ -20,13 +20,14 @@ use crate::minibuffer::PromptId;
 const FINDING: &str = "Finding the file's project\u{2026}";
 const WENT_ON: &str = "Not run, as you went on; ask again";
 
-/// A prompt for a run, or for the debugger if `debug`, that opened before its file's project was known.
+/// A prompt for a run or for the debugger that opened before its file's project was known.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct EarlyPrompt {
     pub prompt: PromptId,
     /// It opened with a prefix argument.
     pub prefix: bool,
-    pub debug: bool,
+    /// The command that opened it.
+    pub command: &'static str,
     buffer: BufferId,
 }
 
@@ -169,15 +170,15 @@ impl Editor {
         waits
     }
 
-    /// Notes that `prompt`, for a run in the selected tiled window's file or for the debugger there, opened with a
+    /// Notes that the `prompt` of `command`, for a run in the selected tiled window's file or for the debugger there, opened with a
     /// `prefix` or none, if the file's project is not known yet.
-    pub fn note_early_prompt(&mut self, prompt: PromptId, prefix: bool, debug: bool) {
+    pub fn note_early_prompt(&mut self, prompt: PromptId, prefix: bool, command: &'static str) {
         let buffer = self.tiled().0.buffer();
         if self.run_place_looked_for(buffer) {
             self.runs.early.prompts.push(EarlyPrompt {
                 prompt,
                 prefix,
-                debug,
+                command,
                 buffer,
             });
         }

@@ -12,7 +12,7 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use oso_core::buffer::BufferId;
 use oso_core::editor::{BuiltRow, DebugStep, DebugStop};
@@ -26,12 +26,14 @@ use super::look::{self, By, Language};
 use super::program::{Named, Program};
 use super::shown::Fates;
 use super::stack::Head;
+use super::terminal::{AS_LAST, said_why};
 use crate::app::runs::Tested;
 use crate::app::shell_command::text::Decoder;
 use crate::app::{App, UserEvent};
 use crate::git::TrustedRoot;
 
 mod conditions;
+mod ends;
 mod stops;
 
 use conditions::StoodAt;
@@ -43,16 +45,16 @@ const NOWHERE: &str = " No breakpoint is set: C-c b b sets one";
 
 /// The most bytes of a program's name that are said.
 const MAX_NAME: usize = 60;
-/// How long oso's exit waits for the debuggers to end their programs, all together.
-const QUIT_WAIT: Duration = Duration::from_secs(1);
 
 /// A program under the debugger.
 pub(super) struct Live {
     number: u64,
-    trust: TrustedRoot,
+    pub(super) trust: TrustedRoot,
     /// The program, as it is said.
     name: String,
     output: BufferId,
+    /// The terminal that its program runs in, if it does.
+    pub(super) terminal: Option<BufferId>,
     session: Session,
     state: State,
     /// The stop that was told of last. A step that was refused comes back to it.
@@ -193,7 +195,7 @@ impl App {
         named: Named,
         (program, adapter, chosen): (Program, &Path, Chosen),
         by: By,
-        unused: &[String],
+        (unused, as_last): (&[String], bool),
     ) {
         let root = trust.path().to_owned();
         self.debugger.last += 1;
@@ -201,7 +203,7 @@ impl App {
         let called = named.tests.as_ref().or(named.called.as_ref());
         let name = called.unwrap_or(&named.program);
         let name = oso_dap::limits::shown(name, MAX_NAME);
-        let language = by.language();
+        let (language, terminal) = (by.language(), by.terminal());
         let tested = (named.tests.as_ref()).map(|_| Tested::new(by.tests()));
         let stops = tested.is_none() || self.editor.has_breakpoint(&root);
         let said = chosen.said(|name| std::env::var_os(name));
@@ -215,6 +217,7 @@ impl App {
         let session = match Session::start(thread, gate, wake, Waits::default()) {
             Ok(session) => session,
             Err(e) => {
+                self.debug_terminal_over(terminal);
                 return self
                     .editor
                     .error(format!("The debugger did not start: {e}"));
@@ -238,12 +241,15 @@ impl App {
         self.editor.append_debug_output(output, &head);
         self.editor.set_debugging(output, true);
         let nowhere = if stops { "" } else { NOWHERE };
-        self.editor.echo_withheld_text(starts(&name) + nowhere);
+        let last = if as_last { AS_LAST } else { "" };
+        self.editor
+            .echo_withheld_text(starts(&name) + last + nowhere);
         self.debugger.live.push(Live {
             number,
             trust,
             name,
             output,
+            terminal,
             session,
             state: State::Starting,
             told: None,
@@ -379,64 +385,6 @@ impl App {
         self.editor.echo_withheld_text(said);
     }
 
-    /// `debug-quit`: ends the program of `buffer`'s root, or gives its start up.
-    pub(super) fn quit_debugging(&mut self, buffer: BufferId) {
-        let root = self.debug_root(buffer);
-        if self.no_start(&root) {
-            return self.editor.echo("The program is not started");
-        }
-        match self
-            .debugger
-            .live
-            .iter_mut()
-            .find(|live| live.root() == root)
-        {
-            Some(live) => {
-                live.end();
-                let said = format!("Ending {}\u{2026}", live.name);
-                self.editor.echo_withheld_text(said);
-            }
-            None => self.editor.echo("No program is debugged here"),
-        }
-    }
-
-    /// `debug-show-output`.
-    pub(super) fn show_debug_output(&mut self, buffer: BufferId) {
-        match self.debug_output(&self.debug_root(buffer)) {
-            Some(output) => self.show_debugged_output(output),
-            None => self.editor.echo("No program was debugged here"),
-        }
-    }
-
-    /// Ends the sessions whose output is gone or whose project is trusted no more.
-    pub(super) fn end_sessions_not_wanted(&mut self) {
-        for live in &mut self.debugger.live {
-            let trusted = live.trust.project_trusted(&self.editor);
-            if !trusted {
-                live.trust.revoke();
-            }
-            if !trusted || self.editor.buffer(live.output).is_none() {
-                live.end();
-            }
-        }
-    }
-
-    /// The programs under the debugger, by their sessions' numbers, with the output of each: what a restart
-    /// refuses for, or was agreed to end.
-    pub(in crate::app) fn programs_debugged(&self) -> Vec<(u64, BufferId)> {
-        (self.debugger.live.iter())
-            .map(|live| (live.number, live.output))
-            .collect()
-    }
-
-    /// Ends every session as oso quits. With one, the exit waits for it, at most [`QUIT_WAIT`] for all.
-    pub(in crate::app) fn leave_debugger(&mut self) {
-        self.debugger.starting = None;
-        let live = std::mem::take(&mut self.debugger.live);
-        let sessions: Vec<&Session> = live.iter().map(|live| &live.session).collect();
-        Session::quit(&sessions, QUIT_WAIT);
-    }
-
     /// The session `number` has something to report.
     pub(super) fn debug_news(&mut self, number: u64) {
         let Some(at) = (self.debugger.live.iter()).position(|live| live.number == number) else {
@@ -522,6 +470,7 @@ impl App {
     /// The session `at` is over: says how, shows its output if it failed, and lets it go.
     fn debugging_ended(&mut self, at: usize, over: &Over, errors: &[String]) {
         let mut live = self.debugger.live.remove(at);
+        self.debug_terminal_over(live.terminal);
         let mut text = live.text.finish();
         let (said, failed) = match over {
             Over::Program(None) => (format!("{} ended", live.name), false),
@@ -533,7 +482,11 @@ impl App {
                     text += line;
                     text.push('\n');
                 }
-                let why = oso_dap::limits::shown(why, 1024);
+                let why = match live.terminal {
+                    Some(_) => said_why(&live.name, why),
+                    None => why.clone(),
+                };
+                let why = oso_dap::limits::shown(&why, 1024);
                 (format!("{} is no longer debugged: {why}", live.name), true)
             }
         };

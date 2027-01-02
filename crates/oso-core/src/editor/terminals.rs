@@ -220,8 +220,16 @@ impl Editor {
             .filter(|terminal| terminal.is_terminal())
     }
 
+    /// Has no agent ever read the buffer `id`, until it is killed: [`Self::set_agent_reads`] lets none any more.
+    pub fn keep_from_agents(&mut self, id: BufferId) {
+        if let Some(buffer) = self.buffer_mut(id) {
+            buffer.keep_from_agents();
+        }
+    }
+
     /// Lets the agent channel read the terminal buffer `id`'s rows, or a native session's
-    /// text, or takes it back (ADR 0120, Q16; ADR 0165). Nothing happens to another buffer.
+    /// text, or takes it back (ADR 0120, Q16; ADR 0165). Nothing happens to another buffer, nor to one that is kept
+    /// from agents.
     pub fn set_agent_reads(&mut self, id: BufferId, reads: bool) {
         if let Some(buffer) = self
             .buffer_mut(id)

@@ -427,3 +427,28 @@ proptest! {
         Able::default().take(&body);
     }
 }
+
+#[test]
+fn a_pause_and_a_ctrl_c_are_no_failures_though_lldb_calls_them_exceptions() {
+    let why = |body: Value| match event("stopped", &body) {
+        Event::Stopped(stopped) => stopped.why,
+        other => panic!("{other:?}"),
+    };
+    let by = |signal: &str| json!({"reason": "exception", "description": signal, "threadId": 1});
+    assert_eq!(why(by("signal SIGSTOP")), Why::Pause);
+    assert_eq!(why(by("signal SIGINT")), Why::Interrupt);
+    // A fault stays one, and so does a signal that is not known here.
+    for fault in [
+        "signal SIGSEGV",
+        "signal SIGABRT",
+        "signal SIGUSR1",
+        "signal SIGINTX",
+        "EXC_BAD_ACCESS (code=1, address=0x0)",
+        "",
+    ] {
+        assert_eq!(why(by(fault)), Why::Exception, "{fault}");
+    }
+    // With a text it is the program's, as of an exception of Python's.
+    let text = json!({"reason": "exception", "description": "signal SIGINT", "text": "E"});
+    assert_eq!(why(text), Why::Exception);
+}

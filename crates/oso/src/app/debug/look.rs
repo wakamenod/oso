@@ -9,12 +9,13 @@ use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
+use oso_core::buffer::BufferId;
 use oso_core::buffer::DiskState;
 use oso_core::editor::{BuiltFile, ClosedFile};
 use oso_dap::answer::{Frame, Frames};
 use oso_dap::ask::{Launch, NoSuchName, PythonTarget};
 use oso_dap::limits::FRAMES_MAX;
-use oso_dap::session::{Calls, Found, Gate, Speaks};
+use oso_dap::session::{Calls, Found, Gate, Speaks, Starts};
 use oso_platform::privacy::PrivateDir;
 use oso_platform::process::{self, Executable};
 
@@ -268,6 +269,8 @@ pub(super) enum By {
         /// What shows a Rust program's values.
         rust: Option<Formatters>,
         is_rust: bool,
+        /// The terminal of oso's that its program is to run in, if it is, and what starts it there.
+        terminal: Option<(BufferId, Starts)>,
     },
     /// Go's, with the place that the program was built in.
     Delve(Place),
@@ -291,6 +294,14 @@ impl By {
             Self::Lldb { .. } => Language::Other,
             Self::Delve(_) => Language::Go,
             Self::Debugpy(..) => Language::Python,
+        }
+    }
+
+    /// The terminal that the program is to run in, if it is.
+    pub(super) fn terminal(&self) -> Option<BufferId> {
+        match self {
+            Self::Lldb { terminal, .. } => terminal.as_ref().map(|(terminal, _)| *terminal),
+            Self::Delve(_) | Self::Debugpy(..) => None,
         }
     }
 
@@ -347,7 +358,7 @@ pub(super) fn gate(
             same.then_some(()).ok_or_else(why)
         };
         let start = match &by {
-            By::Lldb { rust, is_rust } => {
+            By::Lldb { rust, is_rust, .. } => {
                 let program = program::look(&root, &named.program)?;
                 as_it_was(&program)?;
                 let start = by_lldb(&program, &named, &runs_in, (rust.as_ref(), &state), &chosen)?;
@@ -384,9 +395,10 @@ pub(super) fn gate(
         };
         // Last, as near to the start as can be.
         trust.check()?;
-        let after = match by {
-            By::Delve(place) => Some(place),
-            By::Lldb { .. } | By::Debugpy(..) => None,
+        let (after, starts) = match by {
+            By::Delve(place) => (Some(place), None),
+            By::Lldb { terminal, .. } => (None, terminal.map(|(_, starts)| starts)),
+            By::Debugpy(..) => (None, None),
         };
         Ok(Found {
             adapter,
@@ -397,6 +409,7 @@ pub(super) fn gate(
             set: start.set,
             speaks: start.speaks,
             launch: start.launch,
+            starts,
             after: after.map(|place| -> Box<dyn FnOnce() + Send> { Box::new(|| place.remove()) }),
         })
     })

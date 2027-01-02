@@ -102,6 +102,7 @@ impl App {
             let buffer = self.editor.buffer(id);
             let (echo_off, job) = flags(&snapshot, buffer);
             reported.push((id, echo_off, job));
+            hosted.other_in_front = job == Some(true);
             if echo_off != buffer.is_some_and(reads_a_password) {
                 hosted.note_stale = true;
                 secret.push((id, echo_off));

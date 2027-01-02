@@ -21,6 +21,8 @@
 //!   `TIOCSCTTY`, which `posix_spawn` cannot ask for: there this child alone is started by a
 //!   fork, through the standard library, with a hook that sets it up and marks every other
 //!   descriptor close-on-exec (`pty::Slave::run_in`).
+//! - On macOS a child in a terminal can be left halted before its first instruction, for a debugger that attaches to it
+//!   (`forked`, ADR 0371). It is such a fork too, whose hook ends with a `posix_spawn` that replaces the child.
 //! - The child starts with no signal blocked, and `SIGPIPE` at its default action; a child in a
 //!   terminal gets every signal a shell's job control needs at its default.
 //! - A failed start comes back from `posix_spawn` itself, and leaves no child.
@@ -36,6 +38,8 @@ use std::process::ExitStatus;
 use super::{Child, Signal, Sink, Source, Spawn};
 use crate::privacy::inheritance::INHERITED_FD;
 
+#[cfg(target_os = "macos")]
+mod forked;
 mod objects;
 #[cfg(test)]
 mod tests;
@@ -97,25 +101,9 @@ pub(super) fn start(
 ) -> io::Result<Child> {
     #[cfg(target_os = "macos")]
     if let Some(slave) = request.terminal {
-        return forked_in_terminal(request, slave, environment);
+        return forked::in_terminal(request, slave, environment);
     }
-    let program = c_string(request.executable.path().as_os_str())?;
-    let args = std::iter::once(Ok(program.clone()))
-        .chain(request.args.iter().map(|arg| c_string(arg)))
-        .collect::<io::Result<Vec<_>>>()?;
-    let variables = environment
-        .iter()
-        .map(|(name, value)| (name.as_os_str(), value.as_os_str()))
-        .collect::<BTreeMap<_, _>>()
-        .into_iter()
-        .map(|(name, value)| {
-            let mut pair = Vec::with_capacity(name.len() + 1 + value.len());
-            pair.extend_from_slice(name.as_bytes());
-            pair.push(b'=');
-            pair.extend_from_slice(value.as_bytes());
-            CString::new(pair).map_err(|_| holds_nul())
-        })
-        .collect::<io::Result<Vec<_>>>()?;
+    let (program, args, variables) = words(request, environment)?;
     let cwd = request
         .cwd
         .map(|cwd| c_string(cwd.as_os_str()))
@@ -140,6 +128,31 @@ pub(super) fn start(
             group: request.own_process_group || request.own_session || request.terminal.is_some(),
         },
     })
+}
+
+/// The program, its arguments and the variables of `environment`, the last of a name winning, as the system takes them.
+fn words(
+    request: &Spawn<'_>,
+    environment: &[(OsString, OsString)],
+) -> io::Result<(CString, Vec<CString>, Vec<CString>)> {
+    let program = c_string(request.executable.path().as_os_str())?;
+    let args = std::iter::once(Ok(program.clone()))
+        .chain(request.args.iter().map(|arg| c_string(arg)))
+        .collect::<io::Result<Vec<_>>>()?;
+    let variables = environment
+        .iter()
+        .map(|(name, value)| (name.as_os_str(), value.as_os_str()))
+        .collect::<BTreeMap<_, _>>()
+        .into_iter()
+        .map(|(name, value)| {
+            let mut pair = Vec::with_capacity(name.len() + 1 + value.len());
+            pair.extend_from_slice(name.as_bytes());
+            pair.push(b'=');
+            pair.extend_from_slice(value.as_bytes());
+            CString::new(pair).map_err(|_| holds_nul())
+        })
+        .collect::<io::Result<Vec<_>>>()?;
+    Ok((program, args, variables))
 }
 
 /// The file actions that give the child its descriptors and directory, with what the child
@@ -292,33 +305,6 @@ fn controls(slave: &super::pty::Slave, pid: libc::pid_t) -> io::Result<()> {
     Err(io::Error::other(refused))
 }
 
-/// Starts a child in a terminal on macOS by a fork, through the standard library, whose hook
-/// makes `slave` its controlling terminal (ADR 0137).
-#[cfg(target_os = "macos")]
-fn forked_in_terminal(
-    request: &Spawn<'_>,
-    slave: &super::pty::Slave,
-    environment: &[(OsString, OsString)],
-) -> io::Result<Child> {
-    let mut command = super::command(request, environment);
-    slave.run_in(&mut command, &TERMINAL_SIGNALS)?;
-    // The standard library's `Child` holds no pipe here, and dropping it neither waits nor
-    // kills: the process is waited for by its ID from now on.
-    let pid = command.spawn()?.id();
-    Ok(Child {
-        stdin: None,
-        stdout: None,
-        stderr: None,
-        process: Process {
-            pid: libc::pid_t::try_from(pid)
-                .map_err(|_| io::Error::other("a process ID out of range"))?,
-            status: None,
-            gone: false,
-            group: true,
-        },
-    })
-}
-
 /// Where one of the child's standard streams comes from or goes.
 #[derive(Clone, Copy)]
 enum Stream {
@@ -469,9 +455,11 @@ impl Process {
                 )
             };
             if result == 0 {
-                // SAFETY: `waitid` filled `info` for a child that ended, and left it zero for
+                // Zero for one that runs. macOS also tells of one that is stopped, though only ended ones are asked for.
+                let ends = [libc::CLD_EXITED, libc::CLD_KILLED, libc::CLD_DUMPED];
+                // SAFETY: `waitid` filled `info` for a child that ended or is stopped, and left it zero for
                 // one that runs.
-                return Ok(unsafe { info.si_pid() } != 0);
+                return Ok(unsafe { info.si_pid() } != 0 && ends.contains(&info.si_code));
             }
             let error = io::Error::last_os_error();
             if error.raw_os_error() == Some(libc::ECHILD) {

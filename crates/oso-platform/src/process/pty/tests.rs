@@ -12,6 +12,9 @@ use super::{Master, Ready, Size, Slave, open, wait_readable, wake_pair};
 use crate::process::tests::HOLDS;
 use crate::process::{Child, Executable, Sink, Source, Spawn, account_shell, spawn};
 
+#[cfg(target_os = "macos")]
+mod halted;
+
 const SIZE: Size = Size {
     rows: 24,
     columns: 80,
@@ -554,4 +557,14 @@ fn a_pipe_is_waited_for_until_it_can_be_read_is_woken_or_ends() {
         "its end"
     );
     assert_eq!(reader.read(&mut buf).unwrap(), 0);
+}
+
+#[cfg(not(target_os = "macos"))]
+#[test]
+fn a_halted_start_is_refused_elsewhere() {
+    let (_master, slave) = open(SIZE).unwrap();
+    assert_eq!(
+        slave.halting().unwrap_err().kind(),
+        io::ErrorKind::Unsupported
+    );
 }

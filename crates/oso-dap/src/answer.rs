@@ -419,6 +419,8 @@ pub enum Why {
     Breakpoint,
     Step,
     Pause,
+    /// By `^C`, or another `SIGINT`.
+    Interrupt,
     Entry,
     /// A crash, or an exception that nothing catches.
     Exception,
@@ -446,6 +448,19 @@ pub enum OutputKind {
     Telemetry,
 }
 
+/// What LLDB calls an exception and is none: the signal by which it pauses a program itself, and that of `^C`. It names the
+/// signal beside it, and gives no text, which another adapter would have from the program.
+fn by_signal(body: &Value) -> Option<Why> {
+    match body["description"]
+        .as_str()
+        .filter(|_| body["text"].is_null())?
+    {
+        "signal SIGSTOP" => Some(Why::Pause),
+        "signal SIGINT" => Some(Why::Interrupt),
+        _ => None,
+    }
+}
+
 /// Reads the event `name` with `body`.
 pub fn event(name: &str, body: &Value) -> Event {
     match name {
@@ -456,7 +471,7 @@ pub fn event(name: &str, body: &Value) -> Event {
                 Some("step") => Why::Step,
                 Some("pause") => Why::Pause,
                 Some("entry") => Why::Entry,
-                Some("exception") => Why::Exception,
+                Some("exception") => by_signal(body).unwrap_or(Why::Exception),
                 _ => Why::Other,
             },
             words: words_before(&body["text"], PYTHON_NOTE, WORDS_BYTES_MAX)

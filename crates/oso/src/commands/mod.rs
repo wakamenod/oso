@@ -408,13 +408,14 @@ pub(crate) fn prompt_opened(
     prefix: bool,
 ) {
     if name == Some(runs::COMPILE) {
-        editor.note_early_prompt(prompt, prefix, false);
+        editor.note_early_prompt(prompt, prefix, runs::COMPILE);
         if !prefix {
             runs::prompt_opened(editor, prompt);
         }
     }
-    if name == Some(debug::DEBUG) {
-        editor.note_early_prompt(prompt, prefix, true);
+    let of_debugger = [debug::DEBUG, debug::IN_TERMINAL];
+    if let Some(command) = of_debugger.into_iter().find(|of| name == Some(*of)) {
+        editor.note_early_prompt(prompt, prefix, command);
         debug::prompt_opened(editor, prompt);
     }
     if name == Some(debug::CONDITION) {
@@ -427,11 +428,7 @@ pub(crate) fn prompt_opened(
 /// (ADR 0361). What was typed or moved to stays.
 pub(crate) fn projects_found(editor: &mut oso_core::editor::Editor) {
     for early in editor.take_early_prompts() {
-        let name = if early.debug {
-            debug::DEBUG
-        } else {
-            runs::COMPILE
-        };
+        let name = early.command;
         if let Some(label) = prompt_label(editor, name, early.prefix) {
             editor.set_prompt_label(early.prompt, &label);
         }
@@ -455,7 +452,7 @@ pub(crate) fn prompt_label(
 ) -> Option<String> {
     shell_command::prompt_label(editor, name)
         .or_else(|| runs::prompt_label(editor, name, prefix))
-        .or_else(|| debug::prompt_label(editor, name))
+        .or_else(|| debug::prompt_label(editor, name, prefix))
         .or_else(|| agent_sessions::pull_prompt_label(editor, name))
 }
 
@@ -655,6 +652,7 @@ mod tests {
         "debug-show-output",
         "debug-step",
         "debug-test-at-point",
+        "debug-in-terminal",
         "debug-toggle-breakpoint",
         "debug-set-condition",
         "debug-list-breakpoints",

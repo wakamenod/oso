@@ -7,7 +7,9 @@
 //!
 //! Must not depend on: anything the UI draws with; the thread's work is in `thread`.
 
+mod halted;
 mod handoff;
+pub use halted::HeldNumber;
 pub use handoff::{Adopt, Encoding, Exported, NotExported};
 #[cfg(unix)]
 mod thread;
@@ -68,7 +70,8 @@ impl Error for QueueFull {}
 enum Request {
     Input(Input),
     Scroll(Scroll),
-    Resize(Size),
+    /// A size to draw at, and whether the program is told of it.
+    Resize(Size, bool),
     Palette(Palette),
     /// Read the live screen's last rows while the view is scrolled back: this many, 0 for none.
     Live(u16),
@@ -126,6 +129,8 @@ struct Shared {
     started_changed: Condvar,
     /// How many times the thread read again after an export (ADR 0120, step 11).
     resumes: std::sync::atomic::AtomicU64,
+    /// Of a program that was started halted: whether its number is still held for a debugger (ADR 0371).
+    hold: halted::Hold,
 }
 
 impl Shared {
@@ -170,7 +175,7 @@ impl Terminal {
     /// `End::Failed`. `wake` is called from that thread whenever a snapshot is ready. On
     /// Windows, which has no terminals yet (ADR 0120, Q3), this returns `Unsupported`.
     pub fn start(start: Start, wake: Box<dyn Fn() + Send>) -> io::Result<Terminal> {
-        Terminal::start_waiting(start, wake, limits::WAITS)
+        Terminal::start_waiting(start, wake, limits::WAITS, false)
     }
 
     /// `start`, with snapshots waiting as `waits` says; tests give their own.
@@ -178,11 +183,12 @@ impl Terminal {
         start: Start,
         wake: Box<dyn Fn() + Send>,
         waits: limits::Waits,
+        halts: bool,
     ) -> io::Result<Terminal> {
         #[cfg(unix)]
-        let work = move |channels: thread::Channels<'_>| thread::run(start, waits, channels);
+        let work = move |channels: thread::Channels<'_>| thread::run(start, waits, halts, channels);
         #[cfg(not(unix))]
-        let work = move |_: ()| drop((start, waits));
+        let work = move |_: ()| drop((start, waits, halts));
         Terminal::spawn(work, wake)
     }
 
@@ -324,7 +330,13 @@ impl Terminal {
 
     /// Resizes the PTY and the grid, clamped to 4 × 1 cells at least and 1000 × 500 at most.
     pub fn resize(&self, size: Size) {
-        self.request(Request::Resize(size));
+        self.request(Request::Resize(size, true));
+    }
+
+    /// As [`Terminal::resize`], but the program is not told: it has the size that it was told last, until a resize tells it
+    /// another (ADR 0371).
+    pub fn resize_untold(&self, size: Size) {
+        self.request(Request::Resize(size, false));
     }
 
     /// The theme's colors, after a theme switch.

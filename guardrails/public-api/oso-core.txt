@@ -513,6 +513,7 @@ impl oso_core::buffer::Buffer
 pub fn oso_core::buffer::Buffer::agent_reads(&self) -> bool
 pub fn oso_core::buffer::Buffer::hosts_session(&self) -> bool
 pub fn oso_core::buffer::Buffer::is_busy(&self) -> bool
+pub fn oso_core::buffer::Buffer::is_never_for_agents(&self) -> bool
 pub fn oso_core::buffer::Buffer::is_running(&self) -> bool
 pub fn oso_core::buffer::Buffer::is_terminal(&self) -> bool
 pub fn oso_core::buffer::Buffer::mode_note(&self) -> &str
@@ -2717,6 +2718,19 @@ impl core::fmt::Display for oso_core::editor::CursorError
 pub fn oso_core::editor::CursorError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::CursorError
 impl core::marker::StructuralPartialEq for oso_core::editor::CursorError
+pub enum oso_core::editor::DebugPlace
+pub oso_core::editor::DebugPlace::AsLast
+pub oso_core::editor::DebugPlace::Output
+pub oso_core::editor::DebugPlace::Terminal
+impl core::clone::Clone for oso_core::editor::DebugPlace
+pub fn oso_core::editor::DebugPlace::clone(&self) -> oso_core::editor::DebugPlace
+impl core::cmp::Eq for oso_core::editor::DebugPlace
+impl core::cmp::PartialEq for oso_core::editor::DebugPlace
+pub fn oso_core::editor::DebugPlace::eq(&self, &oso_core::editor::DebugPlace) -> bool
+impl core::fmt::Debug for oso_core::editor::DebugPlace
+pub fn oso_core::editor::DebugPlace::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::editor::DebugPlace
+impl core::marker::StructuralPartialEq for oso_core::editor::DebugPlace
 pub enum oso_core::editor::DebugRequest
 pub oso_core::editor::DebugRequest::AskAgain
 pub oso_core::editor::DebugRequest::AskAgain::buffer: oso_core::buffer::BufferId
@@ -2748,6 +2762,7 @@ pub oso_core::editor::DebugRequest::ShowWindow::buffer: oso_core::buffer::Buffer
 pub oso_core::editor::DebugRequest::Start
 pub oso_core::editor::DebugRequest::Start::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::DebugRequest::Start::line: alloc::string::String
+pub oso_core::editor::DebugRequest::Start::place: oso_core::editor::DebugPlace
 pub oso_core::editor::DebugRequest::Test
 pub oso_core::editor::DebugRequest::Test::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::DebugRequest::Test::show: bool
@@ -5691,7 +5706,7 @@ impl core::fmt::Debug for oso_core::editor::DictationTarget
 pub fn oso_core::editor::DictationTarget::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_core::editor::DictationTarget
 pub struct oso_core::editor::EarlyPrompt
-pub oso_core::editor::EarlyPrompt::debug: bool
+pub oso_core::editor::EarlyPrompt::command: &'static str
 pub oso_core::editor::EarlyPrompt::prefix: bool
 pub oso_core::editor::EarlyPrompt::prompt: oso_core::minibuffer::PromptId
 impl core::clone::Clone for oso_core::editor::EarlyPrompt
@@ -5921,6 +5936,7 @@ pub fn oso_core::editor::Editor::take_shell_command_requests(&mut self) -> alloc
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::add_terminal_buffer(&mut self, &str) -> oso_core::buffer::BufferId
 pub fn oso_core::editor::Editor::busy_terminals(&self) -> impl core::iter::traits::iterator::Iterator<Item = oso_core::buffer::BufferId> + '_
+pub fn oso_core::editor::Editor::keep_from_agents(&mut self, oso_core::buffer::BufferId)
 pub fn oso_core::editor::Editor::rename_terminal_buffer(&mut self, oso_core::buffer::BufferId, &str) -> core::option::Option<alloc::string::String>
 pub fn oso_core::editor::Editor::request_terminal(&mut self, oso_core::editor::TerminalRequest)
 pub fn oso_core::editor::Editor::running_terminals(&self) -> impl core::iter::traits::iterator::Iterator<Item = oso_core::buffer::BufferId> + '_
@@ -6518,7 +6534,7 @@ pub fn oso_core::editor::Editor::preview_behind(&self) -> core::option::Option<(
 pub fn oso_core::editor::Editor::window_behind(&self) -> core::option::Option<oso_core::window::WindowId>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::drop_early(&mut self) -> bool
-pub fn oso_core::editor::Editor::note_early_prompt(&mut self, oso_core::minibuffer::PromptId, bool, bool)
+pub fn oso_core::editor::Editor::note_early_prompt(&mut self, oso_core::minibuffer::PromptId, bool, &'static str)
 pub fn oso_core::editor::Editor::request_debug(&mut self, oso_core::editor::DebugRequest)
 pub fn oso_core::editor::Editor::request_run(&mut self, oso_core::editor::RunRequest)
 pub fn oso_core::editor::Editor::run_place_looked_for(&self, oso_core::buffer::BufferId) -> bool

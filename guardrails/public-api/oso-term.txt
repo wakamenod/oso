@@ -301,6 +301,11 @@ pub oso_term::Exported::started: core::option::Option<std::time::SystemTime>
 pub oso_term::Exported::state: alloc::vec::Vec<u8>
 impl core::fmt::Debug for oso_term::Exported
 pub fn oso_term::Exported::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct oso_term::HeldNumber(_)
+impl core::fmt::Debug for oso_term::HeldNumber
+pub fn oso_term::HeldNumber::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::ops::drop::Drop for oso_term::HeldNumber
+pub fn oso_term::HeldNumber::drop(&mut self)
 pub struct oso_term::Link
 pub oso_term::Link::columns: core::ops::range::Range<u16>
 pub oso_term::Link::target: alloc::sync::Arc<str>
@@ -505,6 +510,7 @@ pub fn oso_term::Terminal::read_copy(&self, u64, core::option::Option<[oso_term:
 pub fn oso_term::Terminal::read_live(&self, u16)
 pub fn oso_term::Terminal::recycle(&self, oso_term::Snapshot)
 pub fn oso_term::Terminal::resize(&self, oso_platform::process::pty::Size)
+pub fn oso_term::Terminal::resize_untold(&self, oso_platform::process::pty::Size)
 pub fn oso_term::Terminal::scroll(&self, oso_term::Scroll)
 pub fn oso_term::Terminal::send(&self, alloc::vec::Vec<u8>) -> core::result::Result<(), oso_term::QueueFull>
 pub fn oso_term::Terminal::send_key(&self, oso_core::key::KeyPress) -> core::result::Result<(), oso_term::QueueFull>
@@ -515,6 +521,8 @@ pub fn oso_term::Terminal::set_palette(&self, oso_term::Palette)
 pub fn oso_term::Terminal::start(oso_term::Start, alloc::boxed::Box<(dyn core::ops::function::Fn() + core::marker::Send)>) -> std::io::error::Result<oso_term::Terminal>
 pub fn oso_term::Terminal::take_snapshot(&self) -> core::option::Option<oso_term::Snapshot>
 pub fn oso_term::Terminal::wait_started(&self, core::time::Duration) -> core::option::Option<u32>
+impl oso_term::Terminal
+pub fn oso_term::Terminal::start_halted(oso_term::Start, alloc::boxed::Box<(dyn core::ops::function::Fn() + core::marker::Send)>) -> std::io::error::Result<(oso_term::Terminal, oso_term::HeldNumber)>
 impl core::fmt::Debug for oso_term::Terminal
 pub fn oso_term::Terminal::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::ops::drop::Drop for oso_term::Terminal

@@ -38,4 +38,4 @@ pub use snapshot::{
     Place, Pointer, PointerAction, Rgb, Row, ScreenCell, Scroll, Snapshot, Underline,
 };
 pub use terminal::{Adopt, Encoding, Exported, NotExported};
-pub use terminal::{QueueFull, Start, Terminal};
+pub use terminal::{HeldNumber, QueueFull, Start, Terminal};

@@ -53,8 +53,8 @@ pub(super) fn is_step(order: &Order) -> bool {
 /// Where the program of a session stands, and the calls that led there or a later part of them.
 #[derive(Debug)]
 pub struct StopPlace {
-    session: u64,
-    stop: u64,
+    pub(in crate::app::debug) session: u64,
+    pub(in crate::app::debug) stop: u64,
     why: Why,
     thread: i64,
     /// The number of the first of `calls`.
@@ -226,6 +226,7 @@ impl App {
 
     /// Goes to the line where a program stands, and shows its calls, if it stands there still.
     pub(in crate::app::debug) fn debug_stands(&mut self, place: StopPlace) {
+        self.leave_debug_terminal(&place);
         let live = (self.debugger.live.iter_mut()).find(|live| {
             live.number == place.session
                 && matches!(&live.state, State::Standing(at)
@@ -319,7 +320,14 @@ impl super::Live {
 /// Whether the band, the arrow and the header say all there is of a stop the person looks at, so that no
 /// message covers the code at each step (ADR 0371).
 fn marks_tell(why: Why, moved: bool) -> bool {
-    !moved && matches!(why, Why::Breakpoint | Why::Step | Why::Pause | Why::Entry)
+    let told = [
+        Why::Breakpoint,
+        Why::Step,
+        Why::Pause,
+        Why::Interrupt,
+        Why::Entry,
+    ];
+    !moved && told.contains(&why)
 }
 
 /// Why a program stands, for a person.
@@ -328,6 +336,7 @@ pub(super) fn words(why: Why) -> &'static str {
         Why::Breakpoint => "breakpoint",
         Why::Step => "step",
         Why::Pause => "paused",
+        Why::Interrupt => "interrupted",
         Why::Entry => "start",
         Why::Exception => "it failed",
         Why::Panic => "a panic",
@@ -360,7 +369,13 @@ mod tests {
 
     #[test]
     fn a_stop_in_view_is_said_only_if_the_marks_leave_something_out() {
-        for why in [Why::Breakpoint, Why::Step, Why::Pause, Why::Entry] {
+        for why in [
+            Why::Breakpoint,
+            Why::Step,
+            Why::Pause,
+            Why::Interrupt,
+            Why::Entry,
+        ] {
             assert!(marks_tell(why, false), "{why:?}");
             assert!(!marks_tell(why, true), "{why:?} on a line that moved");
         }

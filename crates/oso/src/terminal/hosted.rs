@@ -43,6 +43,10 @@ pub(crate) struct Hosted {
     pub lent_from: Option<Option<WindowId>>,
     /// The size last given to the PTY.
     pub sized: Option<Size>,
+    /// The terminal draws at that size, but its program was told another before (ADR 0371).
+    pub untold: bool,
+    /// Another group than the program's own has the terminal's foreground, by the last snapshot.
+    pub other_in_front: bool,
     /// The program's title (OSC 0, 1, 2), already cleaned by the policy.
     pub title: String,
     /// The OSC 9;4 progress the program reported last, for agent sessions (ADR 0121).
@@ -108,6 +112,8 @@ impl Hosted {
             owner: None,
             lent_from: None,
             sized: None,
+            untold: false,
+            other_in_front: false,
             title: String::new(),
             progress: None,
             ended: None,
@@ -180,10 +186,20 @@ impl Hosted {
     /// again once it runs.
     pub(crate) fn resize(&mut self, size: Size) {
         if let Some(terminal) = &self.terminal
-            && self.sized != Some(size)
+            && (self.sized != Some(size) || self.untold)
         {
             terminal.resize(size);
-            self.sized = Some(size);
+            (self.sized, self.untold) = (Some(size), false);
+        }
+    }
+
+    /// As [`Hosted::resize`], but the program is not told of it before the next [`Hosted::resize`].
+    pub(crate) fn resize_untold(&mut self, size: Size) {
+        if let Some(terminal) = &self.terminal
+            && self.sized != Some(size)
+        {
+            terminal.resize_untold(size);
+            (self.sized, self.untold) = (Some(size), true);
         }
     }
 

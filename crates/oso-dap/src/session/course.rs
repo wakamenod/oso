@@ -5,7 +5,8 @@
 //!
 //! - **The start:** `initialize`; once it is answered, `launch`; once the adapter also said that it
 //!   takes breakpoints, those of every file; once all of these are answered, `configurationDone` if
-//!   the adapter waits for it. `launch` may be answered before or after any of the last three.
+//!   the adapter waits for it. `launch` may be answered before or after any of the last three. For a program that
+//!   the caller started itself it is `attach`, with that program's number (ADR 0371).
 //! - **The first list of threads is nobody's:** LLDB answers the first `threads` with those from before
 //!   the program ran on, so the session asks right behind `configurationDone`, and tells no one.
 //! - **Each stop has a number of oso's own.** Frames and variables belong to it, so a question about
@@ -28,9 +29,11 @@ use crate::limits::{ASKS_MAX, FILES_MAX, FLOOD_MESSAGES_MAX, FLOOD_WINDOW};
 use crate::message::{self, Incoming, Outcome};
 
 use super::{Answer, News, Order, Over, Stand, State, Told, Waits};
+use asked::{Asked, Waiting};
 use conditions::Placing;
 use halts::Halts;
 
+mod asked;
 mod conditions;
 mod halts;
 
@@ -49,30 +52,6 @@ pub(super) enum Do {
     Look,
     /// Close the adapter's input and end it: nothing more is asked of it.
     Close,
-}
-
-/// A request in flight, and until when it may be, if it has a limit.
-struct Waiting {
-    asked: Asked,
-    until: Option<Instant>,
-}
-
-/// What a request in flight was for.
-enum Asked {
-    Initialize,
-    Launch,
-    ConfigurationDone,
-    Breakpoints(Placing),
-    /// The breakpoints for a panic, and the filters for exceptions.
-    Panics,
-    Throws,
-    /// The person's, at the stop of this number.
-    Order(u64, Order),
-    /// The threads, right behind `configurationDone`. Nothing waits for the answer.
-    FirstThreads,
-    /// The threads, to pause the first of them.
-    ToPause,
-    Disconnect,
 }
 
 pub(super) struct Course {
@@ -150,6 +129,12 @@ impl Course {
         let ended = self.exited.map(|(_, until)| until);
         let answers = self.waiting.values().filter_map(|waiting| waiting.until);
         answers.chain(ended.filter(|_| !self.ending())).min()
+    }
+
+    /// Whether the adapter has answered the start, or is no longer asked for one.
+    pub(super) fn has_answered_start(&self) -> bool {
+        let waits = |waiting: &Waiting| matches!(waiting.asked, Asked::Launch);
+        self.ending() || self.launch.is_none() && !self.waiting.values().any(waits)
     }
 
     fn ending(&self) -> bool {

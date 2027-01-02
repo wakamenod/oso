@@ -293,6 +293,9 @@ impl App {
     pub(in crate::app) fn debugger_states_due(&mut self) {
         let now = Instant::now();
         self.calls_say_running(now);
+        if self.held_sizes_due().is_some() {
+            self.size_terminals();
+        }
         let programs = (self.debugger.live.iter())
             .map(|live| Debugged {
                 root: live.root().to_owned(),
@@ -322,6 +325,7 @@ impl App {
             .filter(|live| matches!(live.state(), State::Running))
             .map(|live| next_second(live.started, now))
             .chain(asked)
+            .chain(self.held_sizes_due())
             .min()
     }
 }

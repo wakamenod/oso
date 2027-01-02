@@ -76,6 +76,7 @@ pub oso_dap::answer::Why::Breakpoint
 pub oso_dap::answer::Why::Entry
 pub oso_dap::answer::Why::Exception
 pub oso_dap::answer::Why::Fatal
+pub oso_dap::answer::Why::Interrupt
 pub oso_dap::answer::Why::Other
 pub oso_dap::answer::Why::Panic
 pub oso_dap::answer::Why::Pause
@@ -283,7 +284,7 @@ pub oso_dap::ask::Ask::Variables::from: u32
 pub oso_dap::ask::Ask::Variables::of: i64
 impl oso_dap::ask::Ask
 pub fn oso_dap::ask::Ask::body(&self, i64) -> alloc::vec::Vec<u8>
-pub const fn oso_dap::ask::Ask::command(&self) -> &'static str
+pub fn oso_dap::ask::Ask::command(&self) -> &'static str
 pub const fn oso_dap::ask::Ask::runs(&self) -> bool
 impl core::clone::Clone for oso_dap::ask::Ask
 pub fn oso_dap::ask::Ask::clone(&self) -> oso_dap::ask::Ask
@@ -327,6 +328,19 @@ pub fn oso_dap::ask::Breakpoint::eq(&self, &oso_dap::ask::Breakpoint) -> bool
 impl core::fmt::Debug for oso_dap::ask::Breakpoint
 pub fn oso_dap::ask::Breakpoint::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_dap::ask::Breakpoint
+pub struct oso_dap::ask::Command
+pub oso_dap::ask::Command::args: alloc::vec::Vec<alloc::string::String>
+pub oso_dap::ask::Command::cwd: std::path::PathBuf
+pub oso_dap::ask::Command::env: alloc::vec::Vec<(alloc::string::String, alloc::string::String)>
+pub oso_dap::ask::Command::program: std::path::PathBuf
+impl core::clone::Clone for oso_dap::ask::Command
+pub fn oso_dap::ask::Command::clone(&self) -> oso_dap::ask::Command
+impl core::cmp::Eq for oso_dap::ask::Command
+impl core::cmp::PartialEq for oso_dap::ask::Command
+pub fn oso_dap::ask::Command::eq(&self, &oso_dap::ask::Command) -> bool
+impl core::fmt::Debug for oso_dap::ask::Command
+pub fn oso_dap::ask::Command::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_dap::ask::Command
 pub struct oso_dap::ask::Expression(_)
 impl oso_dap::ask::Expression
 pub fn oso_dap::ask::Expression::as_str(&self) -> &str
@@ -573,6 +587,10 @@ pub oso_dap::session::Found::launch: oso_dap::ask::Launch
 pub oso_dap::session::Found::root: std::path::PathBuf
 pub oso_dap::session::Found::set: alloc::vec::Vec<(&'static str, &'static str)>
 pub oso_dap::session::Found::speaks: oso_dap::session::Speaks
+pub oso_dap::session::Found::starts: core::option::Option<oso_dap::session::Starts>
+pub struct oso_dap::session::Halted
+pub oso_dap::session::Halted::held: alloc::boxed::Box<dyn core::marker::Send>
+pub oso_dap::session::Halted::number: u32
 pub struct oso_dap::session::Report
 pub oso_dap::session::Report::errors: alloc::vec::Vec<alloc::string::String>
 pub oso_dap::session::Report::lost: usize
@@ -653,4 +671,5 @@ pub fn oso_dap::session::Waits::fmt(&self, &mut core::fmt::Formatter<'_>) -> cor
 impl core::marker::Copy for oso_dap::session::Waits
 impl core::marker::StructuralPartialEq for oso_dap::session::Waits
 pub type oso_dap::session::Gate = alloc::boxed::Box<(dyn core::ops::function::FnOnce() -> core::result::Result<oso_dap::session::Found, alloc::string::String> + core::marker::Send)>
+pub type oso_dap::session::Starts = alloc::boxed::Box<(dyn core::ops::function::FnOnce(oso_dap::ask::Command) -> core::result::Result<oso_dap::session::Halted, alloc::string::String> + core::marker::Send)>
 pub type oso_dap::session::Wake = alloc::boxed::Box<(dyn core::ops::function::Fn() + core::marker::Send)>

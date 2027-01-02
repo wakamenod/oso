@@ -270,6 +270,7 @@ fn the_keys_of_the_menus_of_runs_and_of_the_debugger_wait_for_the_project() {
     for (menu, name, key, says) in [
         ("C-c c", "run", "c", "Run in "),
         ("C-c b", "debug", "d", "Debug in "),
+        ("C-c b", "debug", "D", "Debug in a terminal in "),
     ] {
         let (mut d, mut editor, (request, known)) = just_opened_in(menu, name);
         send(&mut d, &mut editor, key);

@@ -113,8 +113,14 @@ pub(crate) fn args(login: bool) -> Vec<OsString> {
 
 /// The variables a terminal sets by value over the process module's allowlist.
 pub(crate) fn set(shell: &Path) -> Vec<(String, OsString)> {
+    let mut set = vec![("SHELL".to_owned(), shell.as_os_str().to_owned())];
+    set.extend(set_without_shell());
+    set
+}
+
+/// Those of them that say which terminal it is, for a program that no shell starts.
+pub(crate) fn set_without_shell() -> Vec<(String, OsString)> {
     vec![
-        ("SHELL".to_owned(), shell.as_os_str().to_owned()),
         ("TERM".to_owned(), OsString::from("xterm-256color")),
         ("COLORTERM".to_owned(), OsString::from("truecolor")),
         ("TERM_PROGRAM".to_owned(), OsString::from("oso")),

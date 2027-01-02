@@ -18,7 +18,7 @@
 use std::path::Path;
 
 use oso_core::buffer::{BufferId, DiskState};
-use oso_core::editor::{BuiltFile, ClosedFile};
+use oso_core::editor::{BuiltFile, ClosedFile, DebugPlace};
 use oso_core::minibuffer::PromptId;
 
 use super::cargo;
@@ -28,12 +28,15 @@ use super::look::{self, By, Looked, Wanted};
 use super::made::NoBuild;
 use super::program::{Named, Program};
 use super::rust::Formatters;
+use super::terminal::can;
 use super::tool::ToolRun;
 use super::{Done, MAX_SESSIONS};
 use crate::app::App;
 use crate::app::runs::{Asked, Built, TestLine};
 use crate::commands::debug::{BUILD, MADE, MADE_ANSWERS, REPLACE};
 use crate::git::TrustedRoot;
+
+mod gives_up;
 
 /// A program that waits to be started.
 pub(super) struct Starting {
@@ -45,6 +48,9 @@ pub(super) struct Starting {
     line: Line,
     /// The test at the cursor whose line that is.
     test: Option<TestLine>,
+    /// Whether it is to run in a terminal, and whether that is so because it did last time.
+    terminal: bool,
+    as_last: bool,
     /// Whether the program was compiled in this start's build, once that is known.
     compiled: Option<bool>,
     stage: Stage,
@@ -94,19 +100,24 @@ fn ready_by(run: &ToolRun, root: &Path, number: u64, listed: bool) -> Asked {
 
 impl App {
     /// `debug`: starts the program that `line` names, in the project of `buffer`.
-    pub(super) fn debug(&mut self, buffer: BufferId, line: &str) {
+    pub(super) fn debug(&mut self, buffer: BufferId, line: &str, place: DebugPlace) {
         let test = self.shown_test(line);
-        self.debug_line(buffer, line, test);
+        self.debug_line(buffer, (line, place), test);
     }
 
     /// [`Self::debug`], where `line` is that of `test`, the one at the cursor, if it is given.
-    pub(super) fn debug_line(&mut self, buffer: BufferId, line: &str, test: Option<TestLine>) {
+    pub(super) fn debug_line(
+        &mut self,
+        buffer: BufferId,
+        (typed, place): (&str, DebugPlace),
+        test: Option<TestLine>,
+    ) {
         if cfg!(windows) {
             return self.editor.echo("oso does not debug on Windows yet");
         }
         let number = self.debugger.last + 1;
         let root = self.debug_root(buffer);
-        let (named, line) = match Line::of(line, &root, number) {
+        let (named, line) = match Line::of(typed, &root, number) {
             Ok(read) => read,
             Err(why) => return self.editor.echo_withheld_text(why),
         };
@@ -119,6 +130,14 @@ impl App {
         if question.is_none() && self.debugger.live.len() >= MAX_SESSIONS {
             return (self.editor).echo(format!("{MAX_SESSIONS} programs are being debugged"));
         }
+        let (terminal, as_last) = match (self.debugger.in_terminal).place(
+            (&root, typed),
+            can(&line, named.as_ref()),
+            place,
+        ) {
+            Ok(place) => place,
+            Err(why) => return self.editor.echo(why),
+        };
         if let Some(test) = &test {
             self.test_begins(&root, test.clone());
         }
@@ -137,6 +156,8 @@ impl App {
             named,
             line,
             test,
+            terminal,
+            as_last,
             compiled: None,
             stage,
         });
@@ -554,38 +575,15 @@ impl App {
             Line::Go(_, place, _) => By::Delve(place),
             Line::Python(run) => By::Debugpy(run, self.trusted_roots(), None),
             Line::Tool(of, python) => By::Debugpy(of.run, self.trusted_roots(), python),
-            _ => By::Lldb { rust, is_rust },
+            _ => By::Lldb {
+                rust,
+                is_rust,
+                terminal: (starting.terminal)
+                    .then(|| self.ready_in_terminal(self.debugger.last + 1, &starting.trust)),
+            },
         };
         let found = (program, &*adapter, chosen);
-        self.start_debug_session(starting.trust, named, found, by, &unused);
-    }
-
-    /// Gives a start up whose question was left with `C-g`, whose build was let go, or whose project is
-    /// trusted no more.
-    pub(super) fn give_up_start(&mut self) {
-        let Some(starting) = &self.debugger.starting else {
-            return;
-        };
-        let asked = match &starting.stage {
-            Stage::Replace(prompt) | Stage::Build(prompt) | Stage::Made(prompt, _) => Some(*prompt),
-            Stage::Ending
-            | Stage::Before
-            | Stage::Looking(_)
-            | Stage::Running(_)
-            | Stage::After(_) => None,
-        };
-        let builds = matches!(starting.stage, Stage::Before | Stage::Running(_));
-        let left = asked.is_some_and(|prompt| !self.is_open(prompt))
-            || (builds && !self.build_goes_on(starting.number));
-        if left || !starting.trust.project_trusted(&self.editor) {
-            self.debugger.starting = None;
-        }
-    }
-
-    /// Gives up the start that waits for `root`; whether there was one.
-    pub(super) fn no_start(&mut self, root: &Path) -> bool {
-        (self.debugger.starting)
-            .take_if(|starting| starting.trust.path() == root)
-            .is_some()
+        let last = starting.as_last;
+        self.start_debug_session(starting.trust, named, found, by, (&unused, last));
     }
 }

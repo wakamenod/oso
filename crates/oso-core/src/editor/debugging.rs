@@ -32,12 +32,27 @@ pub use marks::{DebugRows, DebugState, Debugged, LineMark, LineValue};
 pub(super) use marks::{Says, display_row};
 pub use stops::{DebugStop, DebugStops};
 
+/// Where a program under the debugger prints and reads.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DebugPlace {
+    /// As the line was started last in its project.
+    AsLast,
+    /// In the output's buffer, with no input.
+    Output,
+    /// In a terminal of its own.
+    Terminal,
+}
+
 /// What a command asks of the host for the debugger.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DebugRequest {
     /// Debug the program that `line` names with its arguments, in the project `buffer` is in, once the
     /// build is known.
-    Start { buffer: BufferId, line: String },
+    Start {
+        buffer: BufferId,
+        line: String,
+        place: DebugPlace,
+    },
     /// Debug the test at the cursor of `buffer`; with `show`, show its line first.
     Test { buffer: BufferId, show: bool },
     /// The prompt for that line opened from `buffer`, in a trusted project: list the project's programs.
