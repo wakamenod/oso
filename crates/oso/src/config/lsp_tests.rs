@@ -7,6 +7,7 @@
 use oso_core::buffer::Mode;
 use serde_json::json;
 
+mod csharp;
 mod docker;
 mod flutter;
 mod haskell;
@@ -279,6 +280,7 @@ fn bad_values_are_reported_and_left_out() {
             "sql-language-server",
             "just-lsp",
             "terraform-ls",
+            "roslyn-language-server",
             "docker-langserver",
             "jdtls",
             "kotlin-lsp",

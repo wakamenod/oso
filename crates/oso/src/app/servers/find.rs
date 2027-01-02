@@ -169,6 +169,7 @@ fn also_in(name: &str, also: AlsoIn, root: &Path) -> Result<Executable, String> 
         AlsoIn::CargoBin => cargo_bin(),
         AlsoIn::GoBin => go_bin(),
         AlsoIn::LocalBin => local_bin(),
+        AlsoIn::DotnetTools => dotnet_tools(),
     };
     // Never the project's own, nor the current directory's, as `PATH` leaves them out: a
     // shell started there may set `GOBIN` or `CARGO_HOME` to one.
@@ -259,6 +260,11 @@ fn cargo_bin() -> Option<PathBuf> {
 /// `~/.local/bin`, from oso's own home.
 fn local_bin() -> Option<PathBuf> {
     oso_platform::privacy::home().map(|home| home.join(".local").join("bin"))
+}
+
+/// `~/.dotnet/tools`, from oso's own home.
+fn dotnet_tools() -> Option<PathBuf> {
+    oso_platform::privacy::home().map(|home| home.join(".dotnet").join("tools"))
 }
 
 /// Go's `bin` directory: `$GOBIN`, else the first `$GOPATH` entry's `bin`, else `~/go/bin`,

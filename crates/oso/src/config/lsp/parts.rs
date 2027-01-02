@@ -49,6 +49,8 @@ pub enum AlsoIn {
     GoBin,
     /// `~/.local/bin`, where `uv tool install` puts programs (ADR 0347).
     LocalBin,
+    /// `~/.dotnet/tools`, where `dotnet tool install --global` puts programs (ADR 0390).
+    DotnetTools,
 }
 
 /// How oso keeps the directory of a server's data. `app/servers/data.rs` has what each means.
@@ -129,4 +131,13 @@ pub struct Withheld {
     pub on_windows: &'static str,
     /// Why it does not start through a program that stands in for it, after the words on which that is.
     pub by_a_stand_in: &'static str,
+}
+
+/// Why a built-in entry is off until the person turns it on by `enabled = true` (ADR 0390).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Off {
+    /// What the echo area says where its program is installed: no wider than 80 columns, which it would cut.
+    pub says: &'static str,
+    /// What `*LSP*` says of it, line by line.
+    pub more: &'static [&'static str],
 }

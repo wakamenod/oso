@@ -10,9 +10,10 @@
 use std::collections::HashSet;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use oso_lsp::server::{Found, Gate, Start};
+use oso_lsp::server::{Found, Gate, Refused, Start};
 
 use super::{data, find};
 use crate::app::flutter;
@@ -54,12 +55,13 @@ pub(super) fn start_of(
 
 /// The gate the server's thread runs before each start: the trust, then the program, then the
 /// programs it runs itself and the files it takes its flags from, each missing one said once a
-/// project in `said` (ADR 0192).
+/// project in `said` (ADR 0192). One that is off starts nothing (ADR 0390): where its program is installed, `said` notes it
+/// for the person. `asked` says that the person asked for the server, by `lsp-start` or `lsp-restart`.
 pub(super) fn gate(
     trust: &TrustedRoot,
     entry: &LspEntry,
     (root, near): (&Path, &Near),
-    said: &Said,
+    (said, asked): (&Said, bool),
 ) -> Gate {
     let trust = trust.clone();
     let (helpers, flags_from, options) = (entry.helpers, entry.flags_from, entry.options.clone());
@@ -73,6 +75,7 @@ pub(super) fn gate(
     };
     let in_sdk = entry.in_sdk.clone();
     let (needs, withholds, fixed) = (entry.needs, entry.withholds, entry.set);
+    let off = entry.off.is_some();
     // The person's own choice of it stands.
     let main_venv = entry.main_venv && !entry.env.iter().any(|name| name == VIRTUAL_ENV);
     let asks_dune = entry.asks_dune && !entry.env.iter().any(|name| name == DUNE_ROOT);
@@ -100,6 +103,9 @@ pub(super) fn gate(
                 }),
             None => find::program(&how, &root, &mut notes),
         };
+        if off {
+            may_say(found.is_ok(), asked, &said)?;
+        }
         let (executable, mut args) = found.map_err(|why| {
             std::iter::once(why)
                 .chain(notes.iter().cloned())
@@ -168,6 +174,18 @@ fn told(
     set
 }
 
+/// What a server that is off is refused with (ADR 0390): without a word here, and where its program is `installed`, `said` has
+/// the app tell of it. That it is not installed is said as of any other, but only when the person `asked`: then this is `Ok`,
+/// as the search for it has the reason.
+fn may_say(installed: bool, asked: bool, said: &Said) -> Result<(), Refused> {
+    if installed {
+        said.off(asked);
+    } else if asked {
+        return Ok(());
+    }
+    Err(Refused::Quietly)
+}
+
 /// Whether the server at `program` can be kept from what `withheld` names: `Err` says why not, for the person. Not on
 /// Windows, nor through a program that stands in for it ([`find::stand_in`]).
 fn may_be_kept_from(withheld: Option<Withheld>, program: &Path) -> Result<(), String> {
@@ -202,15 +220,39 @@ fn lacking(needs: Option<Needs>, program: &Path, root: &Path) -> Result<Option<S
 /// The lines each project has been told, shared by the gates of every server, so that a line
 /// is said once a project, not at each start.
 #[derive(Debug, Clone, Default)]
-pub(super) struct Said(Arc<Mutex<HashSet<(PathBuf, String)>>>);
+pub(super) struct Said {
+    lines: Arc<Mutex<HashSet<(PathBuf, String)>>>,
+    off: Arc<Off>,
+}
+
+/// What a run of oso has told of a server that is off (ADR 0390): one entry alone is.
+#[derive(Debug, Default)]
+struct Off {
+    /// Whether it was told.
+    told: AtomicBool,
+    /// Whether the app is to tell it now.
+    to_tell: AtomicBool,
+}
 
 impl Said {
     /// Whether `line` is new to the project at `root`, which it is no longer.
     fn first(&self, root: &Path, line: &str) -> bool {
-        self.0
+        self.lines
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .insert((root.to_owned(), line.to_owned()))
+    }
+
+    /// A server that is off is installed: the app is to tell it, once in a run of oso, and each time it is `asked` for.
+    fn off(&self, asked: bool) {
+        if !self.off.told.swap(true, Ordering::Relaxed) || asked {
+            self.off.to_tell.store(true, Ordering::Relaxed);
+        }
+    }
+
+    /// Whether the app is to tell of the server that is off, which it does now.
+    pub(super) fn tells_off(&self) -> bool {
+        self.off.to_tell.swap(false, Ordering::Relaxed)
     }
 }
 

@@ -29,7 +29,13 @@ fn terraform_ls_gets_no_terraform_unless_the_person_says_so() {
     }
     let others = parsed("").0.servers;
     for entry in others.iter().filter(|entry| entry.name != "terraform-ls") {
-        assert!(entry.withholds.is_none() && entry.set.is_empty() && !entry.root_alone);
+        assert!(entry.withholds.is_none() && !entry.root_alone);
+        assert!(
+            entry
+                .set
+                .iter()
+                .all(|(name, _)| *name != "CHECKPOINT_DISABLE")
+        );
     }
 }
 

@@ -74,14 +74,20 @@ impl App {
         };
         for entry in entries {
             if self.may_start(&root, &entry.name) {
-                self.start_entry(id, (&root, project), entry);
+                self.start_entry(id, (&root, project), entry, false);
             }
         }
         self.mark_servers();
     }
 
-    /// Starts `entry`'s server for `root`, asked for by a visit to `id`.
-    fn start_entry(&mut self, id: BufferId, (root, project): (&Path, ProjectId), entry: LspEntry) {
+    /// Starts `entry`'s server for `root`, for `id`, by a visit to it or, if `asked`, by the person's command.
+    fn start_entry(
+        &mut self,
+        id: BufferId,
+        (root, project): (&Path, ProjectId),
+        entry: LspEntry,
+        asked: bool,
+    ) {
         let Some(trust) = TrustedRoot::of(&self.editor, project) else {
             return;
         };
@@ -92,7 +98,7 @@ impl App {
         let visited = self.editor.buffer(id).and_then(uri_to_start_from);
         let started = Server::start(
             start_of(root, &entry, visited.as_deref(), number),
-            gate(&trust, &entry, (root, &near), &self.servers.said),
+            gate(&trust, &entry, (root, &near), (&self.servers.said, asked)),
             Box::new(move || {
                 waker.send(UserEvent::Servers);
             }),
@@ -150,7 +156,7 @@ impl App {
         let count = entries.len();
         for entry in entries {
             let Some(index) = self.servers.find(&root, &entry.name) else {
-                self.start_entry(id, (&root, project), entry);
+                self.start_entry(id, (&root, project), entry, true);
                 continue;
             };
             let running = &mut self.servers.running[index];
@@ -174,7 +180,7 @@ impl App {
         }
     }
 
-    /// Starts server `index` again for `id`, with `entry`, the configuration as it is now.
+    /// Starts server `index` again for `id`, as the person asked, with `entry`, the configuration as it is now.
     fn start_again(&mut self, index: usize, id: BufferId, entry: LspEntry) {
         let running = &mut self.servers.running[index];
         let Some(trust) = TrustedRoot::of(&self.editor, running.project) else {
@@ -185,13 +191,13 @@ impl App {
         running.near = Near::of(&self.editor, id);
         running.visited = self.editor.buffer(id).and_then(uri_to_start_from);
         running.entry = entry;
-        self.restart(index);
+        self.restart(index, true);
         // One that never started had no documents: they go to it now, once it is ready.
         self.open_documents_of(index);
     }
 
-    /// Starts server `index`'s run again, behind a gate made from what is kept of it.
-    pub(super) fn restart(&mut self, index: usize) {
+    /// Starts server `index`'s run again, behind a gate made from what is kept of it; `asked` as for [`gate`].
+    pub(super) fn restart(&mut self, index: usize, asked: bool) {
         self.servers.next += 1;
         let number = self.servers.next;
         let running = &self.servers.running[index];
@@ -206,9 +212,29 @@ impl App {
                 &running.trust,
                 &running.entry,
                 (&running.root, &running.near),
-                &self.servers.said,
+                (&self.servers.said, asked),
             ),
         );
+    }
+
+    /// Tells the person of the server that is off, where a gate found its program installed (ADR 0390), and whether it did.
+    pub(super) fn tell_of_the_one_off(&mut self) -> bool {
+        if !self.servers.said.tells_off() {
+            return false;
+        }
+        // Turned on meanwhile, it is none.
+        let told = (self.servers.running.iter())
+            .find_map(|running| Some((running.label(), running.entry.off?)));
+        let Some((label, off)) = told else {
+            return false;
+        };
+        (self.editor).server_log(
+            &label,
+            off.more.iter().copied(),
+            oso_lsp::limits::LOG_BYTES_MAX,
+        );
+        self.editor.message(off.says);
+        true
     }
 
     /// `lsp-shutdown`.
@@ -222,6 +248,10 @@ impl App {
                 continue;
             };
             let running = &mut self.servers.running[index];
+            // One that is off follows nothing (ADR 0390).
+            if running.entry.off.is_some() && running.state == State::NotStarted {
+                continue;
+            }
             // For a start that still waits: the next one has a trust of its own.
             running.trust.revoke();
             running.server.shut_down();
