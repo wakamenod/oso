@@ -3,7 +3,7 @@
 //!
 //! Must not depend on: the editor's state, or what the program is.
 //!
-//! - Each is `debug/go/<pid>-<n>` in oso's state directory, `n` being the start's number, so that two of oso's
+//! - Each is `debug/go/<pid>-<n>`, or `debug/python/<pid>-<n>` for a script of oso's, in oso's state directory, `n` being the start's number, so that two of oso's
 //!   never share one. What leads there is checked as any private directory: this user's, `0700`, and no link.
 //! - **What is removed** is only a directory with a name of exactly that form, whose oso has gone, or which this
 //!   one made. Of what is in it only files and links go, never a directory: nothing else was put there.
@@ -24,8 +24,12 @@ pub(super) struct Place(PathBuf);
 impl Place {
     /// The one of the start `number`, below oso's state directory `state`. Nothing is made yet.
     pub(super) fn of(state: &Path, number: u64) -> Self {
-        let name = format!("{}-{number}", std::process::id());
-        Self(all(state).join(name))
+        Self(all(state).join(name(number)))
+    }
+
+    /// As [`Place::of`], for a script of oso's that the start `number` runs.
+    pub(super) fn of_script(state: &Path, number: u64) -> Self {
+        Self(state.join("debug").join("python").join(name(number)))
     }
 
     pub(super) fn path(&self) -> &Path {
@@ -51,7 +55,12 @@ impl Drop for Place {
     }
 }
 
-/// The directory of them all.
+/// What the one of the start `number` is called.
+fn name(number: u64) -> String {
+    format!("{}-{number}", std::process::id())
+}
+
+/// The directory of the programs' ones.
 fn all(state: &Path) -> PathBuf {
     state.join("debug").join("go")
 }

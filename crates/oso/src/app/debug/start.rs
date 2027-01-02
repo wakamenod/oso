@@ -571,10 +571,15 @@ impl App {
             let why = |why| unused.push(format!("Rust's values are shown as raw parts: {why}."));
             found.map_err(why).ok()
         });
+        let python = matches!(starting.line, Line::Python(_) | Line::Tool(..));
+        let in_terminal = (starting.terminal && python)
+            .then(|| self.opens_for_python(self.debugger.last + 1, &starting.trust));
         let by = match starting.line {
             Line::Go(_, place, _) => By::Delve(place),
-            Line::Python(run) => By::Debugpy(run, self.trusted_roots(), None),
-            Line::Tool(of, python) => By::Debugpy(of.run, self.trusted_roots(), python),
+            Line::Python(run) => By::Debugpy(run, self.trusted_roots(), None, in_terminal),
+            Line::Tool(of, python) => {
+                By::Debugpy(of.run, self.trusted_roots(), python, in_terminal)
+            }
             _ => By::Lldb {
                 rust,
                 is_rust,

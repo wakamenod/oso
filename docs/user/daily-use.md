@@ -2684,17 +2684,19 @@ Objective-C, Go and Python, on macOS and Linux. It uses the `lldb-dap` that come
 - `q` closes that window, and it stays closed until the next start. `C-c b v` shows it again. If your other windows all show a
   session, a terminal or a page, it opens only with `C-c b v`, below the code. `o` in it shows what the program printed, and `o` there
   goes back.
-- `C-c b o` shows what the program printed. It opens by itself only when the program failed. `k` ends the program, and so does
+- `C-c b o` shows what the program printed. It opens by itself only when the program failed, and for a program in a terminal (below) only when the debugger did. `k` ends the program, and so does
   killing that buffer.
 - **For a program that reads keys or draws on the screen, use `C-c b D`.** It asks as `d` does and runs the program in a terminal beside the code, where its output would stand. Without it a program has no input.
   - Go there with `C-x o` or a click, and type as in any terminal. When the program stops, the cursor comes back to the code, and the window with the calls and the values opens below it.
   - **`^C` stops the program in the debugger,** and the program does not get it, so you cannot try its own answer to `^C` there. If it reads single keys, `^C` is a key as any other.
+    **In Python the program gets it,** as `KeyboardInterrupt`, as in any terminal. If nothing catches it, the program ends, and the debugger does not stop there.
   - **If you stop a program by `^C` or `C-c b z` while it waits for input,** macOS can break off its read. Many programs, those in C among them, then take it that the input has ended. A breakpoint does not do that.
   - A program is told that its terminal has another size only if it listens for that, as those do that draw on the whole screen. While it stands it is told later.
   - oso remembers the line until it ends: `C-c b d` starts it in a terminal again and says so, and `C-u C-c b d` starts it without one.
-  - While it runs, `C-c b o` shows its terminal. Closing that ends the program. Its last screen stays until the next start.
+  - While it runs, `C-c b o` shows its terminal. Closing that ends the program. Its last screen stays until the next start. After a Python program's terminal was closed, oso can ask for some 10 seconds whether to end that program before it starts the next: answer `y`.
+  - If a program has not begun after 5 seconds, oso says so. `C-c b k` ends the start. A Python program that cannot begin there is given up by its debugger only after a minute.
   - If oso itself crashes, the program can run on for a while. In our one trial it and the debugger had ended by themselves after about 20 seconds. If they stay longer, end the program and `lldb-dap` in the Activity Monitor.
-  - This is for Rust, C, C++, Objective-C and Swift on a Mac so far, and not for tests. A program that is signed to allow no debugger cannot be debugged, and oso says so.
+  - This is for Rust, C, C++, Objective-C and Swift on a Mac so far, for Python on Linux too, and not for tests. Python's was tried with a real debugpy on a Mac only, and not with `uv run`, `poetry run` or pyenv. A program that is signed to allow no debugger cannot be debugged, and oso says so.
 - **The variables of your shell are not passed to the program,** unless you name them for its project (below).
 - **A breakpoint that is not placed is a ring,** not a dot. Rest the cursor on its line to read why. If you changed the line since the
   build, the next build places it.

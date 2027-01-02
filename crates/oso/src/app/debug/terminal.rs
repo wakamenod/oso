@@ -1,9 +1,10 @@
 //! A program under the debugger in a terminal of oso's (ADR 0371): which lines are started so, the terminal, where it stands,
 //! and what ends with it. oso starts the program there itself, halted before its first instruction, and the adapter attaches to it.
+//! A Python program is the adapter's to start, and gets a terminal that oso opens (`python_terminal`).
 //!
 //! Must not depend on: the messages an adapter sends.
 //!
-//! - Only on macOS so far, only for `lldb-dap`, and for no program of tests.
+//! - For `lldb-dap` only on macOS so far, for debugpy on Linux too, and for no program of tests.
 //! - The terminal is the debugger's: no agent ever reads it, a restart does not carry it, and the exit does not ask
 //!   about it beside the program.
 //! - It stands where the output stands. Once the program has ended its last screen stays, until the next start of the
@@ -22,7 +23,9 @@ use oso_platform::process::pty::Size;
 use oso_platform::process::{Executable, handles_size_change};
 
 use super::line::Line;
+use super::look::Language;
 use super::program::Named;
+use super::python_terminal::InTerminal;
 use super::sessions::{Live, StopPlace};
 use crate::app::{App, UserEvent};
 use crate::git::TrustedRoot;
@@ -49,16 +52,16 @@ pub(super) const AS_LAST: &str = " in a terminal, as last time (C-u C-c b d: wit
 
 /// Whether the program of `line` can run in a terminal, or why not, for a person.
 pub(super) fn can(line: &Line, named: Option<&Named>) -> Result<(), &'static str> {
-    if !cfg!(target_os = "macos") {
+    let python = matches!(line, Line::Python(_) | Line::Tool(..));
+    if !(cfg!(target_os = "macos") || python && cfg!(unix)) {
         return Err("Programs are debugged in a terminal on macOS only so far");
     }
     let tests = match line {
         Line::Program => false,
         Line::Cargo(run) => run.tests,
         Line::Go(..) => return Err("Go programs are not debugged in a terminal"),
-        Line::Python(_) | Line::Tool(..) => {
-            return Err("Python programs are not debugged in a terminal yet");
-        }
+        Line::Python(run) => run.tests().is_some(),
+        Line::Tool(of, _) => of.run.tests().is_some(),
     };
     if tests || named.is_some_and(|named| named.tests.is_some()) {
         return Err("Tests are debugged without a terminal, as their words are read");
@@ -114,14 +117,7 @@ impl App {
         trust: &TrustedRoot,
     ) -> (BufferId, Starts) {
         let trust = trust.clone();
-        let terminal = self.terminal_of(trust.path());
-        self.show_debugged_output(terminal);
-        let window = self.window_of_terminal(terminal);
-        let size = window.and_then(|window| self.window_size(window));
-        if let Some(hosted) = self.terminals.map.get_mut(terminal) {
-            hosted.owner = window;
-            hosted.sized = size;
-        }
+        let (terminal, size) = self.empty_terminal_of(trust.path());
         let (settings, palette) = (self.terminal_settings(), self.terminal_palette());
         let (waker, ready) = (self.waker.clone(), self.waker.clone());
         let starts = move |command: Command| {
@@ -157,6 +153,56 @@ impl App {
             halted
         };
         (terminal, Box::new(starts))
+    }
+
+    /// Makes the terminal of the project of `trust` ready for a Python program, which the adapter of the session `number`
+    /// starts, and shows it.
+    pub(super) fn opens_for_python(&mut self, number: u64, trust: &TrustedRoot) -> InTerminal {
+        let (buffer, size) = self.empty_terminal_of(trust.path());
+        let screen = oso_term::Screen {
+            size: size.unwrap_or(SIZE),
+            scrollback: self.terminal_settings().scrollback,
+            palette: self.terminal_palette(),
+        };
+        let (waker, ready) = (self.waker.clone(), self.waker.clone());
+        let opens = move || {
+            let ready = Box::new(move || {
+                let _ = ready.send(UserEvent::Terminal(buffer));
+            });
+            let (terminal, name) = oso_term::Terminal::open(screen, ready)
+                .map_err(|why| format!("there is no terminal for it: {why}"))?;
+            let launched = Launched {
+                terminal,
+                cwd: None,
+                shell: PathBuf::new(),
+                passed_over: Vec::new(),
+            };
+            let started = Started {
+                buffer,
+                outcome: Ok(launched),
+            };
+            let done = super::Done::Terminal(number, Box::new(started));
+            let _ = waker.send(UserEvent::Debugger(done));
+            Ok(name)
+        };
+        InTerminal {
+            buffer,
+            number,
+            opens: Box::new(opens),
+        }
+    }
+
+    /// The terminal for the project at `root`, empty and shown, and its size if a window shows it.
+    fn empty_terminal_of(&mut self, root: &Path) -> (BufferId, Option<Size>) {
+        let terminal = self.terminal_of(root);
+        self.show_debugged_output(terminal);
+        let window = self.window_of_terminal(terminal);
+        let size = window.and_then(|window| self.window_size(window));
+        if let Some(hosted) = self.terminals.map.get_mut(terminal) {
+            hosted.owner = window;
+            hosted.sized = size;
+        }
+        (terminal, size)
     }
 
     /// The terminal of the session `number` started, or did not. The session has been told by the thread that started it.
@@ -220,6 +266,10 @@ impl App {
         let Some(live) = live else {
             return true;
         };
+        // debugpy is in the program and traces nothing: a stop there is no stop of the process.
+        if live.language() == Language::Python {
+            return true;
+        }
         if matches!(live.state(), State::Standing(_)) || live.goes.is_some() {
             return false;
         }

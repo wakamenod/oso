@@ -86,6 +86,8 @@ pub(super) struct Live {
     wrong: Vec<i64>,
     /// Since when it runs, if it does and the window of its calls does not say so yet.
     pub(super) goes: Option<Instant>,
+    /// It was said that its start takes long.
+    pub(super) said_slow: bool,
 }
 
 impl Live {
@@ -268,6 +270,7 @@ impl App {
             stood_at: None,
             wrong: Vec::new(),
             goes: None,
+            said_slow: false,
         });
         self.send_stops_to(self.debugger.live.len() - 1);
         self.send_breakpoints_to(self.debugger.live.len() - 1);
@@ -503,7 +506,12 @@ impl App {
         self.editor.set_debugging(live.output, false);
         self.calls_over(live.root(), Head::Over(said.clone()));
         if failed && !live.ending {
-            self.show_debugged_output(live.output);
+            match live.terminal {
+                // All that the program said stands in its terminal.
+                Some(_) if matches!(over, Over::Program(_)) => {}
+                Some(terminal) => self.show_failed_debugger(live.output, terminal),
+                None => self.show_debugged_output(live.output),
+            }
         }
         self.editor.echo_withheld_text(said);
         self.debug_place_is_free();
@@ -521,6 +529,12 @@ fn order(by: DebugStep, thread: i64) -> Order {
 }
 
 /// What is said as the program `name` starts.
+/// Said of a program that has not begun after a while, as when macOS asks for a password, or when the program cannot begin and
+/// its debugger waits for it.
+pub(super) fn still_starts(name: &str) -> String {
+    format!("{name} is still starting: C-c b k ends it")
+}
+
 fn starts(name: &str) -> String {
     format!("Debugging {name}\u{2026}")
 }

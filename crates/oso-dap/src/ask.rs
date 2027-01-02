@@ -289,6 +289,18 @@ impl Launch {
         self
     }
 
+    /// The same start by debugpy, in which `file` runs its launcher in place of the project's Python, and the program keeps the
+    /// launcher's output: in a terminal it writes there and not by way of the adapter.
+    ///
+    /// # Errors
+    ///
+    /// If the path of `file` is not UTF-8.
+    pub fn in_terminal(mut self, file: &Path) -> Result<Self, NoSuchName> {
+        self.0["debugLauncherPython"] = json!(name(file)?);
+        self.0["redirectOutput"] = json!(false);
+        Ok(self)
+    }
+
     /// The same start, whose program gets the variable `name` with `value` on top of the adapter's.
     #[must_use]
     pub fn with_variable(mut self, name: &str, value: &str) -> Self {

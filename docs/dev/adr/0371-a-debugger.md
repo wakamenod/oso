@@ -242,7 +242,7 @@ The author, 2026-12-28, took the proposal for each of the nine questions.
 - The arrow of a stopped line is red if the line has a breakpoint, and yellow otherwise. The sign column stays one cell wide. The two
   colours are far apart in lightness in every theme.
 - The menu becomes one line at the bottom once a step was asked for, and `?` makes it whole.
-- The program's output opens by itself only when the program failed.
+- The program's output opens by itself only when the program failed. **Of a program in a terminal it opens only if the debugger itself failed, beside the code** (the author, 2027-01-02): what such a program said stands in its terminal.
 - While the program runs, the header says for how long, and there is no band and no arrow. In the file where it stands, the header says
   `stopped`. Elsewhere a message says that it stopped and where, and the header keeps the place.
 - A breakpoint that was not placed is a ring, and why shows in the echo area once the cursor rests on its line.
@@ -379,8 +379,7 @@ Delve, Go's debugger, speaks over a socket alone. It can be told to connect to i
 - **A Python program is named as in a shell:** `python main.py --port 80` or `python -m shop`, also as `python3` and with `cd DIRECTORY &&` before it. Nothing is built, and no command is asked for. Files that are not saved are asked about first, as before a run.
 - **The project's own Python runs it,** found as for its tests ([ADR 0361](0361-running-builds-and-tests.md)): its `.venv`, for a worktree with none the main repository's, else `python3` on `PATH`. One in `.venv` that fails a check is a reason why nothing starts, and no other takes its place.
 - **Python's own flags:** `-X dev`, `-W` with a filter, `-B`, `-O`, `-OO`, `-u` and `-b`. Any other is refused by name: `-c` holds a program, `-i` waits for keys. The file is a `.py` below the root, links followed, and a module a dotted name.
-- **debugpy speaks over its standard streams,** as LLDB's adapter does, so oso opens nothing for it. It opens two ports of its own on 127.0.0.1, one for its launcher until that connected, and one for the program as long as it runs. These are between debugpy's own processes. oso neither sees nor
-  checks them.
+- **debugpy speaks over its standard streams,** as LLDB's adapter does, so oso opens nothing for it. It opens ports of its own on 127.0.0.1, in which oso has no part.
 - **Showing values runs code of the program** (the author, 2027-01-01), as with every debugger of Python's. debugpy is in the program itself and asks its Python: a value of a class shows by its `__repr__`, at each stop, and opening one reads its attributes and so runs its properties. The user's page says so. Numbers, texts and
   lists of them run nothing.
 - **A look is a way of names, fields and indexes and nothing else** (the author, 2027-01-01: no call). debugpy would work out any text, and a call can hide in one, as in `f"{f()}"`. So oso says what may go and not what may not. A field can still be a property. `C-c b x` may call, as before.
@@ -417,7 +416,7 @@ Delve, Go's debugger, speaks over a socket alone. It can be told to connect to i
 ### A program in a terminal
 
 A program under the debugger has no input, and what it prints comes as messages. One that asks a question, reads single keys or draws on the screen needs a terminal. What follows was decided by the author on 2027-01-01, but for how the program is
-started, which the trials of that day decided. **Built for macOS and LLDB's languages.**
+started, which the trials of that day decided. **Built for LLDB's languages on macOS, and for Python.** What follows is LLDB's where it speaks of an attach or of signals; Python's part is at the end.
 
 - **`C-c b D` always starts the program in a terminal.** It asks as `C-c b d` does. oso remembers the line for its project until oso ends, so `C-c b d` starts it there again and says so. `C-u C-c b d` starts it without one, and then that is remembered.
 - **oso starts the program itself, and the adapter attaches to it.** The program is oso's own child in the terminal, left halted by the system before its first instruction. The adapter gets its number, places the breakpoints and sets it going, so it stops before `main` too, and at no stop of oso's.
@@ -436,7 +435,18 @@ started, which the trials of that day decided. **Built for macOS and LLDB's lang
 - **The last screen stays** until the next start in the project takes its place. Closing the terminal ends the program.
 - **Agents never read it,** and `terminal-allow-agent-read` says no there: what it shows belongs to a program under the debugger.
 - **It belongs to the session.** A restart of oso does not carry it, and the question before an exit names the program once. The session ends the program as what the adapter started: it is hung up, asked, and then killed.
-- **Not yet:** Linux, where a program is halted in another way; Python, which comes next and in which the adapter asks oso for nothing either (the author, 2027-01-02); Go. Each is looked at anew. Tests stay without a terminal, as their words are read.
+- **A Python program is the adapter's to start, as without a terminal** (the author, 2027-01-02). oso opens a terminal with nothing in it. debugpy's option `debugLauncherPython` names what runs its launcher, and there oso names a small file of its own. The adapter starts that file with its launcher's path and words.
+  The file begins a session of its own, makes oso's terminal its controlling one, and becomes the project's Python, which runs the launcher. So keys, `^C` and a new size reach the program as in any terminal, and the adapter asks oso for nothing.
+  - **The file is a shell script with a few lines of Python in it,** as the adapter must be able to start it. Another option, `debugLauncherPath`, replaces the launcher's own path, so a file named there could not know where the launcher is.
+  - It is written anew for each start, in a private directory of oso's, where nothing may be yet. Just before the adapter starts it must still be as written, no link and with no second name. It goes as soon as the adapter says that the program runs, and its directory with the session.
+  - It gets the real Python and the terminal's name as two variables, and takes both out before anything else runs. So the program has neither.
+  - With `redirectOutput` off the program writes to the terminal and not by way of the adapter, so it sees a terminal there.
+  - A Python that is a script before the real one, as some version managers put there, works too. If the lines cannot have the terminal they run nothing, and a Python older than 3.4 ends too, as it does not know `-I`. By debugpy's source what they say then is lost, and the adapter gives up only after 60 s, saying that its launcher did not connect.
+  - **At `^C` the program gets it,** as Python has it (the author, 2027-01-02). If nothing catches it, Python ends the program with its traceback, and the debugger does not stop there.
+  - **Once its terminal is closed the program is gone at once,** but debugpy answers no more. So the session is over only after 10 s: oso waits 5 s for the answer and 5 s for debugpy's own end, and then ends it.
+  - **Tried by oso itself with debugpy 1.8.23 and Python 3.14.6** on macOS on 2027-01-02, by its own keys, seven starts of small programs: typed lines, which went on after a breakpoint and after a new size; single keys and a whole screen; `^C` with and without an answer to it; an exception that nothing catches; a program that starts another; and each end. Nothing printed came by the
+    adapter, and it asked oso for nothing. Nothing was left, and with oso killed all was gone within 0.3 s. Not tried: Linux, `uv run`, `poetry run`, a module, and pyenv, of whose kind only a script before the real Python was run.
+- **Not yet:** Linux for LLDB's languages, where a program is halted in another way; Go. Each is looked at anew. Tests stay without a terminal, as their words are read.
 - **Tried by a script on 2027-01-01,** eleven starts of Xcode's `lldb-dap` with small programs of our own, oso having no part: breakpoints before anything runs and during a read, lines and single keys, the size and a new one, oso's formatter for Objective-C, the stop at an exception, a program
   that allows no debugger, and each end. A terminal's device as the program's input, LLDB starting it, took lines and keys too, but neither `^C` nor a new size reached the program.
 - **Tried by oso itself with Xcode's `lldb-dap`** on 2027-01-01 and 02, by its own keys, eight starts of small programs: one in Rust with its values, the stop at a panic and 200,000 lines at once; one in C that draws on the whole screen; one that reads lines, which read on after a breakpoint and after a new size; one that allows no

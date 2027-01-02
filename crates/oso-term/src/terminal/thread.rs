@@ -16,14 +16,15 @@ mod hold;
 mod inputs;
 mod judge;
 mod live;
+mod opened;
 mod pointer;
+mod reap;
 mod settle;
 mod write;
 
 use std::collections::VecDeque;
 use std::io;
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::process::ExitStatus;
 use std::sync::atomic::Ordering;
 use std::sync::mpsc::{self, TryRecvError};
 use std::time::{Duration, Instant};
@@ -31,7 +32,6 @@ use std::time::{Duration, Instant};
 use oso_platform::process::pty::{self, Master, Size, Wakeup};
 use oso_platform::process::{self as spawning, Child, Sink, Source, Spawn};
 
-use super::halted::HELD_MAX;
 use super::{Input, Request, Shared, Start};
 use crate::engine::ghostty::Ghostty;
 use crate::engine::{Effect, Engine};
@@ -45,12 +45,11 @@ pub(super) use hold::Hold;
 pub(super) use inputs::Inputs;
 pub(super) use judge::{judge, keep};
 pub(super) use live::Live;
+use opened::Opener;
+pub(super) use opened::run as run_opened;
+use reap::reap_later;
 use settle::Settle;
 use write::Chunk;
-
-/// How often, and for how long, a child is looked for after the PTY ended.
-const REAP_EVERY: Duration = Duration::from_millis(50);
-const REAP_FOR: Duration = Duration::from_secs(2);
 
 /// Runs a terminal to its end, and sends the end as the last snapshot's event, whatever
 /// holds snapshots back. A synchronized update holds them for at most
@@ -145,6 +144,8 @@ struct Running<'a> {
     child: Option<Child>,
     /// The child was left halted, and its number is held until a debugger has it.
     halts: bool,
+    /// Who is to open a terminal that has no child of its own.
+    opener: Opener,
     engine: Ghostty,
     channels: Channels<'a>,
     /// Replies to the program, written before its input.
@@ -247,6 +248,7 @@ impl<'a> Running<'a> {
             master,
             child,
             halts: false,
+            opener: Opener::default(),
             engine,
             channels,
             replies: Vec::new(),
@@ -334,7 +336,10 @@ impl<'a> Running<'a> {
                         .settle
                         .due(now, &self.waits)
                         .map(|due| due.saturating_duration_since(now));
-                    hold.into_iter().chain(echo).chain(settled).min()
+                    let opener = self.opener.look(&mut self.master, now);
+                    (hold.into_iter().chain(echo).chain(settled))
+                        .chain(opener)
+                        .min()
                 }
             };
             let writable = !self.replies.is_empty() || !self.input.is_empty();
@@ -411,6 +416,7 @@ impl<'a> Running<'a> {
             }
             Request::HangUp => {
                 let _ = self.master.hang_up();
+                self.opener.comes_no_more();
             }
             Request::Foreground(tell) => tell(self.master.foreground_group().ok().flatten()),
             Request::Handoff(request) => return self.serve_handoff(request),
@@ -548,52 +554,10 @@ impl<'a> Running<'a> {
             && (self.master.foreground_group().ok().flatten()).is_some_and(|group| group != child);
         self.changed |= self.job.seen != self.job.said;
     }
-
-    /// Ends the child if a debugger was still to have it: nobody else would. Its number stays its own until the hold is let
-    /// go.
-    fn ends_held(&mut self) {
-        if self.halts
-            && !self.channels.shared.hold.is_let_go()
-            && let Some(child) = &mut self.child
-        {
-            let _ = child.kill();
-            self.channels.shared.hold.wait(HELD_MAX);
-        }
-    }
-
-    /// The child's exit status, if it exits within `REAP_FOR`. One that outlives its
-    /// terminal is left to a thread of its own, so that no zombie stays.
-    fn reap(&mut self) -> Option<ExitStatus> {
-        let mut child = self.child.take()?;
-        if self.halts {
-            self.channels.shared.hold.wait(HELD_MAX);
-        }
-        // Before the reap, after which the id may be another process's.
-        self.channels.shared.pid.store(0, Ordering::Release);
-        let since = Instant::now();
-        while since.elapsed() < REAP_FOR {
-            match child.try_wait() {
-                Ok(Some(status)) => return Some(status),
-                Ok(None) => std::thread::sleep(REAP_EVERY),
-                Err(_) => return None,
-            }
-        }
-        reap_later(child);
-        None
-    }
 }
 
 impl Drop for Running<'_> {
     fn drop(&mut self) {
         let _ = self.reap();
-    }
-}
-
-fn reap_later(mut child: Child) {
-    let spawned = std::thread::Builder::new()
-        .name("oso-terminal-reaper".into())
-        .spawn(move || child.wait());
-    if spawned.is_err() {
-        log::warn!("a terminal's child could not be reaped");
     }
 }

@@ -67,6 +67,11 @@ pub fn open(size: Size) -> io::Result<(Master, Slave)> {
 }
 
 impl Slave {
+    /// Its name, by which another program of the person's can open the same end (ADR 0371).
+    pub fn path(&self) -> std::path::PathBuf {
+        self.0.path()
+    }
+
     /// The same end, whose child is left halted before its first instruction, for a debugger that attaches to it
     /// (ADR 0371). Who starts it has to set it going or end it: it does neither by itself. macOS alone has this.
     ///

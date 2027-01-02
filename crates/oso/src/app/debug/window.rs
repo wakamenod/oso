@@ -32,7 +32,7 @@ mod wanted;
 /// How long a program runs, or the values are asked for, before the window says so.
 pub(super) const STEP: Duration = Duration::from_millis(300);
 /// How long an expression is worked out before the window says how to end the program.
-const SLOW: Duration = Duration::from_secs(5);
+pub(super) const SLOW: Duration = Duration::from_secs(5);
 
 /// The window of the programs of one root.
 pub(super) struct Calls {
@@ -422,10 +422,7 @@ impl App {
 
     /// Shows the output, in the place of the window of its calls if that shows.
     pub(super) fn show_debugged_output(&mut self, output: BufferId) {
-        let root = self.debug_root(output);
-        let calls = self.calls_of(&root).map(|calls| calls.buffer);
-        let window = calls.and_then(|calls| showing(&self.editor, calls).first().copied());
-        if window.is_some_and(|window| self.editor.turn_debug_window(window, output)) {
+        if self.turns_calls_to(output) {
             return;
         }
         // The window of the code stays the code's, also if it showed this terminal before.
@@ -433,6 +430,31 @@ impl App {
         if !terminal || (self.editor.display_buffer_beside(output, shows_output)).is_err() {
             self.show_output(output);
         }
+    }
+
+    /// Shows the output with why the debugger of the program in `terminal` failed, and never in the window of the code: if the
+    /// person is in the terminal, the other window is most likely the code's, so it goes there.
+    pub(super) fn show_failed_debugger(&mut self, output: BufferId, terminal: BufferId) {
+        if self.turns_calls_to(output) {
+            return;
+        }
+        if self.editor.tiled().0.buffer() == terminal {
+            self.editor.show(output);
+        } else if self
+            .editor
+            .display_buffer_beside(output, shows_output)
+            .is_err()
+        {
+            self.show_output(output);
+        }
+    }
+
+    /// Whether the window of the calls of `output`'s root shows, which now shows `output`.
+    fn turns_calls_to(&mut self, output: BufferId) -> bool {
+        let root = self.debug_root(output);
+        let calls = self.calls_of(&root).map(|calls| calls.buffer);
+        let window = calls.and_then(|calls| showing(&self.editor, calls).first().copied());
+        window.is_some_and(|window| self.editor.turn_debug_window(window, output))
     }
 }
 

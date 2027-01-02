@@ -372,6 +372,7 @@ pub struct oso_dap::ask::Launch(_, _)
 impl oso_dap::ask::Launch
 pub fn oso_dap::ask::Launch::debugpy((&std::path::Path, &[alloc::string::String]), oso_dap::ask::PythonTarget<'_>, &[alloc::string::String], &std::path::Path) -> core::result::Result<Self, oso_dap::ask::NoSuchName>
 pub fn oso_dap::ask::Launch::delve(&std::path::Path, &[alloc::string::String], &std::path::Path) -> core::result::Result<Self, oso_dap::ask::NoSuchName>
+pub fn oso_dap::ask::Launch::in_terminal(self, &std::path::Path) -> core::result::Result<Self, oso_dap::ask::NoSuchName>
 pub fn oso_dap::ask::Launch::lldb(&std::path::Path, &[alloc::string::String], &std::path::Path) -> core::result::Result<Self, oso_dap::ask::NoSuchName>
 pub fn oso_dap::ask::Launch::with_objc_items(self, &std::path::Path) -> core::result::Result<Self, oso_dap::ask::NoSuchName>
 pub fn oso_dap::ask::Launch::with_real_types(self) -> Self
@@ -581,11 +582,12 @@ pub struct oso_dap::session::Found
 pub oso_dap::session::Found::adapter: oso_platform::process::executable::Executable
 pub oso_dap::session::Found::after: core::option::Option<alloc::boxed::Box<(dyn core::ops::function::FnOnce() + core::marker::Send)>>
 pub oso_dap::session::Found::args: alloc::vec::Vec<std::ffi::os_str::OsString>
+pub oso_dap::session::Found::begun: core::option::Option<alloc::boxed::Box<(dyn core::ops::function::FnOnce() + core::marker::Send)>>
 pub oso_dap::session::Found::cwd: std::path::PathBuf
 pub oso_dap::session::Found::inherit: alloc::vec::Vec<alloc::string::String>
 pub oso_dap::session::Found::launch: oso_dap::ask::Launch
 pub oso_dap::session::Found::root: std::path::PathBuf
-pub oso_dap::session::Found::set: alloc::vec::Vec<(&'static str, &'static str)>
+pub oso_dap::session::Found::set: alloc::vec::Vec<(&'static str, std::ffi::os_str::OsString)>
 pub oso_dap::session::Found::speaks: oso_dap::session::Speaks
 pub oso_dap::session::Found::starts: core::option::Option<oso_dap::session::Starts>
 pub struct oso_dap::session::Halted

@@ -491,6 +491,7 @@ impl core::marker::StructuralPartialEq for oso_platform::process::pty::Size
 pub struct oso_platform::process::pty::Slave(_)
 impl oso_platform::process::pty::Slave
 pub fn oso_platform::process::pty::Slave::halting(self) -> std::io::error::Result<oso_platform::process::pty::Slave>
+pub fn oso_platform::process::pty::Slave::path(&self) -> std::path::PathBuf
 impl core::fmt::Debug for oso_platform::process::pty::Slave
 pub fn oso_platform::process::pty::Slave::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct oso_platform::process::pty::Waker(_)

@@ -13,6 +13,7 @@ mod halted;
 mod handoff;
 mod input;
 mod last_words;
+mod opened;
 mod settle;
 mod untold;
 

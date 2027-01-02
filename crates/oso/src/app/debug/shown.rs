@@ -19,8 +19,8 @@ use oso_dap::answer;
 use oso_dap::ask::{Expression, FileBreakpoints};
 use oso_dap::session::State;
 
-use super::sessions::Live;
-use super::window::Calls;
+use super::sessions::{Live, still_starts};
+use super::window::{Calls, SLOW};
 use crate::app::App;
 use crate::app::runs::clock::next_second;
 
@@ -296,6 +296,13 @@ impl App {
         if self.held_sizes_due().is_some() {
             self.size_terminals();
         }
+        let slow =
+            (self.debugger.live.iter_mut()).find(|live| slow_at(live).is_some_and(|at| now >= at));
+        if let Some(live) = slow {
+            live.said_slow = true;
+            let said = still_starts(live.name());
+            self.editor.echo_withheld_text(said);
+        }
         let programs = (self.debugger.live.iter())
             .map(|live| Debugged {
                 root: live.root().to_owned(),
@@ -326,8 +333,14 @@ impl App {
             .map(|live| next_second(live.started, now))
             .chain(asked)
             .chain(self.held_sizes_due())
+            .chain(self.debugger.live.iter().filter_map(slow_at))
             .min()
     }
+}
+
+/// When it is to be said that the start of `live` takes long, unless it was, or the program has begun.
+fn slow_at(live: &Live) -> Option<Instant> {
+    (matches!(live.state(), State::Starting) && !live.said_slow).then(|| live.started + SLOW)
 }
 
 #[cfg(test)]

@@ -10,8 +10,10 @@
 mod foreground;
 mod halted;
 mod handoff;
+mod opened;
 pub use halted::HeldNumber;
 pub use handoff::{Adopt, Encoding, Exported, NotExported};
+pub use opened::Screen;
 #[cfg(unix)]
 mod thread;
 

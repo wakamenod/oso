@@ -443,6 +443,15 @@ pub fn oso_term::Row::default() -> oso_term::Row
 impl core::fmt::Debug for oso_term::Row
 pub fn oso_term::Row::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_term::Row
+pub struct oso_term::Screen
+pub oso_term::Screen::palette: oso_term::Palette
+pub oso_term::Screen::scrollback: usize
+pub oso_term::Screen::size: oso_platform::process::pty::Size
+impl core::clone::Clone for oso_term::Screen
+pub fn oso_term::Screen::clone(&self) -> oso_term::Screen
+impl core::fmt::Debug for oso_term::Screen
+pub fn oso_term::Screen::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_term::Screen
 pub struct oso_term::ScreenCell
 pub oso_term::ScreenCell::column: u16
 pub oso_term::ScreenCell::row: usize
@@ -523,6 +532,8 @@ pub fn oso_term::Terminal::set_palette(&self, oso_term::Palette)
 pub fn oso_term::Terminal::start(oso_term::Start, alloc::boxed::Box<(dyn core::ops::function::Fn() + core::marker::Send)>) -> std::io::error::Result<oso_term::Terminal>
 pub fn oso_term::Terminal::take_snapshot(&self) -> core::option::Option<oso_term::Snapshot>
 pub fn oso_term::Terminal::wait_started(&self, core::time::Duration) -> core::option::Option<u32>
+impl oso_term::Terminal
+pub fn oso_term::Terminal::open(oso_term::Screen, alloc::boxed::Box<(dyn core::ops::function::Fn() + core::marker::Send)>) -> std::io::error::Result<(oso_term::Terminal, std::path::PathBuf)>
 impl oso_term::Terminal
 pub fn oso_term::Terminal::start_halted(oso_term::Start, alloc::boxed::Box<(dyn core::ops::function::Fn() + core::marker::Send)>) -> std::io::error::Result<(oso_term::Terminal, oso_term::HeldNumber)>
 impl core::fmt::Debug for oso_term::Terminal

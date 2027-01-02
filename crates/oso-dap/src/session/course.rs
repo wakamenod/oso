@@ -50,6 +50,8 @@ pub(super) enum Do {
     Tell(News),
     /// Note which processes are the adapter's.
     Look,
+    /// The adapter says that the program runs.
+    Begun,
     /// Close the adapter's input and end it: nothing more is asked of it.
     Close,
 }
@@ -538,7 +540,7 @@ impl Course {
                 }
             }
             // The number is the adapter's word: what is its is looked up, and proven.
-            Event::Process { pid: _ } => self.todo.push(Do::Look),
+            Event::Process { pid: _ } => self.todo.extend([Do::Begun, Do::Look]),
             Event::Breakpoint(placed) => self.tell(News::Moved(placed)),
             Event::Capabilities(able) => self.able.take(&able),
             Event::Other => {}

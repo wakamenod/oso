@@ -39,6 +39,12 @@ pub(super) fn wake_pair() -> io::Result<(Waker, Wakeup)> {
     Err(unsupported())
 }
 
+impl Slave {
+    pub(super) fn path(&self) -> std::path::PathBuf {
+        match self.0 {}
+    }
+}
+
 impl Master {
     pub(super) fn keep(&mut self, _slave: Slave) {
         match self.0 {}
