@@ -440,6 +440,7 @@ impl<R: Reader> Kept for Table<R> {
 
     fn read(&mut self, text: &Rope, deadline: Instant) -> Option<Vec<Range<usize>>> {
         let mut buffer = String::new();
+        let mut stepped = false;
         loop {
             let mut pass = match self.pass.take() {
                 Some(pass) => pass,
@@ -455,7 +456,8 @@ impl<R: Reader> Kept for Table<R> {
                 if pass.next.at >= text.len() || self.stands(&pass) {
                     break;
                 }
-                if Instant::now() >= deadline {
+                // A stride at least, however late the call starts.
+                if std::mem::replace(&mut stepped, true) && Instant::now() >= deadline {
                     self.pass = Some(pass);
                     return None;
                 }

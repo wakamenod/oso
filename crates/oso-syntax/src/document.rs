@@ -306,6 +306,7 @@ impl Document {
     pub fn parse(&mut self, slice: Duration, clock: fn() -> Option<Duration>) -> Parsed {
         // A slice past the first parse's limit gains nothing, and an `Instant` cannot overflow.
         let deadline = Instant::now() + slice.min(self.limits.0);
+        let mut stepped = false;
         loop {
             if let Some(failure) = self.failed {
                 return Parsed::Failed(failure);
@@ -337,7 +338,9 @@ impl Document {
                 self.lines_checked = true;
             }
             let watch = Stopwatch::start(clock);
-            if watch.started() >= deadline {
+            // Each call takes one step at least, however late it starts: as far as tree-sitter's first look at the
+            // deadline, or a stride of lines.
+            if std::mem::replace(&mut stepped, true) && watch.started() >= deadline {
                 return Parsed::Paused;
             }
             let parsed = if self.language == Language::Org {
@@ -541,6 +544,7 @@ mod org;
 mod parts;
 mod perl;
 mod php;
+mod prepare;
 mod scss;
 mod shell;
 mod slow;
@@ -609,6 +613,8 @@ mod properties;
 mod python_tests;
 #[cfg(test)]
 mod ruby_tests;
+#[cfg(test)]
+mod step_tests;
 #[cfg(test)]
 mod swift_tests;
 #[cfg(test)]

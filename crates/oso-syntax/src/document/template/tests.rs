@@ -151,10 +151,12 @@ fn a_tag_typed_and_taken_away_repaints_the_whole_string() {
                 };
                 text = apply(&text, &[(splice, new.to_owned())]);
                 document.edit(&[splice], &text);
-                // In slices, each of which paints a piece at least.
-                while document.highlight(&mut queries, &[], Duration::from_micros(1), wall)
-                    != Highlighted::Done
-                {}
+                // In slices, each of which takes one step at least.
+                let mut done = Highlighted::Paused;
+                while done == Highlighted::Paused {
+                    done = document.highlight(&mut queries, &[], Duration::from_micros(1), wall);
+                }
+                assert_eq!(done, Highlighted::Done, "{language:?} {before:?} {tag:?}");
                 let fresh = highlighted(language, &text.to_string());
                 let case = format!("{language:?} {before:?} {tag:?} {new:?}");
                 assert_eq!(found_in(&document), found_in(&fresh), "{case}");

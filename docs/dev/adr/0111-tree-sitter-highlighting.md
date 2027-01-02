@@ -7,7 +7,8 @@
   12 MiB, see "Amendment (2026-12-18)"), 2026-12-24 (a query's longest call, see "Amendment
   (2026-12-24)"), 2026-12-25 (two readings of a text, see "Amendment (2026-12-25)"), 2026-12-26
   (definitions directly in the file, see "Amendment (2026-12-26)"), 2026-12-26 (a slow block of code,
-  see "Amendment (2026-12-26)") and 2026-12-29 (a paused parse, see "Amendment (2026-12-29)")
+  see "Amendment (2026-12-26)"), 2026-12-29 (a paused parse, see "Amendment (2026-12-29)") and 2027-01-02
+  (each call takes a step, see "Amendment (2027-01-02)")
 - Date: 2026-11-12
 
 ## Context
@@ -1174,3 +1175,9 @@ copy of tree-sitter has one more change for it.
   after an edit and 1,832 after a change of ranges.
 - **What does not change:** a parse after an edit may still differ from a fresh one where the text
   holds an error, as tree-sitter promises no more.
+
+## Amendment (2027-01-02): each call takes a step
+
+**Each call to a document takes one step at least, however late it starts** (the author, 2027-01-02): it compiles a query, parses as far as the parser's first
+look at the clock, reads a stride of lines, or paints one piece, which a slice shorter than 10 ms gives 10 ms. Before, a slice could be over before its first step,
+and a test with very short slices could run without end on a slow machine. The worker's slices, the limits and what counts as too slow are as they were.
