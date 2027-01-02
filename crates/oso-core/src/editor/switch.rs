@@ -138,6 +138,8 @@ impl Editor {
         self.note_secret_shown();
         // The docks of a host it left, or now shows, go where that host is shown (ADR 0170).
         self.docks_follow(before, buffer);
+        // A file opened at a line behind another goes there as it is first shown (ADR 0394).
+        self.go_to_opened_place(buffer);
     }
 
     /// Where the window at `index` comes into `buffer` when it keeps no place of its own there:

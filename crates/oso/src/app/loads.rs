@@ -24,9 +24,12 @@ pub(super) struct Load {
     /// What EditorConfig gave its file, until the buffer is shown with the tab width the
     /// display map was built with (ADR 0115).
     editorconfig: Option<loader::EditorConfigFound>,
+    /// One of several files the command line named, which opened behind the first (ADR 0394).
+    behind: bool,
 }
 
 pub(super) mod opened;
+mod started;
 
 impl Load {
     fn new(handle: LoadHandle, started: Instant) -> Self {
@@ -35,22 +38,12 @@ impl Load {
             started,
             first_screen: None,
             editorconfig: None,
+            behind: false,
         }
     }
 }
 
 impl App {
-    /// Visits `path` in the selected window: a buffer named after the file
-    /// shows at once, read-only, and fills in as a background thread loads
-    /// it. Nothing in the file is run (security.md, T1).
-    pub fn open(&mut self, path: PathBuf) {
-        if let Some(buffer) = self.visit(path, loader::UNASKED) {
-            self.editor.show(buffer);
-            self.await_recent(buffer, false);
-        }
-        self.request_redraw();
-    }
-
     /// Adds a buffer for `path` and starts loading it, if it holds at most `limit` bytes
     /// ([`loader::spawn`]). `None` if the loading thread cannot start.
     pub(super) fn visit(&mut self, path: PathBuf, limit: u64) -> Option<BufferId> {
@@ -350,7 +343,9 @@ impl App {
         // A server's edit opened it: it says why itself, and lists no directory.
         let listed = if self.agent_load_failed(id, e) || self.opened_unshown(id) {
             None
-        } else if let (LoadError::Directory, Some(directory)) = (e, path) {
+        } else if let (LoadError::Directory, Some(directory)) = (e, path)
+            && !self.opened_behind(id)
+        {
             Some(directory)
         } else {
             let name = self.editor.buffer(id).map_or("", Buffer::name);
@@ -455,7 +450,12 @@ impl App {
             name(&self.editor, id),
             name(&self.editor, other)
         );
-        self.editor.show(other);
+        // One that opened behind another file leaves that one's window alone (ADR 0394).
+        let shows = !self.loads[index].behind || shown_in_a_window(&self.editor, id);
+        self.editor.named_as_one(id, other);
+        if shows {
+            self.editor.show(other);
+        }
         self.editor.kill_buffer(id);
         self.editor.message(message);
         self.loads.swap_remove(index);

@@ -240,7 +240,8 @@ which kind you run and its SHA-256.
 ## Run
 
 ```sh
-oso            # or: oso FILE
+oso                     # or: oso FILE...
+oso src/main.rs:120:8   # opens it at line 120, character 8
 ```
 
 Start it from a shell, or on macOS from the Dock, Spotlight or Finder, or with `open -a oso`.
@@ -249,6 +250,18 @@ Keep in Dock. Starting the app while
 it runs brings the running oso to the front. The app opens no file: open files with
 `oso FILE` from a shell, or from inside oso. `oso --no-config` starts without your
 configuration file.
+
+- **Which oso:** `oso --version` prints `oso 0.1.0 (dist-3)`, or `(self-built)` or `(development)` for one that is no dist,
+  then the program's file. An oso does not know the commit it was built from. `M-x oso-version` adds the browser's version.
+
+- **Several files:** `oso a.rs b.rs` shows the first, and `C-x b` has the others, up to 64. A directory among them opens
+  only as the first. A file named twice, also through a link, opens once, at the first place. The echo area shows only the
+  last of several that could not be opened, and `C-h e` has them all.
+- **At a line:** `oso FILE:120` and `oso FILE:120:8`, as compilers and searches print it. `oso +120 FILE` and
+  `oso +120:8 FILE` do the same, as many programs write it. A file whose name really ends in `:120` opens
+  as itself. If there is no such file with or without the `:120`, a new file of the whole name opens.
+- **Each `oso FILE` starts an oso of its own,** also in a terminal of an oso that runs. Opening the file in the
+  running one is not built yet.
 
 ### Your shell's environment in the app
 
