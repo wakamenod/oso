@@ -287,7 +287,8 @@ fn typewhisper_that_dies_or_fails_or_forgets_ends_the_dictation() {
         assert_eq!(event(&events), Event::Recording);
         handle.stop();
         let mut seen = event(&events);
-        if seen == Event::Waiting(Stopped::Asked) {
+        // By the stop, or by a look that came before it and saw the failure.
+        if matches!(seen, Event::Waiting(Stopped::Asked | Stopped::Elsewhere)) {
             seen = event(&events);
         }
         assert_eq!(seen, Event::Failed(said.to_owned()));

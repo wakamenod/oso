@@ -4,8 +4,8 @@
 //!
 //! Must not depend on: the editor; it calls a document directly.
 //!
-//! Run it in a release build, with files that are joined and cut to `oso_syntax::MAX_BYTES` at
-//! a line: `cargo run --release -p oso-syntax --example syntax_perf -- rust FILE...`.
+//! Run it in a release build, with files that are joined and cut at a line to the largest text oso
+//! highlights, less the key typed later: `cargo run --release -p oso-syntax --example syntax_perf -- rust FILE...`.
 //! `fenced` makes Markdown of Rust files, every 40 lines in a fence of `rust` between two
 //! paragraphs.
 
@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 
 use oso_core::buffer::Mode;
 use oso_core::rope::Rope;
-use oso_core::syntax::Splice;
+use oso_core::syntax::{MAX_MARKDOWN_BYTES, Splice};
 use oso_syntax::{Document, Highlighted, Language, MAX_BYTES, Parsed, Queries};
 
 const LONG: Duration = Duration::from_secs(60);
@@ -33,9 +33,14 @@ fn main() {
              FILE..."
         );
     };
+    // Less one byte, for the key.
+    let most = match language {
+        Language::Markdown => MAX_MARKDOWN_BYTES,
+        _ => MAX_BYTES,
+    } - 1;
     let mut text = String::new();
     let files: Vec<String> = args.collect();
-    while text.len() < MAX_BYTES && !files.is_empty() {
+    while text.len() < most && !files.is_empty() {
         for file in &files {
             match std::fs::read_to_string(file) {
                 Ok(read) if fenced => text.push_str(&in_fences(&read)),
@@ -45,7 +50,7 @@ fn main() {
         }
     }
     text.truncate(
-        text[..MAX_BYTES.min(text.len())]
+        text[..text.floor_char_boundary(most)]
             .rfind('\n')
             .map_or(0, |at| at + 1),
     );
@@ -62,12 +67,12 @@ fn main() {
     let mut document = Document::new(language, Rope::from(text.as_str()));
     // A clock that reads none: the limits count the wall clock's time, which this example
     // measures, and which is never less than the thread's CPU time the app counts (ADR 0172).
-    assert_eq!(document.parse(LONG, || None), Parsed::Done);
+    match document.parse(LONG, || None) {
+        Parsed::Failed(failure) => ended(Highlighted::Failed(failure)),
+        parsed => assert_eq!(parsed, Parsed::Done),
+    }
     let parsed = start.elapsed();
-    assert_eq!(
-        document.highlight(&mut queries, &[], LONG, || None),
-        Highlighted::Done
-    );
+    ended(document.highlight(&mut queries, &[], LONG, || None));
     let first = start.elapsed();
     let runs = document.highlights().runs(0..text.len()).count();
     println!(
@@ -85,7 +90,7 @@ fn main() {
         longest = longest.max(start.elapsed());
         slices += 1;
         if done != Highlighted::Paused {
-            assert_eq!(done, Highlighted::Done);
+            ended(done);
             break;
         }
     }
@@ -101,6 +106,16 @@ fn main() {
     println!(
         "after one key: {took:.2?}; in slices of {SLICE:?}: {slices}, the longest {longest:.1?}"
     );
+}
+
+/// Ends the run, saying why, if highlighting stopped for good. A text near the largest one takes most of the time it may
+/// take, and here the wall clock counts, so that a busy machine alone can be too slow.
+fn ended(done: Highlighted) {
+    if let Highlighted::Failed(failure) = done {
+        println!("stopped: {failure:?}. The wall clock counts here: run it on a quiet machine");
+        std::process::exit(1);
+    }
+    assert_eq!(done, Highlighted::Done);
 }
 
 /// The lines a window of 60 rows shows from `at`.
@@ -136,7 +151,7 @@ fn first_screen(language: Language, text: &str, at: usize) {
             first = Some((start.elapsed(), slices, runs));
         }
         if done != Highlighted::Paused {
-            assert_eq!(done, Highlighted::Done);
+            ended(done);
             break;
         }
     }
@@ -188,7 +203,7 @@ fn after_one_key(
         longest = longest.max(begun.elapsed());
         slices += 1;
         if done != Highlighted::Paused {
-            assert_eq!(done, Highlighted::Done);
+            ended(done);
             break;
         }
     }

@@ -595,6 +595,7 @@ mod tests {
     use std::os::unix::net::{UnixListener, UnixStream};
     use std::path::{Path, PathBuf};
     use std::sync::atomic::{AtomicU32, Ordering};
+    use std::time::{Duration, Instant};
 
     /// A fresh scratch directory for one test, removed when dropped.
     struct Scratch(PathBuf);
@@ -624,6 +625,18 @@ mod tests {
 
     fn mode(path: &Path) -> u32 {
         fs::symlink_metadata(path).unwrap().mode() & 0o7777
+    }
+
+    /// A socket at `path` whose listener is gone, which refuses connections. Closed here, it may still take them for a
+    /// moment: a process that another test starts holds a copy of every descriptor until its program runs.
+    fn left_behind(path: impl AsRef<Path>) {
+        let path = path.as_ref();
+        drop(UnixListener::bind(path).unwrap());
+        let until = Instant::now() + Duration::from_secs(10);
+        while UnixStream::connect(path).is_ok() {
+            assert!(Instant::now() < until, "{} still listens", path.display());
+            std::thread::yield_now();
+        }
     }
 
     #[test]
@@ -855,7 +868,7 @@ mod tests {
         let scratch = Scratch::new();
         let dir = ControlDir::at(scratch.join("c")).unwrap();
         // A socket whose listener is gone refuses connections.
-        drop(UnixListener::bind(dir.path().join("7.sock")).unwrap());
+        left_behind(dir.path().join("7.sock"));
         fs::write(dir.path().join("7-screenshot-1.png"), b"").unwrap();
         // Files of an instance with no socket at all.
         fs::write(dir.path().join("8-screenshot-1.png"), b"").unwrap();
@@ -926,7 +939,7 @@ mod tests {
         assert!(dev.socket_path().exists());
         assert!(shot.exists());
         // Listening again replaces a socket left behind, and leaves the rest.
-        drop(UnixListener::bind(agent.socket_path()).unwrap());
+        left_behind(agent.socket_path());
         let again = dir.listen(Socket::Agent).unwrap();
         assert!(again.socket_path().exists());
         assert!(dev.socket_path().exists());
@@ -991,7 +1004,7 @@ mod tests {
         );
         assert_eq!(err(Socket::Dev, GONE), ErrorKind::InvalidInput);
         let path = dir.path().join(Socket::Session.file_name(GONE));
-        drop(UnixListener::bind(&path).unwrap());
+        left_behind(&path);
         let listener = dir.listen_for_gone(Socket::Session, GONE).unwrap();
         assert_eq!(listener.socket_path(), path);
         assert_eq!(mode(&path), 0o600);
@@ -1027,7 +1040,7 @@ mod tests {
         // A release instance with the channel on has only its agent socket.
         let live = UnixListener::bind(dir.path().join("9-agent.sock")).unwrap();
         fs::write(dir.path().join("9-notes"), b"").unwrap();
-        drop(UnixListener::bind(dir.path().join("7-agent.sock")).unwrap());
+        left_behind(dir.path().join("7-agent.sock"));
         dir.remove_stale();
         let mut names = dir.file_names().unwrap();
         names.sort();
@@ -1042,7 +1055,7 @@ mod tests {
         let scratch = Scratch::new();
         let dir = ControlDir::at(scratch.join("c")).unwrap();
         let _live = UnixListener::bind(dir.path().join("12-host.sock")).unwrap();
-        drop(UnixListener::bind(dir.path().join("9-host.sock")).unwrap());
+        left_behind(dir.path().join("9-host.sock"));
         let _agent = UnixListener::bind(dir.path().join("10-agent.sock")).unwrap();
         fs::write(dir.path().join("11-host.png"), b"").unwrap();
         assert_eq!(dir.pids(Socket::Host).unwrap(), [9, 12]);
@@ -1056,7 +1069,7 @@ mod tests {
         let scratch = Scratch::new();
         let dir = ControlDir::at(scratch.join("c")).unwrap();
         let live = UnixListener::bind(dir.path().join("9-ran.sock")).unwrap();
-        drop(UnixListener::bind(dir.path().join("7-ran.sock")).unwrap());
+        left_behind(dir.path().join("7-ran.sock"));
         dir.remove_stale();
         assert_eq!(dir.file_names().unwrap(), ["9-ran.sock"]);
         drop(live);
@@ -1069,7 +1082,7 @@ mod tests {
         let scratch = Scratch::new();
         let dir = ControlDir::at(scratch.join("c")).unwrap();
         let running = UnixListener::bind(dir.path().join("9-host.sock")).unwrap();
-        drop(UnixListener::bind(dir.path().join("7-host.sock")).unwrap());
+        left_behind(dir.path().join("7-host.sock"));
         dir.remove_stale();
         assert_eq!(dir.file_names().unwrap(), ["9-host.sock"]);
         drop(running);

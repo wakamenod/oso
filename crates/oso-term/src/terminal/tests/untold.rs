@@ -8,7 +8,8 @@ use super::*;
 /// until it is told.
 #[test]
 fn a_size_can_be_drawn_at_before_the_program_is_told_of_it() {
-    let script = "trap 'echo told' WINCH; echo ready; while read line; do stty size; \
+    // Some shells' `read` fails as the signal interrupts it: then it reads again, once.
+    let script = "trap 'echo told' WINCH; echo ready; while read line || read line; do stty size; \
          echo 0123456789012345678901234567890123456789; done";
     let mut seen = Seen::start(sh(script));
     let row = |seen: &Seen, wanted: &str| seen.screen.iter().any(|row| row.trim_end() == wanted);
