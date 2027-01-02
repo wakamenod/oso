@@ -67,6 +67,10 @@ impl App {
             let said = format!("Session {name} resumes once oso has looked for its host");
             return self.editor.message(said);
         }
+        // Not for a move into a space, which goes on with what is known.
+        if by_claim && self.asks_host_again(key) {
+            return;
+        }
         let how = How {
             by_claim,
             ..How::default()

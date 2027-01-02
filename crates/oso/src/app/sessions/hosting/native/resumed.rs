@@ -96,7 +96,11 @@ pub(in crate::app::sessions::hosting) fn runs_elsewhere(pid: Option<u32>) -> Str
 
 /// How each reason that is too long for a row of `*Spaces*`, which a recap's length cuts, is
 /// said there, by how the reason starts.
-const SHORT: [(&str, &str); 8] = [
+const SHORT: [(&str, &str); 9] = [
+    (
+        "oso does not know its conversation",
+        "its conversation is not known; session-resume asks again",
+    ),
     (
         "its repository is not trusted now",
         "repository not trusted; trust-project, then session-resume",
@@ -314,6 +318,7 @@ impl super::NativeSessions {
 
 #[cfg(test)]
 mod tests {
+    use super::super::opencode::UNKNOWN;
     use super::super::resume::not_trusted;
     use super::{
         CHANNEL_TIME, Duration, Instant, ResumeFor, Resuming, SessionKey, left_stopped, list_row,
@@ -389,6 +394,7 @@ mod tests {
             (not_trusted(long, NotTrusted::NoRecord), "is not read"),
             (runs_elsewhere(Some(4_294_967)), "as process 4294967"),
             (runs_elsewhere(None), "may run already elsewhere"),
+            (UNKNOWN.to_owned(), "session-resume asks again"),
             (
                 "The session's directory is not there any more".to_owned(),
                 "not there any more",

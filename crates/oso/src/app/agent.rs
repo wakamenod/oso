@@ -117,6 +117,8 @@ pub(super) struct Agent {
     typed: questions::Typed,
     /// The files the channel is opening.
     opening: Vec<open::Opening>,
+    /// What the echo area says again once the channel is on.
+    said: Option<String>,
     /// How many files each connection has opened.
     opened: HashMap<Connection, usize>,
     /// The text each connection has given this minute: since when, and how many bytes.
@@ -152,6 +154,14 @@ impl App {
         }
         self.start_agent_channel();
         self.agent.started_for_a_session = self.agent.starting;
+    }
+
+    /// Says `said`, and again once the agent channel has said that it is on, if it comes on now: that would take its
+    /// place in the echo area at once.
+    #[cfg(unix)]
+    pub(super) fn say_over_channel(&mut self, said: String) {
+        self.editor.message(said.clone());
+        self.agent.said = self.agent.starting.then_some(said);
     }
 
     /// Turns the agent channel off again after a session's start was refused, if a session's

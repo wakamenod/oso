@@ -690,6 +690,8 @@ mod opencode;
 #[cfg(target_os = "macos")]
 mod opencode_agent_resume;
 #[cfg(target_os = "macos")]
+mod opencode_asked;
+#[cfg(target_os = "macos")]
 mod opencode_earlier;
 #[cfg(target_os = "macos")]
 mod opencode_hosted;

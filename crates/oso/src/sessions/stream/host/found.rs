@@ -84,6 +84,10 @@ pub enum Looked {
     Ended {
         session: String,
         end: End,
+        /// The conversation its host's log names, of one on opencode.
+        conversation: Option<String>,
+        /// Whether its host's log shows that opencode never opened one.
+        never_opened: bool,
     },
     /// Its opencode cannot go on with this oso, and was told to end: the session resumes once it has gone
     /// (ADR 0341, step 7.4).
@@ -466,6 +470,8 @@ fn taken(attached: Attached, sessions: &HashSet<String>) -> Result<Looked, Taken
             return Ok(Looked::Ended {
                 session: hello.session,
                 end,
+                conversation: replay.conversation,
+                never_opened: replay.never_opened,
             });
         }
     };

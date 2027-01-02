@@ -6098,7 +6098,6 @@ pub fn oso_core::editor::Editor::await_rows(&mut self, oso_core::minibuffer::Pro
 pub fn oso_core::editor::Editor::front_space_label(&self) -> &str
 pub fn oso_core::editor::Editor::give_rows(&mut self, oso_core::minibuffer::PromptId, alloc::sync::Arc<[oso_core::complete::Candidate]>, bool)
 pub fn oso_core::editor::Editor::listed_candidates(&self, &str) -> alloc::sync::Arc<[oso_core::complete::Candidate]>
-pub fn oso_core::editor::Editor::request_session(&mut self, oso_core::editor::SessionRequest)
 pub fn oso_core::editor::Editor::rows_awaited(&self) -> bool
 pub fn oso_core::editor::Editor::session_marks(&self) -> oso_core::editor::SessionMarks
 pub fn oso_core::editor::Editor::set_front_space(&mut self, &str)
@@ -6106,7 +6105,6 @@ pub fn oso_core::editor::Editor::set_listed(&mut self, &'static str, alloc::sync
 pub fn oso_core::editor::Editor::set_session_marks(&mut self, oso_core::editor::SessionMarks)
 pub fn oso_core::editor::Editor::set_spaces_on(&mut self, bool)
 pub fn oso_core::editor::Editor::spaces_on(&self) -> bool
-pub fn oso_core::editor::Editor::take_session_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::SessionRequest>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::back_to_indentation(&mut self) -> bool
 pub fn oso_core::editor::Editor::delete_indentation(&mut self, bool) -> core::result::Result<(), oso_core::editor::IndentError>
@@ -7012,6 +7010,11 @@ pub fn oso_core::editor::Editor::view_note(&self, oso_core::window::WindowId) ->
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::request_jejeje(&mut self, oso_core::editor::JejejeRequest)
 pub fn oso_core::editor::Editor::take_jejeje_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::JejejeRequest>
+impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::request_session(&mut self, oso_core::editor::SessionRequest)
+pub fn oso_core::editor::Editor::resume_asks(&self) -> bool
+pub fn oso_core::editor::Editor::set_resume_asks(&mut self, bool)
+pub fn oso_core::editor::Editor::take_session_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::SessionRequest>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::request_tangle(&mut self, oso_core::editor::TangleRequest)
 pub fn oso_core::editor::Editor::take_tangle_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::TangleRequest>

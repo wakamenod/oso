@@ -70,6 +70,15 @@ pub(in crate::app) struct Attaching {
     /// The opencodes that were told to end (ADR 0341, step 7.4): nothing else may work in the conversation of
     /// one that still runs.
     ending: HashMap<SessionKey, Carried>,
+    /// The sessions on opencode whose conversation the record did not name as it was read, which their hosts may
+    /// know.
+    #[cfg(unix)]
+    unnamed: HashSet<SessionKey>,
+    /// The host's answer that a `session-resume` waits for, and how many were asked for.
+    #[cfg(unix)]
+    asking: Option<asking::Asking>,
+    #[cfg(unix)]
+    asks: u64,
     /// The readings of what those on opencode said before their logs (ADR 0341).
     #[cfg(unix)]
     pub(super) readings: super::opencode::earlier::Readings,
@@ -379,10 +388,24 @@ impl App {
     pub(in crate::app) fn attach_hosts_left(&mut self) {}
 
     pub(in crate::app) fn leave_hosts(&mut self) {}
+
+    pub(in crate::app::sessions::hosting) fn asks_host_again(&mut self, _: SessionKey) -> bool {
+        false
+    }
+
+    pub(super) fn conversation_unknown(&self, _: &crate::sessions::hosted::Hosted) -> bool {
+        false
+    }
+
+    pub(in crate::app) fn sync_host_asked(&mut self) {}
 }
 
 #[cfg(unix)]
+mod asking;
+#[cfg(unix)]
 mod taking;
+#[cfg(unix)]
+pub(crate) use asking::Asked;
 
 #[cfg(test)]
 mod tests;

@@ -54,6 +54,8 @@ impl crate::app::App {
 
     pub(in crate::app) fn drop_unasked_host_stop(&mut self) {}
 
+    pub(in crate::app::sessions) fn redraw_hosts(&mut self) {}
+
     pub(in crate::app) fn ask_stop_left_host(&mut self, _: u64) -> bool {
         false
     }

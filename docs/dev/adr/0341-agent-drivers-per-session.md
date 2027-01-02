@@ -1246,6 +1246,26 @@ What remains:
 - One silent host that does not run Claude Code holds back every resume on opencode until it ends. oso does not stop a
   host that it could not prove, so the person may have to.
 
+### A resume asks the host again
+
+Built on 2027-01-02 (the author, 2027-01-02). Where oso crashed between writing that a session runs and writing which conversation it opened, only its
+host's log names the conversation. The next oso reads that as it starts. If the host did not answer then, `session-resume` said for good that opencode never
+opened the conversation, which was false, and never asked the host again.
+
+- **`session-resume` asks the hosts first** where the record names no conversation, on a thread of its own. The echo area says `Asking NAME's host for its
+  conversation…`, and nothing else waits for it.
+- **If the session's host answers, it is attached,** as `a` in `*Session Hosts*` attaches it: the same opencode goes on, and no second one starts. If its
+  opencode has ended, the session resumes in the conversation that the log names. One that was still starting is ended first, as above.
+- **A host that does not say what it runs is asked again for 5 s,** and a look that began by then ends in its own time. One that answers later changes
+  nothing until the next `session-resume`, which asks again.
+- **Before anything starts, the hosts are asked as for every resume** ("A resume looks at the hosts first"). So while a host is silent, no second opencode starts.
+- **`C-g` drops it.** The host is left as it was; one attached in that moment is let go, and its opencode runs on in it. Only an
+  opencode that was still starting, and that the look ended by then, resumes all the same.
+- **"opencode never opened it" is said only where the host's log shows it,** or of a session that this oso started itself. Else it says: `oso does not know its
+  conversation: opencode may not have opened it, or its host does not answer`. Where the host is another oso's, it says that.
+- **An agent's `session_resume`** asks no host again: it is refused with the same words.
+- **A process that ended while no oso ran** leaves its conversation's name in the host's log too, and it is taken from there as oso starts.
+
 Not taken: the host's process ID and start in the `sessions` file. It would settle both, for a new field that every write
 of the file must keep right.
 

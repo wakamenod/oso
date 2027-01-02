@@ -971,6 +971,9 @@ Built on 2026-12-15, as "Step 7, as planned" has it, but for these:
   there. `M-x` leaves out a command bound only in a keymap not active, so step 6b's
   `session-hosts`, bound to `g` there alone, was missing from `M-x` everywhere else, though the
   echo names it. It is bound nowhere now.
+- **A host attached shows so at once** (the author, 2027-01-02): its row in `*Session Hosts*` says `attached here` with no new
+  look, and the cursor stays. Before, it said `orphaned` until `g`. `Reattached NAME: it kept running while oso was not.` stands in
+  the echo area also where the agent channel comes on for the session, whose own line took its place at once before.
 - **The harness proves a flow's hosts through `oso hosts`,** run with the flow's runtime
   directory: a host lets only oso's own code look, so a test process cannot. It reads each
   host's start time before and after, and keeps a host only where both agree; a row unreachable

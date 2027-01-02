@@ -23,6 +23,7 @@ mod native;
 mod pick;
 mod pictures;
 mod pull;
+mod requests;
 mod side;
 mod sign;
 mod text_width;
@@ -63,6 +64,8 @@ pub(super) struct Sessions {
     listed: Vec<(&'static str, Arc<[Candidate]>)>,
     /// The prompt that opened before the host had its rows, until it gives them.
     awaiting_rows: Option<PromptId>,
+    /// A `session-resume` waits for a host's answer.
+    resume_asks: bool,
 }
 
 /// What the selected window's modeline says of the sessions whose turn ended (ADR 0121). What waits
@@ -457,11 +460,6 @@ pub enum Approval {
 }
 
 impl Editor {
-    /// A command asks the host for `request`.
-    pub fn request_session(&mut self, request: SessionRequest) {
-        self.sessions.requests.push(request);
-    }
-
     /// Sets what the selected window's modeline says of the sessions whose turn ended.
     /// The host asks for a frame itself.
     pub fn set_session_marks(&mut self, marks: SessionMarks) {
@@ -590,11 +588,6 @@ impl Editor {
             .iter()
             .find_map(|(name, items)| (*name == list).then(|| Arc::clone(items)))
             .unwrap_or_else(|| Arc::from([]))
-    }
-
-    /// What commands asked about sessions since the host last looked, oldest first.
-    pub fn take_session_requests(&mut self) -> Vec<SessionRequest> {
-        std::mem::take(&mut self.sessions.requests)
     }
 }
 

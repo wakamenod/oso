@@ -73,7 +73,7 @@ pub(super) fn at_work(test: &str, turn: &Value) -> (Flow, App) {
 }
 
 /// An instance on the flow's state directory.
-fn another(flow: &Flow) -> App {
+pub(super) fn another(flow: &Flow) -> App {
     another_with(flow, &[])
 }
 
@@ -141,20 +141,20 @@ pub(super) fn exits(mut app: App) {
 }
 
 /// The flow's one host.
-fn host(flow: &Flow) -> Host {
+pub(super) fn host(flow: &Flow) -> Host {
     let hosts = (flow.runtime).wait_for_hosts("one host", |hosts| hosts.len() == 1);
     hosts[0].clone()
 }
 
 /// The process of the session's first opencode.
-fn opencode(flow: &Flow) -> u32 {
+pub(super) fn opencode(flow: &Flow) -> u32 {
     let pids = fs::read_to_string(flow.scratch.path().join("pids")).unwrap();
     pids.lines().next().unwrap().parse().unwrap()
 }
 
 /// Waits until the record of sessions names opencode's conversation, which oso writes a moment after opencode opened
 /// it: what an oso after a crash knows of the session. Where the record is, and how it names it.
-fn conversation_recorded(flow: &Flow, app: &mut App) -> (PathBuf, String) {
+pub(super) fn conversation_recorded(flow: &Flow, app: &mut App) -> (PathBuf, String) {
     let state = emergency_dir(&flow.project);
     let record = state.parent().unwrap().join("sessions");
     let named = format!(r#""conversation":"{CONVERSATION}","#);
@@ -564,10 +564,10 @@ fn a_second_oso_does_not_resume_a_session_on_opencode_that_runs() {
 }
 
 /// A host stopped by its signal, which goes on again at the end, so that it can be ended.
-struct Silent(u32);
+pub(super) struct Silent(u32);
 
 impl Silent {
-    fn of(host: &Host) -> Self {
+    pub(super) fn of(host: &Host) -> Self {
         output_of("kill", &["-STOP", &host.pid.to_string()]).unwrap();
         Self(host.pid)
     }

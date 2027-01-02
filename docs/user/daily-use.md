@@ -3086,7 +3086,9 @@ never stopped, as its process ID may be another program's by then. One that says
 replaced or removed since it started` is most likely a session's own, from before an install that
 could not keep its file. Its session runs on where oso cannot reach it: `session-stop` and
 `session-resume` say so and name the host. A host ends by itself at most 30 minutes after its oso
-has gone, and `session-resume` works then. When oso starts, also after `M-x oso-restart`, and leaves
+has gone, and `session-resume` works then. If oso crashed just after a session on opencode began, only its host knows its
+conversation: `session-resume` asks the host first, for some seconds if it does not answer, and the session goes on in it. `C-g`
+drops that. When oso starts, also after `M-x oso-restart`, and leaves
 hosts of its own state directory unattached, or hosts it could not look at, the echo area says
 `2 session hosts not attached: M-x session-hosts`. A stopped session whose host another oso runs
 says so under its row in `*Spaces*`, and `session-stop` on it asks to stop that host. From a

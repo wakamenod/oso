@@ -18,6 +18,8 @@ mod taking;
 mod turning;
 
 pub(super) use resuming::Cut;
+#[cfg(test)]
+pub(super) use resuming::UNKNOWN;
 pub(super) use steering::{able, reads_on};
 pub(super) use turning::holds_ends;
 

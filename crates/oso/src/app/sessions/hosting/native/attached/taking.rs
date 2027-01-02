@@ -36,6 +36,7 @@ impl App {
         // From now until the look ends, after a restart too, whose look waits for the instance
         // before to go: a send to a session whose host is looked for is queued, not held. What
         // was sent before to one whose host is not looked for waits for the person.
+        self.note_unnamed();
         let looked = self.to_attach();
         (self.hosting.natives.resuming.attaching).looks_for(looked.into_iter().map(|(key, _)| key));
         self.hold_unawaited();
@@ -125,6 +126,10 @@ impl App {
             if runs || self.hosting.natives.resuming.attaching.still_ends(key) {
                 continue;
             }
+            // Its host may have been silent for the look alone.
+            if self.asks_host_again(key) {
+                continue;
+            }
             if let Err(why) = self.resume_hosted(key, false) {
                 self.editor.message(why);
             }
@@ -136,13 +141,7 @@ impl App {
     pub(in crate::app) fn hosts_found(&mut self, found: found::Hosts, restarted: bool) {
         let mut names = Vec::new();
         for looked in found.looked {
-            match looked {
-                found::Looked::Found(found) => {
-                    names.extend(self.take_over_host(*found, restarted));
-                }
-                found::Looked::Ended { session, end } => self.host_ended(&session, end),
-                found::Looked::Unfinished(unfinished) => self.host_ending(&unfinished),
-            }
+            names.extend(self.looked_at(looked, restarted));
         }
         self.hosts_left(found.left, restarted);
         self.looked_for_hosts();
@@ -162,12 +161,41 @@ impl App {
         }
         match names.len() {
             0 => {}
-            1 => (self.editor).message("Reattached 1 session that kept running while oso was not."),
-            n => (self.editor).message(format!(
+            1 => self.say_over_channel(
+                "Reattached 1 session that kept running while oso was not.".to_owned(),
+            ),
+            n => self.say_over_channel(format!(
                 "Reattached {n} sessions that kept running while oso was not."
             )),
         }
         self.request_redraw();
+    }
+
+    /// What became of a host, after a restart if `restarted`: its session taken over, whose name this gives, or told
+    /// how its process ended, or that it ends.
+    pub(in crate::app::sessions) fn looked_at(
+        &mut self,
+        looked: found::Looked,
+        restarted: bool,
+    ) -> Option<String> {
+        match looked {
+            found::Looked::Found(found) => return self.take_over_host(*found, restarted),
+            found::Looked::Ended {
+                session,
+                end,
+                conversation,
+                never_opened,
+            } => self.host_ended(&session, end, (conversation, never_opened)),
+            found::Looked::Unfinished(unfinished) => self.host_ending(&unfinished),
+        }
+        None
+    }
+
+    /// Says that session `name` was taken over at the person's command.
+    pub(in crate::app::sessions) fn say_reattached(&mut self, name: &str) {
+        self.say_over_channel(format!(
+            "Reattached {name}: it kept running while oso was not."
+        ));
     }
 
     /// The stopped native session named `id`, with its buffer.
@@ -245,6 +273,7 @@ impl App {
             return None;
         };
         if on_opencode {
+            self.learn_conversation(key, found.conversation.clone());
             self.taken_over_on_opencode(key, &blob);
             self.earlier_to_read(key, free);
             self.offer_first(key, blob.first, found.prompted);
@@ -319,8 +348,14 @@ impl App {
         }
     }
 
-    /// Session `id`'s process ended while no oso was attached, as `end` says.
-    pub(in crate::app) fn host_ended(&mut self, id: &str, end: End) {
+    /// Session `id`'s process ended while no oso was attached, as `end` says. Of one on opencode, its host's log
+    /// names its `conversation` or shows that it was `never_opened`.
+    fn host_ended(
+        &mut self,
+        id: &str,
+        end: End,
+        (conversation, never_opened): (Option<String>, bool),
+    ) {
         let Some(key) = self.stopped_native(id) else {
             return;
         };
@@ -334,5 +369,9 @@ impl App {
             End::Unknown => format!("{who} ended while oso was not."),
         };
         self.native_note_row(key, &note);
+        self.learn_conversation(key, conversation);
+        if never_opened {
+            self.say_never_opened(key);
+        }
     }
 }
