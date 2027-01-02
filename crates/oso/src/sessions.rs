@@ -59,6 +59,7 @@
 //!   when it goes (ADR 0302).
 //! - `report`: a worker's report, its limits, and what its orchestrator reads of it (ADR 0352).
 //! - `reports`: the file each is kept in.
+//! - `tells`: what a session tells the person, who may, how often, and what nobody has seen (ADR 0393).
 //! - `paths`: whether a path a session named is on another computer, and where it leads,
 //!   link by link (ADR 0198); `sent_files`: the files a `SendUserFile` call sends the person,
 //!   checked and read on a thread of its own (ADR 0318).
@@ -103,6 +104,7 @@ pub mod spinner;
 pub mod start;
 pub mod state;
 pub mod stream;
+pub mod tells;
 pub mod tidy;
 pub mod titles;
 pub mod tone;

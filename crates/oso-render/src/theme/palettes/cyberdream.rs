@@ -82,6 +82,7 @@ pub(in crate::theme) fn cyberdream(name: Name) -> Color {
         BgFlash => rgb(0x50306a),
         BgProvisional => rgb(0x244348),
         BgAsk => rgb(0x2a2d20),
+        BgTell => rgb(0x252e3a),
         FgWrapMark => rgb(0x6ac5d5),
         FgModeInactive => rgb(0x80899a),
         BgModeInactive => rgb(0x202224),

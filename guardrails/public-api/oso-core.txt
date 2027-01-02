@@ -4989,6 +4989,21 @@ impl core::fmt::Debug for oso_core::editor::Shift
 pub fn oso_core::editor::Shift::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::Shift
 impl core::marker::StructuralPartialEq for oso_core::editor::Shift
+pub enum oso_core::editor::SignKind
+pub oso_core::editor::SignKind::Told
+pub oso_core::editor::SignKind::Told::failed: bool
+pub oso_core::editor::SignKind::Waits
+impl core::clone::Clone for oso_core::editor::SignKind
+pub fn oso_core::editor::SignKind::clone(&self) -> oso_core::editor::SignKind
+impl core::cmp::Eq for oso_core::editor::SignKind
+impl core::cmp::PartialEq for oso_core::editor::SignKind
+pub fn oso_core::editor::SignKind::eq(&self, &oso_core::editor::SignKind) -> bool
+impl core::default::Default for oso_core::editor::SignKind
+pub fn oso_core::editor::SignKind::default() -> oso_core::editor::SignKind
+impl core::fmt::Debug for oso_core::editor::SignKind
+pub fn oso_core::editor::SignKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::editor::SignKind
+impl core::marker::StructuralPartialEq for oso_core::editor::SignKind
 pub enum oso_core::editor::SpaceRequest
 pub oso_core::editor::SpaceRequest::AddRepo(alloc::string::String)
 pub oso_core::editor::SpaceRequest::AskIssue
@@ -8352,6 +8367,7 @@ impl core::marker::StructuralPartialEq for oso_core::editor::SendStopped
 pub struct oso_core::editor::SessionMarks
 pub oso_core::editor::SessionMarks::dark: bool
 pub oso_core::editor::SessionMarks::done: u16
+pub oso_core::editor::SessionMarks::told: u16
 impl core::clone::Clone for oso_core::editor::SessionMarks
 pub fn oso_core::editor::SessionMarks::clone(&self) -> oso_core::editor::SessionMarks
 impl core::cmp::Eq for oso_core::editor::SessionMarks
@@ -8577,12 +8593,14 @@ pub fn oso_core::editor::WaitSign::count(&self) -> usize
 pub fn oso_core::editor::WaitSign::is_dark(&self) -> bool
 pub fn oso_core::editor::WaitSign::is_empty(&self) -> bool
 pub fn oso_core::editor::WaitSign::key(&self) -> &'static str
+pub fn oso_core::editor::WaitSign::kind(&self) -> oso_core::editor::SignKind
 pub fn oso_core::editor::WaitSign::mark(&self) -> &'static str
 pub fn oso_core::editor::WaitSign::mark_drawn(&self) -> &'static str
 pub fn oso_core::editor::WaitSign::more(&self) -> &str
 pub fn oso_core::editor::WaitSign::name(&self) -> &str
 pub fn oso_core::editor::WaitSign::new(&str, &'static str, usize) -> Self
 pub fn oso_core::editor::WaitSign::text(&self) -> &str
+pub fn oso_core::editor::WaitSign::told(&str, bool, usize) -> Self
 pub fn oso_core::editor::WaitSign::total(&self) -> &str
 pub fn oso_core::editor::WaitSign::word(&self) -> &'static str
 impl core::clone::Clone for oso_core::editor::WaitSign
@@ -12654,6 +12672,9 @@ pub oso_core::syntax::Highlight::String
 pub oso_core::syntax::Highlight::Strong
 pub oso_core::syntax::Highlight::Table
 pub oso_core::syntax::Highlight::Tag
+pub oso_core::syntax::Highlight::TellBody
+pub oso_core::syntax::Highlight::TellFailed
+pub oso_core::syntax::Highlight::TellTitle
 pub oso_core::syntax::Highlight::Terminal(u8)
 pub oso_core::syntax::Highlight::Todo
 pub oso_core::syntax::Highlight::Type

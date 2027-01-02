@@ -2,7 +2,7 @@
 //! messages and of an agent's brief, in their lines' first cells, the band of the person's, as wide
 //! as the text (ADR 0327), the bands of the lines a change adds and removes, the ground of a
 //! request's block (ADR 0182), the band of a reply's fenced code (ADR 0351), each as wide as the text too ("The text's place, as amended"), the
-//! bar beside that block (ADR 0353). A row has its bar or band by the highlight
+//! bar beside that block (ADR 0353), and the same of a notice (ADR 0393). A row has its bar or band by the highlight
 //! its line starts with, and a line of code its band by the one its break has, which only
 //! `sessions::native::render` gives, and only there: what Claude's text holds is never looked at.
 //!
@@ -79,6 +79,8 @@ pub(super) struct TranscriptFills {
     /// rows, which its bar is beside.
     pub(super) asked: Vec<CellRect>,
     pub(super) asked_bar: Vec<CellRect>,
+    /// Behind each row of what the session told the person, which its bar is beside (ADR 0393).
+    pub(super) told: Vec<CellRect>,
 }
 
 impl TranscriptFills {
@@ -91,6 +93,7 @@ impl TranscriptFills {
         self.removed.clear();
         self.asked.clear();
         self.asked_bar.clear();
+        self.told.clear();
     }
 
     /// The person's band `said` and its `bar`, if that shows, over row `at`, of the block `key`, if
@@ -177,6 +180,9 @@ impl TranscriptFills {
                 Some(Highlight::DiffAdded) => &mut self.added,
                 Some(Highlight::DiffRemoved) => &mut self.removed,
                 Some(Highlight::RequestTitle | Highlight::RequestBody) => &mut self.asked,
+                Some(Highlight::TellTitle | Highlight::TellFailed | Highlight::TellBody) => {
+                    &mut self.told
+                }
                 _ => continue,
             };
             add(rects, at, CellRect { columns, ..text });
@@ -461,6 +467,32 @@ mod tests {
         let whole = setup.editor.regions(setup.window).unwrap().text;
         assert_eq!(whole, text);
         assert_eq!(spans(&setup.fills.added), [(text.column, text.columns)]);
+    }
+
+    /// A notice has a request's form on a ground of its own (ADR 0393), until it is seen.
+    #[test]
+    fn a_notices_rows_have_its_ground_and_its_bar_until_it_is_seen() {
+        use crate::sessions::native::notice::{Notice, block};
+        let mut notice = Notice {
+            words: "The dist is ready, 14 min".to_owned(),
+            failed: true,
+            seen: false,
+        };
+        let mut setup = Setup::new();
+        let reply = "  ✗ Claude tells you: failed\n";
+        let put = |setup: &mut Setup, notice: &Notice| {
+            let out = block(notice, "Claude");
+            let mut runs = vec![(reply.len(), None)];
+            runs.extend(out.runs());
+            setup.put(&format!("{reply}{}", out.text), &runs);
+        };
+        put(&mut setup, &notice);
+        // Its title and its words, and neither the blank line above nor a reply that says the same.
+        assert_eq!(setup.bands(&setup.fills.told), [(2, 2, 0)]);
+        assert!(setup.fills.asked.is_empty() && setup.fills.asked_bar.is_empty());
+        notice.seen = true;
+        put(&mut setup, &notice);
+        assert!(setup.fills.told.is_empty());
     }
 
     #[test]

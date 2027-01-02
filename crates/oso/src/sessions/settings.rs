@@ -31,6 +31,10 @@ const THOUGHT_SUMMARIES: &str = "showThinkingSummaries";
 /// question of Claude Code's. In plan mode it asks all the same.
 const REPORT: &str = "mcp__oso__session_report";
 
+/// The tool of oso's by which a native session tells the person something (ADR 0393): it shows words and does
+/// nothing else, and a question of Claude Code's before it would be told as what waits for an answer.
+const TELL: &str = "mcp__oso__tell_person";
+
 /// The tools of oso's that each session calls so (ADR 0382): what checks the first is oso's own question, each
 /// time, and what checks the second is the loan that the person made. `device_act` is none of them.
 const DEVICES: [&str; 2] = ["mcp__oso__device_ask", "mcp__oso__device_look"];
@@ -61,6 +65,8 @@ pub struct Parts {
     pub tells: Option<u32>,
     /// Another session started it: its tool that files a report runs unasked (ADR 0352, section 8).
     pub reports: bool,
+    /// It is native: its tool that tells the person something runs unasked (ADR 0393).
+    pub tells_person: bool,
     /// This oso shows devices: its tools that ask for one and look at one lent run unasked (ADR 0382).
     pub devices: bool,
     pub remote_control: RemoteControl,
@@ -88,7 +94,7 @@ impl std::error::Error for SettingsError {}
 /// The `--settings` JSON for `parts`, `None` when no part is on. With `steer_worktrees`, a
 /// `PreToolUse` hook for `EnterWorktree` and `Bash` that runs `oso` (quoted for a POSIX shell)
 /// with [`HOOK`]. With `tells`, hooks in the background around `Bash`, and after an edit, that
-/// run `oso` with [`ran::HOOK`] and tell that oso. With `reports`, a rule that allows [`REPORT`], and with `devices` one for each of
+/// run `oso` with [`ran::HOOK`] and tell that oso. With `reports`, a rule that allows [`REPORT`], with `tells_person` one for [`TELL`], and with `devices` one for each of
 /// [`DEVICES`]. With Remote Control off, `disableRemoteControl` is
 /// true. With `thought_summaries`, `showThinkingSummaries` is true.
 ///
@@ -124,6 +130,7 @@ pub fn settings(oso: &Path, parts: &Parts) -> Result<Option<String>, SettingsErr
         settings.insert("hooks".to_owned(), Value::Object(hooks));
     }
     let unasked: Vec<&str> = (parts.reports.then_some(REPORT).into_iter())
+        .chain(parts.tells_person.then_some(TELL))
         .chain(DEVICES.into_iter().filter(|_| parts.devices))
         .collect();
     if !unasked.is_empty() {

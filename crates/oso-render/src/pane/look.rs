@@ -72,7 +72,9 @@ impl Look {
             | Face::GitBranchHead
             | Face::HeaderName
             | Face::HeaderDevice
-            | Face::RequestTitle => FontStyle::Bold,
+            | Face::RequestTitle
+            | Face::TellTitle
+            | Face::TellFailed => FontStyle::Bold,
             Face::SessionEmphasis
             | Face::SessionThinking
             | Face::OrgEmphasis

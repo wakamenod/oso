@@ -2294,6 +2294,7 @@ tools besides oso's editing ones:
 | `space_pull_add` | For a space's orchestrator: add a pull request its space waits on, of a repository of the space, as `+` in `*pulls*` does. oso reads it once with `gh pr view`; it asks nothing and changes only oso's record. At most 10 a session an hour. No tool forgets one: `D` in `*pulls*` does. |
 | `space_new` | Make a new space over one repository's main checkout, the caller's own if it names none, for what its description says, and start its orchestrator there, as `space-new` does but behind you: the space in front stays, and the new one shows in `*Spaces*` as made by that session. Asked as `space_add_repo` is: without asking only as `agents_start_without_asking` lets the session and for a repository oso already knows and trusts; one oso does not trust always asks and joins restricted. Its orchestrator is told the description as that session's words, not yours, and starts as a session that session started, so one made without asking asks you before each of its own starts. With `issue`, the space is linked to that issue as yours would be, the issue being that session's words. A space another space duplicates, as your `space-new` would ask about, is refused, naming it; with `duplicate`, you are always asked. A session makes at most 2 spaces an hour, and at most 4 spaces agents made are open at once. |
 | `space_close` | Close an open space by its name, as `space-close` does: its idle sessions stop, its sessions are archived and their buffers closed, the space is archived, and its worktrees, branches, directory and conversations stay; `space-reopen` opens it again. Asks nothing; the echo area says which session closed which space. Refused, naming the session, while one of the space's sessions works, needs input, has text in its input box or still runs a shell in the background, and for a space you marked permanent. A session closing its own space closes it once its turn ends, checked again then; such a close is dropped if the turn does not end within 10 minutes, or if you turn the agent channel off or oso restarts. |
+| `tell_person` | Tell you something you asked to be told, such as that a build has finished: see [Having an agent tell you something](#having-an-agent-tell-you-something). Asks nothing. |
 | `draft_set` | Give back the commit message draft `C-c C-d` asked for. It goes in your message buffer; nothing is committed. |
 
 A tool that starts a session, or adds a repository to a space, asks you in oso first. The question names the session that asks
@@ -2318,6 +2319,24 @@ program, and `M-x request-go` serves there). Press it again to go to the next: w
 to comes first, the longest waiting before the rest, then what you left unanswered. `C-g` puts a question off,
 and it waits on; `n` refuses it. Of the session tools, it gets the reading ones, and
 `move_to_space`.
+
+### Having an agent tell you something
+
+Ask for it in the conversation: "make the dist, and tell me when it has finished". Claude starts the work, waits for its end and then calls
+oso's `tell_person`. You see it wherever you are in oso:
+
+- **A sign** in the header of the window you are in: `✓ make-dist tells you  C-c C-j`, in blue, or `✗ make-dist failed  C-c C-j`. What waits for your answer comes first there; then the mark `✓ 1` beside it
+  counts the sessions that told you something.
+- **A line** in the echo area, or a toast: `make-dist says “The dist is ready, 14 min”`. It goes after five seconds or at your next key.
+- **A block** at the end of its conversation, with its words.
+
+`C-c C-j` goes there, once nothing waits for your answer. It asks nothing, so no key answers it. The sign goes once the block was in view for two seconds and you used oso shortly before it came, or since: a
+conversation you left open while you were away still shows it when you are back. The block stays, without its ground, until the next turn.
+
+Only sessions in oso's own view on Claude Code can do this so far. A session tells you at most six things an hour, and one a minute. A worker that an agent started tells that agent, unless you wrote to the worker yourself.
+A sign that you had not seen is still there after `oso-restart`.
+
+**Claude can forget,** or say "I will tell you" and wait for nothing. And what a session left running ends with oso: after you quit, nobody is there to tell you.
 
 ### Moving a session into a space
 

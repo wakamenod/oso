@@ -3672,6 +3672,15 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   and only what the running process said. The stream is not authenticated, as before: a line can make
   it say another mode until the CLI says one again. Of the stream's text it shows a model's name and
   an unknown mode's, ASCII and cut, dim or behind oso's `⚠ mode`. No agent reads it.
+- **An agent can call the person** ([ADR 0393](adr/0393-a-session-tells-the-person.md)): `tell_person` puts a sign in the header, a line, and a block in its conversation.
+  - oso cannot tell whether the person asked for it, so a text that steers an agent can make it call. At worst it shows one line of at most 120 cells of the attacker's words, at most 6 times an
+    hour a session and once a minute. The words come after the session's name in quotes they cannot close, or under a title of oso's in that session's own conversation. Control, bidi and invisible characters are escaped. oso opens nothing from the
+    echo area or a toast, and the block is no row of the conversation, so `RET` on an address in it opens nothing. The only key offered shows the conversation.
+  - Only a native session's own bridge may call it, and only of a session that the person started or wrote to. Any other connection is refused, as is a worker whose starter is an agent.
+    What others write to a worker never counts as the person's, also once it is read back from the transcript: a brief, oso's wake, another agent's message.
+  - It runs with no question: the session's own settings allow that one tool by its whole name, and no pattern or server. It answers nothing, allows nothing and starts nothing.
+  - Its words are in neither the log nor `*Messages*`, and the line is withheld from the dev socket and from agents. They stand in the session's own transcript, as its replies do, and an unseen notice goes
+    to the next oso in a restart's state. A picture that an agent takes of oso's window can show them.
 - The sound for what waits ([ADR 0358](adr/0358-a-sound-for-what-waits.md)), off unless the person sets it, plays on macOS from bytes
   oso computes: no file is read, and no setting names one. Before it plays, oso asks the system two things: whether the main
   display sleeps, and **how many seconds ago the last input on the computer was**. That is a number of seconds and nothing else: never which key

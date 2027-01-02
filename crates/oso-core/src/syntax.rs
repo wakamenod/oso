@@ -122,6 +122,13 @@ pub enum Highlight {
     /// What a line of a native session's request starts with, under its title (ADR 0182), which
     /// its tint is drawn by: oso's marks and words alone; no parser gives it.
     RequestBody,
+    /// The title of a notice of a native session's, which its bar is drawn by (ADR 0393): oso's words
+    /// alone; no parser gives this or the two below.
+    TellTitle,
+    /// The mark and the word of one that something failed.
+    TellFailed,
+    /// What a notice says, which its ground is drawn by.
+    TellBody,
     /// The chosen row of enghi's task list (ADR 0191, E3) and of a list of previews (ADR 0360):
     /// only the host gives it.
     EnghiCurrent,

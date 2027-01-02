@@ -103,7 +103,7 @@ const fn reads(name: &'static str) -> Tool {
 
 /// The tools, the reading ones first. A change here is a change of what an agent may do: the
 /// test below spells the table out, so that review sees it.
-pub const TOOLS: [Tool; 23] = [
+pub const TOOLS: [Tool; 24] = [
     reads("session_list"),
     reads("session_state"),
     // It runs git and `gh` with no question, as the author chose (ADR 0121, step 4).
@@ -246,6 +246,8 @@ pub const TOOLS: [Tool; 23] = [
     // A worker's report of its own work, kept by oso (ADR 0352).
     report::FILE,
     message::TOOL,
+    // Words in front of the person, and nothing else (ADR 0393).
+    super::tells::TOOL,
 ];
 
 /// The tool named `name`.

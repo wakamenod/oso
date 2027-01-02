@@ -7,7 +7,7 @@
 //!   takes, and last the key, where the row has no room to read its own name by it. The mark and the count stay.
 //! - **Blinked off** it has no ground and no mark; its words stay, in the same cells.
 
-use oso_core::editor::WaitSign;
+use oso_core::editor::{SignKind, WaitSign};
 use oso_core::minibuffer::{cells_of, cut_to};
 use oso_render::{Face, Span};
 
@@ -63,25 +63,42 @@ impl<'a> Chip<'a> {
         let ground = if self.sign.is_dark() {
             plain
         } else {
-            Face::Request
+            self.ground_face()
+        };
+        let (mark, title, word) = match self.sign.kind() {
+            SignKind::Waits => (Face::SessionAlert, Face::RequestTitle, Face::SessionQuiet),
+            SignKind::Told { failed: false } => {
+                (Face::TellTitle, Face::TellTitle, Face::SessionQuiet)
+            }
+            SignKind::Told { failed: true } => {
+                (Face::TellFailed, Face::TellTitle, Face::TellFailed)
+            }
         };
         let span = |text, face| Span { text, face };
         let gap = |text: &str| if text.is_empty() { "" } else { " " };
         spans = [
             span(" ", ground),
-            span(self.sign.mark_drawn(), Face::SessionAlert),
+            span(self.sign.mark_drawn(), mark),
             // The mark fills its two cells where marks draw as images.
             span(" ", ground),
-            span(self.name.0, Face::RequestTitle),
-            span(self.name.1, Face::RequestTitle),
+            span(self.name.0, title),
+            span(self.name.1, title),
             span(gap(self.word), ground),
-            span(self.word, Face::SessionQuiet),
+            span(self.word, word),
             span(self.more, Face::SessionQuiet),
             span(if self.key.is_empty() { "" } else { GAP }, ground),
             span(self.key, Face::Key),
             span(" ", ground),
         ];
         spans
+    }
+
+    /// The face of its ground: a request's, or a notice's (ADR 0393).
+    pub(super) fn ground_face(&self) -> Face {
+        match self.sign.kind() {
+            SignKind::Waits => Face::Request,
+            SignKind::Told { .. } => Face::Tell,
+        }
     }
 
     /// Its cells.

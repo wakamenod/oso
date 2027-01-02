@@ -226,6 +226,7 @@ impl App {
             rows,
             placed: Placed::default(),
             tail: Tail::default(),
+            notice: None,
             sending: super::sending::Drawn::default(),
             widths: Widths::default(),
             room: self.transcripts_scale(),

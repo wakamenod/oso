@@ -43,6 +43,30 @@ fn blinked_off_it_keeps_its_words_and_cells_and_has_no_ground() {
     assert!(!faces.contains(&Face::Request));
 }
 
+/// In a request's form, on another ground, with another mark and another word (ADR 0393).
+#[test]
+fn what_a_session_told_is_a_chip_on_a_ground_of_its_own() {
+    let of = |failed| WaitSign::told("make-dist", failed, 2);
+    let (done, failed) = (of(false), of(true));
+    let (done, failed) = (Chip::of(&done), Chip::of(&failed));
+    assert_eq!(text(&done), " ✓  make-dist tells you · +1  C-c C-j ");
+    assert_eq!(text(&failed), " ✗  make-dist failed · +1  C-c C-j ");
+    for chip in [&done, &failed] {
+        assert_eq!(chip.ground_face(), Face::Tell);
+        let faces = chip.spans(Face::Text).map(|span| span.face);
+        assert!(!faces.contains(&Face::Request) && !faces.contains(&Face::RequestTitle));
+        assert!(!faces.contains(&Face::SessionAlert));
+    }
+    // A failure is red in its mark and its word alone.
+    let red = failed.spans(Face::Text);
+    let red: Vec<_> = (red.iter().filter(|span| span.face == Face::TellFailed))
+        .map(|span| span.text)
+        .collect();
+    assert_eq!(red, ["✗ ", "failed"]);
+    let waits = WaitSign::new("fix-login", "approval", 1);
+    assert_eq!(Chip::of(&waits).ground_face(), Face::Request);
+}
+
 #[test]
 fn with_nothing_waiting_it_takes_no_cells() {
     let none = WaitSign::default();

@@ -106,6 +106,9 @@ fn fills_of(cells: &WindowCells) -> [(Face, &[CellRect]); FILLS] {
         // A request's block, and the bar beside it (ADR 0182, ADR 0353).
         (Face::Request, &cells.transcript.asked[..]),
         (Face::RequestTitle, &cells.transcript.asked_bar[..]),
+        // What the session told the person, and the bar beside it (ADR 0393).
+        (Face::Tell, &cells.transcript.told[..]),
+        (Face::TellTitle, &cells.transcript.told[..]),
         // The bar beside a request's line, and its keys (ADR 0180, ADR 0353).
         (Face::RequestTitle, &cells.request.bar[..]),
         (Face::MenuKey, &cells.request.keys[..]),
@@ -131,7 +134,7 @@ fn fills_of(cells: &WindowCells) -> [(Face, &[CellRect]); FILLS] {
 }
 
 /// How many lists of cells a window fills behind its text.
-const FILLS: usize = 56;
+const FILLS: usize = 58;
 
 #[cfg(test)]
 mod tests {

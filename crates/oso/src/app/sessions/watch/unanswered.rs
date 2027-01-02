@@ -51,7 +51,7 @@ impl App {
     }
 
     /// Whether oso's window is in front of the person, and in sight.
-    fn at_oso(&self) -> bool {
+    pub(super) fn at_oso(&self) -> bool {
         self.window_seen_since().is_some()
     }
 

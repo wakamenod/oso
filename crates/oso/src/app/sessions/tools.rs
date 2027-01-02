@@ -62,6 +62,7 @@ mod resume;
 mod space;
 pub(in crate::app) mod space_new;
 mod starting;
+mod tell;
 mod trust;
 mod typing;
 mod wake;
@@ -319,6 +320,9 @@ impl App {
             }
             (call @ (Call::Report { .. } | Call::ReportRead { .. }), Some(caller)) => {
                 self.carry_report(pending, &tool, call, &caller);
+            }
+            (Call::Tell { text, failed }, Some(c)) => {
+                pending.answer(self.tool_tell(&tool, &c, (&text, failed)));
             }
             (Call::SpaceAddRepo { path }, Some(caller)) => {
                 self.tool_space_add_repo(pending, &tool, &caller, path);

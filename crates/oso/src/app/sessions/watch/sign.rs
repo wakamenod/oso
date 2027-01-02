@@ -8,7 +8,7 @@
 
 use std::time::Instant;
 
-use oso_core::editor::WaitSign;
+use oso_core::editor::{SignKind, WaitSign};
 
 use super::waiting::To;
 use crate::app::App;
@@ -22,12 +22,42 @@ impl App {
     pub(in crate::app) fn show_waits(&mut self, now: Instant) {
         let sign = self.wait_sign();
         let blink = &mut self.watch.sign_blink;
-        blink.note(sign.count(), self.terminals.focused, now);
+        // News waits for nobody, and does not blink (ADR 0393).
+        let waits = match sign.kind() {
+            SignKind::Waits => sign.count(),
+            SignKind::Told { .. } => 0,
+        };
+        blink.note(waits, self.terminals.focused, now);
         blink.tick(now);
         let sign = sign.blinked(blink.dark(now));
         if *self.editor.wait_sign() != sign {
             self.editor.set_wait_sign(sign);
+            // The count of what was told goes to the marks or comes from them.
+            self.watch.stale = true;
             self.request_redraw();
+        }
+    }
+
+    /// The sign of what sessions told the person and nobody has seen, but the one they are in, where its block
+    /// says it (ADR 0393).
+    fn told_sign(&self, here: Option<SessionKey>) -> WaitSign {
+        let here = here.filter(|key| self.notice_in_view(*key));
+        let (next, count) = self.next_notice(here);
+        let Some((key, failed)) = next else {
+            return WaitSign::default();
+        };
+        let session = self.hosting.table().get(key);
+        WaitSign::told(session.map_or("", |session| &session.name), failed, count)
+    }
+
+    /// How many told the person something, for the mark beside the sign of what waits for an answer: none while that
+    /// sign is their own.
+    pub(super) fn told_beside_a_question(&self) -> u16 {
+        match self.editor.wait_sign().kind() {
+            SignKind::Waits if !self.editor.wait_sign().is_empty() => {
+                u16::try_from(self.next_notice(None).1).unwrap_or(u16::MAX)
+            }
+            _ => 0,
         }
     }
 
@@ -46,7 +76,7 @@ impl App {
             .collect();
         let count = hosted.len() + outside.len() + self.editor.waiting_prompts().len();
         if count == 0 {
-            return WaitSign::default();
+            return self.told_sign(here);
         }
         let mut goes = self.waits_to_go_to(false);
         goes.retain(|wait| here.is_none_or(|here| wait.what != To::Session(here)));

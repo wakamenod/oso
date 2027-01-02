@@ -55,6 +55,9 @@ pub(super) fn of_a_reply(highlight: Highlight) -> bool {
         | Highlight::RequestTitle
         | Highlight::RequestKey
         | Highlight::RequestBody
+        | Highlight::TellTitle
+        | Highlight::TellFailed
+        | Highlight::TellBody
         | Highlight::EnghiCurrent
         | Highlight::SessionWorking
         | Highlight::SessionDone

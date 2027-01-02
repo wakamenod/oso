@@ -86,6 +86,7 @@ pub(in crate::theme) fn catppuccin_mocha(name: Name) -> Color {
         BgFlash => rgb(0x5b4e74),
         BgProvisional => rgb(0x36454f),
         BgAsk => rgb(0x32303a),
+        BgTell => rgb(0x32364b),
         FgWrapMark => rgb(0x94c5c7),
         FgMode => rgb(0xf9fafe),
         FgModeInactive | SynComment => OVERLAY2,

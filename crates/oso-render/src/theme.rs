@@ -434,7 +434,7 @@ fn on(ink: [f32; 4], under: [f32; 4], fill: [f32; 4]) -> f32 {
 /// An annotation's fills by age (ADR 0209) end it: a line's text keeps its age's face on them,
 /// which a dark theme draws in the age's colour on fills that are its background, and a light
 /// theme in [`Face::Text`]'s on its pale ones, each checked by the ages' own floors.
-pub(crate) const SYNTAX_FILLS: [Face; 40] = [
+pub(crate) const SYNTAX_FILLS: [Face; 41] = [
     Face::CurrentLine,
     // The band behind an Org block (ADR 0228, step 13).
     Face::OrgBlock,
@@ -459,6 +459,8 @@ pub(crate) const SYNTAX_FILLS: [Face; 40] = [
     // A request's block's tint (ADR 0182): why it runs and its kept lines keep their quiet
     // colour on it.
     Face::Request,
+    // A notice's (ADR 0393).
+    Face::Tell,
     // A request's keys' chips (ADR 0180): only oso's words are on them.
     Face::MenuKey,
     // A native session's prompt (ADR 0165): the person's words and mark are on it.
@@ -889,7 +891,12 @@ pub(crate) mod tests {
             ],
             // On its chip, and a request's on its ground (ADR 0353).
             // The arrow of a questions' float is in it too, on the chosen row (ADR 0353).
-            Face::Key => &[(Face::Key, LABEL), (Face::Request, LABEL), (LIST[1], MARK)],
+            Face::Key => &[
+                (Face::Key, LABEL),
+                (Face::Request, LABEL),
+                (Face::Tell, LABEL),
+                (LIST[1], MARK),
+            ],
             Face::CompletionAnnotation | Face::CompletionBinding | Face::MenuNote => {
                 &[(LIST[0], LABEL), (LIST[1], LABEL)]
             }
@@ -987,6 +994,10 @@ pub(crate) mod tests {
             Face::Request => &[(Face::Request, READ)],
             // On its ground, and on its questions' float (ADR 0353).
             Face::RequestTitle => &[(Face::Request, READ), (Face::Text, READ)],
+            // A notice, in a request's form (ADR 0393).
+            Face::Tell => &[(Face::Tell, READ)],
+            Face::TellTitle => &[(Face::Tell, READ)],
+            Face::TellFailed => &[(Face::Tell, LABEL)],
             // A review's text on its bands (ADR 0122): the headers share one band, and the
             // comments another.
             // A changed line's text keeps its side's colour on the changed band (ADR 0199).
@@ -1072,6 +1083,7 @@ pub(crate) mod tests {
                 (Face::DiffAdded, LABEL),
                 (Face::DiffRemoved, LABEL),
                 (Face::Request, LABEL),
+                (Face::Tell, LABEL),
                 (Face::Float, LABEL),
             ],
             // The to-do strip's item under way too, on a float's background (ADR 0165), in the
@@ -1360,6 +1372,8 @@ pub(crate) mod tests {
                 (Face::RunPlace, Regular, true, false),
                 (Face::InlayHint, Italic, false, false),
                 (Face::HeaderDevice, Bold, false, false),
+                (Face::TellTitle, Bold, false, false),
+                (Face::TellFailed, Bold, false, false),
             ]
         );
     }
@@ -1697,6 +1711,7 @@ pub(crate) mod tests {
                 (Face::ModelineInactive, behind_text),
                 (Face::Float, behind_text),
                 (Face::Request, behind_text),
+                (Face::Tell, behind_text),
                 (Face::Boxed, behind_text),
                 // A question's key's chip and an input field sit on a prompt's panel (ADR 0241).
                 (Face::MenuKey, theme.panel().prompt),
@@ -1870,6 +1885,25 @@ pub(crate) mod tests {
                 let ratio = contrast(bar, theme.background(behind));
                 assert!(ratio >= 3.0, "{}: on {behind:?} {ratio:.2}", theme.name());
             }
+        }
+    }
+
+    /// A notice waits for no answer, and is not taken for a request at a glance (ADR 0393): its ground and its
+    /// title are in other hues. Its mark and its words say so too, where no colour is seen.
+    #[test]
+    fn a_notice_is_apart_from_a_request() {
+        for theme in &themes() {
+            let name = theme.name();
+            let grounds = distance(
+                theme.background(Face::Tell),
+                theme.background(Face::Request),
+            );
+            assert!(grounds >= 0.02, "{name}: the grounds {grounds:.3}");
+            let titles = distance(
+                theme.foreground(Face::TellTitle),
+                theme.foreground(Face::RequestTitle),
+            );
+            assert!(titles >= 0.09, "{name}: the titles {titles:.3}");
         }
     }
 

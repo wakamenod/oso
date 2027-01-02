@@ -1,8 +1,7 @@
 //! A native session's replies highlighted once whole: what is opened, which reports count,
 //! where their runs go, and what font-lock, a failure and a session gone do.
 //!
-//! Must not depend on: the syntax threads or a process: a stand-in takes the opens, and
-//! reports are made by hand.
+//! Must not depend on: the syntax threads or a process: a stand-in takes the opens, and reports are made by hand.
 
 use std::cell::RefCell;
 use std::path::PathBuf;
@@ -74,6 +73,7 @@ pub(in crate::app::sessions::hosting::native) fn native(buffer: BufferId) -> Nat
     Native {
         driver: Driver::Claude,
         opencode: None,
+        notice: None,
         tail: crate::sessions::native::tail::Tail::default(),
         sending: crate::app::sessions::hosting::native::sending::Drawn::default(),
         buffer,

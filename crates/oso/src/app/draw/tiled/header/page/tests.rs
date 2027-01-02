@@ -64,6 +64,7 @@ fn status(line: &PageLine) -> Status {
 }
 
 const SESSIONS: SessionMarks = SessionMarks {
+    told: 0,
     done: 3,
     dark: false,
 };

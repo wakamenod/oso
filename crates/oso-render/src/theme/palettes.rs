@@ -113,6 +113,8 @@ pub(super) enum Name {
     BgProvisional,
     /// A request's ground (ADR 0180).
     BgAsk,
+    /// A notice's ground (ADR 0393).
+    BgTell,
     /// Line numbers, dim, and the current line's, bright.
     FgLineNumber,
     FgLineNumberCurrent,
@@ -299,6 +301,7 @@ pub(super) fn dark(name: Name) -> Color {
         BgFlash => rgb(0x4a2a5a),
         BgProvisional => rgb(0x15323a),
         BgAsk => rgb(0x211c12),
+        BgTell => rgb(0x1b2236),
         FgLineNumber => rgb(0x767c93),
         FgLineNumberCurrent => rgb(0xd8dbe6),
         FgWrapMark => rgb(0x6aa6c4),
@@ -409,6 +412,7 @@ pub(super) fn light(name: Name) -> Color {
         BgFlash => rgb(0xebc9ef),
         BgProvisional => rgb(0xc4e6e6),
         BgAsk => rgb(0xf8eed2),
+        BgTell => rgb(0xe6ebf7),
         FgLineNumber => rgb(0x6e7385),
         FgLineNumberCurrent => rgb(0x272a33),
         FgWrapMark => rgb(0x2f6684),
@@ -522,6 +526,7 @@ pub(super) fn dusk(name: Name) -> Color {
         BgFlash => rgb(0x603c6c),
         BgProvisional => rgb(0x1f5058),
         BgAsk => rgb(0x33302a),
+        BgTell => rgb(0x2e3247),
         FgLineNumber => rgb(0xb0b3c4),
         FgLineNumberCurrent => rgb(0xf3f3f6),
         FgWrapMark => rgb(0x94cde6),

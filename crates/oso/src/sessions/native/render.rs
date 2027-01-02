@@ -115,6 +115,12 @@ pub enum Face {
     RequestKey,
     /// What a line of a request's block starts with, and oso's words there (ADR 0182): oso's alone.
     RequestBody,
+    /// A notice's title (ADR 0393): oso's alone.
+    TellTitle,
+    /// The mark and the word of one that something failed: oso's alone.
+    TellFailed,
+    /// What a notice says, which its ground is drawn by.
+    TellBody,
 }
 
 /// What a tool does, which its icon and its colour tell.

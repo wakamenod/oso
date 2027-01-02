@@ -40,7 +40,7 @@ impl CellRows {
             // every syntax face is read on it.
             .filter(|(face, _)| *face != Face::Text)
             // Drawn beside its cells, whose text is on what is behind them.
-            .filter(|(face, _)| *face != BESIDE);
+            .filter(|(face, _)| !BESIDE.contains(face));
         let flash = view.flash.as_ref().map(|flash| &flash.cells);
         self.read_cells(
             fills.flat_map(|(_, cells)| cells.iter()).chain(flash),

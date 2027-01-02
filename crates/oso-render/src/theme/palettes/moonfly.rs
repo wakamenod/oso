@@ -86,6 +86,7 @@ pub(in crate::theme) fn moonfly(name: Name) -> Color {
         BgFlash => rgb(0x4e3456),
         BgProvisional => rgb(0x1f322e),
         BgAsk => rgb(0x1c1914),
+        BgTell => rgb(0x1a1e2b),
         FgWrapMark => rgb(0x84beb3),
         FgMode => rgb(0xd0d0d0),
         BgModeInactive => rgb(0x111111),

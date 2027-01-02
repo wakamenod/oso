@@ -18,7 +18,7 @@ use super::carried_streaming::{TURN_FAKE, same_process, under_way_with};
 /// the FIFO `in.PID` and writing `out.PID` and `err.PID`, as `session_tools`'s fake does. The
 /// thread that waits for it becomes it (`exec`): oso lets in only a bridge whose parent is the
 /// session's process.
-fn fake() -> String {
+pub(super) fn fake() -> String {
     let bridge = r#"mkfifo "$dir/in.$$"
 (
   while [ ! -f "$dir/bridge.$$" ]; do sleep 0.1; done

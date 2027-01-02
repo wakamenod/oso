@@ -83,6 +83,7 @@ pub(in crate::theme) fn gruvbox_dark_hard(name: Name) -> Color {
         BgFlash => rgb(0x5d444c),
         BgProvisional => rgb(0x344033),
         BgAsk => rgb(0x312e22),
+        BgTell => rgb(0x343939),
         FgWrapMark => rgb(0xa3b791),
         FgMode => rgb(0xfdfcf8),
         FgModeInactive => rgb(0x9b8d7f),

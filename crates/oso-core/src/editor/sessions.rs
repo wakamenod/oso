@@ -34,7 +34,7 @@ pub(super) use native::takes_session_flags;
 pub use pick::PickAct;
 pub use pull::PullAct;
 use side::SideWindow;
-pub use sign::WaitSign;
+pub use sign::{SignKind, WaitSign};
 pub use trees::WindowTree;
 
 /// What the editor keeps for agent sessions.
@@ -72,6 +72,8 @@ pub(super) struct Sessions {
 /// for an answer is [`WaitSign`]'s to say.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct SessionMarks {
+    /// How many told the person something they have not seen, while the sign says what waits: `✓ N` (ADR 0393).
+    pub told: u16,
     /// How many are done or ready for review: `● N`.
     pub done: u16,
     /// The mark blinks off: blanks as wide stand in for it, so nothing after it moves.
@@ -83,6 +85,9 @@ impl SessionMarks {
     pub(super) fn write(self, out: &mut String) {
         use std::fmt::Write as _;
         let start = out.len();
+        if self.told > 0 {
+            let _ = write!(out, "✓ {}  ", self.told);
+        }
         if self.done > 0 {
             let _ = write!(out, "● {}  ", self.done);
         }
@@ -613,6 +618,7 @@ mod tests {
         let other = editor.split_window(Way::Down, false).unwrap();
         assert_eq!(modeline(&editor, first), "");
         let marks = SessionMarks {
+            told: 0,
             done: 13,
             dark: false,
         };
@@ -649,10 +655,18 @@ mod tests {
         editor.set_view_size(crate::window::ViewSize::new(20, 80));
         let id = editor.window().id();
         editor.set_session_marks(SessionMarks {
+            told: 0,
             done: 1,
             dark: true,
         });
         assert_eq!(modeline(&editor, id), " ".repeat("● 1  ".chars().count()));
+        // What a session told the person, beside the sign of what waits (ADR 0393).
+        editor.set_session_marks(SessionMarks {
+            told: 2,
+            done: 1,
+            dark: false,
+        });
+        assert!(modeline(&editor, id).starts_with("✓ 2  ● 1  "));
     }
 
     #[test]

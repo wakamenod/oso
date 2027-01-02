@@ -43,6 +43,7 @@ use super::super::native_drafts::{self, Draft};
 use super::super::native_outputs;
 use super::super::native_windows::{self, Shown};
 use super::super::natives::{self, NativeResume, RemoteResume};
+use super::super::notices::{self, CarriedNotice};
 use super::super::reviews::{self, ReviewEntry};
 use super::super::runs;
 use super::super::terminals::{self, CarriedBridge, SessionState, TerminalState};
@@ -341,6 +342,13 @@ fn add_natives(state: &mut Value, editor: &Editor, scratch: BufferId) {
         text: "fix".to_owned(),
     };
     letters::add(state, &[letter]);
+    let notice = CarriedNotice {
+        session: "00000000-0000-4000-8000-000000000001".into(),
+        words: "ready".into(),
+        failed: false,
+        ago_ms: 1,
+    };
+    notices::add(state, &[notice]);
     runs::add(state, &[every_run()]);
 }
 

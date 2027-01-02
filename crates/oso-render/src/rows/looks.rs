@@ -195,6 +195,8 @@ impl Rows {
                 | Face::HeaderName
                 | Face::HeaderDevice
                 | Face::RequestTitle
+                | Face::TellTitle
+                | Face::TellFailed
                 | Face::Key
                 | Face::MenuKey
                 | Face::OrgStrong

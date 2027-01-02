@@ -55,6 +55,7 @@
 //!   the exchanges sent back with the next (ADR 0239).
 //! - `ending`: what a turn's end says for a worker's wake: how it ended, its time and own cost,
 //!   and to whom it sent a `SendMessage` (ADR 0302).
+//! - `notice`: the block of what the session told the person (ADR 0393).
 
 pub mod asks;
 pub mod attaches;
@@ -71,6 +72,7 @@ pub mod links;
 pub mod markdown;
 pub mod marks;
 pub mod mode;
+pub mod notice;
 pub mod options;
 pub mod past;
 pub mod placed;

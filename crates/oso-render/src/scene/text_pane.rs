@@ -162,8 +162,8 @@ pub(super) fn draw_fills(
                 let rect = layout.cells_px(screen, *cells);
                 if bars::is_bar(face) {
                     draws.bar(rect, face, metrics);
-                } else if face == bars::BESIDE {
-                    draws.bar_beside(rect, metrics);
+                } else if bars::BESIDE.contains(&face) {
+                    draws.bar_beside(rect, face, metrics);
                 } else {
                     draws.fill(rect, face);
                 }

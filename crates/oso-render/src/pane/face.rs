@@ -184,6 +184,12 @@ pub enum Face {
     /// A request's title on [`Face::Request`], and the bar at its card's left (ADR 0353), in
     /// attention's amber.
     RequestTitle,
+    /// The ground of a notice, which waits for no answer (ADR 0393), apart from a request's.
+    Tell,
+    /// A notice's title on [`Face::Tell`], and the bar at its left, in the blue of a session that is done.
+    TellTitle,
+    /// The mark and the word of a notice that something failed, in an error's red, on the same ground.
+    TellFailed,
     /// A waiting session's mark and name on the lit beat of its blink (ADR 0140, as amended):
     /// in the text's background colour, on a fill in the alert's amber, as inverse video.
     SessionAlertLit,

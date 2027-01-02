@@ -18,6 +18,7 @@ impl App {
             self.watch.ringer.due(),
             self.watch.sign_blink.due(),
             self.watch.seen.due(),
+            self.notices_deadline(),
             self.sessions_clock_due(),
             self.doing_deadline(),
             self.natives_deadline(),
@@ -42,6 +43,7 @@ impl App {
         if self.watch.seen.due().is_some_and(|due| now >= due) {
             self.session_seen();
         }
+        self.look_at_notices(now);
         self.tick_sessions(now);
         self.tell_doing(now);
         self.natives_due(now);
