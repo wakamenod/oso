@@ -1,6 +1,6 @@
 # 0216. Reindent on save
 
-- Status: Accepted, amended by 0343 (no reindent on save where the server formatted) and 0384 (none in CSV mode); "A save says how many lines
+- Status: Accepted, amended by 0343 (no reindent on save where the server formatted), 0384 (none in CSV mode) and 0394 (none in a file that a program waits for); "A save says how many lines
   it reindented, as amended" (2027-01-02)
 - Date: 2026-12-03
 

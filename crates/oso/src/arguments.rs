@@ -38,6 +38,9 @@ pub(crate) enum Invocation {
         files: Vec<Named>,
         config: bool,
     },
+    /// Have the oso of this terminal take the files, and wait until the person is done with them
+    /// (ADR 0394).
+    Wait(Vec<Named>),
 }
 
 /// A place in a file, each from 1 as a person counts.
@@ -113,13 +116,14 @@ fn plus_place(arg: &OsStr) -> Option<Place> {
     })
 }
 
-/// Parses `oso [--no-config] [FILE...]`. `--` ends the options, so a file named `-x` can be
+/// Parses `oso [--no-config] [FILE...]` and `oso --wait FILE...`. `--` ends the options, so a file named `-x` can be
 /// opened as `oso -- -x`.
 pub(crate) fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Invocation, String> {
     let mut files = Vec::new();
     let mut config = true;
     let mut options = true;
     let mut place = None;
+    let mut waits = false;
     for arg in args {
         if options && arg == "--" {
             options = false;
@@ -127,6 +131,8 @@ pub(crate) fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Invocati
             return Ok(Invocation::Help);
         } else if options && arg == "--version" {
             return Ok(Invocation::Version);
+        } else if options && arg == "--wait" {
+            waits = true;
         } else if options && arg == "--no-config" {
             config = false;
         } else if options && arg.to_string_lossy().starts_with('-') && arg != "-" {
@@ -150,7 +156,16 @@ pub(crate) fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Invocati
             "+{line} needs a file after it (a file of that name is ./+{line})"
         ));
     }
-    Ok(Invocation::Open { files, config })
+    if !waits {
+        return Ok(Invocation::Open { files, config });
+    }
+    if files.is_empty() {
+        return Err("--wait needs a file".into());
+    }
+    if !config {
+        return Err("--wait goes to an oso that runs, so --no-config does nothing".into());
+    }
+    Ok(Invocation::Wait(files))
 }
 
 #[cfg(test)]
@@ -224,6 +239,19 @@ mod tests {
         assert_eq!(parse(&["--no-config"]), open(&[], false));
         assert_eq!(parse(&["--no-config", "a"]), open(&["a"], false));
         assert_eq!(parse(&["--", "--no-config"]), open(&["--no-config"], true));
+    }
+
+    #[test]
+    fn wait_takes_files_and_nothing_else() {
+        let Ok(Invocation::Wait(files)) = parse(&["--wait", "+3", "a", "b"]) else {
+            panic!("it waits for two files");
+        };
+        assert_eq!(files.len(), 2);
+        // As a program adds its file's name at the end.
+        assert!(matches!(parse(&["a", "--wait"]), Ok(Invocation::Wait(_))));
+        assert_eq!(parse(&["--", "--wait"]), open(&["--wait"], true));
+        assert_eq!(parse(&["--wait"]), Err("--wait needs a file".into()));
+        assert!(parse(&["--wait", "--no-config", "a"]).is_err());
     }
 
     #[test]

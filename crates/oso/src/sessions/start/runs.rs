@@ -64,18 +64,25 @@ pub(super) fn start_runs(
     runs: Runs,
     launch: &Launch,
     (directory, project): (&Path, Option<&Path>),
-    set: Vec<(String, OsString)>,
+    mut set: Vec<(String, OsString)>,
     brief: Option<String>,
     gated: Gated<'_>,
 ) -> Result<Run, String> {
     match runs {
         Runs::Terminal(given) => {
+            let inherit = launch::inherit(&given.settings.env, &given.env);
+            // For the editor that the session opens at the person's key (ADR 0394). No person types at
+            // the command line of the shell that starts it, so its keys do not matter.
+            match crate::terminal::editor::own(launch.program.path(), &inherit) {
+                Ok(editor) => set.extend(editor),
+                Err(why) => log::warn!("{why}"),
+            }
             let start = oso_term::Start {
                 executable: launch.program.clone(),
                 args: launch.args.clone(),
                 cwd: Some(directory.to_path_buf()),
                 project: project.map(Path::to_path_buf),
-                inherit: launch::inherit(&given.settings.env, &given.env),
+                inherit,
                 set,
                 size: given.size,
                 scrollback: given.settings.scrollback,

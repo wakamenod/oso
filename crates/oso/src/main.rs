@@ -46,6 +46,8 @@ use emergency::Emergency;
 
 const USAGE: &str = "usage: oso [--no-config] [FILE...]           open the files, the first one shown; FILE:120:8 or
                                              +120:8 FILE opens one at that line and column
+       oso --wait FILE...                    edit the files in the oso of this terminal, and wait
+                                             until you are done: an EDITOR for git and others
        oso --version                         print which oso this is
        oso shell-integration bash|zsh|fish   print the script that marks a shell's prompts in
                                              an oso terminal, for its startup file
@@ -120,6 +122,7 @@ fn main() {
         Ok(Invocation::Help) => exit_with_usage(None),
         Ok(Invocation::Version) => exit_with_version(),
         Ok(Invocation::Open { files, config }) => (files, config),
+        Ok(Invocation::Wait(files)) => std::process::exit(wait_for(files)),
         Err(message) => exit_with_usage(Some(&message)),
     };
     // Asked of the disk only for a name that ends as a place does, and before the event loop.
@@ -191,6 +194,58 @@ fn main() {
     });
 }
 
+/// `oso --wait`: has the oso of this terminal take the files, and gives the status this command ends
+/// with once the person is done with them. Where no oso takes them, it goes on as the plain editor
+/// (ADR 0394). No window opens here.
+#[expect(
+    clippy::disallowed_macros,
+    reason = "a command-line tool's words, with no window"
+)]
+fn wait_for(named: Vec<arguments::Named>) -> i32 {
+    use channel::edit::command::{Next, next, plain_arguments, plain_editor};
+    use channel::edit::{Asked, Waited, ask_and_wait, wire};
+    let there = |path: &std::path::Path| path.symlink_metadata().is_ok();
+    let files: Vec<_> = named.into_iter().map(|named| named.file(there)).collect();
+    let directory = files.iter().find(|(path, _)| path.is_dir());
+    if let Some((path, _)) = directory {
+        eprintln!("oso: {} is a directory", path.display());
+        return 2;
+    }
+    let ask = || {
+        let files: Option<Vec<_>> = (files.iter())
+            .map(|(path, place)| {
+                let (path, place) = (std::path::absolute(path).ok()?, *place);
+                wire::sayable(&path).then_some(wire::File { path, place })
+            })
+            .collect();
+        files.map_or(Waited::Not(Asked::NoOso), |files| {
+            ask_and_wait(&wire::Request {
+                files,
+                at_terminal: std::io::IsTerminal::is_terminal(&std::io::stdin()),
+                waits: true,
+            })
+        })
+    };
+    let root = oso_platform::privacy::is_root();
+    match next(root, ask, oso_platform::process::pty::has_keyboard) {
+        Next::End(status, why) => {
+            if let Some(why) = why {
+                eprintln!("oso: {why}");
+            }
+            status
+        }
+        Next::PlainEditor => {
+            let Some(editor) = plain_editor() else {
+                eprintln!("oso: no oso has this terminal, and there is no vi");
+                return 2;
+            };
+            let why = editor.take_over(&plain_arguments(&files));
+            eprintln!("oso: cannot run {}: {why}", editor.path().display());
+            2
+        }
+    }
+}
+
 /// Whether the oso that holds this process's terminal opened `files`, so that no oso need start.
 /// One that holds it and cannot take them now ends this command with an error: a second oso would
 /// not be what the person asked for.
@@ -209,17 +264,20 @@ fn handed_over(files: &[(PathBuf, Option<arguments::Place>)]) -> bool {
         .collect();
     // A name that is no text goes to an oso of its own, as on a system with no such socket.
     let at_terminal = std::io::IsTerminal::is_terminal(&std::io::stdin());
-    match named.map(|files| ask(&wire::Request { files, at_terminal })) {
+    match named.map(|files| {
+        ask(&wire::Request {
+            files,
+            at_terminal,
+            waits: false,
+        })
+    }) {
         Some(Asked::Opened) => true,
         Some(Asked::Busy) => {
             eprintln!("oso: the oso of this terminal could not open it now; try again");
             std::process::exit(1);
         }
         Some(Asked::TooLate) => {
-            eprintln!(
-                "oso: not opened: in a session's terminal, oso opens a file only within 10 s of \
-                 your key there. Press the key again."
-            );
+            eprintln!("oso: {}", channel::edit::command::TOO_LATE);
             std::process::exit(1);
         }
         Some(Asked::NoOso) | None => false,

@@ -3,6 +3,8 @@
 //!
 //! Must not depend on: how a process is started; this looks at the file system only.
 
+mod replace;
+
 use std::env;
 use std::ffi::OsStr;
 use std::io;

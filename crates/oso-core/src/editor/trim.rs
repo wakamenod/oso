@@ -190,7 +190,7 @@ impl Editor {
     /// its file was read or saved, or the whole text. None for one saved as it
     /// is, `to` being the new place it is written to, if any.
     fn save_ranges(&self, buffer: &Buffer, to: Option<&Path>) -> Vec<Range<usize>> {
-        if buffer.is_saved_as_is(to) {
+        if buffer.is_saved_as_typed(to) {
             return Vec::new();
         }
         match self.trims.on_save {
@@ -252,7 +252,7 @@ impl Editor {
         };
         let as_is = self
             .buffer(id)
-            .is_some_and(|buffer| buffer.is_saved_as_is(to));
+            .is_some_and(|buffer| buffer.is_saved_as_typed(to));
         let reindented = if reindent && !as_is {
             self.reindent_for_save(id)
         } else {

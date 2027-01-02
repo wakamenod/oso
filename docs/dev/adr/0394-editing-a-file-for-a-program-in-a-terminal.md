@@ -1,6 +1,6 @@
 # 0394. Editing a file for a program in a terminal
 
-- Status: Accepted (the author, 2027-01-02). Step 1 and the first part of step 2 are built.
+- Status: Accepted (the author, 2027-01-02). Steps 1 and 2 are built.
 - Date: 2027-01-02
 
 ## Context
@@ -20,7 +20,12 @@ The author chose these on 2027-01-02, by pictures.
 - **The file opens in the terminal's own place,** and the terminal comes back after.
 - **If the person has gone elsewhere, their keys stay there.** oso says that the terminal waits, and the file is there once they
   select the terminal.
-- **`C-x k` on such a file asks** whether they are done, give up or go on.
+- **`C-x k` on such a file asks** whether they are done (`y`), give up (`w`) or go on (`n`, `C-g`). The drawing had `n` for giving up; the author chose `w` on
+  the same day, as `n` changes nothing in oso's other questions at `C-x k`.
+- **Such a file is saved as it was typed,** with a final newline and nothing else, whatever `[save]` says, for as long as it is waited for.
+- **It is written in place only in a temporary directory:** a regular file of the person's with one name, whose device and inode are compared on the open file. A
+  crash in the middle can leave it half written. It is the program's copy, and the author accepted that. macOS's `crontab` says that it refuses a file that was replaced; that was read in the
+  program and not tried.
 - **Only a program that has the keyboard of an oso terminal may ask:** one in the terminal's foreground process group, as the system
   says. So a background job, an agent's shell and a program outside oso are refused.
 - **The list of `git rebase -i` gets one-letter keys,** in a later step.
@@ -85,7 +90,36 @@ The rules of steps 2 to 4 are added here as each is built.
   `--no-config`, a name that is no UTF-8, or no oso that takes it, it starts an oso as before. An oso that holds the terminal but cannot take
   the files says so, and the command ends with status 1.
 
+## Step 2, the waiting, as built
+
+- **`oso --wait FILE...`** ends with 0 once the person is done, 1 when they gave up or the oso went, and 2 when nobody could be asked. Any build of oso asks
+  the oso of its terminal, as a wait cannot be had elsewhere.
+- **Where no oso takes the file,** as in `tmux`, and the command has its terminal's keyboard, it goes on as `/usr/bin/vi` in its own process. As root it does so at once. With nobody there
+  it ends with 2, so that an agent's `git commit` without a message fails and does not hang.
+- **The buffer knows who waits** (`Buffer::waited_by`). From that follow the header's first warning, the two keys above every other minor mode's, `C-x k`'s question, the plain save, an
+  exit's question, and that an agent may not change it.
+- **A wait goes file by file.** A buffer that it opened goes with it, so that git's next use of the same file is read afresh. One with unsaved text whose program went stays.
+- **Unsaved text is not lost unasked.** However a wait ends, a file with unsaved text stays as an ordinary one, but for the one that the person gives up, about which
+  `C-c C-k` asks, or whose message `M-p` brings back.
+- **A file that is open already** is read again at once, and is not "done" before that. With unsaved text it stays as it is; the save refuses to write over the program's text, as any save
+  over a file that changed does.
+- **After a give-up** the terminal's next file opens unseen until the person typed in that terminal, so that a script that tries again does not take their keys.
+- **The terminal's header says `waits for FILE`** as long as its program waits, as the file may be out of sight. One that opened unseen shows once the person
+  comes back to the terminal from elsewhere.
+- **Keys typed ahead:** a wait always needs 300 ms without a key, as a long check may lie between the person's command and the file.
+- **git's messages** (`COMMIT_EDITMSG`, `MERGE_MSG`, `SQUASH_MSG`, `TAG_EDITMSG`) have the mode of oso's own commit message while they are waited for, with its colours and its ring.
+  Opened otherwise they are plain. A rebase's list is plain until step 4.
+- **`EDITOR`** is this oso's path and `--wait`, in quotes only if it must be: how Claude Code splits a quoted path was not tried. Without quotes it starts the editor in the terminal's
+  foreground with the terminal as input (tried with 2.1.358, 2027-01-02). `VISUAL` and `GIT_EDITOR` are left alone. A debugged program's terminal gets none.
+- **zsh** reads its command line with vi's keys if `EDITOR` has `vi` in it anywhere (tried). So oso leaves it unset there if its own path does, and says so.
+- **Until step 3,** a file asked for in the floating terminal opens in the window beside, and `oso-restart` ends a wait as given up. It asks first, as an exit does, and so does an agent's request for one.
+
 ## Changes to accepted ADRs
+
+- [ADR 0059](0059-safe-save-and-the-exit-guard.md), "Rename": every save but one. A file that a program waits for, in a temporary directory, is written in place (`saver::in_place`).
+- [ADR 0113](0113-query-replace-keyboard-macros-and-whitespace-cleanup.md), [ADR 0216](0216-reindent-on-save.md) and [ADR 0343](0343-dart-and-flutter.md), what a save cleans, reindents and formats: not
+  a file that a program waits for.
+- [ADR 0010](0010-process-and-network-policy.md), starting processes: `Executable::take_over` goes on as another program in oso's own process, with its whole environment. Only `oso --wait` uses it.
 
 - [ADR 0085](0085-agent-channel-and-oso-mcp.md), "each new connection asks the person": the agent channel's still does. This socket is another one, asks nothing, and can only open
   files.

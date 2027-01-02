@@ -40,7 +40,8 @@ impl Default for Settings {
     }
 }
 
-/// The shell found, and what was passed over on the way, for `*Messages*`.
+/// The shell found, and what `*Messages*` says of the way there: each shell passed over, and why
+/// `EDITOR` was not set.
 #[derive(Debug)]
 pub(crate) struct Resolved<E> {
     pub executable: E,
@@ -96,7 +97,10 @@ pub(crate) fn resolve<E>(
                 });
             }
             Err(error) => {
-                passed_over.push(format!("{}: {error}", path.display()));
+                passed_over.push(format!(
+                    "Terminal shell passed over: {}: {error}",
+                    path.display()
+                ));
                 last = error;
             }
         }
@@ -212,7 +216,10 @@ mod tests {
         })
         .unwrap();
         assert_eq!(found.path, Path::new("/bin/sh"));
-        assert_eq!(found.passed_over, ["/missing: not an executable"]);
+        assert_eq!(
+            found.passed_over,
+            ["Terminal shell passed over: /missing: not an executable"]
+        );
         assert!(
             resolve(paths(&["/missing"]), |_| Err::<(), _>(io::Error::other(
                 "no"

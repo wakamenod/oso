@@ -654,6 +654,11 @@ pub fn oso_core::buffer::Buffer::picture_grid(&self, u64) -> core::option::Optio
 impl oso_core::buffer::Buffer
 pub fn oso_core::buffer::Buffer::server(&self) -> core::option::Option<oso_core::buffer::ServerMark>
 pub fn oso_core::buffer::Buffer::set_server(&mut self, core::option::Option<oso_core::buffer::ServerMark>)
+impl oso_core::buffer::Buffer
+pub fn oso_core::buffer::Buffer::set_waited_by(&mut self, core::option::Option<alloc::string::String>)
+pub fn oso_core::buffer::Buffer::set_waits_for(&mut self, core::option::Option<alloc::string::String>)
+pub fn oso_core::buffer::Buffer::waited_by(&self) -> core::option::Option<&str>
+pub fn oso_core::buffer::Buffer::waits_for(&self) -> core::option::Option<&str>
 pub struct oso_core::buffer::BufferId(_)
 impl oso_core::buffer::BufferId
 pub const fn oso_core::buffer::BufferId::get(self) -> u64
@@ -3556,6 +3561,7 @@ pub oso_core::editor::KillRefused::Internal
 pub oso_core::editor::KillRefused::Modified
 pub oso_core::editor::KillRefused::Running
 pub oso_core::editor::KillRefused::Saving
+pub oso_core::editor::KillRefused::Waited
 impl core::clone::Clone for oso_core::editor::KillRefused
 pub fn oso_core::editor::KillRefused::clone(&self) -> oso_core::editor::KillRefused
 impl core::cmp::Eq for oso_core::editor::KillRefused
@@ -5182,6 +5188,10 @@ pub oso_core::editor::TerminalRequest::QuoteNext
 pub oso_core::editor::TerminalRequest::Restart
 pub oso_core::editor::TerminalRequest::RestartAsks
 pub oso_core::editor::TerminalRequest::ToggleCharMode
+pub oso_core::editor::TerminalRequest::WaitedDone
+pub oso_core::editor::TerminalRequest::WaitedDone::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::TerminalRequest::WaitedGivenUp
+pub oso_core::editor::TerminalRequest::WaitedGivenUp::buffer: oso_core::buffer::BufferId
 impl core::clone::Clone for oso_core::editor::TerminalRequest
 pub fn oso_core::editor::TerminalRequest::clone(&self) -> oso_core::editor::TerminalRequest
 impl core::cmp::Eq for oso_core::editor::TerminalRequest
@@ -8278,6 +8288,7 @@ pub oso_core::editor::SaveJob::only_if_there: bool
 pub oso_core::editor::SaveJob::path: std::path::PathBuf
 pub oso_core::editor::SaveJob::reindented: usize
 pub oso_core::editor::SaveJob::text: oso_core::rope::Rope
+pub oso_core::editor::SaveJob::waited_for: bool
 pub struct oso_core::editor::SaveSomeAsk
 pub oso_core::editor::SaveSomeAsk::at: usize
 pub oso_core::editor::SaveSomeAsk::buffer: oso_core::buffer::BufferId

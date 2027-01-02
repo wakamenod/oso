@@ -328,6 +328,7 @@ impl App {
     fn all_in(&mut self, id: BufferId) {
         self.editor.keep_run_text(id);
         self.recent_loaded(id);
+        self.waited_loaded(id);
         self.org_opened(id);
     }
 

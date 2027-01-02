@@ -248,6 +248,7 @@ fn save_buffers_kill_terminal(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandE
     lost.extend(shells_running(ctx.editor, &shells));
     lost.extend(apps_running(ctx.editor, &apps));
     lost.extend(debugged(ctx.editor, &programs));
+    lost.extend(super::waited::lost_at_exit(ctx.editor));
     let work = [&turns, &jobs, &runs, &shells, &apps]
         .into_iter()
         .any(|ends| !ends.is_empty());

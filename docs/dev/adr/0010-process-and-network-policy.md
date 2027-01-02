@@ -1,6 +1,6 @@
 # 0010. Process spawning, network and dependency policy
 
-- Status: Accepted, amended by 0206
+- Status: Accepted, amended by 0206 and 0394 (`oso --wait` goes on as `vi`)
 - Date: 2026-11-03
 
 ## Context

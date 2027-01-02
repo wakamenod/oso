@@ -42,6 +42,27 @@ pub(super) fn in_its_exit(pid: u32) -> io::Result<Option<bool>> {
     Ok(imp::read(pid)?.map(|(_, info)| info.pbi_flags & IN_EXIT != 0))
 }
 
+/// Whether this process is in the foreground process group of its controlling terminal, and so has
+/// its keyboard: false with no terminal, or where the system does not say.
+#[cfg(target_os = "macos")]
+pub(super) fn in_front() -> bool {
+    let own = imp::read(std::process::id()).ok().flatten();
+    // No terminal is device number -1.
+    own.is_some_and(|(_, info)| info.e_tdev != u32::MAX && info.e_tpgid == info.pbi_pgid)
+}
+
+/// As on macOS, by `/proc/self/stat`.
+#[cfg(any(target_os = "linux", target_os = "android"))]
+pub(super) fn in_front() -> bool {
+    std::fs::read_to_string("/proc/self/stat").is_ok_and(|stat| stat_in_front(&stat))
+}
+
+/// Not known elsewhere.
+#[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "android")))]
+pub(super) fn in_front() -> bool {
+    false
+}
+
 /// An error for a start time the system gave in a form that cannot be read.
 #[cfg(any(target_os = "macos", target_os = "linux", target_os = "android"))]
 fn unreadable(what: &str) -> io::Error {
@@ -170,6 +191,15 @@ fn group(stat: &str) -> Option<u32> {
     rest.split_whitespace().nth(5 - 3)?.parse().ok()
 }
 
+/// Whether the process of a `/proc/<pid>/stat` line has a terminal, its 7th field, whose foreground
+/// group, its 8th, is its own.
+#[cfg(any(target_os = "linux", target_os = "android", test))]
+fn stat_in_front(stat: &str) -> bool {
+    let field = |n: usize| stat.rsplit_once(')')?.1.split_whitespace().nth(n - 3);
+    let front = field(8).and_then(|front| front.parse().ok());
+    field(7).is_some_and(|terminal| terminal != "0") && front.is_some() && front == group(stat)
+}
+
 /// The boot time in `/proc/stat`, in seconds since the epoch: its `btime` line.
 #[cfg(any(target_os = "linux", target_os = "android", test))]
 fn boot_seconds(stat: &str) -> Option<u64> {
@@ -182,7 +212,7 @@ fn boot_seconds(stat: &str) -> Option<u64> {
 
 #[cfg(test)]
 mod tests {
-    use super::{boot_seconds, group, start_ticks};
+    use super::{boot_seconds, group, start_ticks, stat_in_front};
 
     #[test]
     fn reads_the_start_after_the_name_whatever_the_name_holds() {
@@ -193,6 +223,15 @@ mod tests {
         assert_eq!(group("42 (gone"), None);
         assert_eq!(start_ticks("42 (gone"), None);
         assert_eq!(start_ticks("42 (short) S 1 2"), None);
+    }
+
+    #[test]
+    fn a_process_is_in_front_only_in_its_terminals_foreground_group() {
+        // The group, the session, the terminal, and the terminal's foreground group.
+        assert!(stat_in_front("42 (a) b) S 1 42 40 34816 42 0 0"));
+        assert!(!stat_in_front("42 (a) S 1 42 40 34816 41 0 0"), "behind");
+        assert!(!stat_in_front("42 (a) S 1 42 42 0 -1 0 0"), "no terminal");
+        assert!(!stat_in_front("42 (a) S 1 42"), "cut off");
     }
 
     #[test]

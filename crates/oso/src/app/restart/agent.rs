@@ -86,6 +86,10 @@ impl App {
         if !debugged.is_empty() {
             said.push(format!("programs debugged in {}", names(&debugged)));
         }
+        // And a program's wait for a file (ADR 0394).
+        if let Some(files) = crate::commands::waited::waited_files(&self.editor) {
+            said.push(format!("a program's wait for {files}"));
+        }
         if !background.is_empty() {
             said.push(format!("background work in {}", names(&background)));
         }

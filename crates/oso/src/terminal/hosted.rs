@@ -19,6 +19,7 @@ use oso_platform::process::{self, Executable};
 use oso_term::{End, Palette, Start, Terminal};
 
 use super::colors::{CopyLooks, LookRun};
+use super::editor;
 use super::grid::Grid;
 use super::program_copy::ProgramCopy;
 use super::route::{Input, ToProgram};
@@ -537,14 +538,19 @@ fn launch(request: Request, ready: Box<dyn Fn() + Send>) -> io::Result<Launched>
         palette,
         ..
     } = request;
-    let found = find_shell(&settings)?;
+    let mut found = find_shell(&settings)?;
+    let mut set = shell::set(&found.path);
+    match editor::own(&found.path, &settings.env) {
+        Ok(editor) => set.extend(editor),
+        Err(why) => found.passed_over.push(why),
+    }
     let start = Start {
         executable: found.executable,
         args: shell::args(settings.login),
         cwd: cwd.clone(),
         project,
         inherit: shell::with_control(shell::inherit(&settings.env)),
-        set: shell::set(&found.path),
+        set,
         size,
         scrollback: settings.scrollback,
         palette,

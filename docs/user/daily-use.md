@@ -2354,6 +2354,37 @@ While oso waits, a buffer `*moving: NAME*` says so; kill it with `C-x k` to canc
 process still runs after 5 minutes, or you close the space or stop trusting the repository
 meanwhile, oso resumes nothing; use `session-adopt` once it has stopped.
 
+## Writing for git and other programs in a terminal
+
+`git commit`, `git rebase -i`, `crontab -e` and other programs start an editor and wait for it. In a terminal of oso's that editor
+is the oso you are in, with nothing to set up. The file opens in the terminal's place, and the header says `*terminal* waits`.
+
+| Key | Does |
+|---|---|
+| `C-c C-c` / `C-x #` | Save, and let the program go on. With several files, the next one opens |
+| `C-c C-k` | Give up: `git` makes no commit, or stops the rebase where it is |
+| `C-x C-s` | Save, and stay |
+| `C-x k` | Ask: `y` done, `w` give up, `n` go on writing |
+
+- **If you went elsewhere,** as while a long check ran before the commit, your keys stay where they are. oso says that the terminal waits, and the file is
+  there when you come back to the terminal.
+- **Saved as you typed it:** `[save]`'s cleaning, reindenting and formatting leave such a file alone. It gets a final newline.
+- **In a commit's message** `M-p` brings back an earlier one, also one you gave up.
+- **A rebase's list** is plain text: change `pick` to `squash`, or move lines. If it has `exec` lines, the echo area says how many, as being done runs them.
+  After giving up midway, `git rebase --abort` undoes the rebase.
+- **If the program goes first,** a file you changed stays open as an ordinary one. So do the other files that you changed when you give one up.
+- **If the file is open already,** it is read again. With unsaved changes of yours it is not: a save then refuses to write over the program's text and says what
+  you can do, and `M-x revert-buffer` takes that text.
+- **`oso-restart` and `C-x C-c`** ask first. They end the wait as if you gave up; after a restart your words are in the new oso, unsaved.
+- Inside `tmux`, and for another user with `sudo`, `vi` opens, as oso cannot tell that you are there. An agent's command that wants an
+  editor fails at once, and never waits for you unseen.
+
+oso sets `EDITOR` in its terminals. An `EDITOR` or `VISUAL` of your own wins: in your shell's startup file, or passed on with `[terminal] env`. So do git's own `GIT_EDITOR` and `core.editor`. With zsh, oso leaves it
+alone if its own path has `vi` in it, as zsh would then read its command line with vi's keys; `*Messages*` says so.
+
+From the floating terminal the file opens in the window beside it. Not tried yet: `crontab -e`, `sudo`, `vi` in `tmux`, and the key `C-g` with which Claude Code's own
+interface opens your prompt in an editor, which should work the same way.
+
 ## Copying from a terminal
 
 `C-c C-t` in a terminal freezes its screen and scrollback into a read-only copy, shown in its

@@ -13,11 +13,13 @@
 //!   a one learns the paths, which it could as well by other ways.
 
 pub mod asker;
+pub mod command;
 pub mod wire;
 
 use std::io::{self, BufRead as _, BufReader, Read as _, Write as _};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
@@ -40,16 +42,36 @@ const ANSWER_WITHIN: Duration = Duration::from_secs(20);
 /// How long the person may keep the files waiting by typing on, and how often oso looks.
 const QUIET_WITHIN: Duration = Duration::from_secs(3);
 const LOOK_AGAIN: Duration = Duration::from_millis(50);
+/// How long a waiting program's end, and the person's, may go unseen.
+const GONE_LOOK: Duration = Duration::from_millis(100);
 /// The most connections served at once: one that says nothing holds its place for
-/// [`LINE_WITHIN`].
-const MAX_SERVED: usize = 8;
+/// [`LINE_WITHIN`], and one that waits for as long as the person takes.
+const MAX_SERVED: usize = 16;
 /// How the accept loop pauses after an error, so that one that lasts cannot spin.
 const BACKOFF: Duration = Duration::from_millis(100);
 
-/// What the app did with files asked for.
+/// How the person ended a program's wait.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum End {
+    /// Done with every file, each saved.
+    Done,
+    GaveUp,
+}
+
+/// A program's wait, as its connection holds it.
+#[derive(Debug)]
+pub struct Waiting {
+    pub ended: mpsc::Receiver<End>,
+    /// Dropped as the program goes, which the app sees once [`Host::went`] tells it to look.
+    pub program: Arc<()>,
+}
+
+/// What the app did with files asked for.
+#[derive(Debug)]
 pub enum Opened {
     Yes,
+    /// For a request that waits: they are open, and the end comes there.
+    Waits(Waiting),
     /// The person is typing or answers a question: ask again. Asked with `anyway`, the app opens
     /// them without taking the keyboard.
     NotYet,
@@ -67,6 +89,8 @@ pub trait Host<T>: Send + Sync + 'static {
     /// Opens what a program in `terminal` asks for, even where the person is busy if `anyway`.
     /// The program started at `started`.
     fn open(&self, terminal: &T, asked: &Request, started: SystemTime, anyway: bool) -> Opened;
+    /// A program that waited went before the person was done.
+    fn went(&self);
 }
 
 /// Listens on `<pid>-edit.sock` until the channel is dropped, for `host`. It binds in the file
@@ -167,9 +191,44 @@ fn serve<T>(stream: &mut ControlStream, connected: SystemTime, host: &impl Host<
         let anyway = Instant::now() >= until;
         match host.open(&terminal, &asked, first.started, anyway) {
             Opened::Yes => return answer(stream, Answer::Opened),
+            Opened::Waits(Waiting { ended, program }) => {
+                answer(stream, Answer::Opened);
+                let end = wait(stream, &ended);
+                drop(program);
+                match end {
+                    Some(End::Done) => answer(stream, Answer::Done),
+                    Some(End::GaveUp) => answer(stream, Answer::GaveUp),
+                    None => host.went(),
+                }
+                return;
+            }
             Opened::TooLate => return answer(stream, Answer::TooLate),
             Opened::NotYet if !anyway => thread::sleep(LOOK_AGAIN),
             Opened::NotYet | Opened::Gone => return answer(stream, Answer::Busy),
+        }
+    }
+}
+
+/// Waits for the person's end, as long as they take. `None` once the program went, or oso lets the
+/// wait go.
+fn wait(stream: &mut ControlStream, ends: &mpsc::Receiver<End>) -> Option<End> {
+    let _ = stream.set_read_timeout(Some(GONE_LOOK));
+    loop {
+        match ends.try_recv() {
+            Ok(end) => return Some(end),
+            Err(mpsc::TryRecvError::Disconnected) => return None,
+            Err(mpsc::TryRecvError::Empty) => {}
+        }
+        // It says nothing more: anything that comes, its end above all, ends the wait.
+        match stream.read(&mut [0; 1]) {
+            Err(e)
+                if matches!(
+                    e.kind(),
+                    io::ErrorKind::WouldBlock
+                        | io::ErrorKind::TimedOut
+                        | io::ErrorKind::Interrupted
+                ) => {}
+            Ok(_) | Err(_) => return None,
         }
     }
 }
@@ -203,6 +262,42 @@ fn read_line(stream: &mut ControlStream, most: usize, within: Duration) -> Optio
     }
 }
 
+/// How a command's wait ended.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Waited {
+    Done,
+    GaveUp,
+    /// The oso that had the files went before the person was done.
+    OsoWent,
+    /// It did not come to waiting.
+    Not(Asked),
+}
+
+/// As [`ask`], for a request that waits: returns once the person is done or gave up.
+pub fn ask_and_wait(asked: &Request) -> Waited {
+    let Ok(dir) = ControlDir::open_existing() else {
+        return Waited::Not(Asked::NoOso);
+    };
+    // Whatever build it is, a program that waits goes to the oso whose terminal it is in.
+    let mut taken = None;
+    match ask_in(&dir, asked, |_| true, &mut taken) {
+        Asked::Opened => taken.map_or(Waited::OsoWent, waited),
+        not => Waited::Not(not),
+    }
+}
+
+/// How the wait on `stream` ends: by oso's last word, however long it takes.
+fn waited(mut stream: ControlStream) -> Waited {
+    let _ = stream.set_read_timeout(None);
+    let mut word = String::new();
+    let _ = BufReader::new((&mut stream).take(64)).read_line(&mut word);
+    match Answer::of(word.trim_end()) {
+        Some(Answer::Done) => Waited::Done,
+        Some(Answer::GaveUp) => Waited::GaveUp,
+        _ => Waited::OsoWent,
+    }
+}
+
 /// How the command's asking ended.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Asked {
@@ -224,13 +319,19 @@ pub fn ask(asked: &Request) -> Asked {
     };
     // Another build, as a development one started in a terminal of the installed oso, opens its files
     // itself.
-    ask_in(&dir, asked, |stream| stream.peer().runs_this_program)
+    ask_in(
+        &dir,
+        asked,
+        |stream| stream.peer().runs_this_program,
+        &mut None,
+    )
 }
 
 fn ask_in(
     dir: &ControlDir,
     asked: &Request,
     same_program: impl Fn(&ControlStream) -> bool,
+    taken: &mut Option<ControlStream>,
 ) -> Asked {
     let request = asked.line();
     for pid in dir.pids(Socket::Edit).unwrap_or_default() {
@@ -241,7 +342,10 @@ fn ask_in(
             continue;
         }
         match ask_one(&mut stream, &request) {
-            Some(Answer::Opened) => return Asked::Opened,
+            Some(Answer::Opened) => {
+                *taken = Some(stream);
+                return Asked::Opened;
+            }
             Some(Answer::Busy) => return Asked::Busy,
             Some(Answer::TooLate) => return Asked::TooLate,
             _ => {}

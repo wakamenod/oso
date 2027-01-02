@@ -52,7 +52,7 @@ impl Editor {
     pub fn formats_on_save(&self, id: BufferId) -> bool {
         self.buffer(id).is_some_and(|buffer| {
             !buffer.is_secret()
-                && !buffer.is_saved_as_is(None)
+                && !buffer.is_saved_as_typed(None)
                 && self.servers.format_saves.modes.contains(&buffer.mode())
         })
     }

@@ -56,7 +56,10 @@ impl super::Buffer {
             Some(ReadOnly::Encoding)
         } else if !self.invalid_bytes().is_empty() {
             Some(ReadOnly::InvalidUtf8)
-        } else if self.mode == super::Mode::Diff && !self.diff_takes_typing {
+        } else if self.mode == super::Mode::Diff
+            && !self.diff_takes_typing
+            && self.waited_by().is_none()
+        {
             Some(ReadOnly::Diff)
         } else if self.loading.is_some() {
             Some(ReadOnly::Loading)

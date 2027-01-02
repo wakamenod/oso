@@ -84,6 +84,9 @@ pub struct SaveJob {
     /// The text goes to `path`, a new place for the buffer, and not where its file was
     /// (`C-x C-w`, ADR 0087). `baseline` is then `None`: the host works out where `path` leads.
     pub elsewhere: Option<Elsewhere>,
+    /// A program waits for the file, so that one in a temporary directory is written in place
+    /// (ADR 0394).
+    pub waited_for: bool,
     /// How many lines the save reindented (ADR 0216), for the host to say once it has written.
     pub reindented: usize,
 }
@@ -408,6 +411,7 @@ impl Editor {
                 only_if_gone: gone.only,
                 only_if_there: gone.never,
                 elsewhere: None,
+                waited_for: buffer.waited_by().is_some(),
                 reindented: cleaned.reindented,
             };
             buffer.set_saving(true);

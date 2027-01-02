@@ -60,6 +60,13 @@ pub struct Master(imp::Master);
 #[derive(Debug)]
 pub struct Slave(imp::Slave);
 
+/// Whether this process has the keyboard of the terminal it was started in: it is in that terminal's
+/// foreground process group (ADR 0394). False with no terminal, behind another program in it, or
+/// where the system does not say.
+pub fn has_keyboard() -> bool {
+    super::started::in_front()
+}
+
 /// Opens a terminal of `size`.
 pub fn open(size: Size) -> io::Result<(Master, Slave)> {
     let (master, slave) = imp::open(size)?;

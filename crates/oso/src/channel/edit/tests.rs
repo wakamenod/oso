@@ -5,13 +5,16 @@
 
 use std::io::Write as _;
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, Weak, mpsc};
 use std::time::{Duration, Instant, SystemTime};
 
 use oso_platform::control::{ControlDir, Socket};
 
 use super::wire::{Answer, File, Request};
-use super::{Asked, Host, LINE_WITHIN, MAX_SERVED, Opened, ask_in, ask_one, listen_in, read_line};
+use super::{
+    Asked, End, Host, LINE_WITHIN, MAX_SERVED, Opened, Waited, Waiting, ask_in, ask_one, listen_in,
+    read_line, waited,
+};
 use crate::channel::Channel;
 
 const WAIT: Duration = Duration::from_secs(10);
@@ -40,6 +43,9 @@ fn dir() -> (Scratch, ControlDir) {
 struct Log {
     opened: Vec<(Request, bool)>,
     asked_front: usize,
+    went: usize,
+    /// The waits begun: where each one's end is told, and whether its program is there.
+    waits: Vec<(mpsc::Sender<End>, Weak<()>)>,
 }
 
 /// A host whose terminal 7 has the process group `front` in the foreground, until it was asked
@@ -58,12 +64,21 @@ impl Host<u32> for Stand {
         (self.front == Some(group) && log.asked_front <= self.front_for).then_some(7)
     }
 
+    fn went(&self) {
+        self.log.lock().unwrap().went += 1;
+    }
+
     fn open(&self, terminal: &u32, asked: &Request, _: SystemTime, anyway: bool) -> Opened {
         assert_eq!(*terminal, 7);
         let mut log = self.log.lock().unwrap();
         log.opened.push((asked.clone(), anyway));
         if log.opened.len() <= self.not_yet {
             Opened::NotYet
+        } else if asked.waits {
+            let (ends, ended) = mpsc::channel();
+            let program = Arc::new(());
+            log.waits.push((ends, Arc::downgrade(&program)));
+            Opened::Waits(Waiting { ended, program })
         } else {
             Opened::Yes
         }
@@ -101,19 +116,25 @@ fn files() -> Request {
     Request {
         files: vec![File { path, place: None }],
         at_terminal: true,
+        waits: false,
     }
 }
 
 /// How asking ends for this process, which runs the program that listens.
 fn asks(dir: &ControlDir) -> Asked {
-    ask_in(dir, &files(), |stream| stream.peer().runs_this_program)
+    ask_in(
+        dir,
+        &files(),
+        |stream| stream.peer().runs_this_program,
+        &mut None,
+    )
 }
 
 #[test]
 fn an_oso_of_another_build_is_asked_nothing() {
     let (_temp, dir) = dir();
     let (_channel, log) = listens(&dir, Some(own_group()));
-    assert_eq!(ask_in(&dir, &files(), |_| false), Asked::NoOso);
+    assert_eq!(ask_in(&dir, &files(), |_| false, &mut None), Asked::NoOso);
     assert!(log.lock().unwrap().opened.is_empty());
 }
 
@@ -203,4 +224,68 @@ fn with_no_oso_that_listens_there_is_nobody_to_ask() {
     let (channel, _log) = listens(&dir, Some(own_group()));
     drop(channel);
     assert_eq!(asks(&dir), Asked::NoOso);
+}
+
+/// Until `held` of what the host saw.
+fn until(log: &Mutex<Log>, held: impl Fn(&Log) -> bool) {
+    let since = Instant::now();
+    while !held(&log.lock().unwrap()) {
+        assert!(since.elapsed() < WAIT, "it did not come to it");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+/// How a command's wait ends after `end` was done to it on oso's side, and not before.
+fn ends_by(end: impl FnOnce(mpsc::Sender<End>)) -> Waited {
+    let (_scratch, dir) = dir();
+    let (_channel, log) = listens(&dir, Some(own_group()));
+    let asked = Request {
+        waits: true,
+        ..files()
+    };
+    let (tell, told) = mpsc::channel();
+    let command = std::thread::spawn(move || {
+        let mut taken = None;
+        let opened = ask_in(&dir, &asked, |_| true, &mut taken);
+        assert_eq!(opened, Asked::Opened);
+        let _ = tell.send(waited(taken.expect("the wait's stream")));
+    });
+    until(&log, |log| log.waits.len() == 1);
+    // Longer than oso takes to look whether the program is there still.
+    let early = told.recv_timeout(super::GONE_LOOK * 3);
+    assert!(early.is_err(), "ended before the person did: {early:?}");
+    let (ends, program) = log.lock().unwrap().waits.remove(0);
+    assert!(program.upgrade().is_some(), "the program is there");
+    end(ends);
+    let ended = told.recv_timeout(WAIT).expect("the wait's end");
+    command.join().unwrap();
+    ended
+}
+
+#[test]
+fn a_program_waits_until_it_is_told_how_the_person_ended_it() {
+    for (end, hears) in [(End::Done, Waited::Done), (End::GaveUp, Waited::GaveUp)] {
+        assert_eq!(ends_by(|ends| ends.send(end).unwrap()), hears);
+    }
+}
+
+#[test]
+fn an_oso_that_goes_ends_the_wait_and_not_as_done() {
+    assert_eq!(ends_by(drop), Waited::OsoWent);
+}
+
+#[test]
+fn a_program_that_goes_first_is_told_to_the_host() {
+    let (_scratch, dir) = dir();
+    let (_channel, log) = listens(&dir, Some(own_group()));
+    let asked = Request {
+        waits: true,
+        ..files()
+    };
+    let mut taken = None;
+    assert_eq!(ask_in(&dir, &asked, |_| true, &mut taken), Asked::Opened);
+    assert_eq!(log.lock().unwrap().went, 0);
+    drop(taken);
+    until(&log, |log| log.went == 1);
+    assert!(log.lock().unwrap().waits[0].1.upgrade().is_none());
 }

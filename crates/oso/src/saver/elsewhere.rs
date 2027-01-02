@@ -63,6 +63,7 @@ pub(super) fn write(job: &SaveJob, elsewhere: &Elsewhere) -> Result<Option<Writt
         }),
         only_if_gone: false,
         only_if_there: false,
+        waited_for: false,
         elsewhere: None,
         reindented: job.reindented,
     };

@@ -59,6 +59,9 @@ pub enum KillRefused {
     /// A program runs in its terminal (ADR 0120). [`Editor::kill_asked`] names it, as for
     /// `Modified`.
     Running,
+    /// A program waits for its file (ADR 0394): whether the person is done is asked, not whether to
+    /// kill it. [`Editor::kill_asked`] names it.
+    Waited,
     /// There is no such buffer.
     Gone,
 }
@@ -413,6 +416,10 @@ impl Editor {
         }
         if buffer.is_saving() {
             return Err(KillRefused::Saving);
+        }
+        if buffer.waited_by().is_some() {
+            self.kill_asked = Some(id);
+            return Err(KillRefused::Waited);
         }
         let modified = buffer.is_modified();
         let running = buffer.is_running();

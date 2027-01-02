@@ -249,7 +249,9 @@ impl Dispatcher {
                 | TerminalRequest::CopyMode { .. }
                 | TerminalRequest::LeaveCopyMode { .. }
                 | TerminalRequest::OpenLink
-                | TerminalRequest::CopyLink => {
+                | TerminalRequest::CopyLink
+                | TerminalRequest::WaitedDone { .. }
+                | TerminalRequest::WaitedGivenUp { .. } => {
                     self.macros.host_asked = true;
                     editor.request_terminal(request);
                 }

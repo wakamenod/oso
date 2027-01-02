@@ -25,6 +25,9 @@
 //!    access list did not change meanwhile.
 //! 7. Rename it over the file, then fsync the directory.
 //!
+//! One save goes another way: a file in a temporary directory that a program waits for is
+//! written in place (`in_place`, ADR 0394).
+//!
 //! Up to the rename the file on disk is untouched, and after it the file holds the
 //! whole new text, unless the file system cannot sync, which the message then says.
 //! Whatever fails or panics on the way, the temporary file is removed. Only an end to the
@@ -54,6 +57,7 @@ mod attributes;
 mod configuration;
 mod elsewhere;
 mod folders;
+mod in_place;
 mod kept;
 mod leaving;
 mod picture;
@@ -79,7 +83,7 @@ pub(crate) const WRITE_SIZE: usize = 1024 * 1024;
 /// A temporary file's mode while the text goes in: only the user can read it.
 pub(crate) const PRIVATE_MODE: u32 = 0o600;
 
-/// Why a save wrote nothing. The file on disk is as it was.
+/// Why a save wrote nothing. The file on disk is as it was, but for [`Self::HalfWritten`].
 #[derive(Debug)]
 pub enum SaveError {
     /// The file on disk is not what the buffer last read or wrote (ADR 0029). With the regular
@@ -101,6 +105,9 @@ pub enum SaveError {
     Gone,
     /// The file system refused.
     Io(io::Error),
+    /// The file system refused in the middle of a write in place (ADR 0394): unlike after every
+    /// other error, the file on disk may hold some of the new text and some of the old.
+    HalfWritten(io::Error),
     /// The saving thread panicked. This holds none of its message, which may quote text.
     Panicked,
     /// A write to a new place found a regular file there, at `location`, which the person has
@@ -258,6 +265,9 @@ fn write(job: &SaveJob) -> Result<Option<Written>, SaveError> {
     }
     if job.only_if_gone && !file_is_gone(job)? {
         return Ok(None);
+    }
+    if let Some(written) = in_place::write(job) {
+        return written.map(Some);
     }
     prepare(job)?.commit(job).map(Some)
 }

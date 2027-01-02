@@ -160,6 +160,7 @@ fn kill(
             let question = format!("{cut}{more} is modified; kill it anyway?");
             super::session::ask(ctx, question, "kill-buffer-anyway", ["kill", "keep"])
         }
+        Err(KillRefused::Waited) => super::waited::ask_at_kill(ctx, id, &name),
         Err(KillRefused::Running) => {
             let question = format!("{cut}{more} runs a program; kill it anyway?");
             super::session::ask(ctx, question, "kill-buffer-anyway", ["kill", "keep"])

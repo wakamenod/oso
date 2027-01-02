@@ -226,7 +226,7 @@ fn said(error: &SaveError) -> String {
         SaveError::Elsewhere => "its path led elsewhere while it was written".into(),
         SaveError::AccessList(e) => format!("its access list: {e}"),
         SaveError::ListForbidsReplacing(_) => "its access list forbids replacing it".into(),
-        SaveError::Io(e) => e.to_string(),
+        SaveError::Io(e) | SaveError::HalfWritten(e) => e.to_string(),
         SaveError::Panicked => "the write panicked".into(),
         SaveError::UnknownLocation
         | SaveError::Gone

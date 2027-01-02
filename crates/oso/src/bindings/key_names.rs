@@ -120,6 +120,8 @@ const COMMANDS: &[Group] = &[
             ("csv-field-exit", "done editing"),
             ("markdown-code-block-abort", "drop edits"),
             ("csv-field-abort", "drop edits"),
+            ("waited-file-done", "done"),
+            ("waited-file-give-up", "give up"),
             ("markdown-toggle-inline-images", "pictures on/off"),
             ("org-toggle-inline-images", "pictures on/off"),
             ("native-session-toggle-images", "pictures on/off"),

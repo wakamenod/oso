@@ -130,6 +130,7 @@ impl Editor {
                 baseline: None,
                 only_if_gone: false,
                 only_if_there: false,
+                waited_for: false,
                 elsewhere: Some(elsewhere),
                 reindented: cleaned.reindented,
             };

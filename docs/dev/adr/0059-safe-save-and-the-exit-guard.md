@@ -1,6 +1,6 @@
 # 0059. Safe save and the exit guard
 
-- Status: Accepted, amended by 0083, 0087, 0090 and 0113
+- Status: Accepted, amended by 0083, 0087, 0090, 0113 and 0394 (a waited file in a temporary directory is written in place)
 - Date: 2026-11-05
 
 ## Context
