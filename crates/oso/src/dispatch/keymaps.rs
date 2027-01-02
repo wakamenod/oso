@@ -12,7 +12,7 @@
 //! from the configuration goes in here too, once no prefix key waits for the one before
 //! (`user`).
 
-use oso_core::buffer::{Buffer, Mode, ServerMark};
+use oso_core::buffer::{Buffer, Mode};
 use oso_core::command::{CommandId, Prefix, Registry};
 use oso_core::editor::Editor;
 use oso_core::frame::FloatFamily;
@@ -25,10 +25,12 @@ use crate::bindings;
 use super::session_help::SessionHelp;
 
 mod jumps;
+mod minor;
 mod modes;
 mod user;
 
 use jumps::JumpKeys;
+use minor::{is_version, is_waited, lsp_on, minor_mode_on};
 use modes::Modes;
 
 /// Every keymap a dispatcher holds.
@@ -121,9 +123,9 @@ pub(super) struct Keymaps {
     /// smerge-mode's keys, alone and over the `lsp` layer's, in a buffer that shows its
     /// conflicts (ADR 0335).
     pub(super) smerge: [Keymap; 2],
-    /// `M-.` and `M-?` in a version of a file shown read-only, as a review's side, which no
-    /// server follows, so that they say why (ADR 0321).
-    pub(super) version: Keymap,
+    /// `M-.` and `M-?` in a version of a file shown read-only, as a review's side, which no server
+    /// follows; and the keys of a file that a program waits for (ADR 0394).
+    file_keys: [Keymap; 2],
     /// The keys through the jumps that the selected window keeps (ADR 0088).
     jumps: JumpKeys,
     /// Every major mode's keymap.
@@ -188,7 +190,7 @@ impl Keymaps {
             copy_session: bindings::agent_sessions::copy_session_keymap(registry),
             lsp,
             smerge: bindings::smerge_keymaps(registry),
-            version,
+            file_keys: [version, bindings::waited::keymap(registry)],
             jumps: JumpKeys::new(registry),
         }
     }
@@ -235,7 +237,7 @@ impl Keymaps {
             copy_session,
             lsp,
             smerge,
-            version,
+            file_keys,
             jumps,
             modes,
             session_help: _,
@@ -269,11 +271,11 @@ impl Keymaps {
             user_session,
             copy_session,
             lsp,
-            version,
         ]
         .into_iter()
         .chain(popup)
         .chain(smerge)
+        .chain(file_keys)
         .chain(jumps.all())
         .chain(modes.all())
     }
@@ -297,11 +299,13 @@ impl Keymaps {
             &self.terminal_float
         } else if copy_of_session(editor) {
             &self.copy_session
+        } else if is_waited(editor.current().1) {
+            &self.file_keys[1]
         } else if editor.current().1.smerge() {
             // smerge-mode's keys over the `lsp` layer's where both are on (ADR 0335).
             &self.smerge[usize::from(lsp_on(editor.current().1))]
         } else if is_version(editor.current().1) {
-            &self.version
+            &self.file_keys[0]
         } else {
             &self.lsp
         };
@@ -566,26 +570,4 @@ pub(super) fn float_keeps_unbound(editor: &Editor) -> bool {
         && (editor.buffer_float())
             .and_then(|id| editor.buffer(id))
             .is_some_and(|buffer| buffer.mode() == oso_core::buffer::Mode::Questions)
-}
-
-/// Whether a minor mode's keys are on in `buffer`, which hosts no session: the `lsp` layer's,
-/// smerge-mode's, or a read-only version's.
-fn minor_mode_on(buffer: &Buffer) -> bool {
-    lsp_on(buffer) || buffer.smerge() || is_version(buffer)
-}
-
-/// Whether `buffer` is a version of a file shown read-only, as a review's side is: a buffer of
-/// oso's own highlighted as its language's mode says, which no server follows (ADR 0321). A
-/// library's class whose server runs has that server's keys instead (ADR 0356).
-fn is_version(buffer: &Buffer) -> bool {
-    buffer.is_internal() && buffer.can_highlight() && !buffer.is_table_list() && !lsp_on(buffer)
-}
-
-/// Whether the `lsp` layer is on in `buffer`: a server follows it, open with it, as the
-/// modeline's `lsp` says, and has not stopped for the session; one that waits to start again
-/// after a crash keeps it (ADR 0138).
-fn lsp_on(buffer: &Buffer) -> bool {
-    buffer
-        .server()
-        .is_some_and(|mark| mark != ServerMark::Stopped)
 }

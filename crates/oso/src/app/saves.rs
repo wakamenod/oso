@@ -109,6 +109,8 @@ impl App {
         self.apply_save_ended(buffer, report.why());
         saver::apply(&mut self.editor, report);
         super::agent::withhold_saved(&mut self.editor, buffer);
+        // A program may wait for the file (ADR 0394).
+        self.waited_saved(buffer, failed);
         // The new file is the buffer's only now (ADR 0346).
         if elsewhere && !failed && by == oso_core::buffer::Acted::Person {
             self.tell_a_file_saved(buffer, true);

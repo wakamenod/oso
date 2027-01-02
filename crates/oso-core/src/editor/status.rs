@@ -310,6 +310,17 @@ fn name_cells(
 /// too short for the windows docked under it (ADR 0170).
 fn warnings_into(buffer: &crate::buffer::Buffer, docks_hidden: bool, out: &mut String) {
     out.clear();
+    // First: a program wants this file, not the person (ADR 0394).
+    if let Some(terminal) = buffer.waited_by() {
+        out.push_str(terminal);
+        out.push_str(" waits  ");
+    }
+    // The file may be out of sight, and the program says nothing meanwhile.
+    if let Some(file) = buffer.waits_for() {
+        out.push_str("waits for ");
+        out.push_str(file);
+        out.push_str("  ");
+    }
     if buffer.has_bidi_controls() {
         out.push_str(BIDI_WARNING);
     }

@@ -214,7 +214,7 @@ impl Modes {
             questions: bindings::questions_keymap(registry),
             plan: bindings::plan_keymap(registry),
             enghi: bindings::enghi_keymap(registry),
-            help: bindings::help_keymap(registry),
+            help: bindings::help::help_keymap(registry),
             diff: bindings::diff_keymaps(registry),
         }
     }

@@ -35,6 +35,11 @@ pub enum TerminalRequest {
     Restart,
     /// The floating terminal (ADR 0202).
     Float(FloatAsk),
+    /// The person is done with the file of `buffer`, which a program waits for: save it, and tell the
+    /// program (ADR 0394).
+    WaitedDone { buffer: BufferId },
+    /// The person gives up that file: tell the program.
+    WaitedGivenUp { buffer: BufferId },
     /// Copy mode (ADR 0203): freeze the selected terminal's screen and scrollback into a
     /// read-only buffer shown in its place, its point `at` where it says.
     CopyMode { at: CopyAt },

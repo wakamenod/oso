@@ -23,6 +23,7 @@ mod oso_file;
 mod oso_restart;
 mod quit_idle;
 pub(crate) mod restart;
+mod waits;
 
 use super::agent::let_in;
 use super::harness::{App, Scratch};

@@ -257,6 +257,21 @@ impl App {
         }
     }
 
+    /// A program asked for the file of `id`, which is open and which it has just written: reads it again
+    /// now, and not at the watcher's next look. Unsaved edits stay, and a save refuses to write over
+    /// the program's text (ADR 0394).
+    pub(super) fn wait_reads_again(&mut self, id: BufferId) {
+        let plain = self
+            .editor
+            .buffer(id)
+            .is_some_and(|buffer| !buffer.is_modified() && buffer.loading().is_none());
+        if plain && !self.disk.busy(id) {
+            // What was seen before the program wrote it would make the new text seem changed.
+            self.look_again_after_save(id);
+            self.start_reload(id, false);
+        }
+    }
+
     /// Starts reading the file of `id` again, as a person `asked` or as it changed.
     fn start_reload(&mut self, id: BufferId, asked: bool) {
         let Some(buffer) = self.editor.buffer(id) else {
@@ -393,7 +408,9 @@ impl App {
                 self.editor.keep_run_text(id);
                 self.read_indent(id);
                 // One asked for is said even if nothing changed.
-                if outcome == ReloadOutcome::Reloaded || asked {
+                // Nor is what a program waits for, whose keys the echo area names.
+                let waited = (self.editor.buffer(id)).is_some_and(|b| b.waited_by().is_some());
+                if (outcome == ReloadOutcome::Reloaded && !waited) || asked {
                     self.disk.reloaded.push(name);
                 }
                 shown && outcome == ReloadOutcome::Reloaded

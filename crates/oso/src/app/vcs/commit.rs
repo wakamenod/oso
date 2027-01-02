@@ -41,6 +41,8 @@ pub(super) const TOO_LONG: &str = "The message is longer than git is given: 1 Mi
 pub(in crate::app) struct Commits {
     pub(super) repos: Vec<Repo>,
     pub(super) drafts: Vec<Draft>,
+    /// The messages that git waits for in files of its own (ADR 0394).
+    waited: Vec<Waited>,
     ring: Ring,
     pub(super) serial: u64,
     /// The discards asked about, and the lists of what they kept (step 1c).
@@ -48,6 +50,14 @@ pub(in crate::app) struct Commits {
     /// The repositories git runs in now, by their git common directory, which every run
     /// thread shares, so that worktrees of one repository run one at a time.
     pub(super) slots: crate::vcs::run::Slots,
+}
+
+/// A message in a file of git's, which git waits for in a terminal (ADR 0394): it has a draft's colours
+/// and the ring, and no commit of oso's.
+struct Waited {
+    buffer: BufferId,
+    ring_at: Option<usize>,
+    lit: Option<u64>,
 }
 
 /// A commit's message being written.
@@ -303,14 +313,65 @@ impl App {
         self.request_redraw();
     }
 
+    /// Keeps the message in `buffer` in the ring, for `M-p`, as the person gives up a file that git
+    /// waits for (ADR 0394). Whether there was one, or `None` where the ring takes none: of another file, a
+    /// text with a secret, or one too long.
+    pub(in crate::app) fn keep_given_up(&mut self, buffer: BufferId) -> Option<bool> {
+        let shown = self.editor.buffer(buffer);
+        let text = (shown.filter(|shown| shown.path().is_some_and(commit::is_message)))
+            .and_then(|shown| ring_text(shown, commit::MAX_MESSAGE))?;
+        let message = commit::message_of(&text);
+        let some = !message.trim().is_empty();
+        self.gits.commits.ring.keep(message);
+        Some(some)
+    }
+
+    /// Git waits no more for the message in `buffer`, which stays as an ordinary file.
+    pub(in crate::app) fn forget_waited_message(&mut self, buffer: BufferId) {
+        let waited = &mut self.gits.commits.waited;
+        let before = waited.len();
+        waited.retain(|waited| waited.buffer != buffer);
+        if waited.len() < before {
+            if let Some(buffer) = self.editor.buffer_mut(buffer) {
+                buffer.drop_highlights();
+            }
+            self.editor.set_buffer_mode(buffer, Mode::Fundamental);
+        }
+    }
+
+    /// Which message of the ring `buffer` shows, if it is a message.
+    fn ring_place(&mut self, buffer: BufferId) -> Option<&mut Option<usize>> {
+        let commits = &mut self.gits.commits;
+        let waited = (commits.waited.iter_mut())
+            .find(|waited| waited.buffer == buffer)
+            .map(|waited| &mut waited.ring_at);
+        waited.or_else(|| {
+            (commits.drafts.iter_mut())
+                .find(|draft| draft.buffer == buffer)
+                .map(|draft| &mut draft.ring_at)
+        })
+    }
+
+    /// Git waits for the message in `buffer`, a file of its own: it gets a commit message's mode, with
+    /// its colours and `M-p` (ADR 0394).
+    pub(in crate::app) fn note_waited_message(&mut self, buffer: BufferId) {
+        if self.editor.set_buffer_mode(buffer, Mode::GitCommit) {
+            self.gits.commits.waited.push(Waited {
+                buffer,
+                ring_at: None,
+                lit: None,
+            });
+        }
+    }
+
     /// Puts the ring's message before (`older`) or after the one `buffer` shows in its place,
     /// keeping the `#` lines.
     fn walk_ring(&mut self, buffer: BufferId, older: bool) {
-        let Some(at) = self.draft_index(buffer) else {
+        let Some(shown) = self.ring_place(buffer).copied() else {
             return;
         };
         let ring = &self.gits.commits.ring;
-        let next = ring.step(self.gits.commits.drafts[at].ring_at, older);
+        let next = ring.step(shown, older);
         let Some((next, kept)) = next.and_then(|n| Some((n, ring.get(n)?.to_owned()))) else {
             let which = if older { "older" } else { "newer" };
             return self.editor.message(format!("No {which} message kept"));
@@ -329,7 +390,9 @@ impl App {
             return self.editor.error(format!("Cannot put it in: {e}"));
         }
         let count = self.gits.commits.ring.len();
-        self.gits.commits.drafts[at].ring_at = Some(next);
+        if let Some(place) = self.ring_place(buffer) {
+            *place = Some(next);
+        }
         self.editor
             .message(format!("Message {} of {count} kept", next + 1));
         self.highlight_drafts();
@@ -364,6 +427,8 @@ impl App {
             .map(|draft| draft.buffer)
             .collect();
         (self.gits.commits.drafts).retain(|draft| !gone.contains(&draft.buffer));
+        let editor = &self.editor;
+        (self.gits.commits.waited).retain(|waited| editor.buffer(waited.buffer).is_some());
         self.sync_runs(&gone);
         self.highlight_drafts();
     }
@@ -371,30 +436,37 @@ impl App {
     /// Highlights each message buffer whose text changed since, as git-commit mode does, or
     /// drops its highlights while highlighting is off.
     pub(super) fn highlight_drafts(&mut self) {
-        let on = self.editor.font_lock();
         for at in 0..self.gits.commits.drafts.len() {
-            let id = self.gits.commits.drafts[at].buffer;
-            let Some(shown) = self.editor.buffer(id) else {
-                continue;
-            };
-            let revision = shown.revision();
-            let done = self.gits.commits.drafts[at].lit == Some(revision);
-            if done || shown.mode() != Mode::GitCommit {
-                continue;
-            }
-            let text = shown.text();
-            let lit = (on && text.len() <= commit::MAX_HIGHLIGHTED)
-                .then(|| commit::highlights(&text.to_string()));
-            if let Some(buffer) = self.editor.buffer_mut(id) {
-                match lit {
-                    Some(lit) => {
-                        buffer.take_highlights(revision, lit);
-                    }
-                    None => buffer.drop_highlights(),
-                }
-            }
-            self.gits.commits.drafts[at].lit = Some(revision);
+            let Draft { buffer, lit, .. } = self.gits.commits.drafts[at];
+            self.gits.commits.drafts[at].lit = self.highlight_message(buffer, lit);
         }
+        for at in 0..self.gits.commits.waited.len() {
+            let Waited { buffer, lit, .. } = self.gits.commits.waited[at];
+            self.gits.commits.waited[at].lit = self.highlight_message(buffer, lit);
+        }
+    }
+
+    /// Highlights the message in `id` unless it was for its text as it is, at the revision `lit`.
+    /// Returns the revision it is highlighted for now.
+    fn highlight_message(&mut self, id: BufferId, lit: Option<u64>) -> Option<u64> {
+        let on = self.editor.font_lock();
+        let shown = self.editor.buffer(id)?;
+        let revision = shown.revision();
+        if lit == Some(revision) || shown.mode() != Mode::GitCommit || shown.loading().is_some() {
+            return lit;
+        }
+        let text = shown.text();
+        let colours = (on && text.len() <= commit::MAX_HIGHLIGHTED)
+            .then(|| commit::highlights(&text.to_string()));
+        if let Some(buffer) = self.editor.buffer_mut(id) {
+            match colours {
+                Some(colours) => {
+                    buffer.take_highlights(revision, colours);
+                }
+                None => buffer.drop_highlights(),
+            }
+        }
+        Some(revision)
     }
 
     /// Forgets the message buffer `buffer` and kills it, each window that showed it showing its

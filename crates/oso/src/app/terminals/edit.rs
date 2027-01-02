@@ -19,7 +19,8 @@ use std::time::{Duration, Instant, SystemTime};
 use oso_core::buffer::{Buffer, BufferId};
 
 use super::super::{App, UserEvent, Waker};
-use crate::channel::edit::{self, Opened, wire::Request};
+use super::waits::Wait;
+use crate::channel::edit::{self, Opened, Waiting, wire::Request};
 use crate::channel::{self, Channel};
 use crate::git::printable;
 
@@ -32,7 +33,7 @@ const PRESSED: Duration = Duration::from_secs(10);
 const TOLD_WITHIN: Duration = Duration::from_secs(1);
 const OPENED_WITHIN: Duration = Duration::from_secs(3);
 /// The most characters of a path that the echo area shows.
-const MAX_SHOWN: usize = 200;
+pub(super) const MAX_SHOWN: usize = 200;
 
 /// Whether a request is still wanted: one that its thread gave up, as the UI thread was held up, is
 /// never carried out later, when the person may have asked again.
@@ -66,6 +67,8 @@ pub(crate) enum Asks {
         claim: Claim,
         reply: mpsc::Sender<Opened>,
     },
+    /// A program that waited went.
+    Gone,
 }
 
 /// The socket, while oso has a terminal.
@@ -104,6 +107,10 @@ impl edit::Host<BufferId> for Ui {
             }
         }
         None
+    }
+
+    fn went(&self) {
+        self.send(Asks::Gone);
     }
 
     fn open(
@@ -178,6 +185,36 @@ fn key_just_pressed(there: bool, quiet: Option<Duration>, at_terminal: bool) -> 
 }
 
 impl App {
+    /// Opens files for a program that waits until the person is done with them: in the terminal's own
+    /// place if the person is there, where a long check may have run since they typed, so that the
+    /// quiet counts and not when the program started.
+    fn wait_for_program(
+        &mut self,
+        terminal: BufferId,
+        asked: Request,
+        there: bool,
+        quiet: Option<Duration>,
+        anyway: bool,
+    ) -> Opened {
+        if self.terminal_waits(terminal) {
+            return Opened::Gone;
+        }
+        let show = match turn(there, self.person_busy() || types_on(quiet, None), anyway) {
+            Turn::Wait => return Opened::NotYet,
+            // One who gave up is not asked again and again by a script that tries anew.
+            Turn::Select => !self.terminals.gave_up.contains(&terminal),
+            Turn::Behind => false,
+        };
+        let (ends, ended) = mpsc::channel();
+        let program = Arc::new(());
+        let wait = Wait::of(terminal, there, ends, Arc::downgrade(&program));
+        if self.begin_wait(wait, asked.files, show) {
+            Opened::Waits(Waiting { ended, program })
+        } else {
+            Opened::Gone
+        }
+    }
+
     /// After each event: the socket on while oso has a terminal.
     pub(in crate::app) fn sync_edit_socket(&mut self) {
         let needed = cfg!(unix) && !self.terminals.map.is_empty();
@@ -219,6 +256,7 @@ impl App {
     /// Takes in what the socket's threads ask.
     pub(in crate::app) fn edit_asked(&mut self, asks: Asks) {
         match asks {
+            Asks::Gone => self.waited_gone(),
             Asks::Front(tell) => {
                 for (buffer, hosted) in self.terminals.map.iter() {
                     let Some(terminal) = &hosted.terminal else {
@@ -267,6 +305,9 @@ impl App {
             self.editor.message(said);
             self.request_redraw();
             return Opened::TooLate;
+        }
+        if asked.waits {
+            return self.wait_for_program(terminal, asked, there, quiet, anyway);
         }
         let files = asked.files;
         let typing = types_on(quiet, since(started));

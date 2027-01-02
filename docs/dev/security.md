@@ -2266,7 +2266,17 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     the program started, or for 300 ms; else it opens unseen, and the echo area says so, out of `*Messages*` and of what agents read.
   - The command cannot tell oso from another program of the same user that listens in that
     directory. Such a one learns the paths, which it can learn as well by reading the processes'
-    arguments.
+    arguments. With `--wait` it can also answer for the person, which it can do as well by writing the
+    file or setting `EDITOR`.
+  - With `--wait` the program goes on once the person is done. Each terminal has one such wait. The header says
+    which terminal waits until it ends, and the lines of a rebase's list that run a command are counted for the person. The agent
+    channel can neither end a wait nor change the file. The program hears "done" only after the file was saved.
+  - Such a file in the system's temporary directory is written in place, if it is a regular file of this user's with one
+    name: the one save that a crash can leave half done ([ADR 0059](adr/0059-safe-save-and-the-exit-guard.md)). It is known by the device and inode of the open file,
+    never by its name alone, as others can make files there.
+  - `oso --wait` goes on as `/usr/bin/vi` where no oso takes the file and it has the terminal's keyboard. As root it does so before it asks any
+    oso. With nobody at a terminal it ends at once.
+  - Terminals and TUI sessions get `EDITOR` with oso's own path. Nothing from a project, a program or an agent goes in it.
 - An agent never types into a terminal, and reads or searches one only where the person allowed it
   for that terminal (`terminal-allow-agent-read`). While the PTY has echo off with line editing on,
   as a password prompt has it, the terminal is treated as secret: the channel waits while it is

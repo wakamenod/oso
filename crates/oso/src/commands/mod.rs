@@ -119,6 +119,7 @@ mod transpose;
 mod usage;
 pub(crate) mod vcs;
 mod view;
+pub(crate) mod waited;
 mod whitespace;
 mod windows;
 pub(crate) mod worktrees;
@@ -317,6 +318,7 @@ const TABLES: &[&[Command]] = &[
     vcs::pr::create::COMMANDS,
     vcs::pr::issue::COMMANDS,
     view::COMMANDS,
+    waited::COMMANDS,
     whitespace::COMMANDS,
     windows::COMMANDS,
     worktrees::COMMANDS,
@@ -630,6 +632,9 @@ mod tests {
         "compile-stop-running",
         "first-error",
         "kill-compilation",
+        // The person alone ends a program's wait for a file (ADR 0394).
+        "waited-file-done",
+        "waited-file-give-up",
         "next-error",
         "previous-error",
         "recompile",

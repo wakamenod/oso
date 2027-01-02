@@ -191,6 +191,9 @@ fn not_saved(error: SaveError, path: &std::path::Display<'_>) -> String {
             "Not saved: the rename was refused, and its access list denies someone deleting it: {e}: {path}"
         ),
         SaveError::Io(e) => format!("Not saved: {e}: {path}"),
+        SaveError::HalfWritten(e) => format!(
+            "Not saved, and the file may be half written: {e}. The buffer has the whole text: {path}"
+        ),
         SaveError::Gone => {
             format!("Not saved: the file is gone. C-x C-s in its buffer makes it again: {path}")
         }

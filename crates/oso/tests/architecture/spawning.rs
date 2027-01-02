@@ -12,10 +12,11 @@ use crate::parallel;
 /// The files that may silence the ban: the process module, its start by hand on
 /// Unix (ADR 0137), its terminals' child-side hook on macOS (ADR 0120, ADR 0137), the
 /// last step there of a child that is left halted for a debugger (ADR 0371),
-/// the benchmark harness (ADR 0046), and oso-term's build script, which runs Zig
+/// `oso --wait` going on as the plain editor (ADR 0394), the benchmark harness (ADR 0046), and oso-term's build script, which runs Zig
 /// (ADR 0120); the last two never ship. Adding one needs an ADR.
-pub const ALLOWED: [&str; 6] = [
+pub const ALLOWED: [&str; 7] = [
     "crates/oso-platform/src/process.rs",
+    "crates/oso-platform/src/process/executable/replace.rs",
     "crates/oso-platform/src/process/unix.rs",
     "crates/oso-platform/src/process/unix/forked.rs",
     "crates/oso-platform/src/process/pty/unix.rs",

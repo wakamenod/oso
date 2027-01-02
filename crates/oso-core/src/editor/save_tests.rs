@@ -569,3 +569,30 @@ fn the_final_newline_keeps_the_cursors_at_the_end_in_every_window() {
         );
     }
 }
+
+/// What a program waits for is saved as typed, whatever `[save]` says, until it waits no more
+/// (ADR 0394).
+#[test]
+fn a_waited_file_gets_a_final_newline_and_nothing_else() {
+    let text = "fn a() {\n      b();   \n \n}  ";
+    for waited in [true, false] {
+        let mut buffer = Buffer::visiting(std::path::PathBuf::from("/p/hunk.rs"));
+        buffer.apply_load(crate::load::decode_all(b"", Default::default()));
+        buffer.set_waited_by(waited.then(|| "*terminal*".to_owned()));
+        let mut editor = Editor::with_buffer(buffer);
+        editor.set_trim_whitespace(crate::editor::TrimOnSave::All);
+        editor.set_indent_on_save(crate::editor::IndentOnSave::All);
+        let id = editor.window().buffer();
+        let typed = Replacement { range: 0..0, text };
+        editor.apply_edits(id, &[typed]).unwrap();
+        editor.start_save().unwrap();
+        let job = editor.take_save_jobs().remove(0);
+        assert_eq!(job.waited_for, waited);
+        assert_eq!(
+            job.text.to_string() == format!("{text}\n"),
+            waited,
+            "{}",
+            job.text
+        );
+    }
+}

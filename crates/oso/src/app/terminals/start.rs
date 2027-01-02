@@ -136,8 +136,7 @@ impl App {
             self.terminal_send(buffer, send);
         }
         for passed in passed_over {
-            self.editor
-                .note(format!("Terminal shell passed over: {passed}"));
+            self.editor.note(passed.as_str());
         }
         true
     }

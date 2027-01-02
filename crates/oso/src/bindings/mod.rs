@@ -27,10 +27,9 @@ mod dired;
 mod edit;
 mod enghi;
 mod files;
-mod help;
+pub(crate) mod help;
 pub use diff::diff_keymaps;
 pub use dired::dired_keymaps;
-pub use help::help_keymap;
 pub use smerge::smerge_keymaps;
 pub(crate) mod debug;
 pub(crate) mod device;
@@ -86,6 +85,7 @@ mod transpose;
 mod usage;
 mod vcs;
 mod view;
+pub(crate) mod waited;
 mod windows;
 mod worktrees;
 
@@ -692,7 +692,7 @@ mod tests {
     #[test]
     fn help_mode_s_keymap_binds_all_its_rows() {
         let registry = commands::registry();
-        let keymap = super::help_keymap(&registry);
+        let keymap = super::help::help_keymap(&registry);
         for (keys, name) in super::help::HELP_MODE {
             let keys: KeySequence = keys.parse().unwrap();
             let Some(Binding::Command(id)) = keymap.lookup(&keys.0) else {

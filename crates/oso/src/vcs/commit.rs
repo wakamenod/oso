@@ -317,6 +317,13 @@ pub(crate) fn highlights(text: &str) -> Highlights {
     highlights
 }
 
+/// Whether git writes a message in the file at `path` for the person to edit: a commit's, a merge's, a
+/// squash's or a tag's.
+pub(crate) fn is_message(path: &Path) -> bool {
+    const NAMES: [&str; 4] = ["COMMIT_EDITMSG", "MERGE_MSG", "SQUASH_MSG", "TAG_EDITMSG"];
+    (path.file_name()).is_some_and(|name| NAMES.iter().any(|known| name == *known))
+}
+
 /// The messages kept, the newest first: each one committed or cancelled.
 #[derive(Debug, Default)]
 pub(crate) struct Ring {

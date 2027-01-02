@@ -63,6 +63,7 @@ mod table;
 mod terminal;
 mod trim;
 mod view;
+mod waited;
 pub(crate) use trim::{Reads, TooLong, Trim, TrimRules, as_spans, trailing_whitespace};
 
 pub use crate::breakpoint::{Condition, KeptLine, LineAt, Unplaced};
@@ -240,6 +241,8 @@ pub struct Buffer {
     kept_from_agent_changes: bool,
     /// The agent channel opened it (ADR 0085).
     opened_by_agent: bool,
+    /// The program that waits for its file, or the file that one in this terminal waits for.
+    waited: waited::Waited,
     /// Who other than the person changed the text since the host cleared it (ADR 0228).
     changed_by: Option<ChangedBy>,
     /// What an agent's open or save would have started, waiting for the person (ADR 0118).
@@ -363,6 +366,7 @@ impl Buffer {
             withheld_from_agents: false,
             kept_from_agent_changes: false,
             opened_by_agent: false,
+            waited: waited::Waited::default(),
             changed_by: None,
             waits: Waits::default(),
             server: None,

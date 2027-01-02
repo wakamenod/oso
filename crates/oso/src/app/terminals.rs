@@ -34,6 +34,7 @@ pub(crate) mod links;
 mod mouse;
 mod snapshots;
 mod start;
+mod waits;
 mod wheel;
 
 /// How often terminals no window shows are looked at, for their end and their title.
@@ -83,6 +84,11 @@ pub(super) struct Host {
     pub(super) link_looks: links::Looks,
     /// Where programs in the terminals ask oso to open files (ADR 0394).
     pub(super) edit_socket: edit::Socket,
+    /// The files that programs in them wait for.
+    waits: Vec<waits::Wait>,
+    /// The terminals whose program the person gave up, until they type there again: its next file
+    /// opens unseen.
+    gave_up: Vec<BufferId>,
 }
 
 impl Host {
@@ -109,6 +115,8 @@ impl Host {
             copies: copy::Copies::default(),
             link_looks: links::Looks::default(),
             edit_socket: edit::Socket::default(),
+            waits: Vec::new(),
+            gave_up: Vec::new(),
         }
     }
 }
@@ -130,9 +138,12 @@ impl App {
                 TerminalRequest::LeaveCopyMode { keys } => self.copy_left(keys),
                 TerminalRequest::OpenLink => self.link_asked(true),
                 TerminalRequest::CopyLink => self.link_asked(false),
+                TerminalRequest::WaitedDone { buffer } => self.waited_done(buffer),
+                TerminalRequest::WaitedGivenUp { buffer } => self.waited_given_up(buffer),
                 _ => {}
             }
         }
+        self.sync_waits();
         self.sync_copies();
         self.resolve_carried_floats();
         self.float_side_changed();
@@ -178,6 +189,8 @@ impl App {
         self.leave_copy_of(buffer);
         // What is typed or pasted into a terminal clears its selection.
         self.clear_terminal_selection(buffer);
+        // And the program asks for their files again at once (ADR 0394).
+        self.terminals.gave_up.retain(|gave_up| *gave_up != buffer);
         // And is typed text at its prompt, for the floating terminal's `cd` (ADR 0202).
         if let Some(hosted) = self.terminals.map.get_mut(buffer) {
             hosted.prompt.sent();

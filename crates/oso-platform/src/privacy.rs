@@ -126,6 +126,19 @@ pub fn who_can_change(path: &Path) -> io::Result<WhoCanChange> {
     backend::who_can_change(path)
 }
 
+/// Whether this process runs as root, where nothing of a person's is to be read or asked (ADR 0394).
+/// Windows has no root, and says no.
+pub fn is_root() -> bool {
+    #[cfg(unix)]
+    {
+        backend::euid() == 0
+    }
+    #[cfg(not(unix))]
+    {
+        false
+    }
+}
+
 /// Whether a file with `metadata` is this user's. Windows has no such simple answer, and
 /// relies on the per-user place the caller chose.
 pub fn is_this_users(metadata: &std::fs::Metadata) -> bool {

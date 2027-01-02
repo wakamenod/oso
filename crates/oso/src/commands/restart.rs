@@ -12,7 +12,7 @@ use oso_core::editor::{Editor, TerminalRequest};
 /// The restart's command.
 pub const COMMANDS: &[Command] = &[Command {
     name: "oso-restart",
-    doc: "Move to the oso installed in this one's place, keeping terminals, sessions and unsaved text.\n\nStarts the binary this instance came from, once it is owned by you or root and no one else can change it or a directory above it, and hands it the buffers, the windows, the kill ring, the histories and every running terminal and session. Then this instance exits. If the new one does not start or take over, everything stays here and the terminals read again. A full-screen program's other screen is redrawn by it. A native session's `claude` goes on in the new oso, with its turn, its questions to you and its background work; off Unix, or if the new oso cannot take it over or attach its host, it ends and resumes there; one on opencode always ends and resumes there, once neither it nor a subagent of its has a turn. While git commits or a shell command or a Flutter app runs or a program is debugged, it asks first, as that work ends with this instance, and so does a native session's background work where the sessions end; a terminal's session keeps its work. Background work that starts while it waits, in a session you were not asked about, stops the restart, and the echo area says where. While a native session is starting, being interrupted or switched, or waits for an answer to a request oso sent it or to a side question, or while git or a file operation runs, it waits until nothing has for 2 seconds, while what is queued goes as it would, and the echo area names what it waits for; where the sessions end, it waits for their turns and their questions to you too. `C-g` where oso has the keys, `C-x C-c` or `quit-when-idle` cancels the wait.",
+    doc: "Move to the oso installed in this one's place, keeping terminals, sessions and unsaved text.\n\nStarts the binary this instance came from, once it is owned by you or root and no one else can change it or a directory above it, and hands it the buffers, the windows, the kill ring, the histories and every running terminal and session. Then this instance exits. If the new one does not start or take over, everything stays here and the terminals read again. A full-screen program's other screen is redrawn by it. A native session's `claude` goes on in the new oso, with its turn, its questions to you and its background work; off Unix, or if the new oso cannot take it over or attach its host, it ends and resumes there; one on opencode always ends and resumes there, once neither it nor a subagent of its has a turn. While git commits or a shell command or a Flutter app runs, a program is debugged or one waits for a file to be edited, it asks first, as that work ends with this instance, and so does a native session's background work where the sessions end; a terminal's session keeps its work. Background work that starts while it waits, in a session you were not asked about, stops the restart, and the echo area says where. While a native session is starting, being interrupted or switched, or waits for an answer to a request oso sent it or to a side question, or while git or a file operation runs, it waits until nothing has for 2 seconds, while what is queued goes as it would, and the echo area names what it waits for; where the sessions end, it waits for their turns and their questions to you too. `C-g` where oso has the keys, `C-x C-c` or `quit-when-idle` cancels the wait.",
     args: ArgSpec::None,
     reach: Reach::Person,
     run: restart,
@@ -91,6 +91,7 @@ fn question(editor: &Editor, carries: bool) -> Option<String> {
             format!("background work in {named}")
         });
     }
+    what.extend(super::waited::lost_at_exit(editor));
     what.extend(outputs_held(editor));
     (!what.is_empty()).then(|| format!("{}; restart anyway?", what.join(", and ")))
 }
@@ -159,6 +160,19 @@ mod tests {
         );
         editor.set_debugging(output, false);
         assert_eq!(question(&editor, true), None);
+    }
+
+    #[test]
+    fn a_restart_while_a_program_waits_for_a_file_asks_first() {
+        let mut editor = editor("text");
+        let id = editor.window().buffer();
+        let wait = Some("*terminal*".to_owned());
+        editor.buffer_mut(id).unwrap().set_waited_by(wait);
+        let name = editor.buffer(id).unwrap().name().to_owned();
+        assert_eq!(
+            question(&editor, true),
+            Some(format!("a program waits for {name}; restart anyway?"))
+        );
     }
 
     #[test]
