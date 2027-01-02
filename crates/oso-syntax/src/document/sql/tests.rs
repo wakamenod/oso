@@ -203,7 +203,11 @@ fn a_pass_goes_on_from_slice_to_slice() {
     let mut document = Document::new(Language::Sql, Rope::from(text.as_str()));
     let mut queries = Queries::new();
     let mut slices = 0;
-    while document.parse(Duration::from_micros(1), wall) != Parsed::Done {
+    loop {
+        match document.parse(Duration::from_micros(1), wall) {
+            Parsed::Paused => {}
+            end => break assert_eq!(end, Parsed::Done),
+        }
         slices += 1;
         if slices == 5 {
             edit(&mut document, 0, 0, "CREATE VIEW v AS SELECT 1;\n");

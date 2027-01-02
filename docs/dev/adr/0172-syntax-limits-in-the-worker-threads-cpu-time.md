@@ -1,6 +1,6 @@
 # 0172. Syntax limits in the worker thread's CPU time
 
-- Status: Accepted
+- Status: Accepted, amended 2027-01-02 (the first piece of a slice)
 - Date: 2026-11-23
 
 ## Context
@@ -42,6 +42,8 @@ technical details.
     the system gives the thread.
   - It fails the document only if it also ran half a slice of CPU time. A piece the system held
     back is done again in the next slice.
+  - The first piece of a call that has nothing to parse or compile has its slice from its own start, so that time the system took from the thread
+    before it costs no step (the author, 2027-01-02).
   - A piece overruns when its CPU time passes the time left in its slice by more than a slice
     (at least 10 ms).
 - **A parse stops at the slice's end alone:** it is no longer cut short where its limit would
