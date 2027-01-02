@@ -66,6 +66,7 @@ impl Mode {
             | Self::Swift
             | Self::Python
             | Self::Java
+            | Self::CSharp
             | Self::Kotlin
             | Self::Groovy
             | Self::ObjectiveC
@@ -212,9 +213,10 @@ impl Mode {
             Self::Blade => Some(indent::blade),
             Self::Dockerfile => Some(indent::dockerfile),
             Self::Just => Some(indent::just),
-            // Emacs Lisp, Lua, `.cabal`, `.mll` and `.mly` files have no rules of their own yet: lines keep the one
+            // C#, Emacs Lisp, Lua, `.cabal`, `.mll` and `.mly` files have no rules of their own yet: lines keep the one
             // before's, as Makefiles' do but for a recipe's TAB (ADR 0349), which the editor's commands keep and put back.
-            Self::Fundamental
+            Self::CSharp
+            | Self::Fundamental
             | Self::Csv
             | Self::Diff
             | Self::Brief

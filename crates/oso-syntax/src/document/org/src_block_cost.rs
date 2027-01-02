@@ -24,7 +24,7 @@ use plain::PLAIN;
 const SLICE: Duration = Duration::from_millis(20);
 
 /// One word for each grammar a block can name.
-const WORDS: [(&str, Language); 27] = [
+const WORDS: [(&str, Language); 28] = [
     ("vue", Language::Vue),
     ("emacs-lisp", Language::Elisp),
     ("sh", Language::Bash),
@@ -49,6 +49,7 @@ const WORDS: [(&str, Language); 27] = [
     ("make", Language::Make),
     ("just", Language::Just),
     ("java", Language::Java),
+    ("csharp", Language::CSharp),
     ("kotlin", Language::Kotlin),
     ("php", Language::PhpOnly),
     ("haskell", Language::Haskell),

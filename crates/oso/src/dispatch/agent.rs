@@ -572,6 +572,7 @@ fn has_own_keys(mode: Mode) -> bool {
         | Mode::Dart
         | Mode::Python
         | Mode::Java
+        | Mode::CSharp
         | Mode::Kotlin
         | Mode::Groovy
         | Mode::ObjectiveC

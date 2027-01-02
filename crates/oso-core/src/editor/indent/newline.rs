@@ -417,6 +417,7 @@ pub(super) fn spots(rope: &Rope, cursors: &[usize], mode: Mode) -> Vec<Break> {
             | Mode::Dart
             | Mode::Swift
             | Mode::Java
+            | Mode::CSharp
             | Mode::Kotlin
             | Mode::Groovy
             | Mode::ObjectiveC

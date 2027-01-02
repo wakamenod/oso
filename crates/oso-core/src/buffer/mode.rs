@@ -72,6 +72,8 @@ pub enum Mode {
     Python,
     /// Java source (ADR 0356).
     Java,
+    /// C# (ADR 0390).
+    CSharp,
     /// Kotlin source and scripts (ADR 0359).
     Kotlin,
     /// Groovy source, a Gradle build file or a Jenkinsfile (ADR 0363).
@@ -338,6 +340,7 @@ impl Mode {
             Self::Dart => "Dart",
             Self::Python => "Python",
             Self::Java => "Java",
+            Self::CSharp => "C#",
             Self::Kotlin => "Kotlin",
             Self::Groovy => "Groovy",
             Self::ObjectiveC => "Objective-C",
@@ -588,6 +591,9 @@ mod tests {
     fn java_files_have_their_mode() {
         let mode = |path: &str| Mode::for_path(Path::new(path));
         for (path, expected) in [
+            ("/p/Program.cs", Mode::CSharp),
+            ("/p/a.CSX", Mode::CSharp),
+            ("/p/a.csproj", Mode::Xml),
             ("/p/src/Main.java", Mode::Java),
             ("/p/MAIN.JAVA", Mode::Java),
             ("/p/module-info.java", Mode::Java),
@@ -599,6 +605,7 @@ mod tests {
             assert_eq!(mode(path), expected, "{path}");
         }
         assert_eq!(Mode::Java.name(), "Java");
+        assert_eq!(Mode::CSharp.name(), "C#");
         assert!(Mode::Java.indent_rules().is_some());
         assert_eq!(
             Mode::Java.default_indent(),

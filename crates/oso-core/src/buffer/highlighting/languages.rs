@@ -39,6 +39,7 @@ pub(super) fn has_highlights(mode: Mode) -> bool {
         | Mode::Makefile
         | Mode::Just
         | Mode::Java
+        | Mode::CSharp
         | Mode::Kotlin
         | Mode::GitCommit
         | Mode::Plan

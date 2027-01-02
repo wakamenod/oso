@@ -71,8 +71,8 @@ impl ByLines<'_> {
     }
 
     /// Whether a line goes with the head below it: a comment alone, in Rust or PHP an attribute, in
-    /// Python a decorator, or in Dart, Java, Kotlin or Groovy an annotation or in Swift an attribute with
-    /// no declaration after it.
+    /// Python a decorator, or in Dart, Java, Kotlin or Groovy an annotation or in Swift or C# an attribute
+    /// with no declaration after it.
     pub(super) fn is_above(
         &self,
         line: LineAt,
@@ -93,6 +93,10 @@ impl ByLines<'_> {
         }
         if matches!(table, Table::Dart | Table::Java) && text[blanks..].starts_with(b"@") {
             return Ok(!matches!(line.last, Some(b';' | b'{' | b'}' | b',')));
+        }
+        // C#'s attributes stand in `[…]` alone on their line.
+        if table == Table::CSharp && text[blanks..].starts_with(b"[") {
+            return Ok(line.last == Some(b']'));
         }
         // Nothing ends a declaration on an annotation's line in Kotlin or Groovy, so the line is read.
         if (table == Table::Kotlin && heads::kotlin_stands_above(&text[blanks..]))

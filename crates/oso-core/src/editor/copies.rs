@@ -263,6 +263,7 @@ impl Editor {
             | Mode::Dart
             | Mode::Python
             | Mode::Java
+            | Mode::CSharp
             | Mode::Kotlin
             | Mode::Groovy
             | Mode::ObjectiveC

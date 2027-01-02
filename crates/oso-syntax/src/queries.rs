@@ -128,6 +128,8 @@ const DOCKERFILE_DEFINITIONS: &str = include_str!("../queries/dockerfile/definit
 const MAKE_DEFINITIONS: &str = include_str!("../queries/make/definitions.scm");
 const JUST_DEFINITIONS: &str = include_str!("../queries/just/definitions.scm");
 const JAVA_DEFINITIONS: &str = include_str!("../queries/java/definitions.scm");
+const CSHARP: &str = include_str!("../queries/csharp/highlights.scm");
+const CSHARP_DEFINITIONS: &str = include_str!("../queries/csharp/definitions.scm");
 const PHP_DEFINITIONS: &str = include_str!("../queries/php/definitions.scm");
 const KOTLIN_DEFINITIONS: &str = include_str!("../queries/kotlin/definitions.scm");
 // Of both grammars, which name what they share alike (ADR 0378).
@@ -197,6 +199,7 @@ pub(crate) enum Defined {
     Make,
     Just,
     Java,
+    CSharp,
     Kotlin,
     Php,
     Haskell,
@@ -204,7 +207,7 @@ pub(crate) enum Defined {
 
 impl Defined {
     /// Every one, once each.
-    const ALL: [Self; 21] = [
+    const ALL: [Self; 22] = [
         Self::Rust,
         Self::Go,
         Self::JavaScript,
@@ -223,6 +226,7 @@ impl Defined {
         Self::Make,
         Self::Just,
         Self::Java,
+        Self::CSharp,
         Self::Kotlin,
         Self::Php,
         Self::Haskell,
@@ -249,6 +253,7 @@ impl Defined {
             Language::Make => Some(Self::Make),
             Language::Just => Some(Self::Just),
             Language::Java => Some(Self::Java),
+            Language::CSharp => Some(Self::CSharp),
             Language::Kotlin => Some(Self::Kotlin),
             Language::Php => Some(Self::Php),
             Language::Haskell => Some(Self::Haskell),
@@ -446,6 +451,8 @@ fn slot(kind: Kind) -> Option<usize> {
         Kind::Injections(Host::JavaScript) => 58,
         Kind::Injections(Host::TypeScript) => 59,
         Kind::Injections(Host::Tsx) => 60,
+        Kind::Highlights(Language::CSharp) => 61,
+        Kind::Definitions(Defined::CSharp) => 62,
         Kind::Highlights(
             Sql | Xml | Groovy | Cabal | Dune | Opam | Scss | Terraform | ObjectiveC | Csv(_),
         )
@@ -505,6 +512,8 @@ fn source(kind: Kind) -> Option<(tree_sitter::Language, &'static str)> {
         Kind::Definitions(Defined::Just) => (Language::Just, JUST_DEFINITIONS),
         Kind::Highlights(Language::Java) => (Language::Java, JAVA),
         Kind::Definitions(Defined::Java) => (Language::Java, JAVA_DEFINITIONS),
+        Kind::Highlights(Language::CSharp) => (Language::CSharp, CSHARP),
+        Kind::Definitions(Defined::CSharp) => (Language::CSharp, CSHARP_DEFINITIONS),
         Kind::Highlights(Language::Kotlin) => (Language::Kotlin, KOTLIN),
         Kind::Definitions(Defined::Kotlin) => (Language::Kotlin, KOTLIN_DEFINITIONS),
         Kind::Highlights(Language::Php) => (Language::Php, PHP),

@@ -27,7 +27,9 @@ fn words(language: Language) -> &'static [&'static str] {
     match language {
         Language::Go => &["interface"],
         Language::Rust => &["trait"],
-        Language::Java | Language::Kotlin | Language::Php => &["interface", "abstract"],
+        Language::Java | Language::CSharp | Language::Kotlin | Language::Php => {
+            &["interface", "abstract"]
+        }
         // An object type needs neither word.
         Language::TypeScript | Language::Tsx | Language::Vue => &["interface", "abstract", "type"],
         Language::Swift => &["protocol"],
@@ -123,6 +125,15 @@ impl Document {
             (Language::Rust, "function_item") => (name()?, false),
             (Language::Java, "method_declaration") => {
                 let only = parent() == "interface_body" || self.is_abstract(node);
+                (name()?, without_a_body() && only)
+            }
+            (Language::CSharp, "method_declaration") => {
+                let within = (node.parent().and_then(|list| list.parent()))
+                    .is_some_and(|holder| holder.kind() == "interface_declaration");
+                let mut cursor = node.walk();
+                let only = within
+                    || (node.children(&mut cursor))
+                        .any(|one| one.kind() == "modifier" && self.reads(one, "abstract"));
                 (name()?, without_a_body() && only)
             }
             (Language::Php, "method_declaration") => {

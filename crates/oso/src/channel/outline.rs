@@ -70,6 +70,7 @@ fn has_definitions(language: Language) -> bool {
             | Language::Make
             | Language::Just
             | Language::Java
+            | Language::CSharp
             | Language::Kotlin
             | Language::Php
             | Language::Haskell

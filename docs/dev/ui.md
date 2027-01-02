@@ -2098,7 +2098,7 @@ As Emacs's `newcomment.el` ([ADR 0224](adr/0224-comment-commands.md)):
   shown, its lines, and point stays. `M-x comment-region` and `M-x uncomment-region` always
   comment or uncomment.
 - The markers are the mode's: `//` (Rust, Go, JavaScript, TypeScript, TSX, C, C++, Swift,
-  Dart, Java, Kotlin, Groovy, Objective-C, PHP, SCSS), `#` (Ruby, Bash, Python, TOML, YAML, Makefile, Dockerfile, Just, opam, Dotenv, Terraform, GraphQL, Perl), `%` (LaTeX), `;;` (Emacs Lisp), `;` (dune), `--` (Lua, SQL, Haskell, Cabal), or around each line `/* */` (CSS), `(* *)` (OCaml, ocamllex, Menhir)
+  Dart, Java, C#, Kotlin, Groovy, Objective-C, PHP, SCSS), `#` (Ruby, Bash, Python, TOML, YAML, Makefile, Dockerfile, Just, opam, Dotenv, Terraform, GraphQL, Perl), `%` (LaTeX), `;;` (Emacs Lisp), `;` (dune), `--` (Lua, SQL, Haskell, Cabal), or around each line `/* */` (CSS), `(* *)` (OCaml, ocamllex, Menhir)
   and `<!-- -->` (HTML, XML, Markdown). In a Vue file each line takes those of its part, a script's, a style's or the template's, and a region its
   first line's ([ADR 0367](adr/0367-vue.md)). The HTML around PHP takes `<!-- -->` too, and there each line of a
   region goes by what is on it: `//` goes after a `<?php` that its line does not end, and a tag alone stays
@@ -2116,7 +2116,7 @@ As Emacs's `electric-pair-mode`, on by default
 
 - `(`, `[` and `{` bring their closer, the cursor between, but not before a letter, digit or
   `_`, nor after `\`. `"` pairs in every mode that pairs but LaTeX; `'` only in TOML, CSS, SCSS,
-  HTML, XML, Vue, PHP, Blade, YAML, C, C++, Objective-C, Go, Java, Kotlin, Groovy, JavaScript, TypeScript, Ruby, Bash, Lua, Dart, Python, Makefile, Dockerfile, Just, SQL and Dotenv, never after a
+  HTML, XML, Vue, PHP, Blade, YAML, C, C++, Objective-C, Go, Java, C#, Kotlin, Groovy, JavaScript, TypeScript, Ruby, Bash, Lua, Dart, Python, Makefile, Dockerfile, Just, SQL and Dotenv, never after a
   letter or in a comment; `` ` `` in Markdown, Go, JavaScript, TypeScript, Ruby, Bash, Makefile, Dockerfile, Just and Haskell, in a Vue file's scripts, in PHP, a Blade template's too, but not the HTML around it, and in a commit's,
   a pull request's and a review's message, a session's composer and a brief. No quote pairs
   inside a string, next to the same quote, or before a letter.
@@ -2277,7 +2277,8 @@ step 3):
   theirs, and a function, method, getter or constructor whose line ends with its body's `{`
   (not one with a `=>` body or over several lines); in Java `class`, `interface`, `enum`,
   `record` and `@interface` after modifiers and annotations, and a method or constructor whose
-  line ends with its body's `{`; in Kotlin `class`, `interface`, `object`, `typealias` and `fun`
+  line ends with its body's `{`; in C# `class`, `struct`, `interface`, `enum`, `record`, `delegate` and `namespace` after
+  their modifiers, and a method or constructor with a modifier ([ADR 0390](adr/0390-csharp.md)); in Kotlin `class`, `interface`, `object`, `typealias` and `fun`
   with a name, after modifiers and annotations, `companion object`, and `constructor` and `init`
   with nothing before them; in Groovy `class`, `interface`, `enum`, `trait`, `record` and `@interface`, a method
   with a type, `def` or a modifier before its name, a constructor, and a block that opens at the line's start, as
@@ -2303,7 +2304,7 @@ step 3):
 - Every cursor moves, and Shift selects. The mark is set where the cursors were, with "Mark
   set", unless a region shows or the key repeats.
 - `C-M-h` (`mark-defun`) leaves one cursor at the start of the defun point is in, or of the one
-  after it, with the comment just above it (and in Rust and Swift its attributes, in Dart, Java, Kotlin and Groovy its annotations, in Python its decorators), and the mark past its
+  after it, with the comment just above it (and in Rust, Swift and C# its attributes, in Dart, Java, Kotlin and Groovy its annotations, in Python its decorators), and the mark past its
   end, and shows the region. A count marks that many; repeated, or while a region shows, the
   mark goes on past the next defun.
 - `C-M-l` (`reposition-window`) scrolls so that the defun point is in starts at the window's
@@ -2313,7 +2314,7 @@ step 3):
   before the first report), a head inside a string or a block comment that spans lines is taken
   as one. A defun's head must be among the first 512 bytes of its line. A key reads at most 4 MiB, about
   25 ms; past that it stops at the last defun it found whole and says "Count too large".
-- In Rust, Go, JavaScript, TypeScript, TSX, C, C++, Ruby, Bash, Emacs Lisp, Lua, Dart, Swift, Python, Java, Kotlin, Dockerfiles, Makefiles and Justfiles the highlighter's definitions
+- In Rust, Go, JavaScript, TypeScript, TSX, C, C++, Ruby, Bash, Emacs Lisp, Lua, Dart, Swift, Python, Java, C#, Kotlin, Dockerfiles, Makefiles and Justfiles the highlighter's definitions
   query finds the defuns once a buffer is highlighted whole (step 7): a class's methods with no
   keyword, an `impl`'s items, functions held in variables, C's functions and types with a body,
   C++'s namespaces, classes and methods, named in full when defined as `Box::run`, and Ruby's
@@ -2322,7 +2323,8 @@ step 3):
   extensions, functions and members, with a `=>` body, a body on the same line or none too, each
   from after its annotations (ADR 0343); Python's classes, methods and functions, each from its `def`, `async` or `class`
   (ADR 0347); Java's types, methods, constructors and annotation elements, each from after the
-  annotations it starts with (ADR 0356); Kotlin's types, objects, functions and constructors, and the properties
+  annotations it starts with (ADR 0356); C#'s namespaces, types, members but its fields, and local functions, each from
+  after its attributes (ADR 0390); Kotlin's types, objects, functions and constructors, and the properties
   of a file or a class, each from after its annotations and context parameters (ADR 0359); a Dockerfile's stages, named by their `AS` or their image, and a Makefile's rules, named by their targets, and `define`s, and a Justfile's recipes (ADR 0349); and Swift's types, protocols, extensions, functions,
   initializers, subscripts and computed properties, each from after its attributes (ADR 0346), and its previews, `#Preview`
   by its name and a `PreviewProvider` by its type's (ADR 0360). OCaml's items are found in its tree so too, each `and` as one of its own (ADR 0378). SQL's reader gives
@@ -2606,7 +2608,7 @@ highlights. A buffer's language is its major mode, from the file's name
 on a visit and on `C-x C-w`, and set by hand with `rust-mode`, `markdown-mode`, `toml-mode`,
 `go-mode`, `typescript-mode`, `tsx-mode`, `javascript-mode`, `html-mode`, `css-mode`,
 `json-mode`, `yaml-mode`, `c-mode`, `cpp-mode`, `ruby-mode`, `bash-mode`, `dart-mode`, `python-mode`, `makefile-mode`,
-`dockerfile-mode`, `just-mode`, `java-mode`, `kotlin-mode`, `groovy-mode`, `objc-mode`, `haskell-mode`, `literate-haskell-mode`, `ocaml-mode`, `dune-mode`, `opam-mode`, `dotenv-mode`, `scss-mode`, `terraform-mode`, `graphql-mode`, `perl-mode`, `ocamllex-mode`, `menhir-mode`, `cabal-mode`, `xml-mode`, `vue-mode`, `php-mode`, `blade-mode`, `csv-mode`, `latex-mode`,
+`dockerfile-mode`, `just-mode`, `java-mode`, `csharp-mode`, `kotlin-mode`, `groovy-mode`, `objc-mode`, `haskell-mode`, `literate-haskell-mode`, `ocaml-mode`, `dune-mode`, `opam-mode`, `dotenv-mode`, `scss-mode`, `terraform-mode`, `graphql-mode`, `perl-mode`, `ocamllex-mode`, `menhir-mode`, `cabal-mode`, `xml-mode`, `vue-mode`, `php-mode`, `blade-mode`, `csv-mode`, `latex-mode`,
 `swift-mode` and `fundamental-mode` (`M-x`, no keys),
 which refuse an internal buffer. Go, TypeScript, TSX and JavaScript are highlighted too (ADR
 0147), and HTML, CSS, JSON and YAML (ADR 0157): an HTML page's `<script>` is JavaScript, or
@@ -2643,7 +2645,10 @@ and in fences tagged `kotlin`, `kt` or `kts` ([ADR 0359](adr/0359-kotlin.md)): a
 code after its `$` or in its `${…}` is code, an annotation's name is a macro's, and a word such as `data` or `get`
 is a keyword only where Kotlin reads it as one. Java (`.java`) is highlighted too, and in fences
 tagged `java` ([ADR 0356](adr/0356-java.md)): a text block is a string throughout, an annotation's name
-is a macro's, and a word such as `record` or `when` is a keyword only where Java reads it as one. Dart (`.dart`, and a script whose `#!` line runs `dart`) is highlighted too, and in
+is a macro's, and a word such as `record` or `when` is a keyword only where Java reads it as one. C# (`.cs`, `.csx`) is
+highlighted too, and in fences tagged `csharp`, `cs` or `c#` ([ADR 0390](adr/0390-csharp.md)): the code in a string's `{…}` is
+code, an attribute's name is a macro's, a word such as `record` or `from` is a keyword only where C# reads it as one, and
+what an `#else` holds is plain. Dart (`.dart`, and a script whose `#!` line runs `dart`) is highlighted too, and in
 fences tagged `dart` (ADR 0343): a string's text is a string and the code after its `$` or in
 its `${…}` is code, an annotation's name is a macro's, and a word such as `type` or `on` is a
 keyword only where Dart reads it as one. Swift (`.swift`, `.swiftinterface`) is highlighted too,

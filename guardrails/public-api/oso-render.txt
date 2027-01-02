@@ -406,6 +406,7 @@ pub oso_render::Icon::Agent
 pub oso_render::Icon::Bash
 pub oso_render::Icon::Branch
 pub oso_render::Icon::C
+pub oso_render::Icon::CSharp
 pub oso_render::Icon::Commits
 pub oso_render::Icon::Cpp
 pub oso_render::Icon::Css

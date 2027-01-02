@@ -37,6 +37,7 @@ pub(super) fn most_bytes(language: Language) -> usize {
         | Language::Make
         | Language::Just
         | Language::Java
+        | Language::CSharp
         | Language::Kotlin
         | Language::Php
         | Language::PhpOnly

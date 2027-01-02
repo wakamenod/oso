@@ -251,8 +251,8 @@ fn fences_of_c_and_cpp() {
             &[("int", Type), ("1", Constant), ("namespace", Keyword)],
         );
     }
-    // Not these: `hh` and `cs` name no language here.
-    for name in ["hh", "cs", "c#"] {
+    // `hh` names no language here.
+    for name in ["hh", "c--"] {
         let text = format!("```{name}\nint a = 1;\n```\n");
         let runs = runs(&highlighted(Language::Markdown, &text));
         assert!(!has(&runs, "int", Type), "{name}: {runs:?}");

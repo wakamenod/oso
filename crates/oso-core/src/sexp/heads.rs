@@ -8,6 +8,7 @@ use super::{Kind, Table, lex};
 mod brackets;
 mod build_files;
 mod c;
+mod csharp;
 mod groovy;
 pub(super) mod haskell;
 mod java;
@@ -103,6 +104,7 @@ pub(super) fn head(table: Table, line: Line<'_>, json_indent: Option<usize>) -> 
         Table::Ruby => ruby(text).then(|| level(indent)),
         Table::Dart => braces(dart(text, line.last)),
         Table::Java => braces(java::declares(text, line.last)),
+        Table::CSharp => braces(csharp::declares(text, line.last)),
         Table::Kotlin => braces(kotlin::declares(text)),
         Table::ObjectiveC => objc::head(text, line.last, indent),
         Table::Groovy => braces(groovy::declares(text, indent)),
