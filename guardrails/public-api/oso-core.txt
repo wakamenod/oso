@@ -3395,6 +3395,19 @@ impl core::fmt::Debug for oso_core::editor::ImageSpeed
 pub fn oso_core::editor::ImageSpeed::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::ImageSpeed
 impl core::marker::StructuralPartialEq for oso_core::editor::ImageSpeed
+pub enum oso_core::editor::IndentByHand
+pub oso_core::editor::IndentByHand::Spaces(u32)
+pub oso_core::editor::IndentByHand::Tabs
+pub oso_core::editor::IndentByHand::Unset
+impl core::clone::Clone for oso_core::editor::IndentByHand
+pub fn oso_core::editor::IndentByHand::clone(&self) -> oso_core::editor::IndentByHand
+impl core::cmp::Eq for oso_core::editor::IndentByHand
+impl core::cmp::PartialEq for oso_core::editor::IndentByHand
+pub fn oso_core::editor::IndentByHand::eq(&self, &oso_core::editor::IndentByHand) -> bool
+impl core::fmt::Debug for oso_core::editor::IndentByHand
+pub fn oso_core::editor::IndentByHand::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::editor::IndentByHand
+impl core::marker::StructuralPartialEq for oso_core::editor::IndentByHand
 pub enum oso_core::editor::IndentError
 pub oso_core::editor::IndentError::Edit(oso_core::buffer::EditError)
 pub oso_core::editor::IndentError::NoMark
@@ -3417,6 +3430,22 @@ impl core::fmt::Display for oso_core::editor::IndentError
 pub fn oso_core::editor::IndentError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::IndentError
 impl core::marker::StructuralPartialEq for oso_core::editor::IndentError
+pub enum oso_core::editor::IndentNotSet
+pub oso_core::editor::IndentNotSet::Internal
+pub oso_core::editor::IndentNotSet::NoTabs
+pub oso_core::editor::IndentNotSet::OneWidth
+pub oso_core::editor::IndentNotSet::Size
+impl core::clone::Clone for oso_core::editor::IndentNotSet
+pub fn oso_core::editor::IndentNotSet::clone(&self) -> oso_core::editor::IndentNotSet
+impl core::cmp::Eq for oso_core::editor::IndentNotSet
+impl core::cmp::PartialEq for oso_core::editor::IndentNotSet
+pub fn oso_core::editor::IndentNotSet::eq(&self, &oso_core::editor::IndentNotSet) -> bool
+impl core::fmt::Debug for oso_core::editor::IndentNotSet
+pub fn oso_core::editor::IndentNotSet::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for oso_core::editor::IndentNotSet
+pub fn oso_core::editor::IndentNotSet::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::editor::IndentNotSet
+impl core::marker::StructuralPartialEq for oso_core::editor::IndentNotSet
 pub enum oso_core::editor::IndentOnSave
 pub oso_core::editor::IndentOnSave::All
 pub oso_core::editor::IndentOnSave::Edited
@@ -6822,6 +6851,9 @@ pub fn oso_core::editor::Editor::inline_images(&self, oso_core::buffer::BufferId
 pub fn oso_core::editor::Editor::take_image_lines(&mut self, oso_core::buffer::BufferId) -> alloc::vec::Vec<core::ops::range::Range<usize>>
 pub fn oso_core::editor::Editor::toggle_inline_images(&mut self) -> core::result::Result<bool, alloc::string::String>
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::indent_not_by_hand(&self, oso_core::buffer::BufferId) -> core::option::Option<(oso_core::indent::Settings, oso_core::indent::Origins)>
+pub fn oso_core::editor::Editor::set_indent_by_hand(&mut self, oso_core::buffer::BufferId, oso_core::editor::IndentByHand) -> core::result::Result<(), oso_core::editor::IndentNotSet>
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::indent_read(&mut self, oso_core::editor::IndentRead)
 pub fn oso_core::editor::Editor::read_indent(&mut self, oso_core::buffer::BufferId)
 pub fn oso_core::editor::Editor::set_indent_from_text(&mut self, bool)
@@ -9280,6 +9312,7 @@ pub enum oso_core::indent::Origin
 pub oso_core::indent::Origin::Configuration
 pub oso_core::indent::Origin::Default
 pub oso_core::indent::Origin::EditorConfig
+pub oso_core::indent::Origin::Hand
 pub oso_core::indent::Origin::Text
 pub oso_core::indent::Origin::Visited
 impl core::clone::Clone for oso_core::indent::Origin

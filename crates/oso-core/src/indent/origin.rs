@@ -11,6 +11,8 @@ use crate::editorconfig::{IndentSize, IndentStyle, Properties};
 /// Where a property of an indentation setting came from.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Origin {
+    /// The person, for this buffer (`set-indentation`, ADR 0392).
+    Hand,
     /// An `.editorconfig` that applies to the file.
     EditorConfig,
     /// The file's own text (ADR 0392).

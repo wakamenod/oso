@@ -187,6 +187,8 @@ pub struct Buffer {
     indent: Settings,
     /// Where each property of `indent` came from.
     indent_origins: Origins,
+    /// How it is indented by the person's word, over all else (ADR 0392).
+    indent_by_hand: Option<Settings>,
     /// How its file is written, if its text was read for it and says (ADR 0392).
     indent_in_text: Option<Settings>,
     /// What the EditorConfig files read when its file was visited give it, if any applied.
@@ -333,6 +335,7 @@ impl Buffer {
             mode: Mode::Fundamental,
             indent: Settings::default(),
             indent_origins: Origins::default(),
+            indent_by_hand: None,
             indent_in_text: None,
             editorconfig: None,
             mode_revision: 0,

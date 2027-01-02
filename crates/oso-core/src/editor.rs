@@ -169,7 +169,7 @@ pub use global_marks::GlobalMarks;
 pub use gutter::Gutter;
 pub use hints::{HintSettings, HintView};
 pub use images::*;
-pub use indent::{CommentAct, CommentError, IndentError, IndentJob, IndentRead, Shift, TableError};
+pub use indent::*;
 pub use isearch::{Isearch, MatchCells};
 pub use jejeje::JejejeRequest;
 pub use jump::{Chose, JumpActionError, JumpCells, LabelCells};

@@ -5,6 +5,7 @@
 //! Must not depend on: `command` or `keymap`; the host and the commands call this.
 
 use super::super::{Editor, ProjectRequest};
+use super::by_hand;
 use super::from_text::Readings;
 use crate::buffer::{Buffer, BufferId, Mode};
 use crate::editorconfig::{Applied, Properties};
@@ -137,14 +138,22 @@ impl Editor {
         let Some(buffer) = self.buffer(id).filter(|b| !b.is_internal()) else {
             return;
         };
-        let (settings, origins) = self.indent_of(buffer, buffer.indent_in_text());
+        let (mut settings, mut origins) = self.indent_of(buffer, buffer.indent_in_text());
+        // The person's word goes over all of it, but for the tab width, which it does not name, and
+        // in a mode set since that cannot have it.
+        if let Some(given) = by_hand::allowed(buffer) {
+            settings = given;
+            origins.indent_size = Origin::Hand;
+            origins.style = Origin::Hand;
+        }
         if let Some(buffer) = self.buffer_mut(id) {
             buffer.set_indent_settings(settings);
             buffer.set_indent_origins(origins);
         }
     }
 
-    /// The indentation of `buffer`, with where each property came from, if its text says `read`.
+    /// The indentation of `buffer`, with where each property came from, if its text says `read` and
+    /// the person nothing.
     pub(super) fn indent_of(&self, buffer: &Buffer, read: Option<Settings>) -> (Settings, Origins) {
         let (configured, given) = self.configured_indent(buffer.mode());
         let none = Properties::default();

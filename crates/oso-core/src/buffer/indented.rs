@@ -1,5 +1,5 @@
 //! How a buffer's lines are indented: its setting, where each property came from, and what its file's
-//! EditorConfig (ADR 0115) and its own text (ADR 0392) gave it.
+//! EditorConfig (ADR 0115), its own text and the person (ADR 0392) gave it.
 //!
 //! Must not depend on: the editor, which decides the setting and gives it.
 
@@ -44,6 +44,15 @@ impl Buffer {
 
     pub(crate) fn set_editorconfig(&mut self, applied: Option<Applied>) {
         self.editorconfig = applied.map(Box::new);
+    }
+
+    /// How it is indented by the person's word, if they set it (ADR 0392).
+    pub(crate) fn indent_by_hand(&self) -> Option<Settings> {
+        self.indent_by_hand
+    }
+
+    pub(crate) fn set_indent_by_hand(&mut self, given: Option<Settings>) {
+        self.indent_by_hand = given;
     }
 
     /// How its file is written, as read from its text, if it was read and says (ADR 0392).

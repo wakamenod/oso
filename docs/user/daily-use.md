@@ -513,7 +513,12 @@ the first of these that says:
 
 `M-x describe-indentation` says which it was. So a file you wrote at 2 columns stays at 2 after you
 set 4 for its mode. A file that may hold secrets is not read for this, nor are Go, Dart, Markdown and
-YAML files. To go by your settings alone:
+YAML files. To turn a file to another width, say it and
+then move the lines: `M-x set-indentation` asks for 1 to 32 spaces a level, `tab`, or `auto` for the list
+above, and `C-x h C-M-\` reindents the file. Its prompt shows what is in force; `RET` alone leaves it.
+What you set goes over the whole list for this buffer, until you close it or restart oso.
+
+To go by your settings alone:
 
 ```toml
 [indent]
