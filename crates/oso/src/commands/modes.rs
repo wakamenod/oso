@@ -209,7 +209,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "csharp-mode",
-        doc: "Set the current buffer's major mode to C#, that of `.cs` and `.csx` files.\n\nIts text is highlighted as C#, and `M-g i` lists its namespaces, types and members. Setting it again in a buffer whose highlighting stopped tries again.",
+        doc: "Set the current buffer's major mode to C#, that of `.cs` and `.csx` files.\n\nIts text is highlighted as C#, and `M-g i` lists its namespaces, types and members. `TAB` and `RET` indent by four columns. Setting it again in a buffer whose highlighting stopped tries again.",
         args: ArgSpec::None,
         reach: Reach::Look,
         run: csharp_mode,

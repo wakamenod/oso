@@ -187,8 +187,11 @@ pub(super) fn self_insert_command(ctx: &mut Ctx<'_>, args: Args) -> Result<(), C
     }
     // A closer typed first on its line goes under its opener's line (ADR 0115), and the `/`
     // of an end tag's `</` under its element's line (ADR 0164).
-    if matches!(input, "}" | ")" | "]" | "/") {
-        ctx.editor.indent_typed_closers()?;
+    // In C# a `{` typed so goes under its statement (ADR 0390).
+    match input {
+        "}" | ")" | "]" | "/" => ctx.editor.indent_typed_closers()?,
+        "{" => ctx.editor.indent_typed_opener()?,
+        _ => {}
     }
     Ok(())
 }

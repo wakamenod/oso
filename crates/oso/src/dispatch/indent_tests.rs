@@ -121,6 +121,24 @@ fn a_typed_closer_goes_under_its_opener_and_undoes_with_the_typing() {
     assert_eq!(marked(&editor), "fn f() {\n    x\n    |");
 }
 
+/// In C# alone, whose usual style has the `{` on a line of its own (ADR 0390).
+#[test]
+fn a_typed_opener_goes_under_its_statement_in_csharp() {
+    let (mut dispatcher, mut editor) = at(Mode::CSharp, "class A\n{\n    void B()|\n}");
+    send(&mut dispatcher, &mut editor, "RET {");
+    assert_eq!(marked(&editor), "class A\n{\n    void B()\n    {|}\n}");
+    send(&mut dispatcher, &mut editor, "RET");
+    assert_eq!(
+        marked(&editor),
+        "class A\n{\n    void B()\n    {\n        |\n    }\n}"
+    );
+    let (mut dispatcher, mut editor) = at(Mode::Java, "class A {\n    void b()|\n}");
+    send(&mut dispatcher, &mut editor, "RET");
+    let before = marked(&editor);
+    send(&mut dispatcher, &mut editor, "{");
+    assert_eq!(marked(&editor), before.replace('|', "{|}"));
+}
+
 /// In HTML, the `/` of a `</` typed first on its line takes the line under its element's,
 /// before the name is typed, and undoes with the typing (ADR 0164).
 #[test]
