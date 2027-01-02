@@ -14,10 +14,10 @@ use crate::engine::ghostty::tests::palette;
 use crate::event::End;
 use crate::terminal::{Adopt, Encoding, Exported, NotExported, Terminal};
 
-const ROOM: usize = 64 << 20;
+pub(super) const ROOM: usize = 64 << 20;
 
 /// What `seen`'s terminal exports for `library` in `room` bytes.
-fn export(seen: &mut Seen, library: &str, room: usize) -> Result<Exported, NotExported> {
+pub(super) fn export(seen: &mut Seen, library: &str, room: usize) -> Result<Exported, NotExported> {
     let answer = seen.terminal.export(library, room);
     let got = answer
         .recv_timeout(Duration::from_secs(10))
@@ -58,7 +58,7 @@ fn adopt(exported: &Exported) -> Seen {
 }
 
 /// Hands `old`'s terminal over to a new one, as a restart does, and returns it reading.
-fn hand_over(mut old: Seen, library: &str) -> Seen {
+pub(super) fn hand_over(mut old: Seen, library: &str) -> Seen {
     let exported = export(&mut old, library, ROOM).expect("exported");
     let mut new = adopt(&exported);
     old.terminal.release();

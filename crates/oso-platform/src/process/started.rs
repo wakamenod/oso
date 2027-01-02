@@ -33,6 +33,15 @@ pub(super) fn with_parent(pid: u32) -> io::Result<Option<(SystemTime, u32)>> {
     Ok(imp::read(pid)?.map(|(at, info)| (at, info.pbi_ppid)))
 }
 
+/// Whether the process `pid` is in its exit, from its first step until it is waited for or the
+/// system says no more of it; as [`of`].
+#[cfg(target_os = "macos")]
+pub(super) fn in_its_exit(pid: u32) -> io::Result<Option<bool>> {
+    /// `PROC_FLAG_INEXIT` of `sys/proc_info.h`, which `libc` does not name.
+    const IN_EXIT: u32 = 4;
+    Ok(imp::read(pid)?.map(|(_, info)| info.pbi_flags & IN_EXIT != 0))
+}
+
 /// An error for a start time the system gave in a form that cannot be read.
 #[cfg(any(target_os = "macos", target_os = "linux", target_os = "android"))]
 fn unreadable(what: &str) -> io::Error {

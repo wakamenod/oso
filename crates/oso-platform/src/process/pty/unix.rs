@@ -23,21 +23,18 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use super::{Ready, Size};
+use kept::Kept;
 
+mod kept;
+
+/// The master, and after it, so that it closes second, what it keeps of the child's end.
 #[derive(Debug)]
-pub(super) struct Master(pub(super) File);
+pub(super) struct Master(pub(super) File, Kept);
 
 #[derive(Debug)]
 pub(super) struct Slave {
     /// Held open on Linux too, where the child opens the slave again by its name, so that the
     /// terminal does not end before it has.
-    #[cfg_attr(
-        all(target_os = "linux", not(test)),
-        expect(
-            dead_code,
-            reason = "held open, not read, where the child opens the name"
-        )
-    )]
     pub(super) fd: OwnedFd,
     /// Its path, which the child opens again on Linux to make it its controlling terminal.
     #[cfg(target_os = "linux")]
@@ -112,18 +109,12 @@ pub(super) fn open(size: Size) -> io::Result<(Master, Slave)> {
         return Err(io::Error::last_os_error());
     }
     let name = slave_name(&master)?;
-    // `OpenOptions` opens with `O_CLOEXEC`. `O_NOCTTY` keeps the slave from becoming
-    // oso's own controlling terminal.
-    let slave = OpenOptions::new()
-        .read(true)
-        .write(true)
-        .custom_flags(libc::O_NOCTTY)
-        .open(OsStr::from_bytes(name.to_bytes()))?;
-    let master = Master(File::from(master));
+    let slave = open_slave(&name)?;
+    let master = Master(File::from(master), Kept::default());
     set_non_blocking(&master.0)?;
     master.resize(size)?;
     let slave = Slave {
-        fd: slave.into(),
+        fd: slave,
         #[cfg(target_os = "linux")]
         name,
         #[cfg(target_os = "linux")]
@@ -132,6 +123,18 @@ pub(super) fn open(size: Size) -> io::Result<(Master, Slave)> {
         halts: false,
     };
     Ok((master, slave))
+}
+
+/// The slave at the path `name`.
+fn open_slave(name: &CStr) -> io::Result<OwnedFd> {
+    // `OpenOptions` opens with `O_CLOEXEC`. `O_NOCTTY` keeps the slave from becoming
+    // oso's own controlling terminal.
+    OpenOptions::new()
+        .read(true)
+        .write(true)
+        .custom_flags(libc::O_NOCTTY)
+        .open(OsStr::from_bytes(name.to_bytes()))
+        .map(OwnedFd::from)
 }
 
 /// A new master, close-on-exec. On macOS an open of `/dev/ptmx` that races others may fail
@@ -206,17 +209,34 @@ fn set_non_blocking(file: &File) -> io::Result<()> {
 impl Slave {
     /// The session whose controlling terminal the slave is, asked of the master.
     pub(super) fn session(&self) -> io::Result<libc::pid_t> {
-        // SAFETY: `tcgetsid` takes a descriptor, which `self` keeps open, and nothing else.
-        let session = unsafe { libc::tcgetsid(self.master.as_raw_fd()) };
-        if session < 0 {
-            Err(io::Error::last_os_error())
-        } else {
-            Ok(session)
-        }
+        session_of(&self.master)
+    }
+}
+
+/// The session whose controlling terminal `master`'s slave is: the process ID of its leader. An
+/// error if it is none's, as once its leader has ended.
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+fn session_of(master: &impl AsRawFd) -> io::Result<libc::pid_t> {
+    // SAFETY: `tcgetsid` takes a descriptor, which `master` keeps open, and nothing else.
+    let session = unsafe { libc::tcgetsid(master.as_raw_fd()) };
+    if session < 0 {
+        Err(io::Error::last_os_error())
+    } else {
+        Ok(session)
     }
 }
 
 impl Master {
+    pub(super) fn keep(&mut self, slave: Slave) {
+        self.1 = Kept::of(slave);
+    }
+
+    /// Whether it keeps the child's end.
+    #[cfg(test)]
+    pub(super) fn keeps(&self) -> bool {
+        self.1.holds()
+    }
+
     pub(super) fn try_clone_fd(&self) -> io::Result<OwnedFd> {
         // `try_clone` duplicates with `F_DUPFD_CLOEXEC`.
         self.0.try_clone().map(OwnedFd::from)
@@ -224,11 +244,12 @@ impl Master {
 
     pub(super) fn from_fd(fd: OwnedFd) -> io::Result<Master> {
         // Only a master has a slave's name.
-        slave_name(&fd)
+        let name = slave_name(&fd)
             .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "not a terminal's master"))?;
-        let master = Master(File::from(fd));
-        set_non_blocking(&master.0)?;
-        Ok(master)
+        let fd = File::from(fd);
+        set_non_blocking(&fd)?;
+        let kept = Kept::again(&fd, &name);
+        Ok(Master(fd, kept))
     }
 }
 

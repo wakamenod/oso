@@ -40,6 +40,10 @@ pub(super) fn wake_pair() -> io::Result<(Waker, Wakeup)> {
 }
 
 impl Master {
+    pub(super) fn keep(&mut self, _slave: Slave) {
+        match self.0 {}
+    }
+
     pub(super) fn read(&self, _buf: &mut [u8]) -> io::Result<usize> {
         match self.0 {}
     }
