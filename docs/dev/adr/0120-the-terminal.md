@@ -1,7 +1,7 @@
 # 0120. The terminal
 
 - Status: Accepted, amended by 0132, 0133, 0137, 0141, 0143, 0154, 0156, 0169, 0173, 0183, 0202, 0203, 0302,
-  0261 and 0324 (semi-char mode keeps `M-=`, `M-+`, `M--` and `M-0`);
+  0261, 0394 (a terminal has `XDG_RUNTIME_DIR`) and 0324 (semi-char mode keeps `M-=`, `M-+`, `M--` and `M-0`);
   0121's "A scrolled-back terminal's state, as amended" (2026-11-29); "The archive's CPU, as
   amended" (2026-12-06); "OSC 52 writes and links, as amended" (2026-12-12);
   0133's "Scrollback that does not fit, as amended" (2026-12-20); "Output settles before a

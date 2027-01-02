@@ -260,8 +260,11 @@ configuration file.
 - **At a line:** `oso FILE:120` and `oso FILE:120:8`, as compilers and searches print it. `oso +120 FILE` and
   `oso +120:8 FILE` do the same, as many programs write it. A file whose name really ends in `:120` opens
   as itself. If there is no such file with or without the `:120`, a new file of the whole name opens.
-- **Each `oso FILE` starts an oso of its own,** also in a terminal of an oso that runs. Opening the file in the
-  running one is not built yet.
+- **In a terminal of oso's, `oso FILE` opens the file in the oso that runs,** in the window beside the terminal, and the
+  command returns at once. If you went elsewhere meanwhile, your keys stay where you are: the file opens unseen, and the
+  echo area says so. Everywhere else it starts an oso of its own, as do `oso` with no file, `oso --no-config FILE`,
+  a command run with `&`, and one inside `tmux`. After an update of oso, `oso FILE` can start a second oso until
+  you restart the running one (`M-x oso-restart`), as the two are not the same program.
 
 ### Your shell's environment in the app
 

@@ -114,6 +114,8 @@ fn main() {
     // The new instance of an `oso-restart` takes its end of the pair here, while this process
     // has one thread, so that no child can inherit it (ADR 0133).
     let (args, taking_over) = take_over(args);
+    // An instance that a restart or the dev tools start with options is asked for itself.
+    let may_hand_over = taking_over.is_none() && restart_args.is_empty();
     let (files, read_config) = match arguments::parse(args) {
         Ok(Invocation::Help) => exit_with_usage(None),
         Ok(Invocation::Version) => exit_with_version(),
@@ -124,6 +126,10 @@ fn main() {
     let files: Vec<_> = (files.into_iter())
         .map(|named| named.file(|path| path.symlink_metadata().is_ok()))
         .collect();
+    // In a terminal of an oso that runs, that one opens them (ADR 0394).
+    if may_hand_over && read_config && !files.is_empty() && handed_over(&files) {
+        return;
+    }
     let config_source = match (read_config, config_file) {
         (false, _) => config::Source::Nothing,
         (true, Some(file)) => config::Source::File(file),
@@ -183,6 +189,41 @@ fn main() {
         app.open_files(files);
         app
     });
+}
+
+/// Whether the oso that holds this process's terminal opened `files`, so that no oso need start.
+/// One that holds it and cannot take them now ends this command with an error: a second oso would
+/// not be what the person asked for.
+#[expect(
+    clippy::disallowed_macros,
+    reason = "a command-line error, printed before logging starts"
+)]
+fn handed_over(files: &[(PathBuf, Option<arguments::Place>)]) -> bool {
+    use channel::edit::{Asked, ask, wire};
+    let named: Option<Vec<wire::File>> = (files.iter())
+        .map(|(path, place)| {
+            let path = std::path::absolute(path).ok()?;
+            let place = *place;
+            wire::sayable(&path).then_some(wire::File { path, place })
+        })
+        .collect();
+    // A name that is no text goes to an oso of its own, as on a system with no such socket.
+    let at_terminal = std::io::IsTerminal::is_terminal(&std::io::stdin());
+    match named.map(|files| ask(&wire::Request { files, at_terminal })) {
+        Some(Asked::Opened) => true,
+        Some(Asked::Busy) => {
+            eprintln!("oso: the oso of this terminal could not open it now; try again");
+            std::process::exit(1);
+        }
+        Some(Asked::TooLate) => {
+            eprintln!(
+                "oso: not opened: in a session's terminal, oso opens a file only within 10 s of \
+                 your key there. Press the key again."
+            );
+            std::process::exit(1);
+        }
+        Some(Asked::NoOso) | None => false,
+    }
 }
 
 /// What the command line says before `oso`'s own options: a dev build's options, and those

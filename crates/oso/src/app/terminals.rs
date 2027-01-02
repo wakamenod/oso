@@ -26,6 +26,7 @@ pub(crate) mod carry;
 pub(crate) mod copy;
 #[cfg(feature = "dev")]
 mod dev_state;
+pub(crate) mod edit;
 pub(crate) mod float;
 mod ime;
 mod input;
@@ -80,6 +81,8 @@ pub(super) struct Host {
     pub(super) copies: copy::Copies,
     /// The looks for a `file:` link's file under way (`links`).
     pub(super) link_looks: links::Looks,
+    /// Where programs in the terminals ask oso to open files (ADR 0394).
+    pub(super) edit_socket: edit::Socket,
 }
 
 impl Host {
@@ -105,6 +108,7 @@ impl Host {
             float_listed: None,
             copies: copy::Copies::default(),
             link_looks: links::Looks::default(),
+            edit_socket: edit::Socket::default(),
         }
     }
 }

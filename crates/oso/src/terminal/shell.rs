@@ -10,6 +10,9 @@ use std::ffi::{OsStr, OsString};
 use std::io;
 use std::path::{Path, PathBuf};
 
+/// Where oso's sockets are on Linux (`oso-platform::control`).
+pub(crate) const CONTROL_VARIABLE: &str = "XDG_RUNTIME_DIR";
+
 /// The shell when nothing else names one.
 pub(crate) const FALLBACK: &str = "/bin/sh";
 
@@ -139,6 +142,15 @@ pub(crate) fn inherit(env: &[String]) -> Vec<String> {
         if !names.contains(name) {
             names.push(name.clone());
         }
+    }
+    names
+}
+
+/// `names` and the one that says where oso's sockets are on Linux, so that `oso FILE` in a terminal
+/// finds the oso that holds it (ADR 0394).
+pub(crate) fn with_control(mut names: Vec<String>) -> Vec<String> {
+    if !names.iter().any(|name| name == CONTROL_VARIABLE) {
+        names.push(CONTROL_VARIABLE.to_owned());
     }
     names
 }

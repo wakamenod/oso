@@ -2244,6 +2244,26 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   cannot tell, and types (ADR 0202). It types only for shells that read its quoting as POSIX
   shells do, and never to a directory a program reported (OSC 7). Showing and hiding the floating
   terminal sends its program nothing.
+- A program in a terminal may ask oso to open files, as `oso FILE` typed there does
+  ([ADR 0394](adr/0394-editing-a-file-for-a-program-in-a-terminal.md)). It asks over `<pid>-edit.sock`, in
+  the control sockets' private directory with their user check. The socket is in release builds, is
+  there only while oso has a terminal, and asks the person nothing.
+  - Oso takes a request only from a process whose process group has the foreground of a terminal
+    it holds. It asks the system for both, and for the process once more after that, before it reads
+    the request and again just before the files open. A process that started after the connection is
+    refused. So background jobs, agents' shells, which have no terminal, and programs outside
+    oso open nothing. One that has the foreground has the terminal's keyboard already, and gains only
+    that a file shows.
+  - In a hosted session's terminal the person must be in it and have pressed a key within 10 s, and the command
+    must say that its input is a terminal, as the session's hooks may share its group. The
+    second stops accidents only.
+  - A request holds at most 64 absolute paths and a place in each. The answers are oso's fixed
+    words, and never say whether a file was open or what it holds. Opening runs nothing. The file
+    takes the keyboard only while the person is in that terminal, no prompt is open, and no key came since
+    the program started, or for 300 ms; else it opens unseen, and the echo area says so, out of `*Messages*` and of what agents read.
+  - The command cannot tell oso from another program of the same user that listens in that
+    directory. Such a one learns the paths, which it can learn as well by reading the processes'
+    arguments.
 - An agent never types into a terminal, and reads or searches one only where the person allowed it
   for that terminal (`terminal-allow-agent-read`). While the PTY has echo off with line editing on,
   as a password prompt has it, the terminal is treated as secret: the channel waits while it is

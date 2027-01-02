@@ -543,7 +543,7 @@ fn launch(request: Request, ready: Box<dyn Fn() + Send>) -> io::Result<Launched>
         args: shell::args(settings.login),
         cwd: cwd.clone(),
         project,
-        inherit: shell::inherit(&settings.env),
+        inherit: shell::with_control(shell::inherit(&settings.env)),
         set: shell::set(&found.path),
         size,
         scrollback: settings.scrollback,

@@ -1,6 +1,6 @@
 # 0394. Editing a file for a program in a terminal
 
-- Status: Accepted (the author, 2027-01-02). Step 1 is built.
+- Status: Accepted (the author, 2027-01-02). Step 1 and the first part of step 2 are built.
 - Date: 2027-01-02
 
 ## Context
@@ -57,6 +57,39 @@ The rules of steps 2 to 4 are added here as each is built.
   program's file. No build records its commit, so it cannot say that.
 - **Each `oso FILE` still starts an oso of its own,** in an oso terminal too, until step 2.
 - A new module of the binary, `arguments`, holds this, with no use of another module.
+
+## Step 2, the way in, as built
+
+`oso FILE` in a terminal of an oso that runs opens the file there, and returns at once. `--wait` and `EDITOR` come next.
+
+- **The socket:** `<pid>-edit.sock`, a third that ships in release builds, in the control sockets' directory ([ADR 0032](0032-control-socket-transport.md)). It listens
+  while oso has a terminal. One line of JSON asks, and one word answers.
+- **Who may ask** is judged on the socket's thread (`channel::edit::asker`): the process at the other end, when it started and its group; then each terminal's
+  foreground group, asked of its thread at that moment (`Terminal::ask_foreground`); then the process again, which must be the same. All of it is done
+  before the request is read and once more just before the files open.
+- **Ancestry is no part of it.** macOS's `crontab` is setuid root, and the system does not name the parent of another user's process. So the walk from its
+  editor up to the shell would break off.
+- **In a hosted session's terminal** the person must be in it with a key within the last 10 s, and the command's input must be a terminal. Claude Code
+  2.1.358 gives its `SessionStart` hook a session of its own, so that one is refused anyway, and the editor that Ctrl+G opens has the foreground (tried,
+  2027-01-02). Other hooks were not tried.
+- **Where the files open:** in the window beside the terminal, as a `file:` link's do ([ADR 0120](0120-the-terminal.md)). The place that the author chose, the terminal's own, is
+  for the files that a program waits for.
+- **Keys typed ahead do not land in the file.** If no key came since the program started, the file takes the keyboard at once: the RET that
+  started it came before. If one came, oso waits for 300 ms without a key, and after 3 s opens the file unseen. On Linux, where a start can be told a second off,
+  it always waits for the 300 ms.
+- **A request that was given up is never carried out later,** as when the running oso was held up: the command says to try again, and the files would
+  else open twice.
+- **A program under the debugger may ask** from its terminal ([ADR 0371](0371-a-debugger.md)), as any program that has a terminal's foreground.
+- **No path goes to `*Messages*`,** as with `C-x C-f`. The echo area names a file that opened unseen, and agents do not read that line.
+- **The command** hands its files over only to an oso that runs the same program, so that a development build started in a terminal opens them itself. With
+  `--no-config`, a name that is no UTF-8, or no oso that takes it, it starts an oso as before. An oso that holds the terminal but cannot take
+  the files says so, and the command ends with status 1.
+
+## Changes to accepted ADRs
+
+- [ADR 0085](0085-agent-channel-and-oso-mcp.md), "each new connection asks the person": the agent channel's still does. This socket is another one, asks nothing, and can only open
+  files.
+- [ADR 0120](0120-the-terminal.md), the environment of a terminal: it has `XDG_RUNTIME_DIR` too, where oso has it, so that the command finds the socket on Linux.
 
 ## Consequences
 

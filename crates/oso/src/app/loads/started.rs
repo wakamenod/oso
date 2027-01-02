@@ -17,6 +17,11 @@ impl App {
     /// window. Each has a buffer named after it at once, read-only, which fills in as a
     /// background thread loads it. Nothing in a file is run (security.md, T1).
     pub fn open_files(&mut self, files: Vec<(PathBuf, Option<Place>)>) {
+        self.open_named(files, true);
+    }
+
+    /// [`App::open_files`], or with no `show` in buffers alone, which the person goes to.
+    pub(in crate::app) fn open_named(&mut self, files: Vec<(PathBuf, Option<Place>)>, show: bool) {
         let mut opened = Vec::new();
         let mut named = HashSet::new();
         for (path, place) in files {
@@ -25,21 +30,34 @@ impl App {
             if !named.insert(std::path::absolute(&path).unwrap_or_else(|_| path.clone())) {
                 continue;
             }
-            let Some(buffer) = self.visit(path, loader::UNASKED) else {
+            let path = std::path::absolute(&path).unwrap_or(path);
+            // One that is open already is shown as it is, and goes to the place.
+            let open = (self.editor.buffers())
+                .find(|(_, buffer)| buffer.path() == Some(&path) && !buffer.agent_pending())
+                .map(|(buffer, _)| buffer);
+            let Some(buffer) = open.or_else(|| self.visit(path, loader::UNASKED)) else {
                 continue;
             };
             let place = place.map(|Place { line, column }| (line, column.saturating_sub(1)));
             self.editor.go_once_shown(buffer, place);
             opened.push(buffer);
         }
-        let behind = opened.iter().skip(1);
+        let behind = opened.iter().skip(usize::from(show));
         for load in &mut self.loads {
-            load.behind = behind.clone().any(|buffer| *buffer == load.handle.buffer());
+            load.behind |= behind.clone().any(|buffer| *buffer == load.handle.buffer());
         }
         // The first last, so that it shows and `C-x b` gives the others in their order.
         for buffer in opened.into_iter().rev() {
-            self.editor.show(buffer);
-            self.await_recent(buffer, false);
+            if show {
+                self.editor.show(buffer);
+            }
+            if self
+                .editor
+                .buffer(buffer)
+                .is_some_and(|buffer| buffer.loading().is_some())
+            {
+                self.await_recent(buffer, false);
+            }
         }
         self.request_redraw();
     }
