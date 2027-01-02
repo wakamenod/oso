@@ -626,6 +626,8 @@ mod complete_tests;
 #[cfg(test)]
 mod composer_tests;
 #[cfg(test)]
+mod csv_tests;
+#[cfg(test)]
 mod cursor_tests;
 #[cfg(test)]
 mod date_prompt_tests;

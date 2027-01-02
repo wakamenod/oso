@@ -14,15 +14,22 @@ use std::ops::Range;
 
 mod cells;
 mod guess;
+mod listing;
 mod number;
+mod order;
 mod place;
 #[cfg(test)]
 mod tests;
+mod words;
 mod written;
 
 pub(crate) use cells::{Cell, Cells, value};
 pub use guess::{GUESS_BYTES, guess};
+pub use listing::NotListed;
+pub(crate) use listing::{Grouped, Listed, Wanted, is_same_row};
+pub(crate) use order::Direction;
 pub(crate) use place::Place;
+use words::Words;
 pub(crate) use written::{place_in_field, read_value, write_value};
 
 /// Whether `field`, its quotes included if it has any, is a number in a text of this `separator`.

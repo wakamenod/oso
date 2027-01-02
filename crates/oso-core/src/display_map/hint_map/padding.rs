@@ -76,7 +76,14 @@ impl DisplaySnapshot {
     pub fn offset_to_cursor_point(&self, offset: usize) -> DisplayPoint {
         let ends_field = self.has_padding()
             && (self.hints.from(offset).next()).is_some_and(|(anchor, entry)| {
-                anchor == offset && matches!(entry.what, Shown::Pad { separator: true })
+                anchor == offset
+                    && matches!(
+                        entry.what,
+                        Shown::Pad {
+                            separator: true,
+                            ..
+                        } | Shown::Pad { arrow: Some(_), .. }
+                    )
             });
         if ends_field {
             self.offset_to_end_point(offset)
@@ -103,7 +110,15 @@ impl DisplaySnapshot {
     ) -> Vec<(usize, &'static str)> {
         (self.hints.from(start))
             .take_while(|(anchor, _)| *anchor < end)
-            .filter(|(_, entry)| matches!(entry.what, Shown::Pad { separator: true }))
+            .filter(|(_, entry)| {
+                matches!(
+                    entry.what,
+                    Shown::Pad {
+                        separator: true,
+                        ..
+                    }
+                )
+            })
             .map(|(anchor, _)| (anchor, "│"))
             .collect()
     }

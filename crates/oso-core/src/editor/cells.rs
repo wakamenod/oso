@@ -3,10 +3,13 @@
 //!
 //! Must not depend on: `command` or `keymap`; the commands call this.
 
+mod list;
 mod open;
 pub(super) mod tables;
 mod value;
 
+pub(super) use list::TableLists;
+pub use list::{ListAsk, ListFailed, TableRows};
 pub use open::FieldBox;
 pub use value::FieldError;
 

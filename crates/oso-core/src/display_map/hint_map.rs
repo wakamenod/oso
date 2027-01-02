@@ -26,6 +26,7 @@ use std::fmt;
 use std::ops::Range;
 use std::sync::Arc;
 
+pub(crate) use self::arrow::Arrow;
 use super::cell::{Clusters, is_invisible};
 use super::{DisplayMap, DisplaySnapshot, TabPoint};
 use crate::sum_tree::{Bias, Dimension, Item, SumTree, Summary};
@@ -58,6 +59,8 @@ pub(crate) struct Pad {
     pub(crate) separator: bool,
     /// How many bytes from there are hidden, all on one line, behind a `…` and no blanks; 0 if none.
     pub(crate) hides: usize,
+    /// What the blanks start with, in two of their cells: the way a table is sorted by the column.
+    pub(crate) arrow: Option<Arrow>,
 }
 
 impl Pad {
@@ -68,6 +71,7 @@ impl Pad {
             cells: 1,
             separator: false,
             hides,
+            arrow: None,
         }
     }
 }
@@ -78,6 +82,7 @@ pub(super) enum Shown {
     Hint(Arc<str>),
     Pad {
         separator: bool,
+        arrow: Option<Arrow>,
     },
     /// The `…` of a table's field that is cut, and the bytes it hides from its anchor on.
     Cut {
@@ -153,6 +158,9 @@ impl Entry {
     pub(super) fn text(&self) -> &str {
         match &self.what {
             Shown::Hint(text) => text,
+            Shown::Pad {
+                arrow: Some(arrow), ..
+            } => arrow.and_blanks(self.cells),
             Shown::Pad { .. } => &BLANKS[..self.cells.min(BLANKS.len())],
             Shown::Cut { .. } => CUT,
             Shown::End { .. } => " ",
@@ -478,6 +486,7 @@ impl DisplayMap {
                     what: match pad.hides {
                         0 => Shown::Pad {
                             separator: pad.separator,
+                            arrow: pad.arrow,
                         },
                         hides => Shown::Cut { hides },
                     },
@@ -541,6 +550,7 @@ impl DisplaySnapshot {
     }
 }
 
+mod arrow;
 mod padding;
 #[cfg(test)]
 pub(crate) mod tests;

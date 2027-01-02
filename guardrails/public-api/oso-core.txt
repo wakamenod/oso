@@ -642,6 +642,8 @@ impl oso_core::buffer::Buffer
 pub fn oso_core::buffer::Buffer::is_page(&self) -> bool
 pub fn oso_core::buffer::Buffer::page_line(&self) -> core::option::Option<&oso_core::buffer::PageLine>
 impl oso_core::buffer::Buffer
+pub fn oso_core::buffer::Buffer::is_table_list(&self) -> bool
+impl oso_core::buffer::Buffer
 pub fn oso_core::buffer::Buffer::lines_as_built(&self, &[usize]) -> alloc::vec::Vec<core::result::Result<usize, oso_core::buffer::Unplaced>>
 pub fn oso_core::buffer::Buffer::lines_since_built(&self, &[usize]) -> core::result::Result<alloc::vec::Vec<oso_core::buffer::LineAt>, oso_core::buffer::Unplaced>
 impl oso_core::buffer::Buffer
@@ -1491,6 +1493,21 @@ pub fn oso_core::conflict::side_at(&oso_core::rope::Rope, &oso_core::conflict::C
 pub fn oso_core::conflict::sides(&oso_core::rope::Rope, &oso_core::conflict::Conflict) -> oso_core::conflict::Sides
 pub fn oso_core::conflict::step(&oso_core::rope::Rope, &[oso_core::conflict::Conflict], usize, isize) -> (core::option::Option<usize>, bool)
 pub mod oso_core::csv
+pub enum oso_core::csv::NotListed
+pub oso_core::csv::NotListed::Stopped
+pub oso_core::csv::NotListed::TooLong
+pub oso_core::csv::NotListed::TooManyRows(usize)
+impl core::clone::Clone for oso_core::csv::NotListed
+pub fn oso_core::csv::NotListed::clone(&self) -> oso_core::csv::NotListed
+impl core::cmp::Eq for oso_core::csv::NotListed
+impl core::cmp::PartialEq for oso_core::csv::NotListed
+pub fn oso_core::csv::NotListed::eq(&self, &oso_core::csv::NotListed) -> bool
+impl core::fmt::Debug for oso_core::csv::NotListed
+pub fn oso_core::csv::NotListed::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for oso_core::csv::NotListed
+pub fn oso_core::csv::NotListed::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::csv::NotListed
+impl core::marker::StructuralPartialEq for oso_core::csv::NotListed
 pub enum oso_core::csv::Separator
 pub oso_core::csv::Separator::Bar
 pub oso_core::csv::Separator::Comma
@@ -3532,6 +3549,27 @@ impl core::fmt::Debug for oso_core::editor::LinesEnd
 pub fn oso_core::editor::LinesEnd::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::LinesEnd
 impl core::marker::StructuralPartialEq for oso_core::editor::LinesEnd
+pub enum oso_core::editor::ListFailed
+pub oso_core::editor::ListFailed::Changed
+pub oso_core::editor::ListFailed::Closed
+pub oso_core::editor::ListFailed::Loading
+pub oso_core::editor::ListFailed::NoColumns
+pub oso_core::editor::ListFailed::NoField
+pub oso_core::editor::ListFailed::NoList
+pub oso_core::editor::ListFailed::NoRow
+pub oso_core::editor::ListFailed::NoWords
+pub oso_core::editor::ListFailed::ReadAgain
+impl core::clone::Clone for oso_core::editor::ListFailed
+pub fn oso_core::editor::ListFailed::clone(&self) -> oso_core::editor::ListFailed
+impl core::cmp::Eq for oso_core::editor::ListFailed
+impl core::cmp::PartialEq for oso_core::editor::ListFailed
+pub fn oso_core::editor::ListFailed::eq(&self, &oso_core::editor::ListFailed) -> bool
+impl core::fmt::Debug for oso_core::editor::ListFailed
+pub fn oso_core::editor::ListFailed::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for oso_core::editor::ListFailed
+pub fn oso_core::editor::ListFailed::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::editor::ListFailed
+impl core::marker::StructuralPartialEq for oso_core::editor::ListFailed
 pub enum oso_core::editor::ListedAt
 pub oso_core::editor::ListedAt::File
 pub oso_core::editor::ListedAt::File::column: oso_core::editor::VisitColumn
@@ -6638,6 +6676,15 @@ pub fn oso_core::editor::Editor::fill_prompt_with_secret(&mut self, oso_core::mi
 pub fn oso_core::editor::Editor::offer_prompt_default(&mut self, oso_core::minibuffer::PromptId, impl core::convert::Into<alloc::string::String>)
 pub fn oso_core::editor::Editor::say_prompt_default(&mut self, oso_core::minibuffer::PromptId, impl core::convert::Into<alloc::string::String>)
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::filter_rows(&mut self, &str) -> core::result::Result<(), oso_core::editor::ListFailed>
+pub fn oso_core::editor::Editor::list_rows_again(&mut self) -> core::result::Result<(), oso_core::editor::ListFailed>
+pub fn oso_core::editor::Editor::rows_listed(&mut self, oso_core::buffer::BufferId, core::result::Result<oso_core::editor::TableRows, oso_core::csv::NotListed>)
+pub fn oso_core::editor::Editor::sort_rows(&mut self) -> core::result::Result<(), oso_core::editor::ListFailed>
+pub fn oso_core::editor::Editor::stop_listing(&mut self) -> bool
+pub fn oso_core::editor::Editor::table_lists(&self) -> impl core::iter::traits::iterator::Iterator<Item = oso_core::buffer::BufferId>
+pub fn oso_core::editor::Editor::take_list_asks(&mut self) -> alloc::vec::Vec<(oso_core::buffer::BufferId, core::option::Option<oso_core::editor::ListAsk>)>
+pub fn oso_core::editor::Editor::visit_row(&mut self) -> core::result::Result<(), oso_core::editor::ListFailed>
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::flash_cells(&self, oso_core::window::WindowId, &oso_core::window::Screen) -> core::option::Option<oso_core::frame::CellRect>
 pub fn oso_core::editor::Editor::flashes(&self, &oso_core::editor::ViewSample, &oso_core::editor::ViewSample) -> bool
 pub fn oso_core::editor::Editor::view_sample(&self) -> oso_core::editor::ViewSample
@@ -7482,6 +7529,9 @@ pub fn oso_core::editor::LineValue::eq(&self, &oso_core::editor::LineValue) -> b
 impl core::fmt::Debug for oso_core::editor::LineValue
 pub fn oso_core::editor::LineValue::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_core::editor::LineValue
+pub struct oso_core::editor::ListAsk
+impl oso_core::editor::ListAsk
+pub fn oso_core::editor::ListAsk::run(&self, &dyn core::ops::function::Fn() -> bool) -> core::result::Result<oso_core::editor::TableRows, oso_core::csv::NotListed>
 pub struct oso_core::editor::ListedFile
 pub oso_core::editor::ListedFile::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::ListedFile::place: std::path::PathBuf
@@ -8381,6 +8431,9 @@ pub fn oso_core::editor::Status::default() -> oso_core::editor::Status
 impl core::fmt::Debug for oso_core::editor::Status
 pub fn oso_core::editor::Status::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_core::editor::Status
+pub struct oso_core::editor::TableRows
+impl core::fmt::Debug for oso_core::editor::TableRows
+pub fn oso_core::editor::TableRows::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct oso_core::editor::TrimId(_)
 impl core::clone::Clone for oso_core::editor::TrimId
 pub fn oso_core::editor::TrimId::clone(&self) -> oso_core::editor::TrimId

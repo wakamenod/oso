@@ -578,7 +578,7 @@ fn minor_mode_on(buffer: &Buffer) -> bool {
 /// oso's own highlighted as its language's mode says, which no server follows (ADR 0321). A
 /// library's class whose server runs has that server's keys instead (ADR 0356).
 fn is_version(buffer: &Buffer) -> bool {
-    buffer.is_internal() && buffer.can_highlight() && !lsp_on(buffer)
+    buffer.is_internal() && buffer.can_highlight() && !buffer.is_table_list() && !lsp_on(buffer)
 }
 
 /// Whether the `lsp` layer is on in `buffer`: a server follows it, open with it, as the

@@ -102,6 +102,7 @@ impl App {
         // The conflicts smerge-mode asked to find again (ADR 0335).
         self.serve_conflict_scans();
         // The columns of the tables shown (ADR 0384).
+        self.sync_table_lists();
         self.measure_tables();
         // What commands asked of enghi (ADR 0191).
         self.sync_enghi();
@@ -202,6 +203,7 @@ impl App {
             UserEvent::DiffVisit(done) => self.diff_visit_done(done),
             UserEvent::ConflictScan(done) => self.conflict_scan_done(done),
             UserEvent::TableMeasured(measured) => self.table_measured(measured),
+            UserEvent::TableListed(answer) => self.table_listed(answer),
             #[cfg(not(all(feature = "browser", target_os = "macos", target_arch = "aarch64")))]
             UserEvent::AddressOpened { said, withheld } => {
                 self.say_address(said, withheld);

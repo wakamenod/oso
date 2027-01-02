@@ -18,6 +18,7 @@
 use std::ops::Range;
 
 use super::Editor;
+use super::cells::TableLists;
 use crate::buffer::{Buffer, BufferId, EditError, Replacement};
 use crate::selection::{OffsetEdit, SelectionSet, follow_offset};
 use crate::sum_tree::Bias;
@@ -55,6 +56,14 @@ pub(super) enum PartError {
     NotForAgent,
     /// The edit failed.
     Edit(EditError),
+}
+
+/// What buffers hold of others' texts, and follows their edits.
+#[derive(Default)]
+pub(super) struct Derived {
+    pub(super) parts: EditedParts,
+    /// The lists of tables' rows.
+    pub(super) lists: TableLists,
 }
 
 /// The parts open in edit buffers.
@@ -108,24 +117,24 @@ impl EditedParts {
 impl Editor {
     /// The buffer whose part `buffer` edits, if it is the edit buffer of a part `of` a kind.
     pub(super) fn part_source(&self, buffer: BufferId, of: Of) -> Option<BufferId> {
-        let link = self.edited_parts.by_edit(buffer);
+        let link = self.derived.parts.by_edit(buffer);
         link.filter(|link| of(link.kind)).map(|link| link.source)
     }
 
     /// What `edit` edits a part of.
     pub(super) fn part_kind(&self, edit: BufferId) -> Option<PartKind> {
-        self.edited_parts.by_edit(edit).map(|link| link.kind)
+        self.derived.parts.by_edit(edit).map(|link| link.kind)
     }
 
     /// Where the part is that `edit` edits.
     pub(super) fn part_range(&self, edit: BufferId) -> Option<(BufferId, Range<usize>)> {
-        let link = self.edited_parts.by_edit(edit)?;
+        let link = self.derived.parts.by_edit(edit)?;
         Some((link.source, link.range.clone()))
     }
 
     /// Goes to the edit buffer of the part of `source` at `at`, if one is open there.
     pub(super) fn show_open_part(&mut self, source: BufferId, at: usize) -> bool {
-        let open = (self.edited_parts.links.iter()).find(|link| {
+        let open = (self.derived.parts.links.iter()).find(|link| {
             link.source == source && (link.range.start..=link.range.end).contains(&at)
         });
         let Some(edit) = open.map(|link| link.edit) else {
@@ -155,7 +164,7 @@ impl Editor {
             edit.treat_as_secret();
         }
         let edit = self.add_buffer(edit);
-        self.edited_parts.links.push(Link {
+        self.derived.parts.links.push(Link {
             kind,
             edit,
             source,
@@ -170,7 +179,7 @@ impl Editor {
     /// source's still has it and may be changed.
     pub(super) fn part_to_write(&self, of: Of) -> Result<&str, PartError> {
         let id = self.current().0.buffer();
-        let link = (self.edited_parts.by_edit(id).filter(|link| of(link.kind)))
+        let link = (self.derived.parts.by_edit(id).filter(|link| of(link.kind)))
             .ok_or(PartError::NotLinked)?;
         let source = self.buffer(link.source).ok_or(PartError::NotLinked)?;
         let withheld =
@@ -201,7 +210,7 @@ impl Editor {
     ) -> Result<(), PartError> {
         let (window, edit) = self.current();
         let (id, secret) = (window.buffer(), edit.is_secret());
-        let link = self.edited_parts.by_edit(id).ok_or(PartError::NotLinked)?;
+        let link = self.derived.parts.by_edit(id).ok_or(PartError::NotLinked)?;
         let (source, start) = (link.source, link.range.start);
         let changed = trimmed(&link.text, &text);
         let edits = [Replacement {
@@ -215,7 +224,7 @@ impl Editor {
             self.check_run_text(source);
             self.note_secret_shown();
         }
-        let links = &mut self.edited_parts.links;
+        let links = &mut self.derived.parts.links;
         if let Some(link) = links.iter_mut().find(|link| link.edit == id) {
             link.range = start..start + text.len();
             link.text = text;
@@ -224,7 +233,7 @@ impl Editor {
             edit.mark_saved(edit.content_id());
         }
         if close {
-            self.edited_parts.forget(id);
+            self.derived.parts.forget(id);
             self.show(source);
             self.windows[self.selected].selections = SelectionSet::new(start + at);
             self.kill_buffer(id);
@@ -236,7 +245,7 @@ impl Editor {
     pub(super) fn drop_part(&mut self, of: Of) -> Result<(), PartError> {
         let id = self.current().0.buffer();
         let source = self.part_source(id, of).ok_or(PartError::NotLinked)?;
-        self.edited_parts.forget(id);
+        self.derived.parts.forget(id);
         self.show(source);
         self.kill_buffer(id);
         Ok(())

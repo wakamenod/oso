@@ -96,7 +96,10 @@ impl Buffer {
     /// help, so that its rows are no lines anyone counts (ADR 0097): not what the person types in
     /// a buffer of oso's, nor a file's own lines, beside their commits or from an emergency copy.
     pub(crate) fn written_by_oso(&self) -> bool {
-        self.internal && !self.takes_typing && !matches!(self.mode, Mode::GitBlame | Mode::CopyView)
+        self.internal
+            && !self.takes_typing
+            && !self.is_table_list()
+            && !matches!(self.mode, Mode::GitBlame | Mode::CopyView)
     }
 
     /// Makes `edits` on clones, whatever [`Buffer::read_only`] says. `None` if all

@@ -207,3 +207,58 @@ fn a_field_s_value_is_edited_in_a_buffer_of_its_own() {
     let none = Err("Not a field's buffer".to_owned());
     assert_eq!(run(&mut editor, "csv-field-exit", Args::NONE).0, none);
 }
+
+/// Runs `csv-filter` with `words` as its answer.
+fn filter(editor: &mut Editor, words: &str) -> Result<(), String> {
+    let registry = registry();
+    let invocation = Invocation {
+        answer: Some(words),
+        ..Invocation::default()
+    };
+    let mut ctx = Ctx::invoked(editor, invocation);
+    let id = registry.lookup("csv-filter").unwrap();
+    let ran = registry.execute(id, &mut ctx, Args::NONE);
+    ran.map_err(|e| match e {
+        ExecuteError::Failed { error, .. } => error.message().to_owned(),
+        other => panic!("{other}"),
+    })
+}
+
+/// Makes the lists that were asked for, as the host does.
+fn list(editor: &mut Editor) {
+    for (list, ask) in editor.take_list_asks() {
+        if let Some(ask) = ask {
+            editor.rows_listed(list, ask.run(&|| false));
+        }
+    }
+}
+
+#[test]
+fn rows_are_sorted_and_filtered_in_a_list_that_leads_back() {
+    let mut editor = editor("n,m\n3,x\n1,y\n2,x\n");
+    assert_eq!(run(&mut editor, "csv-mode", Args::NONE).0, Ok(()));
+    let table = editor.window().buffer();
+    assert_eq!(run(&mut editor, "csv-sort", Args::NONE).0, Ok(()));
+    list(&mut editor);
+    let text = |editor: &Editor| editor.current().1.text().to_string();
+    assert_eq!(text(&editor), "n,m\n1,y\n2,x\n3,x\n");
+    let there = "A list is read as its table is: say so there, and then g here";
+    assert_eq!(choose(&mut editor, "tab"), Err(there.to_owned()));
+    let toggled = run(&mut editor, "csv-toggle-header", Args::NONE).0;
+    assert_eq!(toggled, Err(there.to_owned()));
+    assert_eq!(filter(&mut editor, "m=x"), Ok(()));
+    list(&mut editor);
+    assert_eq!(text(&editor), "n,m\n2,x\n3,x\n");
+    assert_eq!(run(&mut editor, "csv-list-again", Args::NONE).0, Ok(()));
+    // C-g stops what is at work, and the list stays as it is.
+    assert_eq!(run(&mut editor, "keyboard-quit", Args::NONE).0, Ok(()));
+    assert!(editor.take_list_asks().last().unwrap().1.is_none());
+    assert_eq!(run(&mut editor, "csv-list-visit", Args::NONE).0, Ok(()));
+    assert_eq!(editor.window().buffer(), table);
+    let said = Err("Not in a list of a table's rows".to_owned());
+    assert_eq!(run(&mut editor, "csv-list-again", Args::NONE).0, said);
+    assert_eq!(
+        filter(&mut editor, " "),
+        Err("No words to look for".to_owned())
+    );
+}

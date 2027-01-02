@@ -11,7 +11,7 @@ pub(super) fn is_number(field: &[u8], separator: u8) -> bool {
 }
 
 /// Whether `field` is a number whose groups of three are parted by `group` and its fraction by `point`.
-fn is_amount(field: &[u8], group: u8, point: u8) -> bool {
+pub(super) fn is_amount(field: &[u8], group: u8, point: u8) -> bool {
     let text = field.trim_ascii();
     let text = text.strip_suffix(b"%").unwrap_or(text);
     let text = match text {
