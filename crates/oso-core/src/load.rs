@@ -55,6 +55,18 @@ pub struct LoadSnapshot {
 }
 
 impl LoadSnapshot {
+    /// As of a whole text that is none of a file's, such as a list of a table's rows (ADR 0384). O(n).
+    pub(crate) fn of_text(text: Rope, tab_width: TabWidth, info: FileInfo) -> Self {
+        Self {
+            display: DisplayMap::new(&text, tab_width),
+            text,
+            info,
+            progress: Progress::default(),
+            done: true,
+            conflicts: Vec::new(),
+        }
+    }
+
     /// The text loaded so far.
     pub fn text(&self) -> &Rope {
         &self.text

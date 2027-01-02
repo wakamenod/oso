@@ -135,3 +135,38 @@ fn a_field_edited_in_its_own_buffer_is_saved_with_its_quotes() {
     let saved = "name,note\ntea,\"hot, not\n\"\"sweet\"\"\"\nmilk,\"a \"\"b\"\"\"\n";
     wait_for_file(&file, saved.as_bytes());
 }
+
+/// `C-c ^` lists the rows by a column with the file's line numbers, `/` leaves some out, and `RET` goes to the
+/// row in the file, which keeps its order.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn rows_are_sorted_and_filtered_in_a_list_that_leads_back() {
+    let scratch = Scratch::new("csv-list");
+    let text = "shop,sales\nKobe,300\nNara,45\nOsaka,1200\n";
+    let file = scratch.write("sales.csv", text.as_bytes());
+    let mut app = App::start(Some(&file), scratch.path());
+    app.wait_until_ready();
+    let rows = |state: &Value, rows: &[&str]| {
+        let text = &state["text"]["rows"];
+        text[0] == "shop,sales" && (rows.iter().enumerate()).all(|(at, row)| text[at + 1] == **row)
+    };
+    app.send_keys("C-n TAB C-c ^");
+    let state = app.wait_for("the rows by their sales", |state| {
+        rows(state, &["Nara,45", "Kobe,300", "Osaka,1200"])
+    });
+    let modeline = |state: &Value| state["modeline"].as_str().unwrap_or_default().to_owned();
+    assert!(modeline(&state).contains("*Table: sales.csv*"));
+    assert!(modeline(&state).contains("sales ↑ · 3 rows"));
+    app.send_keys("s");
+    app.wait_for("the other way round", |state| {
+        rows(state, &["Osaka,1200", "Kobe,300", "Nara,45"])
+    });
+    app.send_keys("/ ! k o b e RET");
+    modeline_has(&mut app, "two of them", "sales ↓ · !kobe · 2 of 3 rows");
+    app.send_keys("M-< C-n RET");
+    let state = app.wait_for("the file", |state| {
+        rows(state, &["Kobe,300", "Nara,45", "Osaka,1200"])
+    });
+    assert!(modeline(&state).contains("4:"), "{}", modeline(&state));
+    assert_eq!(std::fs::read(&file).unwrap(), text.as_bytes());
+}

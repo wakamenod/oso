@@ -113,6 +113,8 @@ const COMMANDS: &[Group] = &[
             ("ocaml-find-alternate-file", "interface or code"),
             ("csv-copy-column", "copy column"),
             ("csv-edit-field", "edit value"),
+            ("csv-sort", "sort rows"),
+            ("csv-filter", "rows with…"),
             ("csv-toggle-table", "table or text"),
             ("markdown-code-block-exit", "done editing"),
             ("csv-field-exit", "done editing"),

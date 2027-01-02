@@ -1,5 +1,5 @@
 //! The commands that say how the text of a CSV buffer is read in columns, move from field to field and
-//! copy a column (ADR 0384).
+//! copy a column, and list its rows in another order or some of them (ADR 0384).
 //!
 //! Must not depend on: winit, the GPU or `bindings`; a command sees only the host-owned state and
 //! does not know its keys.
@@ -9,7 +9,7 @@ use std::sync::Arc;
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
 use oso_core::complete::Candidate;
 use oso_core::csv::Separator;
-use oso_core::editor::{Editor, FieldError, NoColumn};
+use oso_core::editor::{Editor, FieldError, ListFailed, NoColumn};
 
 /// The list `csv-set-separator` completes over, which the host gives the editor once.
 pub const SEPARATORS_LIST: &str = "csv-separators";
@@ -19,6 +19,9 @@ const NONE: &str = "none";
 
 /// What a command says in a buffer that is not in CSV mode.
 const NOT_CSV: &str = "This buffer is not in CSV mode";
+
+/// What a command says in a list of a table's rows, which is read as its table is.
+const LISTED: &str = "A list is read as its table is: say so there, and then g here";
 
 /// What a command says where no separator is known.
 const NO_COLUMNS: &str = "This buffer is read in no columns";
@@ -125,6 +128,41 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
+        name: "csv-sort",
+        doc: "List the rows of the current CSV buffer by the column at point, from the lowest value up, in a read-only buffer of its own.\n\nThe file keeps its order. In the list, `*Table: NAME*`, it sorts by the column at point, by the same column again the other way round, and a third time not at all; rows that are equal keep the order of the columns sorted by before, two of them at most. A column of numbers goes by amount; any other as text, with the numbers in it by amount, so that `file2` comes before `file10`. Empty fields go last. It reads files of at most 64 MiB and sorts at most 4 million rows.",
+        args: ArgSpec::None,
+        reach: Reach::Look,
+        run: sort,
+        state: None,
+    },
+    Command {
+        name: "csv-filter",
+        doc: "List the rows of the current CSV buffer that have some words, in a read-only buffer of its own.\n\nAll the words must be in a row, in any order and any column, and `!word` leaves out the rows that have it. Small letters find capitals too. `COLUMN:word` looks in one column, by its name or as `#3` by its number, and `COLUMN=word` for the whole of its value; `COLUMN>100`, `>=`, `<` and `<=` go by amount. Quotes keep words with blanks together. In a list it leaves out more of its rows, and with no words all are back.",
+        args: ArgSpec::Text {
+            prompt: "Rows with: ",
+            history: "csv-filter",
+        },
+        reach: Reach::Look,
+        run: filter,
+        state: None,
+    },
+    Command {
+        name: "csv-list-visit",
+        doc: "In a list of a table's rows, go to the row at point in its table.\n\nIt finds the row after edits to the table too, but not once the row itself changed.",
+        args: ArgSpec::None,
+        reach: Reach::Look,
+        run: visit_row,
+        state: None,
+    },
+    Command {
+        name: "csv-list-again",
+        doc: "In a list of a table's rows, read the table as it is now, and list its rows in the same order and by the same words.",
+        args: ArgSpec::None,
+        reach: Reach::Look,
+        run: list_again,
+        state: None,
+    },
+    Command {
         name: "csv-copy-column",
         doc: "Copy the values of the column at point to the kill ring and the clipboard, a line each.\n\nThey come without the quotes around them, and the column's name is left out where the first row names the columns. A row that does not reach the column gives none. It reads files of at most 4 MiB.",
         args: ArgSpec::None,
@@ -140,6 +178,9 @@ fn set_separator(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     if separator.is_none() && name != NONE {
         return Err(CommandError::new("No such separator"));
     }
+    if ctx.editor.current().1.is_table_list() {
+        return Err(CommandError::new(LISTED));
+    }
     let said = format!("Separator: {name}");
     let id = ctx.editor.window().buffer();
     let buffer = ctx.editor.buffer_mut(id);
@@ -152,6 +193,9 @@ fn set_separator(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 }
 
 fn toggle_header(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    if ctx.editor.current().1.is_table_list() {
+        return Err(CommandError::new(LISTED));
+    }
     let id = ctx.editor.window().buffer();
     let Some(header) = (ctx.editor.buffer_mut(id)).and_then(|buffer| {
         let header = !buffer.names_columns()?;
@@ -266,6 +310,33 @@ fn field_abort(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 fn ran(
     ctx: &mut Ctx<'_>,
     work: impl FnOnce(&mut Editor) -> Result<(), FieldError>,
+) -> Result<(), CommandError> {
+    work(ctx.editor).map_err(|error| CommandError::new(error.to_string()))?;
+    ctx.request_redraw();
+    Ok(())
+}
+
+fn sort(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    listed(ctx, Editor::sort_rows)
+}
+
+fn filter(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    let words = ctx.answer().unwrap_or_default().to_owned();
+    listed(ctx, |editor| editor.filter_rows(&words))
+}
+
+fn visit_row(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    listed(ctx, Editor::visit_row)
+}
+
+fn list_again(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    listed(ctx, Editor::list_rows_again)
+}
+
+/// Runs `work`, and redraws once it did something.
+fn listed(
+    ctx: &mut Ctx<'_>,
+    work: impl FnOnce(&mut Editor) -> Result<(), ListFailed>,
 ) -> Result<(), CommandError> {
     work(ctx.editor).map_err(|error| CommandError::new(error.to_string()))?;
     ctx.request_redraw();

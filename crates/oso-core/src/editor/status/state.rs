@@ -13,6 +13,9 @@ use crate::csv::Separator;
 use crate::decode::{FileInfo, LineEnding};
 use crate::window::Window;
 
+/// The most cells of what a table's list is sorted by and has the words of.
+const LIST_CELLS: usize = 80;
+
 /// Where the mode and the encoding are in a status's state, for a header that draws them apart
 /// (ADR 0300): empty ranges where it has none.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -55,7 +58,9 @@ fn push_position(out: &mut String, window: &Window, buffer: &Buffer) {
     if !review {
         let cursor = window.selections.primary().cursor;
         let point = buffer.display().buffer_point(cursor);
-        let _ = write!(out, "{}:{}", point.row + 1, point.column);
+        // A table's list says the line of its file, as the gutter does.
+        let line = buffer.line_number(point.row).unwrap_or(point.row + 1);
+        let _ = write!(out, "{line}:{}", point.column);
     }
     if cursors > 1 {
         let gap = if review { "" } else { " " };
@@ -170,11 +175,20 @@ pub(super) fn push_state(
         }
         return None;
     }
+    push_encoding_or_note(out, at, buffer);
+    None
+}
+
+/// Writes the encoding of `buffer` into `out`, and where it is into `at`; of a list of a table's rows, which is no
+/// file's text, what it is a list of (ADR 0384).
+fn push_encoding_or_note(out: &mut String, at: &mut StateAt, buffer: &Buffer) {
     out.push_str(GAP);
+    if buffer.is_table_list() {
+        return push_cut(out, buffer.mode_note(), LIST_CELLS);
+    }
     let start = out.len();
     push_encoding(out, buffer.file_info(), !buffer.invalid_bytes().is_empty());
     at.encoding = start..out.len();
-    None
 }
 
 /// Writes the size of `window`'s primary region into `out`, `3L 70c`, with a gap before it: the

@@ -90,6 +90,7 @@ pub(crate) use sliced::{Budget, FOLLOW_WORK, PIECE, SPLICE_WORK};
 use splice::normalized;
 pub(crate) use starts::Waits;
 pub use starts::{Acted, Runs, Start, Starts};
+pub(crate) use table::ListRows;
 pub use table::{Column, MOST_CELLS, Unmeasured, measure};
 
 /// Identifies a buffer in its [`Editor`](crate::editor::Editor).

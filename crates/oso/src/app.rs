@@ -233,6 +233,7 @@ pub struct App {
     /// The threads that list directories for a prompt that reads a path (ADR 0087), and for
     /// the directory editor (ADR 0134).
     lister: crate::lister::Lister,
+    table_lister: tables::Lister,
     /// The directory editor's listings (ADR 0134).
     dired: dired::Listings,
     /// The thread that finds each file's project (ADR 0114).
@@ -442,6 +443,7 @@ impl App {
             remembered_theme,
             fonts: fonts::Fonts::named(),
             lister,
+            table_lister: tables::Lister::default(),
             dired: dired::Listings::default(),
             projects,
             walker,

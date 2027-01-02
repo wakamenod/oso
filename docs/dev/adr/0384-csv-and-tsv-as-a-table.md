@@ -243,3 +243,35 @@ neither for now (Q3).
 - **Line breaks are never turned into others.** Typing puts in the value's first, or the file's for a value with none, so a `\r\n` in a file of `\n` stays, and the other way round.
 - **Back in the table** the cursor is at its place in the value. A field that is cut is open if what was written changed it, as typing in it opens it, or if it was open before.
 - **Refused:** a field whose quote is never closed, as no one can say where it ends; one over 1 MiB, or with bytes that are no text; a text read in no columns; and several cursors.
+
+### Step 7
+
+- **A table has one list,** `*Table: NAME*`: read-only, in CSV mode, drawn as the table is, and with its columns' widths. `C-c ^` `csv-sort` sorts by the column at the cursor and `C-c /` `csv-filter` asks for words; in the list
+  `s` and `/` do. `RET` `csv-list-visit` goes to the row in the table, `g` `csv-list-again` reads the table anew, `o` opens a field that is cut, and `q` leaves. All are `Look`: none changes a file.
+- **The author, 2027-01-02:** the list opens in the table's place; `↑` or `↓` stands at the name of the column and in the header, on the screen alone; the line numbers are the file's; and the keys. The header's line is the
+  file's too. `M-g g` counts the list's own lines.
+- **Sorting** goes up, down, and then back to the file's order. Rows that are equal keep the order of the two columns sorted by before. Empty fields go last both ways.
+  - **Numbers by amount,** with all their digits, where more than half of a column's values are numbers and none is a code with a zero in front, as `007`. A percent is read as its number, and a decimal comma where a semicolon
+    parts the fields. What is no number goes after them as text.
+  - **Else as text,** each run of digits by amount (`file2`, `file10`), capitals as small letters, katakana as hiragana and full-width letters as half-width ones. Kanji go by their code, as no text says how a name is read.
+- **Words** are all to be there, in any order and column; `!word` is not to be. `COLUMN:word` asks one column, `COLUMN=word` for the whole value, and `COLUMN>10`, `>=`, `<` and `<=` its amount. In the list, words join those
+  before, and none bring all rows back.
+- **From the text as it was read.** The list keeps that text, whose memory it shares with the table, and each list is made from it, so `s` and `/` go by the same rows. An edit, or a reload from disk, while the work goes on does not stop it or reach it. The header says once the table changed, and nothing moves until `g`.
+- **Back to a row** goes through the edits made since, and only where the row is the same bytes. After a reload from disk, or 65,536 edits, no row leads back until `g`.
+- **Off the UI thread,** on `oso-tables`, one at a time (`app/tables/lister.rs`). A new order, `C-g` and a killed list stop the work, which looks at whether to go on at most 40 ms apart in rows of common length. What the list
+  showed stays until the new rows are there; a first one that fails or is stopped goes again.
+- **Limits:** 64 MiB, as for the colours, and 4 million rows to sort, counted once the words are taken, so that a filter brings a larger file under it. Measured with a release build, the whole process's most memory, 97 MiB of it
+  there before for the file:
+
+  | Text | By | Time | Most memory |
+  |---|---|---|---|
+  | 4 million rows, 44 MiB | a number | 0.43 s | 470 MiB |
+  | 4 million rows, 44 MiB | Japanese text | 0.85 s | 598 MiB |
+  | 1.6 million rows, 64 MiB | Japanese text | 0.48 s | 563 MiB |
+  | 11.4 million rows, 64 MiB | words alone | 0.38 s | 311 MiB |
+  | one field of 64 MiB | it | 0.42 s | 692 MiB |
+
+  Most of it goes again. What stays is the list's text, its display and 8 bytes a row.
+- **Secrets and agents:** a buffer that may hold secrets is read in no columns, so it has no list. A list takes what keeps its table from agents. Its name says nothing of the text; the columns' names and the words are in the
+  header alone.
+- **A restart** leaves a list behind, as it does search results, and shows the table.

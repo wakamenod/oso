@@ -32,7 +32,8 @@ pub(in crate::editor) fn kept_as_users(buffer: &Buffer) -> bool {
         Mode::Device,
         Mode::Previews,
     ];
-    listings::is_listing(buffer)
+    buffer.is_table_list()
+        || listings::is_listing(buffer)
         || git::is_git_status(buffer)
         || git::is_git_log(buffer)
         || git::is_git_graph(buffer)

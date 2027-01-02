@@ -709,6 +709,32 @@ hidden. In a field that is not cut, `RET` breaks the line as elsewhere, and `C-j
 `C-c '` opens the value of the field at the cursor in a buffer of its own, such as `*Field: sales.csv note (3)*`, without the quotes around it. There `RET` breaks a line and a comma is a comma. `C-c '` writes the
 value back and returns to the table, `C-x C-s` writes it back and stays, and `C-c C-k` drops it. oso puts the quotes that the value needs around it. Save the table's file to have it on disk.
 
+`C-c ^` lists the rows sorted by the column at the cursor, and `C-c /` asks for words and lists the rows that have them. The list is a read-only buffer, `*Table: sales.csv*`, in the table's place. The file keeps its order. An arrow
+at the column's name shows the way the rows go, and the line numbers at the left are the file's. In the list:
+
+| Key | Does |
+|---|---|
+| `s` | Sorts by the column at the cursor; again, the other way round; a third time, as the file has them |
+| `/` | Leaves out more rows; with no words, all are back |
+| `RET` | Goes to this row in the table |
+| `o` | Opens a long field |
+| `g` | Reads the table again, once it changed |
+| `q` | Goes back to where you were in the table |
+
+Sort by one column and then by another, and rows that are equal in the second keep the order of the first. Numbers go by amount, `file2` comes before `file10`, and empty fields come last. Kanji go by their code, not by their reading.
+
+| Words | Rows that |
+|---|---|
+| `tea green` | have both, in any column |
+| `!tea` | do not have it |
+| `"green tea"` | have it with the blank |
+| `shop:kobe` | have it in the column `shop` |
+| `shop=Kobe` | have just that there |
+| `sales>10000` | have a larger amount there (`<`, `>=` and `<=` too) |
+| `#3>10000` | the same, for the third column |
+
+It lists files of up to 64 MiB and sorts up to 4 million rows; past that, filter first. `C-g` stops it.
+
 Where tabs part the fields, `M-i` types one, as in a new row of a TSV. A `"` at a field's start brings the one that closes it, and typed again there steps over it.
 
 ## Language servers
@@ -2218,7 +2244,8 @@ file that may hold secrets. Its keys are under `C-c ^`:
 A keep acts on the conflict each cursor is in, and one undo takes it back. The echo area says
 what was kept and how many conflicts are left; after the last, the mode turns off and says to
 save and stage the file, which `s` does in the status. oso never runs git for it.
-`M-x smerge-mode` turns the mode off, or on in any buffer.
+`M-x smerge-mode` turns the mode off, or on in any buffer. In a CSV or TSV file these keys go before the one that sorts,
+`C-c ^`, until no conflict is left; `M-x csv-sort` sorts all the same.
 
 ## What an agent in oso can do
 

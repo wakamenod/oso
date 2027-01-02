@@ -13,13 +13,18 @@
 //!   table shown again measure it afresh.
 
 mod cuts;
+mod list;
 
 use std::ops::Range;
 
 use self::cuts::{Cut, cut_between, cut_on};
+use self::list::List;
+pub(crate) use self::list::ListRows;
 use super::Buffer;
 use crate::csv::{Cell, Form, GUESS_BYTES, Place, Separator, is_number};
-use crate::display_map::{Clusters, DisplaySnapshot, MAX_HINT_BYTES, Pad, TabPoint, TabWidth};
+use crate::display_map::{
+    Arrow, Clusters, DisplaySnapshot, MAX_HINT_BYTES, Pad, TabPoint, TabWidth,
+};
 use crate::rope::Rope;
 use crate::selection::OffsetEdit;
 use crate::syntax::MAX_CSV_BYTES;
@@ -86,6 +91,18 @@ pub(super) struct Table {
     lines: Vec<Range<usize>>,
     revision: u64,
     layout: Vec<Laid>,
+    /// A list of another table's rows, whichever way it is read.
+    list: Option<List>,
+}
+
+impl Table {
+    /// As one that was not measured.
+    fn anew(&mut self) -> Self {
+        Self {
+            list: self.list.take(),
+            ..Self::default()
+        }
+    }
 }
 
 /// Where a column ends, and whether its fields are at the right.
@@ -105,6 +122,8 @@ struct Sized {
     lines: bool,
     /// What is hidden of it, a line each.
     cuts: Vec<Cut>,
+    /// What follows it, in both counts.
+    arrow: Option<Arrow>,
 }
 
 impl Buffer {
@@ -115,7 +134,8 @@ impl Buffer {
 
     /// Whether it could show as one.
     pub fn can_show_table(&self) -> bool {
-        !self.wraps && !self.is_internal() && self.columns().is_some()
+        let shown = !self.is_internal() || self.is_table_list();
+        !self.wraps && shown && self.columns().is_some()
     }
 
     /// The line of the row that names the columns of a table: the first that is no blank line, past one that
@@ -130,12 +150,16 @@ impl Buffer {
     pub fn show_as_table(&mut self, table: bool) {
         self.table = Table {
             as_written: !table,
-            ..Table::default()
+            ..self.table.anew()
         };
     }
 
     /// Forgets what was measured, for a text that was read anew.
+    /// A list's stay, as its rows are its table's.
     pub(super) fn forget_columns(&mut self) {
+        if self.is_table_list() {
+            return self.table.lines.clear();
+        }
         self.show_as_table(!self.table.as_written);
     }
 
@@ -172,7 +196,7 @@ impl Buffer {
         if self.table.form != Some(form) {
             self.table = Table {
                 form: Some(form),
-                ..Table::default()
+                ..self.table.anew()
             };
         }
     }
@@ -269,9 +293,10 @@ impl Buffer {
         form: Form,
         lines: &[Range<usize>],
     ) -> Vec<Vec<Sized>> {
-        let rows: Vec<Vec<Sized>> = (lines.iter())
+        let mut rows: Vec<Vec<Sized>> = (lines.iter())
             .map(|lines| self.sized(display, form, (self.cells_on(lines), lines)))
             .collect();
+        self.put_arrow(&mut rows);
         // The row that names the columns: the first that is no blank line. Once all was measured a value
         // turns no column.
         let names = (form.header && !self.table.measured)
@@ -356,6 +381,7 @@ impl Buffer {
                     last,
                     lines,
                     cuts,
+                    arrow: None,
                 }
             })
             .collect()
@@ -405,15 +431,18 @@ impl Buffer {
                         cells: blanks,
                         separator: false,
                         hides: 0,
+                        arrow: None,
                     });
                 }
                 pads.extend(cuts.iter().map(|cut| cut.pad()));
-                if parted {
+                if parted || sized.arrow.is_some() {
+                    let arrow = sized.arrow.map_or(0, |_| Arrow::CELLS);
                     pads.push(Pad {
                         offset: cell.range.end,
-                        cells: if before { 0 } else { blanks },
-                        separator: true,
+                        cells: arrow + if before || !parted { 0 } else { blanks },
+                        separator: parted,
                         hides: 0,
+                        arrow: sized.arrow,
                     });
                 }
                 column = end + 1;

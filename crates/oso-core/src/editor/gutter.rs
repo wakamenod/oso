@@ -146,6 +146,13 @@ fn review_numbers(
     }
 }
 
+/// Writes a line's `number`, if it has one, at the right of `columns` cells but the last.
+fn write_number(text: &mut String, number: Option<usize>, columns: usize) {
+    if let Some(number) = number {
+        let _ = write!(text, "{number:>0$} ", columns - 1);
+    }
+}
+
 impl Editor {
     /// The gutter's columns for `window` as it is: the sign column's, then the line numbers'
     /// (ADR 0138).
@@ -186,7 +193,7 @@ impl Editor {
         if shown.drawn_as_terminal() || shown.is_page() || shown.is_viewed() {
             return self.gutter_columns(window);
         }
-        let numbers = columns_for(shown.text().line_count());
+        let numbers = columns_for(shown.most_line_number());
         self.sign_columns(window) + self.number_columns(window).max(numbers)
     }
 
@@ -222,7 +229,7 @@ impl Editor {
             {
                 return 0;
             }
-            columns_for(self.shown(window).text().line_count())
+            columns_for(shown.most_line_number())
         };
         match window.gutter_floor() {
             Some((id, floor)) if id == window.buffer() => own.max(floor),
@@ -382,7 +389,7 @@ impl Editor {
                 }
                 (Some(_), _) => {}
                 _ if row.starts_line() && numbers > 0 => {
-                    let _ = write!(gutter.text, "{:>1$} ", line + 1, numbers - 1);
+                    write_number(&mut gutter.text, buffer.line_number(line), numbers);
                 }
                 _ => {}
             }

@@ -62,6 +62,11 @@ impl Buffer {
         Some(Cells::new(chunks.flat_map(str::bytes), from, separator))
     }
 
+    /// Where the first row of `text` may start: after a line that names the separator.
+    pub(crate) fn first_row_of(text: &Rope) -> usize {
+        first_row_of(text)
+    }
+
     /// Where the first row may start: after a line that names the separator.
     pub(super) fn first_row(&self) -> usize {
         first_row_of(&self.text)
@@ -165,11 +170,16 @@ impl Buffer {
 
     /// Where the field that holds a cursor at `offset` is, its end in it.
     pub(crate) fn field_at(&self, offset: usize) -> Option<Range<usize>> {
+        Some(self.cell_at(offset)?.range)
+    }
+
+    /// The field that holds a cursor at `offset`, its end in it.
+    pub(crate) fn cell_at(&self, offset: usize) -> Option<Cell> {
         let mut reading = Reading {
             row: 0,
             left: MOST_OF_FIELD,
         };
-        Some(self.around(offset, &mut reading)?.1?.range)
+        self.around(offset, &mut reading)?.1
     }
 
     /// The column of the field at `offset`, for the header: none outside a field, in a first row too long
@@ -201,6 +211,20 @@ impl Buffer {
             number: here.column + 1,
             of,
         })
+    }
+
+    /// What the first row calls `column`, from 0, if it names the columns and has one that is not empty.
+    pub(crate) fn column_name(&self, column: usize) -> Option<String> {
+        let header = self.columns()?.header;
+        let mut cells = self
+            .cells(self.first_row(), GUESS_BYTES)?
+            .filter(|_| header);
+        let first = cells.next()?;
+        let row = first.row;
+        let name = (std::iter::once(first).chain(cells))
+            .take_while(|cell| cell.row == row)
+            .find(|cell| cell.column == column)?;
+        Some(self.name_at(name.range)).filter(|name| !name.is_empty())
     }
 
     /// The name in the field at `range` of the first row, in one line and with nothing that draws as no

@@ -24,24 +24,26 @@ impl Editor {
     pub(super) fn marks_follow(&mut self, buffer: BufferId, steps: &[Vec<OffsetEdit>]) {
         self.answers_follow(buffer, steps);
         self.global_marks.follow(buffer, steps);
-        self.edited_parts.follow(buffer, steps);
+        self.derived.parts.follow(buffer, steps);
         self.registers_follow(buffer, steps);
         self.dictation_spans_follow(buffer, steps);
         self.brought_closers.follow(buffer, steps);
         self.chosen.follow(buffer, steps);
         self.open_fields_follow(buffer, steps);
+        self.lists_follow(buffer, Some(steps));
     }
 
     /// `buffer` was read again, its offsets moved through `map`: servers' answers move or go,
     /// and dictation's spans, whose text is no longer known, go.
     pub(super) fn marks_reloaded(&mut self, buffer: BufferId, mut map: impl FnMut(usize) -> usize) {
         self.global_marks.map(buffer, &mut map);
-        self.edited_parts.map(buffer, &mut map);
+        self.derived.parts.map(buffer, &mut map);
         self.registers_reloaded(buffer, &mut map);
         self.answers_reloaded(buffer, map);
         self.forget_dictation_spans(buffer);
         self.brought_closers.forget(buffer);
         self.chosen.forget(buffer);
+        self.lists_follow(buffer, None);
     }
 
     /// The places marked in `buffer` follow what a sliced undo's step did since `before`, as
@@ -71,11 +73,13 @@ impl Editor {
             edits.sort_unstable_by_key(|edit| edit.start);
             Some(edits)
         });
+        self.lists_follow(buffer, batch.as_ref().map(std::slice::from_ref));
         if let Some(edits) = &batch {
             self.answers_follow(buffer, std::slice::from_ref(edits));
             self.global_marks
                 .follow(buffer, std::slice::from_ref(edits));
-            self.edited_parts
+            self.derived
+                .parts
                 .follow(buffer, std::slice::from_ref(edits));
             self.registers_follow(buffer, std::slice::from_ref(edits));
         } else {

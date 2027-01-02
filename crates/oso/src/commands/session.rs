@@ -43,11 +43,12 @@ const NAMED: usize = 3;
 /// The most characters of a command a question names.
 const MAX_NAMED_COMMAND: usize = 60;
 
-/// `C-g` with nothing else to quit: drops a run asked for before its file's project was known (ADR 0361), else a
-/// `session-resume` that waits for a host (ADR 0341), else stops an `M-!` that runs (ADR 0261). Whether it did any.
+/// `C-g` with nothing else to quit: drops a run asked for before its file's project was known (ADR 0361), or stops the
+/// sorting or filtering of the list of a table's rows it is in (ADR 0384), else a `session-resume` that waits for a
+/// host (ADR 0341), else an `M-!` that runs (ADR 0261). Whether it did any.
 fn stops_a_command(ctx: &mut Ctx<'_>) -> bool {
     let output = (ctx.editor).shell_output_named(super::shell_command::OUTPUT_NAME);
-    if ctx.editor.drop_early() {
+    if ctx.editor.drop_early() || ctx.editor.stop_listing() {
         ctx.editor.echo("Quit");
     } else if ctx.editor.resume_asks() {
         ctx.editor.set_resume_asks(false);

@@ -65,6 +65,8 @@ pub enum UserEvent {
     ConflictScan(conflicts::Done),
     /// The columns of a CSV buffer were measured (ADR 0384).
     TableMeasured(tables::Measured),
+    /// The rows of a table's list, or why there are none (ADR 0384, step 7).
+    TableListed(tables::Answer),
     /// jejeje's thread looked for `je` or carried out a command's request (ADR 0191).
     Jejeje(jejeje::Done),
     /// Flutter's threads did something (ADR 0343).

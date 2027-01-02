@@ -30,7 +30,7 @@ pub(super) struct Modes {
     /// and those of a PDF's outline (step 5d) and of its occur list (step 6c).
     pdf: [Keymap; 3],
     /// CSV mode's own keys, above the global ones in a CSV buffer (ADR 0384).
-    csv: [Keymap; 2],
+    csv: [Keymap; 3],
     /// OCaml's own key, above the global ones in an OCaml buffer (ADR 0378).
     ocaml: Keymap,
     /// Org's own keys, above the global ones in an Org buffer, and `*Tangle*`'s (ADR 0228).
@@ -225,13 +225,13 @@ impl Modes {
         clippy::too_many_lines,
         reason = "one line for each keymap, so that none is left out"
     )]
-    pub(super) fn all(&self) -> [&Keymap; 69] {
+    pub(super) fn all(&self) -> [&Keymap; 70] {
         let Self {
             copy: [list, copy],
             markdown: [markdown, code_block],
             image: [image, image_text],
             pdf: [pdf, pdf_outline, pdf_occur],
-            csv: [csv, csv_field],
+            csv: [csv, csv_field, csv_list],
             ocaml,
             org: [org, tangle],
             worktrees: [brief, worktrees],
@@ -296,6 +296,7 @@ impl Modes {
             pdf_occur,
             csv,
             csv_field,
+            csv_list,
             ocaml,
             org,
             tangle,
@@ -470,7 +471,8 @@ impl Modes {
             Mode::ReviewFiles => Some(&self.review_files),
             Mode::ReviewCommits => Some(&self.review_commits),
             Mode::Markdown => Some(&self.markdown[0]),
-            Mode::Csv => Some(&self.csv[0]),
+            // A list of a table's rows takes letters as commands (ADR 0384).
+            Mode::Csv => Some(&self.csv[2 * usize::from(buffer.is_table_list())]),
             Mode::Ocaml => Some(&self.ocaml),
             Mode::Org => Some(&self.org[0]),
             Mode::Tangle => Some(&self.org[1]),
