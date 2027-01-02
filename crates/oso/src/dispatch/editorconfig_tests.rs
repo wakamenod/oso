@@ -350,3 +350,29 @@ fn set_indentations_prompt_shows_what_is_in_force_and_what_auto_gives() {
     // Another command's prompt has none of it.
     assert!(prompt_rows(&editor, "describe-indentation").is_none());
 }
+
+#[test]
+fn set_indentations_prompt_lists_nothing_that_is_refused() {
+    use crate::commands::prompt_rows;
+
+    let listed = |editor: &Editor| -> Vec<String> {
+        let rows = prompt_rows(editor, "set-indentation").unwrap();
+        rows.iter().map(|row| row.text().to_owned()).collect()
+    };
+    let (mut dispatcher, mut editor, id) = visiting("|x\n", 8);
+    assert!(editor.set_buffer_mode(id, Mode::Yaml));
+    assert_eq!(listed(&editor), ["auto", "2", "4", "8"]);
+    assert_eq!(
+        set_indentation(&mut dispatcher, &mut editor, "tab"),
+        "Files of this mode are indented with spaces"
+    );
+    assert!(editor.set_buffer_mode(id, Mode::Dune));
+    assert_eq!(listed(&editor), ["auto"]);
+    for typed in ["tab", "2"] {
+        assert_eq!(
+            set_indentation(&mut dispatcher, &mut editor, typed),
+            "dune files are indented by one column"
+        );
+    }
+    assert!(set_indentation(&mut dispatcher, &mut editor, "auto").starts_with("Indented by "));
+}

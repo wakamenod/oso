@@ -75,13 +75,13 @@ impl Editor {
             .ok_or(IndentNotSet::Internal)?;
         let width = buffer.tab_width().get();
         let set = match given {
+            IndentByHand::Unset => None,
             _ if buffer.mode() == Mode::Dune => return Err(IndentNotSet::OneWidth),
             IndentByHand::Tabs if buffer.mode().spaces_only() => return Err(IndentNotSet::NoTabs),
             IndentByHand::Spaces(size) => {
                 Some(Settings::new(size, Style::Spaces, width).ok_or(IndentNotSet::Size)?)
             }
             IndentByHand::Tabs => Settings::new(width, Style::Tabs, width),
-            IndentByHand::Unset => None,
         };
         if let Some(buffer) = self.buffer_mut(id) {
             buffer.set_indent_by_hand(set);
