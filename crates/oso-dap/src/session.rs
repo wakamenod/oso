@@ -59,12 +59,14 @@ pub struct Found {
     /// The names of variables it takes from oso's environment, beyond the process module's allowlist.
     pub inherit: Vec<String>,
     /// Variables it gets with these values.
-    pub set: Vec<(&'static str, &'static str)>,
+    pub set: Vec<(&'static str, OsString)>,
     pub speaks: Speaks,
     pub launch: Launch,
     /// Starts the program itself, halted, in place of the adapter, which then attaches to it. It is asked once the
     /// adapter runs, on the session's thread, and may wait there.
     pub starts: Option<Starts>,
+    /// Done on the session's thread once the adapter says that the program runs, as to remove what only its start needed.
+    pub begun: Option<Box<dyn FnOnce() + Send>>,
     /// Done on the session's thread once none of its processes is left, as to remove what was made for it.
     pub after: Option<Box<dyn FnOnce() + Send>>,
 }

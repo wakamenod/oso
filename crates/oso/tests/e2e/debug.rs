@@ -27,6 +27,8 @@ mod kept;
 mod line_values;
 mod lists;
 mod python;
+#[cfg(unix)]
+mod python_terminal;
 mod python_tools;
 mod settings;
 #[cfg(target_os = "macos")]
@@ -303,6 +305,23 @@ fn beside(app: &mut App) -> String {
 /// Whether the other window shows the programs' output.
 fn shows_output(app: &mut App) -> bool {
     beside(app) == "*debug output: proj-debug*"
+}
+
+/// Waits until no program is being debugged, by the header. What is said of the end withholds the header until the next key.
+#[track_caller]
+fn session_is_over(app: &mut App) {
+    let started = Instant::now();
+    loop {
+        app.send_keys("C-g");
+        let state = app.state();
+        if (state["modeline"].as_str())
+            .is_some_and(|line| !line.contains("debug 0:") && !line.contains("debug: "))
+        {
+            return;
+        }
+        assert!(started.elapsed() < Duration::from_secs(20), "it goes on");
+        std::thread::sleep(Duration::from_millis(100));
+    }
 }
 
 /// Waits until the other window shows the buffer `name`.

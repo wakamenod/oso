@@ -66,6 +66,7 @@ fn found(dir: &Path, program: &str, args: &[&str]) -> Found {
         speaks: Speaks::Streams,
         launch: Launch::lldb(&dir.join("prog"), &["a b".into()], dir).unwrap(),
         starts: None,
+        begun: None,
         after: None,
     }
 }
@@ -168,6 +169,39 @@ impl Drop for Seen {
     fn drop(&mut self) {
         let _ = fs::remove_dir_all(&self.dir);
     }
+}
+
+#[test]
+fn what_only_the_start_needed_goes_once_the_program_runs() {
+    let script = json!([
+        {"on": "configurationDone", "do": [
+            {"reply": null},
+            {"event": "stopped", "body": {"reason": "breakpoint", "threadId": 5}}
+        ]},
+        {"on": "next", "do": [
+            {"reply": null},
+            {"event": "process", "body": {"systemProcessId": 1}},
+            {"event": "process", "body": {"systemProcessId": 1}},
+            {"event": "stopped", "body": {"reason": "step", "threadId": 5}}
+        ]}
+    ]);
+    let (begun, began) = mpsc::channel();
+    let mut seen = gated("begun", &script, Waits::default(), |dir| {
+        Box::new(move || {
+            Ok(Found {
+                begun: Some(Box::new(move || begun.send(()).unwrap())),
+                ..found(&dir, fake(), &["script.json"])
+            })
+        })
+    });
+    assert_eq!(seen.stands().number, 1);
+    assert!(began.try_recv().is_err(), "before the adapter said so");
+    seen.session.order(1, Order::Next { thread: 5 });
+    seen.until(
+        "the step",
+        |seen| matches!(&seen.state, State::Standing(stand) if stand.number == 2),
+    );
+    assert_eq!(began.iter().count(), 1);
 }
 
 #[test]

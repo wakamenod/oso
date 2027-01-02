@@ -62,7 +62,7 @@ impl Talk {
                     self.sent.push((seq, command, body["arguments"].clone()));
                 }
                 Do::Tell(news) => self.news.push(news),
-                Do::Look => {}
+                Do::Begun | Do::Look => {}
                 Do::Close => self.closed = true,
             }
         }

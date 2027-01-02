@@ -42,6 +42,7 @@ mod place;
 mod program;
 mod programs;
 mod python;
+mod python_terminal;
 mod rust;
 mod script;
 mod sessions;

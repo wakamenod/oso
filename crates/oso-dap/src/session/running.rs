@@ -34,6 +34,9 @@ pub(super) struct Running {
 /// What holds the number of a program that the caller started, if it did.
 type Held = Option<Box<dyn Send>>;
 
+/// What is done once the program runs.
+type Begun = Option<Box<dyn FnOnce() + Send>>;
+
 /// When the adapter's processes were last looked for, and whether another look waits.
 #[derive(Default)]
 struct Looks {
@@ -47,7 +50,7 @@ fn spawn(found: &Found, argument: Option<OsString>) -> io::Result<Child> {
     let args: Vec<OsString> = found.args.iter().cloned().chain(argument).collect();
     let inherit: Vec<&str> = found.inherit.iter().map(String::as_str).collect();
     let set: Vec<(&str, &OsStr)> = (found.set.iter())
-        .map(|(name, value)| (*name, OsStr::new(value)))
+        .map(|(name, value)| (*name, value.as_os_str()))
         .collect();
     process::spawn(&Spawn {
         executable: &found.adapter,
@@ -103,7 +106,7 @@ impl Running {
                 for event in early {
                     Self::take(&mut course, &pipes, event);
                 }
-                self.follow(&mut course, &pipes, held);
+                self.follow(&mut course, &pipes, held, found.begun);
                 let line = pipes.close();
                 self.processes.end(self.waits.end);
                 if let Some(line) = line {
@@ -220,11 +223,11 @@ impl Running {
 
     /// Follows the course until it closes. `held` holds the number of a program that the adapter is to attach to, and is let
     /// go of as soon as it has answered.
-    fn follow(&self, course: &mut Course, pipes: &Pipes, mut held: Held) {
+    fn follow(&self, course: &mut Course, pipes: &Pipes, mut held: Held, mut begun: Begun) {
         let mut look_at = Instant::now() + ALIVE_INTERVAL;
         let mut looks = Looks::default();
         loop {
-            if self.carry_out(course, pipes, &mut looks) {
+            if self.carry_out(course, pipes, &mut looks, &mut begun) {
                 return;
             }
             if course.has_answered_start() {
@@ -257,7 +260,13 @@ impl Running {
     }
 
     /// Does what the course says; whether it says to close.
-    fn carry_out(&self, course: &mut Course, pipes: &Pipes, looks: &mut Looks) -> bool {
+    fn carry_out(
+        &self,
+        course: &mut Course,
+        pipes: &Pipes,
+        looks: &mut Looks,
+        begun: &mut Begun,
+    ) -> bool {
         let mut news = Vec::new();
         let mut close = false;
         for one in course.take() {
@@ -281,6 +290,11 @@ impl Running {
                         self.look(looks);
                     } else {
                         looks.owed = true;
+                    }
+                }
+                Do::Begun => {
+                    if let Some(begun) = begun.take() {
+                        begun();
                     }
                 }
                 Do::Close => close = true,

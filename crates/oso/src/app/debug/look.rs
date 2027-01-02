@@ -26,6 +26,7 @@ use super::made::Sources;
 use super::place::{self, Place};
 use super::program::{self, Named, Program};
 use super::python::{PythonRun, Target};
+use super::python_terminal::{self, InTerminal};
 use super::rust::{self, Formatters};
 use super::script;
 use super::settings;
@@ -35,6 +36,9 @@ use super::tool;
 use crate::app::runs::TestsOf;
 use crate::git::TrustedRoot;
 use crate::loader::watch::state_of;
+
+mod beside;
+use beside::{Beside, beside};
 
 /// The variables of oso's environment that `lldb-dap` gets beyond the process module's.
 const VARIABLES: [&str; 1] = ["DEVELOPER_DIR"];
@@ -274,8 +278,9 @@ pub(super) enum By {
     },
     /// Go's, with the place that the program was built in.
     Delve(Place),
-    /// Python's, with what was typed, the roots that the person trusted then, and the Python if a tool said it.
-    Debugpy(PythonRun, Vec<PathBuf>, Option<PathBuf>),
+    /// Python's, with what was typed, the roots that the person trusted then, the Python if a tool said it, and the terminal
+    /// that its program is to have, if it is.
+    Debugpy(PythonRun, Vec<PathBuf>, Option<PathBuf>, Option<InTerminal>),
 }
 
 /// What a program is written in, as far as oso does something else for it.
@@ -301,7 +306,8 @@ impl By {
     pub(super) fn terminal(&self) -> Option<BufferId> {
         match self {
             Self::Lldb { terminal, .. } => terminal.as_ref().map(|(terminal, _)| *terminal),
-            Self::Delve(_) | Self::Debugpy(..) => None,
+            Self::Debugpy(.., terminal) => terminal.as_ref().map(|terminal| terminal.buffer),
+            Self::Delve(_) => None,
         }
     }
 
@@ -328,7 +334,7 @@ struct Start {
     launch: Launch,
     args: Vec<OsString>,
     inherit: Vec<String>,
-    set: Vec<(&'static str, &'static str)>,
+    set: Vec<(&'static str, OsString)>,
     speaks: Speaks,
 }
 
@@ -357,7 +363,8 @@ pub(super) fn gate(
             let why = || format!("{} was written since it was looked at", named.program);
             same.then_some(()).ok_or_else(why)
         };
-        let start = match &by {
+        let mut runs_by = None;
+        let mut start = match &by {
             By::Lldb { rust, is_rust, .. } => {
                 let program = program::look(&root, &named.program)?;
                 as_it_was(&program)?;
@@ -382,24 +389,28 @@ pub(super) fn gate(
                     speaks: Speaks::Calls(DELVE),
                 }
             }
-            By::Debugpy(run, trusted, said) => {
+            By::Debugpy(run, trusted, said, _) => {
                 let python = python(&root, trusted, said.as_deref())?;
                 let program = look_at_python_s(&root, run, &python)?;
                 as_it_was(&program)?;
                 let start = by_debugpy(&program, run, (&python, &runs_in), &chosen)?;
+                runs_by = Some(python.path().to_owned());
                 match said {
                     Some(python) => in_environment(start, python, &root),
                     None => start,
                 }
             }
         };
+        let Beside {
+            place,
+            starts,
+            script,
+        } = beside(by, &mut start, runs_by, &state)?;
         // Last, as near to the start as can be.
         trust.check()?;
-        let (after, starts) = match by {
-            By::Delve(place) => (Some(place), None),
-            By::Lldb { terminal, .. } => (None, terminal.map(|(_, starts)| starts)),
-            By::Debugpy(..) => (None, None),
-        };
+        script
+            .as_deref()
+            .map_or(Ok(()), python_terminal::unchanged)?;
         Ok(Found {
             adapter,
             args: start.args,
@@ -410,7 +421,10 @@ pub(super) fn gate(
             speaks: start.speaks,
             launch: start.launch,
             starts,
-            after: after.map(|place| -> Box<dyn FnOnce() + Send> { Box::new(|| place.remove()) }),
+            begun: script.map(|script| -> Box<dyn FnOnce() + Send> {
+                Box::new(move || python_terminal::read_by_now(&script))
+            }),
+            after: place.map(|place| -> Box<dyn FnOnce() + Send> { Box::new(|| place.remove()) }),
         })
     })
 }
@@ -453,7 +467,7 @@ fn by_lldb(
         let enums = rust::enums(state)?;
         launch = (launch.with_rust(&rust.etc, &enums))
             .map_err(|_| "The debugger cannot be told the formatters' path".to_owned())?;
-        set.push(NO_FILES);
+        set.push((NO_FILES.0, NO_FILES.1.into()));
     }
     Ok(Start {
         launch,
@@ -475,7 +489,7 @@ fn with_objc_items(mut start: Start, state: &Path) -> Start {
     match launch {
         Ok(launch) => {
             start.launch = launch;
-            start.set.push(NO_FILES);
+            start.set.push((NO_FILES.0, NO_FILES.1.into()));
         }
         Err(why) => log::warn!("the formatter for Objective-C's lists is not used: {why}"),
     }
@@ -499,7 +513,7 @@ fn by_debugpy(
         launch: launch.map_err(no_name)?,
         args: Vec::new(),
         inherit: chosen.inherited(|name| std::env::var_os(name)),
-        set: DEBUGPY.into(),
+        set: DEBUGPY.map(|(name, value)| (name, value.into())).into(),
         speaks: Speaks::Streams,
     })
 }

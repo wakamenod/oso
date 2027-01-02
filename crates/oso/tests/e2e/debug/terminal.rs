@@ -313,6 +313,34 @@ fn a_build_for_the_debugger_leaves_the_code_its_window() {
     assert_eq!(state["buffer"]["name"], "main.txt");
 }
 
+/// What it said stands in the terminal, so the debugger's output does not open by itself.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_program_in_a_terminal_that_ends_with_a_code_opens_no_output() {
+    let flow = Flow::new("debug-terminal-code");
+    programs(&flow, json!({"reply": null}));
+    let mut rules: Vec<Value> = serde_json::from_str(&flow.read("script.json")).unwrap();
+    rules.retain(|rule| rule["on"] != "pause");
+    rules.push(json!({"on": "pause", "do": [
+        {"reply": null}, {"event": "exited", "body": {"exitCode": 3}}, {"event": "terminated"}
+    ]}));
+    script(&flow, json!(rules));
+    let mut app = flow.start();
+    starts_by(&mut app, "C-c b D", "Debug in a terminal in");
+    goes(&flow, 1);
+    app.wait_for("the program's question", |state| {
+        rows(state).iter().any(|row| row == "name?")
+    });
+    let adapter = flow.adapter();
+    app.send_keys("C-c b z");
+    is_gone(adapter);
+    session_is_over(&mut app);
+    assert_eq!(beside(&mut app), "*debug terminal: proj-debug*");
+    assert_eq!(app.state()["buffer"]["name"], "main.txt");
+    app.send_keys("C-c b o");
+    assert_eq!(app.state()["buffer"]["name"], "main.txt");
+}
+
 /// The size that oso's terminal draws at, as `stty size` says one.
 fn drawn_at(state: &Value) -> String {
     let terminal = (state["terminals"].as_array().into_iter().flatten())

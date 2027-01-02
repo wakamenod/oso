@@ -37,7 +37,6 @@ pub(super) struct Slave {
     /// terminal does not end before it has.
     pub(super) fd: OwnedFd,
     /// Its path, which the child opens again on Linux to make it its controlling terminal.
-    #[cfg(target_os = "linux")]
     pub(super) name: std::ffi::CString,
     /// A close-on-exec copy of the master, which alone tells another process the slave's
     /// session on Linux: there `TIOCGSID` on a slave fails unless it is the caller's own
@@ -115,7 +114,6 @@ pub(super) fn open(size: Size) -> io::Result<(Master, Slave)> {
     master.resize(size)?;
     let slave = Slave {
         fd: slave,
-        #[cfg(target_os = "linux")]
         name,
         #[cfg(target_os = "linux")]
         master: master.try_clone_fd()?,
@@ -223,6 +221,12 @@ fn session_of(master: &impl AsRawFd) -> io::Result<libc::pid_t> {
         Err(io::Error::last_os_error())
     } else {
         Ok(session)
+    }
+}
+
+impl Slave {
+    pub(super) fn path(&self) -> std::path::PathBuf {
+        OsStr::from_bytes(self.name.to_bytes()).into()
     }
 }
 

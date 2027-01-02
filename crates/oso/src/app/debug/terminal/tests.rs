@@ -19,10 +19,24 @@ fn a_program_of_lldb_s_can_run_in_a_terminal_and_no_test() {
         ("cargo test --lib -- adds", "Tests"),
         ("go run ./cmd/shop", "Go"),
         ("go test ./cmd/shop", "Go"),
-        ("python main.py", "Python"),
-        ("uv run main.py", "Python"),
     ] {
         assert!(of(line).unwrap_err().starts_with(why), "{line}");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_python_program_can_on_every_unix_and_no_test() {
+    for line in [
+        "python main.py --port 0",
+        "cd tools && python -m shop",
+        "uv run main.py",
+        "poetry run python main.py",
+    ] {
+        assert_eq!(of(line), Ok(()), "{line}");
+    }
+    for line in ["python -m pytest", "python -m unittest", "uv run pytest"] {
+        assert!(of(line).unwrap_err().starts_with("Tests"), "{line}");
     }
 }
 
