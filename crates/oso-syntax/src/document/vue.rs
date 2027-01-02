@@ -19,6 +19,7 @@ use super::expressions::{self, Expression};
 use super::highlight::{MIN_PIECE, Piece};
 use super::nested::{NestedText, included};
 use super::parts::{Found, MOST_TREES, Trees, between, clip, filled, meeting};
+use super::template::InScripts;
 use super::{Document, Parsed, Spent, Stopwatch};
 use crate::language::Language;
 use crate::paint::{Capture, paint};
@@ -81,11 +82,13 @@ impl Document {
         let Some(mut trees) = self.parts.take() else {
             return (piece, Piece::Limit);
         };
-        let (piece, mut code) = in_piece(&self.text, &trees, piece);
-        // Many of them cost their colours, not the document's.
-        if self.spent.total() > self.limits.2 / 2 {
-            code.clear();
-        }
+        let (piece, code, graphql) = match self.code_in(queries, &trees, piece.clone(), deadline) {
+            Ok(found) => found,
+            Err(outcome) => {
+                self.parts = Some(trees);
+                return (piece, outcome);
+            }
+        };
         let language = expressions::language(trees.languages());
         let kind = Kind::Highlights(language);
         if !code.is_empty() && !queries.tried(kind) {
@@ -93,7 +96,14 @@ impl Document {
             self.parts = Some(trees);
             return (piece, Piece::Compiled);
         }
-        let found = self.paint_parts(queries, &mut trees, &piece, deadline);
+        let mut found = self.paint_parts(queries, &mut trees, &piece, deadline);
+        let scripts = graphql.blocks.clone();
+        if let Ok((painted, _)) = &mut found
+            && let Some(outcome) =
+                self.paint_in_scripts(queries, graphql, &piece, deadline, painted)
+        {
+            found = Err(outcome);
+        }
         let mut captures = Vec::new();
         let stopped = code.iter().find_map(|code| {
             self.read_expression(queries, (code, language), 0, deadline, &mut captures)
@@ -128,6 +138,9 @@ impl Document {
                     let runs = paint(&self.text, piece.clone(), captures);
                     clip(runs, piece.start, tags, &mut painted);
                 }
+                // From its tag on, as it may be code no longer.
+                blocks.extend(scripts);
+                blocks.sort_unstable_by_key(|block| block.start);
                 defuns.sort_by(|a, b| {
                     (a.range.start, b.range.end).cmp(&(b.range.start, a.range.end))
                 });
@@ -137,6 +150,24 @@ impl Document {
         };
         self.parts = Some(trees);
         (piece, outcome)
+    }
+
+    /// `piece` with the whole of what other grammars read inside the parts it meets: the expressions of the template, and the
+    /// GraphQL in the scripts.
+    fn code_in(
+        &mut self,
+        queries: &mut Queries,
+        trees: &Trees,
+        piece: Range<usize>,
+        deadline: Instant,
+    ) -> Result<(Range<usize>, Vec<Expression>, InScripts), Piece> {
+        let (piece, code) = in_piece(&self.text, trees, piece);
+        // Many of them cost their colours, not the document's.
+        if self.spent.total() > self.limits.2 / 2 {
+            return Ok((piece, Vec::new(), InScripts::default()));
+        }
+        let (piece, graphql) = self.in_scripts(queries, trees, piece, deadline)?;
+        Ok((piece, code, graphql))
     }
 
     /// Adds the captures of the component in `ranges`, a fence's or a block's, as

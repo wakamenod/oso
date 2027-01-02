@@ -11,16 +11,24 @@
 //!   the definitions.
 //! - The text is no string then: what GraphQL leaves plain is plain. The backquotes stay a string's.
 //! - One longer than a fence may be stays a string throughout.
+//! - In a Vue component's scripts they are found in the scripts' trees and painted over what those give ([`in_scripts`],
+//!   ADR 0367), as its parts are painted beside each other.
 //! - Children are walked with a `TreeCursor`, never by recursion.
 
 use std::ops::Range;
+use std::time::Instant;
 
 use oso_core::rope::Rope;
 use oso_core::sum_tree::Bias;
 use tree_sitter::Node;
 
-use super::nested::{Found, included};
+use super::Document;
+use super::highlight::Piece;
+use super::nested::{Found, NestedText, included, widen};
+use super::parts::{Painted, Trees, between, clip, filled, meeting};
 use crate::language::Language;
+use crate::paint::paint;
+use crate::queries::{Host, Kind, Queries};
 
 /// The longest text highlighted so, in bytes: a fence's limit.
 const MAX_BYTES: usize = super::fence::MAX_FENCE_BYTES;
@@ -79,6 +87,91 @@ pub(super) fn found<'tree>(text: &Rope, node: Node<'tree>) -> Found<'tree> {
     ranges.extend(included(text, from..end.max(from)));
     // From its tag on, so that an edit there, maybe lines above, has the whole painted again.
     Found::Within((ranges, Language::Graphql), kept, tag..whole.end)
+}
+
+/// The template strings in GraphQL of a component's scripts that a piece meets, in order: what is read of each, and the
+/// whole it is painted with.
+#[derive(Default)]
+pub(super) struct InScripts {
+    texts: Vec<NestedText>,
+    pub(super) blocks: Vec<Range<usize>>,
+}
+
+impl Document {
+    /// Those of the scripts in `trees` that `piece` meets, and `piece` with the whole of each.
+    pub(super) fn in_scripts(
+        &mut self,
+        queries: &mut Queries,
+        trees: &Trees,
+        piece: Range<usize>,
+        deadline: Instant,
+    ) -> Result<(Range<usize>, InScripts), Piece> {
+        let mut found = Vec::new();
+        for language in [Language::JavaScript, Language::TypeScript, Language::Tsx] {
+            let scripts = trees.ranges(language);
+            let (Some(tree), Some(host)) = (trees.tree(language), Host::of(language)) else {
+                continue;
+            };
+            if meeting(scripts, &piece).is_empty() || !may_be_in(&self.text, &piece) {
+                continue;
+            }
+            let kind = Kind::Injections(host);
+            if !queries.tried(kind) {
+                queries.prepare(kind);
+                return Err(Piece::Compiled);
+            }
+            let at = (host, piece.clone(), &mut self.slow);
+            let nested = match widen(&self.text, queries, tree, at, deadline) {
+                Ok((_, nested)) => nested,
+                // Past the match limit: they stay strings.
+                Err(Piece::Limit) => continue,
+                Err(outcome) => return Err(outcome),
+            };
+            // The scripts in a language are one tree, and an unclosed string goes on into the next one.
+            let uncut = |block: &Range<usize>| {
+                let next = scripts.partition_point(|script| script.end < block.end);
+                (scripts.get(next)).is_some_and(|script| script.start <= block.start)
+            };
+            found.extend(
+                (nested.blocks.into_iter().zip(nested.code)).filter(|(block, _)| uncut(block)),
+            );
+        }
+        found.sort_unstable_by_key(|(block, _)| block.start);
+        let start = found.first().map_or(piece.start, |(block, _)| block.start);
+        let end = found.last().map_or(piece.end, |(block, _)| block.end);
+        let (blocks, texts) = found.into_iter().unzip();
+        let whole = piece.start.min(start)..piece.end.max(end);
+        Ok((whole, InScripts { texts, blocks }))
+    }
+
+    /// Paints `found`, which `piece` holds whole, in place of the string's colours that `painted` has there.
+    pub(super) fn paint_in_scripts(
+        &mut self,
+        queries: &Queries,
+        found: InScripts,
+        piece: &Range<usize>,
+        deadline: Instant,
+        painted: &mut Painted,
+    ) -> Option<Piece> {
+        if found.texts.is_empty() {
+            return None;
+        }
+        let ranges: Vec<_> = (found.texts.iter().flat_map(|(ranges, _)| ranges))
+            .map(|range| range.start_byte..range.end_byte)
+            .collect();
+        let mut captures = Vec::new();
+        let texts = (found.texts, &[][..]);
+        let at = (piece.clone(), 0);
+        let outcome = self.highlight_nested(queries, texts, at, deadline, &mut captures);
+        if outcome.is_some() {
+            return outcome;
+        }
+        let scripts = filled(piece, std::mem::take(painted));
+        clip(scripts, piece.start, &between(&ranges, piece), painted);
+        let runs = paint(&self.text, piece.clone(), captures);
+        clip(runs, piece.start, &ranges, painted);
+        None
+    }
 }
 
 #[cfg(test)]

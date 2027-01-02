@@ -323,7 +323,7 @@ pub(super) fn found(document: &Document) -> Found {
 
 /// What an edit puts in: whole pieces, so that many texts hold no error; what opens or closes
 /// something of several lines, whose colours change past the edited line; and halves of tags.
-const PIECES: [&str; 38] = [
+const PIECES: [&str; 42] = [
     "\n<style lang=\"scss\">\n$w: 1; // x\n</style>\n",
     "\n<style lang=\"scss\">\n",
     "//",
@@ -362,6 +362,10 @@ const PIECES: [&str; 38] = [
     "@",
     "'",
     "<i v-for=\"(x, y) in\n 9\"/>",
+    "gql`",
+    "gql",
+    "/* GraphQL */ `",
+    "${",
 ];
 
 /// A part's tree is told of each edit: without it the parser takes a text of the same length for the
@@ -381,7 +385,7 @@ fn a_part_follows_an_edit_some_lines_above() {
 
 /// A component of several lines a part, and a tag too, in which most of `PIECES` leave no error
 /// somewhere.
-const EDITED: &str = "<script\n  n\n  o=\"p\"\n>\nlet a = 1\nlet b = /* c */ `d\n`\nfunction e() {\n  return 2\n}\n</script>\n\n\
+const EDITED: &str = "<script\n  n\n  o=\"p\"\n>\nlet a = 1\nlet b = /* c */ `d\n`\nconst q = gql`\n  query r { s }\n  ${t} # u\n`\nfunction e() {\n  return 2\n}\n</script>\n\n\
      <template>\n  <p>\n    f {{ g\n    < h }}\n  </p>\n  <b\n :a=\"[1,\n 'c']\"\n d=\"e\n 2\"/>\n  <!-- i -->\n  j\n</template>\n\n\
      <style>\n.k { color: red }\n/* l */\n.m { margin: 0 }\n</style>\n\
      <style lang=\"scss\">\n$s: 1;\n.t {\n  u: $s; // v\n  &:w { x: #{$s} }\n}\n/* y\n z */\n@mixin a { b: c }\n</style>\n";
