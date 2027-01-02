@@ -47,6 +47,9 @@ pub(super) struct Slave {
     /// controlling terminal.
     #[cfg(target_os = "linux")]
     master: OwnedFd,
+    /// Whether the child that gets it is left halted before its first instruction.
+    #[cfg(target_os = "macos")]
+    pub(super) halts: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -125,6 +128,8 @@ pub(super) fn open(size: Size) -> io::Result<(Master, Slave)> {
         name,
         #[cfg(target_os = "linux")]
         master: master.try_clone_fd()?,
+        #[cfg(target_os = "macos")]
+        halts: false,
     };
     Ok((master, slave))
 }

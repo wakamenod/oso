@@ -205,14 +205,20 @@ impl App {
         }
     }
 
-    /// At a stop that the person looks at: opens the window if this start has not.
+    /// At a stop that the person looks at: opens the window if this start has not. Beside a terminal it does not open by itself,
+    /// but for the debugger's own, which stands where the window would.
     pub(super) fn offer_calls(&mut self, root: &Path) {
+        let terminal = (self.debugger.live.iter())
+            .find(|live| live.root() == root)
+            .and_then(|live| live.terminal);
+        let in_its_place =
+            terminal.is_some_and(|terminal| !showing(&self.editor, terminal).is_empty());
         let Some(calls) = self.calls_of(root) else {
             return;
         };
         if !std::mem::replace(&mut calls.offered, true) {
             let buffer = calls.buffer;
-            if open(&mut self.editor, buffer, false) {
+            if open(&mut self.editor, buffer, in_its_place) {
                 self.choose_row(root);
             }
         }

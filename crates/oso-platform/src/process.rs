@@ -56,6 +56,7 @@ mod children;
 #[cfg(unix)]
 mod end;
 mod executable;
+mod handles;
 mod opener;
 #[cfg(unix)]
 mod parent;
@@ -88,6 +89,7 @@ pub use child::Child;
 #[cfg(unix)]
 pub use end::end_now;
 pub use executable::Executable;
+pub use handles::handles_size_change;
 pub use opener::{
     External, judge_external, open_external, open_file_in_viewer, open_in_brave, open_link,
     open_link_unlogged, open_loopback_link,

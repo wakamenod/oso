@@ -168,7 +168,17 @@ impl Buffer {
     }
 
     pub(crate) fn set_agent_reads(&mut self, reads: bool) {
-        self.agent_reads = reads;
+        self.agent_reads = reads && !self.never_for_agents;
+    }
+
+    /// Whether no agent ever reads it, whatever the person allows: its rows can hold what a program under the
+    /// debugger has (ADR 0371).
+    pub fn is_never_for_agents(&self) -> bool {
+        self.never_for_agents
+    }
+
+    pub(crate) fn keep_from_agents(&mut self) {
+        (self.never_for_agents, self.agent_reads) = (true, false);
     }
 
     /// Whether its terminal hosts an agent session, as the host said: session mode's keys

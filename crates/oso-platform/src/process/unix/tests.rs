@@ -484,6 +484,35 @@ fn a_look_at_an_ended_child_leaves_it_to_be_waited_for() {
 }
 
 #[test]
+fn a_child_that_is_only_stopped_has_not_exited_and_one_that_goes_on_and_ends_has() {
+    let sh = sh();
+    let args = ["-c".into(), "read line; exit 3".into()];
+    let mut start = request(&sh, &args);
+    start.stdin = Source::Piped;
+    let mut child = spawn(&start).unwrap();
+    let number = child.id().cast_signed();
+    let signal = |signal| {
+        // SAFETY: `kill` with these numbers signals this test's own child alone, which is not reaped.
+        assert_eq!(unsafe { libc::kill(number, signal) }, 0);
+    };
+    signal(libc::SIGSTOP);
+    // The look leaves the word of the stop there (`WNOWAIT`), which macOS then gives to who asks for an end.
+    // SAFETY: `siginfo_t` is plain data, for which all zero is a valid value.
+    let mut info: libc::siginfo_t = unsafe { std::mem::zeroed() };
+    let (id, look) = (child.id(), libc::WSTOPPED | libc::WNOWAIT);
+    // SAFETY: `waitid` writes into `info`, which lives across the call, and reads only the numbers given.
+    let looked = unsafe { libc::waitid(libc::P_PID, id, &raw mut info, look) };
+    assert_eq!(looked, 0);
+    assert_eq!(info.si_code, libc::CLD_STOPPED);
+    assert!(!child.exited().unwrap(), "it is stopped");
+    signal(libc::SIGCONT);
+    assert!(!child.exited().unwrap(), "it runs");
+    drop(child.stdin.take());
+    assert!(eventually(|| child.exited().unwrap()), "it ended");
+    assert_eq!(child.wait().unwrap().code(), Some(3));
+}
+
+#[test]
 fn a_running_child_has_not_exited_and_its_group_is_reached_until_it_is_reaped() {
     let sh = sh();
     let args = ["-c".into(), "sleep 60 & echo $!; wait".into()];

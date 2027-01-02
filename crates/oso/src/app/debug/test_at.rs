@@ -15,6 +15,7 @@ use std::sync::Arc;
 
 use oso_core::buffer::BufferId;
 use oso_core::complete::Candidate;
+use oso_core::editor::DebugPlace;
 use oso_core::editor::TestsAsked;
 
 use crate::app::App;
@@ -40,7 +41,7 @@ impl App {
         agreed: bool,
     ) {
         if agreed {
-            return self.debug_line(buffer, &test.line.clone(), Some(test));
+            return self.debug_line(buffer, (&test.line.clone(), DebugPlace::Output), Some(test));
         }
         // The person went on: a prompt now would take keys meant for something else.
         if self.editor.window().buffer() != buffer || self.editor.prompt().is_some() {
@@ -57,7 +58,9 @@ impl App {
     /// Debugs again the test that was debugged last in the project at `root`, for `buffer`.
     pub(in crate::app) fn debug_last_test(&mut self, buffer: BufferId, root: &Path) {
         match self.debugger.last_tests.get(root).cloned() {
-            Some(test) => self.debug_line(buffer, &test.line.clone(), Some(test)),
+            Some(test) => {
+                self.debug_line(buffer, (&test.line.clone(), DebugPlace::Output), Some(test))
+            }
             None => (self.editor)
                 .echo("No test is at the cursor or above it, and none was debugged here yet"),
         }

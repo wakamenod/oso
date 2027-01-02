@@ -78,6 +78,7 @@ pub(super) const DEBUG: BuiltInMenu = BuiltInMenu {
             "Program",
             &[
                 exit("d", "debug", "start\u{2026}"),
+                exit("D", "debug-in-terminal", "in terminal\u{2026}"),
                 exit("t", "debug-test-at-point", "test here"),
                 exit("k", "debug-quit", "quit"),
                 exit("o", "debug-show-output", "output"),

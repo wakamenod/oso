@@ -20,7 +20,7 @@ use super::course::{Course, Do};
 use super::ending::Processes;
 use super::outbox::Outbox;
 use super::pipes::{self, Aside, Pipes};
-use super::{Event, Found, Gate, Over, Speaks, State, Waits};
+use super::{Event, Found, Gate, Halted, Over, Speaks, State, Waits};
 
 pub(super) struct Running {
     pub(super) number: usize,
@@ -30,6 +30,9 @@ pub(super) struct Running {
     pub(super) outbox: Arc<Outbox>,
     pub(super) processes: Processes,
 }
+
+/// What holds the number of a program that the caller started, if it did.
+type Held = Option<Box<dyn Send>>;
 
 /// When the adapter's processes were last looked for, and whether another look waits.
 #[derive(Default)]
@@ -92,14 +95,15 @@ impl Running {
         };
         let after = found.after.take();
         let mut aside = None;
-        let begun = self.begin(&found, &mut aside, &mut early);
+        let begun = (self.begin(&found, &mut aside, &mut early))
+            .and_then(|pipes| self.start_halted(pipes, &mut found));
         let over = match begun {
-            Ok(Some(pipes)) => {
+            Ok(Some((pipes, held))) => {
                 let mut course = Course::new(found.launch, self.waits, Instant::now());
                 for event in early {
                     Self::take(&mut course, &pipes, event);
                 }
-                self.follow(&mut course, &pipes);
+                self.follow(&mut course, &pipes, held);
                 let line = pipes.close();
                 self.processes.end(self.waits.end);
                 if let Some(line) = line {
@@ -124,6 +128,26 @@ impl Running {
         }
         self.outbox
             .ended(&State::Ended(over), last_lines(aside.as_ref()));
+    }
+
+    /// Starts the program halted, if that is not the adapter's to do, and has the adapter attach to it. Gives beside the
+    /// pipes what holds the program's number.
+    fn start_halted(
+        &self,
+        pipes: Option<Pipes>,
+        found: &mut Found,
+    ) -> Result<Option<(Pipes, Held)>, String> {
+        let Some((pipes, starts)) = pipes.map(|pipes| (pipes, found.starts.take())) else {
+            return Ok(None);
+        };
+        let Some(starts) = starts else {
+            return Ok(Some((pipes, None)));
+        };
+        let command = (found.launch.command()).ok_or("oso cannot start this program itself")?;
+        let Halted { number, held } = starts(command)?;
+        self.processes.add(number);
+        found.launch = found.launch.clone().attached(number);
+        Ok(Some((pipes, Some(held))))
     }
 
     /// Ends before anything was started.
@@ -194,13 +218,17 @@ impl Running {
         }
     }
 
-    /// Follows the course until it closes.
-    fn follow(&self, course: &mut Course, pipes: &Pipes) {
+    /// Follows the course until it closes. `held` holds the number of a program that the adapter is to attach to, and is let
+    /// go of as soon as it has answered.
+    fn follow(&self, course: &mut Course, pipes: &Pipes, mut held: Held) {
         let mut look_at = Instant::now() + ALIVE_INTERVAL;
         let mut looks = Looks::default();
         loop {
             if self.carry_out(course, pipes, &mut looks) {
                 return;
+            }
+            if course.has_answered_start() {
+                drop(held.take());
             }
             let until = course.due().map_or(look_at, |due| due.min(look_at));
             let wait = until.saturating_duration_since(Instant::now());

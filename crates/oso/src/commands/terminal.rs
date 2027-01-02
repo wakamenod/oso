@@ -139,6 +139,11 @@ fn set_agent_reads(ctx: &mut Ctx<'_>, reads: bool) -> Result<(), CommandError> {
     in_terminal(ctx)?;
     let (window, buffer) = ctx.editor.current();
     let (id, was) = (window.buffer(), buffer.agent_reads());
+    if reads && buffer.is_never_for_agents() {
+        return Err(CommandError::new(
+            "Agents never read the terminal of a program under the debugger",
+        ));
+    }
     if was != reads {
         ctx.editor.set_agent_reads(id, reads);
         ctx.request_redraw();

@@ -29,6 +29,10 @@ mod lists;
 mod python;
 mod python_tools;
 mod settings;
+#[cfg(target_os = "macos")]
+mod terminal;
+#[cfg(not(target_os = "macos"))]
+mod terminal_elsewhere;
 
 const SOURCE: &[u8] = b"int main(void) {\n  int a = 1;\n  a += 1;\n  a += 2;\n  return a;\n}\n";
 

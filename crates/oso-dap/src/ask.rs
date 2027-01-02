@@ -16,7 +16,7 @@
 //! - Nothing else here changes the program or is a command for the debugger, but for the settings that
 //!   [`Launch::lldb`] makes and the formatters that [`Launch::with_rust`] and [`Launch::with_objc_items`] load. A caller adds no other.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use serde_json::{Value, json};
@@ -337,6 +337,59 @@ impl Launch {
         }
         Ok(self)
     }
+
+    /// The program of this start, for a caller that starts it itself, halted. `None` if the adapter of this start is not known to
+    /// attach to one: only LLDB's is.
+    pub(crate) fn command(&self) -> Option<Command> {
+        let words = |of: &Value| -> Option<Vec<String>> {
+            let words = of.as_array()?.iter();
+            words.map(|word| word.as_str().map(str::to_owned)).collect()
+        };
+        (self.1 == By::Lldb).then_some(())?;
+        let env = self.0.get("env").map_or(Some(Vec::new()), words)?;
+        Some(Command {
+            program: self.0["program"].as_str()?.into(),
+            args: words(&self.0["args"])?,
+            cwd: self.0["cwd"].as_str()?.into(),
+            env: (env.iter())
+                .filter_map(|one| one.split_once('='))
+                .map(|(name, value)| (name.to_owned(), value.to_owned()))
+                .collect(),
+        })
+    }
+
+    /// The same start, for the program that runs already as the process `number`: the adapter attaches to it, and is told
+    /// nothing of its arguments, its directory or its variables.
+    pub(crate) fn attached(mut self, number: u32) -> Self {
+        if let Some(said) = self.0.as_object_mut() {
+            for no_more in ["args", "cwd", "env"] {
+                said.remove(no_more);
+            }
+            said.insert("pid".into(), json!(number));
+        }
+        self
+    }
+}
+
+/// A program for a caller that starts it itself, halted before its first instruction.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Command {
+    pub program: PathBuf,
+    pub args: Vec<String>,
+    pub cwd: PathBuf,
+    /// The variables that it gets beside those that the caller gives any program.
+    pub env: Vec<(String, String)>,
+}
+
+/// Without its arguments and the values of its variables, which can be secrets.
+impl std::fmt::Debug for Command {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let names: Vec<&str> = self.env.iter().map(|(name, _)| name.as_str()).collect();
+        f.debug_struct("Command")
+            .field("program", &self.program)
+            .field("env", &names)
+            .finish_non_exhaustive()
+    }
 }
 
 /// A breakpoint, at the line `row` from 0.
@@ -410,9 +463,10 @@ fn quotable(path: &Path) -> Result<&str, NoSuchName> {
 
 impl Ask {
     /// The request's name in the protocol.
-    pub const fn command(&self) -> &'static str {
+    pub fn command(&self) -> &'static str {
         match self {
             Self::Initialize => "initialize",
+            Self::Launch(launch) if launch.0.get("pid").is_some() => "attach",
             Self::Launch(_) => "launch",
             Self::SetBreakpoints(_) => "setBreakpoints",
             Self::SetFunctions(_) => "setFunctionBreakpoints",

@@ -970,10 +970,13 @@ features beyond the browser (T11).
     group of its own. The log has the number of its arguments alone.
   - **An adapter can ask oso for nothing:** each of its requests is refused, those to start a program too. What it sends is
     bounded and never logged.
+  - **A program in a terminal** (`C-c b D`, macOS only) is started by oso itself, as its own child, and not at an adapter's word. The system leaves it halted before its first instruction, and the adapter is told its number and attaches. Trust is looked at again just before. The adapter is not told
+    the program's arguments or variables. The number is no other process's: oso does not ask for its child's end before the adapter has answered, or for 60 s after that end. A program that the adapter may not have, or that loses its terminal before, is ended and has run nothing.
+    It reads what is typed in the terminal and has the person's rights. No agent reads that terminal, whatever the person allows others.
   - **What oso ends is proven.** oso notes the adapter's processes at the program's start, at each stop and before the end,
     from the adapter down as macOS lists them, each by its number and when it started, and checks both before each signal. It
     never signals a number that an adapter names. Elsewhere than on macOS the system gives no such list, so there oso ends
-    the adapter's group alone.
+    the adapter's group alone. A program in a terminal is oso's own child, so oso knows its number itself and ends it with the rest.
   - **When the person ends the session,** the program ends, or trust is taken back: the adapter is asked to end the program,
     and gets 5 s. Its input is closed, and it gets 5 s to end; then `SIGTERM` to its group, 5 s, and `SIGKILL`. What an
     adapter that ended left in its group gets the same 5 s if oso noted it, else a quarter of a second. Then each
@@ -986,7 +989,8 @@ features beyond the browser (T11).
     session is carried over a restart.
   - **When oso crashes or is killed,** oso can end nothing. The system closes the adapter's input, and it is left to the
     adapter to end the program. In a trial of 2026-12-28, Apple's `lldb-dap` did so with a program that stood at a
-    breakpoint; one that ran was not tried. An adapter that ignores its closed input stays, and so does the program. The next
+    breakpoint. Of a running program in a terminal there was one trial, on
+    2027-01-02: oso was killed a moment after the start, the adapter and the program were there after 10 s, and about 20 s after the kill they had ended by themselves. A program that runs without a terminal was not tried. An adapter that ignores its closed input stays, and so does the program. The next
     oso does not look for them.
 - **A run of a project's build or tests** ([ADR 0361](adr/0361-running-builds-and-tests.md)) is a command the person typed,
   so it runs in any project, trusted or not, as `M-!`, `M-&` and a terminal do: by the person's shell, with an `M-&`'s

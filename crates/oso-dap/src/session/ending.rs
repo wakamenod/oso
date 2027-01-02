@@ -7,6 +7,8 @@
 //!   a number that an adapter names is not used. Each is known by its number and when it started, and
 //!   both are looked at again before each signal. The system lists them on macOS alone; elsewhere only
 //!   the adapter's group is ended.
+//! - **A program that the caller started itself,** halted for the adapter to attach to, is none of these. The caller gives its
+//!   number, which is its own child's, and it is ended as what the adapter started is, on each system.
 //! - **The order:** the adapter gets time to end by itself once its input is closed, then `SIGTERM` to
 //!   its group, then `SIGKILL`. What it started, and is still there, gets the same after it.
 //! - A debugger puts the program in a group of its own, so the adapter's group does not hold it.
@@ -53,6 +55,19 @@ impl Processes {
             let _ = adapter.signal_group(Signal::Terminate);
         }
         known.adapter = Some((adapter, itself));
+    }
+
+    /// Notes the process `number`, which the caller started itself for the adapter, as one to end with it.
+    pub(super) fn add(&self, number: u32) {
+        let Some(at) = start_time(number).ok().flatten() else {
+            return;
+        };
+        let itself = Carried::new(number, at);
+        let mut known = self.known();
+        if known.quit {
+            let _ = itself.signal(Signal::Terminate);
+        }
+        known.others.push(itself);
     }
 
     /// Whether the adapter runs. A look that fails is no end.

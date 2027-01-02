@@ -11,13 +11,15 @@ use std::sync::Arc;
 use oso_core::buffer::{BufferId, Mode};
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
 use oso_core::complete::Candidate;
-use oso_core::editor::{DebugRequest, DebugStep, DebugStop, Editor};
+use oso_core::editor::{DebugPlace, DebugRequest, DebugStep, DebugStop, Editor};
 use oso_core::minibuffer::{KeyAnswer, PromptId};
 
 use super::shell_command::PLACE_CELLS;
 
 /// The command that reads the program.
 pub(crate) const DEBUG: &str = "debug";
+/// The command that reads it for a start in a terminal.
+pub(crate) const IN_TERMINAL: &str = "debug-in-terminal";
 /// The command that takes the build, from the prompt that the host opens after it.
 pub(crate) const BUILD: &str = "debug-build-first";
 /// What `y` to the question about another session runs.
@@ -52,13 +54,24 @@ const NOT_KEPT: &str = "Not kept: a newer oso wrote the breakpoints' file";
 pub const COMMANDS: &[Command] = &[
     Command {
         name: DEBUG,
-        doc: "Run a program of this buffer's project under the debugger: `lldb-dap`, for Rust, C, C++, Objective-C and Swift, `dlv` for Go, and debugpy for Python.\n\nIt asks for the program with its arguments, such as `target/debug/shop --port 0`, which no shell reads, and then for the build that makes it. A line that begins with `cargo run`, such as `cargo run --bin shop -- --port 0`, needs no build named: oso builds it with full debug information and debugs the program that cargo names. So does `cargo test --lib -- NAME`, for the one program of tests that it builds. In a project you trust, the prompt lists such a line for each of its Rust programs, those of this file's package first; `TAB` takes one to add arguments. A line that begins with `go run`, such as `go run ./cmd/shop --port 0`, is built by oso too, into a directory of its own. One that begins with `python`, such as `python main.py --port 0` or `python -m shop`, needs no build. The build runs first, as `compile` does, and the program starts only if it passed. It stops at the breakpoints that `debug-toggle-breakpoint` set. Where oso did not see the program built, it asks once whether it was built from the files as they are now, as breakpoints would stop at wrong lines otherwise.\n\nOnly in a project you trust, and only a program under its root. The variables of your shell are not passed to it. One goes on for a project, and two in all. Agents never see what it prints or where it stops.",
+        doc: "Run a program of this buffer's project under the debugger: `lldb-dap`, for Rust, C, C++, Objective-C and Swift, `dlv` for Go, and debugpy for Python.\n\nIt asks for the program with its arguments, such as `target/debug/shop --port 0`, which no shell reads, and then for the build that makes it. A line that begins with `cargo run`, such as `cargo run --bin shop -- --port 0`, needs no build named: oso builds it with full debug information and debugs the program that cargo names. So does `cargo test --lib -- NAME`, for the one program of tests that it builds. In a project you trust, the prompt lists such a line for each of its Rust programs, those of this file's package first; `TAB` takes one to add arguments. A line that begins with `go run`, such as `go run ./cmd/shop --port 0`, is built by oso too, into a directory of its own. One that begins with `python`, such as `python main.py --port 0` or `python -m shop`, needs no build. The build runs first, as `compile` does, and the program starts only if it passed. It stops at the breakpoints that `debug-toggle-breakpoint` set. Where oso did not see the program built, it asks once whether it was built from the files as they are now, as breakpoints would stop at wrong lines otherwise.\n\nOnly in a project you trust, and only a program under its root. The variables of your shell are not passed to it. One goes on for a project, and two in all. Agents never see what it prints or where it stops.\n\nA line that `debug-in-terminal` started last runs in a terminal again; with a prefix argument, `C-u`, without one.",
         args: ArgSpec::Text {
             prompt: "Debug: ",
             history: "debug",
         },
         reach: Reach::Person,
         run: start,
+        state: None,
+    },
+    Command {
+        name: IN_TERMINAL,
+        doc: "Run a program of this buffer's project under the debugger in a terminal of oso's, so that it can read keys and draw on the screen.\n\nIt asks as `debug` does, and the program starts in a terminal where its output would stand. You type there as in any terminal. Where the program stops, the cursor comes back to the code. Once it has ended, its last screen stays until the next start. oso remembers the line until it ends: `debug` starts it in a terminal too then, and with a prefix argument, `C-u`, without one.\n\nAt `C-c C-c` there the debugger stops the program, which does not get it, unless it reads single keys.\n\nOn macOS only so far, for Rust, C, C++, Objective-C and Swift, and not for tests. Agents never read this terminal. Closing it ends the program.",
+        args: ArgSpec::Text {
+            prompt: "Debug in a terminal: ",
+            history: "debug",
+        },
+        reach: Reach::Person,
+        run: start_in_terminal,
         state: None,
     },
     Command {
@@ -305,14 +318,17 @@ pub fn stop_rows(editor: &Editor) -> Arc<[Candidate]> {
     DebugStop::ALL.into_iter().map(row).collect()
 }
 
-/// The label of `debug`'s prompt, which names the project's root.
-pub(crate) fn prompt_label(editor: &Editor, name: &str) -> Option<String> {
-    if name != DEBUG {
-        return None;
-    }
+/// The label of the prompt of `debug` or of `debug-in-terminal`, which names the project's root.
+pub(crate) fn prompt_label(editor: &Editor, name: &str, prefix: bool) -> Option<String> {
+    let how = match name {
+        DEBUG if prefix => "Debug without a terminal",
+        DEBUG => "Debug",
+        IN_TERMINAL => "Debug in a terminal",
+        _ => return None,
+    };
     let root = editor.run_root(editor.tiled().0.buffer());
     let shown = super::shown_place(&root, editor.home(), PLACE_CELLS);
-    Some(format!("Debug in {shown}: "))
+    Some(format!("{how} in {shown}: "))
 }
 
 /// Asks the host for the project's programs in `prompt`, if the person trusts the project.
@@ -332,7 +348,20 @@ pub(crate) fn condition_prompt_opened(editor: &mut Editor, prompt: PromptId) {
     }
 }
 
-fn start(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+/// With a prefix argument it starts without a terminal, and that is remembered.
+fn start(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
+    let place = match args.prefix() {
+        Some(_) => DebugPlace::Output,
+        None => DebugPlace::AsLast,
+    };
+    start_at(ctx, place)
+}
+
+fn start_in_terminal(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    start_at(ctx, DebugPlace::Terminal)
+}
+
+fn start_at(ctx: &mut Ctx<'_>, place: DebugPlace) -> Result<(), CommandError> {
     // First, so that what may be secret is refused as such on every system.
     let line = answer(ctx)?;
     if cfg!(windows) {
@@ -344,8 +373,11 @@ fn start(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
         return Err(CommandError::new("No program was named"));
     }
     let buffer = ctx.editor.tiled().0.buffer();
-    ctx.editor
-        .request_debug(DebugRequest::Start { buffer, line });
+    ctx.editor.request_debug(DebugRequest::Start {
+        buffer,
+        line,
+        place,
+    });
     Ok(())
 }
 

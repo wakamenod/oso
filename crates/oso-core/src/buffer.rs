@@ -251,6 +251,8 @@ pub struct Buffer {
     notes: terminal::Notes,
     /// Whether the person let the agent channel read this terminal (ADR 0120, Q16).
     agent_reads: bool,
+    /// Whether the person cannot let it: a terminal of a program under the debugger (ADR 0371).
+    never_for_agents: bool,
     /// What a terminal's copy marks in its text (ADR 0203).
     copy_marks: Option<Box<CopyMarks>>,
     /// A native session's transcript's grids of pictures, by their blocks' keys (ADR 0325).
@@ -358,6 +360,7 @@ impl Buffer {
             native: terminal::Native::default(),
             notes: terminal::Notes::default(),
             agent_reads: false,
+            never_for_agents: false,
             copy_marks: None,
             picture_grids: std::collections::HashMap::new(),
             session: false,

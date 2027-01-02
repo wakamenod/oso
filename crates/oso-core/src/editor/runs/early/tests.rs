@@ -6,7 +6,7 @@
 use std::path::Path;
 
 use crate::buffer::{Baseline, Buffer, BufferId};
-use crate::editor::{DebugRequest, Editor, ProjectRequest, RunRequest, TestsAsked};
+use crate::editor::{DebugPlace, DebugRequest, Editor, ProjectRequest, RunRequest, TestsAsked};
 use crate::project::{Found, RootIdentity, TrustList};
 
 /// An editor showing `/w/shop/src/a.rs` as just opened, whose project is asked for and not answered.
@@ -87,6 +87,7 @@ fn the_debugger_waits_too() {
     let start = DebugRequest::Start {
         buffer,
         line: "a".into(),
+        place: DebugPlace::AsLast,
     };
     editor.request_debug(start.clone());
     editor.request_debug(DebugRequest::Quit { buffer });

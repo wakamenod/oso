@@ -65,6 +65,7 @@ fn found(dir: &Path, program: &str, args: &[&str]) -> Found {
         set: Vec::new(),
         speaks: Speaks::Streams,
         launch: Launch::lldb(&dir.join("prog"), &["a b".into()], dir).unwrap(),
+        starts: None,
         after: None,
     }
 }
@@ -591,6 +592,124 @@ mod left {
         let _ = other.signal_group(Signal::Kill);
         let _ = other.wait();
         assert!(still);
+    }
+}
+
+/// A program that the caller starts itself, halted, for the adapter to attach to. `sleep` stands for it.
+#[cfg(unix)]
+mod halted {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::{Arc, Mutex};
+
+    use oso_dap::session::Halted;
+    use oso_platform::process::{Carried, start_time};
+
+    use super::*;
+
+    /// Says when it is dropped.
+    struct Held(Arc<AtomicBool>);
+
+    impl Drop for Held {
+        fn drop(&mut self) {
+            self.0.store(true, Ordering::Release);
+        }
+    }
+
+    /// A session whose program is a `sleep` of this test's, with its number, and whether that was let go of.
+    fn halted(name: &str, script: &Value) -> (Seen, Arc<Mutex<Option<Carried>>>, Arc<AtomicBool>) {
+        let (let_go, program) = (Arc::new(AtomicBool::new(false)), Arc::default());
+        let (held, started) = (let_go.clone(), Arc::clone(&program));
+        let seen = gated(name, script, Waits::default(), |dir| {
+            Box::new(move || {
+                let starts = move |command: oso_dap::ask::Command| {
+                    assert_eq!(command.args, ["a b"]);
+                    let mut sleeps = sleeps();
+                    let number = sleeps.id();
+                    let at = start_time(number).unwrap().unwrap();
+                    *Mutex::lock(&started).unwrap() = Some(Carried::new(number, at));
+                    std::thread::spawn(move || sleeps.wait());
+                    let held = Box::new(Held(held));
+                    Ok(Halted { number, held })
+                };
+                Ok(Found {
+                    starts: Some(Box::new(starts)),
+                    ..found(&dir, fake(), &["script.json"])
+                })
+            })
+        });
+        (seen, program, let_go)
+    }
+
+    fn sleeps() -> oso_platform::process::Child {
+        let sleep = Executable::absolute("/bin/sleep").unwrap();
+        let args = ["600".into()];
+        oso_platform::process::spawn(&oso_platform::process::Spawn {
+            executable: &sleep,
+            args: &args,
+            cwd: None,
+            project: None,
+            inherit: &[],
+            set: &[],
+            stdin: oso_platform::process::Source::Closed,
+            stdout: oso_platform::process::Sink::Null,
+            stderr: oso_platform::process::Sink::Null,
+            own_process_group: true,
+            own_session: false,
+            terminal: None,
+            pass_fd: None,
+            args_logged: true,
+        })
+        .unwrap()
+    }
+
+    fn is_gone(program: &Mutex<Option<Carried>>) {
+        let program = program.lock().unwrap().unwrap();
+        let deadline = Instant::now() + LIMIT;
+        while program.runs().unwrap() {
+            assert!(Instant::now() < deadline, "the program is there");
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+
+    #[test]
+    fn the_adapter_attaches_to_it_and_it_ends_with_the_session() {
+        let script = json!([
+            {"on": "attach", "do": [{"event": "initialized"}, {"reply": null}]},
+            {"on": "launch", "do": [{"fail": "it is started already"}]},
+            {"on": "disconnect", "do": []}
+        ]);
+        let (mut seen, program, let_go) = halted("halted", &script);
+        seen.runs();
+        assert!(
+            let_go.load(Ordering::Acquire),
+            "its number is held no longer"
+        );
+        seen.session.end();
+        assert_eq!(seen.ended().0, Over::Asked);
+        is_gone(&program);
+    }
+
+    #[test]
+    fn one_that_the_adapter_may_not_have_is_ended_too() {
+        let script =
+            json!([{"on": "attach", "do": [{"fail": "not allowed"}, {"event": "initialized"}]}]);
+        let (mut seen, program, let_go) = halted("halted-refused", &script);
+        assert_eq!(seen.ended().0, Over::Failed("not allowed".into()));
+        assert!(let_go.load(Ordering::Acquire));
+        is_gone(&program);
+    }
+
+    #[test]
+    fn one_that_does_not_start_ends_the_adapter() {
+        let mut seen = gated("halted-none", &json!([]), Waits::default(), |dir| {
+            Box::new(move || {
+                Ok(Found {
+                    starts: Some(Box::new(|_| Err("it has no terminal".into()))),
+                    ..found(&dir, fake(), &["script.json"])
+                })
+            })
+        });
+        assert_eq!(seen.ended().0, Over::Failed("it has no terminal".into()));
     }
 }
 

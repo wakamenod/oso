@@ -31,6 +31,7 @@ use std::time::{Duration, Instant};
 use oso_platform::process::pty::{self, Master, Size, Wakeup};
 use oso_platform::process::{self as spawning, Child, Sink, Source, Spawn};
 
+use super::halted::HELD_MAX;
 use super::{Input, Request, Shared, Start};
 use crate::engine::ghostty::Ghostty;
 use crate::engine::{Effect, Engine};
@@ -53,12 +54,13 @@ const REAP_FOR: Duration = Duration::from_secs(2);
 
 /// Runs a terminal to its end, and sends the end as the last snapshot's event, whatever
 /// holds snapshots back. A synchronized update holds them for at most
-/// `waits.hold`, and output still coming for at most `waits.most`.
-pub(super) fn run(start: Start, waits: Waits, channels: Channels<'_>) {
+/// `waits.hold`, and output still coming for at most `waits.most`. With `halts` the child is left
+/// halted before its first instruction.
+pub(super) fn run(start: Start, waits: Waits, halts: bool, channels: Channels<'_>) {
     let size = limits::clamp(start.size);
     let mut last = Snapshot::new(size);
     let outcome = catch_unwind(AssertUnwindSafe(|| {
-        let opened = Running::open(start, size, waits, channels);
+        let opened = Running::open(start, size, waits, halts, channels);
         // The pid is set if the child runs: a caller waiting for it goes on now.
         channels.shared.mark_started();
         let mut running = opened?;
@@ -73,6 +75,7 @@ pub(super) fn run(start: Start, waits: Waits, channels: Channels<'_>) {
         last = running.finish();
         if running.detached {
             // No one waits for the end: the child is left to a reaper at once.
+            running.ends_held();
             if let Some(child) = running.child.take() {
                 running.channels.shared.pid.store(0, Ordering::Release);
                 reap_later(child);
@@ -140,6 +143,8 @@ struct Job {
 struct Running<'a> {
     master: Master,
     child: Option<Child>,
+    /// The child was left halted, and its number is held until a debugger has it.
+    halts: bool,
     engine: Ghostty,
     channels: Channels<'a>,
     /// Replies to the program, written before its input.
@@ -147,8 +152,10 @@ struct Running<'a> {
     /// The input queued, in the chunks it came in, and what of the first is written.
     input: VecDeque<Chunk>,
     written: usize,
-    /// A resize waiting to be applied, the last of those asked.
-    resize: Option<Size>,
+    /// A resize waiting to be applied, the last of those asked, and whether the program is told.
+    resize: Option<(Size, bool)>,
+    /// The size that the program was told last.
+    told: Size,
     read: Vec<u8>,
     effects: Vec<Effect>,
     /// The snapshot being filled until the UI took the last one.
@@ -186,6 +193,7 @@ impl<'a> Running<'a> {
         start: Start,
         size: Size,
         waits: Waits,
+        halts: bool,
         channels: Channels<'a>,
     ) -> io::Result<Running<'a>> {
         // The engine first: once a child runs, an error must not leave it unreaped.
@@ -194,6 +202,7 @@ impl<'a> Running<'a> {
             .ok_or_else(|| io::Error::other("the terminal engine could not start"))?;
         engine.set_palette(&start.palette);
         let (master, slave) = pty::open(size)?;
+        let slave = if halts { slave.halting()? } else { slave };
         let inherit: Vec<&str> = start.inherit.iter().map(String::as_str).collect();
         let set: Vec<(&str, &std::ffi::OsStr)> = start
             .set
@@ -220,14 +229,9 @@ impl<'a> Running<'a> {
         drop(slave);
         // Until the reap: `reap` and `reap_later` clear it first.
         channels.shared.pid.store(child.id(), Ordering::Release);
-        Ok(Running::with(
-            master,
-            Some(child),
-            engine,
-            size,
-            waits,
-            channels,
-        ))
+        let mut running = Running::with(master, Some(child), engine, size, waits, channels);
+        running.halts = halts;
+        Ok(running)
     }
 
     /// A terminal over `master`, whose child is `child` if it is this instance's.
@@ -242,12 +246,14 @@ impl<'a> Running<'a> {
         Running {
             master,
             child,
+            halts: false,
             engine,
             channels,
             replies: Vec::new(),
             input: VecDeque::new(),
             written: 0,
             resize: None,
+            told: size,
             read: vec![0; limits::READ_CHUNK],
             effects: Vec::new(),
             next: Snapshot::new(size),
@@ -369,10 +375,14 @@ impl<'a> Running<'a> {
             return;
         }
         // Resizes coalesce: a drag asks many, and each makes the program redraw.
-        if let Some(size) = self.resize.take()
-            && size != self.next.size
-        {
+        let Some((size, tell)) = self.resize.take() else {
+            return;
+        };
+        if tell && size != self.told {
             let _ = self.master.resize(size);
+            self.told = size;
+        }
+        if size != self.next.size {
             self.engine.resize(size);
             self.next.size = size;
             self.changed = true;
@@ -388,7 +398,7 @@ impl<'a> Running<'a> {
                 self.engine.scroll(scroll);
                 self.changed = true;
             }
-            Request::Resize(size) => self.resize = Some(limits::clamp(size)),
+            Request::Resize(size, tell) => self.resize = Some((limits::clamp(size), tell)),
             Request::Live(rows) => self.live.ask(rows),
             Request::Copy(ask, region) => self.serve_copy(ask, region),
             Request::Palette(palette) => {
@@ -538,10 +548,25 @@ impl<'a> Running<'a> {
         self.changed |= self.job.seen != self.job.said;
     }
 
+    /// Ends the child if a debugger was still to have it: nobody else would. Its number stays its own until the hold is let
+    /// go.
+    fn ends_held(&mut self) {
+        if self.halts
+            && !self.channels.shared.hold.is_let_go()
+            && let Some(child) = &mut self.child
+        {
+            let _ = child.kill();
+            self.channels.shared.hold.wait(HELD_MAX);
+        }
+    }
+
     /// The child's exit status, if it exits within `REAP_FOR`. One that outlives its
     /// terminal is left to a thread of its own, so that no zombie stays.
     fn reap(&mut self) -> Option<ExitStatus> {
         let mut child = self.child.take()?;
+        if self.halts {
+            self.channels.shared.hold.wait(HELD_MAX);
+        }
         // Before the reap, after which the id may be another process's.
         self.channels.shared.pid.store(0, Ordering::Release);
         let since = Instant::now();
