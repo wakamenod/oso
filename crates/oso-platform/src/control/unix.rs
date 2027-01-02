@@ -139,7 +139,12 @@ impl ControlDir {
                 only: None,
             }),
             // This process's own listener may be there: it is never unlinked.
-            Socket::Agent | Socket::Session | Socket::Host | Socket::Ran | Socket::Debug(_)
+            Socket::Agent
+            | Socket::Session
+            | Socket::Host
+            | Socket::Ran
+            | Socket::Edit
+            | Socket::Debug(_)
                 if UnixStream::connect(&path).is_ok() =>
             {
                 return Err(io::Error::new(
@@ -147,7 +152,12 @@ impl ControlDir {
                     format!("{} is listening already", path.display()),
                 ));
             }
-            Socket::Agent | Socket::Session | Socket::Host | Socket::Ran | Socket::Debug(_) => {
+            Socket::Agent
+            | Socket::Session
+            | Socket::Host
+            | Socket::Ran
+            | Socket::Edit
+            | Socket::Debug(_) => {
                 let _ = fs::remove_file(&path);
             }
         }
@@ -157,7 +167,12 @@ impl ControlDir {
         // Only this listener's guard removes this socket: by the file it bound, not its name.
         let only = match socket {
             Socket::Dev => None,
-            Socket::Agent | Socket::Session | Socket::Host | Socket::Ran | Socket::Debug(_) => {
+            Socket::Agent
+            | Socket::Session
+            | Socket::Host
+            | Socket::Ran
+            | Socket::Edit
+            | Socket::Debug(_) => {
                 let meta = fs::symlink_metadata(&path)?;
                 Some(Only {
                     name,

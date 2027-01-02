@@ -63,10 +63,6 @@ const CLAUDE: &str = "claude";
 /// opencode's, as [`CLAUDE`].
 const OPENCODE: &str = "opencode";
 
-/// Where oso's sockets are on Linux (`oso-platform::control`): a session's `oso mcp` needs it
-/// to find the channel, and a terminal does not pass it on.
-const CONTROL_VARIABLE: &str = "XDG_RUNTIME_DIR";
-
 /// `[sessions] claude`, if set, as the executable it names.
 ///
 /// # Errors
@@ -107,14 +103,10 @@ pub fn claude_inherit(terminal: &[String], sessions: &[String]) -> Vec<String> {
     names
 }
 
-/// The names a session's terminal passes on: [`claude_inherit`]'s, and [`CONTROL_VARIABLE`],
-/// so that its bridge reaches this oso.
+/// The names a session's terminal passes on: [`claude_inherit`]'s, and where oso's sockets are, so
+/// that its bridge reaches this oso.
 pub fn inherit(terminal: &[String], sessions: &[String]) -> Vec<String> {
-    let mut names = claude_inherit(terminal, sessions);
-    if !names.iter().any(|known| known == CONTROL_VARIABLE) {
-        names.push(CONTROL_VARIABLE.to_owned());
-    }
-    names
+    crate::terminal::shell::with_control(claude_inherit(terminal, sessions))
 }
 
 /// The names an `opencode acp` takes from oso's environment (ADR 0341): a session's, but for

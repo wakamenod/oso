@@ -97,6 +97,8 @@ impl App {
         self.sync_previews();
         // What the lists of search results asked (ADR 0368).
         self.sync_results();
+        // The socket for programs in the terminals, while there are any (ADR 0394).
+        self.sync_edit_socket();
         // What `diff-goto-source` asked to look for (ADR 0334).
         self.serve_diff_visits();
         // The conflicts smerge-mode asked to find again (ADR 0335).
@@ -323,6 +325,8 @@ impl App {
             UserEvent::TerminalStarted(started) => self.terminal_started(*started),
             UserEvent::TerminalCopy(built) => self.copy_built(*built),
             UserEvent::TerminalLink(looked) => self.terminal_link_looked(looked),
+            UserEvent::Edit(asks) => self.edit_asked(asks),
+            UserEvent::EditSocketStarted(started) => self.edit_socket_started(started),
             UserEvent::Carry(event) => self.carry_event(event),
             UserEvent::Restart(asked) => self.restart_asked(event_loop, asked),
             UserEvent::BinaryChanged(found) => self.binary_found(&found),

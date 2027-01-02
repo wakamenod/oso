@@ -62,6 +62,9 @@ pub enum Socket {
     /// The debug adapter of the debugging session with this number, `<pid>-debug-<n>.sock` (ADR 0371):
     /// there only until an adapter that connects to oso has done so.
     Debug(u32),
+    /// Programs in the instance's terminals that ask it to open a file, `<pid>-edit.sock`
+    /// (ADR 0394): there while it has a terminal.
+    Edit,
 }
 
 impl Socket {
@@ -74,6 +77,7 @@ impl Socket {
             Self::Host => format!("{pid}-host.sock"),
             Self::Ran => format!("{pid}-ran.sock"),
             Self::Debug(number) => format!("{pid}-debug-{number}.sock"),
+            Self::Edit => format!("{pid}-edit.sock"),
         }
     }
 
@@ -86,6 +90,7 @@ impl Socket {
             Self::Host => "native session's host",
             Self::Ran => "oso instance that hears of a worker's commands",
             Self::Debug(_) => "oso instance that waits for a debug adapter",
+            Self::Edit => "oso instance with a terminal",
         }
     }
 }
@@ -193,6 +198,9 @@ pub(crate) fn socket_of(name: &str) -> Option<(u32, Socket)> {
     if let Some(pid) = stem.strip_suffix("-ran") {
         return Some((parse_pid(pid)?, Socket::Ran));
     }
+    if let Some(pid) = stem.strip_suffix("-edit") {
+        return Some((parse_pid(pid)?, Socket::Edit));
+    }
     if let Some((pid, number)) = stem.split_once("-debug-") {
         return Some((parse_pid(pid)?, Socket::Debug(parse_pid(number)?)));
     }
@@ -267,6 +275,7 @@ mod tests {
             Socket::Ran,
             Socket::Debug(1),
             Socket::Debug(u32::MAX),
+            Socket::Edit,
         ] {
             assert_eq!(socket_of(&socket.file_name(42)), Some((42, socket)));
         }

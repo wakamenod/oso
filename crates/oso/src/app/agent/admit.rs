@@ -260,7 +260,7 @@ impl App {
     /// Whether a question an agent causes must wait: a prompt is open, keys or a jump are under
     /// way, a keyboard macro is recorded or replayed, a menu is open (ADR 0117) or the input
     /// method composes.
-    fn person_busy(&self) -> bool {
+    pub(in crate::app) fn person_busy(&self) -> bool {
         question_waits(
             &self.editor,
             // A question the channel causes waits for an open menu to close too (ADR 0117).

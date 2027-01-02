@@ -503,6 +503,8 @@ pub fn oso_term::Terminal::release(self)
 pub fn oso_term::Terminal::resume(&self)
 pub fn oso_term::Terminal::resumes(&self) -> u64
 impl oso_term::Terminal
+pub fn oso_term::Terminal::ask_foreground(&self, alloc::boxed::Box<(dyn core::ops::function::FnOnce(core::option::Option<u32>) + core::marker::Send)>)
+impl oso_term::Terminal
 pub fn oso_term::Terminal::hang_up(&self)
 pub fn oso_term::Terminal::paste(&self, alloc::string::String, bool) -> core::result::Result<(), oso_term::QueueFull>
 pub fn oso_term::Terminal::pid(&self) -> core::option::Option<u32>

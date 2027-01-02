@@ -7,6 +7,7 @@
 //!
 //! Must not depend on: anything the UI draws with; the thread's work is in `thread`.
 
+mod foreground;
 mod halted;
 mod handoff;
 pub use halted::HeldNumber;
@@ -80,6 +81,8 @@ enum Request {
     Copy(u64, Option<[ScreenCell; 2]>),
     Recycle(Snapshot),
     HangUp,
+    /// Who has the foreground now (ADR 0394): see `foreground`.
+    Foreground(foreground::Tell),
     /// a restart (ADR 0120, step 11; ADR 0133): see `handoff`.
     Handoff(handoff::Request),
 }

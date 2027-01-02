@@ -412,6 +412,7 @@ impl<'a> Running<'a> {
             Request::HangUp => {
                 let _ = self.master.hang_up();
             }
+            Request::Foreground(tell) => tell(self.master.foreground_group().ok().flatten()),
             Request::Handoff(request) => return self.serve_handoff(request),
         }
         false

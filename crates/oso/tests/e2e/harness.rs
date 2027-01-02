@@ -169,6 +169,11 @@ fn oso() -> Executable {
         .expect("cargo builds the binary for this test")
 }
 
+/// The path of the binary the flows run, for one that a flow types.
+pub fn oso_program() -> PathBuf {
+    bin(env!("CARGO_BIN_EXE_oso"))
+}
+
 /// Starts an instance in `cwd` with no window system to reach, waits for it to exit, and
 /// returns its status and what it wrote to stderr. Linux only: there, no display variable
 /// and no runtime directory leave winit nothing to connect to.
@@ -241,6 +246,21 @@ impl App {
         let mut args = Self::options(cwd, None, None);
         args.extend(named.iter().map(OsString::from));
         Self::run(&oso(), &args, cwd, &[])
+    }
+
+    /// An instance started with nothing but the files `named`, as a person types `oso FILE`, and
+    /// with none of the harness's options (ADR 0394). Its home, its configuration and its state
+    /// are `home`'s, and on macOS it shows no window.
+    pub fn start_as_typed(named: &[&Path], home: &Path) -> Self {
+        let args: Vec<OsString> = named.iter().map(OsString::from).collect();
+        let state = home.join("state");
+        let set = [
+            ("HOME", home.as_os_str()),
+            ("XDG_CONFIG_HOME", home.as_os_str()),
+            (STATE_DIR_VARIABLE, state.as_os_str()),
+            ("OSO_DEV_NO_WINDOW", std::ffi::OsStr::new("1")),
+        ];
+        Self::run(&oso(), &args, home, &set)
     }
 
     /// [`App::start`], with the watchdog taking an event that runs for `hang_after` for a

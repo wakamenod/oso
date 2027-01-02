@@ -19,6 +19,7 @@ mod float;
 mod integration;
 mod links;
 mod mouse;
+mod oso_file;
 mod oso_restart;
 mod quit_idle;
 pub(crate) mod restart;

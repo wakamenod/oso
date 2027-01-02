@@ -317,6 +317,10 @@ pub enum UserEvent {
     TerminalCopy(Box<terminals::copy::Built>),
     /// The look for a `file:` link's file ended (ADR 0120, "OSC 52 writes and links").
     TerminalLink(terminals::links::Looked),
+    /// A program in a terminal asks oso to open files (ADR 0394).
+    Edit(terminals::edit::Asks),
+    /// The socket for that started, or did not.
+    EditSocketStarted(std::io::Result<crate::channel::Channel>),
     /// A terminal's start thread found the shell and started it, or could not.
     TerminalStarted(Box<crate::terminal::hosted::Started>),
     /// A thread of a restart of terminals found something (ADR 0120, step 11).

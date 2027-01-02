@@ -137,6 +137,7 @@ pub enum oso_platform::control::Socket
 pub oso_platform::control::Socket::Agent
 pub oso_platform::control::Socket::Debug(u32)
 pub oso_platform::control::Socket::Dev
+pub oso_platform::control::Socket::Edit
 pub oso_platform::control::Socket::Host
 pub oso_platform::control::Socket::Ran
 pub oso_platform::control::Socket::Session

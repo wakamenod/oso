@@ -7,6 +7,7 @@
 
 #![cfg(unix)]
 
+mod foreground;
 #[cfg(target_os = "macos")]
 mod halted;
 mod handoff;

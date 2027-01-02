@@ -8,6 +8,7 @@
 //! hands requests to the UI thread.
 
 pub mod diagnostics;
+pub mod edit;
 pub mod mcp;
 pub mod outline;
 pub mod picture;
@@ -29,6 +30,7 @@ use std::thread;
 
 use oso_platform::control::{CleanupGuard, ControlDir, ControlListener, Socket};
 
+pub use edit::start_edit;
 pub use ran::start_ran;
 pub use server::{Connection, Event, REFUSED_BY_THE_PERSON, Reply, Request, Say};
 
@@ -36,7 +38,8 @@ pub use server::{Connection, Event, REFUSED_BY_THE_PERSON, Reply, Request, Say};
 /// its connections close and its socket goes.
 pub struct Channel {
     dir: ControlDir,
-    /// The agent channel's socket, the sessions' (ADR 0165, step 2) or the hooks' (ADR 0352).
+    /// The agent channel's socket, the sessions' (ADR 0165, step 2), the hooks' (ADR 0352) or the
+    /// terminals' programs' (ADR 0394).
     socket: Socket,
     /// Where the socket is.
     path: std::path::PathBuf,
