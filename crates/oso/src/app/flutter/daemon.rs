@@ -287,7 +287,7 @@ impl Keeper {
         };
         if !self.running.as_ref().is_some_and(same) {
             self.stop();
-            self.running = Some(self.spawn(&found, project)?);
+            self.running = Some(self.spawn(&found, project, number)?);
             // Said once a daemon, not at each question.
             if let Some(said) = found.said {
                 (self.tell)(Told::Said(said));
@@ -332,8 +332,14 @@ impl Keeper {
         Ok(())
     }
 
-    /// Starts the daemon of the SDK `found`, for `project`.
-    fn spawn(&mut self, found: &find::Program, project: &Project) -> Result<Running, String> {
+    /// Starts the daemon of the SDK `found`, for `project` and its `job`: it may have ended before it is asked
+    /// anything, and that job is told so then.
+    fn spawn(
+        &mut self,
+        found: &find::Program,
+        project: &Project,
+        job: u64,
+    ) -> Result<Running, String> {
         let args = ["--suppress-analytics", "--no-version-check", "daemon"].map(OsString::from);
         let trust = &project.trust;
         let mut child = tool::spawn(found, &args, &found.sdk, trust, &project.env)?;
@@ -369,7 +375,7 @@ impl Keeper {
             pipes,
             lines: Lines::default(),
             talk: Talk::default(),
-            job: 0,
+            job,
             asked: Instant::now(),
             launching: None,
         })

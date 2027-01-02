@@ -67,15 +67,19 @@ impl Scratch {
         TrustedRoot::for_tests(self.dir.join("proj"))
     }
 
+    fn project(&self, trust: TrustedRoot) -> Project {
+        Project {
+            trust,
+            near: Near::default(),
+            sdk: Some(self.dir.join("sdk").display().to_string()),
+            env: Vec::new(),
+        }
+    }
+
     fn ask(&self, number: u64, trust: TrustedRoot) {
         self.daemon.send(Job::Ask {
             number,
-            project: Box::new(Project {
-                trust,
-                near: Near::default(),
-                sdk: Some(self.dir.join("sdk").display().to_string()),
-                env: Vec::new(),
-            }),
+            project: Box::new(self.project(trust)),
         });
     }
 
@@ -245,6 +249,43 @@ fn one_that_ends_by_itself_says_why_and_another_can_start() {
     s.ask(8, s.trust());
     assert_eq!(s.failed().0, 8);
     assert_eq!(s.started(), 2);
+}
+
+/// One that ended before its first question was written: the one who asked is told all the same.
+#[test]
+fn one_that_ends_before_it_is_asked_anything_fails_the_job_it_was_started_for() {
+    let s = Scratch::new("ends-first", "echo 'no git' >&2\nexit 3\n", short());
+    let (input, _waiting) = mpsc::channel();
+    let (tell, told) = mpsc::channel();
+    let mut keeper = Keeper {
+        input,
+        children: Children::default(),
+        times: short(),
+        tell: Box::new(move |event| drop(tell.send(event))),
+        started: 0,
+        running: None,
+        ending: Vec::new(),
+    };
+    let project = s.project(s.trust());
+    let found = project.flutter().unwrap();
+    keeper.running = Some(keeper.spawn(&found, &project, 8).unwrap());
+    let until = Instant::now() + WAIT;
+    while (locked(&keeper.children)[0].1.try_wait().unwrap()).is_none() {
+        assert!(Instant::now() < until);
+        thread::sleep(Duration::from_millis(5));
+    }
+    keeper.write(Question::Enable);
+    assert!(keeper.running.is_none(), "it took nothing");
+    while !keeper.ending.is_empty() {
+        assert!(Instant::now() < until);
+        keeper.look_at_ending(Instant::now());
+        thread::sleep(Duration::from_millis(5));
+    }
+    let failed = told.try_iter().find_map(|told| match told {
+        Told::Failed { number, why } => Some((number, why)),
+        _ => None,
+    });
+    assert_eq!(failed, Some((8, "flutter daemon ended: no git".into())));
 }
 
 #[test]
