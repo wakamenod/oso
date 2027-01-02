@@ -269,3 +269,84 @@ fn describe_indentation_only_looks() {
         oso_core::command::Reach::Look
     );
 }
+
+/// Runs `set-indentation` with `answer`, as its prompt gives it, and returns what it says.
+fn set_indentation(dispatcher: &mut Dispatcher, editor: &mut Editor, answer: &str) -> String {
+    let id = dispatcher.registry.lookup("set-indentation").unwrap();
+    let invocation = Invocation {
+        answer: Some(answer),
+        ..Invocation::default()
+    };
+    let _ = dispatcher.execute(editor, id, Args::NONE, invocation, super::Step::MayJoin);
+    echo(editor)
+}
+
+#[test]
+fn set_indentation_sets_it_for_the_buffer_and_says_what_moves_the_lines() {
+    let (mut dispatcher, mut editor, _) = visiting("|x\n", 8);
+    let moves = "C-x h C-M-\\ moves the lines to it";
+    let bad = "An indentation is a number from 1 to 32, tab or auto";
+    for (answer, said) in [
+        ("3", format!("Indented by 3 spaces, set by hand. {moves}")),
+        ("", format!("Indented by 3 spaces, set by hand. {moves}")),
+        (" 1 ", format!("Indented by 1 space, set by hand. {moves}")),
+        ("33", bad.to_owned()),
+        ("two", bad.to_owned()),
+        ("tab", format!("Indented by a tab, set by hand. {moves}")),
+        (
+            "auto",
+            format!("Indented by 4 spaces, the default. {moves}"),
+        ),
+    ] {
+        assert_eq!(
+            set_indentation(&mut dispatcher, &mut editor, answer),
+            said,
+            "{answer:?}"
+        );
+    }
+}
+
+#[test]
+fn set_indentations_prompt_shows_what_is_in_force_and_what_auto_gives() {
+    use crate::commands::{prompt_default, prompt_rows};
+
+    let rows = |editor: &Editor| -> Vec<(String, String)> {
+        let rows = prompt_rows(editor, "set-indentation").unwrap();
+        rows.iter()
+            .map(|row| (row.text().to_owned(), row.annotation().to_owned()))
+            .collect()
+    };
+    let (mut dispatcher, mut editor, id) = visiting("|x\n", 8);
+    let files = applied(&[("/p/.editorconfig", "[*]\nindent_size = 2\n")]);
+    editor.set_editorconfig(id, Some(files));
+    let plain = |text: &str| (text.to_owned(), String::new());
+    assert_eq!(
+        rows(&editor),
+        [
+            (
+                "auto".to_owned(),
+                "now: 2 spaces, EditorConfig .editorconfig".to_owned()
+            ),
+            plain("2"),
+            plain("4"),
+            plain("8"),
+            plain("tab"),
+        ]
+    );
+    let default = |editor: &Editor| prompt_default(editor, "set-indentation");
+    assert_eq!(default(&editor).as_deref(), Some("auto"));
+    set_indentation(&mut dispatcher, &mut editor, "3");
+    assert_eq!(default(&editor).as_deref(), Some("3"));
+    assert_eq!(
+        rows(&editor)[..2],
+        [
+            ("3".to_owned(), "now: set by hand".to_owned()),
+            (
+                "auto".to_owned(),
+                "2 spaces, EditorConfig .editorconfig".to_owned()
+            ),
+        ]
+    );
+    // Another command's prompt has none of it.
+    assert!(prompt_rows(&editor, "describe-indentation").is_none());
+}

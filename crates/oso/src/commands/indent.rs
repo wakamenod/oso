@@ -4,7 +4,7 @@
 //! `electric-indent-mode`, the region's `indent-region` and `indent-rigidly` with the commands
 //! of its layer, `back-to-indentation`, `delete-indentation`, the ones that squeeze blanks
 //! (`cycle-spacing`, `just-one-space`, `delete-horizontal-space`, `delete-blank-lines`),
-//! Markdown's new list item and `describe-indentation` (`describe`).
+//! Markdown's new list item, `describe-indentation` (`describe`) and `set-indentation` (`set`).
 //!
 //! Must not depend on: winit, the GPU or `bindings`; a command sees only the
 //! host-owned state and does not know its keys.
@@ -18,6 +18,9 @@ use oso_core::editor::{Editor, IndentError, OrgEdit, Shift};
 use super::MAX_INSERT;
 
 mod describe;
+mod set;
+
+pub(crate) use set::{prompt_default, prompt_rows};
 
 /// The indentation commands.
 pub const COMMANDS: &[Command] = &[
@@ -174,8 +177,19 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
+        name: "set-indentation",
+        doc: "Set how the current buffer is indented, while it is open.\n\nThe answer is how many spaces a level is, from 1 to 32, `tab` for a tab a level, or `auto` for what the EditorConfig files, the file's own text and the configuration say, over which the others go. An empty answer leaves it as it is. It moves no line: `C-x h C-M-\\` does, so together they turn a file to another width. The tab width stays as shown, and a restart of oso forgets it.",
+        args: ArgSpec::Text {
+            prompt: "Indent by (1 to 32): ",
+            history: "indentation",
+        },
+        reach: Reach::Person,
+        run: set::set_indentation,
+        state: None,
+    },
+    Command {
         name: "describe-indentation",
-        doc: "Say the buffer's indentation setting, and where each part of it came from.\n\nEach of the indent size, spaces or tabs, and the tab width comes from the EditorConfig files that apply to the file, over the file's own text, over the configuration's `[modes.<mode>]`, over the default. The tab width is never read from the text, nor anything from a file that may hold secrets. An EditorConfig file is named by its path in the project; one outside it is not named. A tab width read since the file was visited applies at the next visit.",
+        doc: "Say the buffer's indentation setting, and where each part of it came from.\n\nEach of the indent size, spaces or tabs, and the tab width comes from `set-indentation`, over the EditorConfig files that apply to the file, over the file's own text, over the configuration's `[modes.<mode>]`, over the default. The tab width is never read from the text, nor anything from a file that may hold secrets. An EditorConfig file is named by its path in the project; one outside it is not named. A tab width read since the file was visited applies at the next visit.",
         args: ArgSpec::None,
         reach: Reach::Look,
         run: describe::describe_indentation,

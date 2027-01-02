@@ -110,6 +110,21 @@ Built on 2027-01-02.
 - **A change of `[modes.<mode>]`** gives the new setting to files whose text did not say. What was found
   stays, though it was compared with the setting before, until the file is read again.
 
+### Step 3, as built
+
+Built on 2027-01-02.
+
+- **`M-x set-indentation`** takes 1 to 32, `tab`, or `auto` for what the other sources say. It goes over
+  all of them, for the buffer while it is open: also through a reload, another mode and `C-x C-w`.
+- **It moves no line,** and says what does: "Indented by 4 spaces, set by hand. C-x h C-M-\ moves the
+  lines to it".
+- **Its prompt shows what is in force,** and where it came from, as the row selected. An empty answer
+  leaves it so. The row `auto` says what that would give, also while something is set by hand.
+- **Agents may not run it** (`Person`): they have no need of it, and through it the person's next save
+  could move a whole file that they did not ask to be moved.
+- **Refused** in dune files, which have one width, `tab` in YAML, and anything in an internal buffer.
+- **A restart of oso forgets it,** as it forgets a mode set by hand.
+
 ## Consequences
 
 - A file keeps its own width in `TAB`, `RET`, a save and a language server's format.

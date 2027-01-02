@@ -35,6 +35,7 @@ use crate::sum_tree::Bias;
 const SCAN: usize = 4096;
 
 mod blanks;
+mod by_hand;
 mod comment;
 mod endwise;
 mod from_text;
@@ -57,6 +58,7 @@ pub(super) use settings::Indents;
 #[cfg(test)]
 pub(in crate::editor) use settings::compiled_modes;
 
+pub use by_hand::{IndentByHand, IndentNotSet};
 pub use comment::{CommentAct, CommentError};
 pub use from_text::{IndentJob, IndentRead};
 use literate::margin;

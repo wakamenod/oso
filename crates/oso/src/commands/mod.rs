@@ -382,20 +382,21 @@ pub(crate) fn prompt_text(editor: &oso_core::editor::Editor, name: &str) -> Opti
 /// The default the prompt of the command `name` offers, shown dim while nothing is typed and
 /// taken by an empty `RET` (ADR 0315): the number `C-u` on a floating terminal's key gives an
 /// empty name (ADR 0297), the percentage an image is shown at (ADR 0231), and the command that
-/// `compile` ran last (ADR 0361).
+/// `compile` ran last (ADR 0361), and a buffer's indentation (ADR 0392).
 pub(crate) fn prompt_default(editor: &oso_core::editor::Editor, name: &str) -> Option<String> {
     terminal::float::prompt_default(editor, name)
         .or_else(|| images::prompt_default(name))
         .or_else(|| runs::prompt_default(editor, name))
+        .or_else(|| indent::prompt_default(editor, name))
 }
 
 /// The rows that the prompt of the command `name`, which reads any text, lists, if any: the commands
-/// that `compile` ran before (ADR 0361).
+/// that `compile` ran before (ADR 0361), and the usual indentations (ADR 0392).
 pub(crate) fn prompt_rows(
     editor: &oso_core::editor::Editor,
     name: &str,
 ) -> Option<std::sync::Arc<[oso_core::complete::Candidate]>> {
-    runs::prompt_rows(editor, name)
+    runs::prompt_rows(editor, name).or_else(|| indent::prompt_rows(editor, name))
 }
 
 /// The prompt of the command `name` opened, with a prefix argument if `prefix`: `compile`'s asks the
@@ -1486,6 +1487,8 @@ mod tests {
         "swift-use-xcode-scheme",
         // The size of the frame's text and its font, the person's too (ADR 0324, ADR 0338).
         "set-font",
+        // It would have the person's next save move a whole file (ADR 0392).
+        "set-indentation",
         "text-scale-decrease",
         "text-scale-increase",
         "text-scale-reset",
